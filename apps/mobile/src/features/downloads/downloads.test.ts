@@ -5,11 +5,12 @@ import { fileURLToPath } from "node:url";
 import { createTestApp } from "@hootshelf/server/test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { findDownload, type TransferWay } from "../../data/downloads.ts";
-import type { LocalDb } from "../../data/schema.ts";
+import { download, type LocalDb } from "../../data/schema.ts";
 import {
   createSessionStore,
   type SessionStore,
 } from "../../data/session-store.ts";
+import { sync } from "../../data/sync.ts";
 import {
   addAudiobooks,
   localCopy,
@@ -93,12 +94,15 @@ vi.mock("expo-file-system", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const { createHash } = await import("node:crypto");
-  const { pathToFileURL } = await import("node:url");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
   class Entry {
     path: string;
     constructor(...parts: (string | Entry)[]) {
       this.path = path.join(
-        ...parts.map((part) => (part instanceof Entry ? part.path : part)),
+        ...parts.map((part) => {
+          if (part instanceof Entry) return part.path;
+          return part.startsWith("file:") ? fileURLToPath(part) : part;
+        }),
       );
     }
     get name() {
@@ -122,6 +126,12 @@ vi.mock("expo-file-system", async () => {
       const bytes = fs.readFileSync(this.path);
       await phone.checking;
       return createHash("sha256").update(bytes).digest("hex");
+    }
+    async text() {
+      return fs.readFileSync(this.path, "utf8");
+    }
+    async write(content: string) {
+      fs.writeFileSync(this.path, content);
     }
   }
   class Directory extends Entry {
@@ -162,6 +172,7 @@ vi.mock("../session/session.ts", () => ({
 
 let downloads: typeof import("./downloads.ts");
 let files: typeof import("./files.ts");
+let kept: typeof import("./kept-lines.ts");
 
 /** Starts the app; one that ran before is gone, and what it left with the system goes on. */
 async function launch() {
@@ -169,6 +180,7 @@ async function launch() {
   vi.resetModules();
   downloads = await import("./downloads.ts");
   files = await import("./files.ts");
+  kept = await import("./kept-lines.ts");
 }
 
 /** Until the app waits for the system, for the network or for a held check. */
@@ -249,6 +261,32 @@ async function setup({ reading = true } = {}) {
         await settled();
       }
     },
+    /** The server's answers reach the app, and it knows what the server can do. */
+    connect: async () => {
+      const fetch = async (input: RequestInfo | URL, init?: RequestInit) =>
+        app.app.request(new Request(input, init));
+      vi.stubGlobal("fetch", fetch);
+      await sync(phone.db, {
+        baseUrl: server,
+        token: admin.token,
+        userId: admin.id,
+      });
+    },
+    disconnect: () =>
+      vi.stubGlobal("fetch", () => Promise.reject(new Error("offline"))),
+    transcribe: async (from: number, to: number) => {
+      const { transcript } = api.files[":fileId"];
+      const param = { fileId };
+      const { createdAt } = await ok(transcript.$get({ param }));
+      const lines = [{ start: from, end: to, text: `from ${from}` }];
+      await ok(
+        transcript.lines.$post({ param, json: { createdAt, from, to, lines } }),
+      );
+    },
+    removeTranscript: () =>
+      api.files[":fileId"].transcript.$delete({ param: { fileId } }),
+    keptTexts: async () =>
+      (await kept.keptLines(fileId))?.lines.map((line) => line.text),
     endSession: () => api.session.$delete(),
     signIn: async () => {
       const { token } = await app.signIn("admin@example.com", "password123");
@@ -267,7 +305,10 @@ beforeEach(async () => {
   await launch();
 });
 
-afterEach(() => rmSync(phone.folder, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  rmSync(phone.folder, { recursive: true, force: true });
+});
 
 test("an automatic download stops on mobile data once that is switched off, and goes on by itself on Wi-Fi", async () => {
   const h = await setup();
@@ -524,4 +565,75 @@ test("an open audiobook gets its first download, and keeps that copy", async () 
   await h.start("hand");
   await h.arrive();
   expect(h.onPhone()).toBe("hand");
+});
+
+test("a downloaded audiobook brings its lines, which stay without a connection and go with it", async () => {
+  const h = await setup();
+  await h.connect();
+  await h.transcribe(0, 1000);
+  await h.start("hand");
+  await h.arrive();
+  await vi.waitFor(async () => expect(await h.keptTexts()).toEqual(["from 0"]));
+
+  h.disconnect();
+  await launch();
+  await kept.keepLinesOfDownloads();
+  expect(await h.keptTexts()).toEqual(["from 0"]);
+
+  files.removeDownload(h.fileId);
+  expect(await h.keptTexts()).toBeUndefined();
+});
+
+test("a transcript made or removed after the download arrives with the next launch", async () => {
+  const h = await setup();
+  await h.connect();
+  await h.start("hand");
+  await h.arrive();
+  await settled();
+  expect(await h.keptTexts()).toBeUndefined();
+
+  await h.transcribe(0, 1000);
+  await launch();
+  await kept.keepLinesOfDownloads();
+  expect(await h.keptTexts()).toEqual(["from 0"]);
+
+  await h.transcribe(1000, 1500);
+  await launch();
+  await kept.keepLinesOfDownloads();
+  expect(await h.keptTexts()).toEqual(["from 0", "from 1000"]);
+
+  await h.removeTranscript();
+  await launch();
+  await kept.keepLinesOfDownloads();
+  expect(await h.keptTexts()).toBeUndefined();
+});
+
+test("a lost connection is tried again without a new launch", async () => {
+  const h = await setup();
+  await h.connect();
+  await h.transcribe(0, 1000);
+  h.disconnect();
+  await h.start("hand");
+  await h.arrive();
+  await settled();
+  expect(await h.keptTexts()).toBeUndefined();
+
+  await h.connect();
+  await kept.keepLinesOfDownloads();
+  expect(await h.keptTexts()).toEqual(["from 0"]);
+});
+
+test("lines of the audiobook that replaced the one on the phone are not kept with it", async () => {
+  const h = await setup();
+  await h.connect();
+  await h.transcribe(0, 1000);
+  await h.start("hand");
+  await h.arrive();
+  await vi.waitFor(async () => expect(await h.keptTexts()).toEqual(["from 0"]));
+
+  // The copy on the phone is now of other audio than the server has.
+  phone.db.update(download).set({ sha256: "older" }).run();
+  expect(await h.keptTexts()).toBeUndefined();
+  expect(await kept.lookForLines(h.fileId, null)).toBe("same");
+  expect(await h.keptTexts()).toBeUndefined();
 });

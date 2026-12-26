@@ -3685,6 +3685,14 @@
       },
       "TranscriptLines": {
         "properties": {
+          "createdAt": {
+            "description": "When the transcript was made",
+            "type": "integer"
+          },
+          "inBrowser": {
+            "description": "Whether it was made in the browser, not uploaded",
+            "type": "boolean"
+          },
           "lines": {
             "description": "In the order of their starts, in milliseconds on the whole book's timeline",
             "items": {
@@ -3705,13 +3713,17 @@
             },
             "type": "array"
           },
+          "sha256": {
+            "description": "The audiobook's, as in the library: whether the lines belong to a copy of it",
+            "type": "string"
+          },
           "until": {
             "description": "How far an unfinished transcript reaches, in milliseconds; null when it is complete",
             "nullable": true,
             "type": "integer"
           }
         },
-        "required": ["until", "lines"],
+        "required": ["sha256", "createdAt", "until", "inBrowser", "lines"],
         "type": "object"
       },
       "TranscriptState": {

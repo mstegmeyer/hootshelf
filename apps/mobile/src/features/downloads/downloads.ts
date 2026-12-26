@@ -27,6 +27,7 @@ import {
   isTransferring,
   prepareDownloads,
 } from "./files.ts";
+import { keepLines } from "./kept-lines.ts";
 
 const sessionChange = () =>
   new Promise<void>((resolve) => {
@@ -54,6 +55,9 @@ async function fetchInSession(
       continue;
     }
     const result = await fetchFile(file, how, session.server, session.token);
+    if (result === "downloaded" && file.format === "audio") {
+      void keepLines(file.fileId);
+    }
     if (result !== "unauthorized") return result;
     if (refused === session && getSession() === session) sessionExpired();
     refused = session;

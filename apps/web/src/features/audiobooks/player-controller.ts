@@ -50,6 +50,8 @@ export type PlayerState = {
   sleep: SleepTimer;
   /** Where the person was before a jump to a bookmark, until the next move. */
   backTo: number | null;
+  /** How often the person has moved to another place. */
+  moves: number;
 };
 
 type AudioElement = Pick<
@@ -123,6 +125,7 @@ export function createPlayer({
     failed: false,
     sleep: null,
     backTo: null,
+    moves: 0,
   });
   /** The place on the book's line, in milliseconds; apart from the state because it changes all the time. */
   const time = createStore(0);
@@ -352,7 +355,9 @@ export function createPlayer({
       audio?.pause();
       setPlaying(false);
     }
-    if (options?.save !== false) save();
+    if (options?.save === false) return;
+    update({ moves: state.get().moves + 1 });
+    save();
   };
 
   /** Goes a little before a bookmark's moment. */

@@ -1,3 +1,4 @@
+import { searchStatus } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,6 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { LineHits } from "./line-hits";
 import { type LineScope, linesQuery } from "./queries";
-import { searchStatus } from "./search-status";
 
 const limit = 100;
 

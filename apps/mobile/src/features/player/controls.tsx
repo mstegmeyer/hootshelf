@@ -73,16 +73,21 @@ export function SkipButton({
   );
 }
 
-/** A pill with a label, for the speed, the sleep timer and the chapters. */
+/** A pill with a label, for the speed, the sleep timer, the chapters and the transcript. */
 export function PillButton({
   label,
   symbol,
-  accessibilityLabel,
+  accessibilityLabel = label,
+  selected,
+  disabled = false,
   onPress,
 }: {
   label: string;
   symbol: SymbolName;
-  accessibilityLabel: string;
+  accessibilityLabel?: string;
+  /** For one that switches something on and off. */
+  selected?: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -91,11 +96,25 @@ export function PillButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.pill,
+        selected && styles.pillSelected,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
-      <PlatformSymbol name={symbol} size={16} color={colors.accent} />
-      <Text style={styles.pillLabel} numberOfLines={1}>
+      <PlatformSymbol
+        name={symbol}
+        size={16}
+        color={selected ? colors.onAccent : colors.accent}
+      />
+      <Text
+        style={[styles.pillLabel, selected && styles.pillLabelSelected]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </Pressable>
@@ -122,6 +141,8 @@ const themedStyles = themed((colors) =>
       borderRadius: 20,
       backgroundColor: colors.accentTint,
     },
+    pillSelected: { backgroundColor: colors.accent },
     pillLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
+    pillLabelSelected: { color: colors.onAccent },
   }),
 );

@@ -1,7 +1,10 @@
 import {
+  askForMoreMs,
   type ChapterLines,
+  isNearTranscriptEnd,
   linesByChapter,
   spokenLineAt,
+  spokenLinePlace,
 } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import type { FocusEvent, KeyboardEvent, MouseEvent, UIEvent } from "react";
@@ -22,13 +25,6 @@ import { useChapterName } from "../audiobooks/chapter-list";
 import { usePlayer, usePlayerTime } from "../audiobooks/player";
 import { transcriptLinesQuery, transcriptQuery } from "./queries";
 
-/** How close to the end of an unfinished transcript it asks whether there is more, and how often. */
-const nearEndMs = 120_000;
-const askAgainMs = 30_000;
-
-/** Where the followed line stands, as a share of the text's height. */
-const placeOfLine = 0.35;
-
 type Line = { start: number; end: number; text: string };
 const noLines: Line[] = [];
 
@@ -36,7 +32,8 @@ const lineIndex = (element: HTMLElement) => Number(element.dataset.line);
 
 /**
  * The transcript of the audiobook that is open in the player. The line being
- * spoken is marked and kept in view until the person scrolls by hand.
+ * spoken is marked and kept in view, until the person scrolls by hand and again
+ * after the next move to another place.
  */
 export function ReadAlong({
   fileId,
@@ -52,7 +49,7 @@ export function ReadAlong({
   className?: string;
 }) {
   const { t } = useTranslation("transcripts");
-  const { book, line: timeline, openAt } = usePlayer();
+  const { book, line: timeline, openAt, moves } = usePlayer();
   const time = usePlayerTime();
   const chapterName = useChapterName();
   const { data, error, refetch } = useQuery(
@@ -61,19 +58,22 @@ export function ReadAlong({
   const lines = data?.lines ?? noLines;
   const until = data?.until ?? null;
   const isPastEnd = until !== null && time >= until;
-  const isNearEnd = until !== null && time > until - nearEndMs;
+  const isNearEnd = isNearTranscriptEnd(until, time);
   const { data: latest } = useQuery({
     ...transcriptQuery(fileId),
-    refetchInterval: isNearEnd && askAgainMs,
+    refetchInterval: isNearEnd && askForMoreMs,
   });
   const latestEnd = latest?.transcript?.until ?? Number.POSITIVE_INFINITY;
   // Someone who listens far ahead of it needs the new lines only once they get there.
   const hasMore =
-    isNearEnd && latest?.transcript && latestEnd > Math.max(until, time);
+    until !== null &&
+    isNearEnd &&
+    latest?.transcript &&
+    latestEnd > Math.max(until, time);
   useEffect(() => {
     if (!hasMore) return;
     void refetch();
-    const again = setInterval(() => void refetch(), askAgainMs);
+    const again = setInterval(() => void refetch(), askForMoreMs);
     return () => clearInterval(again);
   }, [hasMore, refetch]);
   const chapters = timeline?.chapters;
@@ -88,7 +88,13 @@ export function ReadAlong({
   const tabStop = Math.min(focused ?? place, lines.length - 1);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const [isFollowing, setFollowing] = useState(true);
+  const [scrolledAfterMove, setScrolledAfterMove] = useState<number | null>(
+    null,
+  );
+  const isFollowing = scrolledAfterMove !== moves;
+  // Not `moves` itself, or every line would be drawn again after a move.
+  const move = useRef(moves);
+  move.current = moves;
   /** Where the text goes by itself, and between which places it may be until it is there. */
   const way = useRef({ from: 0, to: 0, goal: 0 });
 
@@ -97,7 +103,7 @@ export function ReadAlong({
     if (!box) return;
     const spoken = box.querySelector<HTMLElement>("[aria-current], [data-end]");
     const wanted = spoken
-      ? spoken.offsetTop - box.clientHeight * placeOfLine
+      ? spoken.offsetTop - box.clientHeight * spokenLinePlace
       : 0;
     const lowest = box.scrollHeight - box.clientHeight;
     const top = Math.max(0, Math.min(wanted, lowest));
@@ -121,7 +127,7 @@ export function ReadAlong({
     const { from, to, goal } = way.current;
     const top = event.currentTarget.scrollTop;
     if (Math.abs(top - goal) < 2) way.current = { from: goal, to: goal, goal };
-    else if (top < from - 2 || top > to + 2) setFollowing(false);
+    else if (top < from - 2 || top > to + 2) setScrolledAfterMove(moves);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown changes with the lines and the place in them
@@ -150,7 +156,6 @@ export function ReadAlong({
     (event: MouseEvent<HTMLElement>) => {
       const line = lines[lineIndex(event.currentTarget)];
       if (!line || !book) return;
-      setFollowing(true);
       void openAt(book, fileId, line.start, 0);
     },
     [lines, book, fileId, openAt],
@@ -167,7 +172,7 @@ export function ReadAlong({
         event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
-      setFollowing(false);
+      setScrolledAfterMove(move.current);
       focusLine(lineIndex(event.currentTarget) + step);
     },
     [focusLine],
@@ -228,7 +233,7 @@ export function ReadAlong({
               // The button goes away. Only the keyboard needs a new place:
               // after a click, Space should still pause the audio.
               if (event.detail === 0) focusLine(place, { preventScroll: true });
-              setFollowing(true);
+              setScrolledAfterMove(null);
             }}
             className="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full shadow-lg"
           >

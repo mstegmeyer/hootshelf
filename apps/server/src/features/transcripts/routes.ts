@@ -63,9 +63,19 @@ const TranscriptState = z
 
 const TranscriptLines = z
   .object({
+    sha256: z.string().openapi({
+      description:
+        "The audiobook's, as in the library: whether the lines belong to a copy of it",
+    }),
+    createdAt: z.number().int().openapi({
+      description: "When the transcript was made",
+    }),
     until: z.number().int().nullable().openapi({
       description:
         "How far an unfinished transcript reaches, in milliseconds; null when it is complete",
+    }),
+    inBrowser: z.boolean().openapi({
+      description: "Whether it was made in the browser, not uploaded",
     }),
     lines: z
       .array(

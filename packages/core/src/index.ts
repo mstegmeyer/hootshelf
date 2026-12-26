@@ -199,9 +199,12 @@ export {
   skipLengths,
 } from "./player-settings.ts";
 export {
+  askForMoreMs,
   type ChapterLines,
+  isNearTranscriptEnd,
   linesByChapter,
   spokenLineAt,
+  spokenLinePlace,
 } from "./read-along.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {
@@ -212,6 +215,7 @@ export {
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export { placeAfterPause } from "./rewind.ts";
 export { safeName, unknownAuthor } from "./safe-name.ts";
+export { type SearchStatus, searchStatus } from "./search-status.ts";
 export {
   latestOf,
   maxDuration,

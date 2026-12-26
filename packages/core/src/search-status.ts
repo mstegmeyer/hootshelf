@@ -1,4 +1,4 @@
-import { lineQuery } from "@hootshelf/core";
+import { lineQuery } from "./line-search.ts";
 
 export type SearchStatus =
   "typeMore" | "searching" | "nothing" | "tooMany" | "found";

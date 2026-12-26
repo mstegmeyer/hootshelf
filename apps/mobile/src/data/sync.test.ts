@@ -1645,6 +1645,7 @@ describe("what the runs found", () => {
       marks: false,
       highlights: false,
       playerSettings: false,
+      transcripts: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1663,6 +1664,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
 
     h.net.fault = () => "fail";
@@ -1678,6 +1680,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1691,6 +1694,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
 
     const offeringNewerFormat = {
@@ -1718,6 +1722,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1731,6 +1736,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
 
     h.net.fault = (request) =>
@@ -1747,6 +1753,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1767,6 +1774,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
 
     await expectSynced(h);
@@ -1781,6 +1789,7 @@ describe("what the runs found", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

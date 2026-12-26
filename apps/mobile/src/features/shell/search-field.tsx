@@ -13,7 +13,11 @@ export function SearchField({
   ...input
 }: Pick<
   TextInputProps,
-  "onChangeText" | "onSubmitEditing" | "autoFocus" | "autoCapitalize"
+  | "onChangeText"
+  | "onSubmitEditing"
+  | "autoFocus"
+  | "autoCapitalize"
+  | "defaultValue"
 > & { label: string }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);

@@ -167,9 +167,14 @@ test("scrolling by hand stops the following until it is asked for", async ({
   });
   await expect(back(player)).toBeVisible();
 
-  if (!isDesktop()) return;
-  await back(player).click();
+  // Moving to another place asks for it too.
+  await last.evaluate((element) => element.scrollIntoView());
+  await expect(last).toBeInViewport();
+  await player.getByRole("button", { name: /^Back \d+ seconds/ }).click();
   await expect(back(player)).toBeHidden();
+  await expect(player.locator("[aria-current=true]")).toBeInViewport();
+
+  if (!isDesktop()) return;
   await line(player, 20).hover();
   await page.mouse.wheel(0, 300);
   await expect(back(player)).toBeVisible();

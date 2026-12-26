@@ -2,7 +2,13 @@ import { chapterAt, clock, sleepMinutesLeft } from "@hootshelf/core";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { stillPlayable } from "../../data/open-player.ts";
 import { playerSettings } from "../../data/player-settings.ts";
@@ -21,11 +27,15 @@ import {
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
-import { readableColumn } from "../shell/layout.ts";
+import { readableColumn, twoPaneMinWidth } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
+import { useServerReachable } from "../sync/refresh.ts";
+import { ReadAlong } from "../transcripts/read-along.tsx";
+import { useTranscriptLines } from "../transcripts/use-transcript-lines.ts";
 import { IconButton, PillButton, SkipButton } from "./controls.tsx";
 import {
   openPlayer,
@@ -38,9 +48,12 @@ import {
 } from "./player-session.ts";
 import { useSmoothTime } from "./smooth-time.ts";
 
+/** The audiobook whose text is open, also when the player is shown again. */
+let readFileId: string | null = null;
+
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "marks"]);
+  const { t } = useTranslation(["audiobooks", "marks", "transcripts"]);
   const format = useFormat();
   const { bookId, fileId } = useLocalSearchParams<{
     bookId?: string;
@@ -82,6 +95,18 @@ export function PlayerScreen() {
     };
   }, [bookId, fileId]);
 
+  const transcript = useTranscriptLines(session?.fileId, session?.time ?? 0);
+  const [readId, setReadId] = useState(readFileId);
+  const reads = transcript !== null && readId === session?.fileId;
+  const reachable = useServerReachable();
+  const width = usePaneWidth();
+  const { height } = useWindowDimensions();
+  // From this width, iOS shows the sheet as a card that is lower than the window.
+  const isCard = process.env.EXPO_OS === "ios" && width >= twoPaneMinWidth;
+  const textHeight = isCard
+    ? textInCard
+    : Math.min(Math.max(height - besideText, leastText), mostText);
+
   const bookmarks = usePlayerMarks(session);
   const screenReader = useScreenReader();
 
@@ -121,6 +146,10 @@ export function PlayerScreen() {
     session.line.chapters.length > 0
       ? t("player.chapters")
       : t("marks:bookmarks");
+  const toggleText = () => {
+    readFileId = reads ? null : session.fileId;
+    setReadId(readFileId);
+  };
   const finish = () =>
     router.push({
       pathname: "/finish-date",
@@ -134,6 +163,8 @@ export function PlayerScreen() {
         styles.content,
         { paddingBottom: insets.bottom + 16 },
       ]}
+      // While the text still glides on iOS, this one would take every tap on the controls.
+      disableScrollViewPanResponder={reads}
     >
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
@@ -144,19 +175,21 @@ export function PlayerScreen() {
         {/* On top: the sheet hangs from the bottom, so the controls stay put when it goes. */}
         <ListeningStartBar bookId={session.bookId} />
         <View style={styles.heading}>
-          <BookCover
-            id={session.bookId}
-            title={session.title}
-            authors={session.authors}
-            thumbnailUrl={session.thumbnailUrl}
-            size="small"
-            width={coverWidth}
-          />
+          {!reads && (
+            <BookCover
+              id={session.bookId}
+              title={session.title}
+              authors={session.authors}
+              thumbnailUrl={session.thumbnailUrl}
+              size="small"
+              width={coverWidth}
+            />
+          )}
           <View style={styles.titles}>
-            <Text style={styles.title} numberOfLines={3}>
+            <Text style={styles.title} numberOfLines={reads ? 1 : 3}>
               {session.title}
             </Text>
-            {session.authors.length > 0 && (
+            {!reads && session.authors.length > 0 && (
               <Text style={styles.author} numberOfLines={2}>
                 {session.authors.join(", ")}
               </Text>
@@ -168,7 +201,7 @@ export function PlayerScreen() {
               </AlertText>
             ) : (
               chapterTitle !== "" && (
-                <Text style={styles.chapter} numberOfLines={2}>
+                <Text style={styles.chapter} numberOfLines={reads ? 1 : 2}>
                   {chapterTitle}
                 </Text>
               )
@@ -187,6 +220,14 @@ export function PlayerScreen() {
             />
           )}
         </View>
+
+        {reads && (
+          <ReadAlong
+            session={session}
+            transcript={transcript}
+            height={textHeight}
+          />
+        )}
 
         {session.failed && (
           <AlertText style={styles.message}>{t("player.failed")}</AlertText>
@@ -266,6 +307,27 @@ export function PlayerScreen() {
               onPress={() => router.push("/player-chapters")}
             />
           )}
+          {transcript && (
+            <>
+              <PillButton
+                symbol="text.alignleft"
+                label={t("transcripts:readAlong.action")}
+                selected={reads}
+                onPress={toggleText}
+              />
+              <PillButton
+                symbol="magnifyingglass"
+                label={t("transcripts:search")}
+                disabled={!reachable}
+                onPress={() =>
+                  router.push({
+                    pathname: "/search-lines",
+                    params: { fileId: session.fileId, overPlayer: "1" },
+                  })
+                }
+              />
+            </>
+          )}
         </View>
       </View>
     </ScrollView>
@@ -291,6 +353,13 @@ function ListeningStartBar({ bookId }: { bookId: string }) {
 }
 
 const coverWidth = 88;
+
+/** The height of the text: what the window has left beside the controls, within limits. */
+const besideText = 520;
+const leastText = 200;
+const mostText = 480;
+/** What the controls leave of a card's 660 points. */
+const textInCard = 205;
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({

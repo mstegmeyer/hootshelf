@@ -36,3 +36,6 @@ An audiobook that is not on the device plays from the server and is downloaded
 meanwhile, under the same Wi-Fi rule, also when you removed its download
 before (see [Listening](Listening.md)). It stays until you remove it, also
 after you finish the book. An e-book is always downloaded before it opens.
+
+The [text to read along](Listening.md#read-along) comes with a downloaded
+audiobook. Searching for a line needs the server.

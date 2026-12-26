@@ -108,6 +108,14 @@ export function isDownloaded(db: LocalDb, fileId: string) {
   return row !== null && row.how !== "declined";
 }
 
+export const downloadedAudiobooks = (db: LocalDb) =>
+  db
+    .select()
+    .from(download)
+    .all()
+    .filter((row) => row.format === "audio" && row.how !== "declined")
+    .map((row) => row.fileId);
+
 /** The names the downloaded files have in the folder: `<fileId>.<format>`, and `<fileId>` for an audiobook's folder. */
 export function downloadedFileNames(db: LocalDb) {
   return new Set(

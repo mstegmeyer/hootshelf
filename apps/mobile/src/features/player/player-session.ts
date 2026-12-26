@@ -85,8 +85,10 @@ export type PlayerSession = {
   atEnd: boolean;
   /** A track is broken, or neither the device nor the server has it. */
   failed: boolean;
-  /** Where "Back to where you were" leads after a jump to a bookmark, until the next move. */
+  /** Where "Back to where you were" leads after a jump to a bookmark or a line, until the next move. */
   backTo: number | null;
+  /** How often the person has moved to another place. */
+  moves: number;
 };
 
 const saveEvery = 10_000;
@@ -602,6 +604,7 @@ export async function openPlayer(file: {
     atEnd: false,
     failed: false,
     backTo: null,
+    moves: 0,
   });
   const appState = AppState.addEventListener("change", (state) => {
     if (state !== "background" || !session) return;
@@ -793,6 +796,9 @@ export function seekTo(time: number) {
   const starts = asking?.waiting ?? false;
   asking = null;
   untouched = false;
+  if (starts) sleptAt = null;
+  // As in `playOn`, which this play does not come to any more.
+  const isOver = starts && sleepDue(s.sleep, Date.now(), s.time);
   const target = Math.round(Math.min(Math.max(time, 0), s.line.duration));
   if (s.playing) pausedAt = null;
   // Going back by hand moves the saved place too.
@@ -806,7 +812,11 @@ export function seekTo(time: number) {
   } else {
     loadTrack(target, s.playing);
   }
-  update({ sleep: sleepAfterMove(s.sleep, s.line, target), backTo: null });
+  update({
+    sleep: isOver ? null : sleepAfterMove(s.sleep, s.line, target),
+    backTo: null,
+    moves: s.moves + 1,
+  });
   fadeOut();
   lastSeek = Date.now();
   // Moved on purpose: log it now, since closing the player sheet or pausing may
@@ -814,11 +824,11 @@ export function seekTo(time: number) {
   flush(s, target);
 }
 
-/** Plays a bookmarked moment from a little before it, keeping the way back. */
-export function jumpToMark(at: number) {
+/** Plays a bookmarked moment or a line from a little before it, keeping the way back. */
+export function jumpToMark(at: number, leadMs = markLeadMs) {
   if (!session) return;
   const from = session.backTo ?? session.time;
-  seekTo(at - markLeadMs);
+  seekTo(at - leadMs);
   update({ backTo: from });
 }
 

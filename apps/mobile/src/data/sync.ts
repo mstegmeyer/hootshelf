@@ -91,6 +91,8 @@ export type SyncState = {
   highlights: boolean;
   /** The server stores each person's settings for the audiobook player. */
   playerSettings: boolean;
+  /** The server keeps transcripts of audiobooks. */
+  transcripts: boolean;
 };
 
 const stateKey = "sync";
@@ -105,6 +107,7 @@ const unknownState: SyncState = {
   marks: false,
   highlights: false,
   playerSettings: false,
+  transcripts: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -330,7 +333,7 @@ function send(
   }
 }
 
-type Answer = {
+export type Answer = {
   ok: boolean;
   status: number;
   statusText: string;
@@ -339,7 +342,7 @@ type Answer = {
 };
 
 /** The API's own error in an answer; undefined when something else answered. */
-async function apiErrorOf(res: Answer) {
+export async function apiErrorOf(res: Answer) {
   const body: unknown = await res.json().catch(() => undefined);
   const error =
     body && typeof body === "object" && "error" in body
@@ -463,6 +466,7 @@ async function checkInstance(
     marks: info.capabilities.marks ?? false,
     highlights: info.capabilities.highlights ?? false,
     playerSettings: info.capabilities.playerSettings ?? false,
+    transcripts: info.capabilities.transcripts ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
