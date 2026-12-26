@@ -182,7 +182,7 @@ export function ConfirmToAddSheet() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
+    content: { ...readableColumn, padding: 20, gap: 14 },
     muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   }),
 );

@@ -4,7 +4,6 @@ import {
   Alert,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -21,6 +20,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
@@ -57,8 +57,7 @@ export function LocationsScreen() {
           onPress={() => router.push("/location")}
         />
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+      <PageScroll
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -80,7 +79,7 @@ export function LocationsScreen() {
           </Rows>
         )}
         {!reachable && <NeedsServerHint />}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -268,7 +267,7 @@ function useLocationMenu(locations: LocationNode[], checks: OpenChecks) {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     row: {
       flexDirection: "row",
       alignItems: "center",

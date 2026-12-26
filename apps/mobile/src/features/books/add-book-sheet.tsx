@@ -801,7 +801,7 @@ function Result({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 20 },
+    content: { ...readableColumn, padding: 20, gap: 20 },
     tab: { gap: 20 },
     footer: { gap: 12 },
     withFile: { gap: 4, alignItems: "flex-start" },

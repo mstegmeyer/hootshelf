@@ -9,6 +9,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from "react-native-safe-area-context";
+import { useSheetBottom } from "./sheet.tsx";
 
 /**
  * The content of a sheet that has a navigation bar and text fields.
@@ -28,6 +29,7 @@ export function ModalScroll({
   contentContainerStyle: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  const bottom = useSheetBottom();
   return (
     <SafeAreaProvider>
       <SafeAreaInsetsContext.Consumer>
@@ -37,7 +39,10 @@ export function ModalScroll({
               ref={ref}
               contentInset={{ top: insets.top, bottom: insets.bottom }}
               contentOffset={{ x: 0, y: -insets.top }}
-              contentContainerStyle={contentContainerStyle}
+              contentContainerStyle={[
+                contentContainerStyle,
+                { paddingBottom: bottom + 32 },
+              ]}
               automaticallyAdjustKeyboardInsets
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
