@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
+import type { FilePatterns } from "@hootshelf/core";
 import { and, asc, eq } from "drizzle-orm";
 import { throwConstraintConflict } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
@@ -74,20 +75,21 @@ async function othersIn(folder: string, tracks: string[]) {
   );
 }
 
-/** Where the book's audiobook belongs by the names it has now. */
+/** Where `patterns` put the book's audiobook by the names it has now. */
 const placeOf = (
   db: Db,
   audiobookDir: string,
   bookId: string,
   tracks: { title: string; path: string }[],
   others: string[],
+  patterns: FilePatterns,
   current?: { id: string; path: string },
 ) =>
   placeAudiobook(
     db,
     audiobookDir,
     bookNames(db, bookId),
-    getFilePatterns(db),
+    patterns,
     {
       tracks: tracks.map(({ title, path }) => ({
         title,
@@ -179,6 +181,7 @@ async function storeInTurn(
     bookId,
     layout.tracks,
     others,
+    getFilePatterns(db),
     existing,
   );
   const source = relative(audiobookDir, staged.root);
@@ -274,6 +277,43 @@ async function storeInTurn(
 }
 
 /**
+ * What brings a stored audiobook to where `patterns` want it: the place, and a
+ * move for each of its files, tracks first, also for one that stays.
+ */
+export async function planAudiobook(
+  db: Db,
+  audiobookDir: string,
+  file: { id: string; bookId: string; path: string },
+  patterns: FilePatterns,
+) {
+  const tracks = tracksOf(db, file.id);
+  const trackPaths = tracks.map((track) => track.path);
+  const folder = join(audiobookDir, file.path);
+  // The folder of a missing audiobook can be gone altogether.
+  const others =
+    trackPaths.includes(file.path) || !existsSync(folder)
+      ? []
+      : await othersIn(
+          folder,
+          trackPaths.map((path) => path.slice(file.path.length + 1)),
+        );
+  const place = placeOf(
+    db,
+    audiobookDir,
+    file.bookId,
+    tracks,
+    others,
+    patterns,
+    file,
+  );
+  const moves = movesTo(place, [
+    ...trackPaths,
+    ...others.map((path) => `${file.path}/${path}`),
+  ]);
+  return { tracks, place, moves };
+}
+
+/**
  * Moves the files of the book's audiobook to where the patterns want them.
  * One that is "kept" was there already, and of one that is "missing" at least
  * a track is gone, so that all of it stays where it is.
@@ -290,17 +330,14 @@ async function syncInTurn(db: Db, { audiobookDir }: Paths, bookId: string) {
   const file = audioFileOf(db, bookId);
   if (!file) return "none";
   await undoPending(db, audiobookDir, file.id);
-  const tracks = tracksOf(db, file.id);
-  if (audiobookMissing(audiobookDir, tracks)) return "missing";
-  const trackPaths = tracks.map((track) => track.path);
-  const others = trackPaths.includes(file.path)
-    ? []
-    : await othersIn(
-        join(audiobookDir, file.path),
-        trackPaths.map((path) => path.slice(file.path.length + 1)),
-      );
+  if (audiobookMissing(audiobookDir, tracksOf(db, file.id))) return "missing";
 
-  const place = placeOf(db, audiobookDir, bookId, tracks, others, file);
+  const { tracks, place, moves } = await planAudiobook(
+    db,
+    audiobookDir,
+    file,
+    getFilePatterns(db),
+  );
   const commit = (tx: Pick<Db, "update">) => {
     tx.update(bookFile)
       .set({ path: place.path })
@@ -313,10 +350,6 @@ async function syncInTurn(db: Db, { audiobookDir }: Paths, bookId: string) {
         .run();
     });
   };
-  const moves = movesTo(place, [
-    ...trackPaths,
-    ...others.map((path) => `${file.path}/${path}`),
-  ]);
   const changed = moves.filter(({ from, to }) => from !== to);
   const [first] = changed;
   if (!first) {
