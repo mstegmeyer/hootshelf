@@ -56,8 +56,10 @@ function migrationsUpTo(tag: string) {
   return folder;
 }
 
-it("waits for locks and writes ahead", () => {
+it("waits for locks, writes ahead and flushes every commit", () => {
   const sqlite = openDatabase(tempDir()).$client;
+  const full = 2;
+  expect(sqlite.pragma("synchronous", { simple: true })).toBe(full);
   expect(sqlite.pragma("busy_timeout", { simple: true })).toBe(5000);
   expect(sqlite.pragma("journal_mode", { simple: true })).toBe("wal");
   sqlite.close();

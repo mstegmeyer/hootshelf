@@ -30,6 +30,7 @@ import { stopBeforeCommit, stopHere } from "../../test/stop.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
 import { movePath } from "../files/move.ts";
 import {
+  clearPending,
   type PendingReplace,
   pendingEntries,
   recordPending,
@@ -2015,6 +2016,38 @@ describe("recovering at startup", () => {
         }
       },
     );
+
+    it("keeps the only copy when a power cut took the entry", async () => {
+      const app = await setup();
+      const { id } = (await app.addTwoFiles()).body;
+      setTitle(app, id, "Renamed");
+      const restore = await stopAt(app, 2, undefined, () =>
+        syncAudiobook(app.db, app.paths, id),
+      );
+      restore?.();
+      for (const { key } of pendingEntries(app.db)) clearPending(app.db, key);
+      const asides = () =>
+        readdirSync(app.audiobookDir).filter((name) =>
+          name.startsWith(".replaced-"),
+        );
+      const [aside = ""] = asides();
+      const tree = treeOf(app.audiobookDir);
+      expect(tree[`${aside}/01 - One.mp3`]).toBe(trackRows(app, id)[0]?.sha256);
+
+      vi.mocked(console.warn).mockClear();
+      await recoverReplacements(app.db, app.paths);
+      expect(treeOf(app.audiobookDir)).toEqual(tree);
+      expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(aside),
+      );
+
+      // Put back by hand, so that nothing needs an aside any more.
+      renameSync(app.audioPath(aside), app.audioPath("Author, Ada/Two Files"));
+      mkdirSync(app.audioPath(aside));
+      await recoverReplacements(app.db, app.paths);
+      expect(asides()).toEqual([]);
+      expectPlayable(app, id);
+    });
 
     it("leaves alone what a later change put in the same place", async () => {
       const app = await setup();

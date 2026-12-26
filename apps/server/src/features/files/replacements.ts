@@ -405,6 +405,13 @@ async function foldersIn(folder: string): Promise<string[]> {
   return found;
 }
 
+const isAnyTrackMissing = (db: Db, audiobookDir: string) =>
+  db
+    .select({ path: audioTrack.path })
+    .from(audioTrack)
+    .all()
+    .some(({ path }) => !existsSync(join(audiobookDir, path)));
+
 /** What the log says is back, or gone, after a change was undone. */
 function undoneFiles({ target, aside, moves }: PendingReplace) {
   if (aside) return `restored ${aside.from}`;
@@ -417,7 +424,8 @@ function undoneFiles({ target, aside, moves }: PendingReplace) {
  * the middle of a change: every pending change is undone, and asides of
  * committed changes, temporary e-book files and partial cross-device copies
  * are deleted. An audiobook's change that cannot be undone keeps its entry and
- * its aside for the next start. Runs at startup, before the server takes requests.
+ * its aside for the next start, and an aside without an entry stays while an
+ * audiobook misses a track. Runs at startup, before the server takes requests.
  */
 export async function recoverReplacements(
   db: Db,
@@ -449,7 +457,17 @@ export async function recoverReplacements(
   }
 
   // What is left belongs to changes that committed, or is a copy made to be
-  // deleted.
+  // deleted. A power cut can take an entry with it, though, or the moves that
+  // a commit relies on: an aside may be the only copy while a track is missing.
+  const asides = (await namesIn(paths.audiobookDir))
+    .map(({ name }) => name)
+    .filter((name) => audiobookAsideName.test(name) && !kept.has(name));
+  if (asides.length > 0 && isAnyTrackMissing(db, paths.audiobookDir)) {
+    console.warn(
+      `Kept ${asides.join(", ")} in ${paths.audiobookDir}, which may hold the missing files of an audiobook`,
+    );
+    for (const aside of asides) kept.add(aside);
+  }
   await removeMatching(paths.audiobookDir, audiobookAsideName, kept);
   for (const folder of await foldersIn(paths.audiobookDir)) {
     await removeMatching(folder, movingName);
