@@ -17,6 +17,7 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSheetBottom } from "../shell/sheet.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { jumpToMark, seekTo, usePlayerSession } from "./player-session.ts";
 
@@ -25,6 +26,7 @@ const rowHeight = 52;
 export function ChaptersSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks"]);
+  const bottom = useSheetBottom();
   const session = usePlayerSession();
   const offered = useSyncState().marks;
   const colors = useColors();
@@ -74,7 +76,7 @@ export function ChaptersSheet() {
         <RemovedLine notice={notice} ink={colors.ink} accent={colors.accent} />
       )}
       {tab === "bookmarks" ? (
-        <ScrollView>
+        <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>
           {marks.length === 0 ? (
             <NoMarks text={t("marks:emptyListening")} colors={listColors} />
           ) : (
@@ -98,6 +100,7 @@ export function ChaptersSheet() {
       ) : (
         <FlatList
           data={chapters}
+          contentContainerStyle={{ paddingBottom: bottom }}
           keyExtractor={(chapter) => String(chapter.position)}
           getItemLayout={(_, index) => ({
             length: rowHeight,

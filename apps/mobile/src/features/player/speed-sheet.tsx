@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useSheetBottom } from "../shell/sheet.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { usePlayerSession } from "./player-session.ts";
 import { SpeedSlider, useSpeedLabel } from "./speed-slider.tsx";
@@ -11,6 +12,7 @@ export function SpeedSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("audiobooks");
   const label = useSpeedLabel();
+  const bottom = useSheetBottom();
   const session = usePlayerSession();
   const focused = useIsFocused();
   useEffect(() => {
@@ -19,7 +21,10 @@ export function SpeedSheet() {
   if (!session) return null;
 
   return (
-    <View collapsable={false} style={styles.sheet}>
+    <View
+      collapsable={false}
+      style={[styles.sheet, { paddingBottom: bottom + 32 }]}
+    >
       <Text style={styles.heading}>{t("player.speed")}</Text>
       <Text style={styles.value}>{label(session.rate)}</Text>
       <SpeedSlider rate={session.rate} />
@@ -29,7 +34,7 @@ export function SpeedSheet() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    sheet: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
+    sheet: { paddingHorizontal: 20, paddingTop: 24 },
     heading: {
       ...titleFont,
       fontSize: 20,

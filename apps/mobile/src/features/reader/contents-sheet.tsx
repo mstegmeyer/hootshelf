@@ -18,6 +18,7 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSheetBottom } from "../shell/sheet.tsx";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -32,6 +33,7 @@ export function ContentsSheet() {
   const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
   const { palette } = useReaderLook();
+  const bottom = useSheetBottom();
   const session = useReaderSession();
   const offered = useSyncState().marks;
   const all = useMarks(session?.bookId ?? "");
@@ -108,7 +110,7 @@ export function ContentsSheet() {
         />
       )}
       {tab === "bookmarks" ? (
-        <ScrollView>
+        <ScrollView contentContainerStyle={{ paddingBottom: bottom }}>
           {marks.length === 0 ? (
             <NoMarks text={t("marks:emptyReading")} colors={colors} />
           ) : (
@@ -127,6 +129,7 @@ export function ContentsSheet() {
       ) : (
         <FlatList
           data={chapters}
+          contentContainerStyle={{ paddingBottom: bottom }}
           keyExtractor={(_, index) => String(index)}
           getItemLayout={(_, index) => ({
             length: rowHeight,
