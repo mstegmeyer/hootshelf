@@ -16,6 +16,20 @@ Your progress is logged as you listen (see
 [Reading and progress](Reading-and-Progress.md)).
 For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
+## Settings
+
+In the browser, **Settings → Listening** holds the speed, how far the skip
+buttons go back and forward (10, 15, 30, 45 or 60 seconds) and **Go back a
+little after a pause**. The server keeps them for each person.
+
+With going back on, as it is at first, Play in the browser starts a little
+earlier: 5 seconds after a short pause, 15 after 10 minutes and 30 after a day.
+It does not after a pause under 10 seconds or from a place you just jumped to,
+and it never goes back past the start of the chapter. What you hear twice does
+not count twice.
+
+The phone apps do not use these settings yet.
+
 ## Bookmarks
 
 The bookmark button in the full player, or in the browser's player bar, keeps
