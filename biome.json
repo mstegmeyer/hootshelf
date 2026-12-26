@@ -9,6 +9,7 @@
     "includes": [
       "**",
       "!**/drizzle/meta",
+      "!apps/web/src/features/transcripts/earshot",
       "!apps/mobile/assets/*.icon",
       "!apps/mobile/plugins/share-extension/SharePreprocessor.js"
     ]
