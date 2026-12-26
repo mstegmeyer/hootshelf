@@ -20,7 +20,15 @@ import {
   patternLayouts,
 } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { book, bookFile, meta, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
@@ -58,6 +66,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     rename: holdable("rename", real.rename),
   };
 });
+
+vi.mock("../files/turns.ts", { spy: true });
 
 type BookFile = {
   id: string;
@@ -1143,10 +1153,16 @@ describe("changes while an EPUB waits to be written", () => {
   function holdLine() {
     const { promise, resolve } = Promise.withResolvers<void>();
     void inTurn("epub", () => promise);
+    // A test that fails would else block every later one.
+    onTestFinished(() => resolve());
     return resolve;
   }
 
-  /** Starts adding `epub` as a book and waits until only its file is missing. */
+  /** How many EPUBs have joined the line so far, with those that keep it. */
+  const joinedLine = () =>
+    vi.mocked(inTurn).mock.calls.filter(([key]) => key === "epub").length;
+
+  /** Starts adding `epub` as a book and waits until its file is in the line. */
   async function startAdding(
     epub: Uint8Array,
     title: string,
@@ -1156,8 +1172,9 @@ describe("changes while an EPUB waits to be written", () => {
     const { id: upload } = (await t.stage(epub)).body;
     const books = () => t.app.db.select().from(book).all();
     const release = holdLine();
+    const joined = joinedLine();
     const adding = t.call("/books", "POST", { title, upload });
-    await vi.waitFor(() => expect(books()).toHaveLength(1));
+    await vi.waitFor(() => expect(joinedLine()).toBe(joined + 1));
     const id = books()[0]?.id ?? "";
     return { ...t, upload, books, release, adding, id };
   }
