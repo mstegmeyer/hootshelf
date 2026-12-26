@@ -1,8 +1,15 @@
-import { chmodSync, existsSync, readFileSync, renameSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout } from "node:timers/promises";
 import { type FilePatterns, patternLayouts } from "@hootshelf/core";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getMeta } from "../../db/meta.ts";
 import { audioTrack, bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
@@ -11,9 +18,11 @@ import {
   addEbook as addEbookTo,
   bareBook,
 } from "../../test/books.ts";
+import { audiobookTurn } from "../audiobooks/store.ts";
 import { removeBooks } from "../books/remove.ts";
 import type { BookInput } from "../books/service.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
+import { updateFilePatterns } from "../file-patterns/settings.ts";
 import {
   findMoves,
   nameCheckSettled,
@@ -22,6 +31,33 @@ import {
   resumeNameCheck,
   stopNameCheck,
 } from "./check-names.ts";
+import { inTurn } from "./turns.ts";
+
+/** Told of every turn that is asked for, to act at that moment. */
+const turns = vi.hoisted((): { onAsk?: (key: string) => void } => ({}));
+vi.mock("./turns.ts", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./turns.ts")>();
+  return {
+    ...real,
+    inTurn: <T>(key: string, work: () => Promise<T>) => {
+      turns.onAsk?.(key);
+      return real.inTurn(key, work);
+    },
+  };
+});
+afterEach(() => {
+  turns.onAsk = undefined;
+});
+
+/** Keeps the turn, as storing a file does, until the returned function. */
+function holdTurn(key: string, whenLetGo: () => void = () => {}) {
+  const held = Promise.withResolvers<void>();
+  const turn = inTurn(key, () => held.promise.then(whenLetGo));
+  return () => {
+    held.resolve();
+    return turn;
+  };
+}
 
 const layoutOf = (id: "title" | "series" | "flat") =>
   patternLayouts.find((layout) => layout.id === id)?.patterns as FilePatterns;
@@ -101,6 +137,10 @@ const inSeriesLayout = [
   "Herbert, Frank/Saga/01 - Epsilon/02 - Part 2.mp3",
 ];
 
+/** A file beside the tracks, so that looking needs the folder's content. */
+const addExtra = (folder: string) =>
+  writeFileSync(join(folder, "cover.jpg"), "cover");
+
 async function check(app: App, bookIds?: string[]) {
   queueNameCheck(app, bookIds);
   await nameCheckSettled(app.db);
@@ -137,6 +177,59 @@ describe("what would move", () => {
     expect(app.rowPaths()).toEqual(before);
     app.expectFilesThere();
   });
+
+  it("does not wait for the books' turns", async () => {
+    const app = await setup();
+    const [a] = addLibrary(app) as [string];
+    const releases = [holdTurn(a), holdTurn(audiobookTurn(a))];
+
+    const found = await findMoves(app.db, app.paths, layoutOf("series"));
+
+    expect(found.moves).toHaveLength(5);
+    await Promise.all(releases.map((release) => release()));
+  });
+
+  it("names the first file that changes", async () => {
+    const app = await setup();
+    const id = app.addBook("Dune");
+    app.addAudiobook(id, "Herbert, Frank/Dune", [
+      "01 - Part 1.mp3",
+      "second.mp3",
+    ]);
+
+    const { moves } = await findMoves(app.db, app.paths, layoutOf("title"));
+
+    expect(moves).toEqual([
+      {
+        bookId: id,
+        kind: "audiobook",
+        from: "Herbert, Frank/Dune/second.mp3",
+        to: "Herbert, Frank/Dune/02 - Part 2.mp3",
+      },
+    ]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "passes over a book it cannot look at without a word",
+    async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const app = await setup();
+      addLibrary(app);
+      const folder = join(app.audiobookDir, "Herbert, Frank/Delta");
+      addExtra(folder);
+      chmodSync(folder, 0o000);
+
+      try {
+        const found = await findMoves(app.db, app.paths, layoutOf("series"));
+        expect(found.moves).toHaveLength(4);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    },
+  );
 });
 
 describe("bringing all books in line", () => {
@@ -235,6 +328,150 @@ describe("bringing all books in line", () => {
     expect(app.rowPaths()).toEqual(inSeriesLayout);
   });
 
+  it.each([
+    ["e-book", (id: string) => id],
+    ["audiobook", audiobookTurn],
+  ])(
+    "waits for the %s of a book that is being stored",
+    async (kind, turnOf) => {
+      const app = await setup();
+      const id = app.addBook("Dune", { seriesName: "Saga" });
+      const release = holdTurn(turnOf(id), () => {
+        // Committed at the place chosen before the patterns changed.
+        if (kind === "e-book") app.addEbook(id, "Herbert, Frank/Dune.epub");
+        else app.addAudiobook(id, "Herbert, Frank/Dune", ["01 - Part 1.mp3"]);
+      });
+      storeFilePatterns(app.db, layoutOf("series"));
+      queueNameCheck(app);
+      await setTimeout(50);
+
+      await release();
+      await nameCheckSettled(app.db);
+
+      expect(app.rowPaths()[0]).toMatch(/^Herbert, Frank\/Saga\/Dune/);
+      app.expectFilesThere();
+      expect(app.isChecked()).toBe(true);
+    },
+  );
+
+  it("follows patterns that change during a run", async () => {
+    const app = await setup();
+    addLibrary(app);
+    storeFilePatterns(app.db, layoutOf("series"));
+    queueNameCheck(app);
+    while (nameCheckStatus(app.db).moving?.done === 0) await setImmediate();
+
+    storeFilePatterns(app.db, layoutOf("flat"));
+    queueNameCheck(app);
+    await nameCheckSettled(app.db);
+
+    expect(app.rowPaths().slice(0, 3)).toEqual([
+      "Herbert, Frank - Alpha.epub",
+      "Herbert, Frank - Beta.epub",
+      "Herbert, Frank - Gamma.epub",
+    ]);
+    app.expectFilesThere();
+    expect(app.isChecked()).toBe(true);
+  });
+
+  it("takes up books asked for while it looks a last time", async () => {
+    const app = await setup();
+    const lost = app.addBook("Lost");
+    app.addEbook(lost, "Herbert, Frank/Lost.epub");
+    rmSync(join(app.ebookDir, "Herbert, Frank/Lost.epub"));
+    const later = app.addBook("Later");
+    let looks = 0;
+    turns.onAsk = (key) => {
+      // Looked at twice by the run, and once more at its end.
+      if (key !== lost || ++looks !== 3) return;
+      app.addEbook(later, "old.epub");
+      queueNameCheck(app, [later]);
+    };
+    storeFilePatterns(app.db, layoutOf("flat"));
+
+    queueNameCheck(app);
+    await nameCheckSettled(app.db);
+
+    expect(app.rowPaths()).toContain("Herbert, Frank - Later.epub");
+  });
+
+  it("goes on when a folder goes away in the middle", async () => {
+    const app = await setup();
+    addLibrary(app);
+    storeFilePatterns(app.db, layoutOf("series"));
+    const away = `${app.audiobookDir}-away`;
+    const asked = new Set<string>();
+    turns.onAsk = (key) => {
+      if (!key.startsWith("audiobook ")) return;
+      // The second time is to move it: the folder goes after the first one did.
+      const hasMoved = app
+        .rowPaths()
+        .some(
+          (path) =>
+            path.includes("Saga/01 - Delta") ||
+            path.includes("Saga/01 - Epsilon"),
+        );
+      if (asked.has(key) && hasMoved && !existsSync(away)) {
+        renameSync(app.audiobookDir, away);
+      }
+      asked.add(key);
+    };
+
+    await check(app);
+
+    expect(nameCheckStatus(app.db)).toEqual({ moving: null, notMoved: 1 });
+    expect(app.isChecked()).toBe(false);
+
+    turns.onAsk = undefined;
+    renameSync(away, app.audiobookDir);
+    resumeNameCheck(app);
+    await nameCheckSettled(app.db);
+
+    expect(app.rowPaths()).toEqual(inSeriesLayout);
+    app.expectFilesThere();
+  });
+
+  it("moves on the next save after a run that did not finish", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const app = await setup();
+    addLibrary(app);
+    app.db.$client.exec(
+      "CREATE TRIGGER broken BEFORE INSERT ON meta WHEN new.key = 'files.names_checked' BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    await check(app);
+    expect(warn).toHaveBeenCalledOnce();
+    app.db.$client.exec("DROP TRIGGER broken");
+
+    updateFilePatterns(app, layoutOf("title"));
+    await nameCheckSettled(app.db);
+
+    expect(app.isChecked()).toBe(true);
+    warn.mockRestore();
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "logs a book it cannot look at once",
+    async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const app = await setup();
+      addLibrary(app);
+      const folder = join(app.audiobookDir, "Herbert, Frank/Delta");
+      addExtra(folder);
+      chmodSync(folder, 0o000);
+      storeFilePatterns(app.db, layoutOf("series"));
+
+      try {
+        await check(app);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+
+      expect(nameCheckStatus(app.db).notMoved).toBe(1);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    },
+  );
+
   it("leaves everything when the folder is not mounted", async () => {
     const app = await setup();
     addLibrary(app);
@@ -289,12 +526,18 @@ describe("bringing all books in line", () => {
   it("goes on when a book is deleted on the way to it", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const app = await setup();
-    const last = addLibrary(app)[4] as string;
+    const ids = addLibrary(app);
     storeFilePatterns(app.db, layoutOf("series"));
     queueNameCheck(app);
     while (nameCheckStatus(app.db).moving?.total === 0) await setImmediate();
 
-    await removeBooks(app.db, app.paths, [last]);
+    const waiting = app.db
+      .select()
+      .from(bookFile)
+      .all()
+      .findLast((row) => !row.path.includes("Saga"))?.bookId;
+    expect(ids).toContain(waiting);
+    await removeBooks(app.db, app.paths, [waiting as string]);
     await nameCheckSettled(app.db);
 
     expect(nameCheckStatus(app.db)).toEqual({ moving: null, notMoved: 0 });

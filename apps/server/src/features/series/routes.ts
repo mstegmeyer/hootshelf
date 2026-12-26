@@ -79,9 +79,14 @@ export const seriesRoutes = createRouter()
     }),
     (c) => {
       const { id } = c.req.valid("param");
-      const renamed = renameSeries(c.var.db, id, c.req.valid("json").name);
-      // Its files follow, as a pattern may name them by the series.
-      queueNameCheck(c.var, bookIdsIn(c.var.db, id));
+      const { name } = c.req.valid("json");
+      // One step, so that a stop cannot keep the name without the note that
+      // the files have to follow it.
+      const renamed = c.var.db.transaction(() => {
+        const series = renameSeries(c.var.db, id, name);
+        queueNameCheck(c.var, bookIdsIn(c.var.db, id));
+        return series;
+      });
       return c.json(renamed, 200);
     },
   )
