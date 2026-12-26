@@ -1,7 +1,9 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
+import { queueNameCheck } from "../files/check-names.ts";
 import {
+  bookIdsIn,
   createSeries,
   deleteSeries,
   listSeries,
@@ -71,19 +73,17 @@ export const seriesRoutes = createRouter()
       tags: ["Series"],
       summary: "Rename a series",
       description:
-        "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "The files of its books move to the names that follow from the new one, after the answer. A name another series has, ignoring case and accents, gives 409 `series_exists`.",
       request: { params: SeriesParams, body: NameBody },
       responses: { 200: json(Series, "The renamed series"), ...errors },
     }),
-    (c) =>
-      c.json(
-        renameSeries(
-          c.var.db,
-          c.req.valid("param").id,
-          c.req.valid("json").name,
-        ),
-        200,
-      ),
+    (c) => {
+      const { id } = c.req.valid("param");
+      const renamed = renameSeries(c.var.db, id, c.req.valid("json").name);
+      // Its files follow, as a pattern may name them by the series.
+      queueNameCheck(c.var, bookIdsIn(c.var.db, id));
+      return c.json(renamed, 200);
+    },
   )
   .openapi(
     createRoute({

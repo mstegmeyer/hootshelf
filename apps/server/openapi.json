@@ -13907,7 +13907,7 @@
         "tags": ["Series"]
       },
       "patch": {
-        "description": "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "description": "The files of its books move to the names that follow from the new one, after the answer. A name another series has, ignoring case and accents, gives 409 `series_exists`.",
         "parameters": [
           {
             "in": "path",

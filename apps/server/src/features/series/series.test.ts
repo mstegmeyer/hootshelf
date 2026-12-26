@@ -1,6 +1,15 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { type FilePatterns, patternLayouts } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
+import { bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { testClock } from "../../test/clock.ts";
+import { storeFilePatterns } from "../file-patterns/service.ts";
+import { nameCheckSettled } from "../files/check-names.ts";
+
+const layoutOf = (id: "series") =>
+  patternLayouts.find((layout) => layout.id === id)?.patterns as FilePatterns;
 
 type Series = {
   id: string;
@@ -81,6 +90,42 @@ describe("series", () => {
     expect((await allSeries()).some((s) => s.id === created.body.id)).toBe(
       false,
     );
+  });
+
+  it("moves the series's books to the folder of its new name", async () => {
+    const { call, db, ebookDir } = await setup();
+    const s = (await call("/series", "POST", { name: "Dune" })).body as Series;
+    const book = (
+      await call("/books", "POST", {
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        seriesId: s.id,
+        seriesPosition: 1,
+        copy: {},
+      })
+    ).body;
+    storeFilePatterns(db, layoutOf("series"));
+    const path = "Herbert, Frank/Dune/01 - Dune.epub";
+    mkdirSync(dirname(join(ebookDir, path)), { recursive: true });
+    writeFileSync(join(ebookDir, path), "bytes");
+    db.insert(bookFile)
+      .values({
+        bookId: book.id,
+        format: "epub",
+        path,
+        size: 1,
+        sha256: path,
+        uploadSha256: path,
+      })
+      .run();
+
+    await call(`/series/${s.id}`, "PATCH", { name: "Dune Chronicles" });
+    await nameCheckSettled(db);
+
+    expect(db.select().from(bookFile).get()?.path).toBe(
+      "Herbert, Frank/Dune Chronicles/01 - Dune.epub",
+    );
+    expect(existsSync(join(ebookDir, "Herbert, Frank/Dune"))).toBe(false);
   });
 
   it("rejects empty names and unknown series", async () => {
