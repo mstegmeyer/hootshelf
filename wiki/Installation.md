@@ -56,7 +56,8 @@ at once under Settings → Import & export → "Import e-books" (see [E-books](E
 One folder serves both, so a collection is copied to a single place, whatever
 it holds. `_import`, `_uploads` and
 temporary `.replaced-*` and `.moving-*` folders belong to the server; a
-replacement or move that a stop interrupted is undone at the next start.
+replacement or move that a stop interrupted is undone at the next start, which
+also removes empty folders.
 
 The server owns both file folders: it renames and moves files when a book's
 title, "Sort as" or another detail in their names changes, and writes title,

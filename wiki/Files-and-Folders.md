@@ -100,7 +100,8 @@ number at the start of a title is not repeated: track 1, titled
 - A pattern has at most 200 characters.
 - Characters that Windows, macOS or Linux do not allow become `_`, so the title
   "Either/Or" is one name, `Either_Or`, not two folders. Each name is cut at
-  100 characters and has no dot at its start or end.
+  100 characters, in scripts such as Japanese at about 80, and has no dot at its
+  start or end.
 
 ## When a name is taken
 
@@ -131,9 +132,10 @@ changes.
 
 A book whose e-book file or one of whose tracks is missing stays where it is.
 The page says how many files could not be moved, and the
-[server's log](Troubleshooting.md) says why. After a stop in the middle, or
-when something could not be moved, the server goes through all books again at
-its next start, for example once a NAS folder is back.
+[server's log](Troubleshooting.md) says why. "Save" tries them again, for
+example once a NAS folder is back. After a stop in the middle, or when something
+could not be moved, the server also goes through all books again at its next
+start.
 
 **Synced folders** are synced again where names change, for example to an
 e-reader. KOReader keeps your reading progress.
