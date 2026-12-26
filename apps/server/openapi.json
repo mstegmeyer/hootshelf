@@ -1589,14 +1589,17 @@
         "properties": {
           "audiobook": {
             "description": "Names an audiobook in a single file",
+            "maxLength": 200,
             "type": "string"
           },
           "ebook": {
             "description": "Names an e-book",
+            "maxLength": 200,
             "type": "string"
           },
           "tracks": {
             "description": "Names each file of an audiobook in several",
+            "maxLength": 200,
             "type": "string"
           }
         },

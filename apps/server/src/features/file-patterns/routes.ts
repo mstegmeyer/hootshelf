@@ -25,7 +25,7 @@ const pattern = (kind: PatternKind, description: string) =>
         params: { code: "invalid_pattern" },
       });
     })
-    .openapi({ description });
+    .openapi({ description, maxLength: maxPatternLength });
 
 const FilePatternsSchema = z
   .object({
