@@ -65,6 +65,12 @@ export async function addBook(
       userId,
       {
         ...input,
+        // Only when not sent at all: a field that was cleared stays empty.
+        narrators:
+          input.narrators ??
+          (opened?.kind === "audiobook"
+            ? opened.staged.candidate.narrators
+            : []),
         isbns: unique(input.isbns ?? []),
         sources: input.sources ?? [],
       },

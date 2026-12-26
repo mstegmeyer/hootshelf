@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Clock } from "../../clock.ts";
 import { createTestApp } from "../../test/app.ts";
+import { copyWithComposer } from "../../test/audio.ts";
 import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
@@ -362,6 +363,66 @@ describe("receiving pieces", () => {
     const res = await put(id, "a.mp3", 0, 1, Buffer.from("x"));
     expect(res.status).toBe(507);
   });
+});
+
+describe("an audiobook's narrators", () => {
+  async function staged() {
+    const app = await setup();
+    const file = join(app.audiobookDir, "composed.mp3");
+    copyWithComposer("01 one.mp3", file, "Nora Narrator");
+    const bytes = new Uint8Array(readFileSync(file));
+    const id = await app.create();
+    await app.put(id, "01 one.mp3", 0, bytes.length, bytes);
+    const json = async (path: string, method: string, body?: unknown) => {
+      const res = await app.request(`/api/v1/books${path}`, {
+        method,
+        token: app.token,
+        body,
+      });
+      return (await res.json()) as { id: string; narrators: string[] };
+    };
+    return { ...app, id, json };
+  }
+
+  it("are offered for the form", async () => {
+    const { state, id } = await staged();
+    expect((await state(id)).body.contents).toMatchObject({
+      candidate: { narrators: ["Nora Narrator"] },
+    });
+  });
+
+  it("fill a new book that is sent without the field", async () => {
+    const { json, id } = await staged();
+    const book = await json("", "POST", { title: "New", upload: id });
+    expect(book.narrators).toEqual(["Nora Narrator"]);
+  });
+
+  it("stay away from a new book whose field was cleared", async () => {
+    const { json, id } = await staged();
+    const book = await json("", "POST", {
+      title: "New",
+      narrators: [],
+      upload: id,
+    });
+    expect(book.narrators).toEqual([]);
+  });
+
+  it.each([
+    { typed: [], expected: ["Nora Narrator"] },
+    { typed: ["Hal Hand"], expected: ["Hal Hand"] },
+  ])(
+    "fill a book of the library only when it has none: $typed",
+    async ({ typed, expected }) => {
+      const { json, id } = await staged();
+      const owned = await json("", "POST", {
+        title: "Owned",
+        narrators: typed,
+        copy: {},
+      });
+      await json(`/${owned.id}/files`, "POST", { upload: id });
+      expect((await json(`/${owned.id}`, "GET")).narrators).toEqual(expected);
+    },
+  );
 });
 
 describe("what an upload holds", () => {

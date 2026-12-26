@@ -210,6 +210,23 @@ function BookHeader({
         <p className="text-base leading-[22px] [overflow-wrap:anywhere] md:text-[17px] md:leading-6">
           {book.authors.join(", ")}
         </p>
+        {book.narrators.length > 0 && (
+          <p className="text-ink-muted text-sm leading-5 [overflow-wrap:anywhere]">
+            {t("page.readBy")}{" "}
+            {book.narrators.map((name, index) => (
+              <Fragment key={name}>
+                {index > 0 && ", "}
+                <Link
+                  to="/library"
+                  search={{ narrator: name }}
+                  className="font-medium text-accent hover:text-accent-hover"
+                >
+                  {name}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        )}
         {book.series && (
           <p className="text-ink-muted text-sm leading-5">
             {book.series.position !== null ? (

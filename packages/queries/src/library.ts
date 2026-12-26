@@ -10,6 +10,7 @@ import {
   and,
   asc,
   count,
+  countDistinct,
   desc,
   eq,
   exists,
@@ -44,6 +45,7 @@ export type LibrarySource = LocationSource & {
       title: string;
       subtitle: string | null;
       authors: string[];
+      narrators: string[];
       sortAs: string;
       foldedTitle: string;
       foldedSortKey: string;
@@ -143,6 +145,8 @@ export type LibraryFilters = {
   genre?: string;
   /** A series's id. */
   series?: string;
+  /** A narrator's name, as written. */
+  narrator?: string;
 };
 
 const hasCopy = ({ book, copy }: LibrarySource) =>
@@ -276,6 +280,11 @@ function filterConditions(
   if (filters.genre === "none") conditions.genre = isNull(book.genreId);
   else if (filters.genre) conditions.genre = eq(book.genreId, filters.genre);
   if (filters.series) conditions.series = eq(book.seriesId, filters.series);
+  if (filters.narrator) {
+    conditions.narrator = exists(
+      sql`(select 1 from json_each(${book.narrators}) where value = ${filters.narrator})`,
+    );
+  }
   return conditions;
 }
 
@@ -332,6 +341,21 @@ export function libraryFacets(
     );
   };
 
+  // A row per book and name, since a narrator is no row of its own.
+  const narratorCounts = (where: SQL | undefined) =>
+    db
+      .select({
+        value: sql<string>`narrator.value`,
+        count: countDistinct(book.id),
+      })
+      .from(book)
+      .innerJoin(sql`json_each(${book.narrators}) as narrator`, sql`1`)
+      .where(where)
+      .groupBy(sql`narrator.value`)
+      .all()
+      .map((row) => [row.value, row.count] as const);
+
+  const anyNarrator = without("narrator");
   const anywhere = without("locationId");
   const anyFormat = without("format");
   return {
@@ -352,6 +376,10 @@ export function libraryFacets(
       sql`coalesce(${currentReadingStatus(source, userId)}, 'none')`,
     ),
     series: facet("series", sql`${book.seriesId}`),
+    narrator: facetOf(
+      countRows(db, book, anyNarrator),
+      narratorCounts(anyNarrator),
+    ),
   };
 }
 

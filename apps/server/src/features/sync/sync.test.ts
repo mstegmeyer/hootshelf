@@ -531,9 +531,23 @@ describe("sync", () => {
     expect(await pull(undefined, 8)).toEqual({ ...before, format: 8 });
   });
 
+  it("sends the narrators from format 9 on", async () => {
+    const { addBook, pull } = await setup();
+    await addBook({ ...dune, narrators: ["Nora Narrator"], copy: {} });
+
+    const { tables } = await pull(undefined, 9);
+    expect(records(tables.book)).toMatchObject([
+      { narrators: ["Nora Narrator"] },
+    ]);
+    for (const older of [3, 4, 5, 6, 7, 8]) {
+      const pulled = await pull(undefined, older);
+      expect(pulled.tables.book?.columns).not.toContain("narrators");
+    }
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 9]) {
+    for (const format of [1, 2, 10]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

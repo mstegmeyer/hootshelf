@@ -4,7 +4,13 @@
 
 import { and, asc, eq, gt } from "drizzle-orm";
 import { createApi } from "./api.ts";
-import { applyPull, pullRequest, syncFormat } from "./pull.ts";
+import {
+  applyPull,
+  oldestSyncFormat,
+  pullRequest,
+  sharedFormat,
+  syncFormat,
+} from "./pull.ts";
 import { isUnconfirmedContact } from "./queue.ts";
 import {
   reapplyWaiting,
@@ -77,6 +83,8 @@ export type SyncState = {
   wishlistSharing: boolean;
   /** An admin lets people without an account open them by link. */
   wishlistLinks: boolean;
+  /** The sync format of the server's library, which the pull asks for. */
+  format: number;
   /** The server keeps bookmarks. */
   marks: boolean;
   /** Its bookmarks can be highlights, and be shared. */
@@ -91,6 +99,7 @@ const unknownState: SyncState = {
   buyLink: false,
   wishlistSharing: false,
   wishlistLinks: false,
+  format: oldestSyncFormat,
   marks: false,
   highlights: false,
 };
@@ -433,7 +442,8 @@ async function checkInstance(
   const { info } = checked;
   // Servers from before the phone app do not list sync formats at all.
   const formats: unknown = info?.syncFormats;
-  if (!info || !Array.isArray(formats) || !formats.includes(syncFormat)) {
+  const format = Array.isArray(formats) ? sharedFormat(formats) : undefined;
+  if (!info || format === undefined) {
     instanceCache.delete(db);
     const newer = Array.isArray(formats) && formats.some((f) => f > syncFormat);
     const update = newer ? "app" : "server";
@@ -442,6 +452,7 @@ async function checkInstance(
   }
   remember(db, {
     update: null,
+    format,
     buyLink: info.capabilities.buyLink,
     wishlistSharing: info.capabilities.wishlistSharing === true,
     // A server with sharing but without the switch has them on.
@@ -558,7 +569,7 @@ async function sendAndPull(
     staying.push(...titles);
   }
 
-  const request = pullRequest(db);
+  const request = pullRequest(db, syncState(db).format);
   const answer = await reach(server, async (fetchLimited) => {
     const res = await apiOver(fetchLimited).sync.pull.$post({ json: request });
     const body = res.ok ? await res.json().catch(() => undefined) : undefined;

@@ -37,6 +37,7 @@ export type BookInput = {
   title: string;
   subtitle?: string | null;
   authors?: string[];
+  narrators?: string[];
   description?: string | null;
   pageCount?: number | null;
   duration?: number | null;
@@ -102,7 +103,7 @@ export function assertLocationExists(
   if (!found) throw new ApiError(400, "bad_request", "Unknown location");
 }
 
-/** The book's columns apart from title and authors, which `withFolded` writes. */
+/** The book's columns apart from those that `withFolded` writes. */
 const bookFields = (input: Partial<BookInput>) => ({
   subtitle: input.subtitle,
   description: input.description,
@@ -167,6 +168,7 @@ export function createBook(
           ...withFolded({
             title: input.title,
             authors: input.authors ?? [],
+            narrators: input.narrators ?? [],
             sortAs: input.sortAs || guessSortKey(input.authors ?? []),
           }),
           sources: input.sources ?? [],
@@ -218,6 +220,7 @@ export function updateBook(
       .select({
         title: book.title,
         authors: book.authors,
+        narrators: book.narrators,
         sortAs: book.sortAs,
         pageCount: book.pageCount,
         duration: book.duration,
@@ -279,6 +282,7 @@ export function updateBook(
     const textSent =
       input.title !== undefined ||
       input.authors !== undefined ||
+      input.narrators !== undefined ||
       input.sortAs !== undefined;
     const fields = {
       ...bookFields(input),
@@ -291,6 +295,7 @@ export function updateBook(
         ? withFolded({
             title: input.title ?? current.title,
             authors: input.authors ?? current.authors,
+            narrators: input.narrators ?? current.narrators,
             sortAs,
           })
         : {}),
@@ -315,6 +320,28 @@ export function updateBook(
       });
     }
     return { titleOrAuthorsChanged };
+  });
+}
+
+/** Gives a book without narrators those its audiobook's files name. */
+export function fillNarrators(db: Db, bookId: string, narrators: string[]) {
+  if (narrators.length === 0) return;
+  db.transaction((tx) => {
+    const current = tx
+      .select({
+        title: book.title,
+        authors: book.authors,
+        narrators: book.narrators,
+        sortAs: book.sortAs,
+      })
+      .from(book)
+      .where(eq(book.id, bookId))
+      .get();
+    if (!current || current.narrators.length > 0) return;
+    tx.update(book)
+      .set(withFolded({ ...current, narrators }))
+      .where(eq(book.id, bookId))
+      .run();
   });
 }
 

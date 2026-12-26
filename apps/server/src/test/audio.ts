@@ -67,6 +67,11 @@ export function copyWithPicture(
   copyWithFrame(name, to, "APIC", body);
 }
 
+/** Copies an MP3 fixture to `to` with `composer` as its composer. */
+export function copyWithComposer(name: string, to: string, composer: string) {
+  copyWithFrame(name, to, "TCOM", Buffer.from(`\0${composer}`, "latin1"));
+}
+
 /** Copies an MP3 or M4B fixture to `to` with `album` as its album. */
 export function copyWithAlbum(name: string, to: string, album: string) {
   if (name.endsWith(".m4b")) copyWithToneTags(name, to, {}, { "©alb": album });

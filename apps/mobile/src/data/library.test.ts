@@ -86,6 +86,9 @@ function queries({ locations, genres, series }: Library): LibraryQuery[] {
       "apfel paradies",
       "paradies apfel",
       "dune messiah dune",
+      "thalbach",
+      "ANNA THALBACH",
+      "jurgen voge",
     ].map((q) => ({ q })),
     ...[...Object.values(locations), "unknown"].map((locationId) => ({
       locationId,
@@ -102,6 +105,10 @@ function queries({ locations, genres, series }: Library): LibraryQuery[] {
     { q: "herbert", availability: "shelf", genre: genres.scienceFiction },
     ...[...Object.values(series), "unknown"].map((series) => ({ series })),
     { series: series.dune, availability: "lent" },
+    ...["Anna Thalbach", "Jan Weiler", "Jürgen Vögé", "anna thalbach"].map(
+      (narrator) => ({ narrator }),
+    ),
+    { narrator: "Anna Thalbach", format: "ebook" },
   ];
   return filters.flatMap((filter) =>
     ([undefined, "added", "title", "author"] as const).map((sort) => ({
@@ -192,6 +199,23 @@ describe("library parity", () => {
     ).toEqual({ id: series.dune, name: "Dune", position: 1 });
   });
 
+  test("books are filtered and counted by narrator", async () => {
+    const { db, admin, books } = await setup();
+    const found = listLibrary(db, admin.id, { narrator: "Anna Thalbach" });
+    expect(found.items.map((b) => b.id).sort()).toEqual(
+      [books.dune, books.momo].sort(),
+    );
+    expect(libraryFacets(db, admin.id).narrator.options).toEqual([
+      { value: "Anna Thalbach", count: 2 },
+      { value: "Jan Weiler", count: 1 },
+      { value: "Jürgen Vögé", count: 1 },
+    ]);
+    expect(getBook(db, books.dune)?.narrators).toEqual([
+      "Anna Thalbach",
+      "Jan Weiler",
+    ]);
+  });
+
   test("the availability filter agrees with each book's availability", async () => {
     const { db, admin } = await setup();
     const all = listLibrary(db, admin.id).items;
@@ -224,7 +248,9 @@ describe("library parity", () => {
           foldedSearchText: row.foldedSearchText,
         },
         row.title,
-      ).toEqual(foldedColumns(row.title, row.authors, row.sortAs));
+      ).toEqual(
+        foldedColumns(row.title, row.authors, row.sortAs, row.narrators ?? []),
+      );
     }
   });
 

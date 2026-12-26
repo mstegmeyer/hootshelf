@@ -56,6 +56,7 @@ const addBook = (db: LocalDb, title: string) =>
       id: title,
       title,
       authors: [],
+      narrators: [],
       sortAs: title,
       foldedTitle: fold(title),
       foldedSortKey: fold(title),

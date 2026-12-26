@@ -15,7 +15,10 @@ import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
-import { showSeriesInLibrary } from "../library/library-query.ts";
+import {
+  showNarratorInLibrary,
+  showSeriesInLibrary,
+} from "../library/library-query.ts";
 import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
@@ -242,6 +245,9 @@ function BookHeader({ book }: { book: BookDetail }) {
             <Text style={styles.subtitle}>{book.subtitle}</Text>
           )}
           <Text style={styles.authors}>{book.authors.join(", ")}</Text>
+          {book.narrators.length > 0 && (
+            <NarratorsLine narrators={book.narrators} />
+          )}
           {book.series && <SeriesLine series={book.series} />}
           {facts.length > 0 && (
             <View
@@ -268,6 +274,34 @@ function BookHeader({ book }: { book: BookDetail }) {
         </View>
       </View>
       {description.below}
+    </View>
+  );
+}
+
+/** "Read by" with the narrators, each of whom opens the Library. */
+function NarratorsLine({ narrators }: { narrators: string[] }) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("books");
+  return (
+    <View style={styles.narrators}>
+      <Text style={[styles.series, styles.narrator]}>{t("page.readBy")}</Text>
+      {narrators.map((name, index) => (
+        <Pressable
+          key={name}
+          accessibilityRole="link"
+          accessibilityLabel={name}
+          onPress={() => {
+            showNarratorInLibrary(name);
+            router.dismissTo("/");
+          }}
+          style={({ pressed }) => [styles.narrator, pressed && styles.pressed]}
+        >
+          <Text style={styles.series}>
+            <Text style={styles.seriesName}>{name}</Text>
+            {index < narrators.length - 1 && ","}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -457,6 +491,17 @@ const themedStyles = themed((colors) =>
     },
     subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
     authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
+    // Each name's height is its touch area, so that lines do not overlap; the
+    // margin keeps one line in place, and the row wins over the series
+    // line's hit slop.
+    narrators: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 4,
+      marginVertical: -4,
+      zIndex: 1,
+    },
+    narrator: { paddingVertical: 4 },
     series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     seriesName: { fontWeight: "500", color: colors.accent },
     factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },

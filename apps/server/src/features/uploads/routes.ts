@@ -72,6 +72,7 @@ const AudiobookContents = z
     candidate: z.object({
       title: z.string(),
       authors: z.array(z.string()),
+      narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
       matches: z.array(BookMatch).openapi({
         description:
@@ -162,6 +163,7 @@ const BatchDetails = BookFields.pick({
   title: true,
   subtitle: true,
   authors: true,
+  narrators: true,
   description: true,
   pageCount: true,
   publishedYear: true,
@@ -220,6 +222,7 @@ const AudiobookBatchItem = z
       title: z.string(),
       subtitle: z.string().nullable(),
       authors: z.array(z.string()),
+      narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
       language: z.string().nullable(),
       series: z

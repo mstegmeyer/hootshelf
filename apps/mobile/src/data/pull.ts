@@ -17,7 +17,15 @@ export type PullRequest = InferRequestType<
 export type PullResponse = InferResponseType<Api["sync"]["pull"]["$post"], 200>;
 
 /** The sync format the local tables are made for. */
-export const syncFormat = 8;
+export const syncFormat = 9;
+/** The oldest the app still takes: its books come without narrators. */
+export const oldestSyncFormat = 8;
+/** From here on a server keeps narrators. */
+export const narratorsFormat = 9;
+
+/** The newest format that the app and a server offering `formats` both know. */
+export const sharedFormat = (formats: unknown[]) =>
+  [syncFormat, oldestSyncFormat].find((format) => formats.includes(format));
 
 // The lowest limit on bound parameters any SQLite build has.
 const maxParameters = 999;
@@ -31,7 +39,7 @@ const isSynced = (name: string): name is keyof typeof syncedTables =>
  * replaced, a change put back on top would find its row in one of the others,
  * change nothing, and stay half undone.
  */
-export function pullRequest(db: LocalDb): PullRequest {
+export function pullRequest(db: LocalDb, format = syncFormat): PullRequest {
   const waitingOn = new Set<string>(
     db
       .select({ tables: queuedChange.tables })
@@ -46,7 +54,7 @@ export function pullRequest(db: LocalDb): PullRequest {
     .all()
     .filter((row) => !waitingOn.has(row.tableName));
   return {
-    format: syncFormat,
+    format,
     have: Object.fromEntries(have.map((row) => [row.tableName, row.hash])),
   };
 }
@@ -76,7 +84,7 @@ export function hasLoaded(db: LocalDb) {
  * top, is committed.
  */
 export function applyPull(db: LocalDb, response: PullResponse) {
-  if (response.format !== syncFormat) {
+  if (sharedFormat([response.format]) === undefined) {
     throw new Error(
       `Expected sync format ${syncFormat}, got ${response.format}`,
     );
@@ -111,7 +119,7 @@ export function applyPull(db: LocalDb, response: PullResponse) {
         .onConflictDoUpdate({ target: syncHash.tableName, set: { hash } })
         .run();
     }
-    const format = String(syncFormat);
+    const format = String(response.format);
     tx.insert(meta)
       .values({ key: "format", value: format })
       .onConflictDoUpdate({ target: meta.key, set: { value: format } })

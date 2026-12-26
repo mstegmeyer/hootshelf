@@ -1,5 +1,5 @@
 import { commonLanguages } from "@hootshelf/core";
-import { parseFile } from "music-metadata";
+import { type IAudioMetadata, parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import { languageOf } from "../metadata/source.ts";
 
@@ -7,6 +7,7 @@ export type Tags = {
   title: string | null;
   album: string | null;
   artists: string[];
+  narrators: string[];
   year: number | null;
   /** Milliseconds, 0 when unknown. */
   duration: number;
@@ -25,6 +26,7 @@ export type AudiobookDetails = {
   title: string;
   subtitle: string | null;
   authors: string[];
+  narrators: string[];
   publishedYear: number | null;
   language: string | null;
   series: { name: string; position: number | null } | null;
@@ -37,6 +39,33 @@ const toneIds = {
   part: "----:com.pilabor.tone:PART",
   asin: "----:com.pilabor.tone:AUDIBLE_ASIN",
 };
+
+/** Libation joins several names with commas; in other files a comma is part of one. */
+const namesOf = (values: string[], isFromLibation: boolean) =>
+  values
+    .flatMap((value) => (isFromLibation ? value.split(",") : [value]))
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+
+/**
+ * Whom a file names as its narrators: an M4B in `©nrt`, else in `©wrt`, an MP3
+ * as its composer. `common.composer` of music-metadata comes back empty.
+ */
+export function narratorsOf(native: IAudioMetadata["native"]) {
+  const all = Object.values(native).flat();
+  const valuesOf = (...ids: string[]) =>
+    all.flatMap(({ id, value }) =>
+      ids.includes(id) && typeof value === "string" ? [value] : [],
+    );
+  const isFromLibation = all.some(({ id }) =>
+    id.startsWith("----:com.pilabor.tone:"),
+  );
+  for (const ids of [["©nrt"], ["©wrt"], ["TCOM", "TCM"]]) {
+    const names = namesOf(valuesOf(...ids), isFromLibation);
+    if (names.length > 0) return [...new Set(names)];
+  }
+  return [];
+}
 
 /** Reads a file's tags only, so the length of some MP3s stays unknown. */
 export async function readTags(file: string): Promise<Tags> {
@@ -59,6 +88,7 @@ export async function readTags(file: string): Promise<Tags> {
     title: common.title?.trim() || null,
     album: common.album?.trim() || null,
     artists: common.artists ?? (common.artist ? [common.artist] : []),
+    narrators: narratorsOf(native),
     year: common.year ?? null,
     duration: Math.round((format.duration ?? 0) * 1000) || 0,
     hasPicture: Boolean(common.picture?.length),
@@ -148,10 +178,8 @@ export function describeAudiobook(
       withoutUnabridged(withoutAudibleId(fallbackName)) ||
       fallbackName,
     subtitle: tone.subtitle ?? null,
-    authors: first.artists
-      .flatMap((artist) => (isFromLibation ? artist.split(",") : [artist]))
-      .map((author) => author.trim())
-      .filter((author) => author !== ""),
+    authors: namesOf(first.artists, isFromLibation),
+    narrators: first.narrators,
     publishedYear: first.year,
     language: languageCode(tone.language),
     series: tone.series

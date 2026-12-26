@@ -38,6 +38,7 @@ async function setup() {
       .select({
         title: book.title,
         authors: book.authors,
+        narrators: book.narrators,
         sortAs: book.sortAs,
         foldedTitle: book.foldedTitle,
         foldedSortKey: book.foldedSortKey,
@@ -99,6 +100,19 @@ describe("search with folded text", () => {
     const { titles } = await library();
     expect(await titles({ q: "dune frank" })).toEqual([]);
     expect(await titles({ q: "frank herbert" })).toEqual(["Dune"]);
+  });
+
+  it("finds a book by its narrator, also after an edit without the field", async () => {
+    const { call, addBook, titles } = await setup();
+    const { id } = await addBook({
+      title: "Momo",
+      narrators: ["Ürsula Vöce"],
+    });
+    await call(`/books/${id}`, "PATCH", { title: "Momo!" });
+    expect(await titles({ q: "ursula voce" })).toEqual(["Momo!"]);
+    expect((await call(`/books/${id}`)).body.narrators).toEqual([
+      "Ürsula Vöce",
+    ]);
   });
 
   it("still finds a book by its ISBN", async () => {
@@ -184,6 +198,7 @@ describe("stored folded columns", () => {
     expect(stored(id)).toEqual({
       title: "Ägypten",
       authors: ["Émile Zola"],
+      narrators: [],
       sortAs: "Zola, Émile",
       foldedTitle: "agypten",
       foldedSortKey: "zola, emile",

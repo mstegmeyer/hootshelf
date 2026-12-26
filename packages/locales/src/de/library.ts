@@ -38,6 +38,11 @@ export default {
     abandoned: "Abgebrochen",
     none: "Kein Status",
   },
+  narrator: {
+    label: "Sprecher",
+    any: "Alle Sprecher",
+    noneFound: "Kein Sprecher heißt so.",
+  },
   clearAll: "Alle entfernen",
   anyGenre: "Alle Genres",
   sort: {
@@ -55,6 +60,7 @@ export default {
     done: "Fertig",
     back: "Zurück",
     findSeries: "Reihe suchen",
+    findNarrator: "Sprecher suchen",
   },
   columns: {
     book: "Buch",

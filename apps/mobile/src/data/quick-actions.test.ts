@@ -33,6 +33,7 @@ function addBook(
       title,
       subtitle: null,
       authors: ["Author"],
+      narrators: [],
       sortAs: title,
       foldedTitle: title.toLowerCase(),
       foldedSortKey: title.toLowerCase(),

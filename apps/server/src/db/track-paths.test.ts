@@ -21,7 +21,7 @@ afterEach(() => {
 
 it("completes track paths so that a move recorded before the update is undone", async () => {
   const migrations = join(dir, "migrations");
-  copyMigrationsBefore(migrations, "0023_complete_track_paths");
+  copyMigrationsBefore(migrations, "0024_complete_track_paths");
   const old = openDatabase(dir, migrations).$client;
   old.exec(`
     insert into book (id, title, created_at, updated_at) values ('b1', 'Two Files', 1, 1);

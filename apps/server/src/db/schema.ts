@@ -152,6 +152,10 @@ export const book = sqliteTable(
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'`),
+    narrators: text("narrators", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
     // "Eco, Umberto": the first author as the Library sorts by author.
     sortAs: text("sort_key").notNull().default(""),
     // Written only through `withFolded` in features/books/fold.ts.
