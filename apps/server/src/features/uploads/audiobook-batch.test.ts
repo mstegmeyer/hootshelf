@@ -388,6 +388,43 @@ describe("the bulk import of audiobooks", () => {
     ]);
   });
 
+  it("gives each M4B of a shared folder its own transcript", async () => {
+    const app = await setup();
+    for (const title of ["Emma", "Dune", "Ulysses"]) {
+      copyWithAlbum("book.m4b", app.at(`Ada/${title}.m4b`), title);
+    }
+    app.write("Ada/Emma.vtt", "WEBVTT\n\n00:00.500 --> 00:00.900\nof Emma\n");
+    app.write("Ada/Dune.vtt", "WEBVTT\n\n00:00.500 --> 00:00.900\nof Dune\n");
+    const items = await app.propose();
+    expect(items.map(({ key, files }) => [key, files])).toEqual([
+      ["Ada/Dune.m4b", 1],
+      ["Ada/Emma.m4b", 1],
+      ["Ada/Ulysses.m4b", 1],
+    ]);
+
+    const results = await app.apply(
+      { key: "Ada/Dune.m4b", action: "new" },
+      { key: "Ada/Emma.m4b", action: "new" },
+    );
+    // Alone in its folder by now, the last one is listed as that folder.
+    results.push(...(await app.apply({ key: "Ada/", action: "new" })));
+
+    const lines = [];
+    for (const { bookId, error } of results) {
+      expect(error).toBeNull();
+      const { files } = (await app.getBook(bookId)) as unknown as {
+        files: { id: string }[];
+      };
+      const res = await app.request(
+        `/api/v1/files/${files[0]?.id}/transcript.vtt`,
+        { token: app.token },
+      );
+      lines.push(res.ok ? (await res.text()).match(/of \w+/)?.[0] : null);
+    }
+    expect(lines).toEqual(["of Dune", "of Emma", null]);
+    expect(existsSync(app.at("Ada"))).toBe(false);
+  });
+
   it("leaves other books beside a single file where they are", async () => {
     const app = await setup();
     copyWithAlbum("book.m4b", app.at("Herbert/Dune.m4b"), "Dune");

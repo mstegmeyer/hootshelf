@@ -1,17 +1,21 @@
+import { createHash } from "node:crypto";
 import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join, posix } from "node:path";
+import { readTranscript, type TranscriptLine } from "@hootshelf/core";
 import { parseFile } from "music-metadata";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { assertNotInLibrary } from "../files/common.ts";
+import { assertNotInLibrary, caseless } from "../files/common.ts";
+import { maxTranscriptBytes } from "../transcripts/store.ts";
 import {
   coverOf,
   isAudioFile,
   type Layout,
   layoutOf,
   readTrack,
+  withoutAudioEnding,
 } from "./read.ts";
 
 /** An audiobook that waits to be added: an import entry, or the files of an upload. */
@@ -29,6 +33,12 @@ export type Staged = {
     publishedYear: number | null;
   };
   coverFile: string | null;
+  /** From VTT files beside the tracks, as paths below `root`, as they were read. */
+  transcript: {
+    files: string[];
+    sha256: string[];
+    lines: TranscriptLine[];
+  } | null;
 };
 
 const notStaged = () => new ApiError(404, "not_found", "Audiobook not found");
@@ -169,6 +179,71 @@ export async function coverImageIn(folder: string) {
   return image ? join(folder, image) : null;
 }
 
+/**
+ * The transcript in the VTT files beside the tracks, when there is one for
+ * every track and all can be read; else null, and they are files like others.
+ */
+async function transcriptBeside(
+  root: string,
+  { tracks }: Layout,
+): Promise<Staged["transcript"]> {
+  try {
+    // Per folder, its files by their `caseless` names.
+    const listed = new Map<string, Map<string, string>>();
+    const files: string[] = [];
+    for (const { path } of tracks) {
+      const folder = posix.dirname(path);
+      let names = listed.get(folder);
+      if (!names) {
+        const entries = await readdir(join(root, folder), {
+          withFileTypes: true,
+        });
+        names = new Map(
+          entries
+            .filter((it) => it.isFile())
+            .map((it) => [caseless(it.name), it.name]),
+        );
+        listed.set(folder, names);
+      }
+      const find = (stem: string) => names.get(caseless(`${stem}.vtt`));
+      const found =
+        find(withoutAudioEnding(basename(path))) ?? find(basename(path));
+      if (!found) return null;
+      files.push(posix.join(folder, found));
+    }
+    if (new Set(files).size < files.length) return null;
+    let size = 0;
+    for (const file of files) size += (await stat(join(root, file))).size;
+    if (size > maxTranscriptBytes) return null;
+
+    const sha256: string[] = [];
+    const texts: { name: string; text: string }[] = [];
+    for (const [i, file] of files.entries()) {
+      const bytes = await readFile(join(root, file));
+      sha256.push(createHash("sha256").update(bytes).digest("hex"));
+      texts.push({
+        // Named after its track, so that each can only be that one's.
+        name: `${tracks[i]?.path}.vtt`,
+        // Throws for another encoding, whose letters would be lost.
+        text: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      });
+    }
+    const read = readTranscript(
+      texts,
+      tracks.map(({ path, duration }) => ({ name: path, duration })),
+    );
+    if ("refused" in read) return null;
+    // Cues that have text but cannot be read would be lost with the file.
+    const isUnread = read.parts.some(
+      ({ lines }, i) =>
+        lines === 0 && /-->.*\r?\n[ \t]*\S/.test(texts[i]?.text ?? ""),
+    );
+    return isUnread ? null : { files, sha256, lines: read.lines };
+  } catch {
+    return null;
+  }
+}
+
 /** Reads every track of the entry and refuses what the library has. */
 export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
   const { root, files } = await audioOf(entry);
@@ -200,6 +275,7 @@ export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
       publishedYear: first?.year ?? null,
     },
     coverFile: withPicture ?? (entry.single ? null : await coverImageIn(root)),
+    transcript: await transcriptBeside(root, layout),
   };
 }
 

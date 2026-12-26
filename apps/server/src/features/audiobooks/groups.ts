@@ -35,7 +35,7 @@ export type AudioGroup = {
 const discFolder = /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i;
 /** What may lie beside an audiobook's tracks and move along with them. */
 const companion =
-  /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv)$/i;
+  /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv|vtt)$/i;
 
 const isM4b = (path: string) => /\.m4b$/i.test(path);
 const isHidden = (path: string) =>

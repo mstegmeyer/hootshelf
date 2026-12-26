@@ -14,9 +14,7 @@ import {
   transcriptState,
   uploadTranscript,
 } from "./service.ts";
-
-/** About 100 hours of audio. */
-const maxTranscriptBytes = 10 * 1024 * 1024;
+import { maxTranscriptBytes } from "./store.ts";
 
 const tooLarge = () =>
   new ApiError(

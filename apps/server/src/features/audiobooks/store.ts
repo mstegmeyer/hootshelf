@@ -18,6 +18,7 @@ import {
   assertNotInLibrary,
   caseless,
   findFile,
+  hashFile,
   isOnDisk,
   isSameEntry,
   removeEmptyFolders,
@@ -39,7 +40,7 @@ import {
 import { inTurn } from "../files/turns.ts";
 import { relocateMarks } from "../marks/relocate.ts";
 import { copyPath, removeCopies, writeCopies } from "../transcripts/copies.ts";
-import { removeTranscript } from "../transcripts/store.ts";
+import { removeTranscript, saveTranscript } from "../transcripts/store.ts";
 import { isAudioFile } from "./read.ts";
 import { type Staged, stagedCover } from "./staged.ts";
 
@@ -234,7 +235,11 @@ async function storeInTurn(
     ? null
     : await stagedCover(staged).catch(() => null);
   const files = layout.tracks.map((track) => track.path);
-  const others = staged.single ? [] : await othersIn(staged.root, files);
+  // What the transcript is read from does not come along: copies are written.
+  const read = new Set(staged.transcript?.files);
+  const others = staged.single
+    ? []
+    : (await othersIn(staged.root, files)).filter((file) => !read.has(file));
 
   const existing = audioFileOf(db, bookId);
   const isInPlace = existing && (await ownsPlace(db, audiobookDir, existing));
@@ -318,6 +323,10 @@ async function storeInTurn(
             .run();
         });
         tx.update(book).set({ duration }).where(eq(book.id, bookId)).run();
+        if (staged.transcript) {
+          const { lines } = staged.transcript;
+          saveTranscript(tx, { fileId, createdAt: clock.now(), lines });
+        }
       } catch (error) {
         throwConstraintConflict(error, {
           unique: "A conflicting file was added concurrently",
@@ -329,6 +338,7 @@ async function storeInTurn(
   );
 
   if (existing) await removeEmptyParents(audiobookDir, existing.path);
+  await removeRead(staged);
   if (!staged.single) await removeEmptyFolders(audiobookDir, source);
   await relocateMarks(db, paths, bookId, "audio");
   if (cover) {
@@ -338,6 +348,21 @@ async function storeInTurn(
       console.warn(
         `Cover of the audiobook for book ${bookId} not stored: ${error}`,
       );
+    }
+  }
+}
+
+/** Deletes the files that the transcript was read from, as long as they are as read. */
+async function removeRead({ root, transcript }: Staged) {
+  if (!transcript) return;
+  for (const [i, file] of transcript.files.entries()) {
+    const path = join(root, file);
+    try {
+      if ((await hashFile(path)).sha256 === transcript.sha256[i]) {
+        await rm(path);
+      }
+    } catch (error) {
+      console.warn(`${path} not removed: ${error}`);
     }
   }
 }

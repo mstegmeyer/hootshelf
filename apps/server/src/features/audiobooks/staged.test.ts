@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { caseless } from "../files/common.ts";
 import { importEntry, readStaged } from "./staged.ts";
+
+vi.mock("../files/common.ts", { spy: true });
 
 async function notFound(promise: Promise<unknown>) {
   await expect(promise).rejects.toMatchObject({ status: 404 });
@@ -20,6 +23,25 @@ describe("import entries", () => {
     expect(staged.root).toBe(paths.importDir);
     expect(staged.layout.tracks.map((t) => t.path)).toEqual(["Spike.m4b"]);
     expect(staged.candidate.title).toBe("Spike Book");
+  });
+
+  // With hundreds of tracks, a search per track would hold the server up.
+  it("goes through a folder's names once for the transcript", async () => {
+    const { db, paths } = createTestApp();
+    const at = (name: string) => join(paths.importDir, "Set", name);
+    copyFixture("01 one.mp3", at("01.mp3"));
+    copyFixture("02 two.mp3", at("02.mp3"));
+    for (let n = 0; n < 40; n++) writeFileSync(at(`00 ${n}.txt`), "");
+    for (const name of ["01.VTT", "02.vtt"]) {
+      writeFileSync(at(name), "WEBVTT\n\n00:00.500 --> 00:00.900\nx\n");
+    }
+    const entry = await importEntry(paths, "Set");
+    vi.mocked(caseless).mockClear();
+
+    const staged = await readStaged(db, entry);
+
+    expect(staged.transcript?.files).toEqual(["01.VTT", "02.vtt"]);
+    expect(vi.mocked(caseless).mock.calls.length).toBeLessThan(60);
   });
 
   it("refuses names that leave the import folder", async () => {

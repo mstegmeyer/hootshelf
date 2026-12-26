@@ -161,6 +161,7 @@ describe("the audiobooks of the import folder", () => {
     put("Emma/01.mp3", "Emma");
     copyFixture("book.m4b", join(importDir, "Emma/Extras/map.jpg"));
     copyFixture("book.m4b", join(importDir, "Emma/Emma.pdf"));
+    copyFixture("book.m4b", join(importDir, "Emma/01.vtt"));
     expect(await groups()).toEqual([["folder", "Emma/", 1]]);
   });
 
