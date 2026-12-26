@@ -212,4 +212,5 @@ export {
   trackAt,
 } from "./timeline.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
+export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";
