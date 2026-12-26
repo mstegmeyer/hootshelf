@@ -89,6 +89,9 @@ export default {
     rewind: "Nach einer Pause etwas zurückgehen",
     rewindHint:
       "Die Wiedergabe beginnt einige Sekunden früher, nach längerer Pause noch weiter zurück.",
+    shake: "Schütteln startet den Einschlaftimer neu",
+    shakeHint:
+      "Schüttle das Telefon, während der Timer läuft oder kurz nachdem er das Buch gestoppt hat.",
   },
   car: {
     continue: "Weiterhören",

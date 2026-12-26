@@ -89,6 +89,9 @@ export default {
     rewind: "Retroceder un poco después de una pausa",
     rewindHint:
       "La reproducción empieza unos segundos antes, más tras una pausa larga.",
+    shake: "Agitar para reiniciar el temporizador de apagado",
+    shakeHint:
+      "Agita el teléfono mientras el temporizador está en marcha o poco después de que haya detenido el libro.",
   },
   car: {
     continue: "Continuar",

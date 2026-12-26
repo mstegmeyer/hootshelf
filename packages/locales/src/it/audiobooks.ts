@@ -88,6 +88,9 @@ export default {
     rewind: "Torna un po’ indietro dopo una pausa",
     rewindHint:
       "La riproduzione riparte qualche secondo prima, di più dopo una pausa lunga.",
+    shake: "Scuoti per riavviare il timer di spegnimento",
+    shakeHint:
+      "Scuoti il telefono mentre il timer è attivo o poco dopo che ha fermato il libro.",
   },
   car: {
     continue: "Continua",

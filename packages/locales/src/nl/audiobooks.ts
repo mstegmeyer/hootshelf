@@ -88,6 +88,9 @@ export default {
     rewind: "Na een pauze een stukje terug",
     rewindHint:
       "Het afspelen begint een paar seconden eerder, na een langere pauze verder terug.",
+    shake: "Schudden om de slaaptimer opnieuw te starten",
+    shakeHint:
+      "Schud je telefoon terwijl de timer loopt, of kort nadat hij het boek heeft gestopt.",
   },
   car: {
     continue: "Verder luisteren",

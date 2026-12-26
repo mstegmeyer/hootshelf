@@ -35,6 +35,8 @@ export type Engine = {
   pause(): void;
   seek(offset: number): void;
   setRate(rate: number): void;
+  /** From 0 to 1, for the track that is loaded and those after it. */
+  setVolume(volume: number): void;
   /** Where the loaded track is now, in milliseconds. */
   offset(): number;
   release(): void;
@@ -85,6 +87,7 @@ export async function createEngine(
     keepAudioSessionActive: true,
   });
   let rate = initialRate;
+  let volume = 1;
   let pending: { offset: number; play: boolean } | null = null;
   let generation = 0;
   let loadedAt = 0;
@@ -224,6 +227,12 @@ export async function createEngine(
     setRate(next) {
       rate = next;
       player.setPlaybackRate(next);
+    },
+    setVolume(next) {
+      // Set again, it would undo Android turning down for another app's sound.
+      if (next === volume) return;
+      volume = next;
+      player.volume = next;
     },
     offset: () => player.currentTime * 1000,
     release() {

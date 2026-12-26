@@ -89,6 +89,9 @@ export default {
     rewind: "Reculer un peu après une pause",
     rewindHint:
       "La lecture reprend quelques secondes plus tôt, davantage après une longue pause.",
+    shake: "Secouer pour relancer le minuteur de veille",
+    shakeHint:
+      "Secouez le téléphone pendant que le minuteur tourne, ou peu après qu’il a arrêté le livre.",
   },
   car: {
     continue: "Continuer",
