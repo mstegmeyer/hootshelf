@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { choose, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
 async function chooseFromMenu(page: Page, place: string, item: string) {
@@ -31,13 +32,16 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
   await chooseFromMenu(page, "Living room", "Rename or move");
   dialog = page.getByRole("dialog", { name: "Edit Living room" });
   await dialog.getByLabel("Name").fill("Home");
-  await dialog.getByLabel("Inside").selectOption("");
+  await choose(
+    dialog.getByLabel("Inside"),
+    "Nothing, it is a place of its own",
+  );
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toContainText(
     "There is already a location with this name",
   );
   await dialog.getByLabel("Name").fill("Lounge");
-  await dialog.getByLabel("Inside").selectOption({ label: "Home" });
+  await choose(dialog.getByLabel("Inside"), "Home");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(rows).toHaveText([/^Home/, /^Lounge/]);
@@ -49,7 +53,7 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
 
   await chooseFromMenu(page, "Lounge", "Rename or move");
   dialog = page.getByRole("dialog", { name: "Edit Lounge" });
-  await dialog.getByLabel("Inside").selectOption({ label: "Lake house" });
+  await choose(dialog.getByLabel("Inside"), "Lake house");
   await dialog.getByRole("button", { name: "Save" }).click();
   // Lounge now sits below Lake house in the tree.
   await expect(rows).toHaveText([/^Home/, /^Lake house/, /^Lounge/]);
@@ -145,13 +149,15 @@ test("deleting a location moves its books and locations to another", async ({
   const target = dialog.getByLabel("Move its 2 books and 1 location to");
   await expect(target).toBeFocused();
   // It starts at the parent and offers neither the shelf nor what is inside.
-  await expect(target).toHaveValue(home.id);
-  await expect(target.getByRole("option")).toHaveText([
+  await expect(target).toHaveText("Home");
+  await target.click();
+  await expect(page.getByRole("treeitem")).toHaveText([
     "No location",
     "Home",
-    "Home › Study",
+    "Study",
   ]);
-  await target.selectOption({ label: "Home › Study" });
+  await pick(page, "Study");
+  await expect(target).toHaveText(/^Study\s*Home$/);
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(toasts(page)).toContainText("Shelf deleted.");
   await expect(tree.getByRole("listitem")).toHaveText([
@@ -178,8 +184,8 @@ test("moving all books of a location at once", async ({ page }) => {
   await chooseFromMenu(page, "Shelf", "Move all books…");
   const dialog = page.getByRole("dialog", { name: "Move the books in Shelf" });
   await expect(dialog.getByLabel("Move to")).toBeFocused();
-  await dialog.getByLabel("Move to").selectOption({ label: "Home › Attic" });
-  await dialog.getByRole("button", { name: "Move" }).click();
+  await choose(dialog.getByLabel("Move to"), "Home", "Attic");
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
   await expect(toasts(page)).toContainText("2 copies moved.");
   await expect(tree.getByRole("listitem")).toHaveText([
     /^Home2$/,
@@ -190,4 +196,50 @@ test("moving all books of a location at once", async ({ page }) => {
   await page.goto(`/library?location=${attic.id}`);
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
+});
+
+test("the tree of places folds and is searched with the keyboard", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const study = await createLocation(page, "Study", home.id);
+  await createLocation(page, "Top shelf", study.id);
+  await createLocation(page, "Cellar");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add a copy" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a copy" });
+  const field = dialog.getByLabel("Location");
+
+  await field.click();
+  const search = page.getByRole("combobox", { name: "Find a place" });
+  await search.click();
+  const places = page.getByRole("treeitem");
+  await expect(places).toHaveText(["No location", "Home", "Cellar"]);
+  // Down to Home, open it, down to Study, open and close it again.
+  for (const key of ["ArrowDown", "ArrowRight"]) await search.press(key);
+  await expect(places).toHaveText(["No location", "Home", "Study", "Cellar"]);
+  for (const key of ["ArrowDown", "ArrowRight", "ArrowLeft"]) {
+    await search.press(key);
+  }
+  await expect(places).toHaveCount(4);
+
+  await search.fill("top");
+  await expect(places).toHaveText(["Home", "Study", "Top shelf"]);
+  await search.fill("nothing");
+  await expect(page.getByText("No place has this name.")).toBeVisible();
+
+  // Escape closes the list and nothing else.
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(field).toBeFocused();
+
+  await field.click();
+  await search.fill("shelf");
+  await search.press("Enter");
+  await expect(search).toBeHidden();
+  await expect(field).toHaveText(/^Top shelf\s*Home › Study$/);
 });

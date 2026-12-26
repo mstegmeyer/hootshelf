@@ -2,7 +2,6 @@ import {
   digitsOnly,
   isValidPageCount,
   isValidPublishedYear,
-  languageOptions,
 } from "@hootshelf/core";
 import { type Ref, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,16 +16,14 @@ import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { TimeFields } from "../reading/time-fields.tsx";
-import { ChoiceRow } from "../shell/choice-row.tsx";
 import { Field, TextButton } from "../shell/form-controls.tsx";
+import { PickerRow } from "../shell/picker-row.tsx";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import type { BookPayload } from "./add-book-flow.ts";
 
 const descriptionLine = 22;
 // The description's padding and border, above and below the lines.
 const descriptionChrome = 26;
-
-/** The language choice that reveals the field for any BCP 47 code. */
-const otherLanguage = Symbol("otherLanguage");
 
 const list = (value: string, separator: RegExp) =>
   value
@@ -95,18 +92,31 @@ export function BookFormFields({
 }) {
   const { fontScale } = useWindowDimensions();
   const styles = useThemed(themedStyles);
-  const { t, i18n } = useTranslation("books");
+  const { t } = useTranslation("books");
   const format = useFormat();
   const { values, change } = form;
   const [initialDuration] = useState(values.duration);
   const [askLength, setAskLength] = useState(values.duration != null);
   const [initialLanguage] = useState(values.language);
   const [other, setOther] = useState(false);
-  const languages = languageOptions(
-    initialLanguage,
-    format.language,
-    i18n.resolvedLanguage,
-  );
+  const pick = usePickSheet();
+  const chooseLanguage = () =>
+    pick({
+      kind: "language",
+      title: t("form.language"),
+      value: values.language,
+      own: initialLanguage,
+      onPick: (language) => {
+        setOther(false);
+        change({ language });
+      },
+      // Reveals the field for any BCP 47 code.
+      onOther: () => {
+        if (other) return;
+        setOther(true);
+        change({ language: "" });
+      },
+    });
 
   return (
     <View style={styles.form}>
@@ -174,28 +184,16 @@ export function BookFormFields({
           />
         </View>
       </View>
-      <ChoiceRow<string | typeof otherLanguage>
+      <PickerRow
         label={t("form.language")}
-        value={other ? otherLanguage : values.language}
-        choices={[
-          { value: "", label: t("form.languageNone") },
-          ...languages.map((option) => ({
-            value: option.code,
-            label: option.label,
-          })),
-          { value: otherLanguage, label: t("form.languageOther") },
-        ]}
-        onChange={(next) => {
-          if (next === otherLanguage) {
-            if (!other) {
-              setOther(true);
-              change({ language: "" });
-            }
-          } else {
-            setOther(false);
-            change({ language: next });
-          }
-        }}
+        value={
+          other
+            ? t("form.languageOther")
+            : values.language
+              ? (format.language(values.language) ?? values.language)
+              : t("form.languageNone")
+        }
+        onPress={chooseLanguage}
       />
       {other && (
         <Field

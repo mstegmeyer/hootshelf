@@ -8,6 +8,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
+import { pick } from "../pick.ts";
 import { addProgress, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -38,8 +39,21 @@ test("lending a copy from the book page shows it as lent in the library", async 
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Lend this book" });
   await expect(dialog).toContainText("Dune · Paperback");
-  await dialog.getByRole("button", { name: "New person" }).click();
-  await dialog.getByLabel("Name of the new person").fill("Lena K.");
+  // Not among the pills: found, or added, through the search.
+  await dialog.getByRole("button", { name: "Someone else…" }).click();
+  const search = page.getByRole("combobox", { name: "Find or add a person" });
+  await search.fill("sop");
+  await expect(page.getByRole("option")).toHaveText([
+    "Sophie",
+    "New person “sop”",
+  ]);
+  await search.fill("sophie");
+  await expect(page.getByRole("option")).toHaveText(["Sophie"]);
+  await search.fill("Lena K.");
+  await pick(page, "New person “Lena K.”");
+  await expect(
+    dialog.getByRole("button", { name: "Lena K.", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await dialog.getByLabel("Note (optional)").fill("Take care");
   await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
   await expect(dialog).toBeHidden();
@@ -284,7 +298,10 @@ test("a due date is set when lending and changed or removed later", async ({
   await copies.getByRole("button", { name: "Lend", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Lend this book" });
   await dialog.getByRole("button", { name: "New person" }).click();
-  await dialog.getByLabel("Name of the new person").fill("Lena K.");
+  await page
+    .getByRole("combobox", { name: "Find or add a person" })
+    .fill("Lena K.");
+  await pick(page, "New person “Lena K.”");
   await dialog.getByLabel("Back by (optional)").fill(await daysAgo(page, -14));
   await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
   await expect(dialog).toBeHidden();

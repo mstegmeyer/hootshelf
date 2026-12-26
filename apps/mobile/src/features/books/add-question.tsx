@@ -1,4 +1,4 @@
-import { isbnMatchOf, matchesToChoose } from "@hootshelf/core";
+import { formatPath, isbnMatchOf, matchesToChoose } from "@hootshelf/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,7 +6,6 @@ import { getBook } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { formatPath } from "../locations/path.ts";
 import { titleFont } from "../shell/title-font.ts";
 import type { BookMatch } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";

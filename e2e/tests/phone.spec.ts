@@ -208,11 +208,12 @@ test("the genres page and the genre and format selects fit in German", async ({
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Buch hinzufügen" });
   await dialog.getByRole("tab", { name: "Von Hand eingeben" }).click();
-  for (const label of ["Genre", "Ausgabe"]) {
-    const select = dialog.getByLabel(label, { exact: true });
-    await expect(select).toBeVisible();
-    await expectInside(select);
-    expect((await select.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  const genre = dialog.getByLabel("Genre", { exact: true });
+  const formats = dialog.getByRole("group", { name: "Ausgabe" });
+  for (const control of [genre, ...(await formats.getByRole("button").all())]) {
+    await expect(control).toBeVisible();
+    await expectInside(control);
+    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(40);
   }
   await expectInside(dialog);
   await expectFieldsZoomFree(page);

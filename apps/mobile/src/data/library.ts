@@ -72,6 +72,9 @@ export const libraryFacets = (
   query: LibraryQuery = {},
 ): LibraryFacets => queries.libraryFacets(db, source, userId, query);
 
+/** As `GET /books/languages`: the books' languages. */
+export const listLanguages = (db: LocalDb) => queries.listLanguages(db, source);
+
 /**
  * The books the household owns, filtered and sorted for the Library, all at
  * once. `userId` is whose reading status `reading` filters on and items show.

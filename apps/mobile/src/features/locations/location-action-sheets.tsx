@@ -8,14 +8,13 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { ChoiceRow } from "../shell/choice-row.tsx";
 import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
-import { formatPath } from "./path.ts";
-import { directChildCount, validTargets } from "./targets.ts";
+import { LocationRow } from "./location-row.tsx";
+import { directChildCount } from "./targets.ts";
 
 /**
  * Deletes a location that still holds books or other locations, moving its
@@ -33,14 +32,6 @@ export function DeleteLocationSheet() {
   const bookCount = node?.bookCount ?? 0;
   const holds = bookCount > 0 || childCount > 0;
   const [target, setTarget] = useState<string | null>(node?.parentId ?? null);
-
-  const choices = [
-    { value: null, label: t("noLocation") },
-    ...validTargets(locations, id).map((other) => ({
-      value: other.id,
-      label: formatPath(other.path),
-    })),
-  ];
 
   const books = t("bookCount", { count: bookCount });
   const childLocations = t("locationCount", { count: childCount });
@@ -89,11 +80,12 @@ export function DeleteLocationSheet() {
       }
     >
       {holds ? (
-        <ChoiceRow
+        <LocationRow
           label={t("deleteMoveTo", { contents })}
+          noneLabel={t("noLocation")}
           value={target}
-          choices={choices}
           onChange={setTarget}
+          exclude={id}
         />
       ) : (
         <Text style={styles.body}>{t("deleteText")}</Text>
@@ -116,14 +108,6 @@ export function MoveLocationBooksSheet() {
   const node = locations.find((other) => other.id === id);
   const hasChildren = directChildCount(locations, id) > 0;
   const [target, setTarget] = useState<string | null>(node?.parentId ?? null);
-
-  const choices = [
-    { value: null, label: t("noLocation") },
-    ...validTargets(locations, id).map((other) => ({
-      value: other.id,
-      label: formatPath(other.path),
-    })),
-  ];
 
   const close = useCloseWhileOpen();
   const move = useMutation({
@@ -161,11 +145,12 @@ export function MoveLocationBooksSheet() {
         </>
       }
     >
-      <ChoiceRow
+      <LocationRow
         label={t("moveBooksTo")}
+        noneLabel={t("noLocation")}
         value={target}
-        choices={choices}
         onChange={setTarget}
+        exclude={id}
       />
       {hasChildren && <Text style={styles.hint}>{t("moveBooksChildren")}</Text>}
     </SheetContent>

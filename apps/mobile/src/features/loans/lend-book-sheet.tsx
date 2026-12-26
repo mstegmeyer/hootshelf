@@ -1,3 +1,4 @@
+import { formatPath } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,6 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox } from "../books/section.tsx";
-import { formatPath } from "../locations/path.ts";
 import { useSession } from "../session/session.ts";
 import { Field, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";

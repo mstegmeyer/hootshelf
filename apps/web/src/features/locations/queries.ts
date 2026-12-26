@@ -11,5 +11,3 @@ export const locationsQuery = queryOptions({
 });
 
 export type LocationNode = Awaited<ReturnType<typeof fetchLocations>>[number];
-
-export const formatPath = (path: string[]) => path.join(" › ");

@@ -106,7 +106,8 @@ export function DialogContent({
           if (
             target instanceof HTMLElement &&
             target.getAttribute("role") === "combobox" &&
-            target.getAttribute("aria-expanded") === "true"
+            target.getAttribute("aria-expanded") === "true" &&
+            !target.hasAttribute("data-closes-dialog")
           ) {
             event.preventDefault();
             return;

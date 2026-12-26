@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocationNode } from "../../data/locations.ts";
-import { directChildCount, validTargets } from "./targets.ts";
+import { directChildCount } from "./targets.ts";
 
 const node = (
   id: string,
@@ -23,39 +23,6 @@ const tree: LocationNode[] = [
   node("study", "home", ["Home", "Study"], 1),
   node("attic", null, ["Attic"], 0),
 ];
-
-describe("validTargets", () => {
-  it("excludes the location itself and all descendants at any depth", () => {
-    expect(validTargets(tree, "living").map((n) => n.id)).toEqual([
-      "home",
-      "study",
-      "attic",
-    ]);
-  });
-
-  it("handles locations given out of tree order", () => {
-    const reversed = [...tree].reverse();
-    expect(validTargets(reversed, "living").map((n) => n.id)).toEqual([
-      "attic",
-      "study",
-      "home",
-    ]);
-  });
-
-  it("excludes only itself for a leaf location", () => {
-    expect(validTargets(tree, "top").map((n) => n.id)).toEqual([
-      "home",
-      "living",
-      "shelf",
-      "study",
-      "attic",
-    ]);
-  });
-
-  it("returns all locations when excludeId is omitted", () => {
-    expect(validTargets(tree).map((n) => n.id)).toEqual(tree.map((n) => n.id));
-  });
-});
 
 describe("directChildCount", () => {
   it("counts only direct children, not grandchildren", () => {

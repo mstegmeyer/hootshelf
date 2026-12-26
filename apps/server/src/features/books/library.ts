@@ -112,6 +112,9 @@ export function listLibrary(db: Db, userId: string, query: LibraryQuery) {
   };
 }
 
+export const listLanguages = (db: Db) =>
+  queries.listLanguages(db, librarySource);
+
 export const libraryFacets = (
   db: Db,
   userId: string,

@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  mostUsed: "Meest gebruikt",
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {

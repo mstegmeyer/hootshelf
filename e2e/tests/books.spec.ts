@@ -10,6 +10,7 @@ import {
 } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { dnbOnlyIsbn, unreachableIsbn } from "../metadata-stub.ts";
+import { choose } from "../pick.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
@@ -124,7 +125,7 @@ test("moving a copy to another location", async ({ page }) => {
 
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await dialog.getByLabel("Location").selectOption({ label: "Lake house" });
+  await choose(dialog.getByLabel("Location"), "Lake house");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(copies.getByText("Lake house")).toBeVisible();
@@ -146,17 +147,14 @@ test("a cancelled move starts again from the copy's location", async ({
   const copies = bookContents(page);
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await dialog.getByLabel("Location").selectOption({ label: "Lake house" });
+  await choose(dialog.getByLabel("Location"), "Lake house");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
 
   await rowAction(page, copies, "Move to another place");
   await expect(
-    page
-      .getByRole("dialog", { name: "Move this copy" })
-      .getByLabel("Location")
-      .locator("option:checked"),
-  ).toHaveText("Home › Shelf A");
+    page.getByRole("dialog", { name: "Move this copy" }).getByLabel("Location"),
+  ).toHaveText(/^Shelf A\s*Home$/);
 });
 
 test("moving a copy to a new place inside a room", async ({ page }) => {
@@ -171,12 +169,10 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await dialog.getByRole("button", { name: "New place…" }).click();
   const place = page.getByRole("dialog", { name: "Add a location" });
   await place.getByLabel("Name").fill("New shelf");
-  await place.getByLabel("Inside").selectOption({ label: "Room" });
+  await choose(place.getByLabel("Inside"), "Room");
   await place.getByRole("button", { name: "Add", exact: true }).click();
   await expect(place).toBeHidden();
-  await expect(
-    dialog.getByLabel("Location").locator("option:checked"),
-  ).toHaveText("Room › New shelf");
+  await expect(dialog.getByLabel("Location")).toHaveText(/^New shelf\s*Room$/);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(copies.getByText("Room › New shelf")).toBeVisible();
@@ -417,9 +413,12 @@ test("a book's language is picked by name", async ({ page }) => {
   await page.goto(`/books/${book.id}`);
   await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
-  const language = dialog.getByRole("combobox", { name: "Language" });
-  await expect(language.locator("option:checked")).toHaveText("German");
-  await language.selectOption({ label: "French" });
+  const language = dialog.getByRole("button", {
+    name: "Language",
+    exact: true,
+  });
+  await expect(language).toHaveText("German");
+  await choose(language, "French");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("French", { exact: true })).toBeVisible();
@@ -427,7 +426,7 @@ test("a book's language is picked by name", async ({ page }) => {
   expect((await saved.json()).language).toBe("fr");
 
   await editDetails(page);
-  await language.selectOption({ label: "Other…" });
+  await choose(language, "Other…");
   const code = dialog.getByRole("textbox", { name: "Language code" });
   await expect(code).toBeFocused();
   await code.fill("ca");
@@ -437,7 +436,7 @@ test("a book's language is picked by name", async ({ page }) => {
 
   // Not in the list, so it comes back as an option of its own.
   await editDetails(page);
-  await expect(language.locator("option:checked")).toHaveText("Catalan");
+  await expect(language).toHaveText("Catalan");
 });
 
 test("a book's language outside the list is kept", async ({ page }) => {
@@ -450,8 +449,9 @@ test("a book's language outside the list is kept", async ({ page }) => {
   await page.goto(`/books/${book.id}`);
   await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
-  const language = dialog.getByRole("combobox", { name: "Language" });
-  await expect(language).toHaveValue("gsw");
+  await expect(
+    dialog.getByRole("button", { name: "Language", exact: true }),
+  ).toHaveText(/^(gsw|Swiss German)$/);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   const saved = await page.request.get(`/api/v1/books/${book.id}`);

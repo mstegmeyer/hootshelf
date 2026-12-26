@@ -26,6 +26,10 @@ const Contact = z
     borrowed: z.number().int().openapi({
       description: "How many books the person has lent us right now",
     }),
+    lastLoanOn: z.string().nullable().openapi({
+      description:
+        "The day the latest loan with the person started, in either direction",
+    }),
   })
   .openapi("Contact");
 

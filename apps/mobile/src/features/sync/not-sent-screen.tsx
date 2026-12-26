@@ -1,4 +1,4 @@
-import { clock, excerpt } from "@hootshelf/core";
+import { clock, excerpt, formatPath } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,6 @@ import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
-import { formatPath } from "../locations/path.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { titleFont } from "../shell/title-font.ts";

@@ -13,6 +13,9 @@ export default {
     language: "Lingua",
     languageNone: "Non specificata",
     languageOther: "Altra…",
+    languageFind: "Trova una lingua",
+    languageNoneFound: "Nessuna lingua ha questo nome.",
+    languageAll: "Tutte le lingue",
     languageCode: "Codice lingua",
     languageCodeHint:
       "Un codice BCP 47, per esempio gsw per il tedesco svizzero",
@@ -222,7 +225,6 @@ export default {
       other: "Altro",
     },
     format: "Formato",
-    unknownFormat: "Non specificato",
     noLocation: "Nessun luogo",
     onShelf: "Sullo scaffale",
     lentTo: "Prestato a {{name}} ({{date}})",

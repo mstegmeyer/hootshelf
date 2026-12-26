@@ -3,6 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   series: "Serie",
   any: "Alle series",
+  noneFound: "Geen serie heet zo.",
   number: "Deel",
   placeholder: "Serie kiezen of aanmaken",
   clear: "Serie wissen",

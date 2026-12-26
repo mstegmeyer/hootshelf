@@ -52,6 +52,14 @@ const themedOptions = themed(
         sheetAllowedDetents: "fitToContents",
         contentStyle: { backgroundColor: colors.surface },
       },
+      // A list to choose from, which needs the sheet's full height.
+      pickSheet: {
+        presentation: "formSheet",
+        headerShown: false,
+        sheetGrabberVisible: true,
+        sheetAllowedDetents: [1] as number[],
+        contentStyle: { backgroundColor: colors.surface },
+      },
       // Sheets with a navigation bar of their own, for its title and buttons.
       modal: {
         presentation: "modal",
@@ -105,8 +113,15 @@ export default function RootLayout() {
     syncWidget();
   }, []);
   const dark = useIsDark();
-  const { navigation, changeSheet, modal, playerSheet, screen, surface } =
-    useThemed(themedOptions);
+  const {
+    navigation,
+    changeSheet,
+    pickSheet,
+    modal,
+    playerSheet,
+    screen,
+    surface,
+  } = useThemed(themedOptions);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -127,6 +142,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="not-sent" options={modal} />
             <Stack.Screen name="progress" options={changeSheet} />
+            <Stack.Screen name="pick" options={pickSheet} />
             <Stack.Screen name="finish-date" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />

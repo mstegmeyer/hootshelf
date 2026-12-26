@@ -109,14 +109,13 @@ export function OwnershipFieldset({
           )}
         >
           <LocationSelect
-            aria-label={t("add.shelf")}
+            label={t("add.shelf")}
+            hideLabel
             noneLabel={t("add.noLocation")}
             value={value.locationId}
             disabled={value.kind !== "library"}
-            onChange={(event) =>
-              onChange({ ...value, locationId: event.target.value })
-            }
-            className="w-full flex-1"
+            onChange={(locationId) => onChange({ ...value, locationId })}
+            className="flex-1"
           />
           <NewPlaceButton
             disabled={value.kind !== "library"}

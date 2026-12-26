@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
+import { choose, pick } from "../pick.ts";
 
 test("creating a series from Edit details and viewing it in order with gaps", async ({
   page,
@@ -265,13 +266,13 @@ test("an empty series is chosen in the filter, deleted and gone from the Series 
   if (isMobile) {
     await page.getByRole("button", { name: "Sort and filter" }).click();
     await page.getByRole("button", { name: /^Series/ }).click();
-    await page.getByRole("radio", { name: "Hobbits (no books)" }).click();
+    await pick(page, "Hobbits (no books)");
     await page.getByRole("button", { name: "Done" }).click();
   } else {
-    await page.getByRole("button", { name: "Series" }).click();
-    await page
-      .getByRole("menuitemradio", { name: "Hobbits (no books)" })
-      .click();
+    await choose(
+      page.getByRole("button", { name: "Series" }),
+      "Hobbits (no books)",
+    );
   }
   await expect(page.getByRole("heading", { name: "Hobbits" })).toBeVisible();
   await expect(page.getByText("No books match your search")).toBeVisible();

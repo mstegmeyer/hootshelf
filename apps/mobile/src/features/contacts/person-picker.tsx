@@ -1,16 +1,14 @@
-import { fold } from "@hootshelf/core";
-import { Image } from "expo-image";
-import { SymbolView } from "expo-symbols";
-import { useState } from "react";
+import { fold, recentPeople } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { listContacts } from "../../data/contacts.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { Field } from "../shell/form-controls.tsx";
+import { ChoicePill } from "../shell/choice-pill.tsx";
+import type { PersonChoice } from "../shell/picker-handover.ts";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 
-/** A known person, or the name of a new one, as the queue takes it. */
-export type PersonChoice = { id: string } | { name: string };
+export type { PersonChoice };
 
 /** The chosen person's name, or undefined while nobody is chosen. */
 export function useChosenName(value: PersonChoice | null) {
@@ -21,8 +19,8 @@ export function useChosenName(value: PersonChoice | null) {
 }
 
 /**
- * One of the known people as pills, or a new name, as the web's person picker.
- * Return turns the typed name into the chosen pill, which opens it again.
+ * Those with the latest loans as pills, and a sheet to find anyone else or
+ * add a new name.
  */
 export function PersonPicker({
   label,
@@ -36,108 +34,60 @@ export function PersonPicker({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
   const contacts = useLocalData(listContacts);
-  const [isTyping, setIsTyping] = useState(false);
-  const newName = value && "name" in value ? value.name : null;
-  const asksName = newName !== null && (isTyping || newName.trim() === "");
+  const pick = usePickSheet();
   // A new name that someone already has means that person, as on the server.
   const chosen =
-    value && !asksName
-      ? contacts.find((contact) =>
-          "id" in value
-            ? contact.id === value.id
-            : fold(contact.name) === fold(value.name.trim()),
-        )
-      : undefined;
-  const isNew = newName !== null && !chosen;
-  const confirmedName = isNew && !asksName ? newName.trim() : undefined;
+    value &&
+    contacts.find((contact) =>
+      "id" in value
+        ? contact.id === value.id
+        : fold(contact.name) === fold(value.name.trim()),
+    );
+  const newName = !chosen && value && "name" in value ? value.name : undefined;
 
   return (
-    <View style={styles.picker}>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        <Text style={styles.label}>{label}</Text>
-        <View style={styles.pills}>
-          {contacts.map((contact) => (
-            <PersonPill
-              key={contact.id}
-              label={contact.name}
-              selected={contact.id === chosen?.id}
-              onPress={() => {
-                setIsTyping(false);
-                onChange({ id: contact.id });
-              }}
-            />
-          ))}
-          <PersonPill
-            label={confirmedName ?? t("picker.newPerson")}
-            selected={isNew}
-            isNew={confirmedName === undefined}
-            onPress={() => {
-              setIsTyping(true);
-              if (!isNew) onChange({ name: "" });
-            }}
+    <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.pills}>
+        {newName !== undefined && (
+          <ChoicePill
+            role="radio"
+            label={newName}
+            selected
+            onPress={() => {}}
           />
-        </View>
-      </View>
-      {asksName && (
-        <Field
-          label={t("picker.newName")}
-          value={newName}
-          onChangeText={(name) => {
-            setIsTyping(true);
-            onChange({ name });
-          }}
-          onSubmitEditing={() => setIsTyping(false)}
-          returnKeyType="done"
-          maxLength={100}
-          autoComplete="off"
-          autoCorrect={false}
-          autoFocus={isTyping}
-        />
-      )}
-    </View>
-  );
-}
-
-function PersonPill({
-  label,
-  selected,
-  isNew = false,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  isNew?: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const color = selected ? colors.onInk : colors.ink;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.pill,
-        isNew && styles.newPill,
-        selected ? styles.selected : pressed && styles.pressed,
-      ]}
-    >
-      {isNew &&
-        (process.env.EXPO_OS === "android" ? (
-          <SymbolView name={{ android: "add" }} size={14} tintColor={color} />
-        ) : (
-          <Image source="sf:plus" tintColor={color} style={styles.plus} />
+        )}
+        {recentPeople(contacts, chosen?.id).map((contact) => (
+          <ChoicePill
+            key={contact.id}
+            role="radio"
+            label={contact.name}
+            selected={contact.id === chosen?.id}
+            onPress={() => onChange({ id: contact.id })}
+          />
         ))}
-      <Text style={[styles.pillLabel, { color }]}>{label}</Text>
-    </Pressable>
+        <ChoicePill
+          label={t(
+            contacts.length > 0 ? "picker.someoneElse" : "picker.newPerson",
+          )}
+          selected={false}
+          adds
+          onPress={() =>
+            pick({
+              kind: "person",
+              title: label,
+              chosenId: chosen?.id,
+              onPick: onChange,
+            })
+          }
+        />
+      </View>
+    </View>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    picker: { gap: 12 },
     label: {
       marginBottom: 8,
       fontSize: 13,
@@ -146,21 +96,5 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
     },
     pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    pill: {
-      height: 44,
-      paddingHorizontal: 16,
-      borderWidth: 1,
-      borderColor: colors.control,
-      borderRadius: 22,
-      backgroundColor: colors.surface,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    newPill: { paddingLeft: 12, borderStyle: "dashed" },
-    selected: { borderColor: colors.ink, backgroundColor: colors.ink },
-    pressed: { backgroundColor: colors.ground },
-    plus: { width: 14, height: 14 },
-    pillLabel: { fontSize: 15, fontWeight: "500" },
   }),
 );

@@ -24,8 +24,12 @@ export default {
     "{{name}} figure encore dans des prêts. La suppression est impossible.",
   exists: "Une personne porte déjà ce nom.",
   picker: {
+    find: "Chercher ou ajouter une personne",
+    someoneElse: "Quelqu’un d’autre…",
+    add: "Nouvelle personne « {{name}} »",
+    recent: "Derniers prêts",
+    everyone: "Tout le monde",
     label: "Personne",
     newPerson: "Nouvelle personne",
-    newName: "Nom de la nouvelle personne",
   },
 } satisfies Translation<"contacts">;

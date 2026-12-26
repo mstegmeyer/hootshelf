@@ -1,4 +1,10 @@
-import { type Facet, fold, listedOptions, offersChoice } from "@hootshelf/core";
+import {
+  type Facet,
+  findOptions,
+  listedOptions,
+  offersChoice,
+  searchFrom,
+} from "@hootshelf/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { RadioGroup } from "radix-ui";
@@ -17,11 +23,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { PickList } from "../../components/ui/pick-list";
+import { PickerPopup } from "../../components/ui/picker";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { FormatIcon } from "../books/format-icon";
 import { useSortedGenres } from "../genres/queries";
-import { locationsQuery } from "../locations/queries";
+import { PlaceList } from "../locations/place-list";
+import { type LocationNode, locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { facetsQuery } from "./queries";
 import {
@@ -42,8 +51,6 @@ type Option = {
   count: number;
   /** Stands before the words. */
   icon?: ReactNode;
-  /** How far inside other places a place is. */
-  depth?: number;
 };
 
 type Filter = {
@@ -55,12 +62,11 @@ type Filter = {
   /** The chosen value's name. */
   chosen: string | undefined;
   options: Option[];
+  /** The places among the options, for their tree. */
+  places?: LocationNode[];
   visible: boolean;
   write: (value: string | undefined) => Partial<LibrarySearch>;
 };
-
-/** From how many series their list can be searched. */
-const searchFrom = 8;
 
 /**
  * The Library's filters with what each offers now: only values that have
@@ -120,21 +126,22 @@ function useFilters(filters: LibraryFilters): Filter[] {
   ];
   series.visible = series.value !== undefined || series.options.length > 0;
 
+  const location = filter(
+    "location",
+    t("location.label"),
+    t("location.any"),
+    [
+      ...locations.map((node) => ({ value: node.id, label: node.name })),
+      { value: "none", label: t("location.none") },
+    ],
+    (location) => ({ location }),
+  );
+  location.places = locations.filter((node) =>
+    location.options.some((option) => option.value === node.id),
+  );
+
   return [
-    filter(
-      "location",
-      t("location.label"),
-      t("location.any"),
-      [
-        ...locations.map((node) => ({
-          value: node.id,
-          label: node.name,
-          depth: node.path.length - 1,
-        })),
-        { value: "none", label: t("location.none") },
-      ],
-      (location) => ({ location }),
-    ),
+    location,
     filter(
       "genre",
       t("genres:genre"),
@@ -272,12 +279,8 @@ function PickerChip({
         </span>
       </DialogTrigger>
       <DialogContent title={filter.label} layout="sheet">
-        <OptionList
-          label={filter.label}
-          value={filter.value}
-          anyLabel={filter.anyLabel}
-          anyCount={filter.anyCount}
-          options={filter.options}
+        <FilterList
+          filter={filter}
           onChange={(value) => {
             onChange(value);
             setOpen(false);
@@ -288,6 +291,9 @@ function PickerChip({
   );
 }
 
+/** The filters whose list can be long, so it can be searched. */
+const picked: FilterKey[] = ["location", "genre", "series"];
+
 function FilterMenu({
   filter,
   onChange,
@@ -297,11 +303,44 @@ function FilterMenu({
 }) {
   const format = useFormat();
   const id = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = cn(
+    pillClass,
+    pillState(filter.value !== undefined),
+    "cursor-pointer pr-2.5",
+  );
+  const text = (
+    <>
+      {filter.chosen ? `${filter.label}: ${filter.chosen}` : filter.label}
+      <ChevronDown aria-hidden size={14} />
+    </>
+  );
+  if (picked.includes(filter.key)) {
+    return (
+      <PickerPopup
+        title={filter.label}
+        open={open}
+        onOpenChange={setOpen}
+        trigger={
+          <button type="button" className={trigger}>
+            {text}
+          </button>
+        }
+      >
+        <FilterList
+          filter={filter}
+          onChange={(value) => {
+            onChange(value);
+            setOpen(false);
+          }}
+        />
+      </PickerPopup>
+    );
+  }
   const item = (
     value: string,
     label: string,
     count: number,
-    depth: number = 0,
     icon?: ReactNode,
   ) => (
     <DropdownMenuRadioItem
@@ -313,9 +352,7 @@ function FilterMenu({
       <span className="flex min-w-0 flex-1 items-center justify-between gap-6">
         <span className="flex items-center gap-2">
           {icon}
-          <span id={`${id}-${value}`} style={{ paddingLeft: depth * 14 }}>
-            {label}
-          </span>
+          <span id={`${id}-${value}`}>{label}</span>
         </span>
         <span id={`${id}-${value}-count`} className="text-ink-muted">
           {format.number(count)}
@@ -325,25 +362,14 @@ function FilterMenu({
   );
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        className={cn(
-          pillClass,
-          pillState(filter.value !== undefined),
-          "cursor-pointer pr-2.5",
-        )}
-      >
-        {filter.chosen ? `${filter.label}: ${filter.chosen}` : filter.label}
-        <ChevronDown aria-hidden size={14} />
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger className={trigger}>{text}</DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
           value={filter.value ?? ""}
           onValueChange={(next) => onChange(next || undefined)}
         >
           {item("", filter.anyLabel, filter.anyCount)}
-          {filter.options.map((o) =>
-            item(o.value, o.label, o.count, o.depth, o.icon),
-          )}
+          {filter.options.map((o) => item(o.value, o.label, o.count, o.icon))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -390,12 +416,7 @@ function OptionList({
           >
             <span className="flex items-center gap-2">
               {option.icon}
-              <span
-                id={`${id}-${option.value}`}
-                style={{ paddingLeft: (option.depth ?? 0) * 18 }}
-              >
-                {option.label}
-              </span>
+              <span id={`${id}-${option.value}`}>{option.label}</span>
             </span>
             {option.count !== undefined && (
               <span
@@ -519,7 +540,7 @@ export function SortFilterSheet({
           </Button>
         )}
         {shown ? (
-          <SheetList
+          <FilterList
             key={shown.key}
             filter={shown}
             onChange={(value) => {
@@ -619,39 +640,95 @@ function SheetRow({
   );
 }
 
-/** A filter's list in the sheet; a long list of series can be searched. */
-function SheetList({
+/**
+ * A filter's list in a sheet or popup; the long ones can be searched from
+ * `searchFrom` values on.
+ */
+function FilterList({
   filter,
   onChange,
 }: {
   filter: Filter;
   onChange: (value: string | undefined) => void;
 }) {
-  const { t } = useTranslation("library");
-  const [text, setText] = useState("");
-  const searchable =
-    filter.key === "series" && filter.options.length >= searchFrom;
-  const wanted = fold(text.trim());
-  return (
-    <>
-      {searchable && (
-        <input
-          type="search"
-          aria-label={t("sheet.findSeries")}
-          placeholder={t("sheet.findSeries")}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          className="h-11 shrink-0 rounded-[10px] bg-segment px-3 text-base outline-none"
-        />
-      )}
+  const { t } = useTranslation(["library", "genres", "series", "locations"]);
+  const format = useFormat();
+  const [search, setSearch] = useState("");
+
+  if (!picked.includes(filter.key)) {
+    return (
       <OptionList
         label={filter.label}
         value={filter.value}
         anyLabel={filter.anyLabel}
         anyCount={filter.anyCount}
-        options={filter.options.filter((o) => fold(o.label).includes(wanted))}
+        options={filter.options}
         onChange={onChange}
       />
-    </>
+    );
+  }
+  const searchable = filter.options.length >= searchFrom;
+  const value = filter.value ?? "";
+  if (filter.places) {
+    const counts = new Map(
+      filter.options.map((o) => [o.value, format.number(o.count)]),
+    );
+    const notPlaced = filter.options.find((o) => o.value === "none");
+    return (
+      <PlaceList
+        label={filter.label}
+        places={filter.places}
+        chosen={value}
+        none={{
+          label: filter.anyLabel,
+          count: format.number(filter.anyCount),
+        }}
+        last={
+          notPlaced && {
+            id: notPlaced.value,
+            label: notPlaced.label,
+            count: counts.get(notPlaced.value),
+          }
+        }
+        countOf={(id) => counts.get(id)}
+        searchable={searchable}
+        onChoose={(id) => onChange(id || undefined)}
+      />
+    );
+  }
+  const item = (option: Omit<Option, "count"> & { count: number }) => ({
+    key: option.value,
+    label: option.label,
+    count: format.number(option.count),
+    selected: option.value === value,
+    choose: () => onChange(option.value || undefined),
+  });
+  const searching = search.trim() !== "";
+  const found = findOptions(filter.options, search);
+  const any = { value: "", label: filter.anyLabel, count: filter.anyCount };
+  return (
+    <PickList
+      label={filter.label}
+      search={
+        searchable
+          ? {
+              label:
+                filter.key === "genre"
+                  ? t("genres:find")
+                  : t("sheet.findSeries"),
+              value: search,
+              onChange: setSearch,
+            }
+          : undefined
+      }
+      groups={[{ items: (searching ? found : [any, ...found]).map(item) }]}
+      empty={
+        searching && found.length === 0
+          ? filter.key === "genre"
+            ? t("genres:noneFound")
+            : t("series:noneFound")
+          : undefined
+      }
+    />
   );
 }

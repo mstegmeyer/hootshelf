@@ -26,8 +26,13 @@ test("the people equal GET /contacts, with counts of active loans", async () => 
 
   const byName = new Map(listContacts(db).map((c) => [c.name, c]));
   expect(byName.get("Lena")).toMatchObject({ lent: 2, borrowed: 0 });
+  expect(byName.get("Lena")?.lastLoanOn).toMatch(/^\d{4}-\d\d-\d\d$/);
   expect(byName.get("Tom")).toMatchObject({ lent: 0, borrowed: 0 });
   expect(byName.get("Marta")).toMatchObject({ lent: 0, borrowed: 1 });
   // One person has no loans.
-  expect(byName.get("zoë")).toMatchObject({ lent: 0, borrowed: 0 });
+  expect(byName.get("zoë")).toMatchObject({
+    lent: 0,
+    borrowed: 0,
+    lastLoanOn: null,
+  });
 });

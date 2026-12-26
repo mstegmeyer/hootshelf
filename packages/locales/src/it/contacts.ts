@@ -23,8 +23,12 @@ export default {
   inUse: "{{name}} compare ancora nei prestiti: impossibile eliminare.",
   exists: "Esiste già una persona con questo nome.",
   picker: {
+    find: "Trova o aggiungi una persona",
+    someoneElse: "Qualcun altro…",
+    add: "Nuova persona “{{name}}”",
+    recent: "Ultimi prestiti",
+    everyone: "Tutti",
     label: "Persona",
     newPerson: "Nuova persona",
-    newName: "Nome della nuova persona",
   },
 } satisfies Translation<"contacts">;

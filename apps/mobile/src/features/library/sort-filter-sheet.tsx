@@ -1,12 +1,15 @@
-import { fold } from "@hootshelf/core";
+import { findOptions, searchFrom } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
+import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { ListRow, NoneFound } from "../shell/list-row.tsx";
+import { SearchField } from "../shell/search-field.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import {
   chooseSort,
@@ -14,11 +17,7 @@ import {
   sortChoices,
   useLibraryQuery,
 } from "./library-query.ts";
-import { OptionRow } from "./option-row.tsx";
 import { type Filter, useFilters } from "./use-filters.ts";
-
-/** From how many series their list can be searched. */
-const searchFrom = 8;
 
 /** The list that a chip of the Library opens: a filter's values, or the sorts. */
 export function SortFilterSheet() {
@@ -36,7 +35,9 @@ export function SortFilterSheet() {
         styles.content,
         { paddingBottom: insets.bottom + 16 },
       ]}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
     >
       <Text style={styles.title} accessibilityRole="header">
         {shown?.label ?? t("sheet.sortBy")}
@@ -56,7 +57,7 @@ export function SortFilterSheet() {
           accessibilityLabel={t("sheet.sortBy")}
         >
           {sortChoices(query).map((value) => (
-            <OptionRow
+            <ListRow
               key={value}
               label={t(`sort.${value}`)}
               selected={value === sort}
@@ -72,7 +73,14 @@ export function SortFilterSheet() {
   );
 }
 
-/** A filter's values with their counts; many series can be searched. */
+/** The filters whose values can be searched, with what says so. */
+const searchable = {
+  locationId: ["locations:find", "locations:noneFound"],
+  genre: ["genres:find", "genres:noneFound"],
+  series: ["library:sheet.findSeries", "series:noneFound"],
+} as const;
+
+/** A filter's values with their counts; places are a tree. */
 function FilterList({
   filter,
   onChoose,
@@ -80,46 +88,68 @@ function FilterList({
   filter: Filter;
   onChoose: (value: string | undefined) => void;
 }) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
+  const { t } = useTranslation(["library", "locations", "genres", "series"]);
   const format = useFormat();
-  const [text, setText] = useState("");
-  const wanted = fold(text.trim());
+  const [search, setSearch] = useState("");
+  const searching = search.trim() !== "";
+  const texts =
+    filter.key === "reading" || filter.key === "format"
+      ? undefined
+      : searchable[filter.key];
+  const isTree = filter.key === "locationId";
+  const places = isTree
+    ? filter.options
+        .filter((option) => option.value !== "none")
+        .map((option) => ({
+          id: option.value,
+          parentId: option.parentId ?? null,
+          name: option.label,
+          detail: format.number(option.count),
+        }))
+    : [];
+  // Under the tree of places only "No location" is left.
+  const listed = isTree
+    ? filter.options.filter((option) => !searching && option.value === "none")
+    : findOptions(filter.options, search);
+
   return (
     <>
-      {filter.key === "series" && filter.options.length >= searchFrom && (
-        <TextInput
-          accessibilityLabel={t("sheet.findSeries")}
-          placeholder={t("sheet.findSeries")}
-          placeholderTextColor={colors.control}
-          value={text}
-          onChangeText={setText}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.search}
-        />
+      {texts && filter.options.length >= searchFrom && (
+        <SearchField label={t(texts[0])} onChangeText={setSearch} />
       )}
       <View accessibilityRole="radiogroup" accessibilityLabel={filter.label}>
-        <OptionRow
-          label={filter.anyLabel}
-          detail={format.number(filter.anyCount)}
-          selected={filter.value === undefined}
-          onPress={() => onChoose(undefined)}
-        />
-        {filter.options
-          .filter((option) => fold(option.label).includes(wanted))
-          .map((option) => (
-            <OptionRow
-              key={option.value}
-              label={option.label}
-              detail={format.number(option.count)}
-              depth={option.depth}
-              format={option.format}
-              selected={filter.value === option.value}
-              onPress={() => onChoose(option.value)}
-            />
-          ))}
+        {!searching && (
+          <ListRow
+            label={filter.anyLabel}
+            detail={format.number(filter.anyCount)}
+            selected={filter.value === undefined}
+            aside={isTree && <NoFold />}
+            onPress={() => onChoose(undefined)}
+          />
+        )}
+        {isTree && (
+          <PlaceTree
+            places={places}
+            value={filter.value}
+            search={search}
+            onChoose={onChoose}
+          />
+        )}
+        {listed.map((option) => (
+          <ListRow
+            key={option.value}
+            label={option.label}
+            detail={format.number(option.count)}
+            format={option.format}
+            selected={filter.value === option.value}
+            line={isTree ? "above" : "below"}
+            aside={isTree && <NoFold />}
+            onPress={() => onChoose(option.value)}
+          />
+        ))}
+        {texts && !isTree && searching && listed.length === 0 && (
+          <NoneFound>{t(texts[1])}</NoneFound>
+        )}
       </View>
     </>
   );
@@ -137,14 +167,6 @@ const themedStyles = themed((colors) =>
       ...titleFont,
       fontSize: 24,
       lineHeight: 30,
-      color: colors.ink,
-    },
-    search: {
-      minHeight: 44,
-      paddingHorizontal: 12,
-      borderRadius: 10,
-      backgroundColor: colors.segmentTrack,
-      fontSize: 16,
       color: colors.ink,
     },
   }),

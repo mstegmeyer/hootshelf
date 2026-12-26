@@ -20,6 +20,8 @@
     "src/features/locations/location-handover.test.ts",
     "src/features/shell/layout.ts",
     "src/features/shell/layout.test.ts",
+    "src/features/shell/picker-handover.ts",
+    "src/features/shell/picker-handover.test.ts",
     "src/features/reader/anchor.ts",
     "src/features/reader/anchor.test.ts",
     "src/features/reader/moves.ts",

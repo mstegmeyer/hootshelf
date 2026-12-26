@@ -1,3 +1,4 @@
+import { formatPath } from "@hootshelf/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, List, Search } from "lucide-react";
@@ -12,7 +13,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useDesktop } from "../../lib/use-desktop";
 import { removableItem } from "../books/removal";
-import { formatPath, locationsQuery } from "../locations/queries";
+import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { SeriesHeading } from "../series/series-heading";
 import { BookGrid, BookList } from "./book-views";

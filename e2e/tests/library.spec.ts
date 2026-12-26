@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, setLanguage, setupAdmin, test } from "../fixtures.ts";
+import { choose, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -91,7 +92,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
   await dialog.getByLabel("Authors").fill("Frank Herbert");
   await dialog.getByLabel("Pages").fill("612");
-  await dialog.getByLabel("Shelf").selectOption({ label: "Home › Shelf A" });
+  await choose(dialog.getByLabel("Shelf"), "Home", "Shelf A");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -106,10 +107,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
     .getByRole("link", { name: "Add book" })
     .click();
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await expect(dialog.getByLabel("Shelf")).toHaveValue(/.+/);
-  await expect(dialog.getByLabel("Shelf").locator("option:checked")).toHaveText(
-    "Home › Shelf A",
-  );
+  await expect(dialog.getByLabel("Shelf")).toHaveText(/^Shelf A\s*Home$/);
 });
 
 test("switching to the list view is remembered", async ({ page, isMobile }) => {
@@ -306,16 +304,11 @@ test("filtering by location", async ({ page, isMobile }) => {
   await createBook(page, { title: "Momo", copy: { locationId: lake.id } });
   await page.goto("/library");
 
-  const choose = async (place: string) => {
-    if (isMobile) {
-      await page.getByRole("button", { name: "Place", exact: true }).click();
-      await page.getByRole("radio", { name: place, exact: true }).click();
-    } else {
-      await page.getByRole("button", { name: /^Place/ }).click();
-      await page
-        .getByRole("menuitemradio", { name: place, exact: true })
-        .click();
-    }
+  const filterBy = async (...path: string[]) => {
+    const trigger = isMobile
+      ? page.getByRole("button", { name: "Place", exact: true })
+      : page.getByRole("button", { name: /^Place/ });
+    await choose(trigger, ...path);
   };
   // At phone width a chosen place's chip clears it; the desktop's menu has
   // "All places".
@@ -324,15 +317,15 @@ test("filtering by location", async ({ page, isMobile }) => {
       await page
         .getByRole("button", { name: `Remove filter Place: ${place}` })
         .click();
-    else await choose("All places");
+    else await filterBy("All places");
   };
 
-  await choose("Lake house");
+  await filterBy("Lake house");
   await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Dune/ })).toHaveCount(0);
 
   await clear("Lake house");
-  await choose("Home");
+  await filterBy("Home");
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Momo/ })).toHaveCount(0);
 
@@ -446,19 +439,16 @@ test("several books move to another place and take a genre in one go", async ({
 
   await bar.getByRole("button", { name: "Move…", exact: true }).click();
   const move = page.getByRole("dialog", { name: "Move books" });
-  await move.getByLabel("Move to").selectOption({ label: "Study" });
+  await choose(move.getByLabel("Move to"), "Study");
   await move.getByRole("button", { name: "Move", exact: true }).click();
   await expect(toasts(page)).toContainText("Moved 2 books.");
   await expect(bar).toHaveCount(0);
 
   if (isMobile) {
     await page.getByRole("button", { name: "Place", exact: true }).click();
-    await page.getByRole("radio", { name: "Study", exact: true }).click();
+    await pick(page, "Study");
   } else {
-    await page.getByRole("button", { name: /^Place/ }).click();
-    await page
-      .getByRole("menuitemradio", { name: "Study", exact: true })
-      .click();
+    await choose(page.getByRole("button", { name: /^Place/ }), "Study");
   }
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
@@ -468,7 +458,7 @@ test("several books move to another place and take a genre in one go", async ({
   await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { name: "Genre…" }).click();
   const genre = page.getByRole("dialog", { name: "Set the genre" });
-  await genre.getByLabel("Genre").selectOption({ label: "Crime" });
+  await choose(genre.getByLabel("Genre"), "Crime");
   await genre.getByRole("button", { name: "Set genre" }).click();
   await expect(toasts(page)).toContainText("Set the genre of 2 books.");
 
@@ -481,13 +471,10 @@ test("several books move to another place and take a genre in one go", async ({
     await page.getByRole("button", { name: "Sort and filter" }).click();
     const sheet = page.getByRole("dialog", { name: "Sort and filter" });
     await sheet.getByRole("button", { name: /^Genre/ }).click();
-    await page.getByRole("radio", { name: "Crime", exact: true }).click();
+    await pick(page, "Crime");
     await page.getByRole("button", { name: "Done" }).click();
   } else {
-    await page.getByRole("button", { name: /^Genre/ }).click();
-    await page
-      .getByRole("menuitemradio", { name: "Crime", exact: true })
-      .click();
+    await choose(page.getByRole("button", { name: /^Genre/ }), "Crime");
   }
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
@@ -577,4 +564,32 @@ test("selected books leave the library in one step and stay in the reading histo
   await expect(
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("Emma");
+});
+
+test("searching the place filter", async ({ page, isMobile }) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  for (let number = 1; number <= 7; number++) {
+    const shelf = await createLocation(page, `Shelf ${number}`, home.id);
+    await createBook(page, {
+      title: `Book ${number}`,
+      copy: { locationId: shelf.id },
+    });
+  }
+  await page.goto("/library");
+
+  await page.getByRole("button", { name: "Place", exact: true }).click();
+  const search = page.getByRole("combobox", { name: "Find a place" });
+  await search.fill("lf 3");
+  await expect(page.getByRole("treeitem")).toHaveText(["Home7", "Shelf 31"]);
+  await pick(page, "Shelf 3");
+
+  await expect(
+    page.getByRole("list", { name: "Books" }).getByRole("listitem"),
+  ).toContainText(["Book 3"]);
+  if (!isMobile) {
+    await expect(
+      page.getByRole("button", { name: "Place: Shelf 3" }),
+    ).toBeVisible();
+  }
 });

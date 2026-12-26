@@ -3,6 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   series: "Reihe",
   any: "Alle Reihen",
+  noneFound: "Keine Reihe heißt so.",
   number: "Band",
   placeholder: "Reihe wählen oder anlegen",
   clear: "Reihe entfernen",

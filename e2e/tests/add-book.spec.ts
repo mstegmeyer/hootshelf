@@ -7,6 +7,7 @@ import {
   unknownIsbn,
   unreachableIsbn,
 } from "../metadata-stub.ts";
+import { choose, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
 // The metadata stub answers with recorded catalogue data: 9780140328721 is
@@ -72,7 +73,7 @@ test("adding a book by ISBN into the library", async ({ page }) => {
   await expect(dialog).toContainText("Roald Dahl");
   await expect(dialog).toContainText("1988 · English · 96 pages");
   await expect(dialog).toContainText("Found on Open Library and Google Books");
-  await dialog.getByLabel("Shelf").selectOption({ label: "Home" });
+  await choose(dialog.getByLabel("Shelf"), "Home");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -109,9 +110,7 @@ test("a new place made while adding a book holds its copy", async ({
   await place.getByLabel("Name").fill("Study");
   await place.getByRole("button", { name: "Add", exact: true }).click();
   await expect(place).toBeHidden();
-  await expect(dialog.getByLabel("Shelf").locator("option:checked")).toHaveText(
-    "Study",
-  );
+  await expect(dialog.getByLabel("Shelf")).toHaveText("Study");
   await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
     "Field Notes",
   );
@@ -128,9 +127,7 @@ test("a new place made while adding a book holds its copy", async ({
   // The next book goes to the same place.
   const next = await openDialog(page);
   await next.getByRole("tab", { name: "Enter by hand" }).click();
-  await expect(next.getByLabel("Shelf").locator("option:checked")).toHaveText(
-    "Study",
-  );
+  await expect(next.getByLabel("Shelf")).toHaveText("Study");
 });
 
 test("the confirmation after adding opens the book", async ({ page }) => {
@@ -206,7 +203,7 @@ test("adding and entering the next book twice", async ({ page }) => {
   });
 
   await lookUp(dialog, "9780140328721");
-  await dialog.getByLabel("Shelf").selectOption({ label: "Home" });
+  await choose(dialog.getByLabel("Shelf"), "Home");
   await dialog.getByRole("button", { name: "Add and enter next" }).click();
   await expect(dialog.getByRole("status")).toHaveText(
     "“Fantastic Mr. Fox” was added.",
@@ -216,9 +213,7 @@ test("adding and entering the next book twice", async ({ page }) => {
 
   await lookUp(dialog, "9780547928227");
   await expect(dialog).toContainText("The Hobbit");
-  await expect(dialog.getByLabel("Shelf").locator("option:checked")).toHaveText(
-    "Home",
-  );
+  await expect(dialog.getByLabel("Shelf")).toHaveText("Home");
   await dialog.getByRole("button", { name: "Add and enter next" }).click();
   await expect(dialog.getByRole("status")).toHaveText(
     "“The Hobbit” was added.",
@@ -375,7 +370,10 @@ test("a book borrowed from a new person is a loan, not in the library", async ({
   await lookUp(dialog, "9780140328721");
   await borrowedChoice(dialog).check();
   await dialog.getByRole("button", { name: "New person" }).click();
-  await dialog.getByLabel("Name of the new person").fill("Lena");
+  await page
+    .getByRole("combobox", { name: "Find or add a person" })
+    .fill("Lena");
+  await pick(page, "New person “Lena”");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Your library is empty.")).toBeVisible();

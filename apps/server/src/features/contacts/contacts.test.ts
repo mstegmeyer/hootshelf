@@ -20,7 +20,12 @@ describe("contacts", () => {
   it("adds, renames and lists people by name", async () => {
     const { call } = await setup();
     const tobias = (await call("/contacts", "POST", { name: " Tobias " })).body;
-    expect(tobias).toMatchObject({ name: "Tobias", lent: 0, borrowed: 0 });
+    expect(tobias).toMatchObject({
+      name: "Tobias",
+      lent: 0,
+      borrowed: 0,
+      lastLoanOn: null,
+    });
     await call("/contacts", "POST", { name: "lena" });
 
     const renamed = await call(`/contacts/${tobias.id}`, "PATCH", {
@@ -106,7 +111,7 @@ describe("contacts", () => {
     ]);
   });
 
-  it("counts the books each person has and has lent us", async () => {
+  it("counts the books each person has and has lent us, with their latest loan", async () => {
     const { call, copyOf } = await setup();
     const lena = (await call("/contacts", "POST", { name: "Lena" })).body;
     const contact = { id: lena.id };
@@ -127,11 +132,17 @@ describe("contacts", () => {
     await call("/loans/borrowed", "POST", {
       bookId: klara.id,
       contact,
-      startedOn: "2026-10-02",
+      startedOn: "2026-10-05",
     });
 
     expect((await call("/contacts")).body.items).toEqual([
-      { id: lena.id, name: "Lena", lent: 2, borrowed: 1 },
+      {
+        id: lena.id,
+        name: "Lena",
+        lent: 2,
+        borrowed: 1,
+        lastLoanOn: "2026-10-05",
+      },
     ]);
   });
 

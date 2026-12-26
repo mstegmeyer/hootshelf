@@ -1143,6 +1143,11 @@
           "id": {
             "type": "string"
           },
+          "lastLoanOn": {
+            "description": "The day the latest loan with the person started, in either direction",
+            "nullable": true,
+            "type": "string"
+          },
           "lent": {
             "description": "How many of our copies the person has right now",
             "type": "integer"
@@ -1151,7 +1156,7 @@
             "type": "string"
           }
         },
-        "required": ["id", "name", "lent", "borrowed"],
+        "required": ["id", "name", "lent", "borrowed", "lastLoanOn"],
         "type": "object"
       },
       "ContactInput": {
@@ -4763,6 +4768,93 @@
           }
         },
         "summary": "Set the genre of several books",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/languages": {
+      "get": {
+        "description": "Every language that a book has, by its code.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "bookCount": {
+                            "type": "integer"
+                          },
+                          "code": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["code", "bookCount"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The languages with their numbers of books"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List the books' languages",
         "tags": ["Books"]
       }
     },

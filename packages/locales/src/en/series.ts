@@ -1,6 +1,7 @@
 const series = {
   series: "Series",
   any: "Any series",
+  noneFound: "No series has this name.",
   number: "Number",
   placeholder: "Choose or create a series",
   clear: "Clear series",

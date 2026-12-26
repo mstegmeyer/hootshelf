@@ -41,7 +41,7 @@ import {
 import { BookSearch, type CandidateCover } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
-import { CopyFormatSelect, copyFormat } from "./copy-dialogs";
+import { CopyFormatPills, copyFormat } from "./copy-dialogs";
 import { coverPreview } from "./cover-file";
 import type { PickedCover } from "./cover-picker";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";
@@ -819,10 +819,7 @@ function Details({
         </span>
       </summary>
       <div className="flex flex-col gap-4 pt-1 pb-4">
-        <GenreSelect
-          value={genreId}
-          onChange={(event) => onGenreChange(event.target.value)}
-        />
+        <GenreSelect value={genreId} onChange={onGenreChange} />
         <SeriesField
           value={series}
           position={seriesPosition}
@@ -831,10 +828,7 @@ function Details({
           onPositionChange={onSeriesPositionChange}
         />
         {format !== null && (
-          <CopyFormatSelect
-            value={format}
-            onChange={(event) => onFormatChange(event.target.value)}
-          />
+          <CopyFormatPills value={format} onChange={onFormatChange} />
         )}
       </div>
     </details>
@@ -899,10 +893,10 @@ function OwnershipOrFile({
         <p className="text-ink-muted text-sm">{t("add.startsReading")}</p>
       )}
       {withFormat && !file && flow.ownership.kind === "library" && (
-        <CopyFormatSelect
+        <CopyFormatPills
           value={flow.ownership.format}
-          onChange={(event) =>
-            flow.setOwnership({ ...flow.ownership, format: event.target.value })
+          onChange={(format) =>
+            flow.setOwnership({ ...flow.ownership, format })
           }
         />
       )}

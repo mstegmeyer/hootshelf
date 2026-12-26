@@ -60,6 +60,12 @@ export const removeFile = (fileId: string, createdAt: number) =>
     }),
   );
 
+/** The languages the library's books are in, each with how many have it. */
+export const languagesQuery = queryOptions({
+  queryKey: queryKeys.library.languages(),
+  queryFn: async () => (await unwrap(api.books.languages.$get())).items,
+});
+
 /** The server takes no more. */
 const maxCoverIsbns = 10;
 

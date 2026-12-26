@@ -142,6 +142,21 @@ export {
 export { generatePassword, passwordAlphabet } from "./password.ts";
 export { type PerDayDisplay, perDayDisplay } from "./per-day.ts";
 export { percent, reachedPercent } from "./percent.ts";
+export {
+  findOptions,
+  isNewName,
+  mostUsed,
+  recentPeople,
+  searchFrom,
+} from "./pick-list.ts";
+export {
+  formatPath,
+  openAtFirst,
+  type PlaceRow,
+  placeRows,
+  placesOutside,
+  type TreePlace,
+} from "./place-tree.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {
   dateSteps,

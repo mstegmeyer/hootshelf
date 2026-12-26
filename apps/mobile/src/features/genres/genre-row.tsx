@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { listGenres } from "../../data/genres.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { ChoiceRow } from "../shell/choice-row.tsx";
+import { PickerRow } from "../shell/picker-row.tsx";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useGenreName } from "./genre-name.ts";
 
-/** "No genre" first, then the genres alphabetically, as the web's genre select. */
 export function GenreRow({
   value,
   onChange,
@@ -12,19 +12,18 @@ export function GenreRow({
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
-  const { t, i18n } = useTranslation("genres");
+  const { t } = useTranslation("genres");
   const genreName = useGenreName();
-  const collator = new Intl.Collator(i18n.resolvedLanguage);
-  const genres = useLocalData(listGenres)
-    .map((genre) => ({ value: genre.id, label: genreName(genre) }))
-    .sort((a, b) => collator.compare(a.label, b.label));
+  const genre = useLocalData(listGenres).find((g) => g.id === value);
+  const pick = usePickSheet();
 
   return (
-    <ChoiceRow
+    <PickerRow
       label={t("genre")}
-      value={value}
-      choices={[{ value: null, label: t("none") }, ...genres]}
-      onChange={onChange}
+      value={genre ? genreName(genre) : t("none")}
+      onPress={() =>
+        pick({ kind: "genre", title: t("genre"), value, onPick: onChange })
+      }
     />
   );
 }

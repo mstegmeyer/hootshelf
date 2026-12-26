@@ -25,6 +25,9 @@ export default {
     "Selecteer een genre om de naam te wijzigen of het te verwijderen.",
   genre: "Genre",
   none: "Geen genre",
+  find: "Genre zoeken",
+  noneFound: "Geen genre heet zo.",
+  all: "Alle genres",
   builtIn: {
     novel: "Roman",
     crime: "Detective",
