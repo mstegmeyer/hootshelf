@@ -15,6 +15,10 @@ export default {
       title: "Apps & E-Reader",
       description: "Handy-App, KOReader, OPDS",
     },
+    listening: {
+      title: "Hören",
+      description: "Tempo, Sprungtasten und Pausen",
+    },
     importExport: {
       title: "Import & Export",
       description: "Leseverlauf, CSV-Dateien",

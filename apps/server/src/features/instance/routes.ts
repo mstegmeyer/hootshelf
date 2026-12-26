@@ -84,6 +84,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether marks can be highlights, and be shared; absent on older servers",
                   }),
+                  playerSettings: z.boolean().openapi({
+                    description:
+                      "Whether the server keeps the player's settings (`/account/player-settings`); absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -123,6 +127,7 @@ export function createInstanceRoutes() {
               wishlistLinks: linksEnabled(c.var.db, c.var.config.demo),
               marks: true,
               highlights: true,
+              playerSettings: true,
             },
             ...(c.var.config.demo && {
               demo: {

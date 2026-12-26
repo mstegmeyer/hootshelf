@@ -46,12 +46,12 @@ export default {
   player: {
     play: "Lecture",
     pause: "Pause",
-    back: "Reculer de 15 secondes",
-    forward: "Avancer de 30 secondes",
+    back: "Reculer de {{count}} secondes",
+    forward: "Avancer de {{count}} secondes",
     playShortcut: "Lecture (Espace)",
     pauseShortcut: "Pause (Espace)",
-    backShortcut: "Reculer de 15 secondes (←)",
-    forwardShortcut: "Avancer de 30 secondes (→)",
+    backShortcut: "Reculer de {{count}} secondes (←)",
+    forwardShortcut: "Avancer de {{count}} secondes (→)",
     speed: "Vitesse",
     slower: "Plus lent",
     faster: "Plus rapide",
@@ -80,6 +80,14 @@ export default {
     sleepChapter: "Fin du chapitre",
     sleepOn: "Arrêt dans {{time}}",
     sleepOnChapter: "Arrêt à la fin du chapitre",
+  },
+  listening: {
+    skipBack: "Saut en arrière",
+    skipForward: "Saut en avant",
+    seconds: "{{count}} secondes",
+    rewind: "Reculer un peu après une pause",
+    rewindHint:
+      "La lecture reprend quelques secondes plus tôt, davantage après une longue pause.",
   },
   car: {
     continue: "Continuer",

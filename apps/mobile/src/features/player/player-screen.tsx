@@ -243,7 +243,7 @@ export function PlayerScreen() {
         <View style={styles.transport}>
           <IconButton
             symbol="gobackward.15"
-            label={t("player.back")}
+            label={t("player.back", { count: skipBack / 1000 })}
             badge={skipBackBadge}
             size={36}
             onPress={() => skip(-skipBack)}
@@ -256,7 +256,7 @@ export function PlayerScreen() {
           />
           <IconButton
             symbol="goforward.30"
-            label={t("player.forward")}
+            label={t("player.forward", { count: skipForward / 1000 })}
             size={36}
             onPress={() => skip(skipForward)}
           />

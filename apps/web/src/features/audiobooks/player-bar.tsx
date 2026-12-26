@@ -16,7 +16,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { Slider } from "radix-ui";
+import { Popover, Slider } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -36,10 +36,10 @@ import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
 import { ChapterList, useChapterName } from "./chapter-list";
-import { usePlayer, usePlayerTime } from "./player";
-import { backMs, forwardMs, speeds } from "./player-controller";
+import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
 import { seekKeyTarget } from "./seek-keys";
+import { SpeedControl } from "./speed-control";
 import type { PlayerBook } from "./tracking";
 
 const iconButton =
@@ -93,32 +93,33 @@ function PlayPause({ className }: { className?: string }) {
 
 function Skips() {
   const { t } = useTranslation("audiobooks");
-  const { skip } = usePlayer();
+  const { skipBack, skipForward } = usePlayer();
+  const { settings } = usePlayerSettings();
   return (
     <>
       <button
         type="button"
-        aria-label={t("player.back")}
-        title={t("player.backShortcut")}
-        onClick={() => skip(-backMs)}
+        aria-label={t("player.back", { count: settings.skipBack })}
+        title={t("player.backShortcut", { count: settings.skipBack })}
+        onClick={skipBack}
         className={iconButton}
       >
         <RotateCcw aria-hidden size={20} />
         <span aria-hidden className="absolute font-semibold text-[8px]">
-          15
+          {settings.skipBack}
         </span>
       </button>
       <PlayPause />
       <button
         type="button"
-        aria-label={t("player.forward")}
-        title={t("player.forwardShortcut")}
-        onClick={() => skip(forwardMs)}
+        aria-label={t("player.forward", { count: settings.skipForward })}
+        title={t("player.forwardShortcut", { count: settings.skipForward })}
+        onClick={skipForward}
         className={iconButton}
       >
         <RotateCw aria-hidden size={20} />
         <span aria-hidden className="absolute font-semibold text-[8px]">
-          30
+          {settings.skipForward}
         </span>
       </button>
     </>
@@ -200,32 +201,35 @@ function Scrubber({
 function SpeedMenu() {
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
-  const { rate, setRate } = usePlayer();
-  const label = (speed: number) => `${format.number(speed)}×`;
+  const {
+    settings: { rate },
+  } = usePlayerSettings();
+  const label = `${format.number(rate)}×`;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover.Root>
+      <Popover.Trigger asChild>
         <Button
           variant="ghost"
           aria-label={t("player.speed")}
           className="px-2.5 tabular-nums"
         >
-          {label(rate)}
+          {label}
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuRadioGroup
-          value={String(rate)}
-          onValueChange={(value) => setRate(Number(value))}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label={t("player.speed")}
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 w-72 rounded-xl border border-border bg-surface p-3 shadow-lg"
         >
-          {speeds.map((speed) => (
-            <DropdownMenuRadioItem key={speed} value={String(speed)}>
-              {label(speed)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <p className="text-center font-semibold text-2xl tabular-nums">
+            {label}
+          </p>
+          <SpeedControl />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

@@ -174,6 +174,19 @@ export {
   placesOutside,
   type TreePlace,
 } from "./place-tree.ts";
+export {
+  defaultPlayerSettings,
+  isPlayerSetting,
+  mergePlayerSettings,
+  nearestRate,
+  type PlayerSettingKey,
+  type PlayerSettings,
+  playerSettingKeys,
+  playerSettingsOf,
+  rateRange,
+  type StampedSettings,
+  skipLengths,
+} from "./player-settings.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {
   dateSteps,
@@ -181,6 +194,7 @@ export {
   type ReadingDates,
 } from "./reading-dates.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
+export { placeAfterPause } from "./rewind.ts";
 export { safeName, unknownAuthor } from "./safe-name.ts";
 export {
   latestOf,

@@ -15,6 +15,10 @@ export default {
       title: "Apps y e-readers",
       description: "App para el teléfono, KOReader, OPDS",
     },
+    listening: {
+      title: "Escucha",
+      description: "Velocidad, botones de salto y pausas",
+    },
     importExport: {
       title: "Importar y exportar",
       description: "Historial de lectura, archivos CSV",
