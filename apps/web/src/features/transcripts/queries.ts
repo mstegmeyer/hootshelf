@@ -56,6 +56,16 @@ export const transcriptQuery = (fileId: string) =>
       unwrap(api.files[":fileId"].transcript.$get({ param: { fileId } })),
   });
 
+/** The lines of the transcript made at `createdAt`; only an unfinished one gets more. */
+export const transcriptLinesQuery = (fileId: string, createdAt: number) =>
+  queryOptions({
+    queryKey: queryKeys.files.transcriptLines(fileId, createdAt),
+    queryFn: () =>
+      unwrap(api.files[":fileId"].transcript.lines.$get({ param: { fileId } })),
+    staleTime: ({ state }) =>
+      state.data?.until === null ? Number.POSITIVE_INFINITY : 0,
+  });
+
 /** `createdAt` is the audiobook's, as the files were checked against. */
 export function useSaveTranscript(fileId: string) {
   const { t } = useTranslation("transcripts");

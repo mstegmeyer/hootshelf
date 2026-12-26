@@ -30,6 +30,9 @@
    */
   --color-scrim: #1b1e1c;
 
+  /* The text above the player's controls; the page and the toasts keep clear of it. */
+  --spacing-read-along: min(420px, 50dvh);
+
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 

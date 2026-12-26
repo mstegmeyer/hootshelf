@@ -4,7 +4,7 @@ export default {
   menu: "Trascrizione…",
   title: "Trascrizione",
   intro:
-    "Con una trascrizione puoi cercare una frase in questo audiolibro e ascoltare da lì.",
+    "Con una trascrizione puoi cercare una frase in questo audiolibro, ascoltare da lì e seguire il testo mentre ascolti.",
   format:
     "Carica un file WebVTT (.vtt), come quelli creati da whisper.cpp e dalla maggior parte degli strumenti: uno per tutto l’audiolibro, o uno per ciascuno dei suoi file.",
   upload: "Carica una trascrizione",
@@ -17,7 +17,7 @@ export default {
   remove: "Rimuovi",
   removeTitle: "Rimuovere la trascrizione?",
   removeText:
-    "Nessuno potrà più cercare una frase in questo audiolibro. L’audiolibro resta.",
+    "Nessuno potrà più cercare una frase in questo audiolibro né seguirne il testo. L’audiolibro resta.",
   chosen: "È tutto giusto?",
   wholeBook: "Audiolibro intero",
   lines_one: "{{formatted}} riga",
@@ -54,6 +54,13 @@ export default {
   tooMany:
     "Questi sono i primi {{formatted}}. Aggiungi una parola per vederne meno.",
   playFrom: "Riproduci da {{time}}",
+  readAlong: {
+    action: "Segui il testo",
+    close: "Chiudi il testo",
+    note: "Questo testo è stato scritto da un computer. Può contenere errori.",
+    back: "Torna alla riga attuale",
+    end: "Trascritto fin qui",
+  },
   transcribe: {
     action: "Trascrivi in questo browser",
     continue: "Continua (fatto: {{done}} di {{total}})",

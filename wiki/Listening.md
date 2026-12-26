@@ -68,6 +68,20 @@ browser's player has **Search in audiobook** beside the chapters. Type a line
 you remember and choose it: the audiobook plays from just before it, and "Back
 to where you were" takes you back.
 
+## Read along
+
+With a [transcript](Audiobooks.md#finding-a-line), the browser's player also has
+**Read along**. It opens the audiobook's text: above the player on a computer, in
+place of the cover on a phone. The line being spoken is marked and the text
+scrolls with it, at any speed.
+
+Choose a line to play from there. When you scroll by hand, the text stays where
+you put it until you choose **Back to the current line** or a line. With the
+keyboard, the arrow keys go from line to line and Enter plays one.
+
+A computer wrote the text, so it can contain mistakes. If the transcript is not
+finished, the text ends with "Transcribed up to here".
+
 ## In the car
 
 On Apple CarPlay and Android Auto, Hootshelf shows:

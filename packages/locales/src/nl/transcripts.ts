@@ -4,7 +4,7 @@ export default {
   menu: "Transcript…",
   title: "Transcript",
   intro:
-    "Met een transcript kun je in dit luisterboek een zin zoeken en vanaf daar luisteren.",
+    "Met een transcript kun je in dit luisterboek een zin zoeken, vanaf daar luisteren en meelezen tijdens het luisteren.",
   format:
     "Upload een WebVTT-bestand (.vtt), zoals whisper.cpp en de meeste programma’s het maken: één voor het hele luisterboek, of één voor elk bestand ervan.",
   upload: "Transcript uploaden",
@@ -17,7 +17,7 @@ export default {
   remove: "Verwijderen",
   removeTitle: "Het transcript verwijderen?",
   removeText:
-    "Niemand kan dan nog een zin in dit luisterboek zoeken. Het luisterboek blijft.",
+    "Niemand kan dan nog een zin in dit luisterboek zoeken of meelezen. Het luisterboek blijft.",
   chosen: "Klopt dit?",
   wholeBook: "Hele luisterboek",
   lines_one: "{{formatted}} regel",
@@ -54,6 +54,13 @@ export default {
   tooMany:
     "Dit zijn de eerste {{formatted}}. Voeg een woord toe om er minder te zien.",
   playFrom: "Afspelen vanaf {{time}}",
+  readAlong: {
+    action: "Meelezen",
+    close: "Tekst sluiten",
+    note: "Een computer heeft deze tekst geschreven. Er kunnen fouten in staan.",
+    back: "Terug naar de huidige regel",
+    end: "Tot hier getranscribeerd",
+  },
   transcribe: {
     action: "In deze browser transcriberen",
     continue: "Doorgaan ({{done}} van {{total}} klaar)",

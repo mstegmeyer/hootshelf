@@ -4,7 +4,7 @@ export default {
   menu: "Transkript…",
   title: "Transkript",
   intro:
-    "Mit einem Transkript kannst du in diesem Hörbuch nach einer Stelle suchen und von dort aus hören.",
+    "Mit einem Transkript kannst du in diesem Hörbuch nach einer Stelle suchen, von dort aus hören und beim Hören mitlesen.",
   format:
     "Lade eine WebVTT-Datei (.vtt) hoch, wie sie whisper.cpp und die meisten Programme schreiben: eine für das ganze Hörbuch oder eine für jede seiner Dateien.",
   upload: "Transkript hochladen",
@@ -17,7 +17,7 @@ export default {
   remove: "Entfernen",
   removeTitle: "Das Transkript entfernen?",
   removeText:
-    "Dann kann niemand mehr in diesem Hörbuch nach einer Stelle suchen. Das Hörbuch bleibt.",
+    "Dann kann niemand mehr in diesem Hörbuch nach einer Stelle suchen oder mitlesen. Das Hörbuch bleibt.",
   chosen: "Stimmt das so?",
   wholeBook: "Ganzes Hörbuch",
   lines_one: "{{formatted}} Zeile",
@@ -54,6 +54,13 @@ export default {
   tooMany:
     "Das sind die ersten {{formatted}}. Füge ein Wort hinzu, um weniger zu sehen.",
   playFrom: "Ab {{time}} abspielen",
+  readAlong: {
+    action: "Mitlesen",
+    close: "Text schließen",
+    note: "Diesen Text hat ein Computer geschrieben. Er kann Fehler enthalten.",
+    back: "Zurück zur aktuellen Zeile",
+    end: "Bis hierher transkribiert",
+  },
   transcribe: {
     action: "In diesem Browser transkribieren",
     continue: "Fortsetzen ({{done}} von {{total}} fertig)",

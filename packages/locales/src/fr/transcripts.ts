@@ -4,7 +4,7 @@ export default {
   menu: "Transcription…",
   title: "Transcription",
   intro:
-    "Avec une transcription, vous pouvez chercher une phrase dans ce livre audio et écouter à partir de là.",
+    "Avec une transcription, vous pouvez chercher une phrase dans ce livre audio, écouter à partir de là et suivre le texte pendant l’écoute.",
   format:
     "Envoyez un fichier WebVTT (.vtt), tel que l’écrivent whisper.cpp et la plupart des outils : un pour tout le livre audio, ou un pour chacun de ses fichiers.",
   upload: "Envoyer une transcription",
@@ -17,7 +17,7 @@ export default {
   remove: "Supprimer",
   removeTitle: "Supprimer la transcription ?",
   removeText:
-    "Plus personne ne pourra chercher une phrase dans ce livre audio. Le livre audio est conservé.",
+    "Plus personne ne pourra chercher une phrase dans ce livre audio ni en suivre le texte. Le livre audio est conservé.",
   chosen: "Est-ce correct ?",
   wholeBook: "Livre audio entier",
   lines_one: "{{formatted}} ligne",
@@ -54,6 +54,13 @@ export default {
   tooMany:
     "Voici les {{formatted}} premiers résultats. Ajoutez un mot pour en voir moins.",
   playFrom: "Écouter à partir de {{time}}",
+  readAlong: {
+    action: "Suivre le texte",
+    close: "Fermer le texte",
+    note: "Ce texte a été écrit par un ordinateur. Il peut contenir des erreurs.",
+    back: "Revenir à la ligne en cours",
+    end: "Transcrit jusqu’ici",
+  },
   transcribe: {
     action: "Transcrire dans ce navigateur",
     continue: "Continuer ({{done}} sur {{total}} déjà fait)",
