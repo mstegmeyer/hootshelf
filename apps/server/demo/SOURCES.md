@@ -23,6 +23,9 @@ The two audiobooks of the demo instance, from LibriVox
 before 1956). The recordings were re-encoded to mono 24 kbps (AAC `.m4b` with
 chapter markers and MP3 files) to keep the repository and image small.
 
+`aesop_aesops-fables.vtt` is the transcript of `aesop_aesops-fables.m4b`. A
+speech model wrote it, and its mistakes are left in, as in any transcript.
+
 | File / folder                                      | Source                                                                   | Author died |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | ----------- |
 | `aesop_aesops-fables.m4b`                          | https://librivox.org/aesops-fables-volume-12-fables-276-284/             | c. 564 BCE  |
