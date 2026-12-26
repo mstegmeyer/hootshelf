@@ -885,6 +885,52 @@ describe("bringing an audiobook in line with the patterns", () => {
     expect(treeOf(app.audiobookDir)).toEqual(before);
   });
 
+  it("keeps two audiobooks apart whose files differ in their endings", async () => {
+    const app = await setup();
+    const add = async (fixture: string, name: string) => {
+      app.inImport(fixture, name);
+      const { body } = await app.call("/books", "POST", {
+        title: "Dune",
+        authors: ["Ada Author"],
+        upload: await app.imported(name),
+      });
+      return body.id;
+    };
+    const ids = [
+      await add("book.m4b", "Dune.m4b"),
+      await add("01 one.mp3", "Dune.mp3"),
+    ];
+    expect(ids.map((id) => audioRow(app, id)?.path)).toEqual([
+      "Author, Ada/Dune.m4b",
+      "Author, Ada/Dune (2).mp3",
+    ]);
+
+    const operations: string[] = [];
+    disk.before = (operation) => operations.push(operation);
+    for (const id of ids) {
+      expect(await syncAudiobook(app.db, app.paths, id)).toBe("kept");
+      expectPlayable(app, id);
+    }
+    expect(operations).toEqual([]);
+  });
+
+  it("replaces a single file by one with another ending under the same name", async () => {
+    const app = await setup();
+    const id = await addSingle(app);
+    app.inImport("01 one.mp3", "Other.mp3");
+    const { status, body } = await app.call(`/books/${id}/files`, "POST", {
+      upload: await app.imported("Other.mp3"),
+      replace: true,
+      force: true,
+    });
+    expect([status, body.error]).toEqual([201, undefined]);
+    expect(readdirSync(app.audioPath("Author, Ada"))).toEqual([
+      "Spike Book.mp3",
+    ]);
+    expectPlayable(app, id);
+    expect(pendingEntries(app.db)).toEqual([]);
+  });
+
   it("only corrects the row of a single file that is in its place", async () => {
     const app = await setup();
     const id = await addSingle(app);
