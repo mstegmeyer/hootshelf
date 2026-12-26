@@ -13,7 +13,7 @@ import {
   trackAt,
 } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Vibration } from "react-native";
 import { getAudiobook } from "../../data/audiobooks.ts";
 import { isDownloaded } from "../../data/downloads.ts";
 import { getBook } from "../../data/library.ts";
@@ -61,6 +61,7 @@ import {
   type Engine,
   type EngineStatus,
 } from "./player-engine.ts";
+import { onShake, stayAwake } from "./shaking.ts";
 import { logProgress, savePlace } from "./tracking.ts";
 
 type Line = NonNullable<ReturnType<typeof getAudiobook>>;
@@ -102,6 +103,9 @@ const waitAtMost = 10 * 60_000;
 const movedMs = 100;
 /** A track the server has but that still does not play is broken after this many tries. */
 const triesPerTrack = 3;
+/** For so long after the sleep timer stopped the book, shaking plays on. */
+const shakeWindowMs = 2 * 60_000;
+const vibrationMs = 200;
 
 let session: PlayerSession | null = null;
 let engine: Engine | null = null;
@@ -137,6 +141,11 @@ let pausedAt: number | null = null;
 let heardTo: number | null = null;
 /** Whether the last play after a pause went back. */
 let wentBack = false;
+/** What the sleep timer was last set to, for shaking to start it again. */
+let sleepChoice: SleepChoice = "off";
+/** When the sleep timer stopped the book, while shaking still plays on. */
+let sleptAt: number | null = null;
+let stopShaking: (() => void) | null = null;
 /** How long the sound takes to fade out: less than ten seconds after a play within the timer's last ones. */
 let fadesOver = 0;
 const listeners = new Set<() => void>();
@@ -144,6 +153,7 @@ const listeners = new Set<() => void>();
 function publish(next: PlayerSession | null) {
   session = next;
   for (const listener of listeners) listener();
+  followShaking();
 }
 
 function update(change: Partial<PlayerSession>) {
@@ -286,7 +296,7 @@ async function lookAfterStream(look: object) {
   if (!s?.playing) return;
   const now = Date.now();
   if (sleepDue(s.sleep, now, s.time)) {
-    update({ sleep: null });
+    endSleep();
     pauseNow();
     return;
   }
@@ -442,7 +452,7 @@ function onStatus(status: EngineStatus) {
   }
   const now = Date.now();
   if (sleepDue(s.sleep, now, time)) {
-    update({ sleep: null });
+    endSleep();
     pauseNow();
     return;
   }
@@ -487,7 +497,7 @@ function onFinished() {
   const start = timeOf(s.line, next, 0);
   const due = sleepDue(s.sleep, Date.now(), start);
   if (due) {
-    update({ sleep: null });
+    endSleep();
     pauseBegins(s);
   }
   loadTrack(start, !due);
@@ -616,6 +626,7 @@ export async function openPlayer(file: {
       engine?.setRate(rate);
       update({ rate });
     }
+    followShaking();
   });
   // An update of the audiobook must not swap the files under the player.
   const release = holdFile(file.fileId);
@@ -680,6 +691,7 @@ function stopPlayer(keepPlace: boolean) {
   engine = null;
   from = null;
   nextLook = null;
+  sleptAt = null;
   publish(null);
 }
 
@@ -726,6 +738,7 @@ function askForNewerPlace(waiting: boolean) {
 function playOn(running = false, resumes = untouched) {
   const s = session;
   if (!s || !engine) return;
+  sleptAt = null;
   fullVolume();
   // A timer that ran out while paused would stop this play at once.
   const sleep = sleepDue(s.sleep, Date.now(), s.time) ? null : s.sleep;
@@ -818,10 +831,31 @@ export const skipBack = () => skip(-playerSettings(localDb).skipBack);
 export const skipForward = () => skip(playerSettings(localDb).skipForward);
 
 export function setSleep(choice: SleepChoice) {
+  sleptAt = null;
+  startSleep(choice);
+}
+
+function startSleep(choice: SleepChoice) {
   const s = session;
   if (!s) return;
+  sleepChoice = choice;
   update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
   fullVolume();
+}
+
+/** The sleep timer has run out: shaking still plays on for a while. */
+function endSleep() {
+  if (stopShaking) {
+    const at = Date.now();
+    sleptAt = at;
+    stayAwake(shakeWindowMs);
+    after(shakeWindowMs, () => {
+      if (sleptAt !== at) return;
+      sleptAt = null;
+      followShaking();
+    });
+  }
+  update({ sleep: null });
 }
 
 /** Turns the sound down over what is left of the sleep timer's last seconds. */
@@ -837,6 +871,29 @@ function fadeOut() {
 function fullVolume() {
   fadesOver = 0;
   engine?.setVolume(1);
+}
+
+/** Uses the sensor only while a timer of some minutes runs down with the book, and for a while after it. */
+function followShaking() {
+  const listens =
+    session !== null &&
+    (sleptAt !== null || (session.playing && session.sleep?.kind === "time")) &&
+    playerSettings(localDb).shake;
+  if (listens && !stopShaking) {
+    stopShaking = onShake(restartSleep);
+  } else if (!listens && stopShaking) {
+    stopShaking();
+    stopShaking = null;
+  }
+}
+
+function restartSleep() {
+  if (getSession().token === null) return;
+  // Where iOS suspended the app, the wait that ends the listening comes late.
+  if (sleptAt !== null && Date.now() - sleptAt > shakeWindowMs) return;
+  startSleep(sleepChoice);
+  playPlayer();
+  Vibration.vibrate(vibrationMs);
 }
 
 // No audio plays while the connect screen is shown; the player and its place

@@ -71,6 +71,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - Its rules are in `src/data/player-rules.ts`, the settings of More > Listening in `src/data/player-settings.ts`, changed only through `changePlayerSettings` in `settings.ts`. The car's native code gets the skip lengths with the playback state.
 - Going back after a pause is `afterPause` in `player-session.ts`: only the end of a pause goes back, never a wait for the connection, and what is saved and logged is `placeHeard`.
 - The sleep timer fades the sound with every report of the engine (`fadeOut` in `player-session.ts`), because no timer can be relied on while the app is not in front. Whatever starts playing or sets the timer brings it back with `fullVolume`.
+- Shaking comes from `modules/shake` through `shaking.ts`; what counts as a shake is in `src/data/shake.ts`. `expo-sensors` would not do: on Android it stops as soon as the app is not in front, and it adds a permission the person has to grant.
 - A screen that scrolls under the mini player adds `useMiniPlayerInset()`.
 - CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works. While the iPhone is locked, React Native's timers of up to a second stand still in CarPlay, and Android runs none while the app is not in front; what playback waits for there uses `after` from `src/features/player/after.ts`.
 

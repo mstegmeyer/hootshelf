@@ -21,11 +21,11 @@ import { SpeedSlider, useSpeedLabel } from "./speed-slider.tsx";
 
 /** The person's settings for the audiobook player, the same on all their devices. */
 export function ListeningScreen() {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "settings", "common"]);
   const speedLabel = useSpeedLabel();
-  const { rate, skipBack, skipForward, rewind } = useLocalData(playerSettings);
+  const { rate, skipBack, skipForward, rewind, shake } =
+    useLocalData(playerSettings);
 
   return (
     <>
@@ -58,24 +58,51 @@ export function ListeningScreen() {
             line
           />
         </Rows>
-        <View style={styles.setting}>
-          <Rows>
-            <View style={styles.row}>
-              <Text style={styles.name}>{t("listening.rewind")}</Text>
-              <Switch
-                accessibilityLabel={t("listening.rewind")}
-                value={rewind}
-                onValueChange={(value) =>
-                  changePlayerSettings({ rewind: value })
-                }
-                trackColor={{ true: colors.accent }}
-              />
-            </View>
-          </Rows>
-          <Text style={styles.hint}>{t("listening.rewindHint")}</Text>
-        </View>
+        <SwitchSetting
+          title={t("listening.rewind")}
+          hint={t("listening.rewindHint")}
+          value={rewind}
+          onChange={(value) => changePlayerSettings({ rewind: value })}
+        />
+        <SwitchSetting
+          title={t("listening.shake")}
+          hint={t("listening.shakeHint")}
+          value={shake}
+          onChange={(value) => changePlayerSettings({ shake: value })}
+        />
       </ScrollView>
     </>
+  );
+}
+
+function SwitchSetting({
+  title,
+  hint,
+  value,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  return (
+    <View style={styles.setting}>
+      <Rows>
+        <View style={styles.row}>
+          <Text style={styles.name}>{title}</Text>
+          <Switch
+            accessibilityLabel={title}
+            value={value}
+            onValueChange={onChange}
+            trackColor={{ true: colors.accent }}
+          />
+        </View>
+      </Rows>
+      <Text style={styles.hint}>{hint}</Text>
+    </View>
   );
 }
 

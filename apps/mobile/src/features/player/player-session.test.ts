@@ -49,6 +49,10 @@ const phone = vi.hoisted(() => ({
     offset: () => 0,
     release: vi.fn(),
   },
+  vibrate: vi.fn(),
+  stayAwake: vi.fn(),
+  /** What a shake calls while the sensor is in use. */
+  shake: null as (() => void) | null,
 }));
 
 vi.mock("react-native", () => ({
@@ -62,6 +66,16 @@ vi.mock("react-native", () => ({
       return { remove: () => {} };
     },
   },
+  Vibration: { vibrate: phone.vibrate },
+}));
+vi.mock("./shaking.ts", () => ({
+  onShake: (listener: () => void) => {
+    phone.shake = listener;
+    return () => {
+      phone.shake = null;
+    };
+  },
+  stayAwake: phone.stayAwake,
 }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 vi.mock("../../local-db.ts", () => ({
@@ -1281,4 +1295,100 @@ test("a new timer, none, or a Play after a pause brings the sound back while it 
   expect(volume()).toBe(1);
   h.runDown(3000, 31_000);
   expect(volume()).toBeCloseTo(0.25);
+});
+
+test("the sensor is used only while a timer of some minutes runs down with the book", async () => {
+  const h = await sleeping(10_000, 15);
+  expect(phone.shake).toBeNull();
+  changePlayerSettings({ shake: true });
+  expect(phone.shake).not.toBeNull();
+
+  player.pausePlayer();
+  expect(phone.shake).toBeNull();
+  await h.resume();
+  expect(phone.shake).not.toBeNull();
+  player.setSleep("chapter");
+  expect(phone.shake).toBeNull();
+  player.setSleep(15);
+  expect(phone.shake).not.toBeNull();
+  changePlayerSettings({ shake: false });
+  expect(phone.shake).toBeNull();
+  changePlayerSettings({ shake: true });
+  player.closePlayer();
+  expect(phone.shake).toBeNull();
+});
+
+test("shaking starts the timer again with its length and brings the sound back", async () => {
+  const h = await sleeping(10_000, 30);
+  changePlayerSettings({ shake: true });
+  h.runDown(5000, 25_000);
+  phone.shake?.();
+  expect(volume()).toBe(1);
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: true,
+    sleep: { kind: "time", until: Date.now() + 30 * minute },
+  });
+  expect(phone.vibrate).toHaveBeenCalledOnce();
+});
+
+test("shaking within two minutes after the timer stopped the book plays on and starts the timer again", async () => {
+  const waits: { ms: number; end: () => void }[] = [];
+  const h = await sleeping(20_000, 15);
+  changePlayerSettings({ shake: true });
+  phone.nativeWait = (ms) =>
+    new Promise((end) => {
+      waits.push({ ms, end });
+    });
+  h.runDown(0, 30_000);
+  expect(player.getPlayerSession()).toMatchObject({ playing: false });
+  expect(phone.stayAwake).toHaveBeenCalledExactlyOnceWith(2 * minute);
+
+  phone.engine.play.mockClear();
+  pass(minute);
+  phone.shake?.();
+  const until = Date.now() + 15 * minute;
+  await vi.waitFor(() => expect(phone.engine.play).toHaveBeenCalledOnce());
+  // Like any Play after a minute.
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: true,
+    time: 25_000,
+    sleep: { kind: "time", until },
+  });
+  expect(volume()).toBe(1);
+
+  h.runDown(0, 40_000);
+  // The end of the first two minutes says nothing about these.
+  const [first, second] = waits.filter(({ ms }) => ms === 2 * minute);
+  first?.end();
+  await Promise.resolve();
+  expect(phone.shake).not.toBeNull();
+  second?.end();
+  await vi.waitFor(() => expect(phone.shake).toBeNull());
+  expect(player.getPlayerSession()).toMatchObject({ playing: false });
+});
+
+test("shaking later than two minutes after the stop does nothing, also when the app was suspended", async () => {
+  const h = await sleeping(20_000, 15);
+  changePlayerSettings({ shake: true });
+  phone.nativeWait = () => new Promise(() => {});
+  h.runDown(0, 30_000);
+  pass(2 * minute + 1);
+  phone.shake?.();
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: false,
+    sleep: null,
+  });
+  expect(phone.vibrate).not.toHaveBeenCalled();
+});
+
+test("a book stopped by hand, or at the end of a chapter, does not start by shaking", async () => {
+  const h = await sleeping(20_000, 15);
+  changePlayerSettings({ shake: true });
+  player.pausePlayer();
+  expect(phone.shake).toBeNull();
+  await h.resume();
+  player.setSleep("chapter");
+  h.reach(60_000);
+  expect(player.getPlayerSession()).toMatchObject({ playing: false });
+  expect(phone.shake).toBeNull();
 });

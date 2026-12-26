@@ -41,6 +41,13 @@ back past the start of the chapter. What you hear twice does not count twice.
 When the player waited for a connection and goes on by itself, it does not go
 back either.
 
+**Shake to restart the sleep timer** is only on the phone and off at first.
+With it on, shake the phone while the timer runs and its minutes start again;
+the phone vibrates briefly. It also works shortly after the timer stopped the
+book: the book plays on and the timer starts again. An Android phone listens
+for two minutes, a locked iPhone for about half a minute. A timer for the end
+of the chapter does not react to shaking.
+
 ## Bookmarks
 
 The bookmark button in the full player, or in the browser's player bar, keeps

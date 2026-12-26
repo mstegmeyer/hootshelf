@@ -85,6 +85,9 @@ const audiobooks = {
     seconds: "{{count}} seconds",
     rewind: "Go back a little after a pause",
     rewindHint: "Play starts a few seconds earlier, more after a longer pause.",
+    shake: "Shake to restart the sleep timer",
+    shakeHint:
+      "Shake the phone while the timer runs, or shortly after it has stopped the book.",
   },
   car: {
     continue: "Continue",
