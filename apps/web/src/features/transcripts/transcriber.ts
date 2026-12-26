@@ -1,0 +1,306 @@
+import { ApiError } from "../../lib/api";
+import type { TranscriptState } from "./queries";
+import type { FromWorker, Piece, ToWorker } from "./worker-messages";
+
+const retryMs = 30_000;
+/** The speed of the first moments says nothing about the rest. */
+const speedAfterMs = 20_000;
+
+export type Book = { fileId: string; title: string; language: string };
+export type Ending =
+  | "finished"
+  | "stopped"
+  | "movedOn"
+  | "replaced"
+  | "demoFull"
+  | "noModel"
+  | "unreadable"
+  | "broken";
+export type TranscriberState = {
+  current:
+    | (Book & {
+        phase: "model" | "hearing";
+        /** Bytes of the model. */
+        loaded: number;
+        toLoad: number;
+        position: number;
+        total: number;
+        secondsLeft: number | null;
+        offline: boolean;
+      })
+    | null;
+  waiting: Book[];
+  /** How the last run of a book ended, until it is started again. */
+  ended: Record<string, Ending>;
+};
+export type TranscriberCalls = {
+  state(fileId: string): Promise<TranscriptState>;
+  tracks(fileId: string): Promise<{ url: string; duration: number }[]>;
+  append(
+    fileId: string,
+    body: { createdAt: number } & Piece,
+  ): Promise<TranscriptState>;
+};
+
+type SpeechWorker = Pick<
+  Worker,
+  "postMessage" | "terminate" | "onmessage" | "onerror"
+>;
+
+type Run = {
+  book: Book;
+  worker?: SpeechWorker;
+  /** The audiobook's, `undefined` until its state and tracks are read. */
+  createdAt?: number;
+  /** Heard and not yet stored, in order. */
+  pieces: Piece[];
+  /** How the run ends once every piece is stored. */
+  ending?: Ending;
+  busy: boolean;
+  retry?: ReturnType<typeof setTimeout>;
+  /** The first piece may have been stored although its answer was lost. */
+  unsure: boolean;
+  hearingSince?: { at: number; position: number };
+};
+
+const isAway = (error: unknown) =>
+  !(error instanceof ApiError) || [502, 503, 504].includes(error.status);
+
+function endingOf(error: unknown): Ending {
+  if (!(error instanceof ApiError)) return "broken";
+  if (error.status === 507) return "demoFull";
+  if (error.code === "transcript_moved_on") return "movedOn";
+  if (error.code === "audiobook_replaced") return "replaced";
+  return "broken";
+}
+
+function isStored(
+  state: TranscriptState,
+  run: Run,
+  piece: Piece,
+  total: number,
+) {
+  const { transcript } = state;
+  if (!transcript || state.createdAt !== run.createdAt) return false;
+  return transcript.until === null
+    ? transcript.inBrowser && piece.to === total
+    : transcript.until === piece.to;
+}
+
+/** Transcribes one book after the other in a worker and stores what it hears. */
+export function createTranscriber({
+  calls,
+  startWorker,
+  now,
+  onEnd,
+}: {
+  calls: TranscriberCalls;
+  startWorker: () => SpeechWorker;
+  now: () => number;
+  onEnd: (book: Book, ending: Ending) => void;
+}) {
+  let state: TranscriberState = { current: null, waiting: [], ended: {} };
+  let run: Run | null = null;
+  const listeners = new Set<() => void>();
+
+  function set(changes: Partial<TranscriberState>) {
+    state = { ...state, ...changes };
+    for (const listener of listeners) listener();
+  }
+
+  function show(changes: Partial<NonNullable<TranscriberState["current"]>>) {
+    if (state.current) set({ current: { ...state.current, ...changes } });
+  }
+
+  function open(book: Book) {
+    const opened: Run = { book, pieces: [], busy: false, unsure: false };
+    run = opened;
+    set({
+      current: {
+        ...book,
+        phase: "model",
+        loaded: 0,
+        toLoad: 0,
+        position: 0,
+        total: 0,
+        secondsLeft: null,
+        offline: false,
+      },
+    });
+    void work(opened);
+  }
+
+  function release(of: Run) {
+    of.worker?.terminate();
+    of.worker = undefined;
+  }
+
+  function drop() {
+    if (!run) return;
+    clearTimeout(run.retry);
+    release(run);
+    run = null;
+  }
+
+  function end(ending: Ending) {
+    if (!run) return;
+    const { book } = run;
+    drop();
+    const [next, ...waiting] = state.waiting;
+    set({
+      current: null,
+      waiting,
+      ended: { ...state.ended, [book.fileId]: ending },
+    });
+    if (next) open(next);
+    onEnd(book, ending);
+  }
+
+  /** The one place that talks to the server, so that never two requests run. */
+  async function work(of: Run) {
+    if (of.busy || of.retry !== undefined) return;
+    of.busy = true;
+    try {
+      while (run === of) {
+        const [piece] = of.pieces;
+        if (of.createdAt === undefined) await begin(of);
+        else if (piece) await send(of, piece);
+        else break;
+      }
+    } catch (error) {
+      if (run !== of) return;
+      if (!isAway(error)) return end(endingOf(error));
+      of.unsure = true;
+      of.retry = setTimeout(retry, retryMs);
+      show({ offline: true });
+    } finally {
+      of.busy = false;
+    }
+    if (run === of && of.retry === undefined && of.ending) end(of.ending);
+  }
+
+  function retry() {
+    if (run?.retry === undefined) return;
+    clearTimeout(run.retry);
+    run.retry = undefined;
+    void work(run);
+  }
+
+  async function begin(of: Run) {
+    const { fileId, language } = of.book;
+    const { createdAt, transcript } = await calls.state(fileId);
+    if (run !== of) return;
+    if (transcript && transcript.until === null) return end("movedOn");
+    const tracks = await calls.tracks(fileId);
+    if (run !== of) return;
+
+    const from = transcript?.until ?? 0;
+    const total = tracks.reduce((sum, track) => sum + track.duration, 0);
+    of.createdAt = createdAt;
+    of.unsure = false;
+    show({ position: from, total, offline: false });
+
+    const worker = startWorker();
+    of.worker = worker;
+    const isLive = () => run === of && of.worker === worker;
+    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if (isLive()) receive(of, data);
+    };
+    worker.onerror = () => {
+      if (isLive()) end("broken");
+    };
+    worker.postMessage({ language, from, tracks } satisfies ToWorker);
+  }
+
+  async function send(of: Run, piece: Piece) {
+    const { fileId } = of.book;
+    const total = state.current?.total ?? 0;
+    const stored =
+      of.unsure && isStored(await calls.state(fileId), of, piece, total);
+    if (run !== of) return;
+    if (!stored) {
+      await calls.append(fileId, {
+        createdAt: of.createdAt as number,
+        ...piece,
+      });
+    }
+    if (run !== of) return;
+    of.pieces.shift();
+    of.unsure = false;
+    show({ offline: false });
+  }
+
+  function receive(of: Run, message: FromWorker) {
+    switch (message.type) {
+      case "loading":
+        show({ loaded: message.loaded, toLoad: message.total });
+        break;
+      case "progress":
+        showProgress(of, message.position);
+        break;
+      case "piece":
+        of.pieces.push(message.piece);
+        void work(of);
+        break;
+      case "finished":
+        release(of);
+        of.ending = "finished";
+        void work(of);
+        break;
+      case "failed":
+        console.warn(`Transcribing failed: ${message.message}`);
+        end(message.reason);
+    }
+  }
+
+  function showProgress(of: Run, position: number) {
+    of.hearingSince ??= { at: now(), position };
+    const elapsed = now() - of.hearingSince.at;
+    const heard = position - of.hearingSince.position;
+    const total = state.current?.total ?? 0;
+    show({
+      phase: "hearing",
+      position,
+      secondsLeft:
+        elapsed >= speedAfterMs && heard > 0
+          ? Math.round(((total - position) * elapsed) / heard / 1000)
+          : null,
+    });
+  }
+
+  return {
+    get: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    start(book: Book) {
+      const isThis = (other: Book) => other.fileId === book.fileId;
+      if (run?.book.fileId === book.fileId || state.waiting.some(isThis))
+        return;
+      const { [book.fileId]: _, ...ended } = state.ended;
+      set({ ended });
+      if (run) set({ waiting: [...state.waiting, book] });
+      else open(book);
+    },
+    stop(fileId: string) {
+      if (run?.book.fileId !== fileId) {
+        set({
+          waiting: state.waiting.filter((book) => book.fileId !== fileId),
+        });
+        return;
+      }
+      if (run.pieces.length === 0) return end(run.ending ?? "stopped");
+      release(run);
+      run.ending ??= "stopped";
+    },
+    /** Tries to send what is kept; called when the connection is back. */
+    sendNow: retry,
+    dispose() {
+      drop();
+      set({ current: null, waiting: [] });
+    },
+  };
+}

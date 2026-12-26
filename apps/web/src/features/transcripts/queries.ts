@@ -5,6 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { InferResponseType } from "hono/client";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -41,6 +42,11 @@ export const linesQuery = (q: string, limit: number, scope: LineScope) => {
     retry: false,
   });
 };
+
+export type TranscriptState = InferResponseType<
+  (typeof api.files)[":fileId"]["transcript"]["$get"],
+  200
+>;
 
 /** An audiobook's tracks and whether it has a transcript. */
 export const transcriptQuery = (fileId: string) =>
