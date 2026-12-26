@@ -22,7 +22,7 @@ export default {
     title: "Ein Hörbuch hinzufügen",
     chooseFiles: "Dateien auswählen",
     chooseFolder: "Ordner auswählen",
-    hint: "MP3, M4A oder M4B. Mehrere Dateien werden ein Hörbuch.",
+    hint: "MP3, M4A oder M4B. Mehrere Dateien werden ein Hörbuch. Transkripte (.vtt), die wie die Audiodateien heißen, kommen mit.",
     fromImport: "Aus dem Import-Ordner",
     importEmpty:
       "Nichts wartet. Kopiere ein Hörbuch in den Ordner _import im Hörbuch-Ordner auf dem Server.",

@@ -223,6 +223,9 @@ export function TranscriptDialog({
             formatted: format.number(lines),
           })}
         </p>
+        {!state.transcript.hasCopies && (
+          <p className="text-sm">{t("noCopy")}</p>
+        )}
         <DialogFooter>
           <a
             href={`/api/v1/files/${fileId}/transcript.vtt`}

@@ -22,7 +22,7 @@ export default {
     title: "Añadir un audiolibro",
     chooseFiles: "Elegir archivos",
     chooseFolder: "Elegir una carpeta",
-    hint: "MP3, M4A o M4B. Varios archivos forman un solo audiolibro.",
+    hint: "MP3, M4A o M4B. Varios archivos forman un solo audiolibro. Las transcripciones (.vtt) con el mismo nombre que los archivos de audio se añaden también.",
     fromImport: "De la carpeta de importación",
     importEmpty:
       "No hay nada pendiente. Copia un audiolibro en la carpeta _import, dentro de la carpeta de audiolibros del servidor.",

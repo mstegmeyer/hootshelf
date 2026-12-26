@@ -20,7 +20,7 @@ const audiobooks = {
     title: "Add an audiobook",
     chooseFiles: "Choose files",
     chooseFolder: "Choose a folder",
-    hint: "MP3, M4A or M4B. Several files become one audiobook.",
+    hint: "MP3, M4A or M4B. Several files become one audiobook. Transcripts (.vtt) named like the audio files come along.",
     fromImport: "From the import folder",
     importEmpty:
       "Nothing is waiting. Copy an audiobook into the folder _import of the audiobook folder on the server.",

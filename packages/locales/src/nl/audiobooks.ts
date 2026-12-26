@@ -22,7 +22,7 @@ export default {
     title: "Luisterboek toevoegen",
     chooseFiles: "Bestanden kiezen",
     chooseFolder: "Map kiezen",
-    hint: "Mp3, m4a of m4b. Meerdere bestanden worden één luisterboek.",
+    hint: "Mp3, m4a of m4b. Meerdere bestanden worden één luisterboek. Transcripten (.vtt) met dezelfde naam als de audiobestanden gaan mee.",
     fromImport: "Uit de importmap",
     importEmpty:
       "Er staat niets klaar. Kopieer een luisterboek naar de map _import in de luisterboekenmap op de server.",

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../lib/api";
 import {
+  audiobookFingerprint,
   audioFilesOf,
   cancelRememberedUpload,
   ebookFingerprint,
@@ -100,6 +101,60 @@ describe("audioFilesOf", () => {
       { name: "10 b.m4a", index: 0 },
       { name: "book.m4b", index: 3 },
     ]);
+  });
+
+  const chosen = (...paths: string[]) =>
+    paths.map((path) => ({ name: path, size: 1 }));
+  const namesOf = (files: ReturnType<typeof chosen>) =>
+    audioFilesOf(files).map(({ name }) => name);
+
+  it("takes the transcripts named like the chosen audio files", () => {
+    const files = chosen("01.mp3", "01.vtt", "02.MP3", "02.mp3.VTT");
+    expect(namesOf(files)).toEqual([
+      "01.mp3",
+      "01.vtt",
+      "02.MP3",
+      "02.mp3.VTT",
+    ]);
+  });
+
+  it("takes the transcripts of a chosen folder, each beside its audio", () => {
+    const files = ["CD1/01.mp3", "CD1/01.vtt", "CD2/01.mp3", "CD2/01.vtt"].map(
+      (path) => ({
+        name: path.slice(4),
+        webkitRelativePath: `Book/${path}`,
+        size: 1,
+      }),
+    );
+    expect(audioFilesOf(files)).toEqual([
+      { name: "CD1/01.mp3", index: 0 },
+      { name: "CD1/01.vtt", index: 1 },
+      { name: "CD2/01.mp3", index: 2 },
+      { name: "CD2/01.vtt", index: 3 },
+    ]);
+  });
+
+  it("leaves out a transcript without its audio file", () => {
+    const files = chosen("01.mp3", "02.vtt", "CD1/01.vtt", "01.m4a.vtt");
+    expect(namesOf(files)).toEqual(["01.mp3"]);
+  });
+
+  it("takes no transcript when audio files had to be numbered", () => {
+    const files = chosen("01.mp3", "01.mp3", "02.mp3", "01.vtt", "02.vtt");
+    expect(namesOf(files)).toEqual(["01 (2).mp3", "01.mp3", "02.mp3"]);
+  });
+
+  it("takes nothing from transcripts alone", () => {
+    expect(namesOf(chosen("01.vtt", "02.mp3.vtt"))).toEqual([]);
+  });
+});
+
+describe("audiobookFingerprint", () => {
+  it("changes when a transcript is chosen with the audio", () => {
+    const audio = { name: "01.mp3", size: 1 };
+    expect(audiobookFingerprint([audio, { name: "01.vtt", size: 2 }])).not.toBe(
+      audiobookFingerprint([audio]),
+    );
   });
 });
 

@@ -11,6 +11,8 @@ export default {
   uploadAnother: "Anderes hochladen",
   added_one: "Hinzugefügt am {{date}} · {{formatted}} Zeile",
   added_other: "Hinzugefügt am {{date}} · {{formatted}} Zeilen",
+  noCopy:
+    "Es liegt nur in der Datenbank von Hootshelf: Neben den Audiodateien hat schon eine andere Datei den Namen, den es bräuchte, oder in den Ordner kann nicht geschrieben werden.",
   download: "Herunterladen (VTT)",
   remove: "Entfernen",
   removeTitle: "Das Transkript entfernen?",
@@ -40,7 +42,8 @@ export default {
       "Dieses Hörbuch wurde inzwischen ersetzt. Schließe das Fenster und versuche es noch einmal.",
     tooLarge: "Diese Dateien sind zu groß.",
   },
-  replaceAudiobook: "Auch sein Transkript wird entfernt, falls es eines hat.",
+  replaceAudiobook:
+    "Falls es ein Transkript hat, wird auch das entfernt, außer die neuen Dateien bringen eines mit.",
   search: "Im Hörbuch suchen",
   searchField: "Eine Stelle, an die du dich erinnerst",
   searchAll: "In Hörbüchern suchen",

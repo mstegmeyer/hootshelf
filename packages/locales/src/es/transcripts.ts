@@ -11,6 +11,8 @@ export default {
   uploadAnother: "Subir otra",
   added_one: "Añadida el {{date}} · {{formatted}} línea",
   added_other: "Añadida el {{date}} · {{formatted}} líneas",
+  noCopy:
+    "Solo está en la base de datos de Hootshelf: junto al audio, otro archivo ya tiene el nombre que necesita, o no se puede escribir en la carpeta.",
   download: "Descargar (VTT)",
   remove: "Quitar",
   removeTitle: "¿Quitar la transcripción?",
@@ -40,7 +42,8 @@ export default {
       "Este audiolibro se ha reemplazado mientras tanto. Cierra esta ventana e inténtalo de nuevo.",
     tooLarge: "Estos archivos son demasiado grandes.",
   },
-  replaceAudiobook: "También se quita su transcripción, si la tiene.",
+  replaceAudiobook:
+    "Si tiene una transcripción, también se quita, salvo que los archivos nuevos traigan una.",
   search: "Buscar en el audiolibro",
   searchField: "Una frase que recuerdes",
   searchAll: "Buscar en audiolibros",

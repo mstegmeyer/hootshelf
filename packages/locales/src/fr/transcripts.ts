@@ -11,6 +11,8 @@ export default {
   uploadAnother: "En envoyer une autre",
   added_one: "Ajoutée le {{date}} · {{formatted}} ligne",
   added_other: "Ajoutée le {{date}} · {{formatted}} lignes",
+  noCopy:
+    "Elle n’est que dans la base de données de Hootshelf : un autre fichier porte déjà, à côté de l’audio, le nom qu’il lui faudrait, ou il est impossible d’écrire dans le dossier.",
   download: "Télécharger (VTT)",
   remove: "Supprimer",
   removeTitle: "Supprimer la transcription ?",
@@ -40,7 +42,8 @@ export default {
       "Ce livre audio a été remplacé entre-temps. Fermez cette fenêtre et réessayez.",
     tooLarge: "Ces fichiers sont trop volumineux.",
   },
-  replaceAudiobook: "Sa transcription sera aussi supprimée, s’il en a une.",
+  replaceAudiobook:
+    "S’il a une transcription, elle sera aussi supprimée, sauf si les nouveaux fichiers en apportent une.",
   search: "Rechercher dans le livre audio",
   searchField: "Une phrase dont vous vous souvenez",
   searchAll: "Rechercher dans les livres audio",

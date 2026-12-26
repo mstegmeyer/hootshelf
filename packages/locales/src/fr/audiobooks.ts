@@ -22,7 +22,7 @@ export default {
     title: "Ajouter un livre audio",
     chooseFiles: "Choisir des fichiers",
     chooseFolder: "Choisir un dossier",
-    hint: "MP3, M4A ou M4B. Plusieurs fichiers forment un seul livre audio.",
+    hint: "MP3, M4A ou M4B. Plusieurs fichiers forment un seul livre audio. Les transcriptions (.vtt) nommées comme les fichiers audio sont reprises avec.",
     fromImport: "Depuis le dossier d’import",
     importEmpty:
       "Rien en attente. Sur le serveur, copiez un livre audio dans le dossier _import du dossier des livres audio.",
