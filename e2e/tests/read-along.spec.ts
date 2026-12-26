@@ -66,6 +66,9 @@ const back = (player: Locator) =>
 const pause = (player: Locator) =>
   player.getByRole("button", { name: "Pause", exact: true }).click();
 
+const play = (player: Locator) =>
+  player.getByRole("button", { name: "Play", exact: true }).click();
+
 /** The marked line's number and the one that belongs to the audio's place. */
 const marked = (page: Page, step: number) =>
   page.evaluate((step) => {
@@ -129,12 +132,15 @@ test("scrolling by hand stops the following until it is asked for", async ({
     step: 400,
   });
   await expect(back(player)).toBeHidden();
+  // Paused, so that no next line scrolls the text back first.
+  await pause(player);
 
   const last = line(player, 49);
   // As the browser's own search does it, which no key or wheel announces.
   await last.evaluate((element) => element.scrollIntoView());
   await expect(back(player)).toBeVisible();
   await expect(last).toBeInViewport();
+  await play(player);
   const { marked: before } = await marked(page, 400);
   await expect
     .poll(async () => (await marked(page, 400)).marked)
@@ -146,7 +152,24 @@ test("scrolling by hand stops the following until it is asked for", async ({
   await expect(player.locator("[aria-current=true]")).toBeInViewport();
   await expect(last).not.toBeInViewport();
 
+  await pause(player);
+  await line(player, 0).evaluate(async (element) => {
+    const text = element.parentElement;
+    if (!text) return;
+    for (let top = -1; top !== text.scrollTop; ) {
+      top = text.scrollTop;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    for (let step = 0; step < 12; step++) {
+      text.scrollBy({ top: 1, behavior: "instant" });
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  await expect(back(player)).toBeVisible();
+
   if (!isDesktop()) return;
+  await back(player).click();
+  await expect(back(player)).toBeHidden();
   await line(player, 20).hover();
   await page.mouse.wheel(0, 300);
   await expect(back(player)).toBeVisible();
@@ -301,6 +324,8 @@ test("the open text grows with its transcript and goes with it", async ({
   });
   expect(another.status()).toBe(200);
   await comeBack();
-  await expect(button).toBeVisible();
-  await expect(line(player, 0)).toBeHidden();
+  await expect(button).toHaveAttribute(
+    isDesktop() ? "aria-expanded" : "aria-pressed",
+    "false",
+  );
 });

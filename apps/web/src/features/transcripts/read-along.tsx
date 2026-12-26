@@ -67,7 +67,9 @@ export function ReadAlong({
     refetchInterval: isNearEnd && askAgainMs,
   });
   const latestEnd = latest?.transcript?.until ?? Number.POSITIVE_INFINITY;
-  const hasMore = isNearEnd && latest?.transcript && latestEnd > until;
+  // Someone who listens far ahead of it needs the new lines only once they get there.
+  const hasMore =
+    isNearEnd && latest?.transcript && latestEnd > Math.max(until, time);
   useEffect(() => {
     if (!hasMore) return;
     void refetch();
@@ -87,8 +89,8 @@ export function ReadAlong({
 
   const scroller = useRef<HTMLDivElement>(null);
   const [isFollowing, setFollowing] = useState(true);
-  /** The way the text still has to scroll by itself. */
-  const way = useRef({ from: 0, to: 0 });
+  /** Where the text goes by itself, and between which places it may be until it is there. */
+  const way = useRef({ from: 0, to: 0, goal: 0 });
 
   const showPlace = useCallback((isResized = false) => {
     const box = scroller.current;
@@ -100,7 +102,14 @@ export function ReadAlong({
     const lowest = box.scrollHeight - box.clientHeight;
     const top = Math.max(0, Math.min(wanted, lowest));
     const isFar = Math.abs(top - box.scrollTop) > box.clientHeight;
-    way.current = { from: box.scrollTop, to: top };
+    // A new goal does not stop at once what still glides to the one before.
+    const { from, to, goal } = way.current;
+    const places = [box.scrollTop, top, ...(from < to ? [goal] : [])];
+    way.current = {
+      from: Math.min(...places),
+      to: Math.max(...places),
+      goal: top,
+    };
     box.scrollTo({ top, behavior: isFar || isResized ? "instant" : "auto" });
   }, []);
 
@@ -109,12 +118,10 @@ export function ReadAlong({
    * the browser's own search and its keys tell nobody what they do.
    */
   const onScroll = (event: UIEvent<HTMLElement>) => {
-    const { from, to } = way.current;
+    const { from, to, goal } = way.current;
     const top = event.currentTarget.scrollTop;
-    const isOnItsWay =
-      top > Math.min(from, to) - 2 && top < Math.max(from, to) + 2;
-    if (isOnItsWay) way.current.from = top;
-    else setFollowing(false);
+    if (Math.abs(top - goal) < 2) way.current = { from: goal, to: goal, goal };
+    else if (top < from - 2 || top > to + 2) setFollowing(false);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown changes with the lines and the place in them
