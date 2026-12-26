@@ -17,8 +17,8 @@ pauses there, and you press Play to go on.
 
 The full player skips back and forward, changes the speed, lists the chapters
 and has a sleep timer that stops after some minutes or at the end of the
-chapter. While an audiobook plays, a mini player stays at the bottom of the
-screen.
+chapter. The sound fades out over its last ten seconds. While an audiobook
+plays, a mini player stays at the bottom of the screen.
 
 Your place is kept across the browser and your devices: Play on a device you
 had paused goes on where you last listened, also when that was on another one.

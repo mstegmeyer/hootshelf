@@ -26,8 +26,11 @@ import {
   stillPlayable,
 } from "../../data/open-player.ts";
 import {
+  fadeVolume,
   placeOf,
   playerActionOnSession,
+  sleepFadeMs,
+  sleepLeft,
   timeOfPlace,
 } from "../../data/player-rules.ts";
 import { playerSettings } from "../../data/player-settings.ts";
@@ -134,6 +137,8 @@ let pausedAt: number | null = null;
 let heardTo: number | null = null;
 /** Whether the last play after a pause went back. */
 let wentBack = false;
+/** How long the sound takes to fade out: less than ten seconds after a play within the timer's last ones. */
+let fadesOver = 0;
 const listeners = new Set<() => void>();
 
 function publish(next: PlayerSession | null) {
@@ -441,6 +446,7 @@ function onStatus(status: EngineStatus) {
     pauseNow();
     return;
   }
+  fadeOut();
   if (now - lastSaved >= saveEvery) {
     keepPlace(s, time);
     lastSaved = now;
@@ -720,6 +726,7 @@ function askForNewerPlace(waiting: boolean) {
 function playOn(running = false, resumes = untouched) {
   const s = session;
   if (!s || !engine) return;
+  fullVolume();
   // A timer that ran out while paused would stop this play at once.
   const sleep = sleepDue(s.sleep, Date.now(), s.time) ? null : s.sleep;
   const stored = positionToOpen(localDb, s.fileId);
@@ -787,6 +794,7 @@ export function seekTo(time: number) {
     loadTrack(target, s.playing);
   }
   update({ sleep: sleepAfterMove(s.sleep, s.line, target), backTo: null });
+  fadeOut();
   lastSeek = Date.now();
   // Moved on purpose: log it now, since closing the player sheet or pausing may
   // never come, and the next timed log may be a minute away or never (paused).
@@ -811,7 +819,24 @@ export const skipForward = () => skip(playerSettings(localDb).skipForward);
 
 export function setSleep(choice: SleepChoice) {
   const s = session;
-  if (s) update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
+  if (!s) return;
+  update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
+  fullVolume();
+}
+
+/** Turns the sound down over what is left of the sleep timer's last seconds. */
+function fadeOut() {
+  const s = session;
+  if (!s) return;
+  const left = sleepLeft(s.sleep, Date.now(), s.time, s.rate);
+  fadesOver = Math.max(fadesOver, Math.min(left, sleepFadeMs));
+  engine?.setVolume(fadeVolume(left, fadesOver));
+}
+
+/** The next fading starts from the full sound, also when less than its ten seconds are left. */
+function fullVolume() {
+  fadesOver = 0;
+  engine?.setVolume(1);
 }
 
 // No audio plays while the connect screen is shown; the player and its place

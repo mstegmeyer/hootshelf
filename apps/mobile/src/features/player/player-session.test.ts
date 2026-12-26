@@ -1,4 +1,4 @@
-import { toIsoDate, trackAt } from "@hootshelf/core";
+import { type SleepChoice, toIsoDate, trackAt } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -45,6 +45,7 @@ const phone = vi.hoisted(() => ({
     pause: vi.fn(),
     seek: vi.fn(),
     setRate: vi.fn(),
+    setVolume: vi.fn(),
     offset: () => 0,
     release: vi.fn(),
   },
@@ -1195,4 +1196,89 @@ test("the skips go as far as the person set them", async () => {
   expect(player.getPlayerSession()).toMatchObject({ time: 175_000 });
   player.skipBack();
   expect(player.getPlayerSession()).toMatchObject({ time: 130_000 });
+});
+
+const volume = () => phone.engine.setVolume.mock.lastCall?.[0];
+
+/** Plays from `time` with a sleep timer. */
+async function sleeping(time: number, choice: SleepChoice) {
+  const h = await pausedAt(time);
+  await h.resume();
+  player.setSleep(choice);
+  h.reach(time + second);
+  expect(volume()).toBe(1);
+  return {
+    ...h,
+    /** Lets the timer run down to its last `left` milliseconds, with the book at `at`. */
+    runDown: (left: number, at: number) => {
+      const { sleep } = player.getPlayerSession() ?? {};
+      if (sleep?.kind === "time") {
+        // `reach` lets 1.5 seconds pass itself.
+        vi.useFakeTimers({
+          toFake: ["Date"],
+          now: sleep.until - left - 1500,
+        });
+      }
+      h.reach(at);
+    },
+  };
+}
+
+test("the sound fades out over the sleep timer's last ten seconds and is back with the next Play", async () => {
+  const h = await sleeping(10_000, 15);
+  h.runDown(12_000, 20_000);
+  expect(volume()).toBe(1);
+  h.runDown(5000, 25_000);
+  expect(volume()).toBeCloseTo(0.25);
+  h.runDown(1000, 29_000);
+  expect(volume()).toBeCloseTo(0.01);
+
+  h.runDown(0, 30_000);
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: false,
+    sleep: null,
+  });
+  // Nothing sounds up before it is quiet.
+  expect(volume()).toBeCloseTo(0.01);
+  await h.resume();
+  expect(volume()).toBe(1);
+  h.reach(31_000);
+  expect(volume()).toBe(1);
+});
+
+test("the end of a chapter fades out as it is heard, at any speed", async () => {
+  const h = await sleeping(20_000, "chapter");
+  h.reach(55_000);
+  expect(volume()).toBeCloseTo(0.25);
+  changePlayerSettings({ rate: 2 });
+  h.reach(39_000);
+  expect(volume()).toBe(1);
+  h.reach(50_000);
+  expect(volume()).toBeCloseTo(0.25);
+  // A jump away from the end is heard at once.
+  player.seekTo(30_000);
+  expect(volume()).toBe(1);
+});
+
+test("a new timer, none, or a Play after a pause brings the sound back while it fades", async () => {
+  const h = await sleeping(10_000, 15);
+  h.runDown(5000, 25_000);
+  player.setSleep(30);
+  expect(volume()).toBe(1);
+  h.runDown(5000, 26_000);
+  player.setSleep("off");
+  expect(volume()).toBe(1);
+
+  player.setSleep(15);
+  h.runDown(12_000, 26_500);
+  h.runDown(8000, 27_000);
+  expect(volume()).toBeCloseTo(0.64);
+  player.pausePlayer();
+  await h.resume();
+  expect(volume()).toBe(1);
+  // What is left of the timer fades from there.
+  h.runDown(6000, 28_000);
+  expect(volume()).toBe(1);
+  h.runDown(3000, 31_000);
+  expect(volume()).toBeCloseTo(0.25);
 });

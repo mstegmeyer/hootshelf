@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { placeOf, playerActionOnSession, timeOfPlace } from "./player-rules.ts";
+import {
+  fadeVolume,
+  placeOf,
+  playerActionOnSession,
+  sleepLeft,
+  timeOfPlace,
+} from "./player-rules.ts";
 import { createSessionStore } from "./session-store.ts";
 
 describe("placeOf", () => {
@@ -105,5 +111,35 @@ describe("playerActionOnSession", () => {
     store.signedIn("https://books-new.example", "tok-3", ben);
     expect(events).toEqual(["pause", "reset"]);
     expect(player).toBeNull();
+  });
+});
+
+describe("sleepLeft", () => {
+  it("counts minutes by the clock, whatever the speed", () => {
+    const timer = { kind: "time", until: 60_000 } as const;
+    expect(sleepLeft(timer, 45_000, 0, 1)).toBe(15_000);
+    expect(sleepLeft(timer, 45_000, 0, 2)).toBe(15_000);
+  });
+  it("counts the rest of a chapter as it is heard", () => {
+    const timer = { kind: "chapter", end: 60_000 } as const;
+    expect(sleepLeft(timer, 0, 40_000, 1)).toBe(20_000);
+    expect(sleepLeft(timer, 0, 40_000, 2)).toBe(10_000);
+    expect(sleepLeft(timer, 0, 40_000, 0.5)).toBe(40_000);
+  });
+  it("never ends without a timer", () => {
+    expect(sleepLeft(null, 0, 0, 1)).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("fadeVolume", () => {
+  it("is full before the fading and nothing at its end", () => {
+    expect(fadeVolume(Number.POSITIVE_INFINITY, 10_000)).toBe(1);
+    expect(fadeVolume(10_000, 10_000)).toBe(1);
+    expect(fadeVolume(0, 10_000)).toBe(0);
+    expect(fadeVolume(-300, 10_000)).toBe(0);
+  });
+  it("falls all the way", () => {
+    expect(fadeVolume(5000, 10_000)).toBe(0.25);
+    expect(fadeVolume(2000, 4000)).toBe(0.25);
   });
 });

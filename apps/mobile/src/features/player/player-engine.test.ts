@@ -19,6 +19,7 @@ const audio = vi.hoisted(() => ({
     remove: vi.fn(),
     seekTo: vi.fn(async () => {}),
     setPlaybackRate: vi.fn(),
+    volume: 1,
   },
 }));
 
@@ -99,4 +100,25 @@ test("a track that fails is reported once, and nothing after it until it plays o
   audio.silentPause();
   expect(onSilentPause).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(audio.player.play).toHaveBeenCalledOnce());
+});
+
+test("the volume is set only when it changes, or another app's sound is not turned down for", async () => {
+  const { createEngine } = await import("./player-engine.ts");
+  const engine = await createEngine(
+    {
+      onStatus: () => {},
+      onFinished: () => {},
+      onFailed: () => {},
+      onSilentPause: () => {},
+    },
+    { title: "", artist: "", skipBack: 15, skipForward: 30 },
+    1,
+  );
+  engine.setVolume(0.5);
+  expect(audio.player.volume).toBe(0.5);
+  engine.setVolume(1);
+  // Android turns it down by itself.
+  audio.player.volume = 0.25;
+  engine.setVolume(1);
+  expect(audio.player.volume).toBe(0.25);
 });
