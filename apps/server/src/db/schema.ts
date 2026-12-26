@@ -343,6 +343,35 @@ export const audioChapter = sqliteTable(
   ],
 );
 
+/** What is spoken in an audiobook. The lines and their index go with it only
+ * through `features/transcripts/store.ts`, so no cascade may delete it. */
+export const transcript = sqliteTable("transcript", {
+  // A number, because the ids of its lines are built from it.
+  id: integer("id").primaryKey(),
+  fileId: text("file_id")
+    .notNull()
+    .unique()
+    .references(() => bookFile.id, { onDelete: "restrict" }),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** `id` is `transcript.id * lineRoom + position`: the full-text index can only
+ * point to numbers, the next line is `id + 1`, and one transcript is one range.
+ * That range is the link to `transcript`, so there is no foreign key. */
+export const transcriptLine = sqliteTable("transcript_line", {
+  id: integer("id").primaryKey(),
+  // Milliseconds on the whole book's timeline.
+  start: integer("start").notNull(),
+  end: integer("end").notNull(),
+  text: text("text").notNull(),
+});
+
+/** Every word of the index once, to look for similar ones. Words of removed
+ * transcripts stay until the index is rebuilt; they find nothing. */
+export const transcriptWord = sqliteTable("transcript_word", {
+  word: text("word").primaryKey(),
+});
+
 export const contact = sqliteTable(
   "contact",
   {

@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { migrationsFolder } from "../config.ts";
 import { refoldBooks } from "../features/books/fold.ts";
+import { indexTranscripts } from "../features/transcripts/store.ts";
 import * as schema from "./schema.ts";
 import { updateDatabase } from "./update.ts";
 
@@ -33,14 +34,20 @@ export function openDatabase(dataDir: string, migrations = migrationsFolder) {
   sqlite.pragma("foreign_keys = ON");
   // Tests build databases of the past with fewer migrations, which lack the
   // folded columns.
-  if (migrations === migrationsFolder) refoldBooks(db);
+  if (migrations === migrationsFolder) {
+    refoldBooks(db);
+    indexTranscripts(db);
+  }
   return db;
 }
 
 export type Db = ReturnType<typeof openDatabase>;
 
 /** Accepts either the database or an active transaction. */
-export type DbOrTx = Pick<Db, "select" | "insert" | "update" | "delete">;
+export type DbOrTx = Pick<
+  Db,
+  "select" | "insert" | "update" | "delete" | "run"
+>;
 
 /** Synchronous row count for better-sqlite3 (Drizzle's `$count` is async). */
 export function countRows(
