@@ -132,13 +132,13 @@ const maxNameLength = 100;
 export const unknownAuthorFolder = "Unknown author";
 
 /** A file or folder name that every common file system accepts. */
-export function safeName(text: string) {
+export function safeName(text: string, { maxLength = maxNameLength } = {}) {
   let name = text
     .normalize("NFC")
     .replace(/\s+/g, " ")
     .replace(forbidden, "_")
     .trim();
-  name = [...name].slice(0, maxNameLength).join("");
+  name = [...name].slice(0, maxLength).join("");
   // No hidden files, and Windows drops trailing dots and spaces.
   name = name.replace(/^[.\s]+|[.\s]+$/g, "");
   if (reserved.test(name)) name = `${name}_`;

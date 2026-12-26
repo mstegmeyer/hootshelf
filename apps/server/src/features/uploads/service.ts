@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import {
   mkdir,
@@ -10,7 +10,7 @@ import {
   truncate,
   writeFile,
 } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
@@ -52,6 +52,8 @@ export const uploadMaxAge = 24 * 60 * 60 * 1000;
 const maxFiles = 500;
 const partSuffix = ".part";
 const totalSuffix = ".total";
+// Disks hold names of 255 bytes, and a file on its way has both suffixes.
+const maxNameBytes = 255 - partSuffix.length - totalSuffix.length;
 // An upload of an import entry is a file that names the entry.
 const importSuffix = ".import";
 
@@ -69,6 +71,7 @@ const notComplete = () =>
   new ApiError(409, "upload_incomplete", "The upload is not complete");
 
 const isEbookName = (name: string) => /\.(epub|pdf)$/i.test(name);
+const isSupported = (name: string) => isAudioFile(name) || isEbookName(name);
 
 /** Where the upload lives: a folder for sent files, a file for an import entry. */
 function pathsOf(paths: Paths, id: string) {
@@ -181,14 +184,30 @@ export async function uploadState(paths: Paths, id: string) {
   return { files };
 }
 
+/**
+ * A file or folder name of the upload made safe. It stays whole if a disk can
+ * hold it, as tracks without tags are ordered and titled by their names. A
+ * longer one is cut before its ending and told apart by a hash, not a number:
+ * every piece brings only the name, which has to lead to the same file again.
+ */
+function segmentOf(text: string) {
+  const name = safeName(text, { maxLength: Number.POSITIVE_INFINITY });
+  if (Buffer.byteLength(name) <= maxNameBytes) return name;
+  const hash = createHash("sha256").update(text).digest("hex").slice(0, 16);
+  const end = ` ${hash}${isSupported(name) ? extname(name) : ""}`;
+  const start = Buffer.from(name).subarray(0, maxNameBytes - end.length);
+  // As a stream, a character that was cut in half is left out.
+  return new TextDecoder().decode(start, { stream: true }) + end;
+}
+
 /** The file's path inside the upload, every segment made safe. */
 function pathOf(name: string) {
   const segments = name
     .split("/")
     .filter((segment) => segment !== "")
-    .map(safeName);
+    .map(segmentOf);
   const last = segments.at(-1);
-  if (last === undefined || !(isAudioFile(last) || isEbookName(last))) {
+  if (last === undefined || !isSupported(last)) {
     throw new ApiError(
       400,
       "unsupported_file",
