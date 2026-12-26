@@ -186,13 +186,24 @@ export async function allFilesIn(
   return found;
 }
 
+/** Whether the path leads through the folder, by whatever letters its disk takes for the same. */
+function leadsThrough(root: string, path: string, folder: string) {
+  const depth = folder.split("/").length;
+  const above = path.split("/").slice(0, depth).join("/");
+  if (above === folder) return true;
+  return (
+    caseless(above) === caseless(folder) &&
+    isSameEntry(join(root, above), join(root, folder))
+  );
+}
+
 /** Whether the folder is gone, as it held nothing but system files. */
 async function removeIfEmpty(root: string, folder: string) {
   // A change holds its names before it makes their folders, so with nothing
   // between this look and what follows, no folder goes that waits for a file,
   // and no copy that is under way.
   const isAwaited = () =>
-    heldNames(root).some((name) => isWithin(caseless(name), caseless(folder)));
+    heldNames(root).some((name) => leadsThrough(root, name, folder));
   try {
     const entries = await readdir(join(root, folder), { withFileTypes: true });
     if (isAwaited()) return false;

@@ -350,6 +350,8 @@ async function syncInTurn(db: Db, { audiobookDir }: Paths, bookId: string) {
     },
     commit,
   );
+  // A folder that a single file leaves can hold others that are empty.
+  if (!aside) await removeEmptyFolders(audiobookDir, file.path);
   await removeEmptyParents(audiobookDir, aside ? file.path : first.from);
   return "moved";
 }

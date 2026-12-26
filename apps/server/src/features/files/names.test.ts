@@ -426,7 +426,7 @@ describe("removing empty folders", () => {
   it("keeps a folder that a held name leads through", async () => {
     const { audiobookDir } = await setup();
     mkdirSync(join(audiobookDir, "a/b"), { recursive: true });
-    const release = holdName(audiobookDir, "A/b/c.m4b");
+    const release = holdName(audiobookDir, "a/b/c.m4b");
 
     await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
     expect(existsSync(join(audiobookDir, "a/b"))).toBe(true);
@@ -434,6 +434,24 @@ describe("removing empty folders", () => {
     release();
     await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
     expect(existsSync(join(audiobookDir, "a"))).toBe(false);
+  });
+
+  it("removes one that a held name only resembles", async () => {
+    const { audiobookDir } = await setup();
+    mkdirSync(join(audiobookDir, "Herbert, Frank"), { recursive: true });
+    mkdirSync(join(audiobookDir, "herbert, frank"), { recursive: true });
+    const areTwo = readdirSync(audiobookDir).filter((name) =>
+      /^herbert, frank$/i.test(name),
+    );
+    const release = holdName(audiobookDir, "herbert, frank/Dune.m4b");
+
+    await removeEmptyParents(audiobookDir, "Herbert, Frank/gone.m4b");
+    release();
+    // On a disk that ignores case, both names are the folder that waits.
+    expect(existsSync(join(audiobookDir, "Herbert, Frank"))).toBe(
+      areTwo.length === 1,
+    );
+    expect(existsSync(join(audiobookDir, "herbert, frank"))).toBe(true);
   });
 
   it("climbs up to the first folder that holds something else", async () => {
