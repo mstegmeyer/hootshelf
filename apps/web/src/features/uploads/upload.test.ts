@@ -48,6 +48,46 @@ describe("audioFilesOf", () => {
     expect(audioFilesOf(files)).toEqual([{ name: "CD1/01.mp3", index: 1 }]);
   });
 
+  it("keeps the names of several folders, whose tracks may be named alike", () => {
+    const files = [
+      { name: "01.mp3", webkitRelativePath: "CD 2/01.mp3", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+      { name: "02.mp3", webkitRelativePath: "CD 1/02.mp3", size: 1 },
+    ];
+    expect(audioFilesOf(files)).toEqual([
+      { name: "CD 1/01.mp3", index: 1 },
+      { name: "CD 1/02.mp3", index: 2 },
+      { name: "CD 2/01.mp3", index: 0 },
+    ]);
+  });
+
+  it("keeps the folder's name when files outside it are chosen with it", () => {
+    const files = [
+      { name: "01.mp3", webkitRelativePath: "", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+    ];
+    expect(audioFilesOf(files)).toEqual([
+      { name: "01.mp3", index: 0 },
+      { name: "CD 1/01.mp3", index: 1 },
+    ]);
+  });
+
+  it("numbers files whose names are the same", () => {
+    const files = [
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+      { name: "01 (2).mp3", webkitRelativePath: "CD 1/01 (2).mp3", size: 1 },
+    ];
+    const names = audioFilesOf(files).map(({ name, index }) => [index, name]);
+    expect(Object.fromEntries(names)).toEqual({
+      0: "01.mp3",
+      1: "01 (3).mp3",
+      2: "01 (4).mp3",
+      3: "01 (2).mp3",
+    });
+  });
+
   it("uses the plain name for chosen files and sorts by name", () => {
     const files = [
       { name: "10 b.m4a", size: 1 },
@@ -351,5 +391,56 @@ describe("uploadAudiobook", () => {
     stops = false;
     await uploadAudiobook(files);
     expect(put).toEqual(["Who_.mp3"]);
+  });
+
+  it("starts over with files of the same name, which it cannot tell apart later", async () => {
+    installMemoryStorage();
+    const first = new File(["same"], "01.mp3");
+    const second = new File(["size"], "01.mp3");
+    const uploads = new Map<string, Map<string, string>>();
+    let stops = true;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (init?.method === "POST") {
+          const id = `u-${uploads.size + 1}`;
+          uploads.set(id, new Map());
+          return jsonResponse({ id }, 201);
+        }
+        const id = url.pathname.match(/u-\d+/)?.[0] ?? "";
+        const files = uploads.get(id) ?? new Map<string, string>();
+        if (init?.method === "PUT") {
+          if (stops && files.size > 0) throw new TypeError("Failed to fetch");
+          const text = await (init.body as Blob).text();
+          files.set(url.searchParams.get("name") ?? "", text);
+          return jsonResponse({ size: text.length, complete: true });
+        }
+        if (init?.method === "DELETE")
+          return new Response(null, { status: 204 });
+        return jsonResponse({
+          id,
+          files: [...files].map(([name, text]) => ({
+            name,
+            size: text.length,
+            complete: true,
+          })),
+          contents: null,
+        });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const stopped = expect(
+      uploadAudiobook([first, second]),
+    ).rejects.toBeInstanceOf(UploadStopped);
+    await vi.runAllTimersAsync();
+    await stopped;
+
+    stops = false;
+    const id = await uploadAudiobook([second, first]);
+    expect([...(uploads.get(id)?.values() ?? [])].sort()).toEqual([
+      "same",
+      "size",
+    ]);
   });
 });

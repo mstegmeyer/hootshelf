@@ -20,22 +20,47 @@ export class UploadStopped extends Error {}
 
 /**
  * The audio files with their names inside the audiobook: for a chosen
- * folder the path below the folder itself. Sorted by name.
+ * folder the path below the folder itself. Safari lets people choose several
+ * folders at once; then the names keep the folder, as each may hold a
+ * `01.mp3`. Names that are still the same get a number. Sorted by name.
  */
 export function audioFilesOf(files: Named[]) {
-  return files
+  const audio = files
     .map((file, index) => ({
-      name: file.webkitRelativePath
-        ? file.webkitRelativePath.split("/").slice(1).join("/")
-        : file.name,
+      path: file.webkitRelativePath || file.name,
+      folder: file.webkitRelativePath?.split("/")[0] ?? "",
       index,
     }))
-    .filter(({ name }) =>
+    .filter(({ path }) =>
       audioExtensions.some((extension) =>
-        name.toLowerCase().endsWith(extension),
+        path.toLowerCase().endsWith(extension),
       ),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    );
+  const oneFolder = new Set(audio.map(({ folder }) => folder)).size === 1;
+  return numbered(
+    audio.map(({ path, folder, index }) => ({
+      name: folder && oneFolder ? path.slice(folder.length + 1) : path,
+      index,
+    })),
+  ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** Gives all but the first file of a name a number, `01 (2).mp3`. */
+function numbered(files: { name: string; index: number }[]) {
+  const taken = new Set(files.map(({ name }) => name));
+  const seen = new Set<string>();
+  return files.map(({ name, index }) => {
+    let own = name;
+    if (seen.has(name)) {
+      const ending = name.lastIndexOf(".");
+      for (let nth = 2; taken.has(own); nth++) {
+        own = `${name.slice(0, ending)} (${nth})${name.slice(ending)}`;
+      }
+      taken.add(own);
+    }
+    seen.add(name);
+    return { name: own, index, ...(own === name ? {} : { numbered: true }) };
+  });
 }
 
 /** Names and sizes of the files, so that the same files are recognised again. */
@@ -258,15 +283,22 @@ type Options = {
 
 /**
  * Sends the audio files in pieces and resolves with the upload's id. An
- * earlier upload of the same files is continued from what the server holds.
+ * earlier upload of the same files is continued from what the server holds,
+ * unless some have the same name.
  */
 export async function uploadAudiobook(files: File[], options: Options = {}) {
-  const audio = audioFilesOf(files).map(({ name, index }) => ({
+  const audio = audioFilesOf(files).map(({ name, index, numbered }) => ({
     name,
     file: files[index] as File,
+    numbered,
   }));
   if (audio.length === 0) {
     throw new ApiError(400, "unsupported_file", "No audio files");
+  }
+  if (audio.some(({ numbered }) => numbered)) {
+    // Chosen again in another order, the files would swap their numbers, and
+    // one could be missing if the upload went on.
+    await cancelRememberedUpload(audiobookFingerprint(files));
   }
   return uploadFiles(audio, options);
 }
