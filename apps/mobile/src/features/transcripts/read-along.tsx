@@ -125,6 +125,7 @@ export function ReadAlong({
           data={rows}
           extraData={current}
           initialScrollIndex={place}
+          initialScrollIndexParams={{ viewOffset: -spokenLinePlace * height }}
           keyExtractor={(_, index) => String(index)}
           getItemType={(row) => row.kind}
           renderItem={({ item }) =>
