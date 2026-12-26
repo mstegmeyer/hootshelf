@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -1270,6 +1272,8 @@ describe("recovering at startup", () => {
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
+  const aside = ".replaced-22222222-2222-4222-8222-222222222222.tmp";
+
   /** A book with a PDF whose first replacement is still to come. */
   async function withPdf(
     title = "Dune",
@@ -1352,20 +1356,112 @@ describe("recovering at startup", () => {
     expect(readdirSync(t.app.ebookDir)).toEqual([]);
   });
 
-  it("leaves alone what was stored after a new e-book that failed", async () => {
-    const { app, call, attach } = await setup();
-    const added = (await call("/books", "POST", { title: "Dune", copy: {} }))
-      .body as Book;
-    const stored = await attach(added.id, buildPdf("stored"));
-    recordPending(app.db, {
-      root: "ebook",
-      fileId: null,
-      target: stored.body.files[0].path as string,
-      aside: null,
+  it.each(["with", "without"])(
+    "brings back an e-book when its folder is mounted again, %s the new file in place",
+    async (state) => {
+      const { app, id, attach, file, onDisk } = await withPdf();
+      const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+      await attach(id, buildPdf("second"), true);
+      stop.restore();
+      if (state === "without") rmSync(onDisk(file.path));
+
+      const away = `${app.ebookDir}.away`;
+      renameSync(app.ebookDir, away);
+      mkdirSync(app.ebookDir);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await recoverReplacements(app.db, app.paths);
+      expect.soft(pendingEntries(app.db)).toHaveLength(1);
+      expect.soft(warn).toHaveBeenCalledOnce();
+      rmSync(app.ebookDir, { recursive: true });
+      renameSync(away, app.ebookDir);
+
+      await recover(app);
+      expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+    },
+  );
+
+  it("keeps an aside whose entry is lost while a file beside it is missing", async () => {
+    const { app, file, onDisk } = await withPdf();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    renameSync(onDisk(file.path), onDisk(`Unknown author/${aside}`));
+    mkdirSync(onDisk("Eco, Umberto"));
+    writeFileSync(onDisk(`Eco, Umberto/${aside}`), "replaced");
+
+    await recoverReplacements(app.db, app.paths);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual([aside]);
+    expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain(aside);
+
+    cpSync(onDisk(`Unknown author/${aside}`), onDisk(file.path));
+    await recover(app);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  describe("after a change that was left over", () => {
+    /** Two stored e-books; the entry is for the first one. */
+    async function withTwo() {
+      const t = await withPdf("Dune");
+      const { file: other } = await withPdf("Emma", t);
+      return { ...t, other };
+    }
+
+    it.each(["Dune.pdf", "DUNE.pdf"])(
+      "leaves alone what was stored since where a new one went, as %s",
+      async (name) => {
+        const { app } = await withPdf();
+        recordPending(app.db, {
+          root: "ebook",
+          fileId: null,
+          target: `Unknown author/${name}`,
+          aside: null,
+        });
+        await recover(app);
+      },
+    );
+
+    it("leaves alone what was stored since where one was moved", async () => {
+      const { app, file, other } = await withTwo();
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: { path: other.path, from: file.path },
+      });
+      await recover(app);
     });
 
-    await recover(app);
-    expect(app.db.select().from(bookFile).all()).toHaveLength(1);
+    it("leaves alone the e-book itself when it was stored since", async () => {
+      const { app, file, other } = await withTwo();
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: file.path,
+        aside: { path: `Unknown author/${aside}`, from: other.path },
+      });
+      await recover(app);
+    });
+
+    it("puts no file back over one that has its name now", async () => {
+      const { app, file, other, onDisk } = await withTwo();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      writeFileSync(onDisk(`Unknown author/${aside}`), "the only copy");
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: { path: `Unknown author/${aside}`, from: other.path },
+      });
+      await recoverReplacements(app.db, app.paths);
+      expect(sha256Of(onDisk(other.path))).toBe(
+        app.db.select().from(bookFile).where(eq(bookFile.id, other.id)).get()
+          ?.sha256,
+      );
+      expect(readFileSync(onDisk(`Unknown author/${aside}`), "utf8")).toBe(
+        "the only copy",
+      );
+      expect(pendingEntries(app.db)).toHaveLength(1);
+    });
   });
 
   it("moves an e-book back whose move stopped before the commit", async () => {
@@ -1386,6 +1482,17 @@ describe("recovering at startup", () => {
     expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([
       "The Name of the Rose.epub",
     ]);
+  });
+
+  it("gives an e-book its old letters back when only they were to change", async () => {
+    const { app, call, id, onDisk } = await withPdf();
+    const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+    await call(`/books/${id}`, "PATCH", { title: "DUNE" });
+    stop.restore();
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["DUNE.pdf"]);
+
+    await recover(app);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
   it("brings back an EPUB whose rewrite stopped before the commit", async () => {

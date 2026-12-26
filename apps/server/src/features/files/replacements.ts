@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { ne } from "drizzle-orm";
 import type { Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { audioTrack } from "../../db/schema.ts";
+import { audioTrack, bookFile } from "../../db/schema.ts";
 import {
   allFilesIn,
+  caseless,
   isOnDisk,
   isSameEntry,
   isWithin,
@@ -215,16 +217,39 @@ export async function moveFiles(
 const namesIn = (folder: string) =>
   readdir(folder, { withFileTypes: true }).catch(() => []);
 
-/** Deletes the entries of `folder` whose names match `pattern`, but those in `kept`. */
-async function removeMatching(
-  folder: string,
-  pattern: RegExp,
-  kept = new Set<string>(),
-) {
+/** Deletes the entries of `folder` whose names match `pattern`. */
+async function removeMatching(folder: string, pattern: RegExp) {
   for (const entry of await namesIn(folder)) {
-    if (pattern.test(entry.name) && !kept.has(entry.name)) {
+    if (pattern.test(entry.name)) {
       await rm(join(folder, entry.name), { recursive: true, force: true });
     }
+  }
+}
+
+/**
+ * Deletes the asides in `folder` but those in `kept`. They belong to changes
+ * that committed. A power cut can take an entry with it, though, or the moves
+ * that a commit relies on: an aside may be the only copy while a file is
+ * missing, which is only looked up when there is one.
+ */
+async function removeAsides(
+  folder: string,
+  pattern: RegExp,
+  kept: Set<string>,
+  isFileMissing: () => boolean,
+) {
+  const asides = (await namesIn(folder))
+    .map(({ name }) => name)
+    .filter((name) => pattern.test(name) && !kept.has(name));
+  if (asides.length === 0) return;
+  if (isFileMissing()) {
+    console.warn(
+      `Kept ${asides.join(", ")} in ${folder}, which may hold the missing files of a book`,
+    );
+    return;
+  }
+  for (const name of asides) {
+    await rm(join(folder, name), { recursive: true, force: true });
   }
 }
 
@@ -246,6 +271,19 @@ const isAnyTrackMissing = (db: Db, audiobookDir: string) =>
     .all()
     .some(({ path }) => !existsSync(join(audiobookDir, path)));
 
+/** Whether an e-book is missing in `folder`, where its aside would be too. */
+const isEbookMissing = (db: Db, ebookDir: string, folder: string) =>
+  db
+    .select({ path: bookFile.path })
+    .from(bookFile)
+    .where(ne(bookFile.format, "audio"))
+    .all()
+    .some(
+      ({ path }) =>
+        caseless(dirname(join(ebookDir, path))) === caseless(folder) &&
+        !existsSync(join(ebookDir, path)),
+    );
+
 /** What the log says is back, or gone, after a change was undone. */
 function undoneFiles({ target, aside, moves = [] }: PendingReplace) {
   if (aside) return `restored ${aside.from}`;
@@ -259,8 +297,8 @@ function undoneFiles({ target, aside, moves = [] }: PendingReplace) {
  * the middle of a change: every pending change is undone, and asides of
  * committed changes, temporary e-book files and partial cross-device copies
  * are deleted. A change that cannot be undone keeps its entry and its aside for
- * the next start, and an audiobook's aside without an entry stays while a track
- * is missing. Runs at startup, before the server takes requests.
+ * the next start, and an aside without an entry stays while a file is missing
+ * that it may be. Runs at startup, before the server takes requests.
  */
 export async function recoverReplacements(
   db: Db,
@@ -288,24 +326,16 @@ export async function recoverReplacements(
     clearPending(db, key);
   }
 
-  // What is left belongs to changes that committed, or is a copy made to be
-  // deleted. A power cut can take an entry with it, though, or the moves that
-  // a commit relies on: an aside may be the only copy while a track is missing.
-  const asides = (await namesIn(paths.audiobookDir))
-    .map(({ name }) => name)
-    .filter((name) => audiobookAsideName.test(name) && !kept.has(name));
-  if (asides.length > 0 && isAnyTrackMissing(db, paths.audiobookDir)) {
-    console.warn(
-      `Kept ${asides.join(", ")} in ${paths.audiobookDir}, which may hold the missing files of an audiobook`,
-    );
-    for (const aside of asides) kept.add(aside);
-  }
-  await removeMatching(paths.audiobookDir, audiobookAsideName, kept);
+  await removeAsides(paths.audiobookDir, audiobookAsideName, kept, () =>
+    isAnyTrackMissing(db, paths.audiobookDir),
+  );
   for (const folder of await foldersIn(paths.audiobookDir)) {
     await removeMatching(folder, movingName);
   }
   for (const folder of await foldersIn(paths.ebookDir)) {
-    await removeMatching(folder, ebookAsideName, kept);
+    await removeAsides(folder, ebookAsideName, kept, () =>
+      isEbookMissing(db, paths.ebookDir, folder),
+    );
     await removeMatching(folder, temporaryName);
   }
 }

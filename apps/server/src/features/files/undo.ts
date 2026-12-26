@@ -79,6 +79,33 @@ async function restoreAside(
   }
 }
 
+/** The paths that the change's own row can only have from a later change. */
+function ownSince(
+  db: Db,
+  root: PendingReplace["root"],
+  fileId: string,
+  aside: PendingReplace["aside"],
+) {
+  if (root === "ebook") {
+    // Until the change is committed, the row names the file that stepped aside.
+    const row = db
+      .select({ path: bookFile.path })
+      .from(bookFile)
+      .where(eq(bookFile.id, fileId))
+      .get();
+    return row && aside && row.path !== aside.from ? [row.path] : [];
+  }
+  // With an aside, the tracks have the names of before, and a new file may
+  // have the same.
+  if (aside) return [];
+  return db
+    .select({ path: audioTrack.path })
+    .from(audioTrack)
+    .where(eq(audioTrack.fileId, fileId))
+    .all()
+    .map(({ path }) => path);
+}
+
 /**
  * Tells of a path whether a later change, which is committed, stored something
  * there: another e-book, or another audiobook with all that lies in its folder.
@@ -100,17 +127,7 @@ function storedSince(
     )
     .all()
     .map(({ path }) => caseless(path));
-  // With an aside, its own rows have the names of before, and a new file may
-  // have the same.
-  const own =
-    fileId === null || aside
-      ? []
-      : db
-          .select({ path: audioTrack.path })
-          .from(audioTrack)
-          .where(eq(audioTrack.fileId, fileId))
-          .all()
-          .map(({ path }) => path);
+  const own = fileId === null ? [] : ownSince(db, root, fileId, aside);
   return (path: string) =>
     own.includes(path) ||
     others.some((other) => isWithin(caseless(path), other));
@@ -161,8 +178,8 @@ async function removeTarget(
 }
 
 /**
- * Whether nothing of an audiobook's change is there, as while its folder is
- * not mounted. The aside may be the only copy then, and without its entry it
+ * Whether nothing of a change is there, as while the root's folder is not
+ * mounted. The aside may be the only copy then, and without its entry it
  * would be deleted once the folder is back.
  */
 export function isGone(root: string, { aside, moves = [] }: PendingReplace) {
@@ -184,22 +201,28 @@ export async function undo(
   entry: PendingReplace,
 ) {
   const { target, origin, aside, moves } = entry;
-  if (entry.root === "audiobook" && isGone(root, entry)) {
+  if (isGone(root, entry)) {
     throw new Error(`none of its files are in ${root}`);
   }
   if (moves) return undoMoves(db, root, key, { ...entry, moves });
 
-  const asideThere = aside !== null && existsSync(join(root, aside.path));
+  const isStoredSince = storedSince(db, entry);
+  const asideThere =
+    aside !== null &&
+    isOnDisk(join(root, aside.path)) &&
+    !isStoredSince(aside.path);
   if (
     target !== null &&
     (asideThere || target !== aside?.from) &&
-    !storedSince(db, entry)(target)
+    !isStoredSince(target)
   ) {
     await removeTarget(root, target, origin);
   }
-  if (aside && asideThere) {
-    await mkdir(dirname(join(root, aside.from)), { recursive: true });
-    await rename(join(root, aside.path), join(root, aside.from));
+  if (
+    asideThere &&
+    !(await takeBack(join(root, aside.path), join(root, aside.from)))
+  ) {
+    throw new Error(`Another file has the name ${aside.from}`);
   }
   for (const path of [target, aside?.path]) {
     if (path !== null && path !== undefined) {
