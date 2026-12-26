@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  demoNotice: "En la demo no se pueden cambiar los patrones.",
   layouts: {
     label: "Estructura",
     title: "Autor / Título",
@@ -44,6 +45,13 @@ export default {
     "No se pudo mover {{count}} archivo. El registro del servidor dice por qué.",
   notMoved_other:
     "No se pudieron mover {{count}} archivos. El registro del servidor dice por qué.",
+  checking: "Comprobando los archivos…",
+  errors: {
+    filesMoving:
+      "No se ha guardado nada porque se estaban moviendo archivos. Vuelve a guardar cuando terminen.",
+    invalidPattern:
+      "El servidor no acepta estos patrones. Vuelve a cargar la página.",
+  },
   problems: {
     empty: "Escribe un patrón o elige una estructura.",
     tooLong: "Un patrón tiene como máximo 200 caracteres.",

@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  demoNotice: "Nella demo non è possibile modificare i modelli.",
   layouts: {
     label: "Struttura",
     title: "Autore / Titolo",
@@ -44,6 +45,12 @@ export default {
     "Non è stato possibile spostare {{count}} file. Il log del server dice perché.",
   notMoved_other:
     "Non è stato possibile spostare {{count}} file. Il log del server dice perché.",
+  checking: "Controllo dei file…",
+  errors: {
+    filesMoving:
+      "Non è stato salvato nulla perché era in corso lo spostamento di file. Salva di nuovo quando è terminato.",
+    invalidPattern: "Il server non accetta questi modelli. Ricarica la pagina.",
+  },
   problems: {
     empty: "Inserisci un modello o scegli una struttura.",
     tooLong: "Un modello ha al massimo 200 caratteri.",

@@ -118,6 +118,10 @@ export const queryKeys = {
   catalogues: {
     all: ["catalogues"] as const,
   },
+
+  filePatterns: {
+    all: ["file-patterns"] as const,
+  },
 } as const;
 
 /**
@@ -206,6 +210,8 @@ export const invalidations = {
   ],
   /** A contact was added or renamed. */
   contacts: [queryKeys.contacts.all, queryKeys.loans.all],
+  /** Stored files got other names, which a book shows. */
+  filesMoved: [queryKeys.books.all],
   /** A yearly reading goal was set, changed or removed. */
   statistics: [queryKeys.statistics.all],
 } as const satisfies Record<string, readonly QueryKey[]>;

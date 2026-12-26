@@ -23,12 +23,15 @@ export function MoveDialog({
   error,
   onConfirm,
   onClose,
+  returnFocus,
 }: {
   move: Move | null;
   saving: boolean;
   error?: string;
   onConfirm: () => void;
   onClose: () => void;
+  /** Where focus goes when the button that opened the dialog is gone. */
+  returnFocus: () => HTMLElement | null;
 }) {
   const { t } = useTranslation(["file-patterns", "common"]);
   const syncedId = useId();
@@ -50,7 +53,11 @@ export function MoveDialog({
       }}
     >
       {move && (
-        <DialogContent title={title(move)} describedBy={syncedId}>
+        <DialogContent
+          title={title(move)}
+          describedBy={syncedId}
+          returnFocus={returnFocus}
+        >
           <p id={syncedId} className="text-ink-nav text-sm leading-5">
             {t("move.synced")}
           </p>

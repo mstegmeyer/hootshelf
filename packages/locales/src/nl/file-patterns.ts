@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  demoNotice: "In de demo kun je de patronen niet wijzigen.",
   layouts: {
     label: "Indeling",
     title: "Auteur / Titel",
@@ -44,6 +45,13 @@ export default {
     "{{count}} bestand kon niet worden verplaatst. Het logboek van de server vermeldt waarom.",
   notMoved_other:
     "{{count}} bestanden konden niet worden verplaatst. Het logboek van de server vermeldt waarom.",
+  checking: "Bestanden controleren…",
+  errors: {
+    filesMoving:
+      "Er is niets opgeslagen, omdat er bestanden werden verplaatst. Sla opnieuw op als dat klaar is.",
+    invalidPattern:
+      "De server accepteert deze patronen niet. Laad de pagina opnieuw.",
+  },
   problems: {
     empty: "Vul een patroon in of kies een indeling.",
     tooLong: "Een patroon heeft maximaal 200 tekens.",

@@ -1,4 +1,5 @@
 const filePatterns = {
+  demoNotice: "In the demo, file patterns cannot be changed.",
   layouts: {
     label: "Layout",
     title: "Author / Title",
@@ -40,6 +41,13 @@ const filePatterns = {
   notMoved_one: "{{count}} file could not be moved. The server's log says why.",
   notMoved_other:
     "{{count}} files could not be moved. The server's log says why.",
+  checking: "Checking files…",
+  errors: {
+    filesMoving:
+      "Nothing was saved, because files were being moved. Save again once they are done.",
+    invalidPattern:
+      "The server does not accept these patterns. Reload the page.",
+  },
   problems: {
     empty: "Enter a pattern or choose a layout.",
     tooLong: "A pattern has at most 200 characters.",

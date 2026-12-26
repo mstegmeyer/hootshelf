@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  demoNotice: "In der Demo können die Muster nicht geändert werden.",
   layouts: {
     label: "Aufbau",
     title: "Autor / Titel",
@@ -44,6 +45,13 @@ export default {
     "{{count}} Datei konnte nicht verschoben werden. Das Protokoll des Servers nennt den Grund.",
   notMoved_other:
     "{{count}} Dateien konnten nicht verschoben werden. Das Protokoll des Servers nennt den Grund.",
+  checking: "Dateien werden geprüft …",
+  errors: {
+    filesMoving:
+      "Nichts wurde gespeichert, weil gerade Dateien verschoben wurden. Speichere erneut, sobald das fertig ist.",
+    invalidPattern:
+      "Der Server nimmt diese Muster nicht an. Lade die Seite neu.",
+  },
   problems: {
     empty: "Gib ein Muster ein oder wähle einen Aufbau.",
     tooLong: "Ein Muster hat höchstens 200 Zeichen.",

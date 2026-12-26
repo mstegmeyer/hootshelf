@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  demoNotice: "Dans la démo, les modèles ne peuvent pas être modifiés.",
   layouts: {
     label: "Organisation",
     title: "Auteur / Titre",
@@ -44,6 +45,12 @@ export default {
     "{{count}} fichier n’a pas pu être déplacé. Le journal du serveur indique pourquoi.",
   notMoved_other:
     "{{count}} fichiers n’ont pas pu être déplacés. Le journal du serveur indique pourquoi.",
+  checking: "Vérification des fichiers…",
+  errors: {
+    filesMoving:
+      "Rien n’a été enregistré, car des fichiers étaient en cours de déplacement. Enregistrez à nouveau une fois terminé.",
+    invalidPattern: "Le serveur n’accepte pas ces modèles. Rechargez la page.",
+  },
   problems: {
     empty: "Saisissez un modèle ou choisissez une organisation.",
     tooLong: "Un modèle compte au maximum 200 caractères.",

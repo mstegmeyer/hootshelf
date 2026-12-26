@@ -36,6 +36,7 @@ test("an admin finds every settings page in one list", async ({ page }) => {
     "Users",
     "Genres",
     "Book catalogues",
+    "Files & folders",
   ];
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
@@ -64,7 +65,13 @@ test("a member finds no admin pages in the settings", async ({
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
 
-  for (const path of ["users", "sharing", "catalogues", "import-ebooks"]) {
+  for (const path of [
+    "users",
+    "sharing",
+    "catalogues",
+    "files",
+    "import-ebooks",
+  ]) {
     await page.goto(`/settings/${path}`);
     await expect(page).toHaveURL(/\/library$/);
   }
@@ -263,6 +270,7 @@ test("no settings page scrolls sideways", async ({ page, audiobookDir }) => {
       ["/sharing", page.getByRole("switch")],
       ["/genres", page.getByRole("button", { name: /^Krimi/ })],
       ["/catalogues", page.getByText("Open Library").first()],
+      ["/files", page.getByRole("radio").first()],
       ["/import-ebooks", page.getByRole("combobox").nth(2)],
     ] as const) {
       await page.goto(`/settings${path}`);
