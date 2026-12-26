@@ -309,7 +309,7 @@ class CarAudioService : MediaLibraryService() {
           snapshot.listening.isEmpty() &&
           snapshot.downloaded.isEmpty()
         ) {
-          listOf(infoItem(strings?.emptyNoDownloads?.ifEmpty { null } ?: "No downloaded audiobooks"))
+          listOf(infoItem(strings?.emptyNoDownloads?.ifEmpty { null } ?: "No audiobooks yet"))
         } else {
           listOf(
             folderItem(TAB_CONTINUE, strings?.continueSection?.ifEmpty { null } ?: "Continue"),

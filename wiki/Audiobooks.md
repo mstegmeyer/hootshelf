@@ -58,5 +58,5 @@ added. "Check again" lists what is left.
 
 ## Listening on the phone
 
-The phone apps download an audiobook and play it in the background; see
-[Listening](Listening.md).
+The phone apps play an audiobook in the background, from your server or from
+the phone once it is downloaded; see [Listening](Listening.md).

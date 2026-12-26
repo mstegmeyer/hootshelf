@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { opensHere } from "./downloads.ts";
 import {
   book,
@@ -38,10 +38,11 @@ export type QuickActionItem = {
 const SCHEME = "hootshelf://";
 
 /**
- * The audiobook last listened to and the e-book to continue among files kept
- * on the device. Copy-protected EPUBs and declined downloads are ignored. The
- * e-book is the newest-read one of the books `userId` is reading now (status
- * "reading", as the widget's rule); when there is none, the newest-read one.
+ * The audiobook last listened to and the e-book to continue among the files
+ * kept on the device and the audiobooks `userId` is listening to now, which
+ * stream. Copy-protected EPUBs are ignored. The e-book is the newest-read one
+ * of the books `userId` is reading now (status "reading", as the widget's
+ * rule); when there is none, the newest-read one.
  */
 export function quickActionTargets(
   db: LocalDb,
@@ -62,12 +63,12 @@ export function quickActionTargets(
       title: book.title,
       format: bookFile.format,
       isProtected: bookFile.isProtected,
+      how: download.how,
     })
     .from(readingPosition)
     .innerJoin(bookFile, eq(bookFile.id, readingPosition.fileId))
-    .innerJoin(download, eq(download.fileId, bookFile.id))
+    .leftJoin(download, eq(download.fileId, bookFile.id))
     .innerJoin(book, eq(book.id, bookFile.bookId))
-    .where(ne(download.how, "declined"))
     .orderBy(desc(readingPosition.reachedAt), asc(bookFile.id))
     .all();
 
@@ -75,6 +76,9 @@ export function quickActionTargets(
   let readingNow: QuickActionTarget | null = null;
   let lastOpened: QuickActionTarget | null = null;
   for (const row of rows) {
+    const onDevice = row.how !== null && row.how !== "declined";
+    const streams = row.format === "audio" && beingRead.has(row.bookId);
+    if (!onDevice && !streams) continue;
     if (row.format === "audio") {
       listening ??= {
         bookId: row.bookId,

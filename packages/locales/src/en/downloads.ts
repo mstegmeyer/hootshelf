@@ -15,7 +15,7 @@ const downloads = {
     "E-books and audiobooks kept on this device, to read or listen without a connection. The file of each book you are reading downloads by itself.",
   mobileData: "Download on mobile data",
   mobileDataHint:
-    "Otherwise books you are reading download only on Wi‑Fi. Downloads you start yourself use any connection.",
+    "Otherwise books you are reading download only on Wi‑Fi. Downloads you start yourself use any connection, and so does listening to an audiobook that is not on this device.",
   files: "On this device",
   empty: "No e-books or audiobooks are downloaded to this device.",
   total: "{{size}} in all",

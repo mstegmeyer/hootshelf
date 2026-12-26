@@ -65,6 +65,7 @@ export default {
     finish: "Ik heb het uit",
     ended: "Je bent aan het einde.",
     failed: "Dit luisterboek kan nu niet worden afgespeeld.",
+    waiting: "Wachten op een verbinding…",
     missing: "De bestanden van dit luisterboek ontbreken op de server.",
     missingAdmin:
       "De bestanden van dit luisterboek ontbreken op de server. Voeg het luisterboek opnieuw toe op de pagina van het boek.",
@@ -96,7 +97,8 @@ export default {
     nowPlaying: "Huidig onderdeel",
     emptySignedOut: "Log op je telefoon in bij Hootshelf.",
     emptyNoDownloads:
-      "Download luisterboeken in Hootshelf op je telefoon om ze hier te beluisteren.",
+      "Luister naar een boek in Hootshelf op je telefoon, dan verschijnt het hier.",
+    needsConnection: "Heeft een verbinding nodig",
     previousChapter: "Vorig hoofdstuk",
     nextChapter: "Volgend hoofdstuk",
   },

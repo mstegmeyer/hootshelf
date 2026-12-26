@@ -1,5 +1,5 @@
 import { chapterAt, clock, opensAt, type Timeline } from "@hootshelf/core";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
 import { getAudiobook } from "./audiobooks.ts";
 import { coverUrls } from "./library.ts";
 import { storedOpenPlayer } from "./open-player.ts";
@@ -7,6 +7,7 @@ import { timeOfPlace } from "./player-rules.ts";
 import { positionToOpen } from "./positions.ts";
 import { getMyReading, listCurrent } from "./reading.ts";
 import { book, bookFile, download, type LocalDb } from "./schema.ts";
+import { needsConnection } from "./track-source.ts";
 
 export type CarChapter = {
   index: number;
@@ -39,6 +40,7 @@ export type CarLibraryStrings = {
   nowPlaying: string;
   emptySignedOut: string;
   emptyNoDownloads: string;
+  needsConnection: string;
   speed: string;
   skipBack: string;
   skipForward: string;
@@ -58,12 +60,15 @@ export type CarPlaybackState = {
   bookId: string;
   fileId: string;
   bookTitle: string;
+  /** What the display shows as the title: the chapter, or that it waits for the server. */
   chapterTitle: string;
   chapterIndex: number;
   chapterCount: number;
   authors: string;
   coverPath: string | null;
   playing: boolean;
+  /** Playing, but the time stands still until the server sends more. */
+  waiting: boolean;
   rate: number;
   positionMs: number;
   durationMs: number;
@@ -132,6 +137,8 @@ export function buildCarPlaybackState(input: {
   line: Timeline;
   time: number;
   playing: boolean;
+  waiting: boolean;
+  waitingLabel: string;
   rate: number;
   chapterLabel: (number: number) => string;
 }): CarPlaybackState {
@@ -142,8 +149,9 @@ export function buildCarPlaybackState(input: {
 
   if (line.chapters.length > 0) {
     const ch = chapterAt(line, time);
-    const chapterTitle =
-      chapters[ch.index]?.title ?? chapterLabel(ch.index + 1);
+    const chapterTitle = input.waiting
+      ? input.waitingLabel
+      : (chapters[ch.index]?.title ?? chapterLabel(ch.index + 1));
     const chapterStartMs = ch.start;
     const chapterDurationMs = Math.max(0, ch.end - ch.start);
     const chapterElapsedMs = Math.max(
@@ -160,6 +168,7 @@ export function buildCarPlaybackState(input: {
       authors,
       coverPath: input.coverPath,
       playing: input.playing,
+      waiting: input.waiting,
       rate: input.rate,
       positionMs,
       durationMs: line.duration,
@@ -177,12 +186,13 @@ export function buildCarPlaybackState(input: {
     bookId: input.bookId,
     fileId: input.fileId,
     bookTitle: input.bookTitle,
-    chapterTitle: input.bookTitle,
+    chapterTitle: input.waiting ? input.waitingLabel : input.bookTitle,
     chapterIndex: 0,
     chapterCount: 0,
     authors,
     coverPath: input.coverPath,
     playing: input.playing,
+    waiting: input.waiting,
     rate: input.rate,
     positionMs,
     durationMs: line.duration,
@@ -216,6 +226,7 @@ export function needsPlaybackPush(
     prev.chapterCount !== next.chapterCount ||
     prev.chapterTitle !== next.chapterTitle ||
     prev.playing !== next.playing ||
+    prev.waiting !== next.waiting ||
     prev.rate !== next.rate ||
     prev.coverPath !== next.coverPath ||
     prev.canPreviousChapter !== next.canPreviousChapter ||
@@ -224,9 +235,10 @@ export function needsPlaybackPush(
     return true;
   }
   const dt = Math.max(0, now - last.pushedAt);
-  const expected = prev.playing
-    ? prev.chapterElapsedMs + dt * prev.rate
-    : prev.chapterElapsedMs;
+  const expected =
+    prev.playing && !prev.waiting
+      ? prev.chapterElapsedMs + dt * prev.rate
+      : prev.chapterElapsedMs;
   return Math.abs(expected - next.chapterElapsedMs) >= 1500;
 }
 
@@ -243,12 +255,18 @@ export function carSeekTarget(
   return base + Math.max(0, positionMs);
 }
 
+/**
+ * What the car lists: the audiobooks on the phone, and those of the books
+ * being read, which stream when they are not on it.
+ */
 export function queryCarLibrary(
   db: LocalDb,
   options: {
     userId: string | null;
     activeFileId?: string | null;
     activeTime?: number | null;
+    /** Whether the phone has a connection to stream over. */
+    connected: boolean;
     resolveCover: (thumbnailUrl: string | null) => string | null;
     chapterLabel: (number: number) => string;
     strings: CarLibraryStrings;
@@ -264,22 +282,31 @@ export function queryCarLibrary(
     };
   }
 
+  const beingRead = listCurrent(db, options.userId).items.map(
+    (item) => item.book.id,
+  );
+  const openFileId =
+    options.activeFileId ?? storedOpenPlayer(db)?.fileId ?? null;
   const rows = db
     .select({
-      fileId: download.fileId,
+      fileId: bookFile.id,
       bookId: book.id,
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      how: download.how,
     })
-    .from(download)
-    .innerJoin(bookFile, eq(bookFile.id, download.fileId))
+    .from(bookFile)
     .innerJoin(book, eq(book.id, bookFile.bookId))
+    .leftJoin(download, eq(download.fileId, bookFile.id))
     .where(
       and(
-        eq(download.format, "audio"),
         eq(bookFile.format, "audio"),
-        ne(download.how, "declined"),
+        or(
+          ne(download.how, "declined"),
+          inArray(book.id, beingRead),
+          openFileId === null ? undefined : eq(bookFile.id, openFileId),
+        ),
       ),
     )
     .orderBy(asc(book.foldedTitle))
@@ -311,12 +338,15 @@ export function queryCarLibrary(
       durationMs > 0 ? Math.min(1, Math.max(0, positionMs / durationMs)) : 0;
     const authors = row.authors.join(", ");
     const pct = Math.round(progress * 100);
-    const subtitle =
+    const byline =
       progress > 0 && progress < 1
         ? authors
           ? `${authors} · ${pct}%`
           : `${pct}%`
         : authors;
+    const subtitle = needsConnection(db, row.fileId, options.connected)
+      ? options.strings.needsConnection
+      : byline;
     const { thumbnailUrl } = coverUrls(row.bookId, row.coverPath);
     const item: CarBook = {
       bookId: row.bookId,
@@ -330,7 +360,7 @@ export function queryCarLibrary(
       progress,
       chapters: buildCarChapters(line, options.chapterLabel),
     };
-    downloaded.push(item);
+    if (row.how !== null && row.how !== "declined") downloaded.push(item);
     byFileId.set(item.fileId, item);
     byBookId.set(item.bookId, item);
     if (
@@ -343,21 +373,16 @@ export function queryCarLibrary(
 
   const listening: CarBook[] = [];
   const seenBooks = new Set<string>();
-  for (const current of listCurrent(db, options.userId).items) {
-    const item = byBookId.get(current.book.id);
+  for (const bookId of beingRead) {
+    const item = byBookId.get(bookId);
     if (item && !seenBooks.has(item.bookId)) {
       seenBooks.add(item.bookId);
       listening.push(item);
     }
   }
 
-  const activeItem = options.activeFileId
-    ? (byFileId.get(options.activeFileId) ?? null)
-    : null;
-  const open = activeItem ? null : storedOpenPlayer(db);
-  const openItem = open ? (byFileId.get(open.fileId) ?? null) : null;
-  const continueItem =
-    activeItem ?? openItem ?? mostRecent?.book ?? listening[0] ?? null;
+  const openItem = openFileId ? byFileId.get(openFileId) : undefined;
+  const continueItem = openItem ?? mostRecent?.book ?? listening[0] ?? null;
 
   return {
     signedIn: true,

@@ -66,6 +66,7 @@ export default {
     finish: "Buch beenden",
     ended: "Du hast das Ende erreicht.",
     failed: "Dieses Hörbuch kann gerade nicht abgespielt werden.",
+    waiting: "Warte auf eine Verbindung …",
     missing: "Die Dateien dieses Hörbuchs fehlen auf dem Server.",
     missingAdmin:
       "Die Dateien dieses Hörbuchs fehlen auf dem Server. Füge das Hörbuch auf seiner Buchseite noch einmal hinzu.",
@@ -97,7 +98,8 @@ export default {
     nowPlaying: "Aktuelle Wiedergabe",
     emptySignedOut: "Melde dich auf dem Telefon bei Hootshelf an.",
     emptyNoDownloads:
-      "Lade Hörbücher auf dem Telefon in Hootshelf herunter, um sie hier zu hören.",
+      "Hör ein Buch in Hootshelf auf dem Telefon, dann erscheint es hier.",
+    needsConnection: "Braucht eine Verbindung",
     previousChapter: "Vorheriges Kapitel",
     nextChapter: "Nächstes Kapitel",
   },

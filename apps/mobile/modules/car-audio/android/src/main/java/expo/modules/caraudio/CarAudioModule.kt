@@ -4,11 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.sharedobjects.SharedRef
 
 class CarAudioModule : Module() {
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -20,7 +23,7 @@ class CarAudioModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CarAudio")
 
-    Events("connected", "playBook", "command")
+    Events("connected", "playBook", "command", "silentPause")
 
     OnCreate {
       CarAudioStore.attachModule(this@CarAudioModule)
@@ -42,6 +45,24 @@ class CarAudioModule : Module() {
       CarAudioStore.updatePlayback(state)
       if (state != null) {
         ensureServiceConnected()
+      }
+    }
+
+    // Also ends while the app is not in front, when React Native runs no timers.
+    AsyncFunction("wait") { ms: Double, promise: Promise ->
+      mainHandler.postDelayed({ promise.resolve() }, ms.toLong())
+    }
+
+    // expo-audio reports a pause from outside, as by a headset, only while the player sounds.
+    Function("reportSilentPauses") { player: SharedRef<Player> ->
+      mainHandler.post {
+        player.ref.addListener(object : Player.Listener {
+          override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && player.ref.playbackState != Player.STATE_READY) {
+              sendEvent("silentPause", emptyMap<String, Any?>())
+            }
+          }
+        })
       }
     }
   }

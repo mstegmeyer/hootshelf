@@ -153,7 +153,7 @@ describe("widgetBooks", () => {
     expect(widgetBooks(db, "me").map((b) => b.bookId)).toEqual(["g", "b", "a"]);
   });
 
-  test("opens the file read last when it is on the device, else the book's page", () => {
+  test("opens the audiobook or an e-book on the device, whichever was read last, else the book's page", () => {
     const db = localCopy();
     addBook(db, "a", {
       files: [
@@ -168,13 +168,6 @@ describe("widgetBooks", () => {
     startReading(db, "ra", "a", 1);
     startReading(db, "rb", "b", 2);
     startReading(db, "rc", "c", 3);
-    recordDownload(db, {
-      fileId: "a-audio",
-      bookId: "a",
-      format: "audio",
-      size: 1,
-      how: "hand",
-    });
     recordDownload(db, {
       fileId: "a-epub",
       bookId: "a",
@@ -196,8 +189,8 @@ describe("widgetBooks", () => {
       widgetBooks(db, "me").map((b) => [b.bookId, b.open]),
     );
     expect(open).toEqual({
+      // Not downloaded: an audiobook streams, an e-book does not open.
       a: { route: "player", fileId: "a-audio" },
-      // Not downloaded.
       b: null,
       // Copy-protected EPUBs do not open here.
       c: null,

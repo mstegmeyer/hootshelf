@@ -13,6 +13,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { getAudiobook } from "../../data/audiobooks.ts";
+import { isDownloaded } from "../../data/downloads.ts";
 import { getBook } from "../../data/library.ts";
 import {
   forgetOpenPlayer,
@@ -31,9 +32,15 @@ import {
 } from "../../data/player-settings.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { getMyReading } from "../../data/reading.ts";
+import {
+  askForTrack,
+  type TrackSource,
+  trackSource,
+} from "../../data/track-source.ts";
 import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
+import { downloadWhileListening } from "../downloads/downloads.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
 import { syncQuickActions } from "../quick-actions/quick-actions.ts";
 import { sendLogged, sendPositions } from "../reading/tracking.ts";
@@ -41,6 +48,7 @@ import {
   getSession,
   onSessionChange,
   onSessionReset,
+  sessionExpired,
 } from "../session/session.ts";
 import { syncWidget } from "../widget/widget.ts";
 import { after } from "./after.ts";
@@ -63,11 +71,14 @@ export type PlayerSession = {
   line: Line;
   /** Milliseconds on the book's line. */
   time: number;
+  /** Also while it waits for the server: Pause ends the waiting. */
   playing: boolean;
+  /** Asked to play, but nothing is heard until the server sends more of the track. */
+  waiting: boolean;
   rate: number;
   sleep: SleepTimer;
   atEnd: boolean;
-  /** A track file is missing from the device. */
+  /** A track is broken, or neither the device nor the server has it. */
   failed: boolean;
   /** Where "Back to where you were" leads after a jump to a bookmark, until the next move. */
   backTo: number | null;
@@ -77,10 +88,24 @@ const saveEvery = 10_000;
 const logEvery = 60_000;
 /** After a seek, the engine may still report the place from before it for this long. */
 const seekSettleMs = 1000;
+/** A streamed track is looked at this often, and waits for the server once it has stood still for so long. */
+const lookEvery = 3000;
+/** While it waits, the looks get rarer, up to this. */
+const lookAtLeastEvery = 15_000;
+/** Without a sound for this long, the player pauses: it must not start to talk hours later. */
+const waitAtMost = 10 * 60_000;
+/** Closer reports of the engine tell the same place: loading a track again shifts it by a moment. */
+const movedMs = 100;
+/** A track the server has but that still does not play is broken after this many tries. */
+const triesPerTrack = 3;
 
 let session: PlayerSession | null = null;
 let engine: Engine | null = null;
 let trackIndex = 0;
+/** Where the track in the engine came from; `null` when there is none that could play on, so that Play loads it. */
+let from: TrackSource["from"] | null = null;
+/** Listening from the server fetches the audiobook too, once per opening; "again" after the network was in the way. */
+let copyToFetch: "first" | "again" | null = null;
 let generation = 0;
 let lastSaved = 0;
 let lastLogged = 0;
@@ -88,7 +113,15 @@ let lastSeek = 0;
 let stopWatching: (() => void) | null = null;
 let opening: string | null = null;
 let openingAutoplay = false;
-/** Opened and not yet played or moved: nothing is saved or logged. */
+/** When the audio last went on, or was asked to. */
+let movedAt = 0;
+/** While it waits: when the audio stopped. */
+let silentSince = 0;
+let looks = 0;
+let triedLoads = 0;
+/** The look at the streamed track that comes next or is under way. */
+let nextLook: object | null = null;
+/** Nothing heard and not moved since it was opened or Play was pressed: nothing is saved or logged. */
 let untouched = false;
 /** The stored place this player stands for, opened at or saved last: any other one is a newer place from another device. */
 let ownLocator: string | null = null;
@@ -153,33 +186,174 @@ function flush(s: PlayerSession, time: number) {
   syncWidget();
 }
 
-function loadTrack(time: number, play: boolean) {
+/**
+ * Loads the track at `time`. One from the server is loaded only for playing:
+ * at once or, with `soon`, in a moment.
+ */
+function loadTrack(time: number, play: boolean, soon = play) {
   const s = session;
   if (!s || !engine) return;
-  const { index, offset } = trackAt(s.line, time);
-  const track = s.line.tracks[index];
-  const uri = track ? trackUri(s.fileId, track) : null;
-  if (!uri) {
-    update({ time, playing: false, failed: true });
+  // Only a copy on the device is kept from changing while the player is open.
+  const line =
+    from === "device" ? s.line : (getAudiobook(localDb, s.fileId) ?? s.line);
+  const { index, offset } = trackAt(line, time);
+  const track = line.tracks[index];
+  const source = track && sourceOf(s.fileId, track);
+  trackIndex = index;
+  if (!source || (source.from === "server" && !soon)) {
+    from = null;
+    update({
+      line,
+      time,
+      playing: false,
+      waiting: false,
+      atEnd: false,
+      failed: !track,
+    });
     return;
   }
-  trackIndex = index;
-  engine.load(uri, { offset, play });
-  update({ time, playing: play, atEnd: false, failed: false });
+  from = source.from;
+  engine.load(source, { offset, play });
+  update({
+    line,
+    time,
+    playing: play,
+    waiting: play && s.waiting && from === "server",
+    atEnd: false,
+    failed: false,
+  });
+  if (play) lookLater();
+  fetchCopy();
+}
+
+/** Fetches the streamed audiobook along; where the network does not allow that, the next track or Play tries again. */
+function fetchCopy() {
+  if (!session || from !== "server" || copyToFetch === null) return;
+  const own = generation;
+  const again = copyToFetch === "again";
+  copyToFetch = null;
+  const { fileId, bookId, size, sha256 } = session.line;
+  void downloadWhileListening(
+    { fileId, bookId, format: "audio", size, sha256 },
+    again,
+  ).then((done) => {
+    if (!done && generation === own) copyToFetch = "again";
+  });
+}
+
+const sourceOf = (fileId: string, track: Line["tracks"][number]) =>
+  trackSource(localDb, getSession(), fileId, track, trackUri);
+
+/** Whether the engine may go on with its track: one that streams is loaded again once the copy is on the device. */
+function keepsTrack(s: PlayerSession) {
+  const track = s.line.tracks[trackIndex];
+  return (
+    from === "device" ||
+    (from === "server" && track && sourceOf(s.fileId, track)?.from === "server")
+  );
+}
+
+/** Looks after a streamed track in a while: iOS reports no stall, and neither system goes on by itself after a lost connection. */
+function lookLater() {
+  movedAt = Date.now();
+  if (from === "device") return;
+  const look = {};
+  nextLook = look;
+  const wait = Math.min(lookEvery * 2 ** looks, lookAtLeastEvery);
+  after(wait, () => {
+    if (nextLook === look) void lookAfterStream(look);
+  });
+}
+
+async function lookAfterStream(look: object) {
+  const s = session;
+  if (!s?.playing) return;
+  const now = Date.now();
+  if (sleepDue(s.sleep, now, s.time)) {
+    update({ sleep: null });
+    pauseNow();
+    return;
+  }
+  if (asking?.waiting || (from !== null && now - movedAt < lookEvery)) {
+    lookLater();
+    return;
+  }
+  looks++;
+  if (!s.waiting) {
+    silentSince = movedAt;
+    update({ waiting: true });
+    flush(s, s.time);
+  }
+  if (now - silentSince >= waitAtMost) {
+    pauseNow();
+    return;
+  }
+  const { server, token } = getSession();
+  const track = s.line.tracks[trackIndex];
+  const source = track && sourceOf(s.fileId, track);
+  if (server !== null && token !== null && source?.from === "server") {
+    const answer = await askForTrack({ baseUrl: server, token }, source);
+    if (nextLook !== look) return;
+    if (answer === "unauthorized") {
+      // Pauses, as whenever the session ends.
+      if (getSession().token === token) sessionExpired();
+      return;
+    }
+    if (answer === "unreachable") {
+      lookLater();
+      return;
+    }
+    const broken = from === null && triedLoads === triesPerTrack;
+    if (answer === "refused" || broken) {
+      giveUp();
+      return;
+    }
+    if (from === null) {
+      triedLoads++;
+      looks = 0;
+    }
+    // The person may have listened on elsewhere during the wait.
+    await sendPositions();
+    if (nextLook !== look) return;
+  }
+  playOn();
+}
+
+function giveUp() {
+  pauseNow();
+  from = null;
+  update({ failed: true });
+}
+
+function onFailed() {
+  const copyBroken = from === "device";
+  from = null;
+  // One that streams is loaded again by the next look.
+  if (copyBroken && session?.playing) giveUp();
+}
+
+/** Paused from outside during a wait for the server. */
+function onSilentPause() {
+  if (session?.playing && !asking?.waiting) pauseNow();
 }
 
 function pauseNow() {
   const s = session;
   if (!s) return;
   stopAsking();
+  nextLook = null;
   engine?.pause();
-  update({ playing: false });
+  update({ playing: false, waiting: false });
   flush(s, s.time);
 }
 
 function onStatus(status: EngineStatus) {
   const s = session;
   if (!s) return;
+  if (from === null) {
+    if (status.playing) playFromPlace();
+    return;
+  }
   // The pause from before this play.
   if (asking?.waiting && !status.playing) return;
   // A status sent before a seek finished must not put the old place back.
@@ -194,7 +368,17 @@ function onStatus(status: EngineStatus) {
   }
   // After a pause the engine still reports a slightly later time, which is not a move.
   if (!playing && !s.playing) return;
-  update({ time, playing });
+  const heard =
+    s.playing && status.playing && Math.abs(time - s.time) >= movedMs;
+  update({ time, playing, waiting: s.waiting && playing && !heard });
+  if (heard) {
+    movedAt = Date.now();
+    looks = 0;
+    triedLoads = 0;
+    untouched = false;
+    // The system brought the track back by itself.
+    if (s.waiting) askForNewerPlace(false);
+  }
   if (!s.playing) {
     // Played from outside: a headset's button, the lock screen, the end of a call.
     askForNewerPlace(false);
@@ -223,14 +407,27 @@ function onStatus(status: EngineStatus) {
   }
 }
 
+/** Played from outside, such as by a headset's button, without a track to go on with. */
+function playFromPlace() {
+  engine?.pause();
+  playPlayer();
+}
+
 function onFinished() {
   const s = session;
   if (!s) return;
+  // Android "finishes" at once when nothing is loaded.
+  if (from === null) {
+    playFromPlace();
+    return;
+  }
+  untouched = false;
   const next = trackIndex + 1;
   if (next >= s.line.tracks.length) {
     update({
       time: s.line.duration,
       playing: false,
+      waiting: false,
       atEnd: true,
       sleep: null,
     });
@@ -287,7 +484,7 @@ export async function openPlayer(file: {
     openingAutoplay &&
     playerActionOnSession(getSession(), { playing: true }) === "none";
   const opened = await createEngine(
-    { onStatus, onFinished },
+    { onStatus, onFinished, onFailed, onSilentPause },
     {
       title: book.title,
       artist: book.authors.join(", "),
@@ -312,7 +509,9 @@ export async function openPlayer(file: {
   engine = opened;
   // Where the person left off may have moved on another device: Play asks first.
   const atOnce = play && file.from !== undefined;
-  untouched = !atOnce;
+  untouched = true;
+  from = null;
+  copyToFetch = "first";
   ownLocator = stored?.locator ?? null;
   lastSaved = lastLogged = Date.now();
   publish({
@@ -325,6 +524,7 @@ export async function openPlayer(file: {
     line,
     time: start,
     playing: false,
+    waiting: false,
     rate,
     sleep: null,
     atEnd: false,
@@ -341,7 +541,14 @@ export async function openPlayer(file: {
     flush(session, session.time);
   });
   const unsubscribe = subscribe(() => {
-    if (session && !stillPlayable(localDb, session)) closePlayer();
+    if (!session) return;
+    if (!stillPlayable(localDb, session)) closePlayer();
+    else if (from === "device" && !isDownloaded(localDb, session.fileId)) {
+      // The person removed the copy, so it is not fetched again for this listening.
+      copyToFetch = null;
+      from = null;
+      if (session.playing) loadTrack(session.time, true);
+    }
   });
   // An update of the audiobook must not swap the files under the player.
   const release = holdFile(file.fileId);
@@ -359,7 +566,7 @@ export async function openPlayer(file: {
     },
     fileId: file.fileId,
   });
-  loadTrack(start, atOnce);
+  loadTrack(start, atOnce, play);
   if (play && !atOnce) playPlayer();
 }
 
@@ -404,6 +611,8 @@ function stopPlayer(keepPlace: boolean) {
   stopWatching = null;
   engine?.release();
   engine = null;
+  from = null;
+  nextLook = null;
   publish(null);
 }
 
@@ -418,6 +627,9 @@ export function playPlayer() {
   const waiting =
     process.env.EXPO_OS !== "android" || AppState.currentState === "active";
   update({ playing: true });
+  untouched = true;
+  looks = 0;
+  triedLoads = 0;
   askForNewerPlace(waiting);
   if (!waiting) playOn();
 }
@@ -442,7 +654,6 @@ function askForNewerPlace(waiting: boolean) {
 function playOn(running = false) {
   const s = session;
   if (!s || !engine) return;
-  untouched = false;
   // A timer that ran out while paused would stop this play at once.
   const sleep = sleepDue(s.sleep, Date.now(), s.time) ? null : s.sleep;
   const stored = positionToOpen(localDb, s.fileId);
@@ -454,9 +665,13 @@ function playOn(running = false) {
     return;
   }
   update({ sleep });
-  if (running) return;
-  if (s.atEnd || s.failed) loadTrack(s.atEnd ? 0 : s.time, true);
-  else engine.play();
+  if (!running && (s.atEnd || !keepsTrack(s))) {
+    loadTrack(s.atEnd ? 0 : s.time, true);
+    return;
+  }
+  if (!running) engine.play();
+  fetchCopy();
+  lookLater();
 }
 
 export function pausePlayer() {
@@ -477,10 +692,11 @@ export function seekTo(time: number) {
   asking = null;
   untouched = false;
   const target = Math.min(Math.max(time, 0), s.line.duration);
-  if (trackAt(s.line, target).index === trackIndex && !s.failed) {
+  if (trackAt(s.line, target).index === trackIndex && keepsTrack(s)) {
     engine.seek(trackAt(s.line, target).offset);
     if (starts) engine.play();
     update({ time: target, atEnd: false });
+    if (s.playing) lookLater();
   } else {
     loadTrack(target, s.playing);
   }
@@ -518,6 +734,8 @@ export function setSleep(choice: SleepChoice) {
 // stay so signing in again as the same person can go on listening.
 onSessionChange(() => {
   if (playerActionOnSession(getSession(), session) === "pause") pauseNow();
+  // What streams was loaded with the token that is gone.
+  if (from === "server" && getSession().token === null) from = null;
 });
 
 // The phone's copy is about to be emptied, maybe for someone else: the place

@@ -1,7 +1,17 @@
 # Listening
 
-On a book's page, tap Listen. The phone apps download an audiobook and play it
-in the background.
+On a book's page, tap Listen. The phone apps play it in the background.
+
+An audiobook that is not on the phone starts at once, straight from your
+server, over any connection, mobile data included. It is also downloaded, on
+Wi-Fi only unless you turn on "Download on mobile data" (see
+[Offline use](Offline-Use.md#downloads)), and plays from the phone as soon as
+it is there. The download stays on the phone until you remove it. An audiobook
+on the phone needs no connection.
+
+If the connection drops, the player plays what it has, then says that it waits
+and goes on by itself at the same place. After ten minutes without a sound it
+pauses there, and you press Play to go on.
 
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 
@@ -40,22 +50,26 @@ were" returns you.
 
 ## In the car
 
-On Apple CarPlay and Android Auto, Hootshelf shows audiobooks you have already
-downloaded to your phone, so playback works offline and nothing downloads over
-mobile data while driving:
+On Apple CarPlay and Android Auto, Hootshelf shows:
 
 - **Continue**: the audiobook you listened to last.
-- **Listening**: downloaded audiobooks you are currently reading.
-- **Downloaded**: all downloaded audiobooks, alphabetically.
+- **Listening**: the audiobooks of the books you are currently reading.
+- **Downloaded**: all audiobooks on your phone, alphabetically.
+
+Audiobooks on your phone play without a connection. The others play from your
+server and use mobile data on the way. While the phone has no connection, they
+say "Needs a connection". To drive without using mobile data, download the
+audiobook before you leave.
 
 Choosing a book starts or resumes it in the phone's player, and your position
 and progress are saved and synced just like on the phone. Now Playing shows the
 current chapter as the title, with the book title and author below, and the
-book's cover. Next and previous skip by chapter (after three seconds, previous
-restarts the current chapter). Rewind 15 seconds, forward 30 seconds and
-playback speed are available from the car controls, and the full chapter list
-opens as a second level (Chapters / Up Next on CarPlay; Queue and Chapters
-under Continue on Android Auto).
+book's cover; while the player waits for your server, the title says so. Next
+and previous skip by chapter (after three seconds, previous restarts the
+current chapter). Rewind 15 seconds, forward 30 seconds and playback speed are
+available from the car controls, and the full chapter list opens as a second
+level (Chapters / Up Next on CarPlay; Queue and Chapters under Continue on
+Android Auto).
 
 ### Android Auto and the GitHub APK
 

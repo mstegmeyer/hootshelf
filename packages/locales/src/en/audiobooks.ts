@@ -63,6 +63,7 @@ const audiobooks = {
     finish: "Finish book",
     ended: "You reached the end.",
     failed: "This audiobook cannot be played right now.",
+    waiting: "Waiting for a connection…",
     missing: "The files of this audiobook are missing on the server.",
     missingAdmin:
       "The files of this audiobook are missing on the server. Add the audiobook again from its book page.",
@@ -93,7 +94,8 @@ const audiobooks = {
     nowPlaying: "Now Playing",
     emptySignedOut: "Sign in to Hootshelf on your phone.",
     emptyNoDownloads:
-      "Download audiobooks in Hootshelf on your phone to listen here.",
+      "Listen to a book in Hootshelf on your phone, and it shows up here.",
+    needsConnection: "Needs a connection",
     previousChapter: "Previous chapter",
     nextChapter: "Next chapter",
   },

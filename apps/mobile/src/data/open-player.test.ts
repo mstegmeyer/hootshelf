@@ -94,16 +94,13 @@ test("restores a downloaded audiobook of the library", async () => {
   expect(storedOpenPlayer(db)).toEqual(entry);
 });
 
-test("forgets an audiobook no longer on the device", async () => {
+test("restores an audiobook that is not on the device, which streams", async () => {
   const { db, target, entry } = await setup();
   rememberOpenPlayer(db, entry);
-  expect(openPlayerToRestore(db)).toBe(null);
-  expect(storedOpenPlayer(db)).toBe(null);
+  expect(openPlayerToRestore(db)).toEqual(entry);
 
   declineDownload(db, target);
-  rememberOpenPlayer(db, entry);
-  expect(openPlayerToRestore(db)).toBe(null);
-  expect(storedOpenPlayer(db)).toBe(null);
+  expect(openPlayerToRestore(db)).toEqual(entry);
 });
 
 test("forgets an entry naming the file under another book", async () => {

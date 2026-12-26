@@ -66,6 +66,7 @@ export default {
     finish: "Terminer le livre",
     ended: "Vous avez atteint la fin.",
     failed: "Ce livre audio ne peut pas être lu pour le moment.",
+    waiting: "En attente d’une connexion…",
     missing: "Les fichiers de ce livre audio sont absents du serveur.",
     missingAdmin:
       "Les fichiers de ce livre audio sont absents du serveur. Ajoutez à nouveau le livre audio depuis la page du livre.",
@@ -97,7 +98,8 @@ export default {
     nowPlaying: "À l’écoute",
     emptySignedOut: "Connectez-vous à Hootshelf sur votre téléphone.",
     emptyNoDownloads:
-      "Téléchargez des livres audio dans Hootshelf sur votre téléphone pour les écouter ici.",
+      "Écoutez un livre dans Hootshelf sur votre téléphone, et il apparaîtra ici.",
+    needsConnection: "Nécessite une connexion",
     previousChapter: "Chapitre précédent",
     nextChapter: "Chapitre suivant",
   },
