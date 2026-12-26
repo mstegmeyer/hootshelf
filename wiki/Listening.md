@@ -64,11 +64,12 @@ audiobook before you leave.
 Choosing a book starts or resumes it in the phone's player, and your position
 and progress are saved and synced just like on the phone. Now Playing shows the
 current chapter as the title, with the book title and author below, and the
-book's cover; while the player waits for your server, the title says so. Next and previous skip by chapter (after three seconds, previous
-restarts the current chapter). Rewind 15 seconds, forward 30 seconds and
-playback speed are available from the car controls, and the full chapter list
-opens as a second level (Chapters / Up Next on CarPlay; Queue and Chapters
-under Continue on Android Auto).
+book's cover; while the player waits for your server, the title says so. Next
+and previous skip by chapter (after three seconds, previous restarts the
+current chapter). Rewind 15 seconds, forward 30 seconds and playback speed are
+available from the car controls, and the full chapter list opens as a second
+level (Chapters / Up Next on CarPlay; Queue and Chapters under Continue on
+Android Auto).
 
 ### Android Auto and the GitHub APK
 
