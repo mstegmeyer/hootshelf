@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parentPort } from "node:worker_threads";
 import type { EpubPlace } from "@hootshelf/core";
 import {
@@ -68,8 +67,6 @@ function work({ path, write, at, find, count }: EpubJob): EpubAnswer {
   }
   if (!write) return { ...fileOf(bytes), epub: readEpub(bytes) };
   const written = writeEpub(bytes, write.book);
-  // Not before: an empty folder may be removed at any time.
-  mkdirSync(dirname(write.to), { recursive: true });
   writeFileSync(write.to, written);
   return { ...fileOf(written), epub: null };
 }

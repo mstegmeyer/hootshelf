@@ -126,6 +126,14 @@ export function renameSeries(db: Db, id: string, name: string) {
   return getSeries(db, id);
 }
 
+export const bookIdsIn = (db: Db, seriesId: string) =>
+  db
+    .select({ id: book.id })
+    .from(book)
+    .where(eq(book.seriesId, seriesId))
+    .all()
+    .map((found) => found.id);
+
 /** Refuses with 409 `series_not_empty` while any book belongs to the series. */
 export function deleteSeries(db: Db, id: string) {
   const existing = db

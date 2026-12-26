@@ -32,6 +32,26 @@ export {
 export { clock, fromParts, toParts } from "./duration.ts";
 export { epubLocator, fileMarks, totalAt } from "./epub-place.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
+export {
+  type BookNames,
+  checkPattern,
+  defaultPatterns,
+  type FilePatterns,
+  fileParts,
+  knownWords,
+  layoutOfPatterns,
+  maxPatternLength,
+  type PatternKind,
+  type PatternProblem,
+  type PatternWord,
+  patternKinds,
+  patternLayouts,
+  restOfWord,
+  trackParts,
+  unfinishedWord,
+  usesSeries,
+  wordsOf,
+} from "./file-patterns.ts";
 export { fold } from "./fold.ts";
 export {
   daysInYear,
@@ -186,6 +206,7 @@ export {
 } from "./reading-dates.ts";
 export { averageRating, firstLine, maxReviewNote } from "./review.ts";
 export { placeAfterPause } from "./rewind.ts";
+export { safeName, unknownAuthor } from "./safe-name.ts";
 export {
   latestOf,
   maxDuration,

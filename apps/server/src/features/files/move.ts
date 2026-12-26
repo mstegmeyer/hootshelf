@@ -63,6 +63,7 @@ export async function movePath(
       recursive: true,
       force: false,
       errorOnExist: true,
+      verbatimSymlinks: true,
     });
     await verifyCopy(from, moving);
     await rename(moving, to);

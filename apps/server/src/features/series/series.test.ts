@@ -1,6 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { type FilePatterns, patternLayouts } from "@hootshelf/core";
+import { describe, expect, it, vi } from "vitest";
+import { setMeta } from "../../db/meta.ts";
+import { bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { addEbook } from "../../test/books.ts";
 import { testClock } from "../../test/clock.ts";
+import { storeFilePatterns } from "../file-patterns/service.ts";
+import { nameCheckSettled } from "../files/check-names.ts";
+
+const layoutOf = (id: "series") =>
+  patternLayouts.find((layout) => layout.id === id)?.patterns as FilePatterns;
 
 type Series = {
   id: string;
@@ -81,6 +92,47 @@ describe("series", () => {
     expect((await allSeries()).some((s) => s.id === created.body.id)).toBe(
       false,
     );
+  });
+
+  it("moves the series's books to the folder of its new name", async () => {
+    const { call, db, ebookDir } = await setup();
+    const s = (await call("/series", "POST", { name: "Dune" })).body as Series;
+    const book = (
+      await call("/books", "POST", {
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        seriesId: s.id,
+        seriesPosition: 1,
+        copy: {},
+      })
+    ).body;
+    storeFilePatterns(db, layoutOf("series"));
+    const path = "Herbert, Frank/Dune/01 - Dune.epub";
+    addEbook(db, ebookDir, book.id, path);
+
+    await call(`/series/${s.id}`, "PATCH", { name: "Dune Chronicles" });
+    await nameCheckSettled(db);
+
+    expect(db.select().from(bookFile).get()?.path).toBe(
+      "Herbert, Frank/Dune Chronicles/01 - Dune.epub",
+    );
+    expect(existsSync(join(ebookDir, "Herbert, Frank/Dune"))).toBe(false);
+  });
+
+  it("renames nothing when the files cannot be noted for a move", async () => {
+    const { call, db, allSeries } = await setup();
+    const s = (await call("/series", "POST", { name: "Dune" })).body as Series;
+    setMeta(db, "files.names_checked", "1");
+    db.$client.exec(
+      "CREATE TRIGGER broken BEFORE DELETE ON meta BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await call(`/series/${s.id}`, "PATCH", { name: "Emma" });
+
+    expect(res.status).toBe(500);
+    expect((await allSeries()).map((found) => found.name)).toEqual(["Dune"]);
+    error.mockRestore();
   });
 
   it("rejects empty names and unknown series", async () => {

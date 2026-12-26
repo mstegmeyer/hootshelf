@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
-import { rmdir } from "node:fs/promises";
+import { createReadStream, lstatSync, rmdirSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { ApiError } from "../../api/errors.ts";
+import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import {
   audioTrack,
@@ -11,6 +11,7 @@ import {
   type ebookFormats,
   type fileFormats,
 } from "../../db/schema.ts";
+import { heldNames } from "./turns.ts";
 
 export type FileFormat = (typeof ebookFormats)[number];
 export type AnyFileFormat = (typeof fileFormats)[number];
@@ -124,69 +125,126 @@ export function findFile(db: Db, bookId: string, fileId: string) {
   return file;
 }
 
-// Characters Windows, macOS or Linux do not allow in names, and controls.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is removed
-const forbidden = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
-const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
-const maxNameLength = 100;
-export const unknownAuthorFolder = "Unknown author";
+/** A path as a disk sees it that ignores case and how an accent is written. */
+export const caseless = (path: string) => path.normalize("NFC").toLowerCase();
 
-/** A file or folder name that every common file system accepts. */
-export function safeName(text: string, { maxLength = maxNameLength } = {}) {
-  let name = text
-    .normalize("NFC")
-    .replace(/\s+/g, " ")
-    .replace(forbidden, "_")
-    .trim();
-  name = [...name].slice(0, maxLength).join("");
-  // No hidden files, and Windows drops trailing dots and spaces.
-  name = name.replace(/^[.\s]+|[.\s]+$/g, "");
-  if (reserved.test(name)) name = `${name}_`;
-  return name || "_";
-}
+/** Whether `path` is `folder` or lies in it, both `caseless`. */
+export const isWithin = (path: string, folder: string) =>
+  path === folder || path.startsWith(`${folder}/`);
 
-/**
- * `<Sort as>/<title><extension>`, with " (2)", " (3)" … when another stored
- * file or folder has the name already, compared without case for
- * case-insensitive file systems. Names in `reservedFolders` are never free
- * as an author folder.
- */
-export function freePath(
-  db: Db,
-  root: string,
-  target: { title: string; sortAs: string },
-  options: {
-    extension?: string;
-    reservedFolders?: readonly string[];
-    current?: { id: string; path: string };
-  } = {},
-) {
-  const { extension = "", reservedFolders = [], current } = options;
-  let author = target.sortAs ? safeName(target.sortAs) : unknownAuthorFolder;
-  if (reservedFolders.includes(author.toLowerCase())) author += " (2)";
-  const base = safeName(target.title);
-  for (let n = 1; ; n++) {
-    const path = `${author}/${base}${n > 1 ? ` (${n})` : ""}${extension}`;
-    if (current && path.toLowerCase() === current.path.toLowerCase()) {
-      return path;
-    }
-    const takenByRow = db
-      .select({ id: bookFile.id })
-      .from(bookFile)
-      .where(
-        and(
-          sql`${bookFile.path} = ${path} collate nocase`,
-          current ? ne(bookFile.id, current.id) : undefined,
-        ),
-      )
-      .get();
-    if (!takenByRow && !existsSync(join(root, path))) return path;
+/** What has the name `path`: a link itself, not what it points to. */
+function entryAt(path: string) {
+  try {
+    return lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  } catch (error) {
+    // The path leads through a file.
+    if (fsErrorCode(error) === "ENOTDIR") return undefined;
+    throw error;
   }
 }
 
-/** Removes the folder that held `path` when nothing else is left in it. */
-export async function removeEmptyParent(root: string, path: string) {
-  const folder = dirname(join(root, path));
-  if (folder === root) return;
-  await rmdir(folder).catch(() => {});
+/** Unlike `existsSync`, finds a link that leads nowhere and fails when the disk does. */
+export const isOnDisk = (path: string) => entryAt(path) !== undefined;
+
+/** Whether two names are of one file, as on a disk that ignores case. */
+export function isSameEntry(a: string, b: string) {
+  const [one, other] = [entryAt(a), entryAt(b)];
+  // Some network disks number no files.
+  if (!one?.ino) return false;
+  return one.dev === other?.dev && one.ino === other.ino;
+}
+
+const systemFile =
+  /(^|\/)(\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini|@eaDir\/.*)$/i;
+
+/** What is left of a copy to another disk that failed, see `movePath`. */
+const partialCopy = /(^|\/)\.moving-[0-9a-f-]{36}(\/.*)?$/;
+
+/** A file that is nobody's: a system put it there, or a failed copy left it. */
+export const isSystemFile = (path: string) =>
+  systemFile.test(path) || partialCopy.test(path);
+
+/**
+ * Every file below `folder` but those a system puts there, hidden ones and
+ * links too, which are not followed. Fails when a folder cannot be read, as
+ * a file that is overlooked could be deleted with its folder.
+ */
+export async function allFilesIn(
+  folder: string,
+  prefix = "",
+): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(join(folder, prefix), {
+    withFileTypes: true,
+  })) {
+    const path = prefix + entry.name;
+    const isFolder = entry.isDirectory();
+    if (isSystemFile(isFolder ? `${path}/` : path)) continue;
+    if (isFolder) found.push(...(await allFilesIn(folder, `${path}/`)));
+    else found.push(path);
+  }
+  return found;
+}
+
+/** Whether the path leads through the folder, by whatever letters its disk takes for the same. */
+function leadsThrough(root: string, path: string, folder: string) {
+  const depth = folder.split("/").length;
+  const above = path.split("/").slice(0, depth).join("/");
+  if (above === folder) return true;
+  return (
+    caseless(above) === caseless(folder) &&
+    isSameEntry(join(root, above), join(root, folder))
+  );
+}
+
+/** Whether the folder is gone, as it held nothing but system files. */
+export async function removeIfEmpty(root: string, folder: string) {
+  // A change holds its names before it makes their folders, so with nothing
+  // between this look and what follows, no folder goes that waits for a file,
+  // and no copy that is under way.
+  const isAwaited = () =>
+    heldNames(root).some((name) => leadsThrough(root, name, folder));
+  try {
+    const entries = await readdir(join(root, folder), { withFileTypes: true });
+    if (isAwaited()) return false;
+    const found = entries.map((entry) => ({
+      path: join(root, folder, entry.name),
+      isFolder: entry.isDirectory(),
+      // A system's folder, such as `@eaDir`, is one by what is in it.
+      isSystem: isSystemFile(
+        entry.isDirectory() ? `${entry.name}/` : entry.name,
+      ),
+    }));
+    if (!found.every((entry) => entry.isSystem)) return false;
+    for (const { path, isFolder } of found) {
+      await rm(path, { recursive: isFolder, force: true });
+    }
+    if (isAwaited()) return false;
+    // Refused when a file arrived in the meantime.
+    rmdirSync(join(root, folder));
+    return true;
+  } catch (error) {
+    // Removed in the meantime, so the folder above may be empty now.
+    return fsErrorCode(error) === "ENOENT";
+  }
+}
+
+/** Removes the folders above `path` that are left empty, but never `root`. */
+export async function removeEmptyParents(root: string, path: string) {
+  for (let folder = dirname(path); folder !== "."; folder = dirname(folder)) {
+    if (!(await removeIfEmpty(root, folder))) return;
+  }
+}
+
+/** Removes `folder` and those in it, as far as only system files are left. */
+export async function removeEmptyFolders(root: string, folder: string) {
+  const entries = await readdir(join(root, folder), {
+    withFileTypes: true,
+  }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      await removeEmptyFolders(root, `${folder}/${entry.name}`);
+    }
+  }
+  await removeIfEmpty(root, folder);
 }

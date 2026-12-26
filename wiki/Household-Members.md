@@ -17,7 +17,8 @@ In the web app, admins also find **Users** (which has the switch for whether
 people without an account can open wishlists, see
 [Sharing your wishlist](Reading-and-Progress.md#sharing-your-wishlist)),
 **Book catalogues** (see
-[Book catalogues and covers](Book-Catalogues-and-Covers.md)) and **Import
+[Book catalogues and covers](Book-Catalogues-and-Covers.md)), **Files &
+folders** (see [Files and folders](Files-and-Folders.md)) and **Import
 e-books** (see [E-books](E-books.md#importing-many-e-books-at-once)) under
 **Settings**. The phone apps have **Users** under **More**. On the Users
 page, an admin can

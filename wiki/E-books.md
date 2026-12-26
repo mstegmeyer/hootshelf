@@ -2,10 +2,11 @@
 
 Upload EPUB and PDF files with "Add book", or with "Add" and then "Add e-book"
 under "Copies and files" on a book's page. They are stored
-as `<author>/<title>` in a folder you can sync to an e-reader; the server keeps
-the names in step when a book's title changes, and writes title, authors and
-cover into EPUBs that are not copy-protected. Copy-protected e-books are stored
-as they are. A file can have up to 300 MB.
+as `<author>/<title>`, or under [names you choose](Files-and-Folders.md), in a
+folder you can sync to an e-reader; the server keeps the names in step when a
+book's details change, and writes title, authors and cover into EPUBs that are
+not copy-protected. Copy-protected e-books are stored as they are. A file can
+have up to 300 MB.
 
 ## Importing many e-books at once
 
