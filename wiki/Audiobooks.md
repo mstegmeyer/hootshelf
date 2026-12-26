@@ -57,101 +57,11 @@ already is noticed only at this point, because the list reads just the tags. An
 audiobook whose files have changed since, as while they are still being copied,
 is not added. "Check again" lists what is left.
 
-## Finding a line
+## Transcripts
 
 With a transcript of an audiobook you can search for a line you remember, play
-from there, and [read along](Listening.md#read-along) while you listen. On the
-book's page, open the audiobook's "…" menu and choose
-**Transcript…**. There you can have your browser
-[write one](#transcribing-in-the-browser) or upload a WebVTT file (.vtt).
-Everyone in the household can add, search and remove it. Lines are then found in the
-[Library](Library-and-Places.md) and [in the player](Listening.md#search-in-audiobook),
-in the browser and in the phone apps. Transcripts are added and removed only in
-the browser.
-
-Upload one file for the whole audiobook, or one for each of its audio files.
-Name each like its audio file, such as `01 - Chapter 1.vtt`; if the names do not
-fit, the files are taken in the order of their names. A file of a part without
-speech, such as a music intro, may be empty. Replacing the audiobook removes its
-transcript, unless the new files bring one.
-
-An audiobook that is added with a VTT file for every audio file has its
-transcript at once, whether you upload it in the browser (choose the VTT files
-together with the audio), from the import folder or many at once. Name each like
-its audio file, `01.vtt` or `01.mp3.vtt` for `01.mp3`. If one is missing, cannot
-be read or is not UTF-8 text, the audiobook is added without a transcript, and
-the VTT files stay as they are.
-
-A transcript also lies beside the audio, as one VTT file for each audio file with
-the same name. These are copies: changing one changes nothing in Hootshelf until
-you upload it. They also take the place of the VTT files that an audiobook
-brought from the import folder. Formatting, notes and speaker marks are not
-kept, so save such files elsewhere first if you need those. Uploading or removing
-a transcript leaves alone any VTT file that Hootshelf did not write or that was
-changed since.
-
-Names and invented words are often misheard, so search for the ordinary words
-around them. Some limits:
-
-- In Chinese and Japanese, only the beginning of a sentence is found.
-- A transcript with one word per line finds two words at most.
-- If someone else replaces the audiobook while you have a list of lines open,
-  the old lines stay until the list reloads.
-
-### Transcribing in the browser
-
-**Transcribe in this browser** listens to the audiobook on your computer and
-writes the transcript. The audio goes to no other service. It needs:
-
-- A current version of Chrome, Safari (26 or later) or Firefox on a computer.
-  Phones and tablets cannot do it.
-- A graphics chip that the speech model runs on; the dialog says so if yours
-  cannot. Have about 4 GB of memory free.
-- Hootshelf at an HTTPS address, see [Reverse proxy](Reverse-Proxy.md).
-- A book in Arabic, Chinese, Dutch, English, French, German, Greek, Italian,
-  Japanese, Korean, Polish, Portuguese, Spanish or Vietnamese.
-
-The first time, the browser downloads a speech model of 1.3 GB from Hugging Face
-and keeps it for the next audiobook.
-
-In Chrome, a Mac with an M4 Pro needs about half an hour for a book of ten hours.
-Safari and Firefox take two to three times as long, other computers can take much
-longer. You can use Hootshelf meanwhile, or another tab, as long as this one stays
-open and the computer awake. Safari also pauses soon after the tab is hidden or
-covered by other windows, and goes on when you return to it.
-
-What is done is saved every few minutes and can be searched at once. After
-**Stop**, a closed tab or a restart, open the dialog again and choose
-**Continue**; any computer in the household can go on. More audiobooks wait in
-line in the same tab.
-
-An unfinished transcript has no VTT files beside the audio yet.
-
-### Making a transcript yourself
-
-Without such a browser, or for another language, a program can write the file.
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes one from the audio
-on your own computer. Download and build it as its page describes under "Quick
-start", then copy the audiobook into its folder and run these there: the first
-downloads a speech model (about 1.6 GB), the others turn `Dune.m4b` into
-`Dune.vtt`. `-l` is the book's language (`de` is German); without it,
-whisper.cpp expects English. M4B and M4A files have to be converted first, here
-with [ffmpeg](https://ffmpeg.org).
-
-```sh
-sh ./models/download-ggml-model.sh large-v3-turbo
-ffmpeg -i Dune.m4b -ar 16000 -ac 1 -c:a pcm_s16le Dune.wav
-./build/bin/whisper-cli -m models/ggml-large-v3-turbo.bin -l de -f Dune.wav -ovtt -of Dune
-```
-
-MP3 files need no conversion (whisper.cpp reads flac, mp3, ogg and wav). For a
-folder of them, run this in that folder, with the path to whisper.cpp in the
-first line:
-
-```sh
-whisper=/path/to/whisper.cpp
-for f in *.mp3; do "$whisper/build/bin/whisper-cli" -m "$whisper/models/ggml-large-v3-turbo.bin" -l de -f "$f" -ovtt -of "${f%.mp3}"; done
-```
+from there, and read along while you listen. Your browser can write one for you.
+See [Transcripts](Transcripts.md).
 
 ## Listening on the phone
 

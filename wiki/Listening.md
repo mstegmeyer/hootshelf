@@ -61,33 +61,12 @@ bookmarks are listed beside the chapters and on the book's page, and only you
 see them. Playing one starts ten seconds before it, and "Back to where you
 were" returns you.
 
-## Search in audiobook
+## Search and read along
 
-When an audiobook has a [transcript](Audiobooks.md#finding-a-line), the player
-has **Search in audiobook**. Type a line you remember and choose it: the
-audiobook plays from just before it, and "Back to where you were" takes you
-back. The phone apps also have it in the audiobook's "…" menu on the book's page
-and need a connection to your server for it.
-
-## Read along
-
-With a [transcript](Audiobooks.md#finding-a-line), the player also has **Read
-along**. It opens the audiobook's text: above the player on a computer, in place
-of the cover on a phone. The line being spoken is marked and the text scrolls
-with it, at any speed.
-
-Choose a line to play from there. When you scroll by hand, the text stays where
-you put it until you choose **Back to the current line** or move the audiobook to
-another place, such as to a line, a chapter or a search result. With the
-keyboard, the arrow keys go from line to line and Enter plays one.
-
-A computer wrote the text, so it can contain mistakes. If the transcript is not
-finished, the text ends with "Transcribed up to here".
-
-In the phone apps, the screen stays on while you read along, and a downloaded
-audiobook has its text without a connection too. With VoiceOver or TalkBack on,
-the text does not scroll by itself; **Back to the current line** scrolls to the
-line being spoken.
+When an audiobook has a [transcript](Transcripts.md), the player also has
+**Search in audiobook**, which [finds a line](Transcripts.md#searching-for-a-line)
+and plays from there, and **Read along**, which
+[shows the text](Transcripts.md#read-along) while you listen.
 
 ## In the car
 

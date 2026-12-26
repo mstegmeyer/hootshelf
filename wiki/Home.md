@@ -17,6 +17,8 @@ The screenshots show a made-up household, the same one as the
 - **Keep track of loans**: what you lent out and what you borrowed.
 - **Keep e-books and audiobooks** in tidy folders, read and listen in the
   browser or the phone apps, or open the e-books on an e-reader over OPDS.
+- **Find a line in an audiobook and read along.** Your browser writes the
+  [transcript](Transcripts.md); the audio goes to no other service.
 - **Bring your data along** from Goodreads, StoryGraph or Calibre, and take it
   out as CSV.
 - **Phone apps for iPhone and Android** that work offline.

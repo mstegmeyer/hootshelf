@@ -49,6 +49,11 @@ you. KOReader and other e-reader apps
 [browse the e-books over OPDS](https://github.com/mstegmeyer/hootshelf/wiki/E-readers-and-OPDS),
 and a whole Calibre library can be imported at once.
 
+Your browser can write the
+[transcript of an audiobook](https://github.com/mstegmeyer/hootshelf/wiki/Transcripts),
+and the audio goes to no other service. Then you can search for a line you
+remember, play from there, and read along while you listen.
+
 <p align="center">
   <img src="wiki/images/player.webp" width="70%" alt="A book's page with its audiobook playing in the player bar">
   <img src="wiki/images/app-ios-player.webp" width="24%" alt="The iPhone app's full player">
