@@ -40,7 +40,8 @@ const strings: CarLibraryStrings = {
   nowPlaying: "Now Playing",
   emptySignedOut: "Sign in to Hootshelf on your phone.",
   emptyNoDownloads:
-    "Download audiobooks in Hootshelf on your phone to listen here.",
+    "Listen to a book in Hootshelf on your phone, and it shows up here.",
+  needsConnection: "Needs a connection",
   speed: "Speed",
   skipBack: "Back 15 seconds",
   skipForward: "Forward 30 seconds",
@@ -279,6 +280,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       line: chapteredLine,
       time: CHAPTER_RESTART_THRESHOLD_MS,
       playing: true,
+      waiting: false,
       rate: 1.25,
       chapterLabel,
     });
@@ -302,6 +304,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       line: chapteredLine,
       time: CHAPTER_RESTART_THRESHOLD_MS + 1,
       playing: true,
+      waiting: false,
       rate: 1,
       chapterLabel,
     });
@@ -316,6 +319,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       line: chapteredLine,
       time: 130_000,
       playing: false,
+      waiting: false,
       rate: 1.5,
       chapterLabel,
     });
@@ -336,6 +340,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       line: plainLine,
       time: 25_000,
       playing: true,
+      waiting: false,
       rate: 1,
       chapterLabel,
     });
@@ -349,6 +354,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       authors: "A. Writer",
       coverPath: null,
       playing: true,
+      waiting: false,
       rate: 1,
       positionMs: 25_000,
       durationMs: 90_000,
@@ -376,6 +382,7 @@ describe("needsPlaybackPush", () => {
       line: chapteredLine,
       time,
       playing: true,
+      waiting: false,
       rate: 1,
       chapterLabel,
       ...overrides,
@@ -417,10 +424,19 @@ describe("needsPlaybackPush", () => {
     expect(needsPlaybackPush(last, stateAt(25_000, paused), 1000)).toBe(true);
   });
 
+  test("counts no time while it waits for the server", () => {
+    const waits = { waiting: true };
+    const last = { state: stateAt(10_000, waits), pushedAt: 1000 };
+    expect(needsPlaybackPush(last, stateAt(10_000, waits), 600_000)).toBe(
+      false,
+    );
+  });
+
   test("sends a change of what the display shows although the time fits", () => {
     const last = { state: stateAt(10_000), pushedAt: 1000 };
     for (const change of [
       { playing: false },
+      { waiting: true },
       { rate: 1.25 },
       { coverPath: "/cover.jpg" },
       { fileId: "f2" },
@@ -460,6 +476,7 @@ describe("queryCarLibrary", () => {
       resolveCover: (url) => (url ? `file://${url}` : null),
       chapterLabel,
       strings,
+      connected: true,
       ...overrides,
     });
 
@@ -484,7 +501,7 @@ describe("queryCarLibrary", () => {
     });
   });
 
-  test("includes only downloaded non-declined audiobooks sorted by foldedTitle", () => {
+  test("lists the downloaded non-declined audiobooks sorted by foldedTitle", () => {
     const db = localCopy();
     seedBook(db, { id: "b-zeta", title: "Zeta", authors: ["Zoe"] });
     seedBook(db, {
@@ -595,7 +612,7 @@ describe("queryCarLibrary", () => {
     expect(snapshot.downloaded[2]?.coverPath).toBe(null);
   });
 
-  test("listening preserves listCurrent order and filters to downloaded audiobooks", () => {
+  test("listening preserves listCurrent order and holds audiobooks that are not on the phone", () => {
     const db = localCopy();
     seedBook(db, { id: "b1", title: "Alpha" });
     seedBook(db, { id: "b2", title: "Beta" });
@@ -629,14 +646,15 @@ describe("queryCarLibrary", () => {
       how: "hand",
     });
 
-    // listCurrent sorts newest createdAt first: b1 (400), b2 (300, not downloaded), b4 (200, epub), b3 (100).
+    // listCurrent sorts newest createdAt first: b1 (400), b2 (300, streams), b4 (200, epub), b3 (100).
     seedReading(db, { id: "r3", bookId: "b3", createdAt: 100 });
     seedReading(db, { id: "r4", bookId: "b4", createdAt: 200 });
     seedReading(db, { id: "r2", bookId: "b2", createdAt: 300 });
     seedReading(db, { id: "r1", bookId: "b1", createdAt: 400 });
 
     const snapshot = defaultQuery(db);
-    expect(snapshot.listening.map((b) => b.bookId)).toEqual(["b1", "b3"]);
+    expect(snapshot.listening.map((b) => b.bookId)).toEqual(["b1", "b2", "b3"]);
+    expect(snapshot.downloaded.map((b) => b.bookId)).toEqual(["b1", "b3"]);
   });
 
   test("continueItem follows priority: activeFileId > storedOpenPlayer > most recent reachedAt > first listening > null", () => {
@@ -700,7 +718,7 @@ describe("queryCarLibrary", () => {
     });
     expect(defaultQuery(db).continueItem?.bookId).toBe("b2");
 
-    // A storedOpenPlayer that is not downloaded is ignored without mutating DB.
+    // A storedOpenPlayer that left the library is ignored without mutating DB.
     const unplayable = {
       fileId: "f-missing",
       book: {
@@ -726,5 +744,55 @@ describe("queryCarLibrary", () => {
     expect(withActive.continueItem?.bookId).toBe("b4");
     expect(withActive.continueItem?.positionMs).toBe(40_000);
     expect(withActive.continueItem?.progress).toBe(0.4);
+  });
+
+  test("a book that is not on the phone needs a connection only while there is none", () => {
+    const db = localCopy();
+    for (const id of ["1", "2"]) {
+      seedBook(db, { id: `b${id}`, title: `Book ${id}`, coverPath: "c.jpg" });
+      seedFile(db, {
+        fileId: `f${id}`,
+        bookId: `b${id}`,
+        format: "audio",
+        durationMs: 100_000,
+      });
+      seedReading(db, {
+        id: `r${id}`,
+        bookId: `b${id}`,
+        createdAt: Number(id),
+        time: 50_000,
+      });
+    }
+    recordDownload(db, {
+      fileId: "f1",
+      bookId: "b1",
+      format: "audio",
+      size: 1000,
+      how: "auto",
+    });
+
+    const secondLines = (connected: boolean) =>
+      defaultQuery(db, { connected }).listening.map((b) => b.subtitle);
+    expect(secondLines(true)).toEqual(["Ada Author · 50%", "Ada Author · 50%"]);
+    expect(secondLines(false)).toEqual([
+      "Needs a connection",
+      "Ada Author · 50%",
+    ]);
+    expect(defaultQuery(db).listening[0]?.coverPath).toContain("c.jpg");
+  });
+
+  test("continues the open audiobook, on the phone or not", () => {
+    const db = localCopy();
+    seedBook(db, { id: "b1", title: "Alpha" });
+    seedFile(db, { fileId: "f1", bookId: "b1", format: "audio" });
+    expect(defaultQuery(db).continueItem).toBe(null);
+
+    rememberOpenPlayer(db, {
+      fileId: "f1",
+      book: { id: "b1", title: "Alpha", authors: [], thumbnailUrl: null },
+    });
+    const snapshot = defaultQuery(db);
+    expect(snapshot.continueItem?.bookId).toBe("b1");
+    expect(snapshot.downloaded).toEqual([]);
   });
 });

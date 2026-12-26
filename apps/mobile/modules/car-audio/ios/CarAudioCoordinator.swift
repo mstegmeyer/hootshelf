@@ -175,7 +175,7 @@ final class CarAudioCoordinator {
       MPMediaItemPropertyArtist: state.authors,
       MPMediaItemPropertyPlaybackDuration: max(0, state.chapterDurationMs / 1000.0),
       MPNowPlayingInfoPropertyElapsedPlaybackTime: max(0, state.chapterElapsedMs / 1000.0),
-      MPNowPlayingInfoPropertyPlaybackRate: state.playing ? state.rate : 0.0,
+      MPNowPlayingInfoPropertyPlaybackRate: state.playing && !state.waiting ? state.rate : 0.0,
       MPNowPlayingInfoPropertyDefaultPlaybackRate: state.rate,
       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
     ]

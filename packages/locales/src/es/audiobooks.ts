@@ -98,7 +98,8 @@ export default {
     nowPlaying: "Ahora suena",
     emptySignedOut: "Inicia sesión en Hootshelf en tu teléfono.",
     emptyNoDownloads:
-      "Descarga audiolibros en Hootshelf en tu teléfono para escucharlos aquí.",
+      "Escucha un libro en Hootshelf en tu teléfono y aparecerá aquí.",
+    needsConnection: "Necesita una conexión",
     previousChapter: "Capítulo anterior",
     nextChapter: "Capítulo siguiente",
   },

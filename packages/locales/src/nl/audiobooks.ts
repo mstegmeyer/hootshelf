@@ -97,7 +97,8 @@ export default {
     nowPlaying: "Huidig onderdeel",
     emptySignedOut: "Log op je telefoon in bij Hootshelf.",
     emptyNoDownloads:
-      "Download luisterboeken in Hootshelf op je telefoon om ze hier te beluisteren.",
+      "Luister naar een boek in Hootshelf op je telefoon, dan verschijnt het hier.",
+    needsConnection: "Heeft een verbinding nodig",
     previousChapter: "Vorig hoofdstuk",
     nextChapter: "Volgend hoofdstuk",
   },

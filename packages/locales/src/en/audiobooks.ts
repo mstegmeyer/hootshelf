@@ -94,7 +94,8 @@ const audiobooks = {
     nowPlaying: "Now Playing",
     emptySignedOut: "Sign in to Hootshelf on your phone.",
     emptyNoDownloads:
-      "Download audiobooks in Hootshelf on your phone to listen here.",
+      "Listen to a book in Hootshelf on your phone, and it shows up here.",
+    needsConnection: "Needs a connection",
     previousChapter: "Previous chapter",
     nextChapter: "Next chapter",
   },

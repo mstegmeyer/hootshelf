@@ -118,7 +118,8 @@ internal class CarPlaybackPlayer(
     }
 
     val rate = state.rate.toFloat().coerceIn(0.25f, 4.0f)
-    val elapsedMs = if (state.playing && capturedAtRealtimeMs > 0L) {
+    val timePasses = state.playing && !state.waiting
+    val elapsedMs = if (timePasses && capturedAtRealtimeMs > 0L) {
       val delta = ((SystemClock.elapsedRealtime() - capturedAtRealtimeMs).coerceAtLeast(0L) * rate).toLong()
       val raw = baseElapsedMs + delta
       if (itemDurationMs > 0L) raw.coerceIn(0L, itemDurationMs) else raw.coerceAtLeast(0L)
@@ -126,7 +127,7 @@ internal class CarPlaybackPlayer(
       baseElapsedMs.coerceAtLeast(0L)
     }
 
-    val positionSupplier = if (state.playing) {
+    val positionSupplier = if (timePasses) {
       PositionSupplier.getExtrapolating(elapsedMs, rate)
     } else {
       PositionSupplier.getConstant(elapsedMs)
@@ -154,7 +155,7 @@ internal class CarPlaybackPlayer(
 
     return State.Builder()
       .setAvailableCommands(commands)
-      .setPlaybackState(STATE_READY)
+      .setPlaybackState(if (state.playing && state.waiting) STATE_BUFFERING else STATE_READY)
       .setPlayWhenReady(state.playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
       .setPlaybackParameters(PlaybackParameters(rate))
       .setPlaylist(playlist)

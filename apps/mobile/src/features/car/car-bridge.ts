@@ -1,4 +1,9 @@
 import {
+  addNetworkStateListener,
+  getNetworkStateAsync,
+  type NetworkState,
+} from "expo-network";
+import {
   buildCarPlaybackState,
   type CarLibraryStrings,
   carSeekTarget,
@@ -43,6 +48,7 @@ import {
 } from "./car-module.ts";
 
 let started = false;
+let connected = true;
 let lastLibraryJson: string | null = null;
 let lastPlayback: PushedCarPlayback | null = null;
 let lastPlaybackWasNull = true;
@@ -59,6 +65,7 @@ function carStrings(): CarLibraryStrings {
     nowPlaying: t("audiobooks:car.nowPlaying"),
     emptySignedOut: t("audiobooks:car.emptySignedOut"),
     emptyNoDownloads: t("audiobooks:car.emptyNoDownloads"),
+    needsConnection: t("audiobooks:car.needsConnection"),
     speed: t("audiobooks:player.speed"),
     skipBack: t("audiobooks:player.back", { count: skipBack / 1000 }),
     skipForward: t("audiobooks:player.forward", { count: skipForward / 1000 }),
@@ -78,6 +85,7 @@ function buildSnapshot() {
     userId,
     activeFileId: player?.fileId ?? null,
     activeTime: player?.time ?? null,
+    connected,
     resolveCover: (thumbnailUrl) =>
       thumbnailUrl ? thumbnailFile(thumbnailUrl) : null,
     chapterLabel,
@@ -111,6 +119,7 @@ function pushPlayback(force = false) {
     line: player.line,
     time: player.time,
     playing: player.playing,
+    waiting: player.waiting,
     rate: player.rate,
     chapterLabel,
   });
@@ -238,6 +247,15 @@ export function startCarBridge() {
   subscribe(() => {
     pushLibrary();
   });
+
+  const onNetwork = ({ isConnected }: NetworkState) => {
+    connected = isConnected !== false;
+    pushLibrary();
+  };
+  addNetworkStateListener(onNetwork);
+  void getNetworkStateAsync()
+    .then(onNetwork)
+    .catch(() => {});
 
   onSessionChange(() => {
     pushLibrary(true);

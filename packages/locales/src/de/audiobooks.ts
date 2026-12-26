@@ -98,7 +98,8 @@ export default {
     nowPlaying: "Aktuelle Wiedergabe",
     emptySignedOut: "Melde dich auf dem Telefon bei Hootshelf an.",
     emptyNoDownloads:
-      "Lade Hörbücher auf dem Telefon in Hootshelf herunter, um sie hier zu hören.",
+      "Hör ein Buch in Hootshelf auf dem Telefon, dann erscheint es hier.",
+    needsConnection: "Braucht eine Verbindung",
     previousChapter: "Vorheriges Kapitel",
     nextChapter: "Nächstes Kapitel",
   },
