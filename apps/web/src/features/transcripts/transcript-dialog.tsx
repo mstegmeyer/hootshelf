@@ -257,24 +257,26 @@ export function TranscriptDialog({
             {t("download")}
           </a>
           {!isTaken && (
-            <Button
-              variant="secondary"
-              disabled={read.isPending}
-              onClick={pick}
-            >
-              {t("uploadAnother")}
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                disabled={read.isPending}
+                onClick={pick}
+              >
+                {t("uploadAnother")}
+              </Button>
+              <Button
+                ref={removeButton}
+                variant="danger"
+                onClick={() => {
+                  remove.reset();
+                  setRemoving(true);
+                }}
+              >
+                {t("remove")}
+              </Button>
+            </>
           )}
-          <Button
-            ref={removeButton}
-            variant="danger"
-            onClick={() => {
-              remove.reset();
-              setRemoving(true);
-            }}
-          >
-            {t("remove")}
-          </Button>
         </DialogFooter>
       </>
     );
