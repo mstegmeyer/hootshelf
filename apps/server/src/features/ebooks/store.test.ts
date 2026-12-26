@@ -579,6 +579,44 @@ describe("the folder follows the catalogue", () => {
     ]);
   });
 
+  it("writes a new title into an EPUB that cannot be moved", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    const added = await addFile(buildEpub({ title: "Rose" }), {
+      title: "Rose",
+    });
+    app.db.$client.exec(
+      "CREATE TRIGGER broken BEFORE UPDATE OF path ON book_file BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+
+    const renamed = await call(`/books/${added.body.id}`, "PATCH", {
+      title: "Der Name der Rose",
+    });
+
+    expect(renamed.status).toBe(200);
+    const [file] = renamed.body.files;
+    expect(file.path).toBe(added.body.files[0].path);
+    expect(readEpub(readFileSync(onDisk(file.path))).title).toBe(
+      "Der Name der Rose",
+    );
+  });
+
+  it("fails when a new title cannot be written into the EPUB", async () => {
+    const { app, addFile, call } = await setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const added = await addFile(buildEpub({ title: "Rose" }), {
+      title: "Rose",
+    });
+    app.db.$client.exec(
+      "CREATE TRIGGER broken BEFORE UPDATE OF sha256 ON book_file BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+
+    const renamed = await call(`/books/${added.body.id}`, "PATCH", {
+      title: "Der Name der Rose",
+    });
+
+    expect(renamed.status).toBe(500);
+  });
+
   it("numbers a name that is taken, ignoring case", async () => {
     const { addFile } = await setup();
     const first = await addFile(buildPdf("1"), {
@@ -1037,6 +1075,24 @@ describe("replacing a file", () => {
       .run();
     await call(`/files/${first.files[0]?.id}`, "DELETE");
     expect(readFileSync(onDisk(path), "latin1")).toContain("Second one");
+  });
+
+  it("writes no title into another's file that has its name by now", async () => {
+    const { addFile, call, onDisk } = await setup();
+    const add = async (title: string) =>
+      (await addFile(buildEpub({ title }), { title })).body as Book;
+    const first = await add("First");
+    await add("Second one");
+    renameSync(
+      onDisk("Unknown author/Second one.epub"),
+      onDisk("Unknown author/First.epub"),
+    );
+
+    const renamed = await call(`/books/${first.id}`, "PATCH", {
+      title: "New title",
+    });
+    const [file] = renamed.body.files;
+    expect(readEpub(readFileSync(onDisk(file.path))).title).toBe("Second one");
   });
 
   it("deletes a file only while it is the one the person saw", async () => {
@@ -1519,15 +1575,13 @@ describe("recovering at startup", () => {
     const path = added.body.files[0].path as string;
 
     const stop = stopBeforeCommit(app.db, [app.ebookDir]);
-    await call(`/books/${added.body.id}`, "PATCH", { title: "Renamed" });
+    await call(`/books/${added.body.id}`, "PATCH", { sortAs: "Eco" });
     stop.restore();
-    expect(existsSync(onDisk("Eco, Umberto/Renamed.epub"))).toBe(true);
+    expect(existsSync(onDisk("Eco/The Name of the Rose.epub"))).toBe(true);
 
     await recover(app);
     expect(existsSync(onDisk(path))).toBe(true);
-    expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([
-      "The Name of the Rose.epub",
-    ]);
+    expect(readdirSync(app.ebookDir)).toEqual(["Eco, Umberto"]);
   });
 
   it("gives an e-book its old letters back when only they were to change", async () => {

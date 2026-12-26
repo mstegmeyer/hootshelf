@@ -609,3 +609,67 @@ describe("bringing all books in line", () => {
     expect(nameCheckStatus(app.db).moving).toBeNull();
   });
 });
+
+describe("an edit of a book whose files cannot be moved", () => {
+  /** Lets no audiobook be moved until the returned function is called. */
+  function breakMoves({ db }: App) {
+    db.$client.exec(
+      "CREATE TRIGGER broken BEFORE UPDATE ON audio_track BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+    return () => db.$client.exec("DROP TRIGGER broken");
+  }
+
+  /** A book whose audiobook is in its place, renamed while it cannot follow. */
+  async function renamed(whileBroken: (app: App) => void = () => {}) {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const app = await setup();
+    const id = app.addBook("Dune");
+    app.addAudiobook(id, "Herbert, Frank/Dune.mp3");
+    await check(app);
+    whileBroken(app);
+    const mend = breakMoves(app);
+
+    const res = await app.request(`/api/v1/books/${id}`, {
+      method: "PATCH",
+      token: app.token,
+      body: { title: "Dune Messiah" },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      title: "Dune Messiah",
+      files: [{ path: "Herbert, Frank/Dune.mp3", missing: false }],
+    });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain(`Files of book ${id} not moved`);
+    warn.mockRestore();
+    mend();
+    return app;
+  }
+
+  it("is answered, and followed at the next start", async () => {
+    const app = await renamed();
+    expect(app.isChecked()).toBe(false);
+
+    resumeNameCheck(app);
+    await nameCheckSettled(app.db);
+
+    expect(app.rowPaths()[0]).toBe("Herbert, Frank/Dune Messiah.mp3");
+    app.expectFilesThere();
+    expect(app.isChecked()).toBe(true);
+  });
+
+  it("is followed by the run that is under way", async () => {
+    let release = () => Promise.resolve();
+    const app = await renamed((app) => {
+      const other = app.addBook("Emma");
+      release = holdTurn(other);
+      queueNameCheck(app, [other]);
+    });
+
+    await release();
+    await nameCheckSettled(app.db);
+
+    expect(app.rowPaths()[0]).toBe("Herbert, Frank/Dune Messiah.mp3");
+    expect(app.isChecked()).toBe(true);
+  });
+});

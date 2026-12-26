@@ -114,19 +114,12 @@ export function findTrack(db: Db, fileId: string, position: number) {
 }
 
 /**
- * Brings the book's files in line with the catalogue: moves them when their
- * names changed, and writes title, authors and (with `cover`)
- * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone, and so is an audiobook when any of its tracks is missing; `missing`
- * counts them.
+ * Moves the book's files to where the patterns want them. Missing files are
+ * left alone, and so is an audiobook when any of its tracks is missing;
+ * `missing` counts them.
  */
-export async function syncFiles(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean } = {},
-) {
-  const missingEbooks = await syncEbooks(db, paths, bookId, write);
+export async function syncFiles(db: Db, paths: Paths, bookId: string) {
+  const missingEbooks = await syncEbooks(db, paths, bookId);
   const audiobook = await syncAudiobook(db, paths, bookId);
   return { missing: missingEbooks + (audiobook === "missing" ? 1 : 0) };
 }

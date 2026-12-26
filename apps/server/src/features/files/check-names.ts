@@ -346,6 +346,26 @@ export function queueNameCheck(
   state.run = run(deps, state);
 }
 
+/**
+ * Brings the files of a book to their places after an edit, which is saved by
+ * now and does not fail with them: what cannot be moved is logged, and tried
+ * again by the run under way or else at the next start.
+ */
+export async function moveAfterEdit(
+  deps: Pick<Deps, "db" | "paths">,
+  bookId: string,
+) {
+  const { db, paths } = deps;
+  try {
+    await syncFiles(db, paths, bookId);
+  } catch (error) {
+    if (!bookExists(db, bookId)) throw error;
+    console.warn(`Files of book ${bookId} not moved: ${error}`);
+    if (stateOf(db).run) queueNameCheck(deps, [bookId]);
+    else deleteMeta(db, checkedKey);
+  }
+}
+
 /** `notMoved` is of the last run that finished since the server started. */
 export function nameCheckStatus(db: Db) {
   const { moving, notMoved } = stateOf(db);

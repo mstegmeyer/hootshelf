@@ -450,26 +450,14 @@ async function rewriteFile(
 }
 
 /**
- * Brings the book's e-books in line with the catalogue: moves them when their
- * name by the pattern changed, and writes title, authors and (with `cover`)
- * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone; the answer is how many.
+ * Moves the book's e-books to where the pattern wants them. Missing files are
+ * left alone; the answer is how many.
  */
-export function syncEbooks(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean } = {},
-) {
-  return inTurn(bookId, () => syncInTurn(db, paths, bookId, write));
+export function syncEbooks(db: Db, paths: Paths, bookId: string) {
+  return inTurn(bookId, () => syncInTurn(db, paths, bookId));
 }
 
-async function syncInTurn(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean },
-) {
+async function syncInTurn(db: Db, paths: Paths, bookId: string) {
   const { ebookDir } = paths;
   const target = findBook(db, bookId);
   const named = bookNames(db, bookId);
@@ -495,30 +483,45 @@ async function syncInTurn(
     });
     // The authors are in KOReader's name even where the path stays.
     recordDigests(db, file.id, fileNameDigests(path, target));
-    if (format !== "epub" || file.isProtected) continue;
-    if (!write.metadata && !(write.cover && target.coverPath)) continue;
-    const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
-      writeWithMetadata(
-        db,
-        paths,
-        target,
-        join(ebookDir, path),
-        to,
-        write.cover ?? false,
-      ),
-    );
-    if (!written) {
-      await discardTempFile(ebookDir, path, temporary);
-      continue;
+  }
+  return missing;
+}
+
+/**
+ * Writes the book's title, authors and (with `cover`) cover into its EPUB,
+ * unless that is copy-protected or missing.
+ */
+export function writeIntoEpub(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  { cover = false } = {},
+) {
+  return inTurn(bookId, async () => {
+    const { ebookDir } = paths;
+    const target = findBook(db, bookId);
+    const file = db
+      .select()
+      .from(bookFile)
+      .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "epub")))
+      .get();
+    if (!file || file.isProtected) return;
+    await undoLeftOver(db, ebookDir, file.id);
+    const { path } = file;
+    if (!existsSync(join(ebookDir, path)) || isOfAnother(db, ebookDir, file)) {
+      return;
     }
+    const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
+      writeWithMetadata(db, paths, target, join(ebookDir, path), to, cover),
+    );
+    if (!written) return discardTempFile(ebookDir, path, temporary);
     await inTurn(names, () =>
       rewriteFile(db, ebookDir, file.id, path, temporary, written),
     ).catch(async (error) => {
       await discardTempFile(ebookDir, path, temporary);
       throw error;
     });
-  }
-  return missing;
+  });
 }
 
 /**
