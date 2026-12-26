@@ -120,6 +120,7 @@ function pushPlayback(force = false) {
     time: player.time,
     playing: player.playing,
     waiting: player.waiting,
+    waitingLabel: i18n.t("audiobooks:player.waiting"),
     rate: player.rate,
     chapterLabel,
   });

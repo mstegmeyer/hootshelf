@@ -243,6 +243,8 @@ describe("chapter navigation", () => {
   });
 });
 
+const waitingLabel = "Waiting for a connection…";
+
 describe("buildCarChapters and buildCarPlaybackState", () => {
   test("builds chapters with fallback labels, durations, and clock labels", () => {
     expect(buildCarChapters(chapteredLine, chapterLabel)).toEqual([
@@ -281,6 +283,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       time: CHAPTER_RESTART_THRESHOLD_MS,
       playing: true,
       waiting: false,
+      waitingLabel,
       rate: 1.25,
       chapterLabel,
     });
@@ -305,6 +308,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       time: CHAPTER_RESTART_THRESHOLD_MS + 1,
       playing: true,
       waiting: false,
+      waitingLabel,
       rate: 1,
       chapterLabel,
     });
@@ -320,6 +324,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       time: 130_000,
       playing: false,
       waiting: false,
+      waitingLabel,
       rate: 1.5,
       chapterLabel,
     });
@@ -328,6 +333,33 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
     expect(lastChapter.chapterElapsedMs).toBe(0);
     expect(lastChapter.canPreviousChapter).toBe(true);
     expect(lastChapter.canNextChapter).toBe(false);
+  });
+
+  test("says in the title that it waits, and leaves the chapters as they are", () => {
+    const stateOf = (line: Timeline, waiting: boolean) =>
+      buildCarPlaybackState({
+        bookId: "b1",
+        fileId: "f1",
+        bookTitle: "Momo",
+        authors: ["Michael Ende"],
+        coverPath: null,
+        line,
+        time: 70_000,
+        playing: true,
+        waiting,
+        waitingLabel,
+        rate: 1,
+        chapterLabel,
+      });
+    expect(stateOf(chapteredLine, true)).toEqual({
+      ...stateOf(chapteredLine, false),
+      waiting: true,
+      chapterTitle: "Waiting for a connection…",
+    });
+    expect(stateOf(plainLine, true)).toMatchObject({
+      chapterTitle: "Waiting for a connection…",
+      bookTitle: "Momo",
+    });
   });
 
   test("builds playback state for audiobook without chapters", () => {
@@ -341,6 +373,7 @@ describe("buildCarChapters and buildCarPlaybackState", () => {
       time: 25_000,
       playing: true,
       waiting: false,
+      waitingLabel,
       rate: 1,
       chapterLabel,
     });
@@ -383,10 +416,22 @@ describe("needsPlaybackPush", () => {
       time,
       playing: true,
       waiting: false,
+      waitingLabel,
       rate: 1,
       chapterLabel,
       ...overrides,
     });
+
+  test("sends that the waiting starts and that it ends", () => {
+    const plays = stateAt(10_000);
+    const waits = stateAt(10_000, { waiting: true });
+    expect(
+      needsPlaybackPush({ state: plays, pushedAt: 1000 }, waits, 1000),
+    ).toBe(true);
+    expect(
+      needsPlaybackPush({ state: waits, pushedAt: 1000 }, plays, 1000),
+    ).toBe(true);
+  });
 
   test("sends the first state", () => {
     expect(needsPlaybackPush(null, stateAt(10_000), 0)).toBe(true);

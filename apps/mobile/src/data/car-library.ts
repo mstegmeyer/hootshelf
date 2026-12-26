@@ -60,6 +60,7 @@ export type CarPlaybackState = {
   bookId: string;
   fileId: string;
   bookTitle: string;
+  /** What the display shows as the title: the chapter, or that it waits for the server. */
   chapterTitle: string;
   chapterIndex: number;
   chapterCount: number;
@@ -137,6 +138,7 @@ export function buildCarPlaybackState(input: {
   time: number;
   playing: boolean;
   waiting: boolean;
+  waitingLabel: string;
   rate: number;
   chapterLabel: (number: number) => string;
 }): CarPlaybackState {
@@ -147,8 +149,9 @@ export function buildCarPlaybackState(input: {
 
   if (line.chapters.length > 0) {
     const ch = chapterAt(line, time);
-    const chapterTitle =
-      chapters[ch.index]?.title ?? chapterLabel(ch.index + 1);
+    const chapterTitle = input.waiting
+      ? input.waitingLabel
+      : (chapters[ch.index]?.title ?? chapterLabel(ch.index + 1));
     const chapterStartMs = ch.start;
     const chapterDurationMs = Math.max(0, ch.end - ch.start);
     const chapterElapsedMs = Math.max(
@@ -183,7 +186,7 @@ export function buildCarPlaybackState(input: {
     bookId: input.bookId,
     fileId: input.fileId,
     bookTitle: input.bookTitle,
-    chapterTitle: input.bookTitle,
+    chapterTitle: input.waiting ? input.waitingLabel : input.bookTitle,
     chapterIndex: 0,
     chapterCount: 0,
     authors,

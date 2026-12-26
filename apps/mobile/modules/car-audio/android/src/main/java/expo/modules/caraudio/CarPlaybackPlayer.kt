@@ -76,10 +76,16 @@ internal class CarPlaybackPlayer(
           .setMediaId("${CarAudioService.CHAPTER_PREFIX}${state.fileId}:${chapter.index}")
           .setMediaMetadata(metadata)
           .build()
+        // Now Playing says what the app decided; the queue keeps the chapter's name.
+        val shown = if (chapter.index == state.chapterIndex) {
+          metadata.buildUpon().setTitle(state.chapterTitle).build()
+        } else {
+          metadata
+        }
         playlist.add(
           MediaItemData.Builder("${state.fileId}:${chapter.index}")
             .setMediaItem(mediaItem)
-            .setMediaMetadata(metadata)
+            .setMediaMetadata(shown)
             .setDurationUs(chapter.durationMs.toDurationUs())
             .setIsSeekable(true)
             .setIsDynamic(false)
@@ -92,7 +98,8 @@ internal class CarPlaybackPlayer(
         ?: state.chapters[currentIndex].durationMs
     } else {
       val metadata = MediaMetadata.Builder()
-        .setTitle(state.bookTitle)
+        .setTitle(state.chapterTitle)
+        .setAlbumTitle(state.bookTitle)
         .setArtist(state.authors)
         .setArtworkUri(artworkUri)
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
