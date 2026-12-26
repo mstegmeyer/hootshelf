@@ -1422,6 +1422,8 @@
                   "too_many_files",
                   "piece_in_progress",
                   "offset_mismatch",
+                  "invalid_pattern",
+                  "files_moving",
                   "sync_format_unsupported",
                   "invalid_credentials",
                   "wrong_password",
@@ -1525,6 +1527,80 @@
           "authors",
           "pageCount"
         ],
+        "type": "object"
+      },
+      "FileMoves": {
+        "properties": {
+          "audiobooks": {
+            "description": "Audiobooks to move",
+            "type": "integer"
+          },
+          "ebooks": {
+            "description": "E-book files to move",
+            "type": "integer"
+          },
+          "example": {
+            "description": "One of the moves, with paths below the e-book or audiobook folder; of an audiobook in several files, its first. Null when nothing would move",
+            "nullable": true,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": ["from", "to"],
+            "type": "object"
+          }
+        },
+        "required": ["ebooks", "audiobooks", "example"],
+        "type": "object"
+      },
+      "FilePatternSettings": {
+        "properties": {
+          "moving": {
+            "description": "While files are moving, how many e-books and audiobooks have been moved of those found so far; an audiobook counts once, whatever its files. Null otherwise",
+            "nullable": true,
+            "properties": {
+              "done": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": ["done", "total"],
+            "type": "object"
+          },
+          "notMoved": {
+            "description": "How many e-books and audiobooks the last finished run could not bring to their places; the server's log says why",
+            "type": "integer"
+          },
+          "patterns": {
+            "$ref": "#/components/schemas/FilePatterns"
+          }
+        },
+        "required": ["patterns", "moving", "notMoved"],
+        "type": "object"
+      },
+      "FilePatterns": {
+        "description": "Complete paths below the e-book or audiobook folder, without the file ending, such as `{author_sort}/{title}`. At most 200 characters each.",
+        "properties": {
+          "audiobook": {
+            "description": "Names an audiobook in a single file",
+            "type": "string"
+          },
+          "ebook": {
+            "description": "Names an e-book",
+            "type": "string"
+          },
+          "tracks": {
+            "description": "Names each file of an audiobook in several",
+            "type": "string"
+          }
+        },
+        "required": ["ebook", "audiobook", "tracks"],
         "type": "object"
       },
       "FinishedRead": {
@@ -7480,6 +7556,231 @@
         },
         "summary": "Export the signed-in user's reading history as CSV",
         "tags": ["Export"]
+      }
+    },
+    "/api/v1/file-patterns": {
+      "get": {
+        "description": "Returns the patterns that stored books are named by, and how far the files have followed them.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePatternSettings"
+                }
+              }
+            },
+            "description": "The patterns"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the file patterns",
+        "tags": ["File patterns"]
+      },
+      "put": {
+        "description": "Stores the patterns and moves all stored files to their new places in the background. Saving the stored patterns moves nothing, unless files are left out of place from an earlier run. Answers 400 `invalid_pattern` for a pattern that breaks the rules, 409 `files_moving` while files are moving, and 403 `demo_locked` in demo mode.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePatterns"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePatternSettings"
+                }
+              }
+            },
+            "description": "The saved patterns"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Save file patterns",
+        "tags": ["File patterns"]
+      }
+    },
+    "/api/v1/file-patterns/moves": {
+      "post": {
+        "description": "Tells which files saving these patterns would move, without storing or moving anything. Missing files are not counted. Answers 400 `invalid_pattern` for a pattern that breaks the rules.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePatterns"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMoves"
+                }
+              }
+            },
+            "description": "The files that would move"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Preview the moves of file patterns",
+        "tags": ["File patterns"]
       }
     },
     "/api/v1/files/{fileId}": {
@@ -13907,7 +14208,7 @@
         "tags": ["Series"]
       },
       "patch": {
-        "description": "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "description": "The files of its books move to the names that follow from the new one, after the answer. A name another series has, ignoring case and accents, gives 409 `series_exists`.",
         "parameters": [
           {
             "in": "path",

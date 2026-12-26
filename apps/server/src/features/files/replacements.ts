@@ -1,24 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, readlinkSync } from "node:fs";
-import { mkdir, readdir, rename, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { and, eq, ne } from "drizzle-orm";
-import { fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { audioTrack, bookFile } from "../../db/schema.ts";
+import { audioTrack } from "../../db/schema.ts";
 import {
   allFilesIn,
-  caseless,
-  hashFile,
   isOnDisk,
   isSameEntry,
   isWithin,
-  removeEmptyFolders,
   removeEmptyParents,
 } from "./common.ts";
 import { movePath } from "./move.ts";
+import { isGone, undo } from "./undo.ts";
 
 export type FileMove = { from: string; to: string };
 
@@ -144,190 +140,6 @@ export function createSwapper(options: {
       if (aside.from !== path) await removeEmptyParents(root, aside.from);
     },
   };
-}
-
-/** Whether two files have the same bytes, or two links the same target. */
-async function isCopy(a: string, b: string) {
-  const [one, other] = [lstatSync(a), lstatSync(b)];
-  if (one.isSymbolicLink() && other.isSymbolicLink()) {
-    return readlinkSync(a) === readlinkSync(b);
-  }
-  if (!one.isFile() || !other.isFile()) return false;
-  return (await hashFile(a)).sha256 === (await hashFile(b)).sha256;
-}
-
-/**
- * Takes the file at `path` back to where it came from. False, and nothing
- * done, when another file has that name now.
- */
-async function takeBack(path: string, origin: string) {
-  if (!isOnDisk(path)) return true;
-  if (isOnDisk(origin) && !isSameEntry(path, origin)) {
-    // A move to another disk deletes the original last, so both can be there.
-    if (!(await isCopy(path, origin))) return false;
-    try {
-      // Not deleted, as on a disk that numbers no files both may be one file.
-      await rename(path, origin);
-    } catch (error) {
-      if (fsErrorCode(error) !== "EXDEV") throw error;
-      await rm(path);
-    }
-    return true;
-  }
-  await mkdir(dirname(origin), { recursive: true });
-  await movePath(path, origin);
-  return true;
-}
-
-/**
- * Puts the aside back. Its old folder may be there again, with files that
- * another program wrote meanwhile: then its files go in there one by one, and
- * it fails when one of them has a name that is taken.
- */
-async function restoreAside(
-  root: string,
-  aside: { path: string; from: string },
-) {
-  const [stored, place] = [join(root, aside.path), join(root, aside.from)];
-  if (!isOnDisk(place)) {
-    await mkdir(dirname(place), { recursive: true });
-    await movePath(stored, place);
-    return;
-  }
-  const files = lstatSync(stored).isDirectory()
-    ? await allFilesIn(stored)
-    : [""];
-  for (const file of files) {
-    await takeBack(join(stored, file), join(place, file));
-  }
-  await removeEmptyFolders(root, aside.path);
-  if (isOnDisk(stored)) {
-    throw new Error(`${aside.from} has other files of the same names`);
-  }
-}
-
-/**
- * Tells of a path whether a later change, which is committed, stored something
- * there: another e-book, or another audiobook with all that lies in its folder.
- */
-function storedSince(
-  db: Db,
-  { root, fileId, aside }: Pick<PendingReplace, "root" | "fileId" | "aside">,
-) {
-  const others = db
-    .select({ path: bookFile.path })
-    .from(bookFile)
-    .where(
-      and(
-        root === "audiobook"
-          ? eq(bookFile.format, "audio")
-          : ne(bookFile.format, "audio"),
-        fileId === null ? undefined : ne(bookFile.id, fileId),
-      ),
-    )
-    .all()
-    .map(({ path }) => caseless(path));
-  // With an aside, its own rows have the names of before, and a new file may
-  // have the same.
-  const own =
-    fileId === null || aside
-      ? []
-      : db
-          .select({ path: audioTrack.path })
-          .from(audioTrack)
-          .where(eq(audioTrack.fileId, fileId))
-          .all()
-          .map(({ path }) => path);
-  return (path: string) =>
-    own.includes(path) ||
-    others.some((other) => isWithin(caseless(path), other));
-}
-
-/** Takes an audiobook's files back; without its aside, nothing has moved yet. */
-async function undoMoves(
-  db: Db,
-  root: string,
-  key: string,
-  entry: PendingReplace & { moves: FileMove[] },
-) {
-  const { aside, moves } = entry;
-  if (aside && !isOnDisk(join(root, aside.path))) return;
-  const isStoredSince = storedSince(db, entry);
-  for (const { from, to } of moves) {
-    if (isStoredSince(to)) continue;
-    // One that stays is not ours: the original is still where it was.
-    await takeBack(join(root, to), join(root, from));
-    await removeEmptyParents(root, to);
-  }
-  if (!aside) return;
-  // From here on, what has a new name may be an old file that had it before.
-  setMeta(db, key, JSON.stringify({ ...entry, moves: [] }));
-  await restoreAside(root, aside);
-}
-
-/**
- * Removes what went to `target`, but a moved target that is complete goes
- * back to its origin: a folder or file shows under its real name only when
- * whole, so one that exists is the only copy and the origin holds at most
- * what a cross-device move had not deleted yet. A target that does not exist
- * leaves the origin untouched.
- */
-async function removeTarget(
-  root: string,
-  target: string,
-  origin: PendingReplace["origin"],
-) {
-  const moved = origin?.file ? join(target, origin.file) : target;
-  if (origin && existsSync(join(root, moved))) {
-    const back = origin.file ? join(origin.path, origin.file) : origin.path;
-    await rm(join(root, back), { recursive: true, force: true });
-    await mkdir(dirname(join(root, back)), { recursive: true });
-    await movePath(join(root, moved), join(root, back));
-  }
-  await rm(join(root, target), { recursive: true, force: true });
-}
-
-/**
- * Whether nothing of an audiobook's change is there, as while its folder is
- * not mounted. The aside may be the only copy then, and without its entry it
- * would be deleted once the folder is back.
- */
-function isGone(root: string, { aside, moves = [] }: PendingReplace) {
-  const known = aside
-    ? [aside.path, aside.from]
-    : moves.flatMap(({ from, to }) => [from, to]);
-  return known.length > 0 && !known.some((path) => isOnDisk(join(root, path)));
-}
-
-/**
- * Undoes an uncommitted change: what went to the target goes, and the aside
- * returns to where it came from. A target that is the aside's origin while
- * the aside is not there yet still holds the current file and stays.
- */
-async function undo(db: Db, root: string, key: string, entry: PendingReplace) {
-  const { target, origin, aside, moves } = entry;
-  if (entry.root === "audiobook" && isGone(root, entry)) {
-    throw new Error(`none of its files are in ${root}`);
-  }
-  if (moves) return undoMoves(db, root, key, { ...entry, moves });
-
-  const asideThere = aside !== null && existsSync(join(root, aside.path));
-  if (
-    target !== null &&
-    (asideThere || target !== aside?.from) &&
-    !storedSince(db, entry)(target)
-  ) {
-    await removeTarget(root, target, origin);
-  }
-  if (aside && asideThere) {
-    await mkdir(dirname(join(root, aside.from)), { recursive: true });
-    await rename(join(root, aside.path), join(root, aside.from));
-  }
-  for (const path of [target, aside?.path]) {
-    if (path !== null && path !== undefined) {
-      await removeEmptyParents(root, path);
-    }
-  }
 }
 
 /**

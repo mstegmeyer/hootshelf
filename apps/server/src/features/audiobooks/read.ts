@@ -15,6 +15,10 @@ const extensionOf = (name: string) => extname(name).toLowerCase();
 
 export const isAudioFile = (name: string) => extensionOf(name) in mediaTypes;
 
+/** Cuts only an audio file's ending, as titles have dots too. */
+export const withoutAudioEnding = (name: string) =>
+  isAudioFile(name) ? name.slice(0, -extname(name).length) : name;
+
 export const audioMediaType = (name: string) =>
   mediaTypes[extensionOf(name)] ?? "application/octet-stream";
 

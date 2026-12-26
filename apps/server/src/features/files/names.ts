@@ -1,5 +1,5 @@
-import { statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   type BookNames,
   type FilePatterns,
@@ -7,9 +7,10 @@ import {
   trackParts,
 } from "@hootshelf/core";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { importFolder, uploadsFolder } from "../../config.ts";
+import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookFile, series } from "../../db/schema.ts";
+import { isAudioFile, withoutAudioEnding } from "../audiobooks/read.ts";
 import { bookNotFound } from "../books/find.ts";
 import {
   caseless,
@@ -50,6 +51,16 @@ const isFileAt = (path: string) =>
 
 type Current = { id: string; path: string; tracks?: string[] };
 
+/** Whether a path on disk is one of the book's current files, by whatever letters its disk takes for the same. */
+const isOwn = (root: string, path: string, current?: Current) =>
+  current !== undefined &&
+  [current.path, ...(current.tracks ?? [])].some(
+    (name) =>
+      name === path ||
+      (caseless(name) === caseless(path) &&
+        isSameEntry(join(root, name), join(root, path))),
+  );
+
 /**
  * Whether a stored file can have the path: no other row has it, compared
  * without case for case-insensitive file systems, and nothing on disk but the
@@ -67,14 +78,7 @@ function isFree(db: Db, root: string, path: string, current?: Current) {
     )
     .get();
   if (takenByRow) return false;
-  if (!isOnDisk(join(root, path))) return true;
-  const own = current ? [current.path, ...(current.tracks ?? [])] : [];
-  return own.some(
-    (name) =>
-      name === path ||
-      (caseless(name) === caseless(path) &&
-        isSameEntry(join(root, name), join(root, path))),
-  );
+  return !isOnDisk(join(root, path)) || isOwn(root, path, current);
 }
 
 /** `name` with " (2)", " (3)" … before its ending when it is taken. */
@@ -105,21 +109,47 @@ function numberedPath(
   return numbered(folder + names.at(-1), ending, isTaken);
 }
 
+/** What every other audiobook has for itself, now or once it is there, `caseless`. */
+const audiobookPaths = (db: Db, audiobookDir: string, ownId?: string) =>
+  db
+    .select({ path: bookFile.path })
+    .from(bookFile)
+    .where(
+      and(
+        eq(bookFile.format, "audio"),
+        ownId ? ne(bookFile.id, ownId) : undefined,
+      ),
+    )
+    .all()
+    .map(({ path }) => path)
+    .concat(heldNames(audiobookDir))
+    .map(caseless);
+
+/** Whether both are one folder, also by a link (the dot follows it) or a second mount. */
+const isSameFolder = (a: string, b: string) =>
+  a === b || isSameEntry(`${a}/.`, `${b}/.`);
+
 /**
  * The place `pattern` gives the e-book, with " (2)", " (3)" … on the file's
- * name when it is taken.
+ * name when it is taken. When e-books and audiobooks share a folder, one on
+ * the way that is an audiobook's own is numbered too: whatever lies in it
+ * moves and goes with the audiobook.
  */
 export function freeEbookPath(
   db: Db,
-  ebookDir: string,
+  { ebookDir, audiobookDir }: Pick<Paths, "ebookDir" | "audiobookDir">,
   names: BookNames,
   pattern: string,
   format: FileFormat,
   current?: { id: string; path: string },
 ) {
-  return numbered(
-    fileParts(pattern, names).join("/"),
+  const audiobooks = isSameFolder(ebookDir, audiobookDir)
+    ? audiobookPaths(db, audiobookDir)
+    : [];
+  return numberedPath(
+    fileParts(pattern, names),
     `.${format}`,
+    (path) => audiobooks.includes(caseless(path)),
     (path) => !isFree(db, ebookDir, path, current),
   );
 }
@@ -134,11 +164,29 @@ export type AudiobookPlace = {
 
 const reservedFolders = [importFolder, uploadsFolder];
 
+const audioName = (path: string) => withoutAudioEnding(caseless(path));
+
+/**
+ * The names that no other audio file can have, whatever its ending, so that a
+ * file which belongs to one can share its name.
+ */
+const audioNames = (paths: string[]) =>
+  new Set(paths.filter(isAudioFile).map(audioName));
+
+/** The files in a folder but for the book's current ones, with or without a row. */
+function otherFilesIn(root: string, folder: string, current?: Current) {
+  if (!existsSync(join(root, folder))) return [];
+  return readdirSync(join(root, folder), { withFileTypes: true })
+    .filter((entry) => !entry.isDirectory())
+    .map(({ name }) => join(folder, name))
+    .filter((path) => !isOwn(root, path, current));
+}
+
 /**
  * The place the patterns give an audiobook and each of its files. Its folder
  * is its own: no other audiobook lies in it, and none leads its path through
- * another's. The choice holds only until the next wait, so take it with
- * `holdName` before that.
+ * another's. No two audio files differ only in their endings. The choice holds
+ * only until the next wait, so take it with `holdName` before that.
  */
 export function placeAudiobook(
   db: Db,
@@ -153,19 +201,10 @@ export function placeAudiobook(
   },
   current?: Current,
 ): AudiobookPlace {
-  const ofOthers = db
-    .select({ path: bookFile.path })
-    .from(bookFile)
-    .where(
-      and(
-        eq(bookFile.format, "audio"),
-        current ? ne(bookFile.id, current.id) : undefined,
-      ),
-    )
-    .all()
-    .map(({ path }) => path)
-    .concat(heldNames(audiobookDir), reservedFolders)
-    .map(caseless);
+  const ofOthers = [
+    ...audiobookPaths(db, audiobookDir, current?.id),
+    ...reservedFolders,
+  ];
   const isFolderTaken = (path: string) =>
     ofOthers.includes(caseless(path)) || isFileAt(join(audiobookDir, path));
   const isTaken = (path: string) =>
@@ -177,7 +216,14 @@ export function placeAudiobook(
   const isSingle = files.tracks.length === 1 && only !== undefined;
   const single = fileParts(patterns.audiobook, names);
   if (isSingle && others.length === 0) {
-    const path = numberedPath(single, only.ending, isFolderTaken, isTaken);
+    let taken: Set<string> | undefined;
+    const path = numberedPath(single, only.ending, isFolderTaken, (path) => {
+      taken ??= audioNames([
+        ...ofOthers,
+        ...otherFilesIn(audiobookDir, dirname(path), current),
+      ]);
+      return taken.has(audioName(path)) || isTaken(path);
+    });
     return { path, tracks: [path], others };
   }
 
@@ -186,14 +232,18 @@ export function placeAudiobook(
     : trackParts(patterns.tracks, names, files.tracks);
   const folder = numberedPath(parts.folder, "", isFolderTaken, isTaken);
   const used = others.map(caseless);
+  const taken = audioNames(others);
   const tracks = files.tracks.map(({ ending }, i) => {
     const path = numberedPath(
       parts.files[i] ?? [],
       ending,
       (name) => used.includes(caseless(name)),
-      (name) => used.some((other) => isWithin(other, caseless(name))),
+      (name) =>
+        taken.has(audioName(name)) ||
+        used.some((other) => isWithin(other, caseless(name))),
     );
     used.push(caseless(path));
+    taken.add(audioName(path));
     return `${folder}/${path}`;
   });
   return {

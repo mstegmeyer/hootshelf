@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -13,6 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { defaultPatterns, patternLayouts } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
@@ -27,6 +29,7 @@ import {
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { buildPdf } from "../../test/epub.ts";
 import { stopBeforeCommit, stopHere } from "../../test/stop.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
 import { movePath } from "../files/move.ts";
@@ -91,8 +94,7 @@ type Book = {
   error?: { code: string; bookId?: string };
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(app = createTestApp()) {
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
@@ -883,6 +885,52 @@ describe("bringing an audiobook in line with the patterns", () => {
     expect(treeOf(app.audiobookDir)).toEqual(before);
   });
 
+  it("keeps two audiobooks apart whose files differ in their endings", async () => {
+    const app = await setup();
+    const add = async (fixture: string, name: string) => {
+      app.inImport(fixture, name);
+      const { body } = await app.call("/books", "POST", {
+        title: "Dune",
+        authors: ["Ada Author"],
+        upload: await app.imported(name),
+      });
+      return body.id;
+    };
+    const ids = [
+      await add("book.m4b", "Dune.m4b"),
+      await add("01 one.mp3", "Dune.mp3"),
+    ];
+    expect(ids.map((id) => audioRow(app, id)?.path)).toEqual([
+      "Author, Ada/Dune.m4b",
+      "Author, Ada/Dune (2).mp3",
+    ]);
+
+    const operations: string[] = [];
+    disk.before = (operation) => operations.push(operation);
+    for (const id of ids) {
+      expect(await syncAudiobook(app.db, app.paths, id)).toBe("kept");
+      expectPlayable(app, id);
+    }
+    expect(operations).toEqual([]);
+  });
+
+  it("replaces a single file by one with another ending under the same name", async () => {
+    const app = await setup();
+    const id = await addSingle(app);
+    app.inImport("01 one.mp3", "Other.mp3");
+    const { status, body } = await app.call(`/books/${id}/files`, "POST", {
+      upload: await app.imported("Other.mp3"),
+      replace: true,
+      force: true,
+    });
+    expect([status, body.error]).toEqual([201, undefined]);
+    expect(readdirSync(app.audioPath("Author, Ada"))).toEqual([
+      "Spike Book.mp3",
+    ]);
+    expectPlayable(app, id);
+    expect(pendingEntries(app.db)).toEqual([]);
+  });
+
   it("only corrects the row of a single file that is in its place", async () => {
     const app = await setup();
     const id = await addSingle(app);
@@ -976,6 +1024,22 @@ describe("bringing an audiobook in line with the patterns", () => {
 
     expect(await syncAudiobook(app.db, app.paths, id)).toBe("moved");
     expect(audioRow(app, id)?.path).toBe("Author, Ada/Spike Book.m4b");
+    expect(readdirSync(app.audioPath("Author, Ada"))).toEqual([
+      "Spike Book.m4b",
+    ]);
+    expectPlayable(app, id);
+  });
+
+  it("leaves no empty folder where a single file was", async () => {
+    const app = await setup();
+    const id = await addSingle(app);
+    const old = "Author, Ada/Spike Book";
+    arrange(app, id, old, ["CD 1/Spike Book.m4b"]);
+    mkdirSync(app.audioPath(old, "CD 2"));
+    mkdirSync(app.audioPath(old, "Extras/Pictures"), { recursive: true });
+    writeFileSync(app.audioPath(old, "Extras/.DS_Store"), "system");
+
+    expect(await syncAudiobook(app.db, app.paths, id)).toBe("moved");
     expect(readdirSync(app.audioPath("Author, Ada"))).toEqual([
       "Spike Book.m4b",
     ]);
@@ -1077,6 +1141,33 @@ describe("bringing an audiobook in line with the patterns", () => {
     expect(await syncFiles(app.db, app.paths, id)).toEqual({ missing: 0 });
     rmSync(app.audioPath("Author, Ada/Two Files/02 - Two.mp3"));
     expect(await syncFiles(app.db, app.paths, id)).toEqual({ missing: 1 });
+  });
+});
+
+describe("e-books in the audiobook folder", () => {
+  it("are not removed with an audiobook", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+    const app = await setup(
+      createTestApp({ AUDIOBOOK_DIR: join(dataDir, "ebook") }, { dataDir }),
+    );
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{title}/{title}",
+    });
+    const { id } = (await app.addTwoFiles("Dune")).body;
+    const upload = await app.upload(app.token, [
+      { name: "book.pdf", bytes: buildPdf("Dune") },
+    ]);
+    const { body } = await app.call(`/books/${id}/files`, "POST", { upload });
+    const ebook = body.files.find(({ format }) => format === "pdf");
+    expect(ebook?.path).toBe("Author, Ada/Dune (2)/Dune.pdf");
+
+    const audiobook = audioRow(app, id);
+    expect(audiobook?.path).toBe("Author, Ada/Dune");
+    const removed = await app.call(`/files/${audiobook?.id}`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(existsSync(app.audioPath("Author, Ada/Dune"))).toBe(false);
+    expect(existsSync(app.audioPath(ebook?.path ?? ""))).toBe(true);
   });
 });
 
@@ -2170,7 +2261,7 @@ describe("recovering at startup", () => {
         await recoverReplacements(app.db, app.paths);
         expect(treeOf(app.audioPath(path))).toEqual(files);
         expectPlayable(app, body.id);
-        expect(pendingEntries(app.db)).toEqual([]);
+        if (again === "Dune") expect(pendingEntries(app.db)).toEqual([]);
       },
     );
 

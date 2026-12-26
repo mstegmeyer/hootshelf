@@ -6,13 +6,14 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   type BookNames,
   defaultPatterns,
   type FilePatterns,
   patternLayouts,
 } from "@hootshelf/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { setMeta } from "../../db/meta.ts";
 import { bookFile } from "../../db/schema.ts";
@@ -100,12 +101,12 @@ describe("a free place for an e-book", () => {
   });
 
   it("numbers only the last part, ignoring case, and keeps its own", async () => {
-    const { db, ebookDir, put } = await setup();
+    const { db, paths, ebookDir, put } = await setup();
     const id = bareBook(db, { title: "Dune", authors: ["Frank Herbert"] });
     const free = (current?: { id: string; path: string }) =>
       freeEbookPath(
         db,
-        ebookDir,
+        paths,
         bookNames(db, id),
         defaultPatterns.ebook,
         "epub",
@@ -131,6 +132,34 @@ describe("a free place for an e-book", () => {
     expect(free({ id: "own", path: "Herbert, Frank/DUNE.epub" })).toBe(
       "Herbert, Frank/Dune.epub",
     );
+  });
+});
+
+describe("e-books and audiobooks in one folder", () => {
+  it("leads an e-book past an audiobook's own folder", async () => {
+    const app = await setup();
+    const { db, ebookDir, audiobookDir, paths } = app;
+    addRow(app, "herbert, frank/dune", "audio");
+    const id = bareBook(db, { title: "Dune", authors: ["Frank Herbert"] });
+    const free = (audiobooks: string) =>
+      freeEbookPath(
+        db,
+        { ...paths, audiobookDir: audiobooks },
+        bookNames(db, id),
+        "{author_sort}/{title}/{title}",
+        "epub",
+      );
+    // As for one folder that has two names, by a link or a second mount.
+    const link = join(paths.dataDir, "link");
+    symlinkSync(ebookDir, link);
+
+    expect(free(audiobookDir)).toBe("Herbert, Frank/Dune/Dune.epub");
+    expect(free(ebookDir)).toBe("Herbert, Frank/Dune (2)/Dune.epub");
+    expect(free(link)).toBe("Herbert, Frank/Dune (2)/Dune.epub");
+
+    const release = holdName(ebookDir, "Herbert, Frank/Dune (2)");
+    expect(free(ebookDir)).toBe("Herbert, Frank/Dune (3)/Dune.epub");
+    release();
   });
 });
 
@@ -378,6 +407,106 @@ describe("a free place for an audiobook", () => {
     ).toEqual(["Dune/One (2)/01.mp3", "Dune/Two/02.mp3"]);
   });
 
+  describe("whose file has the name of another but for the ending", () => {
+    const mp3 = [{ title: "Dune", ending: ".mp3" }];
+
+    it.each(["Herbert, Frank/Dune.m4b", "herbert, frank/DUNE.M4B"])(
+      "numbers it next to %s, by a row, a held name or a file",
+      async (other) => {
+        const { place, put, row, db, audiobookDir } = await audiobooks();
+        const { id } = row(other);
+        expect(place({ tracks: mp3 }).path).toBe("Herbert, Frank/Dune (2).mp3");
+        db.delete(bookFile).where(eq(bookFile.id, id)).run();
+        expect(place({ tracks: mp3 }).path).toBe("Herbert, Frank/Dune.mp3");
+
+        const release = holdName(audiobookDir, other);
+        expect(place({ tracks: mp3 }).path).toBe("Herbert, Frank/Dune (2).mp3");
+        release();
+
+        put(`Herbert, Frank/${basename(other)}`);
+        expect(place({ tracks: mp3 }).path).toBe("Herbert, Frank/Dune (2).mp3");
+        put("Herbert, Frank/dune (2).m4a");
+        expect(place({ tracks: mp3 }).path).toBe("Herbert, Frank/Dune (3).mp3");
+      },
+    );
+
+    it("numbers the second of two tracks", async () => {
+      const { place } = await audiobooks();
+      const tracks = [
+        { title: "One", ending: ".mp3" },
+        { title: "ONE", ending: ".m4b" },
+        { title: "One", ending: ".M4A" },
+      ];
+      expect(
+        place({ tracks }, { patterns: { tracks: "{title}/{track_title}" } })
+          .tracks,
+      ).toEqual(["Dune/One.mp3", "Dune/ONE (2).m4b", "Dune/One (3).M4A"]);
+    });
+
+    it("counts of the other files only the audio", async () => {
+      const { place } = await audiobooks();
+      const others = ["01 - One.txt", "02 - TWO.m4b", "01 - One/x.mp3"];
+      expect(place({ tracks: mp3s, others })).toEqual({
+        path: "Herbert, Frank/Dune",
+        tracks: [
+          "Herbert, Frank/Dune/01 - One.mp3",
+          "Herbert, Frank/Dune/02 - Two (2).mp3",
+        ],
+        others: others.map((name) => `Herbert, Frank/Dune/${name}`),
+      });
+    });
+
+    it.each(["Dune", "Dune.mp3"])(
+      "lets a folder and a file share the name %s",
+      async (title) => {
+        const names = { ...dune, title };
+        const folder = `Herbert, Frank/${title}`;
+        const file = `${folder}.m4b`;
+
+        const folderFirst = await audiobooks();
+        folderFirst.put(`${folder}/01 - One.mp3`);
+        folderFirst.row(folder);
+        expect(folderFirst.place({}, { names }).path).toBe(file);
+
+        const fileFirst = await audiobooks();
+        fileFirst.put(file);
+        fileFirst.row(file);
+        expect(fileFirst.place({ tracks: mp3s }, { names }).path).toBe(folder);
+      },
+    );
+
+    it("counts no folder on disk that is named like an audio file", async () => {
+      const { place, put } = await audiobooks();
+      put("Herbert, Frank/Dune.mp3/01 - One.mp3");
+      expect(place({}).path).toBe("Herbert, Frank/Dune.m4b");
+    });
+
+    it("cuts only a known ending from a title with dots", async () => {
+      const { place, put } = await audiobooks();
+      const inPlace = (title: string) =>
+        place({ tracks: mp3 }, { names: { ...dune, title } }).path;
+      put("Herbert, Frank/Dr. No.m4b", "Herbert, Frank/Vol.1.m4b");
+      expect(inPlace("Dr. No")).toBe("Herbert, Frank/Dr. No (2).mp3");
+      expect(inPlace("Dr")).toBe("Herbert, Frank/Dr.mp3");
+      expect(inPlace("Dr. Yes")).toBe("Herbert, Frank/Dr. Yes.mp3");
+      expect(inPlace("Vol.1")).toBe("Herbert, Frank/Vol.1 (2).mp3");
+      expect(inPlace("Vol.2")).toBe("Herbert, Frank/Vol.2.mp3");
+      expect(inPlace("Vol")).toBe("Herbert, Frank/Vol.mp3");
+    });
+
+    it("does not count the book's own file, nor an e-book", async () => {
+      const { place, put, row } = await audiobooks();
+      put("Herbert, Frank/dune.m4b", "Herbert, Frank/Dune.epub");
+      row("Herbert, Frank/Dune.epub", "epub");
+      const { id, path } = row("Herbert, Frank/dune.m4b");
+      const current = { id, path, tracks: [path] };
+      expect(place({ tracks: mp3 }, { current }).path).toBe(
+        "Herbert, Frank/Dune.mp3",
+      );
+      expect(place({}, { current }).path).toBe("Herbert, Frank/Dune.m4b");
+    });
+  });
+
   it("does not give two books the same place while one is copied", async () => {
     const { place, audiobookDir } = await audiobooks();
     const first = place({});
@@ -398,7 +527,7 @@ describe("removing empty folders", () => {
   it("keeps a folder that a held name leads through", async () => {
     const { audiobookDir } = await setup();
     mkdirSync(join(audiobookDir, "a/b"), { recursive: true });
-    const release = holdName(audiobookDir, "A/b/c.m4b");
+    const release = holdName(audiobookDir, "a/b/c.m4b");
 
     await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
     expect(existsSync(join(audiobookDir, "a/b"))).toBe(true);
@@ -406,6 +535,24 @@ describe("removing empty folders", () => {
     release();
     await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
     expect(existsSync(join(audiobookDir, "a"))).toBe(false);
+  });
+
+  it("removes one that a held name only resembles", async () => {
+    const { audiobookDir } = await setup();
+    mkdirSync(join(audiobookDir, "Herbert, Frank"), { recursive: true });
+    mkdirSync(join(audiobookDir, "herbert, frank"), { recursive: true });
+    const areTwo = readdirSync(audiobookDir).filter((name) =>
+      /^herbert, frank$/i.test(name),
+    );
+    const release = holdName(audiobookDir, "herbert, frank/Dune.m4b");
+
+    await removeEmptyParents(audiobookDir, "Herbert, Frank/gone.m4b");
+    release();
+    // On a disk that ignores case, both names are the folder that waits.
+    expect(existsSync(join(audiobookDir, "Herbert, Frank"))).toBe(
+      areTwo.length === 1,
+    );
+    expect(existsSync(join(audiobookDir, "herbert, frank"))).toBe(true);
   });
 
   it("climbs up to the first folder that holds something else", async () => {

@@ -148,6 +148,8 @@ function ebookSwapper(
     path,
     aside,
     async place() {
+      // Not always the folder of the temporary file, see `storeInTurn`.
+      await mkdir(dirname(join(ebookDir, path)), { recursive: true });
       await rename(temporary, join(ebookDir, path));
       return () => rm(join(ebookDir, path), { force: true });
     },
@@ -234,7 +236,7 @@ async function storeInTurn(
   const named = bookNames(db, bookId);
   const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
-    freeEbookPath(db, ebookDir, named, pattern, staged.format, existing);
+    freeEbookPath(db, paths, named, pattern, staged.format, existing);
   const planned = place();
   const { temporary, written: rewritten } = await writeTempFile(
     ebookDir,
@@ -326,6 +328,8 @@ async function storeInTurn(
       throw error;
     }
     await swap.finish();
+    // An audiobook that left meanwhile can have freed a folder with a better name.
+    await removeEmptyParents(ebookDir, planned);
   }).catch(async (error) => {
     await discardTempFile(ebookDir, planned, temporary);
     throw error;
@@ -444,7 +448,7 @@ async function syncInTurn(
       continue;
     }
     const path = await inTurn(names, async () => {
-      const free = freeEbookPath(db, ebookDir, named, pattern, format, file);
+      const free = freeEbookPath(db, paths, named, pattern, format, file);
       if (free !== file.path) await moveFile(db, ebookDir, file, free);
       return free;
     });

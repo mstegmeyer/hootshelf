@@ -13,6 +13,10 @@ import { addDemoCovers } from "./features/demo/covers.ts";
 import { serverToday } from "./features/demo/dates.ts";
 import { forgetDemo, resetForDemo } from "./features/demo/reset.ts";
 import { seedDemo } from "./features/demo/seed.ts";
+import {
+  resumeNameCheck,
+  stopNameCheck,
+} from "./features/files/check-names.ts";
 import { recoverReplacements } from "./features/files/replacements.ts";
 import { importCoversStored } from "./features/imports/service.ts";
 import { recordMissingDigests } from "./features/kosync/digests.ts";
@@ -71,15 +75,16 @@ const server = serve(
     ),
 );
 startBackups({ config, paths, clock, db });
+resumeNameCheck(deps);
 
 /** How long requests and covers that are under way may take to finish at shutdown. */
 const drainMs = 5000;
 
 let stopping = false;
 /**
- * Stops taking requests, lets those under way and an import's covers finish
- * for a while and then closes the database, which folds its write-ahead log
- * into the file.
+ * Stops taking requests, lets those under way, an import's covers and the book
+ * whose files are moving finish for a while and then closes the database, which
+ * folds its write-ahead log into the file.
  */
 function shutDown(signal: string) {
   if (stopping) return;
@@ -87,8 +92,13 @@ function shutDown(signal: string) {
   stopEpubWorkIn(drainMs - 1000);
   console.log(`${signal}: shutting down`);
   const drained = setTimeout(drainMs);
+  // Right away, so that no further book is begun while requests finish.
+  const namesStopped = stopNameCheck(db);
   server.close(async () => {
-    await Promise.race([importCoversStored(), drained]);
+    await Promise.race([
+      Promise.all([importCoversStored(), namesStopped]),
+      drained,
+    ]);
     db.$client.close();
     process.exit(0);
   });
