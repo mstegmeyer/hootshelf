@@ -20,6 +20,7 @@ import {
   location,
   mark,
   meta,
+  playerSettings,
   reading,
   readingGoal,
   readingPosition,
@@ -294,6 +295,8 @@ export const neverExported = [
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
+  // Private to their owner; phones exchange their own through the account routes.
+  hidden(playerSettings, "all"),
   // Private to their owner; phones fetch their own through the marks routes.
   hidden(mark, "all"),
   hidden(meta, "all"),
