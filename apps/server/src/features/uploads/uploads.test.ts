@@ -365,8 +365,8 @@ describe("receiving pieces", () => {
     expect(readdirSync(paths.uploadsDir)).toEqual([]);
 
     const stale = await create();
-    await put(stale, "Who?.mp3", 0, 5, Buffer.from("12"));
-    utimesSync(join(folder(stale), "Who_.mp3.part"), old, old);
+    await put(stale, "Who?.mp3", 0, 2, Buffer.from("12"));
+    utimesSync(join(folder(stale), "Who_.mp3"), old, old);
     utimesSync(folder(stale), old, old);
     await deleteStaleUploads(paths, clock);
     expect(readdirSync(paths.uploadsDir)).toEqual([]);
