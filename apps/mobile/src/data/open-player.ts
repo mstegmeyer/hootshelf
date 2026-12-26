@@ -4,7 +4,6 @@ import {
   type OpenPlayer as StoredPlayer,
 } from "@hootshelf/core";
 import { and, eq } from "drizzle-orm";
-import { isDownloaded } from "./downloads.ts";
 import { book, bookFile, type LocalDb, setting } from "./schema.ts";
 
 /** What the mini player needs to draw itself. */
@@ -41,9 +40,8 @@ export function storedOpenPlayer(db: LocalDb): OpenPlayer | null {
 }
 
 /**
- * Whether the player can still play this audiobook from the local copy: the
- * book and its audiobook file are in the library and the file is on the
- * device (the phone's player plays only downloaded audiobooks).
+ * Whether the book and its audiobook file are still in the library; the player
+ * streams one that is not on the device.
  */
 export function stillPlayable(
   db: LocalDb,
@@ -62,13 +60,13 @@ export function stillPlayable(
       ),
     )
     .get();
-  return file !== undefined && isDownloaded(db, fileId);
+  return file !== undefined;
 }
 
 /**
  * The audiobook to bring back in the player after the app was ended, or
  * `null`. A malformed entry, or one whose book or file is gone from the local
- * library or from the device, is forgotten.
+ * library, is forgotten.
  */
 export function openPlayerToRestore(db: LocalDb): OpenPlayer | null {
   const open = storedOpenPlayer(db);

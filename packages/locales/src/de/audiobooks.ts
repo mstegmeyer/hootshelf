@@ -66,6 +66,7 @@ export default {
     finish: "Buch beenden",
     ended: "Du hast das Ende erreicht.",
     failed: "Dieses Hörbuch kann gerade nicht abgespielt werden.",
+    waiting: "Warte auf eine Verbindung …",
     missing: "Die Dateien dieses Hörbuchs fehlen auf dem Server.",
     missingAdmin:
       "Die Dateien dieses Hörbuchs fehlen auf dem Server. Füge das Hörbuch auf seiner Buchseite noch einmal hinzu.",

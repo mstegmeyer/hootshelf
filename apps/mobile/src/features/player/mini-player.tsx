@@ -43,8 +43,8 @@ export function useTabBarsHeight() {
 }
 
 /**
- * Cover, title, chapter, play/pause and stop of the open audiobook; a tap
- * opens the full player, which is swiped away to come back here. Stop ends
+ * Cover, title, chapter (or that it waits for a connection), play/pause and
+ * stop of the open audiobook; a tap opens the full player, which is swiped away to come back here. Stop ends
  * listening, keeps the place and removes the mini player.
  */
 export function MiniPlayerRow(): ReactNode {
@@ -59,6 +59,7 @@ export function MiniPlayerRow(): ReactNode {
     (session.line.chapters.length > 0
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
+  const secondLine = session.waiting ? t("player.waiting") : chapterTitle;
 
   return (
     <View style={styles.row}>
@@ -86,9 +87,9 @@ export function MiniPlayerRow(): ReactNode {
           <Text style={styles.title} numberOfLines={1}>
             {session.title}
           </Text>
-          {chapterTitle !== "" && (
+          {secondLine !== "" && (
             <Text style={styles.chapter} numberOfLines={1}>
-              {chapterTitle}
+              {secondLine}
             </Text>
           )}
         </View>

@@ -20,6 +20,7 @@ import {
   findBookFileSha256,
   findDownload,
   forgetDownload,
+  isDownloaded,
   keptAudiobookPartNames,
   mobileDataAllowed,
   namesOnDisk,
@@ -185,16 +186,12 @@ export function downloadedFileUri(fileId: string): string | null {
   return copy.exists ? copy.uri : null;
 }
 
-/** The address of a downloaded audiobook's track file, or null when the audiobook or the track is not on the device. */
+/** The address of a track file in an audiobook's folder, or null when it is not there; `trackSource` says whether the audiobook is complete. */
 export function trackUri(
   fileId: string,
   track: { position: number; ext: string },
 ): string | null {
   prepareFolder();
-  const row = findDownload(localDb, fileId);
-  if (row === null || row.how === "declined" || row.format !== "audio") {
-    return null;
-  }
   const file = new File(
     new Directory(folder, fileId),
     `${track.position}.${track.ext}`,
@@ -232,7 +229,7 @@ export function cancelDownload(fileId: string) {
 
 const held = new Map<string, number>();
 
-/** Marks a file as open in the reader until the returned function is called; the automatic pass leaves it alone. */
+/** Marks a file as open in the reader or the player until the returned function is called; the automatic pass leaves its copy alone. */
 export function holdFile(fileId: string): () => void {
   held.set(fileId, (held.get(fileId) ?? 0) + 1);
   return () => {
@@ -242,8 +239,9 @@ export function holdFile(fileId: string): () => void {
   };
 }
 
+/** The open files with a copy on the device: one that streams has none to keep, and its download may land. */
 export function heldFiles(): ReadonlySet<string> {
-  return new Set(held.keys());
+  return new Set([...held.keys()].filter((id) => isDownloaded(localDb, id)));
 }
 
 export function downloadsGeneration() {
@@ -502,7 +500,7 @@ async function transferAudiobook(
     }
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed renames the part folder into place.
-    if (held.has(file.fileId)) {
+    if (heldFiles().has(file.fileId)) {
       deletePart = false;
       return "cancelled";
     }

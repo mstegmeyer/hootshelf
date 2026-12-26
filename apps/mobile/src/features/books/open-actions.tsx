@@ -113,7 +113,17 @@ function ListenAction({
   plain: boolean;
 }) {
   const button = useListenButton(bookId, file, plain);
-  return <HeaderButton fileId={file.id} symbol="headphones" button={button} />;
+  const reachable = useServerReachable();
+  const listening = useIsListening(file.id);
+  const download = useFileDownload(file.id, reachable || listening, true);
+  return (
+    <HeaderButton
+      fileId={file.id}
+      symbol="headphones"
+      button={button}
+      download={download}
+    />
+  );
 }
 
 function ReadAction({
@@ -128,29 +138,32 @@ function ReadAction({
   plain: boolean;
 }) {
   const button = useReadButton(bookId, file, plain);
+  const download = useFileDownload(file.id, useServerReachable());
   return (
     <HeaderButton
       fileId={file.id}
       symbol="book"
       button={button}
+      download={download}
       secondary={secondary}
     />
   );
 }
 
-/** Downloads the file first when needed, saying how far that is. */
+/** Says how far the file's first download is while it runs. */
 function HeaderButton({
   fileId,
   symbol,
   button,
+  download,
   secondary = false,
 }: {
   fileId: string;
   symbol: SymbolName;
   button: OpenButton;
+  download: FileDownload;
   secondary?: boolean;
 }) {
-  const download = useFileDownload(fileId, useServerReachable());
   const Button = secondary ? SecondaryButton : PrimaryButton;
   return (
     <View>

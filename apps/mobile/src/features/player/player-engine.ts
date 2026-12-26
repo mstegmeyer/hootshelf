@@ -6,11 +6,12 @@ import {
   setIsAudioActiveAsync,
 } from "expo-audio";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
-import { hasCarAudioModule } from "../car/car-module.ts";
+import { hasCarAudioModule, onSilentPause } from "../car/car-module.ts";
 import { after } from "./after.ts";
 
 export type EngineStatus = {
   playing: boolean;
+  /** iOS only: asked to play and without data to go on. Android reports that as playing, at a time that stands still. */
   buffering: boolean;
   /** Milliseconds into the loaded track. */
   offset: number;
@@ -23,8 +24,11 @@ export type LockScreen = {
 };
 
 export type Engine = {
-  /** Loads a track file; `offset` and `play` apply once it is loaded. */
-  load(uri: string, start: { offset: number; play: boolean }): void;
+  /** Loads a track; `offset` and `play` apply once it is loaded. */
+  load(
+    source: { uri: string; headers?: Record<string, string> },
+    start: { offset: number; play: boolean },
+  ): void;
   play(): void;
   pause(): void;
   seek(offset: number): void;
@@ -38,16 +42,25 @@ export type Engine = {
 const settleMs = 400;
 const startMs = 1500;
 
+const statusOf = (status: AudioStatus): EngineStatus => ({
+  playing: status.playing,
+  buffering: status.timeControlStatus === "waitingToPlayAtSpecifiedRate",
+  offset: status.currentTime * 1000,
+});
+
 /**
- * The one player of the app, on `expo-audio` (the only file that imports it):
- * plays one track file at a time with the silent switch on, in the background,
- * and with lock-screen controls. A finished track is reported through
- * `onFinished`; the session loads the next one.
+ * The one player of the app, on `expo-audio` (the only file that uses it):
+ * plays one track at a time with the silent switch on, in the background, and
+ * with lock-screen controls. A finished track is reported through
+ * `onFinished`; the session loads the next one. After `onFailed` nothing is
+ * reported until a track is loaded again or played from outside.
  */
 export async function createEngine(
   handlers: {
     onStatus(status: EngineStatus): void;
     onFinished(): void;
+    onFailed(): void;
+    onSilentPause(): void;
   },
   lock: LockScreen,
   initialRate: number,
@@ -75,6 +88,7 @@ export async function createEngine(
   let loadedAt = 0;
   let sawUnloaded = false;
   let settling = false;
+  let failed = false;
   let startedAt = 0;
   let released = false;
   // When `modules/car-audio` is linked, it owns the unified Now Playing /
@@ -103,11 +117,7 @@ export async function createEngine(
     clearTimeout(startCheck);
     startCheck = setTimeout(() => {
       if (released || pending || startedAt === 0 || player.playing) return;
-      handlers.onStatus({
-        playing: false,
-        buffering: false,
-        offset: player.currentTime * 1000,
-      });
+      handlers.onStatus(statusOf(player.currentStatus));
     }, startMs);
   };
 
@@ -134,6 +144,17 @@ export async function createEngine(
   const listener = player.addListener(
     "playbackStatusUpdate",
     (status: AudioStatus) => {
+      // Played from outside, Android loads a failed track again by itself.
+      if (failed && !status.playing) return;
+      failed = false;
+      if (status.error) {
+        failed = true;
+        generation++;
+        pending = null;
+        startedAt = 0;
+        handlers.onFailed();
+        return;
+      }
       if (pending) {
         if (!status.isLoaded) sawUnloaded = true;
         else if (sawUnloaded || Date.now() - loadedAt >= settleMs) {
@@ -147,17 +168,20 @@ export async function createEngine(
       }
       // Asked to play, not playing yet: the pause in between is not a pause.
       if (!status.playing && Date.now() - startedAt < startMs) return;
-      handlers.onStatus({
-        playing: status.playing,
-        buffering: status.isBuffering,
-        offset: status.currentTime * 1000,
-      });
+      handlers.onStatus(statusOf(status));
     },
   );
 
+  const stopSilentPauses = onSilentPause(player, () => {
+    // The pause of a load, or from before this play.
+    if (pending || Date.now() - startedAt < startMs) return;
+    handlers.onSilentPause();
+  });
+
   return {
-    load(uri, start) {
+    load(source, start) {
       const own = ++generation;
+      failed = false;
       pending = start;
       loadedAt = Date.now();
       sawUnloaded = false;
@@ -165,7 +189,7 @@ export async function createEngine(
       startedAt = 0;
       // A playing player would start the new track by itself, from its start.
       player.pause();
-      player.replace({ uri });
+      player.replace(source);
       // iOS reports a loaded track once, which may be within the wait above.
       stopSettleTimer?.();
       stopSettleTimer = after(settleMs + 50, () => {
@@ -204,6 +228,7 @@ export async function createEngine(
       stopSettleTimer?.();
       clearTimeout(startCheck);
       listener.remove();
+      stopSilentPauses();
       if (useExpoLockScreen) player.clearLockScreenControls();
       player.pause();
       player.remove();

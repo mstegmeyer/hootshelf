@@ -1,8 +1,10 @@
+import { getNetworkStateAsync } from "expo-network";
 import { router } from "expo-router";
-import { useTranslation } from "react-i18next";
+import { t } from "i18next";
 import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
-import { useDownloadThenOpen } from "../reading/download-then-open.ts";
+import { needsConnection } from "../../data/track-source.ts";
+import { localDb } from "../../local-db.ts";
 import {
   openPlayer,
   playerIsOpen,
@@ -16,18 +18,28 @@ export function useIsListening(fileId: string) {
   return session?.fileId === fileId && session.playing && !session.failed;
 }
 
-/** Opens an audiobook in the player, downloading it first when needed; the counterpart of `useOpenFile`. */
+/** Whether the audiobook can play now; tells the person when it cannot without a connection. */
+export async function canPlayNow(fileId: string) {
+  // Unknown counts as connected: the player says it when it has to wait.
+  const { isConnected } = await getNetworkStateAsync().catch(
+    () => ({ isConnected: undefined }) as const,
+  );
+  if (!needsConnection(localDb, fileId, isConnected !== false)) return true;
+  Alert.alert(t("errors.network", { ns: "common" }));
+  return false;
+}
+
+/** Opens an audiobook in the player, which streams it when it is not on the device; the counterpart of `useOpenFile`. */
 export function useOpenAudiobook() {
-  const { t } = useTranslation(["audiobooks", "common"]);
   const playing = usePlayerSession();
-  const downloadThenOpen = useDownloadThenOpen();
 
   const play = async (file: DownloadTarget) => {
+    if (!(await canPlayNow(file.fileId))) return;
     try {
       await openPlayer(file);
     } catch {
       // The system refused the audio engine, for example during a call.
-      Alert.alert(t("common:errors.generic"));
+      Alert.alert(t("errors.generic", { ns: "common" }));
       return;
     }
     if (playerIsOpen()) router.push("/player");
@@ -39,6 +51,6 @@ export function useOpenAudiobook() {
       return togglePlay();
     }
     if (playing?.fileId === file.fileId) return void router.push("/player");
-    return downloadThenOpen(file, play);
+    return play(file);
   };
 }

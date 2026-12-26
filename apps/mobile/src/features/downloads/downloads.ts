@@ -3,6 +3,8 @@ import {
   allowMobileData,
   type DownloadTarget,
   type DownloadWay,
+  findDownload,
+  forgetDownload,
   mobileDataAllowed,
   planAutomaticDownloads,
   withoutHeld,
@@ -63,6 +65,25 @@ async function fetchInSession(
 export const startDownload = (file: DownloadTarget) =>
   fetchInSession(file, "hand");
 
+async function mayFetchByItself() {
+  const { type } = await getNetworkStateAsync();
+  return type === NetworkStateType.WIFI || mobileDataAllowed(localDb);
+}
+
+/**
+ * Fetches the audiobook that plays from the server, also one whose download
+ * the person removed: at once where the automatic downloads may run, else a
+ * later pass does.
+ */
+export async function downloadWhileListening(file: DownloadTarget) {
+  if (findDownload(localDb, file.fileId)?.how === "declined") {
+    forgetDownload(localDb, file.fileId);
+  }
+  if (await mayFetchByItself().catch(() => false)) {
+    await fetchInSession(file, "auto");
+  }
+}
+
 let running = false;
 
 /**
@@ -94,8 +115,7 @@ export async function downloadAutomatically(userId: string): Promise<void> {
         ({ fileId }) => !tried.has(fileId) && !isTransferring(fileId),
       );
       if (!next) return;
-      const { type } = await getNetworkStateAsync();
-      if (type !== NetworkStateType.WIFI && !mobileDataAllowed(localDb)) return;
+      if (!(await mayFetchByItself())) return;
       if (downloadsGeneration() !== started) return;
       tried.add(next.fileId);
       if ((await fetchInSession(next, next.how)) === "unreachable") return;

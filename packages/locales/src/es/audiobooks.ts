@@ -66,6 +66,7 @@ export default {
     finish: "Terminar libro",
     ended: "Has llegado al final.",
     failed: "Ahora mismo no se puede reproducir este audiolibro.",
+    waiting: "Esperando una conexión…",
     missing: "Faltan los archivos de este audiolibro en el servidor.",
     missingAdmin:
       "Faltan los archivos de este audiolibro en el servidor. Vuelve a añadir el audiolibro desde la página del libro.",

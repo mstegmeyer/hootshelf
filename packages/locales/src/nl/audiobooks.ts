@@ -65,6 +65,7 @@ export default {
     finish: "Ik heb het uit",
     ended: "Je bent aan het einde.",
     failed: "Dit luisterboek kan nu niet worden afgespeeld.",
+    waiting: "Wachten op een verbinding…",
     missing: "De bestanden van dit luisterboek ontbreken op de server.",
     missingAdmin:
       "De bestanden van dit luisterboek ontbreken op de server. Voeg het luisterboek opnieuw toe op de pagina van het boek.",

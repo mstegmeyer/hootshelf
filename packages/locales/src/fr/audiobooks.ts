@@ -66,6 +66,7 @@ export default {
     finish: "Terminer le livre",
     ended: "Vous avez atteint la fin.",
     failed: "Ce livre audio ne peut pas être lu pour le moment.",
+    waiting: "En attente d’une connexion…",
     missing: "Les fichiers de ce livre audio sont absents du serveur.",
     missingAdmin:
       "Les fichiers de ce livre audio sont absents du serveur. Ajoutez à nouveau le livre audio depuis la page du livre.",

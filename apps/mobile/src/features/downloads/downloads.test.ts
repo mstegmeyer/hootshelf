@@ -205,6 +205,16 @@ async function setup() {
     fileId,
     fetched,
     onPhone: () => findDownload(phone.db, fileId)?.how ?? null,
+    /** What the player does when it plays the audiobook from the server. */
+    listen: async () => {
+      void downloads.downloadWhileListening({
+        fileId,
+        bookId,
+        format: "audio",
+        size,
+      });
+      await settled();
+    },
     /** What the app does after a refresh, or a tap on "Download". */
     start: async (how: DownloadWay) => {
       if (how === "auto") {
@@ -407,4 +417,54 @@ test("cancelling right after the switch for mobile data stops the download for g
   await settled();
   expect(phone.tasks).toEqual([]);
   expect(h.onPhone()).toBe("declined");
+});
+
+test("listening fetches the audiobook along, also one whose download was removed by hand", async () => {
+  const h = await setup();
+  await h.start("hand");
+  await h.arrive();
+  files.removeDownload(h.fileId);
+  await h.start("auto");
+  expect(phone.tasks).toEqual([]);
+
+  await h.listen();
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("on mobile data, listening leaves the download to a later pass on Wi-Fi", async () => {
+  const h = await setup();
+  phone.network = "CELLULAR";
+  await h.listen();
+  expect(phone.tasks).toEqual([]);
+
+  phone.network = "WIFI";
+  await h.start("auto");
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("listening fetches the audiobook on mobile data where that is allowed", async () => {
+  const h = await setup();
+  await h.switchMobileData(true);
+  phone.network = "CELLULAR";
+  await h.listen();
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+});
+
+test("an open audiobook gets its first download, and keeps that copy", async () => {
+  const h = await setup();
+  const release = files.holdFile(h.fileId);
+  await h.listen();
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+
+  await h.start("hand");
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+  release();
+  await h.start("hand");
+  await h.arrive();
+  expect(h.onPhone()).toBe("hand");
 });

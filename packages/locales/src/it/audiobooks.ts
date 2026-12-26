@@ -65,6 +65,7 @@ export default {
     finish: "Segna come finito",
     ended: "Hai raggiunto la fine.",
     failed: "Al momento non è possibile riprodurre questo audiolibro.",
+    waiting: "In attesa di una connessione…",
     missing: "I file di questo audiolibro non sono più sul server.",
     missingAdmin:
       "I file di questo audiolibro non sono più sul server. Aggiungi di nuovo l’audiolibro dalla pagina del libro.",

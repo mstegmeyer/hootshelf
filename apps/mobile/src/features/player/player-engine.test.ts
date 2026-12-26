@@ -4,6 +4,7 @@ const setTimer = globalThis.setTimeout;
 
 const audio = vi.hoisted(() => ({
   status: undefined as unknown as (status: object) => void,
+  silentPause: undefined as unknown as () => void,
   player: {
     addListener: (_: string, listener: (status: object) => void) => {
       audio.status = listener;
@@ -28,6 +29,10 @@ vi.mock("expo-audio", () => ({
 }));
 vi.mock("../car/car-module.ts", () => ({
   hasCarAudioModule: () => true,
+  onSilentPause: (_: object, listener: () => void) => {
+    audio.silentPause = listener;
+    return () => {};
+  },
   nativeWait: (ms: number) => new Promise((done) => setTimer(done, ms)),
 }));
 
@@ -40,16 +45,58 @@ test("a track starts in the car while the iPhone is locked", async () => {
   vi.stubGlobal("setTimeout", () => 0);
   const { createEngine } = await import("./player-engine.ts");
   const engine = await createEngine(
-    { onStatus: () => {}, onFinished: () => {} },
+    {
+      onStatus: () => {},
+      onFinished: () => {},
+      onFailed: () => {},
+      onSilentPause: () => {},
+    },
     { title: "", artist: "" },
     1,
   );
 
-  engine.load("file:///0.mp3", { offset: 5000, play: true });
+  engine.load({ uri: "file:///0.mp3" }, { offset: 5000, play: true });
   // iOS reports a file on the phone as loaded at once, and only once.
   audio.player.isLoaded = true;
   audio.status({ isLoaded: true });
 
   await vi.waitFor(() => expect(audio.player.play).toHaveBeenCalledOnce());
   expect(audio.player.seekTo).toHaveBeenCalledWith(5);
+});
+
+test("a track that fails is reported once, and nothing after it until it plays or is loaded again", async () => {
+  const { createEngine } = await import("./player-engine.ts");
+  const onStatus = vi.fn();
+  const onFailed = vi.fn();
+  const onSilentPause = vi.fn();
+  const engine = await createEngine(
+    { onStatus, onFinished: () => {}, onFailed, onSilentPause },
+    { title: "", artist: "" },
+    1,
+  );
+  const source = {
+    uri: "https://books.test/0",
+    headers: { Authorization: "Bearer secret" },
+  };
+  engine.load(source, { offset: 0, play: true });
+  expect(audio.player.replace).toHaveBeenLastCalledWith(source);
+  // Android tells of the error once and is idle from then on.
+  audio.status({ error: "Source error", playing: false });
+  audio.status({ error: null, playing: false });
+  expect(onFailed).toHaveBeenCalledOnce();
+  expect(onStatus).not.toHaveBeenCalled();
+  audio.silentPause();
+  expect(onSilentPause).toHaveBeenCalledOnce();
+
+  // A headset's button makes Android load it again by itself.
+  audio.status({ error: null, playing: true, currentTime: 0 });
+  expect(onStatus).toHaveBeenCalledOnce();
+
+  audio.player.play.mockClear();
+  audio.player.isLoaded = true;
+  engine.load(source, { offset: 0, play: true });
+  // Loading pauses the player itself.
+  audio.silentPause();
+  expect(onSilentPause).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(audio.player.play).toHaveBeenCalledOnce());
 });

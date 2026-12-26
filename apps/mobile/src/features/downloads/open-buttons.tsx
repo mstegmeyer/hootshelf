@@ -9,14 +9,15 @@ export type FileDownload = {
   downloaded: boolean;
   /** How far its first download is, 0 to 1, or null when none runs. */
   progress: number | null;
-  /** It is on its way, or neither here nor reachable. */
+  /** It is on its way and does not stream, or neither here nor reachable. */
   openDisabled: boolean;
 };
 
-/** Where a file stands for a button that opens it, which downloads it first when needed. */
+/** Where a file stands for a button that opens it, which downloads it first when needed or, with `streams`, does not wait for it. */
 export function useFileDownload(
   fileId: string,
   reachable: boolean,
+  streams = false,
 ): FileDownload {
   const downloaded = useLocalData((db) => isDownloaded(db, fileId));
   const transfer = useDownloadProgress(fileId);
@@ -25,7 +26,8 @@ export function useFileDownload(
   return {
     downloaded,
     progress,
-    openDisabled: progress !== null || (!downloaded && !reachable),
+    openDisabled:
+      (progress !== null && !streams) || (!downloaded && !reachable),
   };
 }
 
@@ -38,9 +40,8 @@ export type OpenButton = {
 };
 
 /**
- * A file's button ("Read", "Listen"), if `open` is given, which downloads the
- * file first when needed: disabled while the first download runs, with
- * "Cancel" beside it then, and `children` (its "…") there otherwise.
+ * A file's button ("Read", "Listen"), if `open` is given, with "Cancel" beside
+ * it while the first download runs, and `children` (its "…") there otherwise.
  */
 export function OpenButtons({
   fileId,
