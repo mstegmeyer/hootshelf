@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
+import { copyFile, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import {
@@ -105,7 +105,8 @@ export async function inspectFile(db: Db, path: string): Promise<Staged> {
 
 /**
  * Has `write` fill a temporary file next to `path`, so a reader never sees
- * half a book, and removes it when that fails.
+ * half a book, and removes it when that fails. The file is there, empty, from
+ * the moment its folder is, so that nothing removes the folder meanwhile.
  */
 async function writeTempFile<T>(
   ebookDir: string,
@@ -114,10 +115,14 @@ async function writeTempFile<T>(
 ) {
   const temporary = temporaryPath(dirname(join(ebookDir, path)));
   try {
+    await inTurn(names, async () => {
+      await mkdir(dirname(temporary), { recursive: true });
+      await writeFile(temporary, "");
+    });
     return { temporary, written: await write(temporary) };
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {});
-    await removeEmptyParents(ebookDir, path);
+    await inTurn(names, () => removeEmptyParents(ebookDir, path));
     throw error;
   }
 }
@@ -174,7 +179,8 @@ async function writeWithMetadata(
 // Writing an EPUB takes long, so the changes to one book's e-books take turns:
 // each finds the files and the catalogue as the one before left them. Books
 // that may get the same file name take turns from finding a free one to
-// having it, which is short.
+// having it, which is short. Making a folder and putting something into it,
+// and removing empty ones, take these turns too, always inside a book's.
 const names = "ebook names";
 
 /**
@@ -228,7 +234,6 @@ async function storeInTurn(
           ? await writeWithMetadata(db, paths, target, staged.path, to, true)
           : null;
       if (written) return written;
-      await mkdir(dirname(to), { recursive: true });
       // Copied, so the upload stays whole until the book has its file.
       await copyFile(staged.path, to);
       return null;
@@ -440,7 +445,9 @@ async function syncInTurn(
       ),
     );
     if (!written) continue;
-    await rewriteFile(db, ebookDir, file.id, path, temporary, written);
+    await inTurn(names, () =>
+      rewriteFile(db, ebookDir, file.id, path, temporary, written),
+    );
   }
 }
 
@@ -460,7 +467,7 @@ export function removeEbook(
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await rm(join(ebookDir, file.path), { force: true });
-    await removeEmptyParents(ebookDir, file.path);
+    await inTurn(names, () => removeEmptyParents(ebookDir, file.path));
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
     return true;
   });

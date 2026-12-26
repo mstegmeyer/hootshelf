@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import {
   defaultPatterns,
   type FilePatterns,
@@ -27,6 +28,28 @@ import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEbookFile, storeEbook } from "./store.ts";
+
+/** What the next call of an operation waits for. */
+const holds = vi.hoisted(() => new Map<string, () => Promise<void>>());
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  const holdable =
+    <A extends unknown[]>(
+      name: string,
+      run: (...args: A) => Promise<unknown>,
+    ) =>
+    async (...args: A) => {
+      const wait = holds.get(name);
+      holds.delete(name);
+      await wait?.();
+      return run(...args);
+    };
+  return {
+    ...real,
+    copyFile: holdable("copyFile", real.copyFile),
+    rename: holdable("rename", real.rename),
+  };
+});
 
 type BookFile = {
   id: string;
@@ -667,6 +690,80 @@ describe("names by the pattern", () => {
 
     expect(existsSync(onDisk("Homer"))).toBe(false);
     expect(readdirSync(onDisk("Sappho"))).toEqual(["notes.txt"]);
+  });
+});
+
+describe("an author's folder that empties as another e-book goes into it", () => {
+  function holdNext(operation: "copyFile" | "rename") {
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    holds.set(operation, () => {
+      reached.resolve();
+      return released.promise;
+    });
+    return { reached: reached.promise, release: () => released.resolve() };
+  }
+
+  /**
+   * Removes `file` while `change` has made its folder and not yet put its
+   * e-book there, which is where `operation` is held.
+   */
+  async function removeDuring(
+    t: Awaited<ReturnType<typeof setup>>,
+    file: BookFile,
+    operation: "copyFile" | "rename",
+    change: () => ReturnType<Awaited<ReturnType<typeof setup>>["call"]>,
+  ) {
+    const held = holdNext(operation);
+    const changing = change();
+    await held.reached;
+    const removing = t.call(`/files/${file.id}`, "DELETE");
+    // The removal may wait for the change, so it cannot just be awaited.
+    await Promise.race([removing, setTimeout(500)]);
+    held.release();
+    expect((await removing).status).toBe(200);
+    return changing;
+  }
+
+  const addHomer = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const res = await t.addFile(buildPdf("1"), {
+      title: "Iliad",
+      authors: ["Homer"],
+    });
+    return res.body.files[0] as BookFile;
+  };
+
+  it("keeps the folder of an e-book that is being stored", async () => {
+    const t = await setup();
+    const iliad = await addHomer(t);
+    const { id: upload } = (await t.stage(buildPdf("2"))).body;
+
+    const added = await removeDuring(t, iliad, "copyFile", () =>
+      t.call("/books", "POST", {
+        title: "Odyssey",
+        authors: ["Homer"],
+        upload,
+      }),
+    );
+
+    expect(added.status).toBe(201);
+    expect(readdirSync(t.onDisk("Homer"))).toEqual(["Odyssey.pdf"]);
+  });
+
+  it("keeps the folder of an e-book that is being moved there", async () => {
+    const t = await setup();
+    const iliad = await addHomer(t);
+    const other = await t.addFile(buildPdf("2"), {
+      title: "Odyssey",
+      authors: ["Sappho"],
+    });
+
+    const renamed = await removeDuring(t, iliad, "rename", () =>
+      t.call(`/books/${other.body.id}`, "PATCH", { authors: ["Homer"] }),
+    );
+
+    expect(renamed.status).toBe(200);
+    expect(readdirSync(t.onDisk("Homer"))).toEqual(["Odyssey.pdf"]);
   });
 });
 
