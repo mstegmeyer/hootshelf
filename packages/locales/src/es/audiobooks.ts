@@ -66,6 +66,7 @@ export default {
     finish: "Terminar libro",
     ended: "Has llegado al final.",
     failed: "Ahora mismo no se puede reproducir este audiolibro.",
+    waiting: "Esperando una conexión…",
     missing: "Faltan los archivos de este audiolibro en el servidor.",
     missingAdmin:
       "Faltan los archivos de este audiolibro en el servidor. Vuelve a añadir el audiolibro desde la página del libro.",
@@ -97,7 +98,8 @@ export default {
     nowPlaying: "Ahora suena",
     emptySignedOut: "Inicia sesión en Hootshelf en tu teléfono.",
     emptyNoDownloads:
-      "Descarga audiolibros en Hootshelf en tu teléfono para escucharlos aquí.",
+      "Escucha un libro en Hootshelf en tu teléfono y aparecerá aquí.",
+    needsConnection: "Necesita una conexión",
     previousChapter: "Capítulo anterior",
     nextChapter: "Capítulo siguiente",
   },

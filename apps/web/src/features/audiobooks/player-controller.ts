@@ -356,9 +356,9 @@ export function createPlayer({
   };
 
   /** Goes a little before a bookmark's moment. */
-  const jumpToMark = (at: number) => {
+  const jumpToMark = (at: number, leadMs = markLeadMs) => {
     const from = state.get().backTo ?? time.get();
-    seek(at - markLeadMs);
+    seek(at - leadMs);
     update({ backTo: from });
   };
 
@@ -487,6 +487,20 @@ export function createPlayer({
     const { index, offset } = trackAt(line, from);
     goTo(index, offset, autoplay);
     setPlaying(autoplay);
+  };
+
+  /** Opens the audiobook if it is not open and plays from `leadMs` before `at`. */
+  const openAt = async (
+    book: PlayerBook,
+    fileId: string,
+    at: number,
+    leadMs: number,
+  ) => {
+    const opening = open(book, fileId);
+    // Not `loaded`: a slower, older load of the same book would jump too.
+    const seq = openSeq;
+    await opening;
+    if (openSeq === seq) jumpToMark(at, leadMs);
   };
 
   /** Brings back what was open before a reload, paused: playing needs a gesture. */
@@ -649,6 +663,7 @@ export function createPlayer({
     attach,
     restore,
     open,
+    openAt,
     close,
     flush,
     play,

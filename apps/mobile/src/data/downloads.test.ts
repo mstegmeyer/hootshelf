@@ -828,9 +828,15 @@ describe("a background download's meta", () => {
     part: "f1.part",
   };
 
-  test("comes back as it was written", () => {
-    expect(decodeJobMeta(encodeJobMeta(meta))).toEqual(meta);
-  });
+  test.each(["hand", "auto", "listen"] as const)(
+    "comes back as it was written (%s)",
+    (how) => {
+      expect(decodeJobMeta(encodeJobMeta({ ...meta, how }))).toEqual({
+        ...meta,
+        how,
+      });
+    },
+  );
 
   test("is null for text this app did not write", () => {
     expect(decodeJobMeta("")).toBeNull();

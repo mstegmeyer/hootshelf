@@ -370,10 +370,10 @@ export const download = sqliteTable("download", {
     .$type<(typeof bookFile.$inferSelect)["format"]>()
     .notNull(),
   /**
-   * "hand": fetched by the person and kept until they remove it. "auto":
-   * fetched because the book is being read. "declined": removed by the person
-   * while the book is being read, so that the automatic pass leaves the book
-   * alone until then; there is no file.
+   * "hand": fetched by the person, also by listening, and kept until they
+   * remove it. "auto": fetched because the book is being read. "declined":
+   * removed by the person while the book is being read, so that the automatic
+   * pass leaves the book alone until then; there is no file.
    */
   how: text("how").$type<"hand" | "auto" | "declined">().notNull(),
   /** Bytes on the device. */

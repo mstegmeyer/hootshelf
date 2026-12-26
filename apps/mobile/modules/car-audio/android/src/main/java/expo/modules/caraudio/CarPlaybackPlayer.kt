@@ -76,10 +76,16 @@ internal class CarPlaybackPlayer(
           .setMediaId("${CarAudioService.CHAPTER_PREFIX}${state.fileId}:${chapter.index}")
           .setMediaMetadata(metadata)
           .build()
+        // Now Playing says what the app decided; the queue keeps the chapter's name.
+        val shown = if (chapter.index == state.chapterIndex) {
+          metadata.buildUpon().setTitle(state.chapterTitle).build()
+        } else {
+          metadata
+        }
         playlist.add(
           MediaItemData.Builder("${state.fileId}:${chapter.index}")
             .setMediaItem(mediaItem)
-            .setMediaMetadata(metadata)
+            .setMediaMetadata(shown)
             .setDurationUs(chapter.durationMs.toDurationUs())
             .setIsSeekable(true)
             .setIsDynamic(false)
@@ -92,7 +98,8 @@ internal class CarPlaybackPlayer(
         ?: state.chapters[currentIndex].durationMs
     } else {
       val metadata = MediaMetadata.Builder()
-        .setTitle(state.bookTitle)
+        .setTitle(state.chapterTitle)
+        .setAlbumTitle(state.bookTitle)
         .setArtist(state.authors)
         .setArtworkUri(artworkUri)
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
@@ -118,7 +125,8 @@ internal class CarPlaybackPlayer(
     }
 
     val rate = state.rate.toFloat().coerceIn(0.25f, 4.0f)
-    val elapsedMs = if (state.playing && capturedAtRealtimeMs > 0L) {
+    val timePasses = state.playing && !state.waiting
+    val elapsedMs = if (timePasses && capturedAtRealtimeMs > 0L) {
       val delta = ((SystemClock.elapsedRealtime() - capturedAtRealtimeMs).coerceAtLeast(0L) * rate).toLong()
       val raw = baseElapsedMs + delta
       if (itemDurationMs > 0L) raw.coerceIn(0L, itemDurationMs) else raw.coerceAtLeast(0L)
@@ -126,7 +134,7 @@ internal class CarPlaybackPlayer(
       baseElapsedMs.coerceAtLeast(0L)
     }
 
-    val positionSupplier = if (state.playing) {
+    val positionSupplier = if (timePasses) {
       PositionSupplier.getExtrapolating(elapsedMs, rate)
     } else {
       PositionSupplier.getConstant(elapsedMs)
@@ -155,6 +163,16 @@ internal class CarPlaybackPlayer(
     return State.Builder()
       .setAvailableCommands(commands)
       .setPlaybackState(STATE_READY)
+      // While it waits, the time stands still but Pause has to stay: as "buffering",
+      // Android's media controls show a spinner in its place that takes no taps, and
+      // every other reason than "scrubbing" shows Play (Util.shouldShowPlayButton).
+      .setPlaybackSuppressionReason(
+        if (state.playing && state.waiting) {
+          PLAYBACK_SUPPRESSION_REASON_SCRUBBING
+        } else {
+          PLAYBACK_SUPPRESSION_REASON_NONE
+        },
+      )
       .setPlayWhenReady(state.playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
       .setPlaybackParameters(PlaybackParameters(rate))
       .setPlaylist(playlist)

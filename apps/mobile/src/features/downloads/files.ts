@@ -9,7 +9,6 @@ import {
   classifyDownloadError,
   type DiskTrackEntry,
   type DownloadTarget,
-  type DownloadWay,
   declineAllDownloads,
   declineDownload,
   decodeJobMeta,
@@ -20,12 +19,14 @@ import {
   findBookFileSha256,
   findDownload,
   forgetDownload,
+  isDownloaded,
   keptAudiobookPartNames,
   mobileDataAllowed,
   namesOnDisk,
   pruneMissingDownloads,
   recordDownload,
   sweepDeletions,
+  type TransferWay,
   tracksToFetch,
   transferProgress,
 } from "../../data/downloads.ts";
@@ -50,7 +51,7 @@ type Transfer = {
   file: DownloadTarget;
   part: string;
   controller: AbortController;
-  how: DownloadWay;
+  how: TransferWay;
   /** Set when it stops only to start again, so that the tracks fetched so far stay. */
   again: boolean;
   progress: number;
@@ -185,16 +186,12 @@ export function downloadedFileUri(fileId: string): string | null {
   return copy.exists ? copy.uri : null;
 }
 
-/** The address of a downloaded audiobook's track file, or null when the audiobook or the track is not on the device. */
+/** The address of a track file in an audiobook's folder, or null when it is not there; `trackSource` says whether the audiobook is complete. */
 export function trackUri(
   fileId: string,
   track: { position: number; ext: string },
 ): string | null {
   prepareFolder();
-  const row = findDownload(localDb, fileId);
-  if (row === null || row.how === "declined" || row.format !== "audio") {
-    return null;
-  }
   const file = new File(
     new Directory(folder, fileId),
     `${track.position}.${track.ext}`,
@@ -232,7 +229,7 @@ export function cancelDownload(fileId: string) {
 
 const held = new Map<string, number>();
 
-/** Marks a file as open in the reader until the returned function is called; the automatic pass leaves it alone. */
+/** Marks a file as open in the reader or the player until the returned function is called; the automatic pass leaves its copy alone. */
 export function holdFile(fileId: string): () => void {
   held.set(fileId, (held.get(fileId) ?? 0) + 1);
   return () => {
@@ -242,8 +239,9 @@ export function holdFile(fileId: string): () => void {
   };
 }
 
+/** The open files with a copy on the device: one that streams has none to keep, and its download may land. */
 export function heldFiles(): ReadonlySet<string> {
-  return new Set(held.keys());
+  return new Set([...held.keys()].filter((id) => isDownloaded(localDb, id)));
 }
 
 export function downloadsGeneration() {
@@ -262,22 +260,23 @@ function startAgain(transfer: Transfer) {
   transfer.controller.abort();
 }
 
-/** After the setting for mobile data changed: the automatic transfers go on as it says now. */
+/** After the setting for mobile data changed: the transfers it counts for go on as it says now. */
 export function applyMobileData() {
   for (const transfer of transfers.values()) {
-    if (transfer.how === "auto") startAgain(transfer);
+    if (transfer.how !== "hand") startAgain(transfer);
   }
 }
 
 /**
  * Joins a running transfer of the file, which a "hand" request turns into a
- * hand download; one waiting for Wi-Fi starts again with mobile data. Takes up
+ * hand download; one waiting for Wi-Fi starts again with mobile data. A
+ * "listen" request turns an automatic one into one that stays. Takes up
  * a background download of an earlier launch, which writes the file it was
  * started for under its own name.
  */
 export async function fetchFile(
   file: DownloadTarget,
-  how: DownloadWay,
+  how: TransferWay,
   server: string,
   token: string,
 ): Promise<TransferResult> {
@@ -288,9 +287,9 @@ export async function fetchFile(
     running = transfers.get(file.fileId);
   }
   if (running) {
-    if (how === "hand" && running.how === "auto") {
-      running.how = "hand";
-      if (mobileDataAllowed(localDb)) {
+    if (running.how !== how && running.how !== "hand" && how !== "auto") {
+      running.how = how;
+      if (how === "listen" || mobileDataAllowed(localDb)) {
         setBackgroundJobMeta(file.fileId, jobMeta(running));
       } else {
         startAgain(running);
@@ -300,7 +299,7 @@ export async function fetchFile(
   }
   // The person may have tapped Download and then Cancel while the pass checked the network.
   if (
-    how === "auto" &&
+    how !== "hand" &&
     findDownload(localDb, file.fileId)?.how === "declined"
   ) {
     return "cancelled";
@@ -502,7 +501,7 @@ async function transferAudiobook(
     }
     if (incomplete.length > 0) return "refused";
     // An open player keeps its copy; the next pass after it closed renames the part folder into place.
-    if (held.has(file.fileId)) {
+    if (heldFiles().has(file.fileId)) {
       deletePart = false;
       return "cancelled";
     }
@@ -598,7 +597,7 @@ export function backgroundJobsToResume() {
     const job = earlierDownload(left, id);
     if (
       job === null ||
-      (job.how === "auto" && findDownload(localDb, id)?.how === "declined")
+      (job.how !== "hand" && findDownload(localDb, id)?.how === "declined")
     ) {
       cancelBackgroundJob(id);
       continue;

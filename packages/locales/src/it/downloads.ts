@@ -17,7 +17,7 @@ export default {
     "Gli e-book e gli audiolibri salvati su questo dispositivo, da leggere o ascoltare senza connessione. Il file di ogni libro che stai leggendo viene scaricato da solo.",
   mobileData: "Scarica con i dati mobili",
   mobileDataHint:
-    "Altrimenti i libri che stai leggendo vengono scaricati solo con il Wi‑Fi. I download che avvii tu usano qualsiasi connessione.",
+    "Altrimenti i libri che stai leggendo vengono scaricati solo con il Wi‑Fi. I download che avvii tu usano qualsiasi connessione, e così l’ascolto di un audiolibro che non è su questo dispositivo.",
   files: "Su questo dispositivo",
   empty: "Nessun e-book o audiolibro scaricato su questo dispositivo.",
   total: "{{size}} in tutto",

@@ -186,6 +186,25 @@ describe("quickActionTargets", () => {
     });
   });
 
+  test("offers an audiobook being listened to that is not on the device", () => {
+    const db = localCopy();
+    addBook(db, "b1", "Finished", [{ id: "a1", format: "audio" }]);
+    addBook(db, "b2", "Being Listened To", [
+      { id: "a2", format: "audio" },
+      { id: "e2", format: "epub" },
+    ]);
+    addReading(db, "r1", "b1", "me", "read");
+    addReading(db, "r2", "b2", "me", "reading");
+    savePosition(db, "a1", { locator: "1000", fraction: 1 }, 300);
+    savePosition(db, "e2", { locator: "loc", fraction: 0.1 }, 200);
+    savePosition(db, "a2", { locator: "1000", fraction: 0.1 }, 100);
+
+    expect(quickActionTargets(db, "me")).toEqual({
+      listening: { bookId: "b2", fileId: "a2", title: "Being Listened To" },
+      reading: null,
+    });
+  });
+
   test("prefers a book being read over one only looked at", () => {
     const db = localCopy();
     addBook(db, "b1", "Being Read", [{ id: "e1", format: "epub" }]);

@@ -21,6 +21,7 @@ import deSeries from "./de/series.ts";
 import deSettings from "./de/settings.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
+import deTranscripts from "./de/transcripts.ts";
 import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
 import deWishlist from "./de/wishlist.ts";
@@ -47,6 +48,7 @@ import series from "./en/series.ts";
 import settings from "./en/settings.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
+import transcripts from "./en/transcripts.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
 import wishlist from "./en/wishlist.ts";
@@ -73,6 +75,7 @@ import esSeries from "./es/series.ts";
 import esSettings from "./es/settings.ts";
 import esStatistics from "./es/statistics.ts";
 import esSupport from "./es/support.ts";
+import esTranscripts from "./es/transcripts.ts";
 import esUploads from "./es/uploads.ts";
 import esUsers from "./es/users.ts";
 import esWishlist from "./es/wishlist.ts";
@@ -99,6 +102,7 @@ import frSeries from "./fr/series.ts";
 import frSettings from "./fr/settings.ts";
 import frStatistics from "./fr/statistics.ts";
 import frSupport from "./fr/support.ts";
+import frTranscripts from "./fr/transcripts.ts";
 import frUploads from "./fr/uploads.ts";
 import frUsers from "./fr/users.ts";
 import frWishlist from "./fr/wishlist.ts";
@@ -125,6 +129,7 @@ import itSeries from "./it/series.ts";
 import itSettings from "./it/settings.ts";
 import itStatistics from "./it/statistics.ts";
 import itSupport from "./it/support.ts";
+import itTranscripts from "./it/transcripts.ts";
 import itUploads from "./it/uploads.ts";
 import itUsers from "./it/users.ts";
 import itWishlist from "./it/wishlist.ts";
@@ -151,6 +156,7 @@ import nlSeries from "./nl/series.ts";
 import nlSettings from "./nl/settings.ts";
 import nlStatistics from "./nl/statistics.ts";
 import nlSupport from "./nl/support.ts";
+import nlTranscripts from "./nl/transcripts.ts";
 import nlUploads from "./nl/uploads.ts";
 import nlUsers from "./nl/users.ts";
 import nlWishlist from "./nl/wishlist.ts";
@@ -195,6 +201,7 @@ export const resources = {
     settings,
     statistics,
     support,
+    transcripts,
     uploads,
     users,
     wishlist,
@@ -223,6 +230,7 @@ export const resources = {
     settings: deSettings,
     statistics: deStatistics,
     support: deSupport,
+    transcripts: deTranscripts,
     uploads: deUploads,
     users: deUsers,
     wishlist: deWishlist,
@@ -251,6 +259,7 @@ export const resources = {
     settings: frSettings,
     statistics: frStatistics,
     support: frSupport,
+    transcripts: frTranscripts,
     uploads: frUploads,
     users: frUsers,
     wishlist: frWishlist,
@@ -279,6 +288,7 @@ export const resources = {
     settings: esSettings,
     statistics: esStatistics,
     support: esSupport,
+    transcripts: esTranscripts,
     uploads: esUploads,
     users: esUsers,
     wishlist: esWishlist,
@@ -307,6 +317,7 @@ export const resources = {
     settings: itSettings,
     statistics: itStatistics,
     support: itSupport,
+    transcripts: itTranscripts,
     uploads: itUploads,
     users: itUsers,
     wishlist: itWishlist,
@@ -335,6 +346,7 @@ export const resources = {
     settings: nlSettings,
     statistics: nlStatistics,
     support: nlSupport,
+    transcripts: nlTranscripts,
     uploads: nlUploads,
     users: nlUsers,
     wishlist: nlWishlist,

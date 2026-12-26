@@ -17,7 +17,7 @@ export default {
     "Les e-books et livres audio conservés sur cet appareil, à lire ou à écouter sans connexion. Le fichier de chaque livre en cours de lecture se télécharge automatiquement.",
   mobileData: "Utiliser les données mobiles",
   mobileDataHint:
-    "Sinon, les livres en cours de lecture ne se téléchargent qu’en Wi‑Fi. Les téléchargements que vous lancez vous-même utilisent n’importe quelle connexion.",
+    "Sinon, les livres en cours de lecture ne se téléchargent qu’en Wi‑Fi. Les téléchargements que vous lancez vous-même utilisent n’importe quelle connexion, tout comme l’écoute d’un livre audio qui n’est pas sur cet appareil.",
   files: "Sur cet appareil",
   empty: "Aucun e-book ni livre audio n’est téléchargé sur cet appareil.",
   total: "{{size}} au total",

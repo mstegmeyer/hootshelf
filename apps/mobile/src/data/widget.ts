@@ -29,7 +29,7 @@ export type WidgetBook = {
   pageCount: number | null;
   duration: number | null;
   thumbnailUrl: string | null;
-  /** The file a tap opens, when it is on the device; else the book's page. */
+  /** The file a tap opens: the audiobook, or an e-book on the device; else the book's page. */
   open: { route: "read" | "player"; fileId: string } | null;
   /** When the person last did something with the book, in milliseconds. */
   activeAt: number;
@@ -87,7 +87,7 @@ export function widgetBooks(db: LocalDb, userId: string): WidgetBook[] {
       );
       const file = fileToOpen(db, item.book.id);
       const open =
-        file && isDownloaded(db, file.fileId)
+        file && (file.format === "audio" || isDownloaded(db, file.fileId))
           ? {
               route:
                 file.format === "audio"
@@ -159,7 +159,7 @@ export function progressLine(book: WidgetBook, texts: WidgetTexts): string {
   return texts.notStarted;
 }
 
-/** Where a tap on the book goes: the reader or player when its file is here, else its page. */
+/** Where a tap on the book goes: the reader or player when it opens a file, else its page. */
 export function widgetUrl(book: WidgetBook): string {
   return book.open
     ? fileRouteUrl(book.open.route, {

@@ -80,7 +80,8 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const transfer = useDownloadProgress(file?.fileId ?? "");
   // A transfer of a file already on the device (a re-fetch) is not shown.
   const progress = downloaded ? null : transfer;
-  const cannotStart = !downloaded && !reachable;
+  const cannotStart = !downloaded && !reachable && !listening;
+  const comesFirst = progress !== null && file?.format !== "audio";
   const waiting = useWaitingIds();
 
   return (
@@ -128,7 +129,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
                   ? t("audiobooks:player.pause")
                   : t("audiobooks:continue")
             }
-            disabled={progress !== null || cannotStart}
+            disabled={comesFirst || cannotStart}
             onPress={() =>
               file.format === "audio" ? openAudiobook(file) : openFile(file)
             }

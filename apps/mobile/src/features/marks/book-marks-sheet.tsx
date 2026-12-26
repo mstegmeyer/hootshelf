@@ -7,9 +7,9 @@ import { getBook } from "../../data/library.ts";
 import type { Mark } from "../../data/marks.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { canPlayNow } from "../player/open-audiobook.ts";
 import { jumpToMark, openPlayer } from "../player/player-session.ts";
 import { useOpenFile } from "../reader/open-file.ts";
-import { useDownloadThenOpen } from "../reading/download-then-open.ts";
 import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -31,7 +31,6 @@ export function BookMarksSheet() {
   const highlightsOffered = useSyncState().highlights;
   const reachable = useServerReachable();
   const openFile = useOpenFile();
-  const downloadThenOpen = useDownloadThenOpen();
   const { notice, show } = useNotice();
   const [removed, setRemoved] = useState("");
   const onRemoved = (mark: Mark) => {
@@ -70,13 +69,13 @@ export function BookMarksSheet() {
       return () => void openFile(target, mark.id);
     }
     const at = mark.time ?? 0;
-    return () =>
-      void downloadThenOpen(target, async () => {
-        await openPlayer(target);
-        jumpToMark(at);
-        router.back();
-        router.push("/player");
-      });
+    return async () => {
+      if (!(await canPlayNow(target.fileId))) return;
+      await openPlayer(target);
+      jumpToMark(at);
+      router.back();
+      router.push("/player");
+    };
   };
 
   const missing = (["epub", "audio"] as const).filter(

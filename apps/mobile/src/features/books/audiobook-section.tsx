@@ -7,6 +7,7 @@ import { downloadOrExplain, useRemoveFile } from "../downloads/actions.ts";
 import { FileStatusIcon } from "../downloads/file-status-icon.tsx";
 import { removeDownload } from "../downloads/files.ts";
 import { OpenButtons, useFileDownload } from "../downloads/open-buttons.tsx";
+import { useIsListening } from "../player/open-audiobook.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useListenButton } from "./open-actions.tsx";
@@ -42,7 +43,8 @@ export function AudiobookRow({
     "sync",
   ]);
   const format = useFormat();
-  const fileDownload = useFileDownload(file.id, reachable);
+  const listening = useIsListening(file.id);
+  const fileDownload = useFileDownload(file.id, reachable || listening, true);
   const { downloaded, progress } = fileDownload;
   const listen = useListenButton(book.id, file);
   const remove = useRemoveFile(book.title, file.id, onLeave);

@@ -13,6 +13,8 @@ import { dataChanged } from "./version.ts";
 
 type FileFormat = (typeof bookFile.$inferSelect)["format"];
 export type DownloadWay = "hand" | "auto";
+/** How a file on its way was asked for. "listen": it keeps to the network of the automatic downloads and counts as one by hand once it is here. */
+export type TransferWay = DownloadWay | "listen";
 /** A library file as the device fetches it; `size` and `sha256` are the server's. */
 export type DownloadTarget = {
   fileId: string;
@@ -31,11 +33,11 @@ const MOBILE_DATA = "mobileData";
 /** Notes a file now on the device; `size` is its bytes there. "hand" wins over "auto". */
 export function recordDownload(
   db: LocalDb,
-  file: PlannedDownload,
+  file: DownloadTarget & { how: TransferWay },
   now = Date.now(),
 ) {
   const how: DownloadWay =
-    file.how === "hand" || findDownload(db, file.fileId)?.how === "hand"
+    file.how !== "auto" || findDownload(db, file.fileId)?.how === "hand"
       ? "hand"
       : "auto";
   const row = {
@@ -456,7 +458,7 @@ export function classifyDownloadError(
 /** What a background download keeps so that a later launch can take it up again. */
 export type JobMeta = {
   target: DownloadTarget;
-  how: DownloadWay;
+  how: TransferWay;
   part: string;
 };
 
@@ -474,7 +476,9 @@ export function decodeJobMeta(text: string): JobMeta | null {
       typeof target.bookId !== "string" ||
       typeof target.format !== "string" ||
       typeof target.size !== "number" ||
-      (meta?.how !== "hand" && meta?.how !== "auto") ||
+      (meta?.how !== "hand" &&
+        meta?.how !== "auto" &&
+        meta?.how !== "listen") ||
       typeof meta.part !== "string"
     ) {
       return null;

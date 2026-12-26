@@ -1,9 +1,8 @@
 import { fold } from "./fold.ts";
+import { searchWords } from "./line-search.ts";
 
 /** Query words shorter than this are left out of the comparison. */
 const minWordLength = 3;
-
-const wordsOf = (text: string) => fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** How far a query word of this length may be from a text word. */
 const allowedDistance = (length: number) =>
@@ -43,6 +42,38 @@ export function editDistance(a: string, b: string, max = Infinity): number {
   return Math.min(previous[y.length] ?? 0, max + 1);
 }
 
+const lettersOf = (word: string) => {
+  let mask = 0;
+  for (let i = 0; i < word.length; i++) mask |= 1 << (word.charCodeAt(i) & 31);
+  return mask;
+};
+
+const hasMoreBitsThan = (mask: number, count: number) => {
+  let rest = mask;
+  for (let i = 0; i < count; i++) rest &= rest - 1;
+  return rest !== 0;
+};
+
+/** The words as close to `word` as "Did you mean" allows, without `word` itself. */
+export function closeWordsIn(word: string, words: readonly string[]): string[] {
+  const max = allowedDistance(word.length);
+  if (max === 0) return [];
+  const letters = lettersOf(word);
+  return words.filter((other) => {
+    if (other === word || Math.abs(other.length - word.length) > max) {
+      return false;
+    }
+    // Every edit brings or takes at most one letter, and `editDistance` is too
+    // slow to run on all the words of a library's transcripts.
+    const others = lettersOf(other);
+    return (
+      !hasMoreBitsThan(letters & ~others, max) &&
+      !hasMoreBitsThan(others & ~letters, max) &&
+      editDistance(word, other, max) <= max
+    );
+  });
+}
+
 /**
  * The least distance from a query word to one of the text's words, or null
  * when none is close enough. The query's last word may also start a text
@@ -75,7 +106,7 @@ export function closeMatches(
   entries: { id: string; text: string }[],
   limit: number,
 ): string[] {
-  const all = wordsOf(query);
+  const all = searchWords(query);
   const words = all
     .map((word, i) => ({ word, last: i === all.length - 1 }))
     .filter(({ word }) => word.length >= minWordLength);
@@ -84,7 +115,7 @@ export function closeMatches(
   const matches: { id: string; text: string; distance: number }[] = [];
   for (const entry of entries) {
     const text = fold(entry.text);
-    const textWords = wordsOf(text);
+    const textWords = searchWords(text);
     let distance = 0;
     for (const { word, last } of words) {
       const near = wordDistance(word, textWords, last);

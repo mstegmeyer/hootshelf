@@ -65,7 +65,7 @@ export function PlayerScreen() {
   );
 
   // Opening `/player?bookId=...&fileId=...` (e.g. from a quick action) starts
-  // the player for that audiobook if it is still on the device.
+  // the player for that audiobook if it is still in the library.
   useEffect(() => {
     if (!bookId || !fileId) {
       setLaunching(false);
@@ -182,10 +182,17 @@ export function PlayerScreen() {
                 {session.authors.join(", ")}
               </Text>
             )}
-            {chapterTitle !== "" && (
-              <Text style={styles.chapter} numberOfLines={2}>
-                {chapterTitle}
-              </Text>
+            {/* In the chapter's place, so that the controls stay where they are. */}
+            {session.waiting ? (
+              <AlertText style={styles.chapter}>
+                {t("player.waiting")}
+              </AlertText>
+            ) : (
+              chapterTitle !== "" && (
+                <Text style={styles.chapter} numberOfLines={2}>
+                  {chapterTitle}
+                </Text>
+              )
             )}
           </View>
           {bookmarks.offered && (

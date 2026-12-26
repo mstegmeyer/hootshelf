@@ -17,7 +17,7 @@ export default {
     "E-books en luisterboeken op dit apparaat, om zonder verbinding te lezen of te luisteren. Het bestand van elk boek dat je leest, wordt vanzelf gedownload.",
   mobileData: "Downloaden via mobiele data",
   mobileDataHint:
-    "Anders worden boeken die je leest alleen via wifi gedownload. Downloads die je zelf start, gebruiken elke verbinding.",
+    "Anders worden boeken die je leest alleen via wifi gedownload. Downloads die je zelf start, gebruiken elke verbinding, net als luisteren naar een luisterboek dat niet op dit apparaat staat.",
   files: "Op dit apparaat",
   empty: "Er staan geen gedownloade e-books of luisterboeken op dit apparaat.",
   total: "{{size}} in totaal",

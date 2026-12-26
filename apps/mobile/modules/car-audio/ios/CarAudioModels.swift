@@ -56,6 +56,7 @@ struct CarPlaybackState: Codable {
   let authors: String
   let coverPath: String?
   let playing: Bool
+  let waiting: Bool
   let rate: Double
   let positionMs: Double
   let durationMs: Double
