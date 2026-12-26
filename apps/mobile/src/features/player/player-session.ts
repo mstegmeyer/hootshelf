@@ -526,7 +526,7 @@ export async function openPlayer(file: {
       storedTime,
       getMyReading(localDb, userId, file.bookId)?.current?.time ?? null,
     );
-  const { rate } = playerSettings(localDb);
+  const { rate, ...settings } = playerSettings(localDb);
   const coverUri = book.thumbnailUrl ? thumbnailFile(book.thumbnailUrl) : null;
   const mayPlay = () =>
     openingAutoplay &&
@@ -536,6 +536,8 @@ export async function openPlayer(file: {
     {
       title: book.title,
       artist: book.authors.join(", "),
+      skipBack: settings.skipBack,
+      skipForward: settings.skipForward,
       ...(coverUri && { artworkUrl: coverUri }),
     },
     rate,
@@ -799,9 +801,13 @@ export function jumpToMark(at: number) {
   update({ backTo: from });
 }
 
-export function skip(by: number) {
-  if (session) seekTo(session.time + by);
+function skip(seconds: number) {
+  if (session) seekTo(session.time + seconds * 1000);
 }
+
+export const skipBack = () => skip(-playerSettings(localDb).skipBack);
+
+export const skipForward = () => skip(playerSettings(localDb).skipForward);
 
 export function setSleep(choice: SleepChoice) {
   const s = session;

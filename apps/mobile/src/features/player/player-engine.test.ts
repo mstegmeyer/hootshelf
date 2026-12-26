@@ -51,7 +51,7 @@ test("a track starts in the car while the iPhone is locked", async () => {
       onFailed: () => {},
       onSilentPause: () => {},
     },
-    { title: "", artist: "" },
+    { title: "", artist: "", skipBack: 15, skipForward: 30 },
     1,
   );
 
@@ -71,7 +71,7 @@ test("a track that fails is reported once, and nothing after it until it plays o
   const onSilentPause = vi.fn();
   const engine = await createEngine(
     { onStatus, onFinished: () => {}, onFailed, onSilentPause },
-    { title: "", artist: "" },
+    { title: "", artist: "", skipBack: 15, skipForward: 30 },
     1,
   );
   const source = {

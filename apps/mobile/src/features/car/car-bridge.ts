@@ -15,7 +15,7 @@ import {
   previousChapterStart,
   queryCarLibrary,
 } from "../../data/car-library.ts";
-import { skipBack, skipForward } from "../../data/player-rules.ts";
+import { playerSettings } from "../../data/player-settings.ts";
 import { subscribe } from "../../data/version.ts";
 import i18n from "../../i18n.ts";
 import { localDb } from "../../local-db.ts";
@@ -28,7 +28,8 @@ import {
   playPlayer,
   restorePlayer,
   seekTo,
-  skip,
+  skipBack,
+  skipForward,
   togglePlay,
 } from "../player/player-session.ts";
 import { changePlayerSettings } from "../player/settings.ts";
@@ -55,6 +56,7 @@ let lastPlaybackWasNull = true;
 
 function carStrings(): CarLibraryStrings {
   const t = i18n.t.bind(i18n);
+  const settings = playerSettings(localDb);
   return {
     appName: t("common:appName"),
     continueSection: t("audiobooks:car.continue"),
@@ -67,8 +69,10 @@ function carStrings(): CarLibraryStrings {
     emptyNoDownloads: t("audiobooks:car.emptyNoDownloads"),
     needsConnection: t("audiobooks:car.needsConnection"),
     speed: t("audiobooks:player.speed"),
-    skipBack: t("audiobooks:player.back", { count: skipBack / 1000 }),
-    skipForward: t("audiobooks:player.forward", { count: skipForward / 1000 }),
+    skipBack: t("audiobooks:player.back", { count: settings.skipBack }),
+    skipForward: t("audiobooks:player.forward", {
+      count: settings.skipForward,
+    }),
     previousChapter: t("audiobooks:car.previousChapter"),
     nextChapter: t("audiobooks:car.nextChapter"),
   };
@@ -110,6 +114,7 @@ function pushPlayback(force = false) {
     }
     return;
   }
+  const { skipBack, skipForward } = playerSettings(localDb);
   const next = buildCarPlaybackState({
     bookId: player.bookId,
     fileId: player.fileId,
@@ -122,6 +127,8 @@ function pushPlayback(force = false) {
     waiting: player.waiting,
     waitingLabel: i18n.t("audiobooks:player.waiting"),
     rate: player.rate,
+    skipBack,
+    skipForward,
     chapterLabel,
   });
   const now = Date.now();
@@ -191,10 +198,10 @@ function handleCommand(event: CarCommandEvent) {
       else void playOrResumeContinue();
       return;
     case "skipBackward":
-      if (player) skip(-skipBack);
+      skipBack();
       return;
     case "skipForward":
-      if (player) skip(skipForward);
+      skipForward();
       return;
     case "previousChapter": {
       if (!player) return;
@@ -246,6 +253,7 @@ export function startCarBridge() {
   });
 
   subscribe(() => {
+    pushPlayback();
     pushLibrary();
   });
 

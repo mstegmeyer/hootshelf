@@ -1,6 +1,3 @@
-export const skipBack = 15_000;
-export const skipForward = 30_000;
-
 /** What `savePosition` stores for a time on the book's line. */
 export function placeOf(time: number, duration: number) {
   const fraction = duration > 0 ? Math.min(Math.max(time / duration, 0), 1) : 0;

@@ -322,11 +322,11 @@ final class CarAudioCoordinator {
     center.changePlaybackPositionCommand.isEnabled = true
     center.changePlaybackRateCommand.supportedPlaybackRates = Self.supportedPlaybackRates
     center.changePlaybackRateCommand.isEnabled = true
-    center.skipBackwardCommand.preferredIntervals = [15]
-    center.skipForwardCommand.preferredIntervals = [30]
+    center.skipBackwardCommand.preferredIntervals = [NSNumber(value: state.skipBack)]
+    center.skipForwardCommand.preferredIntervals = [NSNumber(value: state.skipForward)]
 
     // Lock screen flanking slots show chapter arrows when the book has multiple
-    // chapters; CarPlay Now Playing keeps -15s/+30s in its custom button row.
+    // chapters; CarPlay Now Playing keeps the skips in its custom button row.
     let hasMultipleChapters = state.chapterCount > 1
     center.previousTrackCommand.isEnabled = hasMultipleChapters && state.canPreviousChapter
     center.nextTrackCommand.isEnabled = hasMultipleChapters && state.canNextChapter
@@ -338,8 +338,6 @@ final class CarAudioCoordinator {
     guard registeredTargets.isEmpty else { return }
 
     let center = MPRemoteCommandCenter.shared()
-    center.skipBackwardCommand.preferredIntervals = [15]
-    center.skipForwardCommand.preferredIntervals = [30]
     center.changePlaybackRateCommand.supportedPlaybackRates = Self.supportedPlaybackRates
 
     addTarget(to: center.playCommand) { [weak self] _ in

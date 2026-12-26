@@ -1024,7 +1024,7 @@ test("a place chosen by hand plays from exactly there, also after a restart", as
 });
 
 test.each([
-  ["a skip", () => player.skip(30_000), 160_000],
+  ["a skip", () => player.skipForward(), 160_000],
   ["a bookmark", () => player.jumpToMark(250_000), 240_000],
   ["the way back", () => backAgain(), 130_000],
 ])("Play does not go back after %s", async (_, move, at) => {
@@ -1170,7 +1170,7 @@ test("moving back by hand moves the saved place too", async () => {
   pass(20 * minute);
   await h.resume();
   h.reach(118_000);
-  player.skip(-15_000);
+  player.skipBack();
   expect(await h.placeOnServer()).toBe(103_000);
 });
 
@@ -1184,4 +1184,15 @@ test("the book played again from its end starts a new saved place", async () => 
   h.reach(20_000);
   player.pausePlayer();
   expect(await h.placeOnServer()).toBe(20_000);
+});
+
+test("the skips go as far as the person set them", async () => {
+  await pausedAt(130_000);
+  player.skipBack();
+  expect(player.getPlayerSession()).toMatchObject({ time: 115_000 });
+  changePlayerSettings({ skipBack: 45, skipForward: 60 });
+  player.skipForward();
+  expect(player.getPlayerSession()).toMatchObject({ time: 175_000 });
+  player.skipBack();
+  expect(player.getPlayerSession()).toMatchObject({ time: 130_000 });
 });

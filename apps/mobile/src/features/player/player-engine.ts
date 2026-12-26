@@ -5,7 +5,6 @@ import {
   setAudioModeAsync,
   setIsAudioActiveAsync,
 } from "expo-audio";
-import { skipBack, skipForward } from "../../data/player-rules.ts";
 import { hasCarAudioModule, onSilentPause } from "../car/car-module.ts";
 import { after } from "./after.ts";
 
@@ -21,6 +20,9 @@ export type LockScreen = {
   title: string;
   artist: string;
   artworkUrl?: string;
+  /** In seconds. */
+  skipBack: number;
+  skipForward: number;
 };
 
 export type Engine = {
@@ -197,11 +199,12 @@ export async function createEngine(
       });
       if (!lockScreenSet) {
         lockScreenSet = true;
-        player.setActiveForLockScreen(true, lock, {
+        const { skipBack, skipForward, ...metadata } = lock;
+        player.setActiveForLockScreen(true, metadata, {
           showSeekBackward: true,
           showSeekForward: true,
-          seekBackwardIntervalSeconds: skipBack / 1000,
-          seekForwardIntervalSeconds: skipForward / 1000,
+          seekBackwardIntervalSeconds: skipBack,
+          seekForwardIntervalSeconds: skipForward,
         });
       }
     },

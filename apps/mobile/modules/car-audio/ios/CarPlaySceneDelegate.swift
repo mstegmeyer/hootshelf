@@ -164,7 +164,7 @@ public final class HootshelfCarPlaySceneDelegate: UIResponder,
     nowPlaying.upNextTitle = coordinator.snapshot?.strings.chapters ?? "Chapters"
 
     var buttons: [CPNowPlayingButton] = []
-    if let backImage = UIImage(systemName: "gobackward.15") {
+    if let playback, let backImage = UIImage(systemName: "gobackward.\(playback.skipBack)") {
       buttons.append(
         CPNowPlayingImageButton(image: backImage) { _ in
           CarAudioCoordinator.shared.emitCommand(type: "skipBackward")
@@ -176,7 +176,7 @@ public final class HootshelfCarPlaySceneDelegate: UIResponder,
         CarAudioCoordinator.shared.emitCommand(type: "setRate")
       }
     )
-    if let forwardImage = UIImage(systemName: "goforward.30") {
+    if let playback, let forwardImage = UIImage(systemName: "goforward.\(playback.skipForward)") {
       buttons.append(
         CPNowPlayingImageButton(image: forwardImage) { _ in
           CarAudioCoordinator.shared.emitCommand(type: "skipForward")

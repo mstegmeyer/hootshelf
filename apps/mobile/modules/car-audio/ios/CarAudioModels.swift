@@ -58,6 +58,8 @@ struct CarPlaybackState: Codable {
   let playing: Bool
   let waiting: Bool
   let rate: Double
+  let skipBack: Int
+  let skipForward: Int
   let positionMs: Double
   let durationMs: Double
   let chapterStartMs: Double

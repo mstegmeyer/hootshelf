@@ -70,6 +70,9 @@ export type CarPlaybackState = {
   /** Playing, but the time stands still until the server sends more. */
   waiting: boolean;
   rate: number;
+  /** How far the car's buttons go, in seconds, for the numbers on them. */
+  skipBack: number;
+  skipForward: number;
   positionMs: number;
   durationMs: number;
   chapterStartMs: number;
@@ -140,6 +143,8 @@ export function buildCarPlaybackState(input: {
   waiting: boolean;
   waitingLabel: string;
   rate: number;
+  skipBack: number;
+  skipForward: number;
   chapterLabel: (number: number) => string;
 }): CarPlaybackState {
   const { line, time, chapterLabel } = input;
@@ -170,6 +175,8 @@ export function buildCarPlaybackState(input: {
       playing: input.playing,
       waiting: input.waiting,
       rate: input.rate,
+      skipBack: input.skipBack,
+      skipForward: input.skipForward,
       positionMs,
       durationMs: line.duration,
       chapterStartMs,
@@ -194,6 +201,8 @@ export function buildCarPlaybackState(input: {
     playing: input.playing,
     waiting: input.waiting,
     rate: input.rate,
+    skipBack: input.skipBack,
+    skipForward: input.skipForward,
     positionMs,
     durationMs: line.duration,
     chapterStartMs: 0,
@@ -228,6 +237,8 @@ export function needsPlaybackPush(
     prev.playing !== next.playing ||
     prev.waiting !== next.waiting ||
     prev.rate !== next.rate ||
+    prev.skipBack !== next.skipBack ||
+    prev.skipForward !== next.skipForward ||
     prev.coverPath !== next.coverPath ||
     prev.canPreviousChapter !== next.canPreviousChapter ||
     prev.canNextChapter !== next.canNextChapter
