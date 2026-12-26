@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -26,6 +25,7 @@ import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 
@@ -73,8 +73,7 @@ export function UsersScreen() {
           onPress={() => router.push("/user")}
         />
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+      <PageScroll
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -128,7 +127,7 @@ export function UsersScreen() {
             onPress={() => users.fetchNextPage()}
           />
         )}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -233,7 +232,7 @@ function useUserMenu() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     error: { fontSize: 14, lineHeight: 20, color: colors.danger },
     row: {
       flexDirection: "row",

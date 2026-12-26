@@ -330,7 +330,7 @@ export function ChooseCoverSheet() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding, paddingBottom: 32 },
+    content: { ...readableColumn, padding },
     groups: { gap: 20 },
     group: { gap: 10 },
     heading: {

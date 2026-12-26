@@ -9,11 +9,12 @@ import {
 import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 
 const tipOptions = [
@@ -108,10 +109,7 @@ export function SupportScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("title") }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
+      <PageScroll contentContainerStyle={styles.content}>
         <Text style={styles.intro}>{t("intro")}</Text>
         {unavailable ? (
           <Text style={styles.intro}>{t("unavailable")}</Text>
@@ -136,14 +134,14 @@ export function SupportScreen() {
             </View>
           )
         )}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     card: {
       gap: 14,

@@ -2,14 +2,7 @@ import { clock, excerpt, formatPath } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { getBook } from "../../data/library.ts";
 import {
   discardRefused,
@@ -27,6 +20,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh } from "./refresh.ts";
@@ -49,10 +43,7 @@ export function NotSentScreen() {
           {t("notSent.done")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
+      <PageScroll contentContainerStyle={styles.content}>
         {refused.length === 0 && stuck.length === 0 && (
           <NoneBox text={t("notSent.empty")} />
         )}
@@ -82,7 +73,7 @@ export function NotSentScreen() {
             ))}
           </>
         )}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -430,7 +421,7 @@ function reason(
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
+    content: { ...readableColumn, padding: 16, gap: 12 },
     intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
     heading: {
       marginTop: 8,

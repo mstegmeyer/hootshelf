@@ -1,13 +1,6 @@
 import { router, Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { type GenreItem, listGenres } from "../../data/genres.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -18,6 +11,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import {
   refresh,
@@ -50,8 +44,7 @@ export function GenresScreen() {
           onPress={() => router.push("/genre")}
         />
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+      <PageScroll
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -72,7 +65,7 @@ export function GenresScreen() {
           </Rows>
         )}
         {!reachable && <NeedsServerHint />}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -157,7 +150,7 @@ function useGenreMenu() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     row: {
       flexDirection: "row",
       alignItems: "center",
