@@ -159,14 +159,20 @@ test("a running move shows its progress, then what stayed behind", async ({
 
 test("a save during someone else's move keeps the draft", async ({ page }) => {
   await setupAdmin(page);
-  await page.route(api, (route) =>
-    route.request().method() === "PUT"
-      ? route.fulfill({
-          status: 409,
-          json: { error: { code: "files_moving", message: "busy" } },
-        })
-      : route.continue(),
-  );
+  // The other move only shows once the page has asked again.
+  let moving: { done: number; total: number } | null = null;
+  await page.route(api, (route) => {
+    if (route.request().method() === "PUT") {
+      moving = { done: 3, total: 12 };
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: "files_moving", message: "busy" } },
+      });
+    }
+    return route.fulfill({
+      json: { patterns: stored, moving, notMoved: 0 },
+    });
+  });
   await openPage(page);
   await radio(page, "No author folders").check();
   await save(page).click();
@@ -174,8 +180,8 @@ test("a save during someone else's move keeps the draft", async ({ page }) => {
   await expect(page.getByRole("alert")).toHaveText(
     "Nothing was saved, because files were being moved. Save again once they are done.",
   );
+  await expect(page.getByText("Moving 3 of 12")).toBeVisible();
   await expect(radio(page, "No author folders")).toBeChecked();
-  await expect(save(page)).toBeEnabled();
 });
 
 test("numbers for an older draft open no dialog", async ({ page }) => {
@@ -192,6 +198,11 @@ test("numbers for an older draft open no dialog", async ({ page }) => {
   await save(page).click();
   await expect(save(page)).toBeDisabled();
   await expect(save(page)).toHaveAttribute("aria-busy", "true");
+  await expect.poll(() => held.length).toBe(1);
+  // Marked as not available, which alone would not stop a press.
+  await save(page).click({ force: true });
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+  expect(held).toHaveLength(1);
 
   await radio(page, "Author / Series / Title").check();
   await expect(save(page)).toBeEnabled();
@@ -200,4 +211,25 @@ test("numbers for an older draft open no dialog", async ({ page }) => {
   await (await answered).finished();
   await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the question stays while the save is under way", async ({ page }) => {
+  await setupAdmin(page);
+  await page.route(`${api}/moves`, (route) =>
+    route.fulfill({ json: { ebooks: 1, audiobooks: 0, example: null } }),
+  );
+  await page.route(api, async (route) => {
+    // Never answered: the save stays under way.
+    if (route.request().method() !== "PUT") await route.continue();
+  });
+  await openPage(page);
+  await radio(page, "No author folders").check();
+  await save(page).click();
+
+  const dialog = page.getByRole("dialog", { name: "Move 1 e-book?" });
+  await dialog.getByRole("button", { name: "Save and move" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
 });

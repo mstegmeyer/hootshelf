@@ -49,7 +49,8 @@ export function MoveDialog({
     <Dialog
       open={move !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        // The save goes on, so the question stays until it is answered.
+        if (!open && !saving) onClose();
       }}
     >
       {move && (
@@ -75,7 +76,9 @@ export function MoveDialog({
               {t("move.confirm")}
             </Button>
             <DialogClose asChild>
-              <Button variant="secondary">{t("common:form.cancel")}</Button>
+              <Button variant="secondary" disabled={saving}>
+                {t("common:form.cancel")}
+              </Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>
