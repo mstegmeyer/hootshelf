@@ -19,6 +19,11 @@ import {
   type PlayerController,
   type PlayerState,
 } from "./player-controller";
+import {
+  createPlayerSettings,
+  type PlayerSettingsStore,
+} from "./player-settings";
+import { playerSettingsQuery } from "./queries";
 
 type Player = Pick<
   PlayerState,
@@ -33,9 +38,9 @@ type Player = Pick<
     | "seek"
     | "jumpToMark"
     | "save"
-    | "skip"
+    | "skipBack"
+    | "skipForward"
     | "jumpToChapter"
-    | "setRate"
     | "setSleep"
   > & {
     /** What is open, `null` while there is no bar. */
@@ -44,13 +49,26 @@ type Player = Pick<
     line: NonNullable<PlayerState["loaded"]>["line"] | null;
   };
 
+type Settings = {
+  settings: ReturnType<PlayerSettingsStore["get"]>;
+  change: PlayerSettingsStore["change"];
+};
+
 const PlayerContext = createContext<Player | null>(null);
+const PlayerSettingsContext = createContext<Settings | null>(null);
 const PlayerTimeContext = createContext<PlayerController["time"] | null>(null);
 
 export function usePlayer() {
   const player = useContext(PlayerContext);
   if (!player) throw new Error("usePlayer needs a PlayerProvider");
   return player;
+}
+
+/** The person's player settings, and how to change them. */
+export function usePlayerSettings() {
+  const settings = useContext(PlayerSettingsContext);
+  if (!settings) throw new Error("usePlayerSettings needs a PlayerProvider");
+  return settings;
 }
 
 /** The place on the book's line, in milliseconds; updates without re-rendering other controls. */
@@ -64,9 +82,18 @@ export function usePlayerTime() {
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [calls] = useState(() => playerCalls(queryClient));
+  const [settings] = useState(() =>
+    createPlayerSettings({
+      storage: localStorage,
+      now: () => Date.now(),
+      send: (changes) => void calls.saveSettings(changes),
+    }),
+  );
   const [player] = useState(() =>
     createPlayer({
-      calls: playerCalls(queryClient),
+      calls,
+      settings,
       storage: localStorage,
       now: () => Date.now(),
       isOnline: () => navigator.onLine,
@@ -76,6 +103,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
   const state = useSyncExternalStore(player.state.subscribe, player.state.get);
   const { loaded, isPlaying, rate, failed, sleep, backTo } = state;
+
+  const values = useSyncExternalStore(settings.subscribe, settings.get);
+  const { data: server } = useQuery(playerSettingsQuery);
+  useEffect(() => {
+    if (server) settings.sync(server);
+  }, [server, settings]);
+  const settingsValue = useMemo(
+    () => ({ settings: values, change: settings.change }),
+    [values, settings],
+  );
 
   // Keep the playing book's reading status subscribed so navigating away from
   // /books/$bookId does not let TanStack Query GC it and halt progress logging.
@@ -129,12 +166,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <PlayerContext.Provider value={value}>
-      <PlayerTimeContext.Provider value={player.time}>
-        {children}
-        {/* biome-ignore lint/a11y/useMediaCaption: spoken audiobooks have no captions */}
-        <audio ref={audioRef} preload="auto" />
-      </PlayerTimeContext.Provider>
-    </PlayerContext.Provider>
+    <PlayerSettingsContext.Provider value={settingsValue}>
+      <PlayerContext.Provider value={value}>
+        <PlayerTimeContext.Provider value={player.time}>
+          {children}
+          {/* biome-ignore lint/a11y/useMediaCaption: spoken audiobooks have no captions */}
+          <audio ref={audioRef} preload="auto" />
+        </PlayerTimeContext.Provider>
+      </PlayerContext.Provider>
+    </PlayerSettingsContext.Provider>
   );
 }

@@ -10,6 +10,7 @@ import { loansRoutes } from "./loans/routes.ts";
 import { locationsRoutes } from "./locations/routes.ts";
 import { bookMarksRoutes, marksRoutes } from "./marks/routes.ts";
 import { metadataRoutes } from "./metadata/routes.ts";
+import { playerSettingsRoutes } from "./player-settings/routes.ts";
 import { readingRoutes } from "./reading/routes.ts";
 import { seriesRoutes } from "./series/routes.ts";
 import { accountRoutes, sessionRoutes } from "./session/routes.ts";
@@ -23,6 +24,7 @@ import { wishlistRoutes } from "./wishlist/routes.ts";
 export const features = createRouter()
   .route("/session", sessionRoutes)
   .route("/account", accountRoutes)
+  .route("/account/player-settings", playerSettingsRoutes)
   .route("/users", usersRoutes)
   .route("/locations", locationsRoutes)
   .route("/genres", genresRoutes)

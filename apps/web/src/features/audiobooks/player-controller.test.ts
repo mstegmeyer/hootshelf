@@ -2,6 +2,7 @@ import { newerPlaceWaitMs } from "@hootshelf/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerCalls } from "./player-calls";
 import { createPlayer } from "./player-controller";
+import { createPlayerSettings } from "./player-settings";
 import { openKey } from "./tracking";
 
 const start = new Date(2026, 11, 13, 12).getTime();
@@ -103,9 +104,15 @@ function setup() {
   const { calls, store } = fakeServer();
   const storage = memoryStorage();
   const isOnline = vi.fn(() => true);
+  const settings = createPlayerSettings({
+    storage,
+    now: Date.now,
+    send: () => {},
+  });
   const player = createPlayer({
     calls: calls as unknown as PlayerCalls,
     storage,
+    settings,
     now: Date.now,
     isOnline,
     showPosition: () => {},
@@ -117,6 +124,7 @@ function setup() {
     storage,
     isOnline,
     player,
+    settings,
     detach,
     /** The same person listens on another device. */
     listenElsewhere: (time: number) => store(String(time)),
@@ -451,6 +459,179 @@ describe("pausing", () => {
     await settled();
     expect(audio.play).toHaveBeenCalledOnce();
     expect(player.time.get()).toBe(30_000);
+  });
+});
+
+describe("going back after a pause", () => {
+  const second = 1000;
+  const day = 24 * 60 * minute;
+
+  /** Plays to `at`, pauses there and waits. */
+  async function setupAfterPause(wait: number, at = 100_000) {
+    const all = setup();
+    all.calls.knownStatus.mockReturnValue("reading");
+    all.listenElsewhere(at - 10_000);
+    await all.openAndLoad();
+    all.audio.reaches(at - minute);
+    all.player.pause();
+    await settled();
+    await vi.advanceTimersByTimeAsync(wait);
+    return all;
+  }
+
+  const resume = async (all: ReturnType<typeof setup>) => {
+    all.player.play();
+    await settled();
+    all.audio.emit("loadedmetadata");
+  };
+
+  it("does not after a short pause and does more after a longer one", async () => {
+    for (const [wait, at] of [
+      [9 * second, 100_000],
+      [minute, 95_000],
+      [20 * minute, 85_000],
+      [2 * day, 70_000],
+    ] as const) {
+      const all = await setupAfterPause(wait);
+      await resume(all);
+
+      expect(all.player.time.get()).toBe(at);
+      expect(all.audio.currentTime).toBe((at - minute) / 1000);
+    }
+  });
+
+  it("stops at the chapter's start", async () => {
+    const all = await setupAfterPause(2 * day, 70_000);
+
+    await resume(all);
+
+    expect(all.player.time.get()).toBe(minute);
+    expect(all.audio.src).toBe("/two.mp3");
+  });
+
+  it("does not after a jump, but again after listening on from there", async () => {
+    const all = await setupAfterPause(minute);
+    all.player.seek(150_000);
+    await vi.advanceTimersByTimeAsync(day);
+    await resume(all);
+    expect(all.player.time.get()).toBe(150_000);
+
+    all.audio.reaches(160_000 - minute);
+    all.player.pause();
+    await vi.advanceTimersByTimeAsync(day);
+    await resume(all);
+    expect(all.player.time.get()).toBe(130_000);
+  });
+
+  it("remembers the jump after a reload", async () => {
+    const all = await setupAfterPause(minute);
+    all.player.seek(150_000);
+    await settled();
+    all.detach();
+    await vi.advanceTimersByTimeAsync(day);
+    all.player.attach(all.audio);
+    await all.player.close({ save: false });
+    all.storage.setItem(openKey, JSON.stringify({ book, fileId }));
+
+    await all.player.restore();
+    await resume(all);
+
+    expect(all.player.time.get()).toBe(150_000);
+  });
+
+  it("counts from when the place was reached, also after a reload", async () => {
+    const all = setup();
+    all.listenElsewhere(100_000);
+    await vi.advanceTimersByTimeAsync(day);
+    all.storage.setItem(openKey, JSON.stringify({ book, fileId }));
+    await all.player.restore();
+    expect(all.player.time.get()).toBe(100_000);
+
+    await resume(all);
+
+    expect(all.player.time.get()).toBe(70_000);
+  });
+
+  it("goes back when opening a book that plays at once", async () => {
+    const all = setup();
+    all.listenElsewhere(100_000);
+    await vi.advanceTimersByTimeAsync(minute);
+
+    await all.openAndLoad();
+
+    expect(all.player.time.get()).toBe(95_000);
+    expect(all.audio.currentTime).toBe(35);
+  });
+
+  it("takes a newer place from another device first, and its age", async () => {
+    const all = await setupAfterPause(2 * day);
+    all.listenElsewhere(150_000);
+    await vi.advanceTimersByTimeAsync(minute);
+
+    await resume(all);
+
+    expect(all.player.time.get()).toBe(145_000);
+  });
+
+  it("does so when the audio element starts by itself", async () => {
+    const all = await setupAfterPause(minute);
+
+    all.audio.paused = false;
+    all.audio.emit("play");
+
+    expect(all.player.time.get()).toBe(95_000);
+    expect(all.audio.currentTime).toBe(35);
+  });
+
+  it("can be switched off", async () => {
+    const all = await setupAfterPause(day);
+    all.settings.change({ rewind: false });
+
+    await resume(all);
+
+    expect(all.player.time.get()).toBe(100_000);
+  });
+
+  it("moves neither the saved place nor the progress backwards", async () => {
+    const all = await setupAfterPause(2 * day);
+    all.calls.savePlace.mockClear();
+    all.calls.logProgress.mockClear();
+    await resume(all);
+
+    all.audio.reaches(80_000 - minute);
+    await vi.advanceTimersByTimeAsync(minute);
+    all.player.pause();
+    await all.player.flush();
+
+    expect(all.savedPlaces()).toEqual([]);
+    expect(all.calls.logProgress.mock.calls.map(([{ time }]) => time)).toEqual(
+      [],
+    );
+
+    await resume(all);
+    all.audio.reaches(110_000 - minute);
+    all.player.pause();
+    await settled();
+    expect(all.savedPlaces()).toEqual([110_000]);
+    expect(all.calls.logProgress.mock.calls.map(([{ time }]) => time)).toEqual([
+      110_000,
+    ]);
+  });
+});
+
+describe("player settings", () => {
+  it("apply at once, to the speed and the skip lengths", async () => {
+    const { audio, player, settings, openAndLoad } = setup();
+    await openAndLoad();
+
+    settings.change({ rate: 1.15, skipForward: 45, skipBack: 10 });
+
+    expect(audio.playbackRate).toBe(1.15);
+    expect(player.state.get().rate).toBe(1.15);
+    player.skipForward();
+    expect(player.time.get()).toBe(45_000);
+    player.skipBack();
+    expect(player.time.get()).toBe(35_000);
   });
 });
 

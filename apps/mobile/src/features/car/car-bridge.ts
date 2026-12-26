@@ -60,8 +60,8 @@ function carStrings(): CarLibraryStrings {
     emptySignedOut: t("audiobooks:car.emptySignedOut"),
     emptyNoDownloads: t("audiobooks:car.emptyNoDownloads"),
     speed: t("audiobooks:player.speed"),
-    skipBack: t("audiobooks:player.back"),
-    skipForward: t("audiobooks:player.forward"),
+    skipBack: t("audiobooks:player.back", { count: skipBack / 1000 }),
+    skipForward: t("audiobooks:player.forward", { count: skipForward / 1000 }),
     previousChapter: t("audiobooks:car.previousChapter"),
     nextChapter: t("audiobooks:car.nextChapter"),
   };

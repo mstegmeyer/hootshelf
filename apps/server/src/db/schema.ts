@@ -1,4 +1,4 @@
-import { highlightColours } from "@hootshelf/core";
+import { highlightColours, type StampedSettings } from "@hootshelf/core";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -553,6 +553,16 @@ export const mark = sqliteTable(
 export const meta = sqliteTable("meta", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
+});
+
+/** A person's audiobook player settings, each with when they changed it. */
+export const playerSettings = sqliteTable("player_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  settings: text("settings", { mode: "json" })
+    .$type<StampedSettings>()
+    .notNull(),
 });
 
 /** A person's yearly reading goal: books and/or pages target, one row per person and year. */

@@ -169,6 +169,13 @@
       "when": 1798282063527,
       "tag": "0023_supreme_genesis",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798289778249,
+      "tag": "0024_cooing_roughhouse",
+      "breakpoints": true
     }
   ]
 }

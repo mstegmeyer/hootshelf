@@ -2629,6 +2629,82 @@
         "required": ["current", "earlier", "onWishlist"],
         "type": "object"
       },
+      "PlayerSettings": {
+        "description": "What the person has set; what is absent has its default",
+        "properties": {
+          "rate": {
+            "properties": {
+              "changedAt": {
+                "description": "When the person made the change, in milliseconds",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": ["value", "changedAt"],
+            "type": "object"
+          },
+          "rewind": {
+            "properties": {
+              "changedAt": {
+                "description": "When the person made the change, in milliseconds",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": ["value", "changedAt"],
+            "type": "object"
+          },
+          "shake": {
+            "properties": {
+              "changedAt": {
+                "description": "When the person made the change, in milliseconds",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "type": "boolean"
+              }
+            },
+            "required": ["value", "changedAt"],
+            "type": "object"
+          },
+          "skipBack": {
+            "properties": {
+              "changedAt": {
+                "description": "When the person made the change, in milliseconds",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "type": "integer"
+              }
+            },
+            "required": ["value", "changedAt"],
+            "type": "object"
+          },
+          "skipForward": {
+            "properties": {
+              "changedAt": {
+                "description": "When the person made the change, in milliseconds",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {
+                "type": "integer"
+              }
+            },
+            "required": ["value", "changedAt"],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "ProgressEntry": {
         "properties": {
           "date": {
@@ -4165,6 +4241,246 @@
           }
         },
         "summary": "Change the signed-in user's password",
+        "tags": ["Account"]
+      }
+    },
+    "/api/v1/account/player-settings": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "serverTime": {
+                      "description": "The server's now, in milliseconds, for a device to tell how far its own clock is off",
+                      "type": "integer"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/PlayerSettings"
+                    }
+                  },
+                  "required": ["settings", "serverTime"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "What is stored"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "The signed-in user's audiobook player settings",
+        "tags": ["Account"]
+      },
+      "patch": {
+        "description": "Each setting keeps its own `changedAt`, and the later one wins, so a request that arrives late changes nothing. A time in the future counts as now: a device whose clock is off adds the difference to `serverTime` first. Settings the server does not know are ignored. The answer is what is stored afterwards, and repeating a request changes nothing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "rate": {
+                    "properties": {
+                      "changedAt": {
+                        "description": "When the person made the change, in milliseconds",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "description": "0.5 to 2 in steps of 0.05",
+                        "type": "number"
+                      }
+                    },
+                    "required": ["value", "changedAt"],
+                    "type": "object"
+                  },
+                  "rewind": {
+                    "properties": {
+                      "changedAt": {
+                        "description": "When the person made the change, in milliseconds",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["value", "changedAt"],
+                    "type": "object"
+                  },
+                  "shake": {
+                    "properties": {
+                      "changedAt": {
+                        "description": "When the person made the change, in milliseconds",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": ["value", "changedAt"],
+                    "type": "object"
+                  },
+                  "skipBack": {
+                    "properties": {
+                      "changedAt": {
+                        "description": "When the person made the change, in milliseconds",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "description": "In seconds: 10, 15, 30, 45, 60",
+                        "type": "number"
+                      }
+                    },
+                    "required": ["value", "changedAt"],
+                    "type": "object"
+                  },
+                  "skipForward": {
+                    "properties": {
+                      "changedAt": {
+                        "description": "When the person made the change, in milliseconds",
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "value": {
+                        "description": "In seconds: 10, 15, 30, 45, 60",
+                        "type": "number"
+                      }
+                    },
+                    "required": ["value", "changedAt"],
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "serverTime": {
+                      "description": "The server's now, in milliseconds, for a device to tell how far its own clock is off",
+                      "type": "integer"
+                    },
+                    "settings": {
+                      "$ref": "#/components/schemas/PlayerSettings"
+                    }
+                  },
+                  "required": ["settings", "serverTime"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "What is stored"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Change audiobook player settings",
         "tags": ["Account"]
       }
     },
@@ -8837,6 +9153,10 @@
                           "description": "Whether the server keeps bookmarks (`/marks`); absent on older servers",
                           "type": "boolean"
                         },
+                        "playerSettings": {
+                          "description": "Whether the server keeps the player's settings (`/account/player-settings`); absent on older servers",
+                          "type": "boolean"
+                        },
                         "wishlistLinks": {
                           "description": "People without an account may open wishlists by link; an admin can turn this off",
                           "type": "boolean"
@@ -8851,7 +9171,8 @@
                         "wishlistSharing",
                         "wishlistLinks",
                         "marks",
-                        "highlights"
+                        "highlights",
+                        "playerSettings"
                       ],
                       "type": "object"
                     },

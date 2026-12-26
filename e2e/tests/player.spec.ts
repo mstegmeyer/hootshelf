@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
+  admin,
   createMember,
   expect,
   openAccountMenu,
@@ -10,7 +11,7 @@ import {
   stopClock,
   test,
 } from "../fixtures.ts";
-import { setStatus, today } from "../reading.ts";
+import { setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -172,7 +173,10 @@ test("the speed is remembered", async ({ page, audiobookDir }) => {
   await listen(page);
   let player = await controls(page);
   await player.getByRole("button", { name: "Speed" }).click();
-  await page.getByRole("menuitemradio", { name: "1.5×" }).click();
+  const speed = page.getByRole("dialog", { name: "Speed" });
+  await speed.getByRole("button", { name: "1.5×" }).click();
+  await page.keyboard.press("Escape");
+  await expect(speed).toBeHidden();
   await expect(player.getByRole("button", { name: "Speed" })).toContainText(
     "1.5×",
   );
@@ -183,6 +187,37 @@ test("the speed is remembered", async ({ page, audiobookDir }) => {
   await expect(player.getByRole("button", { name: "Speed" })).toContainText(
     "1.5×",
   );
+});
+
+test("a changed setting applies in another session", async ({
+  page,
+  browser,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await page.goto("/settings/listening");
+  const saved = page.waitForResponse(
+    (res) =>
+      res.url().endsWith("/account/player-settings") &&
+      res.request().method() === "PATCH",
+  );
+  await page.getByLabel("Skip back").selectOption({ label: "45 seconds" });
+  await saved;
+
+  const other = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  const second = await other.newPage();
+  await signIn(second.request, admin);
+  await second.goto("/settings/listening");
+  await expect(second.getByLabel("Skip back")).toHaveValue("45");
+  await second.goto("/library");
+  await second.getByRole("link", { name: title }).first().click();
+  await listen(second);
+  await expect(
+    (await controls(second)).getByRole("button", { name: "Back 45 seconds" }),
+  ).toBeVisible();
+  await other.close();
 });
 
 test("the sleep timer pauses the audio", async ({ page, audiobookDir }) => {
