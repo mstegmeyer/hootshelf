@@ -133,8 +133,10 @@ export function PatternField({
             ref={box}
             className={cn(
               // The ring goes round the button too, which is part of the field.
-              "flex rounded-lg border bg-surface has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent has-[textarea:focus-visible]:outline-offset-2",
-              problem ? "border-danger" : "border-control",
+              "flex rounded-lg border bg-surface has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2",
+              problem
+                ? "border-danger has-[textarea:focus-visible]:outline-danger"
+                : "border-control has-[textarea:focus-visible]:outline-accent",
             )}
           >
             <div className="grid min-w-0 flex-1">
