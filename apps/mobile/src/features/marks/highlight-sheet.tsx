@@ -145,7 +145,8 @@ export function HighlightSheet() {
             }}
             trackColor={{
               true: theme?.accent ?? colors.accent,
-              false: theme?.track,
+              // As Android draws it by itself, but in the reader's ink.
+              false: theme ? `${theme.ink}4d` : undefined,
             }}
           />
         </ReaderAppearance>
