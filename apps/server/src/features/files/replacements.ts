@@ -14,7 +14,6 @@ import {
   isSameEntry,
   isSystemFile,
   isWithin,
-  removeEmptyParents,
   removeIfEmpty,
 } from "./common.ts";
 import { movePath } from "./move.ts";
@@ -98,54 +97,6 @@ export const pendingEntries = (db: Pick<Db, "select">) =>
       return { key, entry: null };
     }
   });
-
-/**
- * Puts a new file or folder at `path`, with the current one moved aside first
- * when there is one. `undo` puts both back and says whether it could; `finish`,
- * after the commit, deletes the aside.
- */
-export function createSwapper(options: {
-  root: string;
-  path: string;
-  aside: PendingReplace["aside"];
-  place: () => Promise<() => Promise<void>>;
-  cleanupUnplaced?: () => Promise<void>;
-}) {
-  const { root, path, aside, place, cleanupUnplaced } = options;
-  let asideMoved = false;
-  let undoPlace: (() => Promise<void>) | undefined;
-  return {
-    async run() {
-      if (aside) {
-        await movePath(join(root, aside.from), join(root, aside.path));
-        asideMoved = true;
-      }
-      undoPlace = await place();
-    },
-    async undo() {
-      let restored = true;
-      const failed = () => {
-        restored = false;
-      };
-      if (undoPlace) await undoPlace().catch(failed);
-      else await cleanupUnplaced?.().catch(() => {});
-      if (aside && asideMoved) {
-        await movePath(join(root, aside.path), join(root, aside.from)).catch(
-          failed,
-        );
-      }
-      await removeEmptyParents(root, path);
-      return restored;
-    },
-    async finish() {
-      if (!aside) return;
-      await rm(join(root, aside.path), { recursive: true, force: true }).catch(
-        () => {},
-      );
-      if (aside.from !== path) await removeEmptyParents(root, aside.from);
-    },
-  };
-}
 
 /**
  * Undoes what an earlier change of the stored file, an e-book or an audiobook,

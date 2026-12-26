@@ -25,10 +25,10 @@ import {
   hashFile,
   removeEmptyParents,
 } from "../files/common.ts";
+import { movePath } from "../files/move.ts";
 import { bookNames, freeEbookPath } from "../files/names.ts";
 import {
   clearPending,
-  createSwapper,
   ebookAside,
   recordPending,
   temporaryPath,
@@ -138,24 +138,50 @@ async function writeTempFile<T>(
   }
 }
 
+/**
+ * Puts the e-book at `temporary` at `path`, with the current one moved aside
+ * first when there is one. `undo` puts the current one back and says whether
+ * it could, but leaves the temporary file to the caller; `finish`, after the
+ * commit, deletes the aside.
+ */
 function ebookSwapper(
   ebookDir: string,
   temporary: string,
   path: string,
   aside: { path: string; from: string } | null,
 ) {
-  return createSwapper({
-    root: ebookDir,
-    path,
-    aside,
-    async place() {
+  const onDisk = (name: string) => join(ebookDir, name);
+  let isAsideMoved = false;
+  let isPlaced = false;
+  return {
+    async run() {
+      if (aside) {
+        await movePath(onDisk(aside.from), onDisk(aside.path));
+        isAsideMoved = true;
+      }
       // Not always the folder of the temporary file, see `storeInTurn`.
-      await mkdir(dirname(join(ebookDir, path)), { recursive: true });
-      await rename(temporary, join(ebookDir, path));
-      return () => rm(join(ebookDir, path), { force: true });
+      await mkdir(dirname(onDisk(path)), { recursive: true });
+      await rename(temporary, onDisk(path));
+      isPlaced = true;
     },
-    cleanupUnplaced: () => rm(temporary, { force: true }),
-  });
+    async undo() {
+      let restored = true;
+      const failed = () => {
+        restored = false;
+      };
+      if (isPlaced) await rm(onDisk(path), { force: true }).catch(failed);
+      if (aside && isAsideMoved) {
+        await movePath(onDisk(aside.path), onDisk(aside.from)).catch(failed);
+      }
+      await removeEmptyParents(ebookDir, path);
+      return restored;
+    },
+    async finish() {
+      if (!aside) return;
+      await rm(onDisk(aside.path), { force: true }).catch(() => {});
+      if (aside.from !== path) await removeEmptyParents(ebookDir, aside.from);
+    },
+  };
 }
 
 /**
