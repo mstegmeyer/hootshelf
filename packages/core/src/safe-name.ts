@@ -1,7 +1,8 @@
 // Characters Windows, macOS or Linux do not allow in names, and controls.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is removed
 const forbidden = /[<>:"/\\|?*\u0000-\u001f\u007f]/g;
-const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
+// Windows' devices, and the folder a NAS makes, which is removed as its own.
+const reserved = /^(((con|prn|aux|nul|com\d|lpt\d)(\..*)?)|@eadir)$/i;
 const maxNameLength = 100;
 export const unknownAuthor = "Unknown author";
 

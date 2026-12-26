@@ -103,6 +103,17 @@ export async function inspectFile(db: Db, path: string): Promise<Staged> {
   return staged;
 }
 
+/** Removes a temporary file that does not become the book, and its folder if empty. */
+async function discardTempFile(
+  ebookDir: string,
+  path: string,
+  temporary: string,
+) {
+  // One that cannot be removed goes at the next start.
+  await rm(temporary, { force: true }).catch(() => {});
+  await inTurn(names, () => removeEmptyParents(ebookDir, path));
+}
+
 /**
  * Has `write` fill a temporary file next to `path`, so a reader never sees
  * half a book, and removes it when that fails. The file is there, empty, from
@@ -121,8 +132,7 @@ async function writeTempFile<T>(
     });
     return { temporary, written: await write(temporary) };
   } catch (error) {
-    await rm(temporary, { force: true }).catch(() => {});
-    await inTurn(names, () => removeEmptyParents(ebookDir, path));
+    await discardTempFile(ebookDir, path, temporary);
     throw error;
   }
 }
@@ -225,9 +235,10 @@ async function storeInTurn(
   const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
     freeEbookPath(db, ebookDir, named, pattern, staged.format, existing);
+  const planned = place();
   const { temporary, written: rewritten } = await writeTempFile(
     ebookDir,
-    place(),
+    planned,
     async (to) => {
       const written =
         staged.format === "epub" && !isProtected
@@ -242,10 +253,10 @@ async function storeInTurn(
     assertNotInLibrary(db, "ebook", [staged.sha256], existing?.id);
     throw fsErrorCode(error) === "ENOENT" ? gone() : error;
   });
-  // Of the upload too: a download from before the metadata was written has it.
-  const contentDigests = [await partialMd5(staged.path)];
-  if (rewritten) contentDigests.push(await partialMd5(temporary));
   await inTurn(names, async () => {
+    // Of the upload too: a download from before the metadata was written has it.
+    const contentDigests = [await partialMd5(staged.path)];
+    if (rewritten) contentDigests.push(await partialMd5(temporary));
     const path = place();
 
     // The current file steps aside, so the new one may take its name.
@@ -315,6 +326,9 @@ async function storeInTurn(
       throw error;
     }
     await swap.finish();
+  }).catch(async (error) => {
+    await discardTempFile(ebookDir, planned, temporary);
+    throw error;
   });
   await relocateMarks(db, paths, bookId, staged.format);
   // Asked again: a cover set meanwhile stays.
@@ -444,10 +458,16 @@ async function syncInTurn(
         write.cover ?? false,
       ),
     );
-    if (!written) continue;
+    if (!written) {
+      await discardTempFile(ebookDir, path, temporary);
+      continue;
+    }
     await inTurn(names, () =>
       rewriteFile(db, ebookDir, file.id, path, temporary, written),
-    );
+    ).catch(async (error) => {
+      await discardTempFile(ebookDir, path, temporary);
+      throw error;
+    });
   }
 }
 

@@ -17,7 +17,7 @@ import {
 } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { book, bookFile, user } from "../../db/schema.ts";
+import { book, bookFile, meta, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
@@ -674,6 +674,25 @@ describe("names by the pattern", () => {
     expect(readdirSync(app.ebookDir)).toEqual([]);
   });
 
+  it("keeps the books of a series named like a system's folder", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{series}/{title}",
+    });
+    const author = { authors: ["Frank Herbert"] };
+    const kept = await addFile(buildPdf("1"), {
+      ...author,
+      title: "Kept",
+      seriesName: "@eaDir",
+    });
+    const other = await addFile(buildPdf("2"), { ...author, title: "Other" });
+
+    await call(`/files/${other.body.files[0].id}`, "DELETE");
+
+    expect(existsSync(onDisk(kept.body.files[0].path))).toBe(true);
+  });
+
   it("removes folders that hold only system files", async () => {
     const { addFile, call, onDisk } = await setup();
     const move = async (author: string, extra: string) => {
@@ -764,6 +783,61 @@ describe("an author's folder that empties as another e-book goes into it", () =>
 
     expect(renamed.status).toBe(200);
     expect(readdirSync(t.onDisk("Homer"))).toEqual(["Odyssey.pdf"]);
+  });
+});
+
+describe("temporary files", () => {
+  const addMomo = async () => {
+    const t = await setup();
+    const added = await t.addFile(buildEpub({ title: "Momo" }), {
+      title: "Momo",
+    });
+    const [file] = added.body.files;
+    return { ...t, id: added.body.id as string, path: t.onDisk(file.path) };
+  };
+
+  it("leaves none beside an EPUB that cannot be rewritten", async () => {
+    const t = await addMomo();
+    writeFileSync(t.path, "damaged");
+
+    await t.call(`/books/${t.id}`, "PATCH", { authors: ["Michael Ende"] });
+    await t.putCover(t.id);
+
+    expect(readdirSync(t.app.ebookDir, { recursive: true }).sort()).toEqual([
+      "Ende, Michael",
+      "Ende, Michael/Momo.epub",
+    ]);
+  });
+
+  it("leaves none when a rewrite fails before the swap", async () => {
+    const t = await addMomo();
+    const insert = t.app.db.insert.bind(t.app.db);
+    // The record of the change, which is the last step before the swap.
+    vi.spyOn(t.app.db, "insert").mockImplementation((table) => {
+      if (table === meta) throw new Error("disk full");
+      return insert(table);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await t.putCover(t.id)).status).toBe(500);
+
+    expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Momo.epub"]);
+  });
+
+  it("leaves none when a new file cannot be recorded", async () => {
+    const t = await setup();
+    const { id: upload } = (await t.stage(buildPdf())).body;
+    const insert = t.app.db.insert.bind(t.app.db);
+    vi.spyOn(t.app.db, "insert").mockImplementation((table) => {
+      if (table === meta) throw new Error("disk full");
+      return insert(table);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const added = await t.call("/books", "POST", { title: "Dune", upload });
+
+    expect(added.status).toBe(500);
+    expect(readdirSync(t.app.ebookDir)).toEqual([]);
   });
 });
 
