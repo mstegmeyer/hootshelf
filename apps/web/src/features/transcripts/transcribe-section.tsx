@@ -122,10 +122,12 @@ export function TranscribeSection({
   if (current?.fileId === fileId) {
     return <Running current={current} onStop={() => stop(fileId)} />;
   }
-  if (current && waiting.some((other) => other.fileId === fileId)) {
+  const place = waiting.findIndex((other) => other.fileId === fileId);
+  if (current && place >= 0) {
+    const before = waiting[place - 1] ?? current;
     return (
       <div className="flex flex-col gap-3 text-sm [overflow-wrap:anywhere]">
-        <p>{t("transcribe.waiting", { title: current.title })}</p>
+        <p>{t("transcribe.waiting", { title: before.title })}</p>
         <DialogFooter>
           <Button variant="secondary" onClick={() => stop(fileId)}>
             {t("transcribe.leaveLine")}
