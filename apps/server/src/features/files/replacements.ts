@@ -158,6 +158,17 @@ export async function undoPending(db: Db, root: string, fileId: string) {
 }
 
 /**
+ * Forgets what `undoPending` skipped, as none of its files were there, once a
+ * later change is committed: they can lie at the same places now. One with an
+ * aside stays, as the aside may come back with its disk.
+ */
+function forgetSkipped(tx: DbOrTx, fileId: string) {
+  for (const { key, entry } of pendingEntries(tx)) {
+    if (entry?.fileId === fileId && !entry.aside) clearPending(tx, key);
+  }
+}
+
+/**
  * Moves an audiobook's files, after the current ones stepped aside, and has
  * `commit` store the change. When anything fails, every file goes back; the
  * folders this leaves empty are for the caller, who holds their names.
@@ -196,6 +207,7 @@ export async function moveFiles(
     db.transaction((tx) => {
       commit(tx);
       clearPending(tx, pending);
+      if (change.fileId !== null) forgetSkipped(tx, change.fileId);
     });
   } catch (error) {
     await undo(db, root, pending, { ...entry, moves: begun }).then(

@@ -1145,6 +1145,33 @@ describe("bringing an audiobook in line with the patterns", () => {
 });
 
 describe("e-books in the audiobook folder", () => {
+  it.each(["shared", "separate"])(
+    "are undone but for what an audiobook has by now, with a %s folder",
+    async (folder) => {
+      const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+      const isShared = folder === "shared";
+      const audiobooks = join(dataDir, isShared ? "ebook" : "audiobook");
+      const app = await setup(
+        createTestApp({ AUDIOBOOK_DIR: audiobooks }, { dataDir }),
+      );
+      await app.addTwoFiles("Dune");
+      const target = "Author, Ada/Dune/notes.txt";
+      const path = join(app.ebookDir, target);
+      mkdirSync(dirname(path), { recursive: true });
+      if (!isShared) writeFileSync(path, "of an e-book");
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: null,
+        target,
+        aside: null,
+      });
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      await recoverReplacements(app.db, app.paths);
+      expect(existsSync(path)).toBe(isShared);
+      expect(existsSync(app.audioPath(target))).toBe(true);
+    },
+  );
+
   it("are not removed with an audiobook", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
     const app = await setup(
@@ -2264,6 +2291,116 @@ describe("recovering at startup", () => {
         if (again === "Dune") expect(pendingEntries(app.db)).toEqual([]);
       },
     );
+
+    it.each(["Dune", "DUNE"])(
+      "leaves alone what replaced a lost audiobook at the second try, named %s since",
+      async (title) => {
+        const app = await setup();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const { id } = (await app.addTwoFiles("Dune")).body;
+        rmSync(app.audioPath("Author, Ada/Dune"), { recursive: true });
+        const replaceBy = (upload: string) =>
+          app.call(`/books/${id}/files`, "POST", { upload, replace: true });
+        app.inImport("01 one.mp3", "First/1.mp3");
+        appendFileSync(app.audioPath("_import/First/1.mp3"), "another");
+        app.inImport("book.m4b", "First/2.m4b");
+        writeFileSync(app.audioPath("_import/First/cover.txt"), "cover");
+        const first = await app.imported("First");
+        let mount: (() => void) | undefined;
+        disk.before = () => {
+          mount ??= unmount(app);
+          throw new Error("No disk");
+        };
+        const failed = await replaceBy(first);
+        mount?.();
+        disk.before = undefined;
+        expect(failed.status).toBe(500);
+        expect(pendingEntries(app.db)).toHaveLength(1);
+
+        renameSync(
+          app.audioPath("_import/First"),
+          app.audioPath("_import/Second"),
+        );
+        const replaced = await replaceBy(await app.imported("Second"));
+        expect(replaced.status).toBe(201);
+        await app.call(`/books/${id}`, "PATCH", { title });
+        const files = treeOf(app.audioPath("Author, Ada", title));
+        expect(Object.keys(files)).toHaveLength(3);
+
+        await recoverReplacements(app.db, app.paths);
+        expect(treeOf(app.audioPath("Author, Ada", title))).toEqual(files);
+        expectPlayable(app, id);
+        expect(pendingEntries(app.db)).toEqual([]);
+      },
+    );
+
+    it("keeps the entry of another book's change when one is committed", async () => {
+      const app = await setup();
+      const moves = [{ from: "_import/away.mp3", to: "A/away.mp3" }];
+      const entry = { root: "audiobook", target: null, moves } as const;
+      const { id } = (await app.addTwoFiles("Dune")).body;
+      const fileId = audioRow(app, id)?.id ?? "";
+      const lost = { path: aside, from: "Author, Ada/Dune (9)" };
+      recordPending(app.db, { ...entry, fileId: null, aside: null });
+      recordPending(app.db, { ...entry, fileId: "another", aside: null });
+      recordPending(app.db, { ...entry, fileId, aside: lost });
+      recordPending(app.db, { ...entry, fileId, aside: null });
+
+      setTitle(app, id, "Renamed");
+      expect(await syncAudiobook(app.db, app.paths, id)).toBe("moved");
+      expect(
+        pendingEntries(app.db).map(({ entry }) => [
+          entry?.fileId,
+          entry?.aside,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [null, null],
+          ["another", null],
+          [fileId, lost],
+        ]),
+      );
+      expect(pendingEntries(app.db)).toHaveLength(3);
+    });
+
+    it("puts no aside into the folder of another audiobook", async () => {
+      const app = await setup();
+      const id = await addSingle(app);
+      await app.addTwoFiles("Dune");
+      const files = treeOf(app.audioPath("Author, Ada/Dune"));
+      interrupted(
+        app,
+        {
+          fileId: audioRow(app, id)?.id ?? null,
+          moves: [],
+          aside: { path: aside, from: "author, ada/DUNE" },
+        },
+        { [`${aside}/old.mp3`]: "the only copy" },
+      );
+      await recoverReplacements(app.db, app.paths);
+      expect(treeOf(app.audioPath("Author, Ada/Dune"))).toEqual(files);
+      expect(existsSync(app.audioPath(aside, "old.mp3"))).toBe(true);
+      expect(pendingEntries(app.db)).toHaveLength(1);
+      expect(console.warn).toHaveBeenCalledOnce();
+    });
+
+    it("does not remove a folder in which another audiobook was stored since", async () => {
+      const app = await setup();
+      storeFilePatterns(app.db, {
+        ...defaultPatterns,
+        audiobook: "{author_sort}/{title}/{title}",
+      });
+      const id = await addSingle(app);
+      // As a version that moved whole folders recorded it.
+      recordPending(app.db, {
+        root: "audiobook",
+        fileId: null,
+        target: "Author, Ada/Spike Book",
+        aside: null,
+      });
+      await recoverReplacements(app.db, app.paths);
+      expectPlayable(app, id);
+    });
 
     it("keeps the only copy when a power cut took the entry", async () => {
       const app = await setup();

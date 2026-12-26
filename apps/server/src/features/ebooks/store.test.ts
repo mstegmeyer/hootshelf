@@ -1442,6 +1442,29 @@ describe("recovering at startup", () => {
       await recover(app);
     });
 
+    it("puts no file back where a missing one of another book belongs", async () => {
+      const { app, file, other, onDisk } = await withTwo();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      rmSync(onDisk(other.path));
+      writeFileSync(onDisk(`Unknown author/${aside}`), "the only copy");
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: {
+          path: `Unknown author/${aside}`,
+          from: other.path.toUpperCase(),
+        },
+      });
+      await recoverReplacements(app.db, app.paths);
+      expect(readdirSync(onDisk("Unknown author")).sort()).toEqual([
+        aside,
+        "Dune.pdf",
+      ]);
+      expect(pendingEntries(app.db)).toHaveLength(1);
+      expect(warn).toHaveBeenCalledOnce();
+    });
+
     it("puts no file back over one that has its name now", async () => {
       const { app, file, other, onDisk } = await withTwo();
       vi.spyOn(console, "warn").mockImplementation(() => {});

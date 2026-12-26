@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq, ne } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { fsErrorCode } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { setMeta } from "../../db/meta.ts";
@@ -79,6 +79,14 @@ async function restoreAside(
   }
 }
 
+const trackPaths = (db: Db, fileId: string) =>
+  db
+    .select({ path: audioTrack.path })
+    .from(audioTrack)
+    .where(eq(audioTrack.fileId, fileId))
+    .all()
+    .map(({ path }) => path);
+
 /** The paths that the change's own row can only have from a later change. */
 function ownSince(
   db: Db,
@@ -97,41 +105,50 @@ function ownSince(
   }
   // With an aside, the tracks have the names of before, and a new file may
   // have the same.
-  if (aside) return [];
-  return db
-    .select({ path: audioTrack.path })
-    .from(audioTrack)
-    .where(eq(audioTrack.fileId, fileId))
-    .all()
-    .map(({ path }) => path);
+  return aside ? [] : trackPaths(db, fileId);
 }
 
 /**
  * Tells of a path whether a later change, which is committed, stored something
  * there: another e-book, or another audiobook with all that lies in its folder.
+ * With `orBelow`, also whether it did so somewhere in a folder of that path.
  */
 function storedSince(
   db: Db,
+  folder: string,
   { root, fileId, aside }: Pick<PendingReplace, "root" | "fileId" | "aside">,
 ) {
   const others = db
-    .select({ path: bookFile.path })
+    .select({ id: bookFile.id, format: bookFile.format, path: bookFile.path })
     .from(bookFile)
-    .where(
-      and(
-        root === "audiobook"
-          ? eq(bookFile.format, "audio")
-          : ne(bookFile.format, "audio"),
-        fileId === null ? undefined : ne(bookFile.id, fileId),
-      ),
-    )
+    .where(fileId === null ? undefined : ne(bookFile.id, fileId))
     .all()
-    .map(({ path }) => caseless(path));
+    .map((row) => ({ ...row, caseless: caseless(row.path) }));
   const own = fileId === null ? [] : ownSince(db, root, fileId, aside);
-  return (path: string) =>
-    own.includes(path) ||
-    others.some((other) => isWithin(caseless(path), other));
+
+  // E-books and audiobooks can share a folder, which shows by their files.
+  const isHere = ({ id, format, path }: (typeof others)[number]) =>
+    (format === "audio") === (root === "audiobook") ||
+    [path, ...trackPaths(db, id)].some((file) => {
+      const stats = lstatSync(join(folder, file), { throwIfNoEntry: false });
+      return stats !== undefined && !stats.isDirectory();
+    });
+  return (path: string, orBelow = false) => {
+    const name = caseless(path);
+    return (
+      own.includes(path) ||
+      others.some(
+        (other) =>
+          (isWithin(name, other.caseless) ||
+            (orBelow && isWithin(other.caseless, name))) &&
+          isHere(other),
+      )
+    );
+  };
 }
+
+const isTaken = (path: string) =>
+  new Error(`${path} belongs to something else now`);
 
 /** Takes an audiobook's files back; without its aside, nothing has moved yet. */
 async function undoMoves(
@@ -142,7 +159,7 @@ async function undoMoves(
 ) {
   const { aside, moves } = entry;
   if (aside && !isOnDisk(join(root, aside.path))) return;
-  const isStoredSince = storedSince(db, entry);
+  const isStoredSince = storedSince(db, root, entry);
   for (const { from, to } of moves) {
     if (isStoredSince(to)) continue;
     // One that stays is not ours: the original is still where it was.
@@ -152,6 +169,7 @@ async function undoMoves(
   if (!aside) return;
   // From here on, what has a new name may be an old file that had it before.
   setMeta(db, key, JSON.stringify({ ...entry, moves: [] }));
+  if (isStoredSince(aside.from)) throw isTaken(aside.from);
   await restoreAside(root, aside);
 }
 
@@ -206,7 +224,7 @@ export async function undo(
   }
   if (moves) return undoMoves(db, root, key, { ...entry, moves });
 
-  const isStoredSince = storedSince(db, entry);
+  const isStoredSince = storedSince(db, root, entry);
   const asideThere =
     aside !== null &&
     isOnDisk(join(root, aside.path)) &&
@@ -214,15 +232,16 @@ export async function undo(
   if (
     target !== null &&
     (asideThere || target !== aside?.from) &&
-    !isStoredSince(target)
+    !isStoredSince(target, true)
   ) {
     await removeTarget(root, target, origin);
   }
   if (
     asideThere &&
-    !(await takeBack(join(root, aside.path), join(root, aside.from)))
+    (isStoredSince(aside.from) ||
+      !(await takeBack(join(root, aside.path), join(root, aside.from))))
   ) {
-    throw new Error(`Another file has the name ${aside.from}`);
+    throw isTaken(aside.from);
   }
   for (const path of [target, aside?.path]) {
     if (path !== null && path !== undefined) {
