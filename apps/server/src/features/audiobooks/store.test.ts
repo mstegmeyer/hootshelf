@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -13,6 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { defaultPatterns, patternLayouts } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
@@ -27,6 +29,7 @@ import {
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
+import { buildPdf } from "../../test/epub.ts";
 import { stopBeforeCommit, stopHere } from "../../test/stop.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
 import { movePath } from "../files/move.ts";
@@ -91,8 +94,7 @@ type Book = {
   error?: { code: string; bookId?: string };
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(app = createTestApp()) {
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
@@ -1077,6 +1079,33 @@ describe("bringing an audiobook in line with the patterns", () => {
     expect(await syncFiles(app.db, app.paths, id)).toEqual({ missing: 0 });
     rmSync(app.audioPath("Author, Ada/Two Files/02 - Two.mp3"));
     expect(await syncFiles(app.db, app.paths, id)).toEqual({ missing: 1 });
+  });
+});
+
+describe("e-books in the audiobook folder", () => {
+  it("are not removed with an audiobook", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+    const app = await setup(
+      createTestApp({ AUDIOBOOK_DIR: join(dataDir, "ebook") }, { dataDir }),
+    );
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{title}/{title}",
+    });
+    const { id } = (await app.addTwoFiles("Dune")).body;
+    const upload = await app.upload(app.token, [
+      { name: "book.pdf", bytes: buildPdf("Dune") },
+    ]);
+    const { body } = await app.call(`/books/${id}/files`, "POST", { upload });
+    const ebook = body.files.find(({ format }) => format === "pdf");
+    expect(ebook?.path).toBe("Author, Ada/Dune (2)/Dune.pdf");
+
+    const audiobook = audioRow(app, id);
+    expect(audiobook?.path).toBe("Author, Ada/Dune");
+    const removed = await app.call(`/files/${audiobook?.id}`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(existsSync(app.audioPath("Author, Ada/Dune"))).toBe(false);
+    expect(existsSync(app.audioPath(ebook?.path ?? ""))).toBe(true);
   });
 });
 

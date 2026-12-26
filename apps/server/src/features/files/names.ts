@@ -7,7 +7,7 @@ import {
   trackParts,
 } from "@hootshelf/core";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { importFolder, uploadsFolder } from "../../config.ts";
+import { importFolder, type Paths, uploadsFolder } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookFile, series } from "../../db/schema.ts";
 import { bookNotFound } from "../books/find.ts";
@@ -105,21 +105,47 @@ function numberedPath(
   return numbered(folder + names.at(-1), ending, isTaken);
 }
 
+/** What every other audiobook has for itself, now or once it is there, `caseless`. */
+const audiobookPaths = (db: Db, audiobookDir: string, ownId?: string) =>
+  db
+    .select({ path: bookFile.path })
+    .from(bookFile)
+    .where(
+      and(
+        eq(bookFile.format, "audio"),
+        ownId ? ne(bookFile.id, ownId) : undefined,
+      ),
+    )
+    .all()
+    .map(({ path }) => path)
+    .concat(heldNames(audiobookDir))
+    .map(caseless);
+
+/** Whether both are one folder, also by a link (the dot follows it) or a second mount. */
+const isSameFolder = (a: string, b: string) =>
+  a === b || isSameEntry(`${a}/.`, `${b}/.`);
+
 /**
  * The place `pattern` gives the e-book, with " (2)", " (3)" … on the file's
- * name when it is taken.
+ * name when it is taken. When e-books and audiobooks share a folder, one on
+ * the way that is an audiobook's own is numbered too: whatever lies in it
+ * moves and goes with the audiobook.
  */
 export function freeEbookPath(
   db: Db,
-  ebookDir: string,
+  { ebookDir, audiobookDir }: Pick<Paths, "ebookDir" | "audiobookDir">,
   names: BookNames,
   pattern: string,
   format: FileFormat,
   current?: { id: string; path: string },
 ) {
-  return numbered(
-    fileParts(pattern, names).join("/"),
+  const audiobooks = isSameFolder(ebookDir, audiobookDir)
+    ? audiobookPaths(db, audiobookDir)
+    : [];
+  return numberedPath(
+    fileParts(pattern, names),
     `.${format}`,
+    (path) => audiobooks.includes(caseless(path)),
     (path) => !isFree(db, ebookDir, path, current),
   );
 }
@@ -153,19 +179,10 @@ export function placeAudiobook(
   },
   current?: Current,
 ): AudiobookPlace {
-  const ofOthers = db
-    .select({ path: bookFile.path })
-    .from(bookFile)
-    .where(
-      and(
-        eq(bookFile.format, "audio"),
-        current ? ne(bookFile.id, current.id) : undefined,
-      ),
-    )
-    .all()
-    .map(({ path }) => path)
-    .concat(heldNames(audiobookDir), reservedFolders)
-    .map(caseless);
+  const ofOthers = [
+    ...audiobookPaths(db, audiobookDir, current?.id),
+    ...reservedFolders,
+  ];
   const isFolderTaken = (path: string) =>
     ofOthers.includes(caseless(path)) || isFileAt(join(audiobookDir, path));
   const isTaken = (path: string) =>

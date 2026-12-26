@@ -100,12 +100,12 @@ describe("a free place for an e-book", () => {
   });
 
   it("numbers only the last part, ignoring case, and keeps its own", async () => {
-    const { db, ebookDir, put } = await setup();
+    const { db, paths, ebookDir, put } = await setup();
     const id = bareBook(db, { title: "Dune", authors: ["Frank Herbert"] });
     const free = (current?: { id: string; path: string }) =>
       freeEbookPath(
         db,
-        ebookDir,
+        paths,
         bookNames(db, id),
         defaultPatterns.ebook,
         "epub",
@@ -131,6 +131,34 @@ describe("a free place for an e-book", () => {
     expect(free({ id: "own", path: "Herbert, Frank/DUNE.epub" })).toBe(
       "Herbert, Frank/Dune.epub",
     );
+  });
+});
+
+describe("e-books and audiobooks in one folder", () => {
+  it("leads an e-book past an audiobook's own folder", async () => {
+    const app = await setup();
+    const { db, ebookDir, audiobookDir, paths } = app;
+    addRow(app, "herbert, frank/dune", "audio");
+    const id = bareBook(db, { title: "Dune", authors: ["Frank Herbert"] });
+    const free = (audiobooks: string) =>
+      freeEbookPath(
+        db,
+        { ...paths, audiobookDir: audiobooks },
+        bookNames(db, id),
+        "{author_sort}/{title}/{title}",
+        "epub",
+      );
+    // As for one folder that has two names, by a link or a second mount.
+    const link = join(paths.dataDir, "link");
+    symlinkSync(ebookDir, link);
+
+    expect(free(audiobookDir)).toBe("Herbert, Frank/Dune/Dune.epub");
+    expect(free(ebookDir)).toBe("Herbert, Frank/Dune (2)/Dune.epub");
+    expect(free(link)).toBe("Herbert, Frank/Dune (2)/Dune.epub");
+
+    const release = holdName(ebookDir, "Herbert, Frank/Dune (2)");
+    expect(free(ebookDir)).toBe("Herbert, Frank/Dune (3)/Dune.epub");
+    release();
   });
 });
 

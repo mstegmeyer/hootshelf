@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import {
@@ -29,7 +31,7 @@ import {
   recordPending,
   recoverReplacements,
 } from "../files/replacements.ts";
-import { inTurn } from "../files/turns.ts";
+import { holdName, inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEbookFile, storeEbook } from "./store.ts";
 
@@ -73,8 +75,7 @@ type Book = {
   files: BookFile[];
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(app = createTestApp()) {
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
@@ -1065,8 +1066,12 @@ describe("changes while an EPUB waits to be written", () => {
   }
 
   /** Starts adding `epub` as a book and waits until only its file is missing. */
-  async function startAdding(epub: Uint8Array, title: string) {
-    const t = await setup();
+  async function startAdding(
+    epub: Uint8Array,
+    title: string,
+    app = createTestApp(),
+  ) {
+    const t = await setup(app);
     const { id: upload } = (await t.stage(epub)).body;
     const books = () => t.app.db.select().from(book).all();
     const release = holdLine();
@@ -1093,6 +1098,32 @@ describe("changes while an EPUB waits to be written", () => {
     expect(stored(t)).toEqual(["Unknown author", "Unknown author/New.epub"]);
     const bytes = readFileSync(t.onDisk("Unknown author/New.epub"));
     expect(readEpub(bytes).title).toBe("New");
+  });
+
+  it("takes a folder that an audiobook left meanwhile", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+    const app = createTestApp(
+      { AUDIOBOOK_DIR: join(dataDir, "ebook") },
+      { dataDir },
+    );
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{title}/{title}",
+    });
+    const leave = holdName(app.audiobookDir, "Unknown author/Momo");
+    const t = await startAdding(buildEpub(), "Momo", app);
+    await vi.waitFor(() =>
+      expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Momo (2)"]),
+    );
+    leave();
+    t.release();
+    expect((await t.adding).status).toBe(201);
+
+    const folder = "Unknown author";
+    expect(readdirSync(t.onDisk(folder), { recursive: true })).toEqual([
+      "Momo",
+      "Momo/Momo.epub",
+    ]);
   });
 
   it("keeps the cover the book got meanwhile", async () => {
