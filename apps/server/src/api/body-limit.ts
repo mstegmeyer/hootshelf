@@ -24,6 +24,7 @@ export const limitBody = (maxSize: number, tooLarge: () => ApiError) =>
 const takesFiles = [
   /^\/api\/v1\/uploads\/[^/]+\/files$/,
   /^\/api\/v1\/books\/[^/]+\/cover$/,
+  /^\/api\/v1\/files\/[^/]+\/transcript$/,
 ];
 
 const takesFile = (c: Context) =>

@@ -587,6 +587,7 @@ function CandidateActions({
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
+  const { t: tTranscripts } = useTranslation("transcripts");
   const format = useFormat();
   const choices = matchesToChoose(matches);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -703,6 +704,9 @@ function CandidateActions({
               ? t("upload.replaceText")
               : tAudiobooks("add.replaceText")}
           </p>
+          {file.kind === "audiobook" && (
+            <p className="mt-1">{tTranscripts("replaceAudiobook")}</p>
+          )}
           {replaced && (
             <p className="mt-1">
               {t("upload.replaceDetail", {

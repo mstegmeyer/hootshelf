@@ -6,6 +6,10 @@ search. The filters offer only what you have, with the number of books for
 each; the series and narrator filters appear with your first series and
 narrator.
 
+In the browser, the search also finds lines from audiobooks that have a
+[transcript](Audiobooks.md#finding-a-line). From three letters on, they are
+listed under **In audiobooks**, below the books; choose one to play from there.
+
 ![The library as a grid of book covers, with filters for place, genre, reading status and format](images/library.webp)
 
 ## Places

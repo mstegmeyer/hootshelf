@@ -61,6 +61,13 @@ bookmarks are listed beside the chapters and on the book's page, and only you
 see them. Playing one starts ten seconds before it, and "Back to where you
 were" returns you.
 
+## Search in audiobook
+
+When an audiobook has a [transcript](Audiobooks.md#finding-a-line), the
+browser's player has **Search in audiobook** beside the chapters. Type a line
+you remember and choose it: the audiobook plays from just before it, and "Back
+to where you were" takes you back.
+
 ## In the car
 
 On Apple CarPlay and Android Auto, Hootshelf shows:

@@ -18,6 +18,7 @@ describe("queryKeys prefixes", () => {
         queryKeys.library.books({ q: "dune" }),
         queryKeys.library.summary(),
         queryKeys.library.lendable("dune"),
+        queryKeys.library.lines({ q: "dune", limit: "3" }),
       ],
     },
     {
@@ -27,6 +28,10 @@ describe("queryKeys prefixes", () => {
     {
       root: queryKeys.audiobooks.all,
       queries: [queryKeys.audiobooks.detail("file-1")],
+    },
+    {
+      root: queryKeys.files.all,
+      queries: [queryKeys.files.transcript("file-1")],
     },
     {
       root: queryKeys.reading.all,
@@ -119,9 +124,11 @@ describe("invalidations", () => {
         queryKeys.library.books({}),
         queryKeys.library.summary(),
         queryKeys.library.lendable("a"),
+        queryKeys.library.lines({ q: "a", limit: "3" }),
       ],
       books: [queryKeys.books.detail("b1")],
       audiobooks: [queryKeys.audiobooks.detail("f1")],
+      files: [queryKeys.files.transcript("f1")],
       reading: [
         queryKeys.reading.book("b1"),
         queryKeys.reading.current(),
@@ -147,12 +154,16 @@ describe("invalidations", () => {
     };
 
     const cases: Array<[InvalidationGroup, string[]]> = [
-      ["catalogue", ["library", "books", "locations", "genres", "reading"]],
+      [
+        "catalogue",
+        ["library", "books", "files", "locations", "genres", "reading"],
+      ],
       [
         "bookAdded",
         [
           "library",
           "books",
+          "files",
           "locations",
           "genres",
           "reading",
@@ -196,5 +207,22 @@ describe("invalidations", () => {
         }
       }
     }
+  });
+
+  it("refreshes the search and the state after a transcript changed", async () => {
+    const client = new QueryClient();
+    const changed = [
+      queryKeys.files.transcript("f1"),
+      queryKeys.library.books({ q: "dune" }),
+    ];
+    const kept = queryKeys.books.detail("b1");
+    for (const key of [...changed, kept]) client.setQueryData(key, "cached");
+
+    await invalidate(client, "transcripts");
+
+    for (const key of changed) {
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(client.getQueryState(kept)?.isInvalidated).toBe(false);
   });
 });

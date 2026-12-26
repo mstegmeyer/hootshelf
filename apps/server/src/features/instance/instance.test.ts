@@ -81,6 +81,7 @@ describe("instance", () => {
       marks: true,
       highlights: true,
       playerSettings: true,
+      transcripts: true,
     });
   });
 

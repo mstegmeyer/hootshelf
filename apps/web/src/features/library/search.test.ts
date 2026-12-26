@@ -2,6 +2,7 @@ import { resources } from "@hootshelf/locales/web";
 import i18next from "i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  apiFilters,
   catalogueLookupOf,
   filtersOf,
   hasFilters,
@@ -193,5 +194,13 @@ describe("isNarrowed", () => {
   it("is false without one, whatever the sort", () => {
     expect(isNarrowed({})).toBe(false);
     expect(isNarrowed({ sort: "title" })).toBe(false);
+  });
+});
+
+describe("apiFilters", () => {
+  it("names the location as the server does", () => {
+    const params = apiFilters({ location: "shelf-1", genre: "none" });
+    expect(params).toEqual({ locationId: "shelf-1", genre: "none" });
+    expect(params).not.toHaveProperty("location");
   });
 });

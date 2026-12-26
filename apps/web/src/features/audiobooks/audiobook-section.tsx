@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -20,6 +20,9 @@ import {
   refreshCatalogue,
 } from "../books/queries";
 import { RemoveFileDialog } from "../books/remove-file-dialog";
+import { LineSearchDialog } from "../transcripts/line-search-dialog";
+import { transcriptQuery } from "../transcripts/queries";
+import { TranscriptDialog } from "../transcripts/transcript-dialog";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
@@ -35,7 +38,7 @@ export function AddAudiobookDialog({
   book: BookDetail;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation(["audiobooks", "transcripts", "common"]);
   const queryClient = useQueryClient();
   const player = usePlayer();
   const toast = useToast();
@@ -72,7 +75,10 @@ export function AddAudiobookDialog({
         {staged ? (
           <>
             <h3 className="font-semibold text-base">{t("add.replaceTitle")}</h3>
-            <p className="text-sm">{t("add.replaceText")}</p>
+            <div className="flex flex-col gap-1 text-sm">
+              <p>{t("add.replaceText")}</p>
+              <p>{t("transcripts:replaceAudiobook")}</p>
+            </div>
             <UploadError kind="audiobook" error={attach.error} />
             <DialogFooter>
               <Button
@@ -114,10 +120,14 @@ export function AudiobookRow({
   book: BookDetail;
   file: FileDetail;
 }) {
-  const { t } = useTranslation(["audiobooks", "books"]);
+  const { t } = useTranslation(["audiobooks", "books", "transcripts"]);
   const format = useFormat();
   const player = usePlayer();
-  const [dialog, setDialog] = useState<"replace" | "remove">();
+  const [dialog, setDialog] = useState<
+    "search" | "transcript" | "replace" | "remove"
+  >();
+  const menu = useRef<HTMLButtonElement>(null);
+  const { data: transcript } = useQuery(transcriptQuery(file.id));
   const close = () => setDialog(undefined);
   const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
@@ -130,8 +140,17 @@ export function AudiobookRow({
       <ListRow
         format="audiobook"
         name={t("books:audiobook.title")}
+        menuRef={menu}
         menu={
           <>
+            {transcript?.transcript && (
+              <DropdownMenuItem onSelect={() => setDialog("search")}>
+                {t("transcripts:search")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => setDialog("transcript")}>
+              {t("transcripts:menu")}
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("replace")}>
               {t("books:contents.newVersion")}
             </DropdownMenuItem>
@@ -157,6 +176,20 @@ export function AudiobookRow({
           </span>
         )}
       </ListRow>
+      {dialog === "search" && (
+        <LineSearchDialog
+          scope={{ fileId: file.id }}
+          closeFocus={() => menu.current}
+          onClose={close}
+        />
+      )}
+      {dialog === "transcript" && (
+        <TranscriptDialog
+          fileId={file.id}
+          closeFocus={() => menu.current}
+          onClose={close}
+        />
+      )}
       {dialog === "replace" && (
         <AddAudiobookDialog book={book} onClose={close} />
       )}

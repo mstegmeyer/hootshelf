@@ -46,6 +46,7 @@ import {
   recoverReplacements,
 } from "../files/replacements.ts";
 import { syncFiles } from "../files/service.ts";
+import { saveTranscript } from "../transcripts/store.ts";
 import { createUpload, openUpload } from "../uploads/service.ts";
 import { importEntry, readStaged, type Staged } from "./staged.ts";
 import { storeAudiobook, syncAudiobook } from "./store.ts";
@@ -262,6 +263,43 @@ describe("adding an audiobook", () => {
     expect(replaced.body.duration).toBeGreaterThanOrEqual(6030);
     expect(replaced.body.files[0]?.path).toBe("Author, Ada/Two Files.m4b");
     expect(readdirSync(audioPath("Author, Ada"))).toEqual(["Two Files.m4b"]);
+  });
+
+  describe("with a transcript", () => {
+    async function transcribed() {
+      const app = await setup();
+      const { id, files } = (await app.addTwoFiles()).body;
+      const fileId = files[0]?.id ?? "";
+      app.db.transaction((tx) =>
+        saveTranscript(tx, {
+          fileId,
+          createdAt: 1,
+          lines: [{ start: 0, end: 900, text: "lag tiefer" }],
+        }),
+      );
+      const counts = () =>
+        ["transcript", "transcript_line", "transcript_index"].map((table) =>
+          app.db.$client.prepare(`select count(*) from ${table}`).pluck().get(),
+        );
+      return { ...app, id, fileId, counts };
+    }
+
+    it("removes the transcript with the old audio", async () => {
+      const { call, inImport, imported, id, counts } = await transcribed();
+      inImport("book.m4b", "Spike Book.m4b");
+      const replaced = await call(`/books/${id}/files`, "POST", {
+        upload: await imported("Spike Book.m4b"),
+        replace: true,
+      });
+      expect(replaced.status).toBe(201);
+      expect(counts()).toEqual([0, 0, 0]);
+    });
+
+    it("removes the transcript with the audiobook", async () => {
+      const { call, fileId, counts } = await transcribed();
+      expect((await call(`/files/${fileId}`, "DELETE")).status).toBe(200);
+      expect(counts()).toEqual([0, 0, 0]);
+    });
   });
 
   it("keeps the new audiobook from a removal confirmed for the old one", async () => {

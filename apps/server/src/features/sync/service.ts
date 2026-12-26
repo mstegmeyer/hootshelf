@@ -27,6 +27,9 @@ import {
   readingProgress,
   series,
   session,
+  transcript,
+  transcriptLine,
+  transcriptWord,
   user,
   verification,
   wishlistLink,
@@ -309,6 +312,9 @@ export const neverExported = [
   hidden(kosyncPlace, "all"),
   // Secrets for OPDS Basic auth; phones use Better Auth sessions instead.
   hidden(appPassword, "all"),
+  hidden(transcript, "all"),
+  hidden(transcriptLine, "all"),
+  hidden(transcriptWord, "all"),
 ];
 
 export const syncFormats = Object.keys(formats).map(Number);

@@ -40,9 +40,11 @@ const byName = (a: Row, b: Row) => String(a.name).localeCompare(String(b.name));
 function structure(sqlite: Database.Database) {
   const tables = sqlite
     .prepare(
-      `select name, sql from sqlite_master where type = 'table'
-         and name not like 'sqlite_%' and name != '__drizzle_migrations'
-         order by name`,
+      `select m.name, m.sql from sqlite_master m
+         join pragma_table_list l
+           on l.name = m.name and l.schema = 'main' and l.type = 'table'
+         where m.name not like 'sqlite_%' and m.name != '__drizzle_migrations'
+         order by m.name`,
     )
     .all() as { name: string; sql: string }[];
   return Object.fromEntries(
@@ -208,6 +210,24 @@ it("turns metadata_source into JSON arrays and drops book_identifier.label", () 
     migrated.prepare("select id, book_id, isbn13 from book_identifier").all(),
   ).toEqual([{ id: "i1", book_id: "b1", isbn13: "9780441013593" }]);
   migrated.close();
+});
+
+it("has the full-text index that schema.ts cannot describe", () => {
+  const sqlite = openDatabase(tempDir()).$client;
+  const virtual = sqlite
+    .prepare(
+      "select name from pragma_table_list where schema = 'main' and type = 'virtual'",
+    )
+    .pluck()
+    .all();
+  expect(virtual).toEqual(["transcript_index"]);
+  expect(
+    sqlite
+      .prepare("select sql from sqlite_master where name = 'transcript_index'")
+      .pluck()
+      .get(),
+  ).toContain("content='', contentless_delete=1, tokenize='ascii'");
+  sqlite.close();
 });
 
 describe("constraints", () => {

@@ -1,0 +1,238 @@
+import { basename } from "node:path";
+import {
+  chapterAt,
+  lineQuery,
+  readTranscript,
+  type TranscriptFile,
+  type TranscriptRefusal,
+  writeWebVtt,
+} from "@hootshelf/core";
+import * as queries from "@hootshelf/queries";
+import { and, asc, between, eq, inArray } from "drizzle-orm";
+import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
+import { countRows, type Db } from "../../db/client.ts";
+import {
+  audioChapter,
+  book,
+  bookFile,
+  transcript,
+  transcriptLine,
+} from "../../db/schema.ts";
+import { tracksOf } from "../audiobooks/store.ts";
+import { coverUrls } from "../books/covers.ts";
+import { librarySource } from "../books/library.ts";
+import { findFileById } from "../files/service.ts";
+import { findLines } from "./line-search-thread.ts";
+import {
+  lineRoom,
+  linesOf,
+  removeTranscript,
+  saveTranscript,
+} from "./store.ts";
+
+function findAudiobook(db: Pick<Db, "select">, fileId: string) {
+  const file = findFileById(db, fileId);
+  if (file.format !== "audio") {
+    throw new ApiError(400, "not_audiobook", "The file is not an audiobook");
+  }
+  return file;
+}
+
+const transcriptTracks = (db: Db, fileId: string) =>
+  tracksOf(db, fileId).map(({ path, duration }) => ({
+    name: basename(path),
+    duration,
+  }));
+
+const findTranscript = (db: Db, fileId: string) =>
+  db.select().from(transcript).where(eq(transcript.fileId, fileId)).get();
+
+export function transcriptState(db: Db, fileId: string) {
+  const { createdAt } = findAudiobook(db, fileId);
+  const found = findTranscript(db, fileId);
+  return {
+    createdAt,
+    tracks: transcriptTracks(db, fileId),
+    transcript: found
+      ? {
+          createdAt: found.createdAt,
+          lines: countRows(
+            db,
+            transcriptLine,
+            between(transcriptLine.id, ...linesOf(found.id)),
+          ),
+        }
+      : null,
+  };
+}
+
+function refusalMessage(refused: TranscriptRefusal) {
+  switch (refused.reason) {
+    case "unknownLength":
+      return `The length of the track ${refused.track} is unknown`;
+    case "wrongNumber":
+      return `Send one file, or one for each of the ${refused.tracks} tracks, not ${refused.files}`;
+    case "notWebVtt":
+      return `${refused.file} is not a WebVTT file`;
+    case "noLines":
+      return `${refused.file} has no lines`;
+    case "afterEnd":
+      return `${refused.file} has a line at ${refused.start} ms, but its audio ends at ${refused.end} ms`;
+  }
+}
+
+/** Stores the files as the audiobook's transcript, if it is still the audio of `createdAt`. */
+export function uploadTranscript(
+  db: Db,
+  clock: Clock,
+  fileId: string,
+  { createdAt, files }: { createdAt: number; files: TranscriptFile[] },
+) {
+  findAudiobook(db, fileId);
+  const read = readTranscript(files, transcriptTracks(db, fileId));
+  db.transaction((tx) => {
+    // A replaced audiobook keeps its id. Checked before the files, which may
+    // only fail to fit because the tracks are others now.
+    if (findAudiobook(tx, fileId).createdAt !== createdAt) {
+      throw new ApiError(
+        409,
+        "audiobook_replaced",
+        "The audiobook was replaced in the meantime",
+      );
+    }
+    if ("refused" in read) {
+      throw new ApiError(
+        400,
+        "invalid_transcript",
+        refusalMessage(read.refused),
+      );
+    }
+    saveTranscript(tx, { fileId, createdAt: clock.now(), lines: read.lines });
+  });
+  return transcriptState(db, fileId);
+}
+
+/** The whole book's transcript as one WebVTT file, and the book's title. */
+export function transcriptDownload(db: Db, fileId: string) {
+  const { bookId } = findAudiobook(db, fileId);
+  const found = findTranscript(db, fileId);
+  if (!found) {
+    throw new ApiError(404, "not_found", "The audiobook has no transcript");
+  }
+  const lines = db
+    .select()
+    .from(transcriptLine)
+    .where(between(transcriptLine.id, ...linesOf(found.id)))
+    .orderBy(asc(transcriptLine.id))
+    .all();
+  const title = db
+    .select({ title: book.title })
+    .from(book)
+    .where(eq(book.id, bookId))
+    .get()?.title;
+  return { title, text: writeWebVtt(lines) };
+}
+
+export function deleteTranscript(db: Db, fileId: string) {
+  findAudiobook(db, fileId);
+  db.transaction((tx) => removeTranscript(tx, fileId));
+}
+
+/** The transcripts of the books that `filters` leave, by their ids. */
+function searchedTranscripts(
+  db: Db,
+  userId: string,
+  filters: queries.LibraryFilters,
+  fileId: string | undefined,
+) {
+  const rows = db
+    .select({
+      id: transcript.id,
+      fileId: transcript.fileId,
+      bookId: book.id,
+      title: book.title,
+      foldedTitle: book.foldedTitle,
+      authors: book.authors,
+      coverPath: book.coverPath,
+    })
+    .from(transcript)
+    .innerJoin(bookFile, eq(bookFile.id, transcript.fileId))
+    .innerJoin(book, eq(book.id, bookFile.bookId))
+    .where(
+      and(
+        queries.libraryWhere(db, librarySource, userId, filters),
+        fileId ? eq(transcript.fileId, fileId) : undefined,
+      ),
+    )
+    .all();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+function chaptersOf(db: Db, fileIds: string[]) {
+  const rows = db
+    .select()
+    .from(audioChapter)
+    .where(inArray(audioChapter.fileId, fileIds))
+    .orderBy(asc(audioChapter.position))
+    .all();
+  return Map.groupBy(rows, (row) => row.fileId);
+}
+
+/** The lines that come closest to `q`, the best first. */
+export async function searchTranscripts(
+  db: Db,
+  userId: string,
+  {
+    q,
+    fileId,
+    limit,
+    ...filters
+  }: queries.LibraryFilters & { q: string; fileId?: string; limit: number },
+) {
+  const words = lineQuery(q);
+  if (!words) return [];
+  const searched = searchedTranscripts(db, userId, filters, fileId);
+  if (searched.size === 0) return [];
+  const lines = await findLines(db.$client.name, {
+    words,
+    transcripts:
+      searched.size === countRows(db, transcript) ? null : [...searched.keys()],
+    limit,
+  });
+
+  const hits = lines
+    // A transcript uploaded during the search has no book here.
+    .flatMap((line) => {
+      const of = searched.get(Math.floor(line.id / lineRoom));
+      return of ? [{ ...line, of }] : [];
+    })
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        compareText(a.of.foldedTitle, b.of.foldedTitle) ||
+        a.start - b.start,
+    )
+    .slice(0, limit);
+  const chapters = chaptersOf(
+    db,
+    hits.map((hit) => hit.of.fileId),
+  );
+  return hits.map(({ start, text, of }) => {
+    const own = chapters.get(of.fileId);
+    // Only the chapter's end, which is not used, needs the book's duration.
+    const chapter = own && chapterAt({ duration: 0, chapters: own }, start);
+    return {
+      bookId: of.bookId,
+      fileId: of.fileId,
+      title: of.title,
+      authors: of.authors,
+      coverUrl: coverUrls(of.bookId, of.coverPath).coverUrl,
+      start,
+      text,
+      chapter: chapter ? { index: chapter.index, title: chapter.title } : null,
+    };
+  });
+}
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

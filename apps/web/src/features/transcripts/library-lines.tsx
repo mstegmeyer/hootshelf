@@ -1,0 +1,62 @@
+import { lineQuery } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
+import { Button } from "../../components/ui/button";
+import type { LibraryFilters } from "../library/search";
+import { LineHits } from "./line-hits";
+import { LineSearchDialog } from "./line-search-dialog";
+import { linesQuery } from "./queries";
+
+const shown = 3;
+
+/**
+ * Lines from audiobooks that fit the Library's search. Without any, the page
+ * looks as it would without transcripts.
+ */
+export function LibraryLines({ filters }: { filters: LibraryFilters }) {
+  // The search field has waited for the last key already.
+  const q = filters.q ?? "";
+  // Unmounted while too short, so no earlier hits come back with new words.
+  return lineQuery(q) && <Lines q={q} filters={filters} />;
+}
+
+function Lines({ q, filters }: { q: string; filters: LibraryFilters }) {
+  const { t } = useTranslation("transcripts");
+  const headingId = useId();
+  const [all, setAll] = useState(false);
+  const { data, error, refetch } = useQuery(linesQuery(q, shown, { filters }));
+  if (data ? data.items.length === 0 : !error) return null;
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="mt-8 flex max-w-3xl flex-col gap-2"
+    >
+      <h2 id={headingId} className="font-semibold text-base">
+        {t("inAudiobooks")}
+      </h2>
+      {data ? (
+        <LineHits hits={data.items} />
+      ) : (
+        error && <QueryError error={error} onRetry={() => void refetch()} />
+      )}
+      {data?.items.length === shown && (
+        <Button
+          variant="secondary"
+          onClick={() => setAll(true)}
+          className="self-start"
+        >
+          {t("showAll")}
+        </Button>
+      )}
+      {all && (
+        <LineSearchDialog
+          q={q}
+          scope={{ filters }}
+          onClose={() => setAll(false)}
+        />
+      )}
+    </section>
+  );
+}

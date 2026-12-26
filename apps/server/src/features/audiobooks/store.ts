@@ -38,6 +38,7 @@ import {
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { relocateMarks } from "../marks/relocate.ts";
+import { removeTranscript } from "../transcripts/store.ts";
 import { isAudioFile } from "./read.ts";
 import { type Staged, stagedCover } from "./staged.ts";
 
@@ -283,6 +284,7 @@ async function storeInTurn(
           tx.update(bookFile).set(fields).where(eq(bookFile.id, fileId)).run();
           tx.delete(audioTrack).where(eq(audioTrack.fileId, fileId)).run();
           tx.delete(audioChapter).where(eq(audioChapter.fileId, fileId)).run();
+          removeTranscript(tx, fileId);
         } else {
           fileId = tx
             .insert(bookFile)
@@ -471,7 +473,10 @@ export function removeAudiobook(
       await removeEmptyFolders(audiobookDir, file.path);
     }
     await removeEmptyParents(audiobookDir, file.path);
-    db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+    db.transaction((tx) => {
+      removeTranscript(tx, file.id);
+      tx.delete(bookFile).where(eq(bookFile.id, file.id)).run();
+    });
     return true;
   });
 }

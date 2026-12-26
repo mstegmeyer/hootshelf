@@ -1419,6 +1419,8 @@
                   "upload_incomplete",
                   "is_audiobook",
                   "not_audiobook",
+                  "invalid_transcript",
+                  "audiobook_replaced",
                   "too_many_files",
                   "piece_in_progress",
                   "offset_mismatch",
@@ -3622,6 +3624,103 @@
           }
         },
         "required": ["hash"],
+        "type": "object"
+      },
+      "TranscriptHit": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bookId": {
+            "type": "string"
+          },
+          "chapter": {
+            "description": "Null for an audiobook without chapters",
+            "nullable": true,
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": ["index", "title"],
+            "type": "object"
+          },
+          "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string"
+          },
+          "start": {
+            "description": "Milliseconds on the whole audiobook's timeline",
+            "type": "integer"
+          },
+          "text": {
+            "description": "The line as plain text, with the next one when the hit runs on",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookId",
+          "fileId",
+          "title",
+          "authors",
+          "coverUrl",
+          "start",
+          "text",
+          "chapter"
+        ],
+        "type": "object"
+      },
+      "TranscriptState": {
+        "properties": {
+          "createdAt": {
+            "description": "The audiobook's `createdAt`; an upload sends it back",
+            "type": "integer"
+          },
+          "tracks": {
+            "description": "In playing order",
+            "items": {
+              "properties": {
+                "duration": {
+                  "description": "Milliseconds, 0 when unknown",
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "The file's name",
+                  "type": "string"
+                }
+              },
+              "required": ["name", "duration"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "transcript": {
+            "nullable": true,
+            "properties": {
+              "createdAt": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "integer"
+              }
+            },
+            "required": ["createdAt", "lines"],
+            "type": "object"
+          }
+        },
+        "required": ["createdAt", "tracks", "transcript"],
         "type": "object"
       },
       "UndatedRead": {
@@ -8592,6 +8691,365 @@
         "tags": ["Files"]
       }
     },
+    "/api/v1/files/{fileId}/transcript": {
+      "delete": {
+        "description": "Also succeeds when there is none. An e-book gives 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The audiobook has no transcript"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Remove an audiobook's transcript",
+        "tags": ["Files"]
+      },
+      "get": {
+        "description": "An e-book gives 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptState"
+                }
+              }
+            },
+            "description": "The audiobook's tracks and transcript"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Whether an audiobook has a transcript",
+        "tags": ["Files"]
+      },
+      "put": {
+        "description": "Stores WebVTT files in place of the audiobook's transcript: one for the whole book, or one for each track, matched by name and else in the order of their names. Up to 10 MB, 413 `file_too_large` beyond. Files that do not fit the audiobook give 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "createdAt": {
+                    "type": "integer"
+                  },
+                  "files": {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["name", "text"],
+                      "type": "object"
+                    },
+                    "maxItems": 1000,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": ["createdAt", "files"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptState"
+                }
+              }
+            },
+            "description": "The stored transcript"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The file is too large"
+          },
+          "507": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The demo has no room for more files"
+          }
+        },
+        "summary": "Upload an audiobook's transcript",
+        "tags": ["Files"]
+      }
+    },
+    "/api/v1/files/{fileId}/transcript.vtt": {
+      "get": {
+        "description": "The whole book as one WebVTT file. 404 without a transcript; an e-book gives 400 `not_audiobook`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/vtt": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The transcript"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Download an audiobook's transcript",
+        "tags": ["Files"]
+      }
+    },
     "/api/v1/genres": {
       "get": {
         "description": "`bookCount` counts every book with the genre.",
@@ -9466,6 +9924,10 @@
                           "description": "Whether the server keeps the player's settings (`/account/player-settings`); absent on older servers",
                           "type": "boolean"
                         },
+                        "transcripts": {
+                          "description": "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
+                          "type": "boolean"
+                        },
                         "wishlistLinks": {
                           "description": "People without an account may open wishlists by link; an admin can turn this off",
                           "type": "boolean"
@@ -9481,7 +9943,8 @@
                         "wishlistLinks",
                         "marks",
                         "highlights",
-                        "playerSettings"
+                        "playerSettings",
+                        "transcripts"
                       ],
                       "type": "object"
                     },
@@ -15892,6 +16355,190 @@
         },
         "summary": "Pull a copy of the library",
         "tags": ["Sync"]
+      }
+    },
+    "/api/v1/transcripts/search": {
+      "get": {
+        "description": "Lines with the phrase `q` come first, then those with all its words, then those with similar ones; among equals by book title, then time. Empty while `q` has fewer than three letters. Takes the filters of `GET /books`.",
+        "parameters": [
+          {
+            "description": "The words remembered",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "The words remembered",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+            "in": "query",
+            "name": "locationId",
+            "required": false,
+            "schema": {
+              "description": "Only books with a copy here or in a location inside, or `none` for books with a copy in no location",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+            "in": "query",
+            "name": "availability",
+            "required": false,
+            "schema": {
+              "description": "As the items' `availability`: `lent` when the book has copies and every one is lent out, `shelf` otherwise, also for a book owned only as a file",
+              "enum": ["shelf", "lent"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "description": "`print`: with a copy; `ebook`: with an EPUB or PDF; `audiobook`: with an audiobook",
+              "enum": ["print", "ebook", "audiobook"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The signed-in user's current reading status",
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "description": "The signed-in user's current reading status",
+              "enum": ["want", "reading", "read", "abandoned", "none"],
+              "type": "string"
+            }
+          },
+          {
+            "description": "A genre's id, or `none` for books without a genre",
+            "in": "query",
+            "name": "genre",
+            "required": false,
+            "schema": {
+              "description": "A genre's id, or `none` for books without a genre",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A narrator's name: only books that list it, as written",
+            "in": "query",
+            "name": "narrator",
+            "required": false,
+            "schema": {
+              "description": "A narrator's name: only books that list it, as written",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A series's id; books sort by their position in the series unless `sort` is given",
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this audiobook",
+            "in": "query",
+            "name": "fileId",
+            "required": false,
+            "schema": {
+              "description": "Only this audiobook",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/TranscriptHit"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The lines found, the best first"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Search the transcripts for a line",
+        "tags": ["Files"]
       }
     },
     "/api/v1/uploads": {

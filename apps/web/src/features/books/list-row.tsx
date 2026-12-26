@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -18,6 +18,7 @@ export function ListRow({
   badge,
   action,
   menu,
+  menuRef,
   children,
 }: {
   format: "print" | "ebook" | "audiobook";
@@ -26,6 +27,8 @@ export function ListRow({
   action?: ReactNode;
   /** The items of the "…" menu. */
   menu?: ReactNode;
+  /** The "…" itself, for what has to give focus back to it. */
+  menuRef?: Ref<HTMLButtonElement>;
   /** The lines under the name. */
   children: ReactNode;
 }) {
@@ -50,6 +53,7 @@ export function ListRow({
         {menu && (
           <DropdownMenu>
             <DropdownMenuTrigger
+              ref={menuRef}
               aria-label={t("contents.more", { name })}
               className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
             >

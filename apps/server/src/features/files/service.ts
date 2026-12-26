@@ -28,7 +28,7 @@ export const downloadName = (path: string) =>
 export const trackUrl = (fileId: string, position: number) =>
   `/api/v1/files/${fileId}/tracks/${position}`;
 
-export function findFileById(db: Db, fileId: string) {
+export function findFileById(db: Pick<Db, "select">, fileId: string) {
   const file = db.select().from(bookFile).where(eq(bookFile.id, fileId)).get();
   if (!file) throw new ApiError(404, "not_found", "File not found");
   return file;
