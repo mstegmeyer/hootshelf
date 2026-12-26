@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { pathsIn } from "../config.ts";
 import { recoverReplacements } from "../features/files/replacements.ts";
 import { copyMigrationsBefore } from "../test/migrations.ts";
 import { openDatabase } from "./client.ts";
@@ -47,10 +48,10 @@ it("completes track paths so that a move recorded before the update is undone", 
 
   const db = openDatabase(dir);
   vi.spyOn(console, "log").mockImplementation(() => {});
-  await recoverReplacements(db, {
-    audiobookDir,
-    ebookDir: join(dir, "ebooks"),
-  });
+  await recoverReplacements(
+    db,
+    pathsIn({ dataDir: dir, audiobookDir, ebookDir: join(dir, "ebooks") }),
+  );
 
   const path = db.select().from(audioTrack).get()?.path ?? "";
   expect(path).toBe("Author, Ada/Two Files/CD 1/01 one.mp3");

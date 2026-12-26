@@ -198,7 +198,7 @@ function leadsThrough(root: string, path: string, folder: string) {
 }
 
 /** Whether the folder is gone, as it held nothing but system files. */
-async function removeIfEmpty(root: string, folder: string) {
+export async function removeIfEmpty(root: string, folder: string) {
   // A change holds its names before it makes their folders, so with nothing
   // between this look and what follows, no folder goes that waits for a file,
   // and no copy that is under way.

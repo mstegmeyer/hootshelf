@@ -1468,7 +1468,7 @@ describe("recovering at startup", () => {
 
     await recoverReplacements(app.db, app.paths);
     expect(readdirSync(onDisk("Unknown author"))).toEqual([aside]);
-    expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([]);
+    expect(existsSync(onDisk("Eco, Umberto"))).toBe(false);
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0]?.[0]).toContain(aside);
 
@@ -1621,6 +1621,16 @@ describe("recovering at startup", () => {
     expect((await attach(added.id, buildPdf("second"), true)).status).toBe(201);
     expect(pendingEntries(app.db)).toEqual([]);
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  it("removes the folder that a stop after a move left empty", async () => {
+    const { app, file } = await withPdf();
+    mkdirSync(join(app.ebookDir, "Eco, Umberto/Rose"), { recursive: true });
+    await recover(app);
+    expect(readdirSync(app.ebookDir, { recursive: true }).sort()).toEqual([
+      "Unknown author",
+      file.path,
+    ]);
   });
 
   it("deletes leftover asides and temporary files, and nothing else", async () => {

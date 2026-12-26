@@ -127,7 +127,7 @@ const audiobookPaths = (db: Db, audiobookDir: string, ownId?: string) =>
     .map(caseless);
 
 /** Whether both are one folder, also by a link (the dot follows it) or a second mount. */
-const isSameFolder = (a: string, b: string) =>
+export const isSameFolder = (a: string, b: string) =>
   a === b || isSameEntry(`${a}/.`, `${b}/.`);
 
 /**
@@ -163,7 +163,7 @@ export type AudiobookPlace = {
   others: string[];
 };
 
-const reservedFolders = [importFolder, uploadsFolder];
+export const reservedFolders = [importFolder, uploadsFolder];
 
 const audioName = (path: string) => withoutAudioEnding(caseless(path));
 

@@ -2599,12 +2599,15 @@ describe("recovering at startup", () => {
 
       vi.mocked(console.warn).mockClear();
       await recoverReplacements(app.db, app.paths);
-      expect(treeOf(app.audiobookDir)).toEqual(tree);
+      // The folder is empty while its audiobook is aside.
+      const { "Author, Ada": _, ...files } = tree;
+      expect(treeOf(app.audiobookDir)).toEqual(files);
       expect(console.warn).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining(aside),
       );
 
       // Put back by hand, so that nothing needs an aside any more.
+      mkdirSync(app.audioPath("Author, Ada"));
       renameSync(app.audioPath(aside), app.audioPath("Author, Ada/Two Files"));
       mkdirSync(app.audioPath(aside));
       await recoverReplacements(app.db, app.paths);
@@ -2786,5 +2789,60 @@ describe("recovering at startup", () => {
     for (const kept of [notOurs, bookDir, importDir, uploadsDir]) {
       expect(existsSync(join(kept, "file.mp3"))).toBe(true);
     }
+  });
+
+  it("removes the folders that a stop left empty, and no others", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+    const app = await setup(
+      createTestApp({ AUDIOBOOK_DIR: dataDir }, { dataDir }),
+    );
+    const { audioPath, ebookDir, paths } = app;
+    await addSingle(app, { title: "Dune" });
+    const gone = [
+      "Author, Ada/Dune",
+      "Author, Ada/$100",
+      "Gone, Lee/Title/CD 1",
+      "Top",
+    ];
+    const kept = [
+      "_import/Empty",
+      "_uploads/empty",
+      "lost+found",
+      "#recycle",
+      "Syncthing/.stfolder",
+    ];
+    for (const folder of [...gone, ...kept]) {
+      mkdirSync(audioPath(folder), { recursive: true });
+    }
+    writeFileSync(audioPath("Gone, Lee/Title/.DS_Store"), "system");
+    mkdirSync(audioPath("Top/@eaDir"));
+    writeFileSync(audioPath("Top/@eaDir/SYNO"), "system");
+    symlinkSync("nowhere", audioPath("Author, Ada/link"));
+
+    await recoverReplacements(app.db, paths);
+
+    expect(readdirSync(audioPath("Author, Ada")).sort()).toEqual([
+      "Dune.m4b",
+      "link",
+    ]);
+    expect(existsSync(audioPath("Gone, Lee"))).toBe(false);
+    expect(existsSync(audioPath("Top"))).toBe(false);
+    for (const folder of kept) {
+      expect(existsSync(audioPath(folder))).toBe(true);
+    }
+    // A folder of its own inside this one.
+    expect(existsSync(ebookDir)).toBe(true);
+  });
+
+  it("removes no folder when none is there", async () => {
+    const { db, paths } = await setup();
+    rmSync(paths.audiobookDir, { recursive: true });
+    rmSync(paths.ebookDir, { recursive: true });
+    await recoverReplacements(db, paths);
+    expect(existsSync(paths.audiobookDir)).toBe(false);
+
+    mkdirSync(paths.audiobookDir);
+    await recoverReplacements(db, paths);
+    expect(existsSync(paths.audiobookDir)).toBe(true);
   });
 });
