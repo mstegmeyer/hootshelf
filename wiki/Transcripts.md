@@ -3,7 +3,8 @@
 A transcript is the text of an audiobook with the time of every line. With one
 you can [search for a line you remember](#searching-for-a-line) and play from
 there, and [read along](#read-along) while you listen, in the browser and in the
-phone apps.
+phone apps. In the [public demo](https://demo.hootshelf.com), _Aesop's Fables_ has
+one to try.
 
 ![A book's page with its audiobook playing and the text above the player, the line being spoken marked](images/read-along.webp)
 

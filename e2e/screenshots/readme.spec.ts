@@ -207,20 +207,16 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
   const request = page.request;
   await signIn(request, mara);
   await waitForCovers(request);
-  const aesop = await bookId(request, "Aesop's Fables");
 
-  await page.goto(`/books/${aesop}`);
+  // Aesop's Fables has a transcript already.
+  const untranscribed = await bookId(request, "Fairy Tales and Stories");
+  await page.goto(`/books/${untranscribed}`);
   await rowAction(page, contentsRow(page, "Audiobook"), "Transcript…");
   const dialog = page.getByRole("dialog", { name: "Transcript" });
   await dialog
     .getByRole("button", { name: "Transcribe in this browser" })
     .waitFor();
   await shoot(page, "transcript", 1400);
-  await dialog
-    .locator("input[type=file]")
-    .setInputFiles(join(import.meta.dirname, "aesops-fables.vtt"));
-  await dialog.getByRole("button", { name: "Save transcript" }).click();
-  await dialog.getByText(/^Added on/).waitFor();
 
   await page.goto("/library");
   await page
@@ -233,7 +229,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
     .waitFor();
   await shoot(page, "library-lines", 1400);
 
-  await page.goto(`/books/${aesop}`);
+  await page.goto(`/books/${await bookId(request, "Aesop's Fables")}`);
   await page
     .getByRole("button", { name: /^(Listen|Continue listening)$/ })
     .first()

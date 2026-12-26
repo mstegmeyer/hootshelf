@@ -185,6 +185,12 @@ export async function seedDemo(
       info.isDirectory() ? stagedDir : join(stagedDir, basename(source)),
       { recursive: true },
     );
+    if (entry.transcript) {
+      await cp(
+        join(demoFolder, entry.transcript),
+        join(stagedDir, entry.transcript),
+      );
+    }
     const opened = await openUpload(db, paths, uploadId);
     if (opened.kind !== "audiobook") {
       throw new Error(`Demo audiobook ${entry.source} is not an audiobook`);

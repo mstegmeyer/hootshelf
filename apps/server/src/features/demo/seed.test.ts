@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { languages } from "@hootshelf/locales/web";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
@@ -168,6 +168,41 @@ describe("demo seed", () => {
 
     const leftover = await readdir(paths.uploadsDir).catch(() => []);
     expect(leftover).toEqual([]);
+  });
+
+  it("has a transcript for one of its audiobooks", async () => {
+    const { db, audiobookDir, request, signIn } = await seeded();
+    const token = (await signIn("ben@example.com", "hootshelf")).token ?? "";
+    const files = db
+      .select({ id: bookFile.id, path: bookFile.path, title: book.title })
+      .from(bookFile)
+      .innerJoin(book, eq(book.id, bookFile.bookId))
+      .where(eq(bookFile.format, "audio"))
+      .orderBy(asc(book.title))
+      .all();
+    const transcripts = await Promise.all(
+      files.map(async ({ id, title }) => {
+        const res = await request(`/api/v1/files/${id}/transcript`, { token });
+        const { transcript } = (await res.json()) as { transcript: unknown };
+        return { title, transcript };
+      }),
+    );
+    expect(transcripts).toEqual([
+      {
+        title: "Aesop's Fables",
+        transcript: expect.objectContaining({
+          lines: 130,
+          until: null,
+          hasCopies: true,
+        }),
+      },
+      { title: "Fairy Tales and Stories", transcript: null },
+    ]);
+    const aesop = files[0]?.path ?? "";
+    expect(aesop).toMatch(/\.m4b$/);
+    expect(
+      await readFile(join(audiobookDir, aesop.replace(/m4b$/, "vtt")), "utf8"),
+    ).toContain("the daughter of a king of Athens");
   });
 
   it("moves the dates to the reset day", async () => {

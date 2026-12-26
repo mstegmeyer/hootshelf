@@ -595,6 +595,8 @@ export const audiobooks: {
   source: string;
   genre: string;
   language: "en" | "de";
+  /** A WebVTT file beside the source, named like it. */
+  transcript?: string;
   title?: string;
   authors?: string[];
   publishedYear?: number;
@@ -604,6 +606,7 @@ export const audiobooks: {
     source: aesop,
     genre: "classic",
     language: "en",
+    transcript: "aesop_aesops-fables.vtt",
   },
   {
     source: fairyTales,

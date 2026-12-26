@@ -3,10 +3,10 @@
 With `DEMO=on` (boolean settings accept `on`/`true`/`1` and `off`/`false`/`0`),
 every start of the server empties the instance and fills it
 with a demo household: a person for each language, a library of books (including
-public-domain e-books and audiobooks) with reading history, loans and a
-wishlist. A cron job restarts the container every 4 hours, so whatever visitors
-do is gone by the next reset. The sign-in pages offer the demo accounts, one tap
-each, and say when the demo resets.
+public-domain e-books and audiobooks, one with a [transcript](Transcripts.md))
+with reading history, loans and a wishlist. A cron job restarts the container
+every 4 hours, so whatever visitors do is gone by the next reset. The sign-in
+pages offer the demo accounts, one tap each, and say when the demo resets.
 
 | Account              | Role   | Language      | Password    |
 | -------------------- | ------ | ------------- | ----------- |
