@@ -133,9 +133,16 @@ does, also put back your copies of `/ebook` and `/audiobook` from before it.
    `ls -l /data` that `library.before-update.db` is from the day of the update.
    An update that did not change the database wrote none; then leave the files
    alone and go on with step 4.
-3. In `/data`, delete `library.db-wal` and `library.db-shm` if they are there,
-   and rename `library.before-update.db` to `library.db`.
+3. In `/data`, rename `library.db` to `library.after-update.db`, and
+   `library.db-wal` and `library.db-shm`, if they are there, to
+   `library.after-update.db-wal` and `library.after-update.db-shm`. Only these
+   know the new names of your files, and lead back to the newer version. Then
+   rename `library.before-update.db` to `library.db`.
 4. Put the older version in place of `latest` and run `docker compose up -d`.
+
+If audiobooks or e-books show as missing after that, `/ebook` or `/audiobook` is
+not the copy from before the update. Do not remove or replace them before the
+folders are back: the older version can delete other books' files with them.
 
 ### From 0.3 or earlier
 
