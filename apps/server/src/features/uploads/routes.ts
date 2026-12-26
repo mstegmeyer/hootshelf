@@ -88,7 +88,13 @@ const UploadState = z
     id: z.string(),
     files: z.array(
       z.object({
-        name: z.string(),
+        name: z.string().openapi({
+          description: "The file's path inside the upload",
+        }),
+        sentAs: z.string().optional().openapi({
+          description:
+            "The `name` it was sent under, when that differs from its path",
+        }),
         size: z.number().int(),
         complete: z.boolean(),
       }),
@@ -559,7 +565,7 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Send a piece of a file",
       middleware: [requireRoom] as const,
-      description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book or up to 500 audio files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A and M4B give 400 \`unsupported_file\`.`,
+      description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; characters that no disk takes are replaced, and a number is added where that makes two names the same. \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book or up to 500 audio files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A and M4B give 400 \`unsupported_file\`.`,
       request: {
         params: UploadParams,
         query: PieceQuery,

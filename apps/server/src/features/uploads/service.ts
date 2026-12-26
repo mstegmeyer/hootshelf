@@ -41,6 +41,7 @@ import {
   storeEbook,
 } from "../ebooks/store.ts";
 import { assertNotInLibrary, safeName } from "../files/common.ts";
+import { inTurn } from "../files/turns.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
@@ -56,6 +57,8 @@ const totalSuffix = ".total";
 const maxNameBytes = 255 - partSuffix.length - totalSuffix.length;
 // An upload of an import entry is a file that names the entry.
 const importSuffix = ".import";
+// Beside an upload's folder, as the folder itself moves into the library.
+const namesSuffix = ".names";
 
 const isPathCollision = (error: unknown) => {
   const code = fsErrorCode(error);
@@ -73,11 +76,18 @@ const notComplete = () =>
 const isEbookName = (name: string) => /\.(epub|pdf)$/i.test(name);
 const isSupported = (name: string) => isAudioFile(name) || isEbookName(name);
 
-/** Where the upload lives: a folder for sent files, a file for an import entry. */
+/**
+ * Where the upload lives: a folder for sent files with a file of the names
+ * they were sent under, or a file for an import entry.
+ */
 function pathsOf(paths: Paths, id: string) {
   if (!uploadId.test(id)) throw notFound();
   const base = join(paths.uploadsDir, id);
-  return { folder: base, reference: `${base}${importSuffix}` };
+  return {
+    folder: base,
+    names: `${base}${namesSuffix}`,
+    reference: `${base}${importSuffix}`,
+  };
 }
 
 type Found =
@@ -105,6 +115,10 @@ export async function deleteStaleUploads(paths: Paths, clock: Clock) {
   const root = paths.uploadsDir;
   const names = await readdir(root).catch(() => [] as string[]);
   for (const name of names) {
+    const isOfUpload =
+      name.endsWith(namesSuffix) &&
+      names.includes(name.slice(0, -namesSuffix.length));
+    if (isOfUpload) continue;
     const path = join(root, name);
     const newest = await newestChange(path).catch(() => null);
     if (newest !== null && clock.now() - newest > uploadMaxAge) {
@@ -113,6 +127,7 @@ export async function deleteStaleUploads(paths: Paths, clock: Clock) {
         : name;
       openedCache.delete(join(root, id));
       await rm(path, { recursive: true, force: true });
+      await rm(`${path}${namesSuffix}`, { force: true });
     }
   }
 }
@@ -167,6 +182,9 @@ export async function uploadState(paths: Paths, id: string) {
     }
     return { files };
   }
+  const sentAs = new Map(
+    [...(await readNames(paths, id))].map(([sent, path]) => [path, sent]),
+  );
   for (const path of (await filesIn(found.folder)).sort()) {
     if (path.endsWith(totalSuffix)) continue;
     const complete = !path.endsWith(partSuffix);
@@ -175,8 +193,11 @@ export async function uploadState(paths: Paths, id: string) {
       throw error;
     });
     if (!info) continue;
+    const name = complete ? path : path.slice(0, -partSuffix.length);
+    const sent = sentAs.get(name) ?? name;
     files.push({
-      name: complete ? path : path.slice(0, -partSuffix.length),
+      name,
+      ...(sent === name ? {} : { sentAs: sent }),
       size: info.size,
       complete,
     });
@@ -185,36 +206,75 @@ export async function uploadState(paths: Paths, id: string) {
 }
 
 /**
- * A file or folder name of the upload made safe. It stays whole if a disk can
+ * A file or folder name of the upload made safe, with a number before its
+ * ending when it is not the first of that name. It stays whole if a disk can
  * hold it, as tracks without tags are ordered and titled by their names. A
- * longer one is cut before its ending and told apart by a hash, not a number:
- * every piece brings only the name, which has to lead to the same file again.
+ * longer one is cut before its ending and told apart by a hash.
  */
-function segmentOf(text: string) {
+function segmentOf(text: string, nth = 1) {
   const name = safeName(text, { maxLength: Number.POSITIVE_INFINITY });
-  if (Buffer.byteLength(name) <= maxNameBytes) return name;
+  const ending = isSupported(name) ? extname(name) : "";
+  const end = `${nth > 1 ? ` (${nth})` : ""}${ending}`;
+  const whole = name.slice(0, name.length - ending.length) + end;
+  if (Buffer.byteLength(whole) <= maxNameBytes) return whole;
   const hash = createHash("sha256").update(text).digest("hex").slice(0, 16);
-  const end = ` ${hash}${isSupported(name) ? extname(name) : ""}`;
-  const start = Buffer.from(name).subarray(0, maxNameBytes - end.length);
+  const cutEnd = ` ${hash}${end}`;
+  const start = Buffer.from(name).subarray(0, maxNameBytes - cutEnd.length);
   // As a stream, a character that was cut in half is left out.
-  return new TextDecoder().decode(start, { stream: true }) + end;
+  return new TextDecoder().decode(start, { stream: true }) + cutEnd;
 }
 
-/** The file's path inside the upload, every segment made safe. */
-function pathOf(name: string) {
-  const segments = name
-    .split("/")
-    .filter((segment) => segment !== "")
-    .map(segmentOf);
+/** The files and folders sent to the upload, with their paths inside it. */
+async function readNames(paths: Paths, id: string) {
+  const text = await readFile(pathsOf(paths, id).names, "utf8").catch(
+    (error) => {
+      if (fsErrorCode(error) === "ENOENT") return "[]";
+      throw error;
+    },
+  );
+  return new Map(JSON.parse(text) as [sent: string, path: string][]);
+}
+
+/**
+ * The file's path inside the upload, every segment made safe. Names that
+ * become the same, compared without case for case-insensitive file systems, get
+ * a number. Which name has which path is kept: every piece brings only the
+ * name, which has to lead to the same file again, also after a restart.
+ */
+async function pathOf(paths: Paths, id: string, name: string) {
+  const segments = name.split("/").filter((segment) => segment !== "");
   const last = segments.at(-1);
-  if (last === undefined || !isSupported(last)) {
+  if (last === undefined || !isSupported(segmentOf(last))) {
     throw new ApiError(
       400,
       "unsupported_file",
       "Only EPUB, PDF, MP3, M4A and M4B files can be added",
     );
   }
-  return segments.join("/");
+  const file = pathsOf(paths, id).names;
+  return inTurn(file, async () => {
+    const names = await readNames(paths, id);
+    const known = names.size;
+    const taken = new Set([...names.values()].map((it) => it.toLowerCase()));
+    let path = "";
+    for (const [index, segment] of segments.entries()) {
+      const sent = segments.slice(0, index + 1).join("/");
+      const parent = path && `${path}/`;
+      let own = names.get(sent);
+      for (let nth = 1; own === undefined; nth++) {
+        const wanted = parent + segmentOf(segment, nth);
+        if (!taken.has(wanted.toLowerCase())) own = wanted;
+      }
+      names.set(sent, own);
+      path = own;
+    }
+    if (names.size > known) {
+      // Written aside first: a full disk must not cost the names it has.
+      await writeFile(`${file}.new`, JSON.stringify([...names]));
+      await rename(`${file}.new`, file);
+    }
+    return path;
+  });
 }
 
 /** Files a piece is being written to: a second piece would interleave with it. */
@@ -261,7 +321,7 @@ export async function appendPiece(
       "An upload of the import folder takes no files",
     );
   }
-  const path = pathOf(name);
+  const path = await pathOf(paths, id, name);
   const { total } = at;
   if (total < 1) {
     throw new ApiError(400, "bad_request", "A file has at least one byte");
@@ -603,9 +663,10 @@ export async function uploadCover(db: Db, paths: Paths, id: string) {
  * is; adding moves it away. An upload that is gone already is no error.
  */
 export async function discardUpload(paths: Paths, id: string) {
-  const { folder, reference } = pathsOf(paths, id);
+  const { folder, names, reference } = pathsOf(paths, id);
   openedCache.delete(folder);
   await rm(folder, { recursive: true, force: true });
+  await rm(names, { force: true });
   await rm(reference, { force: true });
 }
 

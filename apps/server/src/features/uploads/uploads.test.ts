@@ -300,6 +300,78 @@ describe("receiving pieces", () => {
     );
   });
 
+  it.each([
+    ["characters no disk takes", ["Who?.mp3", "Who:.mp3"]],
+    ["a name that is changed to the other", ["Who?.mp3", "Who_.mp3"]],
+    ["repeated spaces", ["Part  1.mp3", "Part 1.mp3"]],
+    ["leading dots", ["..a.mp3", "a.mp3"]],
+    ["case", ["who.mp3", "Who.mp3"]],
+    ["their folders", ["CD: 1/1.mp3", "CD? 1/1.mp3"]],
+    [
+      "characters replaced in the longest names",
+      [`${"x".repeat(239)}?.mp3`, `${"x".repeat(239)}:.mp3`],
+    ],
+  ])("keeps tracks apart that differ only in %s", async (_, names) => {
+    const { create, state, put, folder } = await setup();
+    const id = await create();
+    const tracks = [fixture("01 one.mp3"), fixture("02 two.mp3")].map(
+      (bytes, index) => ({ name: names[index] as string, bytes }),
+    );
+    for (const { name, bytes } of tracks) {
+      const sent = await put(id, name, 0, bytes.length, bytes.subarray(0, 9));
+      expect(sent.body).toEqual({ size: 9, complete: false });
+    }
+    for (const { name, bytes } of tracks) {
+      const sent = await put(id, name, 9, bytes.length, bytes.subarray(9));
+      expect(sent.body).toEqual({ size: bytes.length, complete: true });
+    }
+    const { files, contents } = (await state(id)).body;
+    const held = files.map(({ name }) => readFileSync(join(folder(id), name)));
+    expect(held).toHaveLength(tracks.length);
+    expect(held).toEqual(
+      expect.arrayContaining(tracks.map(({ bytes }) => bytes)),
+    );
+    expect(contents).toMatchObject({ tracks: 2 });
+  });
+
+  it("numbers a name that is taken and says what was sent as it", async () => {
+    const { create, state, put } = await setup();
+    const id = await create();
+    for (const name of ["Who?.mp3", "Who:.mp3", "Who_ (2).mp3", "a.mp3"]) {
+      await put(id, name, 0, 5, Buffer.from("12"));
+    }
+    const held = { size: 2, complete: false };
+    expect((await state(id)).body.files).toEqual([
+      { name: "Who_ (2) (2).mp3", sentAs: "Who_ (2).mp3", ...held },
+      { name: "Who_ (2).mp3", sentAs: "Who:.mp3", ...held },
+      { name: "Who_.mp3", sentAs: "Who?.mp3", ...held },
+      { name: "a.mp3", ...held },
+    ]);
+  });
+
+  it("keeps an upload's names as long as the upload", async () => {
+    const at = Date.parse("2026-12-26T12:00:00Z");
+    const clock = testClock(at);
+    const { create, put, folder, paths } = await setup({}, clock);
+    const id = await create();
+    await put(id, "Who?.mp3", 0, 5, Buffer.from("12"));
+    const names = `${folder(id)}.names`;
+    const [old, recent] = [new Date(at - uploadMaxAge - 1), new Date(at)];
+    utimesSync(names, old, old);
+    utimesSync(join(folder(id), "Who_.mp3.part"), recent, recent);
+    await deleteStaleUploads(paths, clock);
+    expect(existsSync(names)).toBe(true);
+    await discardUpload(paths, id);
+    expect(readdirSync(paths.uploadsDir)).toEqual([]);
+
+    const stale = await create();
+    await put(stale, "Who?.mp3", 0, 5, Buffer.from("12"));
+    utimesSync(join(folder(stale), "Who_.mp3.part"), old, old);
+    utimesSync(folder(stale), old, old);
+    await deleteStaleUploads(paths, clock);
+    expect(readdirSync(paths.uploadsDir)).toEqual([]);
+  });
+
   it("takes at most 500 files", async () => {
     const { create, put, folder } = await setup();
     const id = await create();
