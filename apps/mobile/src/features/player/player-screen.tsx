@@ -27,8 +27,9 @@ import {
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
-import { readableColumn } from "../shell/layout.ts";
+import { readableColumn, twoPaneMinWidth } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -98,7 +99,13 @@ export function PlayerScreen() {
   const [readId, setReadId] = useState(readFileId);
   const reads = transcript !== null && readId === session?.fileId;
   const reachable = useServerReachable();
+  const width = usePaneWidth();
   const { height } = useWindowDimensions();
+  // From this width, iOS shows the sheet as a card that is lower than the window.
+  const isCard = process.env.EXPO_OS === "ios" && width >= twoPaneMinWidth;
+  const textHeight = isCard
+    ? textInCard
+    : Math.min(Math.max(height - besideText, leastText), mostText);
 
   const bookmarks = usePlayerMarks(session);
   const screenReader = useScreenReader();
@@ -218,10 +225,7 @@ export function PlayerScreen() {
           <ReadAlong
             session={session}
             transcript={transcript}
-            height={Math.min(
-              Math.max(height - besideText, leastText),
-              mostText,
-            )}
+            height={textHeight}
           />
         )}
 
@@ -354,6 +358,8 @@ const coverWidth = 88;
 const besideText = 520;
 const leastText = 200;
 const mostText = 480;
+/** What the controls leave of a card's 660 points. */
+const textInCard = 205;
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
