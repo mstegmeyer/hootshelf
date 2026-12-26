@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchStatus } from "./search-status";
+import { searchStatus } from "./search-status.ts";
 
 const hits = (count: number, stale = false) => ({ count, stale });
 

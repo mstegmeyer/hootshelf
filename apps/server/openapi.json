@@ -3689,6 +3689,10 @@
             "description": "When the transcript was made",
             "type": "integer"
           },
+          "inBrowser": {
+            "description": "Whether it was made in the browser, not uploaded",
+            "type": "boolean"
+          },
           "lines": {
             "description": "In the order of their starts, in milliseconds on the whole book's timeline",
             "items": {
@@ -3719,7 +3723,7 @@
             "type": "integer"
           }
         },
-        "required": ["sha256", "createdAt", "until", "lines"],
+        "required": ["sha256", "createdAt", "until", "inBrowser", "lines"],
         "type": "object"
       },
       "TranscriptState": {

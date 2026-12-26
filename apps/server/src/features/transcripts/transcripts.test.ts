@@ -329,6 +329,7 @@ describe("transcripts", () => {
       sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
       createdAt: (await state()).transcript?.createdAt,
       until: null,
+      inBrowser: false,
       lines: [
         { start: 500, end: 900, text: "at 500" },
         { start: second, end: second + 400, text: "at 500" },

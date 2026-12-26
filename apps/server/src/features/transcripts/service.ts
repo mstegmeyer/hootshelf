@@ -238,7 +238,8 @@ export function transcriptLines(db: Db, fileId: string) {
     .where(between(transcriptLine.id, ...linesOf(found.id)))
     .orderBy(asc(transcriptLine.id))
     .all();
-  return { sha256, createdAt: found.createdAt, until: found.until, lines };
+  const { createdAt, until, inBrowser } = found;
+  return { sha256, createdAt, until, inBrowser, lines };
 }
 
 /** The whole book's transcript as one WebVTT file, and the book's title. */

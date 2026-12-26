@@ -67,6 +67,7 @@ test("gets the lines of the audio on the phone", async () => {
     sha256: audio,
     createdAt: expect.any(Number),
     until: 1000,
+    inBrowser: true,
     lines: [{ start: 0, end: 1000, text: "from 0" }],
   });
 });

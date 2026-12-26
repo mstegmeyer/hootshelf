@@ -74,6 +74,9 @@ const TranscriptLines = z
       description:
         "How far an unfinished transcript reaches, in milliseconds; null when it is complete",
     }),
+    inBrowser: z.boolean().openapi({
+      description: "Whether it was made in the browser, not uploaded",
+    }),
     lines: z
       .array(
         z.object({
