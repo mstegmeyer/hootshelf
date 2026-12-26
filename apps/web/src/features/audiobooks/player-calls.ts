@@ -1,9 +1,11 @@
+import type { StampedSettings } from "@hootshelf/core";
 import { MutationObserver, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { ignoreUnlessUnauthorized } from "../reading/tracking";
-import { audiobookQuery, positionQuery } from "./queries";
+import type { ServerSettings } from "./player-settings";
+import { audiobookQuery, playerSettingsQuery, positionQuery } from "./queries";
 import type { placeBody } from "./tracking";
 
 /** Sent with `keepalive` so that it still goes out when the page is closing. */
@@ -68,7 +70,28 @@ export function playerCalls(queryClient: QueryClient) {
     },
   });
 
+  const settings = new MutationObserver(queryClient, {
+    // One after the other, so that an older answer never comes last.
+    scope: { id: "player-settings" },
+    mutationFn: async (changes: StampedSettings) => {
+      try {
+        const { settings, serverTime } = await unwrap(
+          api.account["player-settings"].$patch({ json: changes }, lasting),
+        );
+        const stored = {
+          settings,
+          offset: serverTime - Date.now(),
+        } as ServerSettings;
+        queryClient.setQueryData(playerSettingsQuery.queryKey, stored);
+        return stored;
+      } catch (error) {
+        ignoreUnlessUnauthorized(error);
+      }
+    },
+  });
+
   return {
+    saveSettings: settings.mutate,
     book: (bookId: string) => queryClient.fetchQuery(bookQuery(bookId)),
     audiobook: (fileId: string) =>
       queryClient.fetchQuery({ ...audiobookQuery(fileId), ...fresh }),

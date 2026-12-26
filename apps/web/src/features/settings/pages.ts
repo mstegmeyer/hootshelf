@@ -1,6 +1,7 @@
 import {
   ArrowDownUp,
   Globe,
+  Headphones,
   type LucideIcon,
   Smartphone,
   Tags,
@@ -15,6 +16,7 @@ export const settingsGroups = [
     pages: [
       { key: "account", to: "/settings/account", icon: UserRound },
       { key: "apps", to: "/settings/apps", icon: Smartphone },
+      { key: "listening", to: "/settings/listening", icon: Headphones },
       { key: "importExport", to: "/settings/import-export", icon: ArrowDownUp },
     ],
   },
