@@ -8,11 +8,7 @@ import type { Db } from "../../db/client.ts";
 import { deleteMeta, getMeta, setMeta } from "../../db/meta.ts";
 import { book, bookFile } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
-import {
-  audiobookMissing,
-  audiobookTurn,
-  planAudiobook,
-} from "../audiobooks/store.ts";
+import { audiobookTurn, planAudiobook } from "../audiobooks/store.ts";
 import { getFilePatterns } from "../file-patterns/service.ts";
 import { bookNames, freeEbookPath } from "./names.ts";
 import { syncFiles } from "./service.ts";
@@ -33,7 +29,8 @@ const bookExists = (db: Db, bookId: string) =>
   db.select({ id: book.id }).from(book).where(eq(book.id, bookId)).get() !==
   undefined;
 
-type Found = Move & { fileId: string; isMissing: boolean };
+/** `gone` is the first of its files that is not there. */
+type Found = Move & { gone: string | undefined };
 
 const filesOfBook = (db: Db, bookId: string) =>
   db.select().from(bookFile).where(eq(bookFile.bookId, bookId)).all();
@@ -56,15 +53,8 @@ async function ebookMoves(
       { id, path },
     );
     if (to === path) continue;
-    const isMissing = !existsSync(join(paths.ebookDir, path));
-    found.push({
-      bookId,
-      kind: "ebook",
-      from: path,
-      to,
-      fileId: id,
-      isMissing,
-    });
+    const gone = existsSync(join(paths.ebookDir, path)) ? undefined : path;
+    found.push({ bookId, kind: "ebook", from: path, to, gone });
   }
   return found;
 }
@@ -85,8 +75,10 @@ async function audiobookMoves(
   );
   const first = moves.find(({ from, to }) => from !== to);
   if (!first) return [];
-  const isMissing = audiobookMissing(audiobookDir, tracks);
-  return [{ bookId, kind: "audiobook", ...first, fileId: file.id, isMissing }];
+  const gone = tracks.find(
+    ({ path }) => !existsSync(join(audiobookDir, path)),
+  )?.path;
+  return [{ bookId, kind: "audiobook", ...first, gone }];
 }
 
 type Look = {
@@ -99,16 +91,18 @@ type Look = {
   onFailure?: (bookId: string, error: unknown) => void;
 };
 
+type Missing = Pick<Move, "bookId" | "kind"> & { gone: string };
+
 /** `findMoves`, with the books that could not be looked at or miss something. */
 async function scan(
   db: Db,
   paths: Paths,
   patterns: FilePatterns,
-  bookIds: string[] | undefined,
+  bookIds?: string[],
   { isStopped, takesTurns, onFailure }: Look = {},
 ) {
   const moves: Move[] = [];
-  const missing: { bookId: string; fileId: string }[] = [];
+  const missing: Missing[] = [];
   const failed: string[] = [];
   const turn = <T>(key: string, work: () => Promise<T>) =>
     takesTurns ? inTurn(key, work) : work();
@@ -130,8 +124,8 @@ async function scan(
           audiobookMoves(db, paths.audiobookDir, bookId, patterns),
         )),
       ];
-      for (const { fileId, isMissing, ...move } of found) {
-        if (isMissing) missing.push({ bookId, fileId });
+      for (const { gone, ...move } of found) {
+        if (gone) missing.push({ bookId, kind: move.kind, gone });
         else moves.push(move);
       }
     } catch (error) {
@@ -145,18 +139,16 @@ async function scan(
 
 /**
  * The files that `patterns` would move, without moving or holding anything, so
- * that books which would get the same place are all told it. `missing` has the
- * ids of the files that would move but are gone, or partly. An estimate, which
- * waits for no book and passes over one it cannot look at.
+ * that books which would get the same place are all told it. An estimate, which
+ * waits for no book and passes over one it cannot look at or that misses
+ * something.
  */
 export async function findMoves(
   db: Db,
   paths: Paths,
   patterns: FilePatterns,
-  bookIds?: string[],
-): Promise<{ moves: Move[]; missing: string[] }> {
-  const { moves, missing } = await scan(db, paths, patterns, bookIds);
-  return { moves, missing: missing.map(({ fileId }) => fileId) };
+): Promise<Move[]> {
+  return (await scan(db, paths, patterns)).moves;
 }
 
 type State = {
@@ -208,6 +200,27 @@ function logOnce(
     console.warn(`Files of book ${bookId} ${what}: ${error}`);
   }
   logged.add(bookId);
+}
+
+/** With more, their folder is likely to be away, and one line says it. */
+const maxNamedMissing = 10;
+
+function logMissing(paths: Paths, missing: Missing[], trouble: Trouble) {
+  for (const [kind, name, folder] of [
+    ["ebook", "e-books", paths.ebookDir],
+    ["audiobook", "audiobooks", paths.audiobookDir],
+  ] as const) {
+    const files = missing.filter((file) => file.kind === kind);
+    if (files.length > maxNamedMissing) {
+      console.warn(
+        `${files.length} ${name} not moved, as they are missing in ${folder}`,
+      );
+      continue;
+    }
+    for (const { bookId, gone } of files) {
+      logOnce(trouble, bookId, "not moved", `${join(folder, gone)} is missing`);
+    }
+  }
 }
 
 const lookForRun = (state: State, trouble: Trouble): Look => ({
@@ -293,6 +306,7 @@ async function run(deps: Pick<Deps, "db" | "paths">, state: State) {
       );
       // Books asked for during that look are part of this run.
       if (state.queued || state.stopped) continue;
+      logMissing(paths, left.missing, trouble);
       state.notMoved =
         left.moves.length + left.missing.length + left.failed.length;
       state.isUnfinished = false;

@@ -64,13 +64,13 @@ const layoutOf = (id: "title" | "series" | "flat") =>
 
 async function setup() {
   const app = createTestApp();
-  await app.setupAdmin();
+  const token = await app.setupAdmin();
   const { db, ebookDir, audiobookDir } = app;
   const addBook = (title: string, input: Partial<BookInput> = {}) =>
     bareBook(db, { title, authors: ["Frank Herbert"], ...input });
   const addEbook = (bookId: string, path: string) =>
     addEbookTo(db, ebookDir, bookId, path);
-  const addAudiobook = (bookId: string, path: string, names: string[]) =>
+  const addAudiobook = (bookId: string, path: string, names?: string[]) =>
     addAudiobookTo(db, audiobookDir, bookId, path, names);
   /** Every row's path, with the tracks' of an audiobook, in the order added. */
   const rowPaths = () => [
@@ -98,6 +98,7 @@ async function setup() {
   const isChecked = () => getMeta(db, "files.names_checked") === "1";
   return {
     ...app,
+    token,
     addBook,
     addEbook,
     addAudiobook,
@@ -152,27 +153,20 @@ describe("what would move", () => {
     const [a, , , d] = addLibrary(app);
     const before = app.rowPaths();
 
-    const found = await findMoves(app.db, app.paths, layoutOf("series"), [
-      a as string,
-      d as string,
-    ]);
+    const moves = await findMoves(app.db, app.paths, layoutOf("series"));
 
-    expect(found).toEqual({
-      moves: [
-        {
-          bookId: a,
-          kind: "ebook",
-          from: "Herbert, Frank/Alpha.epub",
-          to: "Herbert, Frank/Saga/01 - Alpha.epub",
-        },
-        {
-          bookId: d,
-          kind: "audiobook",
-          from: "Herbert, Frank/Delta/01 - Part 1.mp3",
-          to: "Herbert, Frank/Saga/01 - Delta/01 - Part 1.mp3",
-        },
-      ],
-      missing: [],
+    expect(moves).toHaveLength(5);
+    expect(moves).toContainEqual({
+      bookId: a,
+      kind: "ebook",
+      from: "Herbert, Frank/Alpha.epub",
+      to: "Herbert, Frank/Saga/01 - Alpha.epub",
+    });
+    expect(moves).toContainEqual({
+      bookId: d,
+      kind: "audiobook",
+      from: "Herbert, Frank/Delta/01 - Part 1.mp3",
+      to: "Herbert, Frank/Saga/01 - Delta/01 - Part 1.mp3",
     });
     expect(app.rowPaths()).toEqual(before);
     app.expectFilesThere();
@@ -183,9 +177,9 @@ describe("what would move", () => {
     const [a] = addLibrary(app) as [string];
     const releases = [holdTurn(a), holdTurn(audiobookTurn(a))];
 
-    const found = await findMoves(app.db, app.paths, layoutOf("series"));
+    const moves = await findMoves(app.db, app.paths, layoutOf("series"));
 
-    expect(found.moves).toHaveLength(5);
+    expect(moves).toHaveLength(5);
     await Promise.all(releases.map((release) => release()));
   });
 
@@ -197,7 +191,7 @@ describe("what would move", () => {
       "second.mp3",
     ]);
 
-    const { moves } = await findMoves(app.db, app.paths, layoutOf("title"));
+    const moves = await findMoves(app.db, app.paths, layoutOf("title"));
 
     expect(moves).toEqual([
       {
@@ -220,8 +214,9 @@ describe("what would move", () => {
       chmodSync(folder, 0o000);
 
       try {
-        const found = await findMoves(app.db, app.paths, layoutOf("series"));
-        expect(found.moves).toHaveLength(4);
+        expect(
+          await findMoves(app.db, app.paths, layoutOf("series")),
+        ).toHaveLength(4);
       } finally {
         chmodSync(folder, 0o755);
       }
@@ -472,7 +467,53 @@ describe("bringing all books in line", () => {
     },
   );
 
+  it("logs each file that is missing once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const app = await setup();
+    const [a, , , d] = addLibrary(app) as [string, string, string, string];
+    const ebook = join(app.ebookDir, "Herbert, Frank/Alpha.epub");
+    const track = join(
+      app.audiobookDir,
+      "Herbert, Frank/Delta/02 - Part 2.mp3",
+    );
+    rmSync(ebook);
+    rmSync(track);
+    storeFilePatterns(app.db, layoutOf("series"));
+
+    await check(app);
+
+    expect(nameCheckStatus(app.db).notMoved).toBe(2);
+    expect(warn.mock.calls.flat().sort()).toEqual(
+      [
+        `Files of book ${a} not moved: ${ebook} is missing`,
+        `Files of book ${d} not moved: ${track} is missing`,
+      ].sort(),
+    );
+    warn.mockRestore();
+  });
+
+  it("logs many files that are missing in one line", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const app = await setup();
+    for (let n = 1; n <= 11; n++) {
+      const title = `Part ${n}`;
+      const id = app.addBook(title, { seriesName: "Saga", seriesPosition: n });
+      app.addEbook(id, `Herbert, Frank/${title}.epub`);
+    }
+    rmSync(join(app.ebookDir, "Herbert, Frank"), { recursive: true });
+    storeFilePatterns(app.db, layoutOf("series"));
+
+    await check(app);
+
+    expect(nameCheckStatus(app.db).notMoved).toBe(11);
+    expect(warn.mock.calls).toEqual([
+      [`11 e-books not moved, as they are missing in ${app.ebookDir}`],
+    ]);
+    warn.mockRestore();
+  });
+
   it("leaves everything when the folder is not mounted", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const app = await setup();
     addLibrary(app);
     storeFilePatterns(app.db, layoutOf("series"));
@@ -493,6 +534,7 @@ describe("bringing all books in line", () => {
     expect(app.rowPaths()).toEqual(inSeriesLayout);
     expect(nameCheckStatus(app.db).notMoved).toBe(0);
     app.expectFilesThere();
+    warn.mockRestore();
   });
 
   it.skipIf(process.getuid?.() === 0)(

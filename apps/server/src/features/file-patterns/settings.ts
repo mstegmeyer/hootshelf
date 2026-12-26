@@ -20,7 +20,7 @@ export async function previewFilePatterns(
   { db, paths }: Pick<Deps, "db" | "paths">,
   patterns: FilePatterns,
 ) {
-  const { moves } = await findMoves(db, paths, patterns);
+  const moves = await findMoves(db, paths, patterns);
   const [first] = moves;
   const audiobooks = moves.filter(({ kind }) => kind === "audiobook").length;
   return {
