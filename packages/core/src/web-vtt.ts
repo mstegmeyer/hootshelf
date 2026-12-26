@@ -5,7 +5,8 @@ const timing =
   /^\s*(?:(\d+):)?([0-5]\d):([0-5]\d)\.(\d{3})\s*-->\s*(?:(\d+):)?([0-5]\d):([0-5]\d)\.(\d{3})(?:\s.*)?$/;
 
 // whisper.cpp does not escape, so only what looks like a tag is one.
-const tag = /<\/?(?:[a-z]|\d)[^<>]*>/gi;
+const tagOrEntity =
+  /<\/?[a-zA-Z\d][^<>]*>|&(?:amp|lt|gt|nbsp|lrm|rlm|quot|apos|#39|#x27);/g;
 
 const entities: Record<string, string> = {
   "&amp;": "&",
@@ -63,11 +64,7 @@ function readCue([first = "", ...rest]: string[]): TranscriptLine[] {
   if (!times) return [];
   const text = rest
     .join(" ")
-    .replace(tag, "")
-    .replace(
-      /&(?:amp|lt|gt|nbsp|lrm|rlm|quot|apos|#39|#x27);/g,
-      (entity) => entities[entity] as string,
-    )
+    .replace(tagOrEntity, (match) => entities[match] ?? "")
     .replace(/\s+/g, " ")
     .trim();
   if (!text) return [];
