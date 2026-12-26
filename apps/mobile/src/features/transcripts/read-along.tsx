@@ -55,7 +55,8 @@ function rowsOf(
 
 /**
  * The transcript of the audiobook in the player. The line being spoken is
- * marked and kept in view until the person scrolls by hand.
+ * marked and kept in view, until the person scrolls by hand and again after
+ * the next move to another place.
  */
 export function ReadAlong({
   session,
@@ -69,6 +70,7 @@ export function ReadAlong({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["transcripts", "audiobooks"]);
   const { lines, until, inBrowser } = transcript;
+  const { playing, moves } = session;
   const { chapters } = session.line;
   const { rows, rowOfLine } = useMemo(
     () => rowsOf(transcript, chapters, t),
@@ -82,16 +84,23 @@ export function ReadAlong({
 
   // Text that moves by itself would take the line away that is being read out.
   const screenReader = useScreenReader();
-  const [isFollowing, setFollowing] = useState(true);
-  const follows = isFollowing && !screenReader;
+  const [scrolledAfterMove, setScrolledAfterMove] = useState<number | null>(
+    null,
+  );
+  const follows = scrolledAfterMove !== moves && !screenReader;
   const list = useRef<FlashListRef<Row>>(null);
   const shownPlace = useRef(place);
   const showPlace = useCallback((row: number) => {
     const isFar = Math.abs(row - shownPlace.current) > scrollsUpToRows;
     shownPlace.current = row;
-    void list.current?.scrollToIndex({
+    if (!list.current) return;
+    // A line taller than the text's area, in large type, shows from its first word on.
+    const isTall =
+      (list.current.getLayout(row)?.height ?? 0) >
+      list.current.getWindowSize().height;
+    void list.current.scrollToIndex({
       index: row,
-      viewPosition: spokenLinePlace,
+      viewPosition: isTall ? 0 : spokenLinePlace,
       animated: !isFar,
     });
   }, []);
@@ -100,11 +109,9 @@ export function ReadAlong({
   }, [follows, place, showPlace]);
 
   const playLine = useCallback((start: number) => {
-    setFollowing(true);
     playPlayer();
     jumpToMark(start, 0);
   }, []);
-  const { playing } = session;
 
   return (
     <View style={[styles.text, { height }]}>
@@ -141,7 +148,7 @@ export function ReadAlong({
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           scrollsToTop={false}
-          onScrollBeginDrag={() => setFollowing(false)}
+          onScrollBeginDrag={() => setScrolledAfterMove(moves)}
         />
         {!follows && (
           <View style={styles.back} pointerEvents="box-none">
@@ -149,7 +156,7 @@ export function ReadAlong({
               primary
               label={t("readAlong.back")}
               onPress={() => {
-                setFollowing(true);
+                setScrolledAfterMove(null);
                 showPlace(place);
               }}
             />

@@ -76,7 +76,8 @@ export function SearchLinesSheet() {
         </Text>
         <SearchField
           label={t("searchField")}
-          autoFocus
+          // With words from the Library, the hits come first, not the keyboard.
+          autoFocus={!q}
           defaultValue={q}
           onChangeText={(text) => {
             clearTimeout(typing.current);

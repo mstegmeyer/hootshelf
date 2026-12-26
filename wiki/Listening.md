@@ -77,7 +77,8 @@ of the cover on a phone. The line being spoken is marked and the text scrolls
 with it, at any speed.
 
 Choose a line to play from there. When you scroll by hand, the text stays where
-you put it until you choose **Back to the current line** or a line. With the
+you put it until you choose **Back to the current line** or move the audiobook to
+another place, such as to a line, a chapter or a search result. With the
 keyboard, the arrow keys go from line to line and Enter plays one.
 
 A computer wrote the text, so it can contain mistakes. If the transcript is not

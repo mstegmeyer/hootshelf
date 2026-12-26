@@ -156,6 +156,8 @@ export function PlayerScreen() {
         styles.content,
         { paddingBottom: insets.bottom + 16 },
       ]}
+      // While the text still glides on iOS, this one would take every tap on the controls.
+      disableScrollViewPanResponder={reads}
     >
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}

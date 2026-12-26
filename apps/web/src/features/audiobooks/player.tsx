@@ -27,7 +27,7 @@ import { playerSettingsQuery } from "./queries";
 
 type Player = Pick<
   PlayerState,
-  "isPlaying" | "rate" | "failed" | "sleep" | "backTo"
+  "isPlaying" | "rate" | "failed" | "sleep" | "backTo" | "moves"
 > &
   Pick<
     PlayerController,
@@ -103,7 +103,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
   );
   const state = useSyncExternalStore(player.state.subscribe, player.state.get);
-  const { loaded, isPlaying, rate, failed, sleep, backTo } = state;
+  const { loaded, isPlaying, rate, failed, sleep, backTo, moves } = state;
 
   const values = useSyncExternalStore(settings.subscribe, settings.get);
   const { data: server } = useQuery(playerSettingsQuery);
@@ -162,8 +162,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       failed,
       sleep,
       backTo,
+      moves,
     }),
-    [player, loaded, isPlaying, rate, failed, sleep, backTo],
+    [player, loaded, isPlaying, rate, failed, sleep, backTo, moves],
   );
 
   return (

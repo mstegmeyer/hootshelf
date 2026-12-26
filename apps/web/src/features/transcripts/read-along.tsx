@@ -32,7 +32,8 @@ const lineIndex = (element: HTMLElement) => Number(element.dataset.line);
 
 /**
  * The transcript of the audiobook that is open in the player. The line being
- * spoken is marked and kept in view until the person scrolls by hand.
+ * spoken is marked and kept in view, until the person scrolls by hand and again
+ * after the next move to another place.
  */
 export function ReadAlong({
   fileId,
@@ -48,7 +49,7 @@ export function ReadAlong({
   className?: string;
 }) {
   const { t } = useTranslation("transcripts");
-  const { book, line: timeline, openAt } = usePlayer();
+  const { book, line: timeline, openAt, moves } = usePlayer();
   const time = usePlayerTime();
   const chapterName = useChapterName();
   const { data, error, refetch } = useQuery(
@@ -87,7 +88,13 @@ export function ReadAlong({
   const tabStop = Math.min(focused ?? place, lines.length - 1);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const [isFollowing, setFollowing] = useState(true);
+  const [scrolledAfterMove, setScrolledAfterMove] = useState<number | null>(
+    null,
+  );
+  const isFollowing = scrolledAfterMove !== moves;
+  // Not `moves` itself, or every line would be drawn again after a move.
+  const move = useRef(moves);
+  move.current = moves;
   /** Where the text goes by itself, and between which places it may be until it is there. */
   const way = useRef({ from: 0, to: 0, goal: 0 });
 
@@ -120,7 +127,7 @@ export function ReadAlong({
     const { from, to, goal } = way.current;
     const top = event.currentTarget.scrollTop;
     if (Math.abs(top - goal) < 2) way.current = { from: goal, to: goal, goal };
-    else if (top < from - 2 || top > to + 2) setFollowing(false);
+    else if (top < from - 2 || top > to + 2) setScrolledAfterMove(moves);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown changes with the lines and the place in them
@@ -149,7 +156,6 @@ export function ReadAlong({
     (event: MouseEvent<HTMLElement>) => {
       const line = lines[lineIndex(event.currentTarget)];
       if (!line || !book) return;
-      setFollowing(true);
       void openAt(book, fileId, line.start, 0);
     },
     [lines, book, fileId, openAt],
@@ -166,7 +172,7 @@ export function ReadAlong({
         event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
       if (step === 0) return;
       event.preventDefault();
-      setFollowing(false);
+      setScrolledAfterMove(move.current);
       focusLine(lineIndex(event.currentTarget) + step);
     },
     [focusLine],
@@ -227,7 +233,7 @@ export function ReadAlong({
               // The button goes away. Only the keyboard needs a new place:
               // after a click, Space should still pause the audio.
               if (event.detail === 0) focusLine(place, { preventScroll: true });
-              setFollowing(true);
+              setScrolledAfterMove(null);
             }}
             className="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full shadow-lg"
           >
