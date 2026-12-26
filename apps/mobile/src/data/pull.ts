@@ -20,6 +20,8 @@ export type PullResponse = InferResponseType<Api["sync"]["pull"]["$post"], 200>;
 export const syncFormat = 9;
 /** The oldest the app still takes: its books come without narrators. */
 export const oldestSyncFormat = 8;
+/** From here on a server keeps narrators. */
+export const narratorsFormat = 9;
 
 /** The newest format that the app and a server offering `formats` both know. */
 export const sharedFormat = (formats: unknown[]) =>

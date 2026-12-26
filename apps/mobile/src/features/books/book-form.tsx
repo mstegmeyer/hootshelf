@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { narratorsFormat } from "../../data/pull.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { GenreRow } from "../genres/genre-row.tsx";
@@ -19,6 +20,7 @@ import { TimeFields } from "../reading/time-fields.tsx";
 import { Field, TextButton } from "../shell/form-controls.tsx";
 import { PickerRow } from "../shell/picker-row.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
+import { useSyncState } from "../sync/refresh.ts";
 import type { BookPayload } from "./add-book-flow.ts";
 
 const descriptionLine = 22;
@@ -45,6 +47,7 @@ export function useBookForm(
     title: initialValues.title ?? "",
     subtitle: initialValues.subtitle ?? "",
     authors: initialValues.authors?.join(", ") ?? "",
+    narrators: initialValues.narrators?.join(", ") ?? "",
     sortAs: initialValues.sortAs ?? "",
     pageCount: initialValues.pageCount?.toString() ?? "",
     duration: initialValues.duration ?? null,
@@ -54,10 +57,16 @@ export function useBookForm(
     isbns: initialValues.isbns?.join(", ") ?? "",
     description: initialValues.description ?? "",
   }));
+  const [initialNarrators] = useState(values.narrators);
   const payload = (): BookPayload => ({
     title: values.title.trim(),
     subtitle: text(values.subtitle),
     authors: list(values.authors, /,/),
+    // Only what was typed: a server without narrators gets none, and a copy
+    // that has not loaded them yet does not empty them.
+    ...(values.narrators !== initialNarrators && {
+      narrators: list(values.narrators, /,/),
+    }),
     description: text(values.description),
     pageCount: number(values.pageCount),
     duration: values.duration || null,
@@ -100,6 +109,7 @@ export function BookFormFields({
   const [initialLanguage] = useState(values.language);
   const [other, setOther] = useState(false);
   const pick = usePickSheet();
+  const hasNarrators = useSyncState().format >= narratorsFormat;
   const chooseLanguage = () =>
     pick({
       kind: "language",
@@ -147,6 +157,15 @@ export function BookFormFields({
           value={values.sortAs}
           onChangeText={(sortAs) => change({ sortAs })}
           maxLength={200}
+          autoCorrect={false}
+        />
+      )}
+      {hasNarrators && (
+        <Field
+          label={t("form.narrators")}
+          hint={t("form.narratorsHint")}
+          value={values.narrators}
+          onChangeText={(narrators) => change({ narrators })}
           autoCorrect={false}
         />
       )}
