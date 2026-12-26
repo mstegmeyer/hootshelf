@@ -17,7 +17,7 @@ export {
   latestPublishedYear,
 } from "./book-numbers.ts";
 export { type BookQuery, parseBookQuery } from "./book-query.ts";
-export { closeMatches } from "./close-match.ts";
+export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
@@ -74,6 +74,14 @@ export {
   maxLoanNote,
   maxPages,
 } from "./limits.ts";
+export {
+  hitLeadMs,
+  isPhraseHit,
+  isWordsHit,
+  lineQuery,
+  minSearchLetters,
+  searchWords,
+} from "./line-search.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export {

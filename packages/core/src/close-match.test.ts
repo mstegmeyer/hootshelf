@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeMatches, editDistance } from "./close-match.ts";
+import { closeMatches, closeWordsIn, editDistance } from "./close-match.ts";
 
 const books = [
   {
@@ -90,5 +90,40 @@ describe("closeMatches", () => {
     expect(closeMatches("harry stephenson", books, 5)).toEqual([]);
     expect(closeMatches("", books, 5)).toEqual([]);
     expect(closeMatches("!!", books, 5)).toEqual([]);
+  });
+});
+
+describe("closeWordsIn", () => {
+  it("finds close words with the tolerance of Did you mean", () => {
+    const words = [
+      "tiefen",
+      "tiefer",
+      "tief",
+      "schnee",
+      "im",
+      "in",
+      "verlorenen",
+    ];
+    expect(closeWordsIn("tiefer", words)).toEqual(["tiefen"]);
+    expect(closeWordsIn("im", words)).toEqual([]);
+    expect(closeWordsIn("verlorener", words)).toEqual(["verlorenen"]);
+  });
+
+  it("agrees with the plain edit distance", () => {
+    const words = (
+      "a in im ab tief tiefe tiefen tiefer teifer ties stief schnee schne " +
+      "schene schnell verloren verlorene verlorener verlorenen verlroenen " +
+      "verborgenen erfroren gefroren wald wild bald walde nacht macht acht " +
+      "naht sturm strumpf turm wurm haus maus hause aus berg burg zwerg " +
+      "morgen sorgen borgen orgel 1984 1985 19840 aaaa bbbb abab baba"
+    ).split(" ");
+    for (const word of words) {
+      const max = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
+      const near = words.filter(
+        (other) =>
+          max > 0 && other !== word && editDistance(word, other) <= max,
+      );
+      expect(closeWordsIn(word, words), word).toEqual(near);
+    }
   });
 });
