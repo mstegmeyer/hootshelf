@@ -57,6 +57,54 @@ noticed only at this point, because the list reads just the tags. An audiobook
 whose files have changed since, as while they are still being copied, is not
 added. "Check again" lists what is left.
 
+## Finding a line
+
+With a transcript of an audiobook you can search for a line you remember and
+play from there. On the book's page, open the audiobook's "…" menu, choose
+**Transcript…** and upload a WebVTT file (.vtt). Everyone in the household can
+add, search and remove it. Lines are then found in the
+[Library](Library-and-Places.md) and [in the player](Listening.md#search-in-audiobook)
+of the web app.
+
+Upload one file for the whole audiobook, or one for each of its audio files.
+Name each like its audio file, such as `01 - Chapter 1.vtt`; if the names do not
+fit, the files are taken in the order of their names. A file of a part without
+speech, such as a music intro, may be empty. Replacing the audiobook removes its
+transcript.
+
+Names and invented words are often misheard, so search for the ordinary words
+around them. Some limits:
+
+- In Chinese and Japanese, only the beginning of a sentence is found.
+- A transcript with one word per line finds two words at most.
+- If someone else replaces the audiobook while you have a list of lines open,
+  the old lines stay until the list reloads.
+
+### Making a transcript
+
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) writes one from the audio
+on your own computer. Download and build it as its page describes under "Quick
+start", then copy the audiobook into its folder and run these there: the first
+downloads a speech model (about 1.6 GB), the others turn `Dune.m4b` into
+`Dune.vtt`. `-l` is the book's language (`de` is German); without it,
+whisper.cpp expects English. M4B and M4A files have to be converted first, here
+with [ffmpeg](https://ffmpeg.org).
+
+```sh
+sh ./models/download-ggml-model.sh large-v3-turbo
+ffmpeg -i Dune.m4b -ar 16000 -ac 1 -c:a pcm_s16le Dune.wav
+./build/bin/whisper-cli -m models/ggml-large-v3-turbo.bin -l de -f Dune.wav -ovtt -of Dune
+```
+
+MP3 files need no conversion (whisper.cpp reads flac, mp3, ogg and wav). For a
+folder of them, run this in that folder, with the path to whisper.cpp in the
+first line:
+
+```sh
+whisper=/path/to/whisper.cpp
+for f in *.mp3; do "$whisper/build/bin/whisper-cli" -m "$whisper/models/ggml-large-v3-turbo.bin" -l de -f "$f" -ovtt -of "${f%.mp3}"; done
+```
+
 ## Listening on the phone
 
 The phone apps play an audiobook in the background, from your server or from

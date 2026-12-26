@@ -25,6 +25,9 @@ secret, so keep it where others cannot read it. If you saved a Google Books API
 key under **Settings → Book catalogues**, it is stored in `library.db` and
 therefore included in backups too.
 
+[Transcripts](Audiobooks.md#finding-a-line) of audiobooks are in it as well,
+about 250 kB for each hour of audio, so some 2 MB for an audiobook of 8 hours.
+
 The first backup is made as soon as the server starts with the folder mounted,
 then one every day shortly after midnight UTC.
 
