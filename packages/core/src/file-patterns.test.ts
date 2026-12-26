@@ -4,6 +4,7 @@ import {
   checkPattern,
   defaultPatterns,
   fileParts,
+  knownWords,
   layoutOfPatterns,
   patternKinds,
   patternLayouts,
@@ -71,6 +72,8 @@ describe("filling a pattern", () => {
     ["{Band number - }{title}", plague, ["The White Plague"]],
     ["{numbers: number} {title}", dune, ["numbers_ 02 Dune Messiah"]],
     ["{track - title}", dune, ["track - Dune Messiah"]],
+    ["{title} {", dune, ["Dune Messiah {"]],
+    ["}{year}/{title}", dune, ["}1969", "Dune Messiah"]],
   ])("fills %s", (pattern, book, parts) =>
     expect(fileParts(pattern, book)).toEqual(parts),
   );
@@ -87,34 +90,183 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{autor}/{title}",
-      { code: "unknownWord", part: "{autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{autor}",
+        typed: "autor",
+        typedAt: 1,
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
       "{Title}",
-      { code: "unknownWord", part: "{Title}", suggestion: "{title}" },
+      {
+        code: "unknownWord",
+        part: "{Title}",
+        typed: "Title",
+        typedAt: 1,
+        suggestion: "{title}",
+      },
     ],
     [
       "ebook",
       "{title}/{track}",
-      { code: "unknownWord", part: "{track}", suggestion: null },
+      {
+        code: "unknownWord",
+        part: "{track}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
     ],
     [
       "audiobook",
       "{title}{ - track_title}",
-      { code: "unknownWord", part: "{ - track_title}", suggestion: null },
+      {
+        code: "unknownWord",
+        part: "{ - track_title}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
     ],
     [
       "ebook",
       "{}{title}",
-      { code: "unknownWord", part: "{}", suggestion: null },
+      {
+        code: "unknownWord",
+        part: "{}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
     ],
     [
       "ebook",
       "{ - }{title}",
-      { code: "unknownWord", part: "{ - }", suggestion: null },
+      {
+        code: "unknownWord",
+        part: "{ - }",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
     ],
     ["ebook", "{number_}{title}", null],
+    [
+      "ebook",
+      "{Vol_number}{title}",
+      {
+        code: "unknownWord",
+        part: "{Vol_number}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{author_sorte}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_sorte}",
+        typed: "author_sorte",
+        typedAt: 1,
+        suggestion: "{author_sort}",
+      },
+    ],
+    [
+      "ebook",
+      "{author_sor}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_sor}",
+        typed: "author_sor",
+        typedAt: 1,
+        suggestion: "{author_sort}",
+      },
+    ],
+    [
+      "ebook",
+      "{author_name}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_name}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{author_title}{title}",
+      {
+        code: "unknownWord",
+        part: "{author_title}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{Buchtitel: titel}{title}",
+      {
+        code: "unknownWord",
+        part: "{Buchtitel: titel}",
+        typed: "titel",
+        typedAt: 12,
+        suggestion: "{title}",
+      },
+    ],
+    [
+      "ebook",
+      "{subtitel titel}{title}",
+      {
+        code: "unknownWord",
+        part: "{subtitel titel}",
+        typed: "titel",
+        typedAt: 10,
+        suggestion: "{title}",
+      },
+    ],
+    [
+      "ebook",
+      "{author__sort}{title}",
+      {
+        code: "unknownWord",
+        part: "{author__sort}",
+        typed: "author__sort",
+        typedAt: 1,
+        suggestion: "{author_sort}",
+      },
+    ],
+    ["ebook", "{series_}{title}", null],
+    ["ebook", "{_year}{title}", null],
+    ["ebook", "{(year)}{title}", null],
+    [
+      "ebook",
+      "{Vol. numbr}{title}",
+      {
+        code: "unknownWord",
+        part: "{Vol. numbr}",
+        typed: "numbr",
+        typedAt: 6,
+        suggestion: "{number}",
+      },
+    ],
+    [
+      "ebook",
+      "{track_title}{title}",
+      {
+        code: "unknownWord",
+        part: "{track_title}",
+        typed: null,
+        typedAt: null,
+        suggestion: null,
+      },
+    ],
     ["ebook", "{Vol. number}{title}", null],
     ["ebook", "{Band number}{title}", null],
     ["ebook", "{numbers: number}{title}", null],
@@ -122,12 +274,24 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{ - autor}{title}",
-      { code: "unknownWord", part: "{ - autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{ - autor}",
+        typed: "autor",
+        typedAt: 4,
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
       "{Vol. autor}{title}",
-      { code: "unknownWord", part: "{Vol. autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{Vol. autor}",
+        typed: "autor",
+        typedAt: 6,
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
@@ -139,7 +303,13 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{autor}{title",
-      { code: "unknownWord", part: "{autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{autor}",
+        typed: "autor",
+        typedAt: 1,
+        suggestion: "{author}",
+      },
     ],
     ["ebook", "{author}", { code: "noTitle" }],
     ["tracks", "{author}/{title} {track}", { code: "noFolder" }],
@@ -217,6 +387,17 @@ describe("layouts and words", () => {
       "track_title",
     ]);
   });
+
+  it.each([
+    ["number - ", ["number"]],
+    ["Vol_number", []],
+    ["author__sort", []],
+    ["series_, _year and (title)", ["series", "year", "title"]],
+    ["track_title or author_sort", ["track_title", "author_sort"]],
+    ["numbers, subtitle", []],
+  ])("finds the words in %s", (text, words) =>
+    expect(knownWords(text)).toEqual(words),
+  );
 
   it("tells whether a pattern uses the series", () => {
     expect(usesSeries("{number - }{title}")).toBe(true);

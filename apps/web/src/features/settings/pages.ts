@@ -1,5 +1,6 @@
 import {
   ArrowDownUp,
+  FolderTree,
   Globe,
   Headphones,
   type LucideIcon,
@@ -29,6 +30,12 @@ export const settingsGroups = [
         key: "catalogues",
         to: "/settings/catalogues",
         icon: Globe,
+        adminOnly: true,
+      },
+      {
+        key: "files",
+        to: "/settings/files",
+        icon: FolderTree,
         adminOnly: true,
       },
     ],
