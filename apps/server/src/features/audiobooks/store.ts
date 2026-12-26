@@ -38,6 +38,7 @@ import {
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { relocateMarks } from "../marks/relocate.ts";
+import { copyPath, removeCopies, writeCopies } from "../transcripts/copies.ts";
 import { removeTranscript } from "../transcripts/store.ts";
 import { isAudioFile } from "./read.ts";
 import { type Staged, stagedCover } from "./staged.ts";
@@ -201,9 +202,15 @@ export function storeAudiobook(
   staged: Staged,
   replace = false,
 ) {
-  return inTurn(audiobookTurn(bookId), () =>
-    storeInTurn(db, paths, clock, userId, bookId, staged, replace),
-  );
+  return inTurn(audiobookTurn(bookId), async () => {
+    try {
+      await storeInTurn(db, paths, clock, userId, bookId, staged, replace);
+    } finally {
+      // Also after a failure, which leaves the old audiobook without them.
+      const stored = audioFileOf(db, bookId);
+      if (stored) await writeCopies(db, paths.audiobookDir, stored.id);
+    }
+  });
 }
 
 async function storeInTurn(
@@ -219,7 +226,10 @@ async function storeInTurn(
   const { layout } = staged;
   assertFormatFree(db, bookId, "audio", replace);
   const replaced = audioFileOf(db, bookId);
-  if (replaced) await undoPending(db, audiobookDir, replaced.id);
+  if (replaced) {
+    await undoPending(db, audiobookDir, replaced.id);
+    await removeCopies(db, audiobookDir, replaced.id);
+  }
   const cover = findBook(db, bookId).coverPath
     ? null
     : await stagedCover(staged).catch(() => null);
@@ -345,6 +355,12 @@ export async function planAudiobook(
   const tracks = tracksOf(db, file.id);
   const trackPaths = tracks.map((track) => track.path);
   const folder = join(audiobookDir, file.path);
+  // Hootshelf's own transcript files do not move: they are written again.
+  const copies = new Set(
+    tracks
+      .filter((track) => track.transcriptSha256 !== null)
+      .map((track) => caseless(copyPath(track.path))),
+  );
   // The folder of a missing audiobook can be gone altogether.
   const others =
     trackPaths.includes(file.path) || !existsSync(folder)
@@ -353,10 +369,12 @@ export async function planAudiobook(
           db,
           folder,
           file.id,
-          await othersIn(
-            folder,
-            trackPaths.map((path) => path.slice(file.path.length + 1)),
-          ),
+          (
+            await othersIn(
+              folder,
+              trackPaths.map((path) => path.slice(file.path.length + 1)),
+            )
+          ).filter((path) => !copies.has(caseless(`${file.path}/${path}`))),
         );
   const place = placeOf(
     db,
@@ -393,12 +411,26 @@ async function syncInTurn(db: Db, { audiobookDir }: Paths, bookId: string) {
   await undoPending(db, audiobookDir, file.id);
   if (audiobookMissing(audiobookDir, tracksOf(db, file.id))) return "missing";
 
-  const { tracks, place, moves } = await planAudiobook(
-    db,
-    audiobookDir,
-    file,
-    getFilePatterns(db),
-  );
+  const plan = () => planAudiobook(db, audiobookDir, file, getFilePatterns(db));
+  const planned = await plan();
+  if (planned.moves.every(({ from, to }) => from === to)) {
+    return movePlanned(db, audiobookDir, file, planned);
+  }
+  await removeCopies(db, audiobookDir, file.id);
+  try {
+    // Planned again, as a file edited by hand is an ordinary one now.
+    return await movePlanned(db, audiobookDir, file, await plan());
+  } finally {
+    await writeCopies(db, audiobookDir, file.id);
+  }
+}
+
+async function movePlanned(
+  db: Db,
+  audiobookDir: string,
+  file: { id: string; path: string },
+  { tracks, place, moves }: Awaited<ReturnType<typeof planAudiobook>>,
+) {
   const commit = (tx: Pick<Db, "update">) => {
     tx.update(bookFile)
       .set({ path: place.path })
@@ -467,6 +499,7 @@ export function removeAudiobook(
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await undoPending(db, audiobookDir, file.id);
+    await removeCopies(db, audiobookDir, file.id);
     if (await ownsPlace(db, audiobookDir, file)) {
       await rm(join(audiobookDir, file.path), { recursive: true, force: true });
     } else {

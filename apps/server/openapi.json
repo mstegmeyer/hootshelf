@@ -3712,11 +3712,15 @@
               "createdAt": {
                 "type": "integer"
               },
+              "hasCopies": {
+                "description": "Whether a VTT file of it lies beside every audio file",
+                "type": "boolean"
+              },
               "lines": {
                 "type": "integer"
               }
             },
-            "required": ["createdAt", "lines"],
+            "required": ["createdAt", "lines", "hasCopies"],
             "type": "object"
           }
         },

@@ -42,7 +42,13 @@ const TranscriptState = z
       )
       .openapi({ description: "In playing order" }),
     transcript: z
-      .object({ createdAt: z.number().int(), lines: z.number().int() })
+      .object({
+        createdAt: z.number().int(),
+        lines: z.number().int(),
+        hasCopies: z.boolean().openapi({
+          description: "Whether a VTT file of it lies beside every audio file",
+        }),
+      })
       .nullable(),
   })
   .openapi("TranscriptState");
@@ -99,10 +105,11 @@ export const transcriptsRoutes = createRouter()
         ...fileErrors,
       },
     }),
-    (c) =>
+    async (c) =>
       c.json(
-        uploadTranscript(
+        await uploadTranscript(
           c.var.db,
+          c.var.paths.audiobookDir,
           c.var.clock,
           c.req.valid("param").fileId,
           c.req.valid("json"),
@@ -150,8 +157,12 @@ export const transcriptsRoutes = createRouter()
         ...errors,
       },
     }),
-    (c) => {
-      deleteTranscript(c.var.db, c.req.valid("param").fileId);
+    async (c) => {
+      await deleteTranscript(
+        c.var.db,
+        c.var.paths.audiobookDir,
+        c.req.valid("param").fileId,
+      );
       return c.body(null, 204);
     },
   );

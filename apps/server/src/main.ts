@@ -22,6 +22,7 @@ import { importCoversStored } from "./features/imports/service.ts";
 import { recordMissingDigests } from "./features/kosync/digests.ts";
 import { recountMarks } from "./features/marks/recount.ts";
 import { endLineSearch } from "./features/transcripts/line-search-thread.ts";
+import { startCopies, stopCopies } from "./features/transcripts/service.ts";
 import {
   deleteStaleUploads,
   removeLegacyUploadsOnce,
@@ -77,6 +78,7 @@ const server = serve(
 );
 startBackups({ config, paths, clock, db });
 resumeNameCheck(deps);
+startCopies(deps);
 
 /** How long requests and covers that are under way may take to finish at shutdown. */
 const drainMs = 5000;
@@ -95,9 +97,10 @@ function shutDown(signal: string) {
   const drained = setTimeout(drainMs);
   // Right away, so that no further book is begun while requests finish.
   const namesStopped = stopNameCheck(db);
+  const copiesStopped = stopCopies(db);
   server.close(async () => {
     await Promise.race([
-      Promise.all([importCoversStored(), namesStopped]),
+      Promise.all([importCoversStored(), namesStopped, copiesStopped]),
       drained,
     ]);
     // Before the database: only the last connection to close folds the

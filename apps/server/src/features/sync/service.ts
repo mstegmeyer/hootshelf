@@ -295,6 +295,7 @@ export const neverExported = [
   hidden(book, ["updatedAt"]),
   hidden(reading, ["updatedAt"]),
   hidden(bookFile, ["uploadSha256"]),
+  hidden(audioTrack, ["transcriptSha256"]),
   // Private to its owner and rewritten on every page turn; phones fetch
   // their own through the reading routes.
   hidden(readingPosition, "all"),
