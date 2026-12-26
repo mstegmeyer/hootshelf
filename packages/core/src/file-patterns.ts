@@ -45,15 +45,32 @@ export function wordsOf(kind: PatternKind): readonly PatternWord[] {
   return kind === "tracks" ? trackWords : bookWords;
 }
 
-const braces = /\{([^{}]*)\}/g;
+// A pair of braces, or else a brace without its partner.
+const braces = /\{([^{}]*)\}|[{}]/g;
 // An underscore belongs to a word only between letters.
-const word = /\p{L}+(?:_\p{L}+)*/gu;
+const textRun = /\p{L}+(?:_\p{L}+)*/gu;
+// Longest first, so that {track_title} is not read as "track_" before {title}.
+const longestFirst = [...trackWords].sort((a, b) => b.length - a.length);
+const knownWord = new RegExp(
+  `(?<!\\p{L})(?:${longestFirst.join("|")})(?!\\p{L})`,
+  "gu",
+);
+/** The end of a text that may still become a word while it is typed. */
+export const unfinishedWord = /[\p{L}_]*$/u;
+export const restOfWord = /^[\p{L}_]*/u;
 
-const wordsIn = (text: string): string[] => text.match(word) ?? [];
+export function knownWords(text: string): string[] {
+  return text.match(knownWord) ?? [];
+}
 
-/** The words in the braces of a pattern. */
+/** Where the words of `words` stand in a text. All else in it is text. */
+const wordsAmong = (text: string, words: readonly string[]) =>
+  [...text.matchAll(knownWord)].filter(([found]) => words.includes(found));
+
 const usedWords = (pattern: string) =>
-  [...pattern.matchAll(braces)].flatMap(([, inside = ""]) => wordsIn(inside));
+  [...pattern.matchAll(braces)].flatMap(([, inside = ""]) =>
+    knownWords(inside),
+  );
 
 export function usesSeries(pattern: string) {
   return usedWords(pattern).some((w) => w === "series" || w === "number");
@@ -63,39 +80,43 @@ export type PatternProblem =
   | { code: "empty" | "tooLong" | "brace" | "noTitle" | "noFolder" | "noTrack" }
   | { code: "trackBeforeFolder"; part: "{track}" | "{track_title}" }
   | { code: "severalWords" | "slashInBraces"; part: string }
-  | { code: "unknownWord"; part: string; suggestion: string | null };
+  | {
+      code: "unknownWord";
+      part: string;
+      /** The run of letters that the suggestion is for. */
+      typed: string | null;
+      suggestion: string | null;
+    };
 
 /** The known word closest to any of the typed ones. */
-function suggestionFor(typed: string[], words: readonly PatternWord[]) {
+function suggestionFor(runs: string[], words: readonly PatternWord[]) {
+  let typed: string | null = null;
   let best: PatternWord | null = null;
   let bestDistance = Infinity;
-  for (const text of typed) {
-    const max = text.length <= 4 ? 1 : 2;
+  for (const run of runs) {
+    const max = run.length <= 4 ? 1 : 2;
     for (const candidate of words) {
-      const distance = editDistance(text.toLowerCase(), candidate, max);
+      const distance = editDistance(run.toLowerCase(), candidate, max);
       if (distance <= max && distance < bestDistance) {
+        typed = run;
         best = candidate;
         bestDistance = distance;
       }
     }
   }
-  return best && `{${best}}`;
+  return { typed, suggestion: best && `{${best}}` };
 }
 
-/** A pair of braces holds one of the kind's words; all else in it is text. */
 function checkBraces(
   part: string,
   words: readonly PatternWord[],
 ): PatternProblem | null {
   if (part.includes("/")) return { code: "slashInBraces", part };
-  const typed = wordsIn(part);
-  const [known, ...more] = typed.filter((w) =>
-    (words as readonly string[]).includes(w),
-  );
+  const [known, ...more] = wordsAmong(part, words);
   if (more.length > 0) return { code: "severalWords", part };
   if (known) return null;
-  const suggestion = suggestionFor(typed, words);
-  return { code: "unknownWord", part, suggestion };
+  const suggestion = suggestionFor(part.match(textRun) ?? [], words);
+  return { code: "unknownWord", part, ...suggestion };
 }
 
 function checkTracks(pattern: string): PatternProblem | null {
@@ -118,9 +139,8 @@ export function checkPattern(
 ): PatternProblem | null {
   if (pattern.trim() === "") return { code: "empty" };
   if (pattern.length > maxPatternLength) return { code: "tooLong" };
-  // A whole pair of braces, or else a brace without its partner.
-  for (const [token] of pattern.matchAll(/\{[^{}]*\}|[{}]/g)) {
-    if (token.length === 1) return { code: "brace" };
+  for (const [token, inside] of pattern.matchAll(braces)) {
+    if (inside === undefined) return { code: "brace" };
     const problem = checkBraces(token, wordsOf(kind));
     if (problem) return problem;
   }
@@ -160,10 +180,11 @@ function valuesOf(book: BookNames): Values {
 function fill(part: string, values: Values) {
   // One pass over the pattern, so that braces in a value stay as they are.
   const text = part.replace(braces, (_, inside: string) => {
-    const name = wordsIn(inside).find((w) => Object.hasOwn(values, w));
-    const value = values[name as PatternWord];
+    const [found] = wordsAmong(inside, Object.keys(values));
+    const value = found && values[found[0] as PatternWord];
     if (!value) return "";
-    return inside.replace(word, (run) => (run === name ? value : run));
+    const after = inside.slice(found.index + found[0].length);
+    return inside.slice(0, found.index) + value + after;
   });
   return text.trim() === "" ? null : safeName(text);
 }

@@ -7,7 +7,7 @@ import {
 } from "@hootshelf/core";
 import { Braces } from "lucide-react";
 import { Popover } from "radix-ui";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
@@ -25,6 +25,16 @@ function useProblemText() {
     "part" in problem
       ? t(`problems.${problem.code}`, { part: problem.part })
       : t(`problems.${problem.code}`);
+}
+
+/** The text once it has stayed the same for a moment. */
+function useSettled(text: string) {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), 1000);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return settled;
 }
 
 export function PatternField({
@@ -54,6 +64,8 @@ export function PatternField({
   const [openedBy, setOpenedBy] = useState<"typing" | "button" | null>(null);
 
   const problem = checkPattern(kind, value);
+  // Announced only when typing pauses: half a pattern is always wrong.
+  const settledProblem = checkPattern(kind, useSettled(value));
   const words = wordsOf(kind);
   const fitting = (text: string, cursor: number) => {
     const typed = typedWord(text, cursor)?.typed.toLowerCase();
@@ -73,9 +85,17 @@ export function PatternField({
     setOpenedBy(null);
   };
 
+  // Tab then goes on from the field, as if there were no list.
+  const leaveList = () => {
+    leftField.current = true;
+    field.current?.focus();
+    setOpenedBy(null);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // A pattern is one line, however often it wraps.
     if (event.key === "Enter") event.preventDefault();
+    if (event.key === "Tab" && open) leaveList();
     if (event.key === "ArrowDown" && open) {
       event.preventDefault();
       popup.current?.querySelector("button")?.focus();
@@ -83,8 +103,12 @@ export function PatternField({
   };
 
   const suggestion =
-    problem?.code === "unknownWord" && problem.suggestion
-      ? { part: problem.part, word: problem.suggestion }
+    problem?.code === "unknownWord" && problem.typed && problem.suggestion
+      ? {
+          part: problem.part,
+          typed: problem.typed,
+          suggestion: problem.suggestion,
+        }
       : null;
 
   return (
@@ -161,6 +185,7 @@ export function PatternField({
               ref={popup}
               words={matching.length > 0 ? matching : words}
               onPick={pick}
+              onLeave={leaveList}
               onOpenAutoFocus={(event) => {
                 leftField.current = false;
                 if (openedBy === "typing") event.preventDefault();
@@ -188,7 +213,7 @@ export function PatternField({
       </Popover.Root>
       {problem ? (
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-danger leading-[19px]">
-          <span id={noteId} role="alert" className="wrap-anywhere">
+          <span id={noteId} className="wrap-anywhere">
             {problemText(problem)}
           </span>
           {suggestion && !readOnly && (
@@ -196,18 +221,14 @@ export function PatternField({
               variant="secondary"
               className="h-7 px-2.5 text-[13px] pointer-coarse:h-11"
               onClick={() => {
-                const repaired = applySuggestion(
-                  value,
-                  suggestion.part,
-                  suggestion.word,
-                );
+                const repaired = applySuggestion(value, suggestion);
                 onChange(repaired);
                 // Where the browser puts the cursor of a replaced text.
                 setSelection([repaired.length, repaired.length]);
                 field.current?.focus();
               }}
             >
-              {t("problems.use", { word: suggestion.word })}
+              {t("problems.use", { word: suggestion.suggestion })}
             </Button>
           )}
         </div>
@@ -219,6 +240,12 @@ export function PatternField({
           {examplePath(kind, value)}
         </p>
       )}
+      <span role="status" className="sr-only">
+        {settledProblem && problemText(settledProblem)}
+      </span>
+      <span role="status" className="sr-only">
+        {open && openedBy === "typing" ? t("wordsOpen") : ""}
+      </span>
     </div>
   );
 }

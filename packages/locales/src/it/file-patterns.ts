@@ -16,6 +16,8 @@ export default {
     tracks: "Audiolibri in più file",
   },
   insertWord: "Inserisci una parola",
+  wordsOpen:
+    "L’elenco delle parole è aperto. Premi freccia giù per sceglierne una.",
   wordsHint:
     "Se un libro non ha una serie, {series} e {number - } vengono omessi, trattino compreso.",
   preview: "Anteprima",

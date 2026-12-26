@@ -4,6 +4,7 @@ import {
   checkPattern,
   defaultPatterns,
   fileParts,
+  knownWords,
   layoutOfPatterns,
   patternKinds,
   patternLayouts,
@@ -71,6 +72,7 @@ describe("filling a pattern", () => {
     ["{Band number - }{title}", plague, ["The White Plague"]],
     ["{numbers: number} {title}", dune, ["numbers_ 02 Dune Messiah"]],
     ["{track - title}", dune, ["track - Dune Messiah"]],
+    ["{Vol_number} {title}", dune, ["Vol_02 Dune Messiah"]],
   ])("fills %s", (pattern, book, parts) =>
     expect(fileParts(pattern, book)).toEqual(parts),
   );
@@ -87,34 +89,75 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{autor}/{title}",
-      { code: "unknownWord", part: "{autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{autor}",
+        typed: "autor",
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
       "{Title}",
-      { code: "unknownWord", part: "{Title}", suggestion: "{title}" },
+      {
+        code: "unknownWord",
+        part: "{Title}",
+        typed: "Title",
+        suggestion: "{title}",
+      },
     ],
     [
       "ebook",
       "{title}/{track}",
-      { code: "unknownWord", part: "{track}", suggestion: null },
+      { code: "unknownWord", part: "{track}", typed: null, suggestion: null },
     ],
     [
       "audiobook",
       "{title}{ - track_title}",
-      { code: "unknownWord", part: "{ - track_title}", suggestion: null },
+      {
+        code: "unknownWord",
+        part: "{ - track_title}",
+        typed: null,
+        suggestion: null,
+      },
     ],
     [
       "ebook",
       "{}{title}",
-      { code: "unknownWord", part: "{}", suggestion: null },
+      { code: "unknownWord", part: "{}", typed: null, suggestion: null },
     ],
     [
       "ebook",
       "{ - }{title}",
-      { code: "unknownWord", part: "{ - }", suggestion: null },
+      { code: "unknownWord", part: "{ - }", typed: null, suggestion: null },
     ],
     ["ebook", "{number_}{title}", null],
+    ["ebook", "{Vol_number}{title}", null],
+    [
+      "ebook",
+      "{Vol. numbr}{title}",
+      {
+        code: "unknownWord",
+        part: "{Vol. numbr}",
+        typed: "numbr",
+        suggestion: "{number}",
+      },
+    ],
+    [
+      "ebook",
+      "{track_title}{title}",
+      {
+        code: "unknownWord",
+        part: "{track_title}",
+        typed: null,
+        suggestion: null,
+      },
+    ],
+    [
+      "ebook",
+      "{author_title}",
+      { code: "severalWords", part: "{author_title}" },
+    ],
     ["ebook", "{Vol. number}{title}", null],
     ["ebook", "{Band number}{title}", null],
     ["ebook", "{numbers: number}{title}", null],
@@ -122,12 +165,22 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{ - autor}{title}",
-      { code: "unknownWord", part: "{ - autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{ - autor}",
+        typed: "autor",
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
       "{Vol. autor}{title}",
-      { code: "unknownWord", part: "{Vol. autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{Vol. autor}",
+        typed: "autor",
+        suggestion: "{author}",
+      },
     ],
     [
       "ebook",
@@ -139,7 +192,12 @@ describe("checking a pattern", () => {
     [
       "ebook",
       "{autor}{title",
-      { code: "unknownWord", part: "{autor}", suggestion: "{author}" },
+      {
+        code: "unknownWord",
+        part: "{autor}",
+        typed: "autor",
+        suggestion: "{author}",
+      },
     ],
     ["ebook", "{author}", { code: "noTitle" }],
     ["tracks", "{author}/{title} {track}", { code: "noFolder" }],
@@ -217,6 +275,15 @@ describe("layouts and words", () => {
       "track_title",
     ]);
   });
+
+  it.each([
+    ["number - ", ["number"]],
+    ["Vol_number", ["number"]],
+    ["track_title or author_sort", ["track_title", "author_sort"]],
+    ["numbers, subtitle", []],
+  ])("finds the words in %s", (text, words) =>
+    expect(knownWords(text)).toEqual(words),
+  );
 
   it("tells whether a pattern uses the series", () => {
     expect(usesSeries("{number - }{title}")).toBe(true);

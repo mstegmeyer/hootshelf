@@ -16,6 +16,8 @@ export default {
     tracks: "Luisterboeken in meerdere bestanden",
   },
   insertWord: "Woord invoegen",
+  wordsOpen:
+    "De lijst met woorden is open. Druk op pijl-omlaag om er een te kiezen.",
   wordsHint:
     "Heeft een boek geen serie, dan vervallen {series} en {number - }, inclusief het streepje.",
   preview: "Voorbeeld",
@@ -36,7 +38,7 @@ export default {
     then: "Daarna",
     confirm: "Opslaan en verplaatsen",
   },
-  moving: "{{done}} van {{total}} verplaatsen",
+  moving: "Verplaatsen: {{done}} van {{total}}",
   saved: "Opgeslagen",
   notMoved_one:
     "{{count}} bestand kon niet worden verplaatst. Het logboek van de server vermeldt waarom.",

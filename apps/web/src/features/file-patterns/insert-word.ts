@@ -1,15 +1,17 @@
-import { type PatternWord, wordsOf } from "@hootshelf/core";
+import {
+  knownWords,
+  type PatternWord,
+  restOfWord,
+  unfinishedWord,
+} from "@hootshelf/core";
 
 /** The letters before the cursor inside an open pair of braces that has no word yet; null elsewhere. */
 export function typedWord(text: string, cursor: number) {
-  const open = /\{([^{}]*)$/.exec(text.slice(0, cursor));
-  if (!open) return null;
-  const [, inside = ""] = open;
-  const typed = /[\p{L}_]*$/u.exec(inside)?.[0] ?? "";
-  const beside: string[] =
-    inside.slice(0, inside.length - typed.length).match(/[\p{L}_]+/gu) ?? [];
-  const words: readonly string[] = wordsOf("tracks");
-  if (beside.some((run) => words.includes(run))) return null;
+  const inside = /\{([^{}]*)$/.exec(text.slice(0, cursor))?.[1];
+  if (inside === undefined) return null;
+  const typed = unfinishedWord.exec(inside)?.[0] ?? "";
+  const beside = inside.slice(0, inside.length - typed.length);
+  if (knownWords(beside).length > 0) return null;
   return { start: cursor - typed.length, typed };
 }
 
@@ -25,7 +27,7 @@ export function insertWord(
     return { text: before + text.slice(to), cursor: before.length };
   }
   const before = text.slice(0, open.start) + word;
-  const rest = text.slice(to).replace(/^[\p{L}_]+/u, "");
+  const rest = text.slice(to).replace(restOfWord, "");
   if (!/^[^{}]*\}/.test(rest)) {
     return { text: `${before}}${rest}`, cursor: before.length + 1 };
   }
@@ -33,16 +35,15 @@ export function insertWord(
   return { text: before + rest, cursor };
 }
 
-/** The pattern with the word suggested for a mistyped one, such as `{author}` for `part` `{autor}`. */
+/** The pattern with the mistyped run of letters replaced by the suggested word. */
 export function applySuggestion(
   pattern: string,
-  part: string,
-  suggestion: string,
+  {
+    part,
+    typed,
+    suggestion,
+  }: { part: string; typed: string; suggestion: string },
 ) {
-  const [typed, ...more] = part.match(/[\p{L}_]+/gu) ?? [];
-  const repaired =
-    typed && more.length === 0
-      ? part.replace(typed, suggestion.slice(1, -1))
-      : suggestion;
+  const repaired = part.replace(typed, suggestion.slice(1, -1));
   return pattern.replace(part, () => repaired);
 }

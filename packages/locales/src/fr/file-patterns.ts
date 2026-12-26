@@ -16,6 +16,8 @@ export default {
     tracks: "Livres audio en plusieurs fichiers",
   },
   insertWord: "Insérer un mot",
+  wordsOpen:
+    "La liste des mots est ouverte. Appuyez sur la flèche vers le bas pour en choisir un.",
   wordsHint:
     "Si un livre n’a pas de série, {series} et {number - } sont omis, tiret compris.",
   preview: "Aperçu",

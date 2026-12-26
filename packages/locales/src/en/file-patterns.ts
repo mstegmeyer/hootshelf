@@ -14,6 +14,7 @@ const filePatterns = {
     tracks: "Audiobooks in several files",
   },
   insertWord: "Insert a word",
+  wordsOpen: "The list of words is open. Press the down arrow to choose one.",
   wordsHint:
     "If a book has no series, {series} and {number - } are left out, dash included.",
   preview: "Preview",

@@ -16,6 +16,8 @@ export default {
     tracks: "Hörbücher in mehreren Dateien",
   },
   insertWord: "Wort einfügen",
+  wordsOpen:
+    "Die Liste der Wörter ist offen. Wähle eines mit der Pfeiltaste nach unten.",
   wordsHint:
     "Hat ein Buch keine Reihe, entfallen {series} und {number - }, samt Bindestrich.",
   preview: "Vorschau",

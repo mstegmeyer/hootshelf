@@ -38,6 +38,7 @@ export {
   defaultPatterns,
   type FilePatterns,
   fileParts,
+  knownWords,
   layoutOfPatterns,
   maxPatternLength,
   type PatternKind,
@@ -45,7 +46,9 @@ export {
   type PatternWord,
   patternKinds,
   patternLayouts,
+  restOfWord,
   trackParts,
+  unfinishedWord,
   usesSeries,
   wordsOf,
 } from "./file-patterns.ts";

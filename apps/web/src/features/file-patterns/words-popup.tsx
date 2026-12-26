@@ -17,10 +17,13 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
 export function WordsPopup({
   words,
   onPick,
+  onLeave,
   ...props
 }: ComponentProps<typeof Popover.Content> & {
   words: readonly PatternWord[];
   onPick: (word: PatternWord) => void;
+  /** Tab leaves the list: it is no dialog that keeps the focus. */
+  onLeave: () => void;
 }) {
   const { t } = useTranslation("file-patterns");
   return (
@@ -29,7 +32,12 @@ export function WordsPopup({
       align="end"
       sideOffset={4}
       collisionPadding={8}
-      onKeyDown={moveFocus}
+      onKeyDown={(event) => {
+        // Runs before Radix's focus loop and the browser's own Tab, which
+        // then both start from where this puts the focus.
+        if (event.key === "Tab") onLeave();
+        else moveFocus(event);
+      }}
       className="z-50 max-h-(--radix-popover-content-available-height) w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-xl"
       {...props}
     >

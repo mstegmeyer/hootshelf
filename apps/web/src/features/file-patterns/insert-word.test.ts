@@ -7,6 +7,7 @@ describe("typedWord", () => {
     ["{title}{ - ", 11, { start: 11, typed: "" }],
     ["{Vol. num", 9, { start: 6, typed: "num" }],
     ["{number - ", 10, null],
+    ["{Vol_number - ", 14, null],
     ["{author}/", 9, null],
   ])("in %s at %i", (text, cursor, expected) =>
     expect(typedWord(text, cursor)).toEqual(expected),
@@ -28,13 +29,25 @@ describe("insertWord", () => {
 });
 
 describe("applySuggestion", () => {
-  it("replaces the mistyped word and keeps the text beside it", () =>
-    expect(applySuggestion("{title}{ - autor}", "{ - autor}", "{author}")).toBe(
+  it.each([
+    [
+      "{title}{ - autor}",
+      "{ - autor}",
+      "autor",
+      "{author}",
       "{title}{ - author}",
-    ));
-
-  it("replaces the braces when they hold more than one word", () =>
-    expect(applySuggestion("{the titel}", "{the titel}", "{title}")).toBe(
-      "{title}",
-    ));
+    ],
+    [
+      "{Vol. numbr}{title}",
+      "{Vol. numbr}",
+      "numbr",
+      "{number}",
+      "{Vol. number}{title}",
+    ],
+    ["{the titel}", "{the titel}", "titel", "{title}", "{the title}"],
+  ])("repairs %s", (pattern, part, typed, suggestion, repaired) =>
+    expect(applySuggestion(pattern, { part, typed, suggestion })).toBe(
+      repaired,
+    ),
+  );
 });
