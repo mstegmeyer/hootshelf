@@ -409,7 +409,7 @@ async function rewriteFile(
  * Brings the book's e-books in line with the catalogue: moves them when their
  * name by the pattern changed, and writes title, authors and (with `cover`)
  * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone.
+ * alone; the answer is how many.
  */
 export function syncEbooks(
   db: Db,
@@ -435,10 +435,14 @@ async function syncInTurn(
     .from(bookFile)
     .where(eq(bookFile.bookId, bookId))
     .all();
+  let missing = 0;
   for (const file of files) {
     const { format } = file;
     if (format === "audio") continue;
-    if (!existsSync(join(ebookDir, file.path))) continue;
+    if (!existsSync(join(ebookDir, file.path))) {
+      missing++;
+      continue;
+    }
     const path = await inTurn(names, async () => {
       const free = freeEbookPath(db, ebookDir, named, pattern, format, file);
       if (free !== file.path) await moveFile(db, ebookDir, file, free);
@@ -469,6 +473,7 @@ async function syncInTurn(
       throw error;
     });
   }
+  return missing;
 }
 
 /**

@@ -374,8 +374,8 @@ describe("the bulk import of audiobooks", () => {
     const stored = readdirSync(app.audiobookDir, { recursive: true }).map(
       String,
     );
-    expect(stored.filter((path) => /0[12]\.mp3$/.test(path))).toHaveLength(2);
-    expect(stored.some((path) => path.endsWith("Emma (2)"))).toBe(true);
+    expect(stored.filter((path) => path.endsWith(".mp3"))).toHaveLength(2);
+    expect(stored.some((path) => path.endsWith("Emma (2).mp3"))).toBe(true);
   });
 
   it("names a set of discs without the disc and finds its book", async () => {

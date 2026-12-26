@@ -1,12 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { and, eq, ne } from "drizzle-orm";
+import { fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
-import type { Db } from "../../db/client.ts";
+import type { Db, DbOrTx } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { removeEmptyParents } from "./common.ts";
+import { audioTrack } from "../../db/schema.ts";
+import {
+  allFilesIn,
+  hashFile,
+  isOnDisk,
+  isSameEntry,
+  isWithin,
+  removeEmptyFolders,
+  removeEmptyParents,
+} from "./common.ts";
 import { movePath } from "./move.ts";
+
+export type FileMove = { from: string; to: string };
 
 /**
  * A change of stored files that is not committed yet. Paths are relative to
@@ -19,17 +32,26 @@ export type PendingReplace = {
   root: "ebook" | "audiobook";
   /** The `book_file` row the change is for; null while adding a new one. */
   fileId: string | null;
-  /** Where the new file or folder goes; removed when the change is undone. */
+  /**
+   * Where the new e-book goes; removed when the change is undone. Null for
+   * one that only moves, and for an audiobook, which has `moves`.
+   */
   target: string | null;
   /**
-   * Set when the target was moved in, not copied, so it may be the only copy:
-   * where it came from, relative to the same root, and the file's name when
+   * Only in entries of versions that moved an audiobook as one folder: where
+   * the target came from, relative to the same root, and the file's name when
    * only that one file of a folder (the import folder) went to the target.
    * Undoing moves a complete target back there instead of deleting it.
    */
   origin?: { path: string; file?: string };
   /** Where the current file or folder was moved, and where it came from. */
   aside: { path: string; from: string } | null;
+  /**
+   * An audiobook's files, each of which may be the only copy: undoing takes
+   * them back. They move after the aside, and out of it when the audiobook
+   * only gets other names.
+   */
+  moves?: FileMove[];
 };
 
 const keyPrefix = "pending_replace:";
@@ -123,6 +145,108 @@ export function createSwapper(options: {
   };
 }
 
+/** Whether two files have the same bytes, or two links the same target. */
+async function isCopy(a: string, b: string) {
+  const [one, other] = [lstatSync(a), lstatSync(b)];
+  if (one.isSymbolicLink() && other.isSymbolicLink()) {
+    return readlinkSync(a) === readlinkSync(b);
+  }
+  if (!one.isFile() || !other.isFile()) return false;
+  return (await hashFile(a)).sha256 === (await hashFile(b)).sha256;
+}
+
+/**
+ * Takes the file at `path` back to where it came from. False, and nothing
+ * done, when another file has that name now.
+ */
+async function takeBack(path: string, origin: string) {
+  if (!isOnDisk(path)) return true;
+  if (isOnDisk(origin) && !isSameEntry(path, origin)) {
+    // A move to another disk deletes the original last, so both can be there.
+    if (!(await isCopy(path, origin))) return false;
+    try {
+      // Not deleted, as on a disk that numbers no files both may be one file.
+      await rename(path, origin);
+    } catch (error) {
+      if (fsErrorCode(error) !== "EXDEV") throw error;
+      await rm(path);
+    }
+    return true;
+  }
+  await mkdir(dirname(origin), { recursive: true });
+  await movePath(path, origin);
+  return true;
+}
+
+/**
+ * Puts the aside back. Its old folder may be there again, with files that
+ * another program wrote meanwhile: then its files go in there one by one, and
+ * it fails when one of them has a name that is taken.
+ */
+async function restoreAside(
+  root: string,
+  aside: { path: string; from: string },
+) {
+  const [stored, place] = [join(root, aside.path), join(root, aside.from)];
+  if (!isOnDisk(place)) {
+    await mkdir(dirname(place), { recursive: true });
+    await movePath(stored, place);
+    return;
+  }
+  const files = lstatSync(stored).isDirectory()
+    ? await allFilesIn(stored)
+    : [""];
+  for (const file of files) {
+    await takeBack(join(stored, file), join(place, file));
+  }
+  await removeEmptyFolders(root, aside.path);
+  if (isOnDisk(stored)) {
+    throw new Error(`${aside.from} has other files of the same names`);
+  }
+}
+
+/** Whether a later change, which is committed, put a track there. */
+function isTrackSince(
+  db: Db,
+  path: string,
+  { fileId, aside }: Pick<PendingReplace, "fileId" | "aside">,
+) {
+  // Of a replaced audiobook, the tracks that stepped aside may have the names.
+  const ownId = aside ? fileId : null;
+  const track = db
+    .select({ id: audioTrack.id })
+    .from(audioTrack)
+    .where(
+      and(
+        eq(audioTrack.path, path),
+        ownId === null ? undefined : ne(audioTrack.fileId, ownId),
+      ),
+    )
+    .get();
+  return track !== undefined;
+}
+
+/** Takes an audiobook's files back; without its aside, nothing has moved yet. */
+async function undoMoves(
+  db: Db,
+  root: string,
+  key: string,
+  entry: PendingReplace & { moves: FileMove[] },
+) {
+  const { aside, moves } = entry;
+  if (aside && !isOnDisk(join(root, aside.path))) return;
+  for (const { from, to } of moves) {
+    if (isTrackSince(db, to, entry)) continue;
+    // One that stays is not ours: the original is still where it was.
+    await takeBack(join(root, to), join(root, from));
+    await removeEmptyParents(root, to);
+  }
+  if (!aside) return;
+  // From here on, what has a new name may be an old file that had it before.
+  setMeta(db, key, JSON.stringify({ ...entry, moves: [] }));
+  await restoreAside(root, aside);
+}
+
 /**
  * Removes what went to `target`, but a moved target that is complete goes
  * back to its origin: a folder or file shows under its real name only when
@@ -146,11 +270,29 @@ async function removeTarget(
 }
 
 /**
+ * Whether nothing of an audiobook's change is there, as while its folder is
+ * not mounted. The aside may be the only copy then, and without its entry it
+ * would be deleted once the folder is back.
+ */
+function isGone(root: string, { aside, moves = [] }: PendingReplace) {
+  const known = aside
+    ? [aside.path, aside.from]
+    : moves.flatMap(({ from, to }) => [from, to]);
+  return known.length > 0 && !known.some((path) => isOnDisk(join(root, path)));
+}
+
+/**
  * Undoes an uncommitted change: what went to the target goes, and the aside
  * returns to where it came from. A target that is the aside's origin while
  * the aside is not there yet still holds the current file and stays.
  */
-async function undo(root: string, { target, origin, aside }: PendingReplace) {
+async function undo(db: Db, root: string, key: string, entry: PendingReplace) {
+  const { target, origin, aside, moves } = entry;
+  if (entry.root === "audiobook" && isGone(root, entry)) {
+    throw new Error(`none of its files are in ${root}`);
+  }
+  if (moves) return undoMoves(db, root, key, { ...entry, moves });
+
   const asideThere = aside !== null && existsSync(join(root, aside.path));
   if (target !== null && (asideThere || target !== aside?.from)) {
     await removeTarget(root, target, origin);
@@ -166,13 +308,87 @@ async function undo(root: string, { target, origin, aside }: PendingReplace) {
   }
 }
 
+/**
+ * Undoes what an earlier change of the audiobook could not undo, before the
+ * next change: a start later on would take that one's files for the earlier's.
+ */
+export async function undoPending(db: Db, root: string, fileId: string) {
+  for (const { key, entry } of pendingEntries(db)) {
+    if (entry?.root !== "audiobook" || entry.fileId !== fileId) continue;
+    if (isGone(root, entry)) continue;
+    await undo(db, root, key, entry);
+    clearPending(db, key);
+  }
+}
+
+/**
+ * Moves an audiobook's files, after the current ones stepped aside, and has
+ * `commit` store the change. When anything fails, every file goes back; the
+ * folders this leaves empty are for the caller, who holds their names.
+ */
+export async function moveFiles(
+  db: Db,
+  root: string,
+  change: {
+    fileId: string | null;
+    aside: PendingReplace["aside"];
+    moves: FileMove[];
+  },
+  commit: (tx: DbOrTx) => void,
+) {
+  const { aside, moves } = change;
+  const entry = { root: "audiobook", target: null, ...change } as const;
+  // Recorded first: a stop before the commit is undone at the next start.
+  const pending = recordPending(db, entry);
+  const begun: FileMove[] = [];
+  try {
+    if (aside) await movePath(join(root, aside.from), join(root, aside.path));
+    for (const move of moves) {
+      const [from, to] = [join(root, move.from), join(root, move.to)];
+      if (isOnDisk(to) && !isSameEntry(from, to)) {
+        throw new Error(`Another file has the name ${move.to}`);
+      }
+      begun.push(move);
+      await mkdir(dirname(to), { recursive: true });
+      await movePath(from, to);
+    }
+    if (aside && moves.some(({ from }) => isWithin(from, aside.path))) {
+      // The aside is deleted after the commit, with what came in meanwhile.
+      const [late] = await allFilesIn(join(root, aside.path));
+      if (late) throw new Error(`${late} came into ${aside.from} meanwhile`);
+    }
+    db.transaction((tx) => {
+      commit(tx);
+      clearPending(tx, pending);
+    });
+  } catch (error) {
+    await undo(db, root, pending, { ...entry, moves: begun }).then(
+      () => clearPending(db, pending),
+      (failure) =>
+        console.warn(
+          `Audiobook not put back, which the next start tries again: ${failure}`,
+        ),
+    );
+    throw error;
+  }
+  if (aside) {
+    await rm(join(root, aside.path), { recursive: true, force: true }).catch(
+      () => {},
+    );
+  }
+}
+
 const namesIn = (folder: string) =>
   readdir(folder, { withFileTypes: true }).catch(() => []);
 
-/** Deletes the entries of `folder` whose names match `pattern`. */
-async function removeMatching(folder: string, pattern: RegExp) {
+/** Deletes the entries of `folder` whose names match `pattern`, but those in `kept`. */
+async function removeMatching(
+  folder: string,
+  pattern: RegExp,
+  kept = new Set<string>(),
+) {
   for (const entry of await namesIn(folder)) {
-    if (pattern.test(entry.name)) {
+    if (pattern.test(entry.name) && !kept.has(entry.name)) {
       await rm(join(folder, entry.name), { recursive: true, force: true });
     }
   }
@@ -189,38 +405,57 @@ async function foldersIn(folder: string): Promise<string[]> {
   return found;
 }
 
+/** What the log says is back, or gone, after a change was undone. */
+function undoneFiles({ target, aside, moves }: PendingReplace) {
+  if (aside) return `restored ${aside.from}`;
+  if (target !== null) return `removed ${target}`;
+  return `restored ${moves?.map(({ from }) => from).join(", ")}`;
+}
+
 /**
  * Brings the stored files back in line with the database after a stop in
  * the middle of a change: every pending change is undone, and asides of
  * committed changes, temporary e-book files and partial cross-device copies
- * are deleted. Runs at startup, before the server takes requests.
+ * are deleted. An audiobook's change that cannot be undone keeps its entry and
+ * its aside for the next start. Runs at startup, before the server takes requests.
  */
 export async function recoverReplacements(
   db: Db,
   paths: Pick<Paths, "ebookDir" | "audiobookDir">,
 ) {
   const roots = { ebook: paths.ebookDir, audiobook: paths.audiobookDir };
+  const kept = new Set<string>();
   for (const { key, entry } of pendingEntries(db)) {
     if (entry === null) {
       console.warn(`Unreadable pending replacement ${key} dropped`);
     } else {
-      await undo(roots[entry.root], entry);
-      const what = entry.aside
-        ? `restored ${entry.aside.from}`
-        : `removed ${entry.target}`;
-      console.log(`Interrupted ${entry.root} replacement undone: ${what}`);
+      try {
+        await undo(db, roots[entry.root], key, entry);
+      } catch (error) {
+        // Only an audiobook's next change undoes what was left before it, so
+        // an e-book's entry would later cost the file that came since.
+        if (entry.root === "ebook") throw error;
+        console.warn(
+          `Interrupted audiobook replacement not undone, which the next start tries again: ${error}`,
+        );
+        if (entry.aside) kept.add(basename(entry.aside.path));
+        continue;
+      }
+      console.log(
+        `Interrupted ${entry.root} replacement undone: ${undoneFiles(entry)}`,
+      );
     }
     clearPending(db, key);
   }
 
-  // What is left belongs to changes that committed, or is a copy made to be deleted (a moved audiobook
-  // was put back by its entry's origin above).
-  await removeMatching(paths.audiobookDir, audiobookAsideName);
+  // What is left belongs to changes that committed, or is a copy made to be
+  // deleted.
+  await removeMatching(paths.audiobookDir, audiobookAsideName, kept);
+  for (const folder of await foldersIn(paths.audiobookDir)) {
+    await removeMatching(folder, movingName);
+  }
   for (const folder of await foldersIn(paths.ebookDir)) {
     await removeMatching(folder, ebookAsideName);
     await removeMatching(folder, temporaryName);
-  }
-  for (const folder of await foldersIn(paths.audiobookDir)) {
-    await removeMatching(folder, movingName);
   }
 }

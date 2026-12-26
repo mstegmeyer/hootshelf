@@ -1,6 +1,18 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
-import { defaultPatterns } from "@hootshelf/core";
+import {
+  type BookNames,
+  defaultPatterns,
+  type FilePatterns,
+  patternLayouts,
+} from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import { setMeta } from "../../db/meta.ts";
 import { bookFile } from "../../db/schema.ts";
@@ -11,20 +23,37 @@ import {
   storeFilePatterns,
 } from "../file-patterns/service.ts";
 import { removeEmptyParents } from "./common.ts";
-import { bookNames, freeEbookPath } from "./names.ts";
+import { bookNames, freeEbookPath, holdName, placeAudiobook } from "./names.ts";
 
 async function setup() {
   const app = createTestApp();
   await app.setupAdmin();
-  /** Creates the files and their folders in the e-book folder. */
-  const put = (...paths: string[]) => {
+  /** Creates the files and their folders in `root`. */
+  const putIn = (root: string, ...paths: string[]) => {
     for (const path of paths) {
-      mkdirSync(dirname(join(app.ebookDir, path)), { recursive: true });
-      writeFileSync(join(app.ebookDir, path), "bytes");
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), "bytes");
     }
   };
-  return { ...app, put };
+  const put = (...paths: string[]) => putIn(app.ebookDir, ...paths);
+  return { ...app, put, putIn };
 }
+
+type App = Awaited<ReturnType<typeof setup>>;
+
+const addRow = ({ db }: App, path: string, format: "epub" | "audio") =>
+  db
+    .insert(bookFile)
+    .values({
+      bookId: bareBook(db, { title: path }),
+      format,
+      path,
+      size: 1,
+      sha256: path,
+      uploadSha256: path,
+    })
+    .returning()
+    .get();
 
 describe("the stored patterns", () => {
   it("are the default until an admin stores others", async () => {
@@ -95,13 +124,290 @@ describe("a free place for an e-book", () => {
       .run();
 
     expect(free()).toBe("Herbert, Frank/Dune (3).epub");
+    renameSync(
+      join(ebookDir, "Herbert, Frank/Dune.epub"),
+      join(ebookDir, "Herbert, Frank/DUNE.epub"),
+    );
     expect(free({ id: "own", path: "Herbert, Frank/DUNE.epub" })).toBe(
       "Herbert, Frank/Dune.epub",
     );
   });
 });
 
+describe("a free place for an audiobook", () => {
+  const dune: BookNames = {
+    author: "Frank Herbert",
+    authorSort: "Herbert, Frank",
+    title: "Dune",
+    series: null,
+    number: null,
+    year: null,
+    language: null,
+  };
+  const messiah = { ...dune, title: "Dune Messiah", series: "Dune", number: 2 };
+  const seriesLayout = patternLayouts.find(({ id }) => id === "series")
+    ?.patterns as FilePatterns;
+  const m4b = [{ title: "Dune", ending: ".m4b" }];
+  const mp3s = [
+    { title: "One", ending: ".mp3" },
+    { title: "Two", ending: ".mp3" },
+  ];
+
+  async function audiobooks() {
+    const app = await setup();
+    const place = (
+      files: Partial<Parameters<typeof placeAudiobook>[4]>,
+      {
+        names = dune,
+        patterns = {},
+        current,
+      }: {
+        names?: BookNames;
+        patterns?: Partial<FilePatterns>;
+        current?: Parameters<typeof placeAudiobook>[5];
+      } = {},
+    ) =>
+      placeAudiobook(
+        app.db,
+        app.audiobookDir,
+        names,
+        { ...defaultPatterns, ...patterns },
+        { tracks: m4b, others: [], ...files },
+        current,
+      );
+    return {
+      ...app,
+      place,
+      put: (...paths: string[]) => app.putIn(app.audiobookDir, ...paths),
+      row: (path: string, format: "epub" | "audio" = "audio") =>
+        addRow(app, path, format),
+    };
+  }
+
+  it("puts a single file into the author's folder", async () => {
+    const { place } = await audiobooks();
+    expect(place({})).toEqual({
+      path: "Herbert, Frank/Dune.m4b",
+      tracks: ["Herbert, Frank/Dune.m4b"],
+      others: [],
+    });
+  });
+
+  it("gives a single file with a cover a folder", async () => {
+    const { place } = await audiobooks();
+    expect(place({ others: ["cover.jpg"] })).toEqual({
+      path: "Herbert, Frank/Dune",
+      tracks: ["Herbert, Frank/Dune/Dune.m4b"],
+      others: ["Herbert, Frank/Dune/cover.jpg"],
+    });
+  });
+
+  it("ignores what the system puts beside a single file", async () => {
+    const { place } = await audiobooks();
+    expect(place({ others: [".DS_Store", "@eaDir/x"] })).toEqual(place({}));
+  });
+
+  it("names several files by their tracks and lets the others keep their names", async () => {
+    const { place } = await audiobooks();
+    expect(place({ tracks: mp3s, others: ["notes.txt", "Art/a.jpg"] })).toEqual(
+      {
+        path: "Herbert, Frank/Dune",
+        tracks: [
+          "Herbert, Frank/Dune/01 - One.mp3",
+          "Herbert, Frank/Dune/02 - Two.mp3",
+        ],
+        others: [
+          "Herbert, Frank/Dune/notes.txt",
+          "Herbert, Frank/Dune/Art/a.jpg",
+        ],
+      },
+    );
+  });
+
+  it("numbers a folder that a series uses", async () => {
+    const { place, put } = await audiobooks();
+    put("Herbert, Frank/Dune/02 - Dune Messiah.m4b");
+    expect(place({ tracks: mp3s }).path).toBe("Herbert, Frank/Dune (2)");
+  });
+
+  it("numbers only the folder of a single file with others", async () => {
+    const { place, put } = await audiobooks();
+    put("Herbert, Frank/Dune/02 - Dune Messiah.m4b");
+    expect(place({ others: ["cover.jpg"] }).tracks).toEqual([
+      "Herbert, Frank/Dune (2)/Dune.m4b",
+    ]);
+  });
+
+  it("does not lead a path through another audiobook's folder", async () => {
+    const { place, row } = await audiobooks();
+    const options = { names: messiah, patterns: seriesLayout };
+    row("herbert, frank/DUNE");
+    expect(place({}, options).path).toBe(
+      "Herbert, Frank/Dune (2)/02 - Dune Messiah.m4b",
+    );
+    row("Herbert, Frank/Dune (2)");
+    expect(place({ tracks: mp3s }, options).path).toBe(
+      "Herbert, Frank/Dune (3)/02 - Dune Messiah",
+    );
+  });
+
+  it("does not lead a path through a file", async () => {
+    const { place, put } = await audiobooks();
+    put("Herbert, Frank/Dune");
+    expect(place({}, { names: messiah, patterns: seriesLayout }).path).toBe(
+      "Herbert, Frank/Dune (2)/02 - Dune Messiah.m4b",
+    );
+  });
+
+  it("shares a series' folder", async () => {
+    const { place, put, row } = await audiobooks();
+    put("Herbert, Frank/Dune/01 - Dune.m4b");
+    row("Herbert, Frank/Dune/01 - Dune.m4b");
+    expect(place({}, { names: messiah, patterns: seriesLayout }).path).toBe(
+      "Herbert, Frank/Dune/02 - Dune Messiah.m4b",
+    );
+  });
+
+  it("numbers what a row has although its file is missing", async () => {
+    const { place, row } = await audiobooks();
+    row("Herbert, Frank/Dune/02 - Dune Messiah.m4b");
+    row("Herbert, Frank/Dune (2)", "epub");
+    expect(place({ tracks: mp3s }).path).toBe("Herbert, Frank/Dune (3)");
+  });
+
+  it("keeps its own place", async () => {
+    const { place, put, row } = await audiobooks();
+    const single = place({});
+    const several = place({ tracks: mp3s, others: ["notes.txt"] });
+    put(...several.tracks, ...several.others, single.path);
+    const file = row(single.path);
+    expect(place({}, { current: { ...single, id: file.id } })).toEqual(single);
+    const folder = row(several.path);
+    expect(
+      place(
+        { tracks: mp3s, others: ["notes.txt"] },
+        { current: { ...several, id: folder.id } },
+      ),
+    ).toEqual(several);
+  });
+
+  it("keeps a single file where it is although its row names the folder", async () => {
+    const { place, put, row } = await audiobooks();
+    const path = "Herbert, Frank/Dune/Dune.m4b";
+    put(path);
+    const { id } = row("Herbert, Frank/Dune");
+    const current = { id, path: "Herbert, Frank/Dune", tracks: [path] };
+    expect(
+      place(
+        {},
+        {
+          patterns: { audiobook: "{author_sort}/{title}/{title}" },
+          current,
+        },
+      ).path,
+    ).toBe(path);
+  });
+
+  it("takes its own name in other letters, but not another file's", async () => {
+    const { place, put, row, audiobookDir } = await audiobooks();
+    put("herbert, frank/dune.m4b");
+    const { id, path } = row("herbert, frank/dune.m4b");
+    const own = { current: { id, path, tracks: [path] } };
+    expect(place({}, own).path).toBe("Herbert, Frank/Dune.m4b");
+    if (existsSync(join(audiobookDir, "Herbert, Frank"))) return;
+
+    // Only a disk that tells the letters apart holds both.
+    put("Herbert, Frank/Dune.m4b");
+    expect(place({}, own).path).toBe("Herbert, Frank/Dune (2).m4b");
+  });
+
+  it("does not take the name of a link that leads nowhere", async () => {
+    const { place, audiobookDir } = await audiobooks();
+    mkdirSync(join(audiobookDir, "Herbert, Frank"));
+    symlinkSync("nowhere", join(audiobookDir, "Herbert, Frank/Dune.m4b"));
+    expect(place({}).path).toBe("Herbert, Frank/Dune (2).m4b");
+  });
+
+  it("does not take the top-level names _import and _uploads", async () => {
+    const { place } = await audiobooks();
+    for (const title of ["_import", "_Uploads"]) {
+      const names = { ...dune, title };
+      expect(
+        place(
+          { tracks: mp3s },
+          { names, patterns: { tracks: "{title}/{track}" } },
+        ).tracks,
+      ).toEqual([`${title} (2)/01.mp3`, `${title} (2)/02.mp3`]);
+      expect(
+        place({}, { names, patterns: { audiobook: "{title}/x{title}" } }).path,
+      ).toBe(`${title} (2)/x${title}.m4b`);
+      expect(place({}, { names }).path).toBe(`Herbert, Frank/${title}.m4b`);
+    }
+  });
+
+  it("keeps both of two tracks with the same name", async () => {
+    const { place } = await audiobooks();
+    const tracks = [1, 2].map(() => ({
+      title: "a".repeat(120),
+      ending: ".mp3",
+    }));
+    const { path, tracks: placed } = place(
+      { tracks },
+      { patterns: { tracks: "{title}/{track_title}{track}" } },
+    );
+    expect(placed).toEqual([
+      `${path}/${"a".repeat(100)}.mp3`,
+      `${path}/${"a".repeat(100)} (2).mp3`,
+    ]);
+  });
+
+  it("numbers a track whose name one of the others has", async () => {
+    const { place } = await audiobooks();
+    expect(
+      place({ tracks: mp3s, others: ["01 - ONE.mp3", "02 - Two.mp3/x.txt"] })
+        .tracks,
+    ).toEqual([
+      "Herbert, Frank/Dune/01 - One (2).mp3",
+      "Herbert, Frank/Dune/02 - Two (2).mp3",
+    ]);
+    expect(
+      place(
+        { tracks: mp3s, others: ["one"] },
+        { patterns: { tracks: "{title}/{track_title}/{track}" } },
+      ).tracks,
+    ).toEqual(["Dune/One (2)/01.mp3", "Dune/Two/02.mp3"]);
+  });
+
+  it("does not give two books the same place while one is copied", async () => {
+    const { place, audiobookDir } = await audiobooks();
+    const first = place({});
+    const release = holdName(audiobookDir, first.path);
+    expect(place({}).path).toBe("Herbert, Frank/Dune (2).m4b");
+    release();
+    expect(place({})).toEqual(first);
+
+    const releaseFolder = holdName(audiobookDir, "Herbert, Frank/Dune");
+    expect(place({}, { names: messiah, patterns: seriesLayout }).path).toBe(
+      "Herbert, Frank/Dune (2)/02 - Dune Messiah.m4b",
+    );
+    releaseFolder();
+  });
+});
+
 describe("removing empty folders", () => {
+  it("keeps a folder that a held name leads through", async () => {
+    const { audiobookDir } = await setup();
+    mkdirSync(join(audiobookDir, "a/b"), { recursive: true });
+    const release = holdName(audiobookDir, "A/b/c.m4b");
+
+    await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
+    expect(existsSync(join(audiobookDir, "a/b"))).toBe(true);
+
+    release();
+    await removeEmptyParents(audiobookDir, "a/b/gone.m4b");
+    expect(existsSync(join(audiobookDir, "a"))).toBe(false);
+  });
+
   it("climbs up to the first folder that holds something else", async () => {
     const { ebookDir, put } = await setup();
     put("a/keep.txt", "a/b/c/.DS_Store", "a/b/c/@eaDir/x/thumb.jpg");

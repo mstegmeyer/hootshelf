@@ -810,11 +810,11 @@
             "type": "boolean"
           },
           "missing": {
-            "description": "The file is no longer in its folder; for an audiobook, the folder or a track is gone",
+            "description": "The file is no longer in its folder; for an audiobook, a track is gone",
             "type": "boolean"
           },
           "path": {
-            "description": "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
+            "description": "Where the file is in the e-book folder, or the audiobook in the audiobook folder: its only file, or the folder with its files",
             "type": "string"
           },
           "size": {
@@ -7484,7 +7484,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
         "parameters": [
           {
             "in": "path",

@@ -5,7 +5,7 @@ import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
-import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
+import { removeAudiobook, syncAudiobook } from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { removeEbook, syncEbooks } from "../ebooks/store.ts";
@@ -114,7 +114,8 @@ export function findTrack(db: Db, fileId: string, position: number) {
  * Brings the book's files in line with the catalogue: moves them when their
  * names changed, and writes title, authors and (with `cover`)
  * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone.
+ * alone, and so is an audiobook when any of its tracks is missing; `missing`
+ * counts them.
  */
 export async function syncFiles(
   db: Db,
@@ -122,8 +123,9 @@ export async function syncFiles(
   bookId: string,
   write: { metadata?: boolean; cover?: boolean } = {},
 ) {
-  await syncEbooks(db, paths, bookId, write);
-  await moveAudiobook(db, paths.audiobookDir, bookId);
+  const missingEbooks = await syncEbooks(db, paths, bookId, write);
+  const audiobook = await syncAudiobook(db, paths, bookId);
+  return { missing: missingEbooks + (audiobook === "missing" ? 1 : 0) };
 }
 
 /**

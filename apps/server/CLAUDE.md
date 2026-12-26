@@ -47,11 +47,13 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 
 ## Books' files
 
-- E-books are stored under `paths.ebookDir` (`src/features/ebooks/store.ts`), audiobooks under `paths.audiobookDir` (`src/features/audiobooks/store.ts`). Both use the naming, duplicate checks and replacement in `src/features/files/`.
-- An audiobook is a `book_file` row of format `audio` whose `path` is a folder, with its files in `audio_track` and its chapters in `audio_chapter`. While a book has one, the book's `duration` is the audiobook's.
+- E-books are stored under `paths.ebookDir` (`src/features/ebooks/store.ts`), audiobooks under `paths.audiobookDir` (`src/features/audiobooks/store.ts`). Both use the naming, duplicate checks and replacement in `src/features/files/`; the patterns that name them are in `src/features/file-patterns/`.
+- An audiobook is a `book_file` row of format `audio`, with its files in `audio_track` and its chapters in `audio_chapter`. Its `path` is its only file, or the folder it has for itself: everything in that folder moves and goes with it. Rows from before the patterns name the folder of a single file too. While a book has one, the book's `duration` is the audiobook's.
 - Code that switches on a file's format names the `audio` case.
 - Call `readEpubFile` and `writeEpubFile` from `src/features/books/epub-files.ts`, never `readEpub` or `writeEpub`: an EPUB is unpacked and packed only in a worker thread, one file at a time. A file can wait there for long, so check afterwards what may have changed.
-- Changes to one book's e-books take turns with `inTurn` (`src/features/files/turns.ts`).
+- Changes to one book's e-books take turns with `inTurn` (`src/features/files/turns.ts`). Changes to its audiobook, and sending a track, take turns under `audiobookTurn(bookId)`; ask for no other turn in one, as a turn that waits for itself never ends.
+- A new place for an audiobook comes from `placeAudiobook` and is taken with `holdName` before the next `await`, until the change is committed or undone: no other book gets the name, and `removeEmptyParents` leaves the folders on the way to it.
+- Every change of a stored file is recorded with `recordPending` before its first file operation and forgotten in the transaction that commits it (`src/features/files/replacements.ts`), so that the next start undoes what a stop interrupted.
 - Files come in as an upload (`src/features/uploads/`), kept under `<audiobookDir>/_uploads` and sent in pieces, or named from `<audiobookDir>/_import`; `POST /books` and `POST /books/{id}/files` take its id as `upload` and delete it. Only an admin's batch imports of e-books (`batch.ts`) and audiobooks (`audiobook-batch.ts`) add files without one.
 - A stored file is a resource under `/files/{fileId}` (`src/features/files/`): an e-book downloads there, an audiobook lists its tracks at `/files/{fileId}/tracks`. A book's detail gives each file's `url`.
 

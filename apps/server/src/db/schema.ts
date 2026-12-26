@@ -265,8 +265,8 @@ export const ebookFormats = ["epub", "pdf"] as const;
 export const fileFormats = [...ebookFormats, "audio"] as const;
 
 /**
- * An e-book file in the e-book folder, or an audiobook: a folder of tracks in
- * the audiobook folder.
+ * An e-book file in the e-book folder, or an audiobook in the audiobook folder:
+ * a single file, or a folder of its own with its tracks.
  */
 export const bookFile = sqliteTable(
   "book_file",

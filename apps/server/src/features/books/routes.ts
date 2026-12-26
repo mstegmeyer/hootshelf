@@ -244,14 +244,14 @@ const BookFile = z
     }),
     path: z.string().openapi({
       description:
-        "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
+        "Where the file is in the e-book folder, or the audiobook in the audiobook folder: its only file, or the folder with its files",
     }),
     isProtected: z.boolean().openapi({
       description: "Copy-protected (DRM): nothing is written into the file",
     }),
     missing: z.boolean().openapi({
       description:
-        "The file is no longer in its folder; for an audiobook, the folder or a track is gone",
+        "The file is no longer in its folder; for an audiobook, a track is gone",
     }),
     duration: z.number().int().nullable().openapi({
       description: "Length of an audiobook in milliseconds; null for e-books",
