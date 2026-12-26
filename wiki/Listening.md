@@ -6,9 +6,11 @@ An audiobook that is not on the phone starts at once, straight from your
 server, over any connection, mobile data included. It is also downloaded, on
 Wi-Fi only unless you turn on "Download on mobile data" (see
 [Offline use](Offline-Use.md#downloads)), and plays from the phone as soon as
-it is there. If the connection drops, the player plays what it has, then says
-that it waits and goes on by itself at the same place. An audiobook on the
-phone needs no connection.
+it is there. The download stays on the phone until you remove it. An audiobook
+on the phone needs no connection.
+
+If the connection drops, the player plays what it has, then says that it waits
+and goes on by itself at the same place.
 
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 

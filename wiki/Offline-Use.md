@@ -33,5 +33,5 @@ one is. The Downloads screen lists what is on the device and removes it.
 
 An audiobook that is not on the device plays from the server and is downloaded
 meanwhile, under the same Wi-Fi rule, also when you removed its download
-before (see [Listening](Listening.md)). An e-book is always downloaded before
-it opens.
+before (see [Listening](Listening.md)). It stays until you remove it, also
+after you finish the book. An e-book is always downloaded before it opens.

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTestApp } from "@hootshelf/server/test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { type DownloadWay, findDownload } from "../../data/downloads.ts";
+import { findDownload, type TransferWay } from "../../data/downloads.ts";
 import type { LocalDb } from "../../data/schema.ts";
 import {
   createSessionStore,
@@ -174,18 +174,20 @@ async function launch() {
 /** Until the app waits for the system, for the network or for a held check. */
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 
-/** An audiobook of two tracks that the signed-in person is reading. */
-async function setup() {
+/** An audiobook of two tracks that the signed-in person is reading, unless `reading` is false. */
+async function setup({ reading = true } = {}) {
   const app = createTestApp();
   const { admin } = await signInAdmin(app);
   const { api } = admin;
   const { only: bookId } = await addAudiobooks(app, { admin });
-  await ok(
-    api.reading.books[":bookId"].$put({
-      param: { bookId },
-      json: { status: "reading", date: "2026-11-01" },
-    }),
-  );
+  if (reading) {
+    await ok(
+      api.reading.books[":bookId"].$put({
+        param: { bookId },
+        json: { status: "reading", date: "2026-11-01" },
+      }),
+    );
+  }
   phone.db = localCopy();
   await pullInto(phone.db, api);
   const server = "http://server.test";
@@ -200,30 +202,25 @@ async function setup() {
   if (!file) throw new Error("The book has no audiobook");
   const { id: fileId, size } = file;
   const fetched: string[] = [];
+  const target = { fileId, bookId, format: "audio" as const, size };
 
   return {
     fileId,
     fetched,
     onPhone: () => findDownload(phone.db, fileId)?.how ?? null,
-    /** What the player does when it plays the audiobook from the server. */
-    listen: async () => {
-      void downloads.downloadWhileListening({
-        fileId,
-        bookId,
-        format: "audio",
-        size,
-      });
-      await settled();
-    },
-    /** What the app does after a refresh, or a tap on "Download". */
-    start: async (how: DownloadWay) => {
+    /** What the app does after a refresh, a tap on "Download" or when the player plays from the server. */
+    start: async (how: TransferWay) => {
       if (how === "auto") {
         void downloads.downloadAutomatically(user.id);
+      } else if (how === "hand") {
+        void downloads.startDownload(target);
       } else {
-        void downloads.startDownload({ fileId, bookId, format: "audio", size });
+        void downloads.downloadWhileListening(target, false);
       }
       await settled();
     },
+    /** What the player does at the next track or Play when it could not fetch before. */
+    listenAgain: () => downloads.downloadWhileListening(target, true),
     switchMobileData: async (allowed: boolean) => {
       downloads.setMobileData(allowed);
       await settled();
@@ -289,19 +286,25 @@ test("an automatic download stops on mobile data once that is switched off, and 
   expect(h.onPhone()).toBe("auto");
 });
 
-test("an automatic download waiting for Wi-Fi goes on once mobile data is switched on", async () => {
-  const h = await setup();
-  await h.start("auto");
-  await h.arrive(1);
-  phone.network = "CELLULAR";
-  await h.arrive();
-  expect(h.fetched).toEqual(["0"]);
+test.each([
+  ["auto", "auto"],
+  ["listen", "hand"],
+] as const)(
+  "a download (%s) waiting for Wi-Fi goes on once mobile data is switched on",
+  async (how, kept) => {
+    const h = await setup();
+    await h.start(how);
+    await h.arrive(1);
+    phone.network = "CELLULAR";
+    await h.arrive();
+    expect(h.fetched).toEqual(["0"]);
 
-  await h.switchMobileData(true);
-  await h.arrive();
-  expect(h.fetched).toEqual(["0", "1"]);
-  expect(h.onPhone()).toBe("auto");
-});
+    await h.switchMobileData(true);
+    await h.arrive();
+    expect(h.fetched).toEqual(["0", "1"]);
+    expect(h.onPhone()).toBe(kept);
+  },
+);
 
 test("a book that waited for Wi-Fi to start downloading starts once mobile data is switched on", async () => {
   const h = await setup();
@@ -314,17 +317,20 @@ test("a book that waited for Wi-Fi to start downloading starts once mobile data 
   expect(h.onPhone()).toBe("auto");
 });
 
-test("Download by hand goes on over mobile data where an automatic download waits for Wi-Fi", async () => {
-  const h = await setup();
-  await h.start("auto");
-  await h.arrive(1);
-  phone.network = "CELLULAR";
+test.each(["auto", "listen"] as const)(
+  "Download by hand goes on over mobile data where a download (%s) waits for Wi-Fi",
+  async (how) => {
+    const h = await setup();
+    await h.start(how);
+    await h.arrive(1);
+    phone.network = "CELLULAR";
 
-  await h.start("hand");
-  await h.arrive();
-  expect(h.fetched).toEqual(["0", "1"]);
-  expect(h.onPhone()).toBe("hand");
-});
+    await h.start("hand");
+    await h.arrive();
+    expect(h.fetched).toEqual(["0", "1"]);
+    expect(h.onPhone()).toBe("hand");
+  },
+);
 
 test("the switch for mobile data leaves a download by hand alone", async () => {
   const h = await setup();
@@ -427,36 +433,87 @@ test("listening fetches the audiobook along, also one whose download was removed
   await h.start("auto");
   expect(phone.tasks).toEqual([]);
 
-  await h.listen();
+  await h.start("listen");
   await h.arrive();
-  expect(h.onPhone()).toBe("auto");
+  expect(h.onPhone()).toBe("hand");
 });
 
-test("on mobile data, listening leaves the download to a later pass on Wi-Fi", async () => {
+test("a copy fetched by listening stays, also when the book is not being read", async () => {
+  const h = await setup({ reading: false });
+  await h.start("listen");
+  await h.arrive();
+  await h.start("auto");
+  expect(h.onPhone()).toBe("hand");
+  expect(files.downloadedFileUri(h.fileId)).not.toBeNull();
+});
+
+test("listening makes an automatic download under way one that stays", async () => {
   const h = await setup();
+  await h.start("auto");
+  const { tasks } = phone;
+  await h.start("listen");
+  expect(phone.tasks).toBe(tasks);
+  await h.arrive();
+  expect(h.onPhone()).toBe("hand");
+});
+
+test("a download by listening waits when Wi-Fi goes, also after a new launch", async () => {
+  const h = await setup({ reading: false });
+  await h.start("listen");
+  await h.arrive(1);
   phone.network = "CELLULAR";
-  await h.listen();
+  await h.arrive();
+  await launch();
+  await h.start("auto");
+  await h.arrive();
+  expect(h.fetched).toEqual(["0"]);
+
+  phone.network = "WIFI";
+  await h.arrive();
+  expect(h.fetched).toEqual(["0", "1"]);
+  expect(h.onPhone()).toBe("hand");
+});
+
+test("listening without Wi-Fi fetches nothing, and says so for another try", async () => {
+  const h = await setup({ reading: false });
+  phone.network = "CELLULAR";
+  expect(await h.listenAgain()).toBe(false);
   expect(phone.tasks).toEqual([]);
 
   phone.network = "WIFI";
-  await h.start("auto");
+  const done = h.listenAgain();
+  await settled();
   await h.arrive();
-  expect(h.onPhone()).toBe("auto");
+  expect(await done).toBe(true);
+  expect(h.onPhone()).toBe("hand");
+});
+
+test("another try leaves a download alone that was cancelled since", async () => {
+  const h = await setup();
+  phone.network = "CELLULAR";
+  await h.start("listen");
+  phone.network = "WIFI";
+  await h.start("auto");
+  files.cancelDownload(h.fileId);
+
+  expect(await h.listenAgain()).toBe(true);
+  expect(phone.tasks).toEqual([]);
+  expect(h.onPhone()).toBe("declined");
 });
 
 test("listening fetches the audiobook on mobile data where that is allowed", async () => {
   const h = await setup();
   await h.switchMobileData(true);
   phone.network = "CELLULAR";
-  await h.listen();
+  await h.start("listen");
   await h.arrive();
-  expect(h.onPhone()).toBe("auto");
+  expect(h.onPhone()).toBe("hand");
 });
 
 test("an open audiobook gets its first download, and keeps that copy", async () => {
   const h = await setup();
   const release = files.holdFile(h.fileId);
-  await h.listen();
+  await h.start("auto");
   await h.arrive();
   expect(h.onPhone()).toBe("auto");
 

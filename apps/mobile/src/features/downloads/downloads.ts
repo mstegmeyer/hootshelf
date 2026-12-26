@@ -2,11 +2,11 @@ import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 import {
   allowMobileData,
   type DownloadTarget,
-  type DownloadWay,
   findDownload,
   forgetDownload,
   mobileDataAllowed,
   planAutomaticDownloads,
+  type TransferWay,
   withoutHeld,
 } from "../../data/downloads.ts";
 import { localDb } from "../../local-db.ts";
@@ -43,7 +43,7 @@ const sessionChange = () =>
  */
 async function fetchInSession(
   file: DownloadTarget,
-  how: DownloadWay,
+  how: TransferWay,
 ): Promise<DownloadResult> {
   const started = downloadsGeneration();
   let refused: Session | null = null;
@@ -72,16 +72,20 @@ async function mayFetchByItself() {
 
 /**
  * Fetches the audiobook that plays from the server, also one whose download
- * the person removed: at once where the automatic downloads may run, else a
- * later pass does.
+ * the person removed, unless they cancelled it since the first try (`again`).
+ * Only runs where the automatic downloads may; false when the network was in
+ * the way.
  */
-export async function downloadWhileListening(file: DownloadTarget) {
+export async function downloadWhileListening(
+  file: DownloadTarget,
+  again: boolean,
+): Promise<boolean> {
   if (findDownload(localDb, file.fileId)?.how === "declined") {
+    if (again) return true;
     forgetDownload(localDb, file.fileId);
   }
-  if (await mayFetchByItself().catch(() => false)) {
-    await fetchInSession(file, "auto");
-  }
+  if (!(await mayFetchByItself().catch(() => false))) return false;
+  return (await fetchInSession(file, "listen")) !== "unreachable";
 }
 
 let running = false;

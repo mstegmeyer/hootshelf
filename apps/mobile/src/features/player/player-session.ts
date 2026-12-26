@@ -102,8 +102,8 @@ let engine: Engine | null = null;
 let trackIndex = 0;
 /** Where the track in the engine came from; `null` when there is none that could play on, so that Play loads it. */
 let from: TrackSource["from"] | null = null;
-/** Listening from the server fetches the audiobook too, once per opening. */
-let fetchesCopy = false;
+/** Listening from the server fetches the audiobook too, once per opening; "again" after the network was in the way. */
+let copyToFetch: "first" | "again" | null = null;
 let generation = 0;
 let lastSaved = 0;
 let lastLogged = 0;
@@ -219,17 +219,22 @@ function loadTrack(time: number, play: boolean, soon = play) {
     failed: false,
   });
   if (play) lookLater();
-  if (from === "server" && fetchesCopy) {
-    fetchesCopy = false;
-    const { fileId, bookId, size, sha256 } = line;
-    void downloadWhileListening({
-      fileId,
-      bookId,
-      format: "audio",
-      size,
-      sha256,
-    });
-  }
+  fetchCopy();
+}
+
+/** Fetches the streamed audiobook along; where the network does not allow that, the next track or Play tries again. */
+function fetchCopy() {
+  if (!session || from !== "server" || copyToFetch === null) return;
+  const own = generation;
+  const again = copyToFetch === "again";
+  copyToFetch = null;
+  const { fileId, bookId, size, sha256 } = session.line;
+  void downloadWhileListening(
+    { fileId, bookId, format: "audio", size, sha256 },
+    again,
+  ).then((done) => {
+    if (!done && generation === own) copyToFetch = "again";
+  });
 }
 
 const sourceOf = (fileId: string, track: Line["tracks"][number]) =>
@@ -497,7 +502,7 @@ export async function openPlayer(file: {
   const atOnce = play && file.from !== undefined;
   untouched = true;
   from = null;
-  fetchesCopy = true;
+  copyToFetch = "first";
   ownLocator = stored?.locator ?? null;
   lastSaved = lastLogged = Date.now();
   publish({
@@ -531,7 +536,7 @@ export async function openPlayer(file: {
     if (!stillPlayable(localDb, session)) closePlayer();
     else if (from === "device" && !isDownloaded(localDb, session.fileId)) {
       // The person removed the copy, so it is not fetched again for this listening.
-      fetchesCopy = false;
+      copyToFetch = null;
       from = null;
       if (session.playing) loadTrack(session.time, true);
     }
@@ -656,6 +661,7 @@ function playOn(running = false) {
     return;
   }
   if (!running) engine.play();
+  fetchCopy();
   lookLater();
 }
 

@@ -9,7 +9,6 @@ import {
   classifyDownloadError,
   type DiskTrackEntry,
   type DownloadTarget,
-  type DownloadWay,
   declineAllDownloads,
   declineDownload,
   decodeJobMeta,
@@ -27,6 +26,7 @@ import {
   pruneMissingDownloads,
   recordDownload,
   sweepDeletions,
+  type TransferWay,
   tracksToFetch,
   transferProgress,
 } from "../../data/downloads.ts";
@@ -51,7 +51,7 @@ type Transfer = {
   file: DownloadTarget;
   part: string;
   controller: AbortController;
-  how: DownloadWay;
+  how: TransferWay;
   /** Set when it stops only to start again, so that the tracks fetched so far stay. */
   again: boolean;
   progress: number;
@@ -260,22 +260,23 @@ function startAgain(transfer: Transfer) {
   transfer.controller.abort();
 }
 
-/** After the setting for mobile data changed: the automatic transfers go on as it says now. */
+/** After the setting for mobile data changed: the transfers it counts for go on as it says now. */
 export function applyMobileData() {
   for (const transfer of transfers.values()) {
-    if (transfer.how === "auto") startAgain(transfer);
+    if (transfer.how !== "hand") startAgain(transfer);
   }
 }
 
 /**
  * Joins a running transfer of the file, which a "hand" request turns into a
- * hand download; one waiting for Wi-Fi starts again with mobile data. Takes up
+ * hand download; one waiting for Wi-Fi starts again with mobile data. A
+ * "listen" request turns an automatic one into one that stays. Takes up
  * a background download of an earlier launch, which writes the file it was
  * started for under its own name.
  */
 export async function fetchFile(
   file: DownloadTarget,
-  how: DownloadWay,
+  how: TransferWay,
   server: string,
   token: string,
 ): Promise<TransferResult> {
@@ -286,9 +287,9 @@ export async function fetchFile(
     running = transfers.get(file.fileId);
   }
   if (running) {
-    if (how === "hand" && running.how === "auto") {
-      running.how = "hand";
-      if (mobileDataAllowed(localDb)) {
+    if (running.how !== how && running.how !== "hand" && how !== "auto") {
+      running.how = how;
+      if (how === "listen" || mobileDataAllowed(localDb)) {
         setBackgroundJobMeta(file.fileId, jobMeta(running));
       } else {
         startAgain(running);
@@ -298,7 +299,7 @@ export async function fetchFile(
   }
   // The person may have tapped Download and then Cancel while the pass checked the network.
   if (
-    how === "auto" &&
+    how !== "hand" &&
     findDownload(localDb, file.fileId)?.how === "declined"
   ) {
     return "cancelled";
@@ -596,7 +597,7 @@ export function backgroundJobsToResume() {
     const job = earlierDownload(left, id);
     if (
       job === null ||
-      (job.how === "auto" && findDownload(localDb, id)?.how === "declined")
+      (job.how !== "hand" && findDownload(localDb, id)?.how === "declined")
     ) {
       cancelBackgroundJob(id);
       continue;

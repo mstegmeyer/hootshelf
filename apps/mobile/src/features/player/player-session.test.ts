@@ -25,7 +25,7 @@ const phone = vi.hoisted(() => ({
     user: { id: "" },
   },
   sessionChanged: undefined as unknown as () => void,
-  downloadWhileListening: vi.fn(),
+  downloadWhileListening: vi.fn(async (_: object, _again: boolean) => true),
   currentState: "active",
   nativeWait: undefined as ((ms: number) => Promise<void>) | undefined,
   appState: [] as ((state: string) => void)[],
@@ -528,6 +528,29 @@ test("an audiobook that is not on the phone plays from the server and is fetched
     bookId: h.file.bookId,
     format: "audio",
   });
+});
+
+test("a fetch that the network did not allow is tried again at the next track and the next Play", async () => {
+  phone.downloadWhileListening.mockResolvedValueOnce(false);
+  phone.downloadWhileListening.mockResolvedValueOnce(false);
+  const h = await setup({ streams: true });
+  await h.open(200);
+  const tries = () =>
+    phone.downloadWhileListening.mock.calls.map(([, again]) => again);
+  expect(tries()).toEqual([false]);
+
+  phone.finish();
+  expect(tries()).toEqual([false, true]);
+  await Promise.resolve();
+  phone.status({ playing: true, buffering: false, offset: 500 });
+  player.pausePlayer();
+  player.playPlayer();
+  await vi.waitFor(() => expect(tries()).toEqual([false, true, true]));
+
+  player.pausePlayer();
+  player.playPlayer();
+  await vi.waitFor(() => expect(phone.engine.play).toHaveBeenCalledTimes(2));
+  expect(tries()).toHaveLength(3);
 });
 
 test("one that comes back paused after a restart loads nothing from the server until Play", async () => {
