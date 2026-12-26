@@ -23,6 +23,11 @@ export type Hear = (samples: Float32Array) => Promise<Word[]>;
 const decoderStart = 13_764;
 const endOfText = 3;
 const maxTokens = 512;
+/**
+ * So many are decoded before they are read back. Each reading makes Firefox
+ * wait; Earshot's own 8 are no faster elsewhere.
+ */
+const tokensAtOnce = 64;
 /** Two of the features' frames, the fewest they can be made from. */
 const fewestSamples = 320;
 const encoderOutputs = ["cross_k", "cross_v", "h_ts", "h_wb"];
@@ -199,6 +204,7 @@ async function createSessions(
     weights,
     maxTokens,
   );
+  decoder.batch = tokensAtOnce;
   // The decoder's own functions keep hold of the buffer, so it is emptied.
   weights.transfer(0);
   const align = await session("align.onnx", []);
