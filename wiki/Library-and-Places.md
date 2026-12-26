@@ -1,9 +1,10 @@
 # Library and places
 
 The Library page shows every book the household owns, as a grid of covers or a
-list. Filter by place, genre, reading status, format and series, or search.
-The filters offer only what you have, with the number of books for each; the
-series filter appears with your first series.
+list. Filter by place, genre, reading status, format, series and narrator, or
+search. The filters offer only what you have, with the number of books for
+each; the series and narrator filters appear with your first series and
+narrator.
 
 ![The library as a grid of book covers, with filters for place, genre, reading status and format](images/library.webp)
 

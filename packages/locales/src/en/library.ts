@@ -36,6 +36,11 @@ const library = {
     abandoned: "Abandoned",
     none: "No status",
   },
+  narrator: {
+    label: "Narrator",
+    any: "Any narrator",
+    noneFound: "No narrator has this name.",
+  },
   clearAll: "Clear all",
   anyGenre: "Any genre",
   sort: {
@@ -53,6 +58,7 @@ const library = {
     done: "Done",
     back: "Back",
     findSeries: "Find a series",
+    findNarrator: "Find a narrator",
   },
   columns: {
     book: "Book",

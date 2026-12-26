@@ -43,7 +43,8 @@ import {
   sorts,
 } from "./search";
 
-type FilterKey = "location" | "genre" | "reading" | "format" | "series";
+type FilterKey =
+  "location" | "genre" | "reading" | "format" | "series" | "narrator";
 
 type Option = {
   value: string;
@@ -81,6 +82,7 @@ function useFilters(filters: LibraryFilters): Filter[] {
   const { data: locations = [] } = useQuery(locationsQuery);
   const { data: allSeries = [] } = useQuery(seriesQuery);
   const genres = useSortedGenres();
+  const { i18n } = useTranslation();
 
   const filter = <K extends FilterKey>(
     key: K,
@@ -125,6 +127,22 @@ function useFilters(filters: LibraryFilters): Filter[] {
     ...empty,
   ];
   series.visible = series.value !== undefined || series.options.length > 0;
+
+  const collator = new Intl.Collator(i18n.resolvedLanguage);
+  // A narrator is only a name, so the counts are what lists them.
+  const narrators = new Set(facets?.narrator.options.map((o) => o.value));
+  if (filters.narrator) narrators.add(filters.narrator);
+  const narrator = filter(
+    "narrator",
+    t("narrator.label"),
+    t("narrator.any"),
+    [...narrators]
+      .sort(collator.compare)
+      .map((name) => ({ value: name, label: name })),
+    (value) => ({ narrator: value }),
+  );
+  narrator.visible =
+    narrator.value !== undefined || narrator.options.length > 0;
 
   const location = filter(
     "location",
@@ -171,6 +189,7 @@ function useFilters(filters: LibraryFilters): Filter[] {
       (value) => ({ format: formats.find((v) => v === value) }),
     ),
     series,
+    narrator,
   ];
 }
 
@@ -188,8 +207,9 @@ export function LibraryFilterBar({
     <>
       <div className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] empty:hidden md:hidden">
         {visible.map((filter) => {
-          // Series has no chip of its own at phone width: its list is long.
-          if (filter.key === "series" && !filter.value) return null;
+          // Series and narrators have no chip of their own at phone width:
+          // their lists are long.
+          if (longList.includes(filter.key) && !filter.value) return null;
           return filter.value ? (
             <ClearChip
               key={filter.key}
@@ -291,8 +311,10 @@ function PickerChip({
   );
 }
 
+const longList: FilterKey[] = ["series", "narrator"];
+
 /** The filters whose list can be long, so it can be searched. */
-const picked: FilterKey[] = ["location", "genre", "series"];
+const picked: FilterKey[] = ["location", "genre", ...longList];
 
 function FilterMenu({
   filter,
@@ -696,6 +718,12 @@ function FilterList({
       />
     );
   }
+  const texts =
+    filter.key === "genre"
+      ? { find: t("genres:find"), none: t("genres:noneFound") }
+      : filter.key === "narrator"
+        ? { find: t("sheet.findNarrator"), none: t("narrator.noneFound") }
+        : { find: t("sheet.findSeries"), none: t("series:noneFound") };
   const item = (option: Omit<Option, "count"> & { count: number }) => ({
     key: option.value,
     label: option.label,
@@ -712,23 +740,14 @@ function FilterList({
       search={
         searchable
           ? {
-              label:
-                filter.key === "genre"
-                  ? t("genres:find")
-                  : t("sheet.findSeries"),
+              label: texts.find,
               value: search,
               onChange: setSearch,
             }
           : undefined
       }
       groups={[{ items: (searching ? found : [any, ...found]).map(item) }]}
-      empty={
-        searching && found.length === 0
-          ? filter.key === "genre"
-            ? t("genres:noneFound")
-            : t("series:noneFound")
-          : undefined
-      }
+      empty={searching && found.length === 0 ? texts.none : undefined}
     />
   );
 }

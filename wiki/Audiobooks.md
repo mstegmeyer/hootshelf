@@ -39,8 +39,10 @@ audiobook:
   moved into a folder of its own first.
 
 Title, authors, year, cover and chapters come from the files' tags; from files
-that Libation wrote also subtitle, series, number and language. Without tags,
-the book is named after its folder or file.
+that Libation wrote also subtitle, series, number and language. Narrators come
+from the narrator or composer tag, and only when the book has none yet.
+Audiobooks that were added before are not read again. Without tags, the book is
+named after its folder or file.
 
 Each row proposes what to do: add the audiobook to a book of the library with
 the same title and first author, otherwise add a new book. A book that has an
