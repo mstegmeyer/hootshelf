@@ -162,7 +162,16 @@ internal class CarPlaybackPlayer(
 
     return State.Builder()
       .setAvailableCommands(commands)
-      .setPlaybackState(if (state.playing && state.waiting) STATE_BUFFERING else STATE_READY)
+      .setPlaybackState(STATE_READY)
+      // While it waits, the time stands still but Pause has to stay: as "buffering",
+      // Android's media controls show a spinner in its place that takes no taps.
+      .setPlaybackSuppressionReason(
+        if (state.playing && state.waiting) {
+          PLAYBACK_SUPPRESSION_REASON_SCRUBBING
+        } else {
+          PLAYBACK_SUPPRESSION_REASON_NONE
+        },
+      )
       .setPlayWhenReady(state.playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
       .setPlaybackParameters(PlaybackParameters(rate))
       .setPlaylist(playlist)
