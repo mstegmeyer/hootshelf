@@ -1,0 +1,68 @@
+import { timeOf, trackAt } from "@hootshelf/core";
+import { hearTrack } from "./hear-track.ts";
+import { NoModel } from "./model-files.ts";
+import { loadSpeechModel } from "./speech-model.ts";
+import { openTrack, UnreadableAudio } from "./track-audio.ts";
+import type { FromWorker, ToWorker } from "./worker-messages.ts";
+
+const send = (message: FromWorker) => self.postMessage(message);
+
+// One message starts it; whoever wants it to stop terminates the worker.
+self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
+  try {
+    await transcribe(data);
+    send({ type: "finished" });
+  } catch (error) {
+    const reason =
+      error instanceof NoModel
+        ? "noModel"
+        : error instanceof UnreadableAudio
+          ? "unreadable"
+          : "broken";
+    send({ type: "failed", reason, message: String(error) });
+  }
+};
+
+async function transcribe({ language, from, tracks }: ToWorker) {
+  const hear = await loadSpeechModel({
+    language,
+    onProgress: (loaded, total) => send({ type: "loading", loaded, total }),
+  });
+  const book = {
+    duration: tracks.reduce((sum, track) => sum + track.duration, 0),
+    tracks: tracks.map((track, position) => ({ ...track, position })),
+    chapters: [],
+  };
+  const first = trackAt(book, from);
+  for (const track of book.tracks.slice(first.index)) {
+    // What is heard past the track's duration would be the next track's time.
+    const inBook = (time: number) =>
+      timeOf(book, track.position, Math.min(time, track.duration));
+    const audio = await openTrack(track.url);
+    try {
+      await hearTrack({
+        audio,
+        hear,
+        language,
+        from: track.position === first.index ? first.offset : 0,
+        onProgress: (position) =>
+          send({ type: "progress", position: inBook(position) }),
+        onPiece: ({ from, to, lines }) =>
+          send({
+            type: "piece",
+            piece: {
+              from: inBook(from),
+              to: inBook(to ?? track.duration),
+              lines: lines.map(({ start, end, text }) => ({
+                start: inBook(start),
+                end: inBook(end),
+                text,
+              })),
+            },
+          }),
+      });
+    } finally {
+      audio.close();
+    }
+  }
+}

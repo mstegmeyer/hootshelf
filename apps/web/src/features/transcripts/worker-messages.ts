@@ -1,0 +1,22 @@
+import type { TranscriptLine } from "@hootshelf/core";
+
+/** A stretch of the book's lines that will not change any more. */
+export type Piece = { from: number; to: number; lines: TranscriptLine[] };
+
+export type ToWorker = {
+  language: string;
+  from: number;
+  tracks: { url: string; duration: number }[];
+};
+
+export type FromWorker =
+  /** Bytes of the model. */
+  | { type: "loading"; loaded: number; total: number }
+  | { type: "progress"; position: number }
+  | { type: "piece"; piece: Piece }
+  | { type: "finished" }
+  | {
+      type: "failed";
+      reason: "noModel" | "unreadable" | "broken";
+      message: string;
+    };
