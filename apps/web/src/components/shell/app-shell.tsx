@@ -11,6 +11,7 @@ import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { ReviewProvider } from "../../features/reading/review";
 import { useStartOffer } from "../../features/reading/start-bar";
+import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { cn } from "../../lib/cn";
 import { ToastProvider, ToastViewport } from "../ui/toast";
@@ -124,6 +125,7 @@ function Shell() {
               : "pb-44 md:pb-28",
         )}
       >
+        <TranscriberLine />
         <Outlet />
       </main>
       <div className="md:hidden">
