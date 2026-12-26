@@ -507,7 +507,9 @@ describe("bringing all books in line", () => {
 
     expect(nameCheckStatus(app.db).notMoved).toBe(11);
     expect(warn.mock.calls).toEqual([
-      [`11 e-books not moved, as they are missing in ${app.ebookDir}`],
+      [
+        `11 e-books not moved, as files of theirs are missing in ${app.ebookDir}`,
+      ],
     ]);
     warn.mockRestore();
   });

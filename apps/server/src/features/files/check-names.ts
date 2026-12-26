@@ -213,7 +213,7 @@ function logMissing(paths: Paths, missing: Missing[], trouble: Trouble) {
     const files = missing.filter((file) => file.kind === kind);
     if (files.length > maxNamedMissing) {
       console.warn(
-        `${files.length} ${name} not moved, as they are missing in ${folder}`,
+        `${files.length} ${name} not moved, as files of theirs are missing in ${folder}`,
       );
       continue;
     }
