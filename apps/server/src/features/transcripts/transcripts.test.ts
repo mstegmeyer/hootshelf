@@ -326,6 +326,8 @@ describe("transcripts", () => {
     const [first] = (await state()).tracks;
     const second = 500 + (first?.duration ?? 0);
     expect(await lines()).toEqual({
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      createdAt: (await state()).transcript?.createdAt,
       until: null,
       lines: [
         { start: 500, end: 900, text: "at 500" },
@@ -337,7 +339,7 @@ describe("transcripts", () => {
   it("says how far the lines of an unfinished transcript reach", async () => {
     const { append, lines } = await setup();
     await append(0, 2500, [500]);
-    expect(await lines()).toEqual({
+    expect(await lines()).toMatchObject({
       until: 2500,
       lines: [{ start: 500, end: 900, text: "at 500" }],
     });

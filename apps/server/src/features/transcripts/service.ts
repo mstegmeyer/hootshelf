@@ -223,7 +223,7 @@ export function appendTranscript(
 
 /** A transcript's lines in the order of time, and where an unfinished one ends. */
 export function transcriptLines(db: Db, fileId: string) {
-  findAudiobook(db, fileId);
+  const { sha256 } = findAudiobook(db, fileId);
   const found = findTranscript(db, fileId);
   if (!found) {
     throw new ApiError(404, "not_found", "The audiobook has no transcript");
@@ -238,7 +238,7 @@ export function transcriptLines(db: Db, fileId: string) {
     .where(between(transcriptLine.id, ...linesOf(found.id)))
     .orderBy(asc(transcriptLine.id))
     .all();
-  return { until: found.until, lines };
+  return { sha256, createdAt: found.createdAt, until: found.until, lines };
 }
 
 /** The whole book's transcript as one WebVTT file, and the book's title. */
