@@ -16,15 +16,16 @@ import { EpubError, type EpubMetadata } from "../books/epub.ts";
 import { readEpubFile, writeEpubFile } from "../books/epub-files.ts";
 import { findBook } from "../books/find.ts";
 import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
+import { getFilePatterns } from "../file-patterns/service.ts";
 import {
   assertFormatFree,
   assertNotInLibrary,
   type FileFormat,
   findFile,
-  freePath,
   hashFile,
-  removeEmptyParent,
+  removeEmptyParents,
 } from "../files/common.ts";
+import { bookNames, freeEbookPath } from "../files/names.ts";
 import {
   clearPending,
   createSwapper,
@@ -116,7 +117,7 @@ async function writeTempFile<T>(
     return { temporary, written: await write(temporary) };
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {});
-    await removeEmptyParent(ebookDir, path);
+    await removeEmptyParents(ebookDir, path);
     throw error;
   }
 }
@@ -214,11 +215,10 @@ async function storeInTurn(
     .from(bookFile)
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
     .get();
+  const named = bookNames(db, bookId);
+  const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
-    freePath(db, ebookDir, target, {
-      extension: `.${staged.format}`,
-      current: existing,
-    });
+    freeEbookPath(db, ebookDir, named, pattern, staged.format, existing);
   const { temporary, written: rewritten } = await writeTempFile(
     ebookDir,
     place(),
@@ -341,14 +341,14 @@ async function moveFile(
     await rename(join(ebookDir, file.path), join(ebookDir, path));
   } catch (error) {
     clearPending(db, pending);
-    await removeEmptyParent(ebookDir, path);
+    await removeEmptyParents(ebookDir, path);
     throw error;
   }
   db.transaction((tx) => {
     tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
     clearPending(tx, pending);
   });
-  await removeEmptyParent(ebookDir, file.path);
+  await removeEmptyParents(ebookDir, file.path);
 }
 
 /**
@@ -387,8 +387,8 @@ async function rewriteFile(
 }
 
 /**
- * Brings the book's e-books in line with the catalogue: moves them when the
- * title or "Sort as" changed, and writes title, authors and (with `cover`)
+ * Brings the book's e-books in line with the catalogue: moves them when their
+ * name by the pattern changed, and writes title, authors and (with `cover`)
  * the cover into EPUBs that are not copy-protected. Missing files are left
  * alone.
  */
@@ -409,25 +409,25 @@ async function syncInTurn(
 ) {
   const { ebookDir } = paths;
   const target = findBook(db, bookId);
+  const named = bookNames(db, bookId);
+  const { ebook: pattern } = getFilePatterns(db);
   const files = db
     .select()
     .from(bookFile)
     .where(eq(bookFile.bookId, bookId))
     .all();
   for (const file of files) {
-    if (file.format === "audio") continue;
+    const { format } = file;
+    if (format === "audio") continue;
     if (!existsSync(join(ebookDir, file.path))) continue;
     const path = await inTurn(names, async () => {
-      const free = freePath(db, ebookDir, target, {
-        extension: `.${file.format}`,
-        current: file,
-      });
+      const free = freeEbookPath(db, ebookDir, named, pattern, format, file);
       if (free !== file.path) await moveFile(db, ebookDir, file, free);
       return free;
     });
     // The authors are in KOReader's name even where the path stays.
     recordDigests(db, file.id, fileNameDigests(path, target));
-    if (file.format !== "epub" || file.isProtected) continue;
+    if (format !== "epub" || file.isProtected) continue;
     if (!write.metadata && !(write.cover && target.coverPath)) continue;
     const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
       writeWithMetadata(
@@ -460,7 +460,7 @@ export function removeEbook(
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await rm(join(ebookDir, file.path), { force: true });
-    await removeEmptyParent(ebookDir, file.path);
+    await removeEmptyParents(ebookDir, file.path);
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
     return true;
   });

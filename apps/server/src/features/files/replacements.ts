@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { removeEmptyParent } from "./common.ts";
+import { removeEmptyParents } from "./common.ts";
 import { movePath } from "./move.ts";
 
 /**
@@ -110,7 +110,7 @@ export function createSwapper(options: {
           failed,
         );
       }
-      await removeEmptyParent(root, path);
+      await removeEmptyParents(root, path);
       return restored;
     },
     async finish() {
@@ -118,7 +118,7 @@ export function createSwapper(options: {
       await rm(join(root, aside.path), { recursive: true, force: true }).catch(
         () => {},
       );
-      if (aside.from !== path) await removeEmptyParent(root, aside.from);
+      if (aside.from !== path) await removeEmptyParents(root, aside.from);
     },
   };
 }
@@ -161,7 +161,7 @@ async function undo(root: string, { target, origin, aside }: PendingReplace) {
   }
   for (const path of [target, aside?.path]) {
     if (path !== null && path !== undefined) {
-      await removeEmptyParent(root, path);
+      await removeEmptyParents(root, path);
     }
   }
 }
@@ -178,13 +178,12 @@ async function removeMatching(folder: string, pattern: RegExp) {
   }
 }
 
-/** `folder` and the folders below it, down to `depth` levels. */
-async function foldersIn(folder: string, depth: number): Promise<string[]> {
+/** `folder` and the folders below it, without following links. */
+async function foldersIn(folder: string): Promise<string[]> {
   const found = [folder];
-  if (depth === 0) return found;
   for (const entry of await namesIn(folder)) {
     if (entry.isDirectory() && !entry.name.startsWith(".")) {
-      found.push(...(await foldersIn(join(folder, entry.name), depth - 1)));
+      found.push(...(await foldersIn(join(folder, entry.name))));
     }
   }
   return found;
@@ -217,12 +216,11 @@ export async function recoverReplacements(
   // What is left belongs to changes that committed, or is a copy made to be deleted (a moved audiobook
   // was put back by its entry's origin above).
   await removeMatching(paths.audiobookDir, audiobookAsideName);
-  for (const folder of await foldersIn(paths.ebookDir, 1)) {
-    if (folder === paths.ebookDir) continue;
+  for (const folder of await foldersIn(paths.ebookDir)) {
     await removeMatching(folder, ebookAsideName);
     await removeMatching(folder, temporaryName);
   }
-  for (const folder of await foldersIn(paths.audiobookDir, 2)) {
+  for (const folder of await foldersIn(paths.audiobookDir)) {
     await removeMatching(folder, movingName);
   }
 }

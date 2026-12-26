@@ -111,8 +111,8 @@ export function findTrack(db: Db, fileId: string, position: number) {
 }
 
 /**
- * Brings the book's files in line with the catalogue: moves them when the
- * title or "Sort as" changed, and writes title, authors and (with `cover`)
+ * Brings the book's files in line with the catalogue: moves them when their
+ * names changed, and writes title, authors and (with `cover`)
  * the cover into EPUBs that are not copy-protected. Missing files are left
  * alone.
  */

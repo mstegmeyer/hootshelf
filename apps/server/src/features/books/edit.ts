@@ -6,8 +6,8 @@ import { saveCover } from "./covers.ts";
 import { type BookInput, updateBook } from "./service.ts";
 
 /**
- * Edits a book's metadata and ISBNs, then moves its files when the title or
- * "Sort as" changed and updates an unprotected EPUB's title and authors.
+ * Edits a book's metadata and ISBNs, then moves its files when their names
+ * changed and updates an unprotected EPUB's title and authors.
  */
 export async function editBook(
   db: Db,

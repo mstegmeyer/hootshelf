@@ -15,7 +15,7 @@ import {
   assertNotInLibrary,
   findFile,
   freePath,
-  removeEmptyParent,
+  removeEmptyParents,
 } from "../files/common.ts";
 import { movePath } from "../files/move.ts";
 import {
@@ -209,7 +209,7 @@ export async function moveAudiobook(
     await movePath(join(audiobookDir, file.path), join(audiobookDir, path));
   } catch (error) {
     clearPending(db, pending);
-    await removeEmptyParent(audiobookDir, path);
+    await removeEmptyParents(audiobookDir, path);
     throw error;
   }
   db.transaction((tx) => {
@@ -223,7 +223,7 @@ export async function moveAudiobook(
       .run();
     clearPending(tx, pending);
   });
-  await removeEmptyParent(audiobookDir, file.path);
+  await removeEmptyParents(audiobookDir, file.path);
 }
 
 /**
@@ -240,7 +240,7 @@ export async function removeAudiobook(
   const file = findFile(db, bookId, fileId);
   if (createdAt !== undefined && file.createdAt !== createdAt) return false;
   await rm(join(audiobookDir, file.path), { recursive: true, force: true });
-  await removeEmptyParent(audiobookDir, file.path);
+  await removeEmptyParents(audiobookDir, file.path);
   db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
   return true;
 }

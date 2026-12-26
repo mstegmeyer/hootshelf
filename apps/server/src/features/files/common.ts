@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { rmdir } from "node:fs/promises";
+import { readdir, rm, rmdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { safeName, unknownAuthor } from "@hootshelf/core";
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { ApiError } from "../../api/errors.ts";
+import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import {
   audioTrack,
@@ -164,9 +164,40 @@ export function freePath(
   }
 }
 
-/** Removes the folder that held `path` when nothing else is left in it. */
-export async function removeEmptyParent(root: string, path: string) {
-  const folder = dirname(join(root, path));
-  if (folder === root) return;
-  await rmdir(folder).catch(() => {});
+const systemFile =
+  /(^|\/)(\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini|@eaDir\/.*)$/i;
+
+/** A file that a system puts into folders by itself. */
+export const isSystemFile = (path: string) => systemFile.test(path);
+
+/** Whether the folder is gone, as it held nothing but system files. */
+async function removeIfEmpty(folder: string) {
+  try {
+    const entries = await readdir(folder, { withFileTypes: true });
+    const found = entries.map((entry) => ({
+      path: join(folder, entry.name),
+      isFolder: entry.isDirectory(),
+      // A system's folder, such as `@eaDir`, is one by what is in it.
+      isSystem: isSystemFile(
+        entry.isDirectory() ? `${entry.name}/` : entry.name,
+      ),
+    }));
+    if (!found.every((entry) => entry.isSystem)) return false;
+    for (const { path, isFolder } of found) {
+      await rm(path, { recursive: isFolder, force: true });
+    }
+    // Refused when a file arrived in the meantime.
+    await rmdir(folder);
+    return true;
+  } catch (error) {
+    // Removed in the meantime, so the folder above may be empty now.
+    return fsErrorCode(error) === "ENOENT";
+  }
+}
+
+/** Removes the folders above `path` that are left empty, but never `root`. */
+export async function removeEmptyParents(root: string, path: string) {
+  for (let folder = dirname(path); folder !== "."; folder = dirname(folder)) {
+    if (!(await removeIfEmpty(join(root, folder)))) return;
+  }
 }

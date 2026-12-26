@@ -5,9 +5,15 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import {
+  defaultPatterns,
+  type FilePatterns,
+  patternLayouts,
+} from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { book, bookFile, user } from "../../db/schema.ts";
@@ -16,6 +22,7 @@ import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
 import { removeBooks } from "../books/remove.ts";
+import { storeFilePatterns } from "../file-patterns/service.ts";
 import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
@@ -569,6 +576,100 @@ describe("the folder follows the catalogue", () => {
   });
 });
 
+describe("names by the pattern", () => {
+  const seriesLayout = patternLayouts.find(({ id }) => id === "series")
+    ?.patterns as FilePatterns;
+  const messiah = {
+    title: "Dune Messiah",
+    authors: ["Frank Herbert"],
+    seriesName: "Dune",
+    seriesPosition: 2,
+  };
+
+  it("names an e-book after the series layout", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, seriesLayout);
+    const added = await addFile(buildEpub({ title: "Dune Messiah" }), messiah);
+    expect(added.body.files[0].path).toBe(
+      "Herbert, Frank/Dune/02 - Dune Messiah.epub",
+    );
+
+    const alone = await call(`/books/${added.body.id}`, "PATCH", {
+      seriesId: null,
+    });
+
+    expect(alone.body.files[0].path).toBe("Herbert, Frank/Dune Messiah.epub");
+    expect(existsSync(onDisk(alone.body.files[0].path))).toBe(true);
+    expect(existsSync(onDisk("Herbert, Frank/Dune"))).toBe(false);
+  });
+
+  it("moves an e-book when anything in its name changes", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{language}/{year}/{author}/{series} {number} {title}",
+    });
+    const added = await addFile(buildEpub({ title: "Dune Messiah" }), {
+      ...messiah,
+      language: "en",
+      publishedYear: 1969,
+    });
+    const path = async (change: Record<string, unknown>) => {
+      const res = await call(`/books/${added.body.id}`, "PATCH", change);
+      const [file] = res.body.files;
+      expect(existsSync(onDisk(file.path))).toBe(true);
+      return file.path;
+    };
+
+    expect(await path({ seriesPosition: 1.5 })).toBe(
+      "en/1969/Frank Herbert/Dune 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ seriesName: "Arrakis" })).toBe(
+      "en/1969/Frank Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ language: "de", publishedYear: 1970 })).toBe(
+      "de/1970/Frank Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ authors: ["F. Herbert"] })).toBe(
+      "de/1970/F. Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(readdirSync(app.ebookDir)).toEqual(["de"]);
+  });
+
+  it("stores an e-book at the top of the folder", async () => {
+    const { app, addFile, call } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort} - {title}",
+    });
+    const added = await addFile(buildPdf(), messiah);
+    const [file] = added.body.files;
+    expect(file.path).toBe("Herbert, Frank - Dune Messiah.pdf");
+
+    await call(`/files/${file.id}`, "DELETE");
+
+    expect(readdirSync(app.ebookDir)).toEqual([]);
+  });
+
+  it("removes folders that hold only system files", async () => {
+    const { addFile, call, onDisk } = await setup();
+    const move = async (author: string, extra: string) => {
+      const added = await addFile(buildPdf(author), {
+        title: "Dune",
+        authors: [author],
+      });
+      writeFileSync(onDisk(`${author}/${extra}`), "bytes");
+      await call(`/books/${added.body.id}`, "PATCH", { sortAs: "Moved" });
+    };
+
+    await move("Homer", ".DS_Store");
+    await move("Sappho", "notes.txt");
+
+    expect(existsSync(onDisk("Homer"))).toBe(false);
+    expect(readdirSync(onDisk("Sappho"))).toEqual(["notes.txt"]);
+  });
+});
+
 describe("downloading and removing", () => {
   it("downloads the file with its name", async () => {
     const { addFile, get } = await setup();
@@ -1033,5 +1134,36 @@ describe("recovering at startup", () => {
     await recoverReplacements(app.db, app.paths);
 
     expect(readdirSync(folder).sort()).toEqual([...kept].sort());
+  });
+
+  it("deletes leftover temporary files at every depth", async () => {
+    const { app, onDisk } = await setup();
+    const inAudio = (path: string) => join(app.audiobookDir, path);
+    const deep = onDisk("a/b/c");
+    const audioDeep = inAudio("a/b/c/d");
+    const outside = join(app.paths.dataDir, "outside");
+    for (const dir of [deep, audioDeep, outside]) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const temporary = ".11111111-1111-4111-8111-111111111111.tmp";
+    const gone = [
+      ...[app.ebookDir, deep].flatMap((dir) => [
+        join(dir, temporary),
+        join(dir, ".replaced-22222222-2222-4222-8222-222222222222.tmp"),
+      ]),
+      join(audioDeep, ".moving-33333333-3333-4333-8333-333333333333"),
+    ];
+    const kept = [
+      onDisk(".other.tmp"),
+      join(deep, ".other.tmp"),
+      join(outside, temporary),
+    ];
+    for (const path of [...gone, ...kept]) writeFileSync(path, "bytes");
+    symlinkSync(outside, onDisk("a/link"));
+
+    await recoverReplacements(app.db, app.paths);
+
+    expect(gone.filter((path) => existsSync(path))).toEqual([]);
+    expect(kept.filter((path) => !existsSync(path))).toEqual([]);
   });
 });
