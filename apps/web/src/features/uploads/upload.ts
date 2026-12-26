@@ -77,13 +77,18 @@ function hashFingerprint(print: string) {
 export const uploadStorageKey = (print: string) =>
   `${storagePrefix}${hashFingerprint(print)}`;
 
-/** The next piece of a file, from what the server holds; null when done. */
+/**
+ * The next piece of a file, from what the server holds; null when done. Throws
+ * when the server holds another file in its place, which would be missing if
+ * it counted as sent.
+ */
 export function nextPiece(
   state: { size: number; complete: boolean } | undefined,
   fileSize: number,
 ) {
   const offset = state?.size ?? 0;
-  if (state?.complete || offset >= fileSize) return null;
+  if (offset === fileSize) return null;
+  if (state?.complete || offset > fileSize) throw new UploadStopped();
   return { offset, end: Math.min(offset + pieceSize, fileSize) };
 }
 
@@ -298,7 +303,9 @@ async function uploadFiles(
         ),
       );
       id = earlier.id;
-      held = Object.fromEntries(state.files.map((f) => [f.name, f]));
+      held = Object.fromEntries(
+        state.files.map((f) => [f.sentAs ?? f.name, f]),
+      );
       resumed = true;
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) throw error;

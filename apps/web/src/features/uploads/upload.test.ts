@@ -8,6 +8,7 @@ import {
   forgetUpload,
   nextPiece,
   UploadStopped,
+  uploadAudiobook,
   uploadEbook,
   uploadStorageKey,
 } from "./upload.ts";
@@ -269,5 +270,86 @@ describe("uploadEbook", () => {
     await cancelRememberedUpload(printB);
     expect(data.has(uploadStorageKey(printB))).toBe(false);
     expect(idB).toBe("u-2");
+  });
+});
+
+describe("uploadAudiobook", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not count a track as sent when the server holds another in its place", async () => {
+    installMemoryStorage();
+    const held = new Map<string, number>();
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (init?.method === "POST") return jsonResponse({ id: "u-1" }, 201);
+        const path = url.searchParams.get("name")?.replace(/[?:]/g, "_") ?? "";
+        const size = held.get(path);
+        if (size !== undefined) {
+          return jsonResponse(
+            { error: { code: "offset_mismatch", message: "Complete", size } },
+            409,
+          );
+        }
+        const total = Number(url.searchParams.get("total"));
+        held.set(path, total);
+        return jsonResponse({ size: total, complete: true });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const upload = uploadAudiobook([
+      new File(["longer"], "Who:.mp3"),
+      new File(["short"], "Who?.mp3"),
+    ]);
+    const rejection = expect(upload).rejects.toBeInstanceOf(UploadStopped);
+    await vi.runAllTimersAsync();
+    await rejection;
+  });
+
+  it("tells apart on continuing which file the server holds", async () => {
+    installMemoryStorage();
+    const files = [
+      new File(["same"], "Who?.mp3"),
+      new File(["size"], "Who_.mp3"),
+    ];
+    const put: (string | null)[] = [];
+    let stops = true;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://localhost");
+        if (init?.method === "POST") return jsonResponse({ id: "u-1" }, 201);
+        if (init?.method === "PUT") {
+          if (stops) throw new TypeError("Failed to fetch");
+          put.push(url.searchParams.get("name"));
+          return jsonResponse({ size: 4, complete: true });
+        }
+        return jsonResponse({
+          id: "u-1",
+          files: [
+            { name: "Who_.mp3", sentAs: "Who?.mp3", size: 4, complete: true },
+          ],
+          contents: null,
+        });
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const stopped = expect(uploadAudiobook(files)).rejects.toBeInstanceOf(
+      UploadStopped,
+    );
+    await vi.runAllTimersAsync();
+    await stopped;
+
+    stops = false;
+    await uploadAudiobook(files);
+    expect(put).toEqual(["Who_.mp3"]);
   });
 });
