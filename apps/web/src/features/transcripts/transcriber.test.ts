@@ -297,27 +297,41 @@ describe("createTranscriber", () => {
   });
 
   it.each(["noModel", "unreadable", "broken"] as const)(
-    "ends with the worker's reason: %s",
+    "stores what was heard and ends with the worker's reason: %s",
     async (reason) => {
-      const { calls, workers, onEnd, hear, say, start } = setup();
+      const { calls, sent, workers, onEnd, hear, say, start } = setup();
       await start();
       calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       await hear(0, hour);
       await say({ type: "failed", reason, message: "no" });
-      await wait();
-      await hear(hour, 2 * hour);
-      expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, reason);
       expect(workers[0]?.terminate).toHaveBeenCalled();
-      expect(calls.append).toHaveBeenCalledTimes(1);
+      expect(onEnd).not.toHaveBeenCalled();
+      await hear(hour, 2 * hour);
+      await wait();
+      expect(sent).toEqual([`a 0-${hour}`]);
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, reason);
       expect(vi.getTimerCount()).toBe(0);
     },
   );
 
-  it("ends as broken when the worker itself fails", async () => {
-    const { workers, onEnd, start } = setup();
+  it("ends at once when the worker fails with nothing kept", async () => {
+    const { onEnd, say, start } = setup();
     await start();
+    await say({ type: "failed", reason: "noModel", message: "no" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "noModel");
+  });
+
+  it("ends as broken when the worker itself fails, after what was kept", async () => {
+    const { transcriber, calls, sent, workers, onEnd, hear, start } = setup();
+    await start();
+    calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await hear(0, hour);
     workers[0]?.onerror?.call({} as AbstractWorker, {} as ErrorEvent);
-    expect(onEnd).toHaveBeenCalledWith(book, "broken");
+    expect(transcriber.get().current).toMatchObject({ closing: true });
+    transcriber.sendNow();
+    await settle();
+    expect(sent).toEqual([`a 0-${hour}`]);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "broken");
   });
 
   it("still sends what is finished after Stop", async () => {
@@ -327,7 +341,9 @@ describe("createTranscriber", () => {
     calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     await hear(0, hour);
     await hear(hour, 2 * hour);
+    expect(transcriber.get().current?.closing).toBe(false);
     transcriber.stop("a");
+    expect(transcriber.get().current?.closing).toBe(true);
     expect(workers[0]?.terminate).toHaveBeenCalled();
     await hear(2 * hour, 3 * hour);
     expect(onEnd).not.toHaveBeenCalled();

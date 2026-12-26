@@ -15,8 +15,17 @@ export function transcriberCalls(queryClient: QueryClient): TranscriberCalls {
   // Mutations, so that an expired session leads to the sign-in page.
   const state = new MutationObserver(queryClient, {
     ...atOnce,
-    mutationFn: (fileId: string) =>
-      unwrap(api.files[":fileId"].transcript.$get({ param: { fileId } })),
+    mutationFn: async (fileId: string) => {
+      const answer = await unwrap(
+        api.files[":fileId"].transcript.$get({ param: { fileId } }),
+      );
+      // The answer to the last piece may have been lost, so that `append`
+      // never saw the transcript complete.
+      if (answer.transcript?.until === null) {
+        void invalidate(queryClient, "transcripts");
+      }
+      return answer;
+    },
   });
 
   const lines = new MutationObserver(queryClient, {

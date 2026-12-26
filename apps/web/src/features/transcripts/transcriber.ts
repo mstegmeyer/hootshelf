@@ -27,6 +27,8 @@ export type TranscriberState = {
         total: number;
         secondsLeft: number | null;
         offline: boolean;
+        /** Nothing more is heard; the run ends once what is kept is stored. */
+        closing: boolean;
       })
     | null;
   waiting: Book[];
@@ -125,6 +127,7 @@ export function createTranscriber({
         total: 0,
         secondsLeft: null,
         offline: false,
+        closing: false,
       },
     });
     void work(opened);
@@ -133,6 +136,15 @@ export function createTranscriber({
   function release(of: Run) {
     of.worker?.terminate();
     of.worker = undefined;
+  }
+
+  /** No more is heard; what was heard is still stored. */
+  function close(of: Run, ending: Ending) {
+    release(of);
+    of.ending ??= ending;
+    if (of.pieces.length === 0) return end(of.ending);
+    show({ closing: true });
+    void work(of);
   }
 
   function drop() {
@@ -207,7 +219,7 @@ export function createTranscriber({
       if (isLive()) receive(of, data);
     };
     worker.onerror = () => {
-      if (isLive()) end("broken");
+      if (isLive()) close(of, "broken");
     };
     worker.postMessage({ language, from, tracks } satisfies ToWorker);
   }
@@ -243,13 +255,11 @@ export function createTranscriber({
         void work(of);
         break;
       case "finished":
-        release(of);
-        of.ending = "finished";
-        void work(of);
+        close(of, "finished");
         break;
       case "failed":
         console.warn(`Transcribing failed: ${message.message}`);
-        end(message.reason);
+        close(of, message.reason);
     }
   }
 
@@ -292,9 +302,7 @@ export function createTranscriber({
         });
         return;
       }
-      if (run.pieces.length === 0) return end(run.ending ?? "stopped");
-      release(run);
-      run.ending ??= "stopped";
+      close(run, "stopped");
     },
     /** Tries to send what is kept; called when the connection is back. */
     sendNow: retry,
