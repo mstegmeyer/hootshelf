@@ -13,6 +13,7 @@ import { installPassMerge, skipClears } from "./earshot/pass_merge.ts";
 import tokenizerFile from "./earshot/tokenizer.json?url";
 import { Tokenizer } from "./earshot/tokenizer.ts";
 import type { TranscriberResult } from "./earshot/types.ts";
+import { spaceBetween, withUntimed } from "./lines-of-words.ts";
 import { browserFiles, readModel } from "./model-files.ts";
 
 /** A word with its time inside the samples, in ms. */
@@ -69,6 +70,7 @@ export async function loadSpeechModel({
       ctcTokenizer,
     );
     if (!targets.labels.length) return { words: [], error: null };
+    targets.words = withUntimed(targets.words, spaceBetween(language));
     const labels = new ort.Tensor(
       "int64",
       BigInt64Array.from(targets.labels, BigInt),
