@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -2601,15 +2602,12 @@ describe("recovering at startup", () => {
 
       vi.mocked(console.warn).mockClear();
       await recoverReplacements(app.db, app.paths);
-      // The folder is empty while its audiobook is aside.
-      const { "Author, Ada": _, ...files } = tree;
-      expect(treeOf(app.audiobookDir)).toEqual(files);
+      expect(treeOf(app.audiobookDir)).toEqual(tree);
       expect(console.warn).toHaveBeenCalledExactlyOnceWith(
         expect.stringContaining(aside),
       );
 
       // Put back by hand, so that nothing needs an aside any more.
-      mkdirSync(app.audioPath("Author, Ada"));
       renameSync(app.audioPath(aside), app.audioPath("Author, Ada/Two Files"));
       mkdirSync(app.audioPath(aside));
       await recoverReplacements(app.db, app.paths);
@@ -2834,6 +2832,33 @@ describe("recovering at startup", () => {
     }
     // A folder of its own inside this one.
     expect(existsSync(ebookDir)).toBe(true);
+  });
+
+  it("keeps the empty folder of a book whose files are away", async () => {
+    const app = await setup();
+    await app.addTwoFiles();
+    const folder = app.audioPath("Author, Ada/Two Files");
+    rmSync(folder, { recursive: true });
+    mkdirSync(folder);
+
+    await recoverReplacements(app.db, app.paths);
+
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it("cleans up around a folder that it may not enter", async () => {
+    const { db, paths, audioPath, ebookDir } = await setup();
+    mkdirSync(audioPath("Closed"), { recursive: true, mode: 0o000 });
+    mkdirSync(audioPath("Empty"));
+    mkdirSync(join(ebookDir, "Empty"), { recursive: true });
+
+    await recoverReplacements(db, paths).finally(() =>
+      chmodSync(audioPath("Closed"), 0o755),
+    );
+
+    expect(existsSync(audioPath("Closed"))).toBe(true);
+    expect(existsSync(audioPath("Empty"))).toBe(false);
+    expect(existsSync(join(ebookDir, "Empty"))).toBe(false);
   });
 
   it("removes no folder when none is there", async () => {

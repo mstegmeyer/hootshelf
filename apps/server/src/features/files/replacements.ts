@@ -223,17 +223,51 @@ async function removeAsides(
 /** A disk or a NAS has such folders at its top, which it can need although they are empty. */
 const systemFolder = /^([@#$]|lost\+found$)/;
 
+/**
+ * The folders that the database has files in, `caseless`. One of them is empty
+ * while its files are away, for example on a disk that is not mounted yet.
+ */
+function foldersInUse(db: Db, { ebookDir, audiobookDir }: Paths) {
+  const ebooks = db
+    .select({ path: bookFile.path })
+    .from(bookFile)
+    .where(ne(bookFile.format, "audio"))
+    .all()
+    .map(({ path }) => join(ebookDir, path));
+  const tracks = db
+    .select({ path: audioTrack.path })
+    .from(audioTrack)
+    .all()
+    .map(({ path }) => join(audiobookDir, path));
+  const folders = new Set<string>();
+  for (const path of [...ebooks, ...tracks]) {
+    let folder = dirname(caseless(path));
+    while (!folders.has(folder)) {
+      folders.add(folder);
+      folder = dirname(folder);
+    }
+  }
+  return folders;
+}
+
 /** Whether the folder is one that the server makes for books, and so may remove. */
 function isForBooks(root: string, folder: string, paths: Paths) {
   const [top = ""] = folder.split("/");
-  return (
-    folder !== "" &&
-    !reservedFolders.includes(caseless(top)) &&
-    !systemFolder.test(top) &&
-    !Object.values(paths).some(
+  if (
+    folder === "" ||
+    reservedFolders.includes(caseless(top)) ||
+    systemFolder.test(top)
+  ) {
+    return false;
+  }
+  try {
+    return !Object.values(paths).some(
       (path) => path !== null && isSameFolder(path, join(root, folder)),
-    )
-  );
+    );
+  } catch {
+    // One that the server may not enter is not its own.
+    return false;
+  }
 }
 
 /**
@@ -244,6 +278,7 @@ function isForBooks(root: string, folder: string, paths: Paths) {
 async function cleanFolders(
   root: string,
   paths: Paths,
+  inUse: Set<string>,
   clean: (folder: string, names: string[]) => Promise<void>,
   folder = "",
 ): Promise<boolean> {
@@ -255,7 +290,8 @@ async function cleanFolders(
     // What `clean` deletes is hidden, too.
     if (entry.name.startsWith(".")) continue;
     const path = join(folder, entry.name);
-    const isGone = isFolder && (await cleanFolders(root, paths, clean, path));
+    const isGone =
+      isFolder && (await cleanFolders(root, paths, inUse, clean, path));
     if (!isGone) mayBeEmpty = false;
   }
   await clean(
@@ -264,6 +300,7 @@ async function cleanFolders(
   );
   return (
     mayBeEmpty &&
+    !inUse.has(caseless(join(root, folder))) &&
     isForBooks(root, folder, paths) &&
     (await removeIfEmpty(root, folder))
   );
@@ -337,10 +374,11 @@ export async function recoverReplacements(db: Db, paths: Paths) {
     kept,
     () => isAnyTrackMissing(db, audiobookDir),
   );
-  await cleanFolders(audiobookDir, paths, (folder, names) =>
+  const inUse = foldersInUse(db, paths);
+  await cleanFolders(audiobookDir, paths, inUse, (folder, names) =>
     removeMatching(folder, names, movingName),
   );
-  await cleanFolders(ebookDir, paths, async (folder, names) => {
+  await cleanFolders(ebookDir, paths, inUse, async (folder, names) => {
     await removeAsides(folder, names, ebookAsideName, kept, () =>
       isEbookMissing(db, ebookDir, folder),
     );
