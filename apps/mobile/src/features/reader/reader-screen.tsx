@@ -54,8 +54,7 @@ import {
 } from "./reader-session.ts";
 import {
   logTurn,
-  StartMenuButton,
-  useIsReading,
+  StartCapsule,
   useReaderTracking,
   useStartReading,
 } from "./tracking.tsx";
@@ -126,7 +125,7 @@ export function ReaderScreen() {
   const offer = useStartOffer(bookId);
   const startReading = useStartReading(bookId);
   const cardShown = offer.shown && Boolean(book && uri) && !failed;
-  const reading = useIsReading(bookId);
+  const [panelHeight, setPanelHeight] = useState(0);
   const title = book?.title ?? "";
   const pageCount = book?.pageCount ?? null;
   const sessionId = useRef<object | null>(null);
@@ -336,13 +335,13 @@ export function ReaderScreen() {
                   onPress={() => router.push("/reader-look")}
                 />
               )}
-              {!reading && <StartMenuButton palette={palette} />}
             </TopBar>
             {session && (
               <ScrubPanel
                 session={session}
                 palette={palette}
                 bookmark={bookmark.button}
+                onHeight={setPanelHeight}
               />
             )}
           </Animated.View>
@@ -356,6 +355,7 @@ export function ReaderScreen() {
         {session && (
           <CapsuleRow
             session={session}
+            panelHeight={panelHeight}
             card={
               cardShown && (
                 <StartBar
@@ -377,6 +377,9 @@ export function ReaderScreen() {
             )}
             <BackTo session={session} palette={palette} />
             <FinishOffer palette={palette} />
+            {controlsShown && !cardShown && (
+              <StartCapsule bookId={bookId} palette={palette} />
+            )}
           </CapsuleRow>
         )}
       </View>

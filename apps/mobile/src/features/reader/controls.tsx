@@ -87,11 +87,13 @@ export function ScrubPanel({
   session,
   palette,
   bookmark,
+  onHeight,
 }: {
   session: ReaderSession;
   palette: Palette;
   /** The button that bookmarks the page, where the server keeps bookmarks. */
   bookmark?: { marked: boolean; disabled: boolean; onPress(): void } | null;
+  onHeight(height: number): void;
 }) {
   const { t } = useTranslation(["reader", "marks"]);
   const { number } = useFormat();
@@ -135,6 +137,7 @@ export function ScrubPanel({
         },
       ]}
       pointerEvents="box-none"
+      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
       <Glass palette={palette} style={[styles.scrub, readableColumn]}>
         <View style={styles.scrubRow}>
@@ -258,16 +261,20 @@ export function BackTo({
  */
 export function CapsuleRow({
   session,
+  panelHeight,
   card,
   children,
 }: {
   session: ReaderSession;
+  /** The scrub panel's measured height, which large text makes taller; 0 before it was shown. */
+  panelHeight: number;
   card?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   // The bookmark button makes the scrub panel taller.
-  const panel = scrubPanelHeight + (useSyncState().marks ? 24 : 0);
+  const usual = scrubPanelHeight + (useSyncState().marks ? 24 : 0);
+  const panel = Math.max(usual, panelHeight);
   const bottom = session.controlsShown
     ? insets.bottom + 8 + panel + 12
     : footerBottom(insets.bottom) + 32;
@@ -457,7 +464,12 @@ const styles = StyleSheet.create({
     right: 0,
     gap: 8,
   },
-  capsuleLine: { flexDirection: "row", justifyContent: "center", gap: 8 },
+  capsuleLine: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+  },
   back: { minHeight: 36, borderRadius: 18, flexShrink: 1 },
   backPress: {
     minHeight: 36,
