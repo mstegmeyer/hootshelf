@@ -43,6 +43,7 @@ function useKeyboardHeight() {
  */
 export function PickFrame({
   title,
+  subtitle,
   findLabel,
   onSearch,
   onSubmit,
@@ -52,6 +53,7 @@ export function PickFrame({
   children,
 }: {
   title: string;
+  subtitle?: string;
   findLabel: string;
   onSearch: (search: string) => void;
   /** Return on the keyboard, which also hides it. */
@@ -75,9 +77,12 @@ export function PickFrame({
   return (
     <View collapsable={false} style={[styles.sheet, { paddingBottom }]}>
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
+        <View style={styles.heading}>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        </View>
         <TextButton label={t("form.cancel")} onPress={() => router.back()} />
       </View>
       <SearchField
@@ -125,13 +130,14 @@ const themedStyles = themed((colors) =>
       justifyContent: "space-between",
       gap: 12,
     },
+    heading: { flexShrink: 1 },
     title: {
       ...titleFont,
-      flexShrink: 1,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,
     },
+    subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     list: { flex: 1 },
     rows: { paddingBottom: 8 },
     group: {

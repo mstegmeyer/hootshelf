@@ -143,6 +143,11 @@ export default function RootLayout() {
             <Stack.Screen name="not-sent" options={modal} />
             <Stack.Screen name="progress" options={changeSheet} />
             <Stack.Screen name="pick" options={pickSheet} />
+            <Stack.Screen name="pick-status" options={changeSheet} />
+            <Stack.Screen
+              name="pick-shelf"
+              options={{ ...pickSheet, sheetAllowedDetents: [0.6, 1] }}
+            />
             <Stack.Screen name="finish-date" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />

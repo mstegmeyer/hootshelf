@@ -1,28 +1,20 @@
 import { skipLengths } from "@hootshelf/core";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { playerSettings } from "../../data/player-settings.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows } from "../books/section.tsx";
-import { showActionMenu } from "../shell/action-menu";
-import { Chevron } from "../shell/chevron.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { changePlayerSettings } from "./settings.ts";
 import { SpeedSlider, useSpeedLabel } from "./speed-slider.tsx";
 
 /** The person's settings for the audiobook player, the same on all their devices. */
 export function ListeningScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "settings", "common"]);
+  const { t } = useTranslation(["audiobooks", "settings"]);
   const speedLabel = useSpeedLabel();
   const { rate, skipBack, skipForward, rewind, shake } =
     useLocalData(playerSettings);
@@ -35,8 +27,8 @@ export function ListeningScreen() {
         contentContainerStyle={styles.content}
       >
         <Rows>
-          <View style={styles.speed}>
-            <View style={styles.speedTitle}>
+          <View style={styles.adjust}>
+            <View style={styles.heading}>
               <Text style={styles.name}>{t("player.speed")}</Text>
               <Text style={styles.value}>{speedLabel(rate)}</Text>
             </View>
@@ -106,7 +98,7 @@ function SwitchSetting({
   );
 }
 
-/** How far a skip button goes; a tap offers the lengths. */
+/** How far a skip button goes. */
 function LengthRow({
   title,
   seconds,
@@ -119,42 +111,38 @@ function LengthRow({
   line?: boolean;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "common"]);
+  const { t } = useTranslation("audiobooks");
   const label = (count: number) => t("listening.seconds", { count });
-  const choose = () =>
-    showActionMenu({
-      title,
-      cancel: t("common:form.cancel"),
-      actions: skipLengths.map((length) => ({
-        label: label(length),
-        checked: length === seconds,
-        onPress: () => onChoose(length),
-      })),
-    });
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityValue={{ text: label(seconds) }}
-      onPress={choose}
-      style={({ pressed }) => [
-        styles.row,
-        line && styles.line,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text style={styles.name}>{title}</Text>
-      <Text style={styles.value}>{label(seconds)}</Text>
-      <Chevron direction="right" />
-    </Pressable>
+    <View style={[styles.adjust, line && styles.line]}>
+      <View style={styles.heading}>
+        <Text style={styles.name}>{title}</Text>
+        <Text style={styles.value}>{label(seconds)}</Text>
+      </View>
+      <SegmentedControl
+        label={title}
+        options={skipLengths.map((length) => ({
+          value: String(length),
+          label: String(length),
+          accessibilityLabel: `${title}, ${label(length)}`,
+        }))}
+        value={String(seconds)}
+        onChange={(value) => onChoose(Number(value))}
+      />
+    </View>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
-    speed: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12, gap: 8 },
-    speedTitle: { flexDirection: "row", gap: 12 },
+    adjust: {
+      paddingHorizontal: 14,
+      paddingTop: 14,
+      paddingBottom: 12,
+      gap: 8,
+    },
+    heading: { flexDirection: "row", gap: 12 },
     row: {
       flexDirection: "row",
       alignItems: "center",
@@ -164,7 +152,6 @@ const themedStyles = themed((colors) =>
       paddingVertical: 10,
     },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
-    pressed: { opacity: 0.5 },
     name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
     value: {
       fontSize: 15,

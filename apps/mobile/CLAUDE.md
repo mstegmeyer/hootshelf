@@ -6,7 +6,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 
 - Routes are files in `src/app/`; a feature's screens and components go in `src/features/<feature>/`.
 - All interface text goes through i18next and lives in `packages/locales`; the rules are in the root `CLAUDE.md`.
-- Use the system's controls (tab bar, navigation bar, sheets) where the platform has one. Navigation bar buttons are `Toolbar` from `src/features/shell/toolbar`, choice menus `showActionMenu` from `src/features/shell/action-menu`.
+- Use the system's controls (tab bar, navigation bar, sheets) where the platform has one. Navigation bar buttons are `Toolbar` from `src/features/shell/toolbar`, menus of actions `showActionMenu` from `src/features/shell/action-menu`. A choice between values is no menu: use `SegmentedControl` for a few short ones, else a sheet through `usePickSheet`, both in `src/features/shell/`.
 - An Android difference goes behind `process.env.EXPO_OS` or into a `.android.ts(x)` file next to the shared one. Import such a pair without a file extension, or Metro skips the Android file.
 - Wrap what is dragged inside a sheet in `TouchHold` from `src/features/shell/touch-hold`, as `ReaderSlider` does, or the drag moves the sheet.
 
