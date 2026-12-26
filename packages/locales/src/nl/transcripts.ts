@@ -75,6 +75,8 @@ export default {
     left: "nog ongeveer {{time}}",
     keepOpen:
       "Houd dit tabblad open en de computer wakker. Je kunt Hootshelf gewoon blijven gebruiken.",
+    keepVisible:
+      "Houd dit tabblad zichtbaar en de computer wakker: Safari pauzeert kort nadat het tabblad verborgen of bedekt is. Je kunt Hootshelf gewoon blijven gebruiken.",
     stop: "Stoppen",
     waiting: "Dit luisterboek is als volgende aan de beurt, na “{{title}}”.",
     leaveLine: "Uit de wachtrij halen",
@@ -90,12 +92,11 @@ export default {
     made_other: "In de browser gemaakt op {{date}} · {{formatted}} regels",
     cannot: {
       noHttps:
-        "Transcriberen werkt alleen in Chrome op een computer en heeft een HTTPS-verbinding nodig.",
+        "Transcriberen werkt alleen op een computer en heeft een HTTPS-verbinding nodig.",
       howHttps: "Zo stel je dat in",
-      notChrome:
-        "Transcriberen werkt voorlopig alleen in Chrome op een computer.",
+      notComputer: "Transcriberen werkt alleen op een computer.",
       noGraphics:
-        "De grafische chip van deze computer kan het spraakmodel niet uitvoeren.",
+        "Deze browser of de grafische chip van deze computer kan het spraakmodel niet uitvoeren. Probeer het met een actuele versie van Chrome, Safari of Firefox.",
       language:
         "Het spraakmodel kent de taal van dit luisterboek niet ({{language}}).",
     },

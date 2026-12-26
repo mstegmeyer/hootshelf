@@ -13,7 +13,7 @@ import {
 } from "./can-transcribe";
 import type { TranscriptState } from "./queries";
 import type { Ending, TranscriberState } from "./transcriber";
-import { useTranscriber } from "./transcriber-provider";
+import { sleepsWhenHidden, useTranscriber } from "./transcriber-provider";
 
 const httpsGuide = "https://github.com/mstegmeyer/hootshelf/wiki/Reverse-Proxy";
 
@@ -27,13 +27,14 @@ export type TranscribedBook = {
 function useObstacle() {
   const [obstacle, setObstacle] = useState<Obstacle | null>();
   useEffect(() => {
-    const { userAgentData, gpu } = navigator as Parameters<
+    const { userAgent, maxTouchPoints, gpu } = navigator as Parameters<
       typeof transcribeObstacle
     >[0] &
       Navigator;
     void transcribeObstacle({
       isSecureContext: window.isSecureContext,
-      userAgentData,
+      userAgent,
+      maxTouchPoints,
       gpu,
     }).then(setObstacle);
   }, []);
@@ -85,7 +86,9 @@ function Running({
         </p>
       )}
       {current.offline && <p role="status">{t("transcribe.offline")}</p>}
-      <p>{t("transcribe.keepOpen")}</p>
+      <p>
+        {t(sleepsWhenHidden ? "transcribe.keepVisible" : "transcribe.keepOpen")}
+      </p>
       {/* Once closing there is nothing left to stop, only lines to send. */}
       {!current.closing && (
         <DialogFooter>

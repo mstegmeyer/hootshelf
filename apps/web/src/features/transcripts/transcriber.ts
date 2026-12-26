@@ -7,6 +7,12 @@ const retryMs = 30_000;
 const speedAfterMs = 20_000;
 /** Longer than any computer needs for one step: it was asleep. */
 const asleepMs = 300_000;
+/**
+ * The waits before a run starts again, until a new piece is heard. A browser
+ * that took the graphics chip away does not give it back at once: Safari needs
+ * a moment, Chrome can refuse for two minutes.
+ */
+const restartMs = [5000, 30_000, 150_000];
 
 export type Book = { fileId: string; title: string; language: string };
 export type Ending =
@@ -62,6 +68,11 @@ type Run = {
   ending?: Ending;
   busy: boolean;
   retry?: ReturnType<typeof setTimeout>;
+  /** Whether a worker is to be started once nothing is kept any more. */
+  isDue: boolean;
+  restart?: ReturnType<typeof setTimeout>;
+  /** Since the last piece. */
+  restarts: number;
   /** The first piece may have been stored although its answer was lost. */
   unsure: boolean;
   /** Where the speed is measured from, and when the last progress came. */
@@ -102,11 +113,14 @@ function isStored(
 export function createTranscriber({
   calls,
   startWorker,
+  whenAwake,
   now,
   onEnd,
 }: {
   calls: TranscriberCalls;
   startWorker: () => SpeechWorker;
+  /** Resolves once the browser lets the page work. */
+  whenAwake: () => Promise<void>;
   now: () => number;
   onEnd: (book: Book, ending: Ending) => void;
 }) {
@@ -124,7 +138,14 @@ export function createTranscriber({
   }
 
   function open(book: Book) {
-    const opened: Run = { book, pieces: [], busy: false, unsure: false };
+    const opened: Run = {
+      book,
+      pieces: [],
+      busy: false,
+      isDue: true,
+      restarts: 0,
+      unsure: false,
+    };
     run = opened;
     set({
       current: {
@@ -156,9 +177,25 @@ export function createTranscriber({
     void work(of);
   }
 
+  /** Goes on after the last piece: a browser can take the graphics chip away. */
+  function breakOff(of: Run) {
+    const delay = restartMs[of.restarts++];
+    if (delay === undefined) return close(of, "broken");
+    release(of);
+    of.hearing = undefined;
+    show({ phase: "model", loaded: 0, toLoad: 0, secondsLeft: null });
+    of.restart = setTimeout(async () => {
+      await whenAwake();
+      if (run !== of) return;
+      of.isDue = true;
+      void work(of);
+    }, delay);
+  }
+
   function drop() {
     if (!run) return;
     clearTimeout(run.retry);
+    clearTimeout(run.restart);
     release(run);
     run = null;
   }
@@ -184,8 +221,8 @@ export function createTranscriber({
     try {
       while (run === of) {
         const [piece] = of.pieces;
-        if (of.createdAt === undefined) await begin(of);
-        else if (piece) await send(of, piece);
+        if (piece) await send(of, piece);
+        else if (of.isDue && !of.ending) await begin(of);
         else break;
       }
     } catch (error) {
@@ -227,10 +264,11 @@ export function createTranscriber({
       if (isLive()) receive(of, data);
     };
     worker.onerror = () => {
-      if (isLive()) close(of, "broken");
+      if (isLive()) breakOff(of);
     };
     worker.postMessage({ language, from, tracks } satisfies ToWorker);
     of.createdAt = createdAt;
+    of.isDue = false;
   }
 
   async function send(of: Run, piece: Piece) {
@@ -270,6 +308,7 @@ export function createTranscriber({
         break;
       case "piece":
         of.pieces.push(message.piece);
+        of.restarts = 0;
         void work(of);
         break;
       case "finished":
@@ -277,7 +316,8 @@ export function createTranscriber({
         break;
       case "failed":
         console.warn(`Transcribing failed: ${message.message}`);
-        close(of, message.reason);
+        if (message.reason === "broken") breakOff(of);
+        else close(of, message.reason);
     }
   }
 
