@@ -10,6 +10,7 @@ import { BookFields, BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
+import { maxTranscriptBytes } from "../transcripts/store.ts";
 import {
   audiobookCover,
   audiobookProblemCodes,
@@ -513,7 +514,7 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Start an upload",
       description:
-        "An upload holds one e-book (EPUB or PDF) or the audio files of an audiobook, sent in pieces through `PUT /uploads/{id}/files`. With `import`, it holds that entry of the import folder instead and takes no files; the entry stays where it is until the book is added. Its id goes to `POST /books` or `POST /books/{id}/files` as `upload`. Uploads that nothing has touched for a day are deleted when a new one starts.",
+        "An upload holds one e-book (EPUB or PDF) or the audio files of an audiobook, with its VTT files if it has them, sent in pieces through `PUT /uploads/{id}/files`. With `import`, it holds that entry of the import folder instead and takes no files; the entry stays where it is until the book is added. Its id goes to `POST /books` or `POST /books/{id}/files` as `upload`. Uploads that nothing has touched for a day are deleted when a new one starts.",
       request: {
         body: {
           required: true,
@@ -548,7 +549,7 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Show an upload and what it holds",
       description:
-        "A file that is `complete: false` holds `size` bytes so far; continue it from there. Once every file is complete, `contents` says what they hold, and its `candidate.matches` the books of the library it may belong to (`POST /books/{id}/files` adds it to one). Files the library has already are refused with 409 `duplicate_file` and that book's id as `error.bookId`; other files than EPUB, PDF, MP3, M4A and M4B with 400 `unsupported_file`; an EPUB, PDF, MP3, M4A or M4B that cannot be read with 400 `unreadable_file`.",
+        "A file that is `complete: false` holds `size` bytes so far; continue it from there. Once every file is complete, `contents` says what they hold, and its `candidate.matches` the books of the library it may belong to (`POST /books/{id}/files` adds it to one). Files the library has already are refused with 409 `duplicate_file` and that book's id as `error.bookId`; other files than EPUB, PDF, MP3, M4A, M4B and VTT with 400 `unsupported_file`; an EPUB, PDF, MP3, M4A or M4B that cannot be read with 400 `unreadable_file`.",
       request: { params: UploadParams },
       responses: { 200: json(UploadState, "The upload"), ...errors },
     }),
@@ -565,7 +566,7 @@ export const uploadsRoutes = createRouter()
       tags: ["Uploads"],
       summary: "Send a piece of a file",
       middleware: [requireRoom] as const,
-      description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; characters that no disk takes are replaced, and a number is added where that makes two names the same. \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book or up to 500 audio files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A and M4B give 400 \`unsupported_file\`.`,
+      description: `The body is the piece as raw bytes (up to ${maxPieceBytes / 1024 / 1024} MB). \`name\` is the file's path inside the upload, \`/\`-separated; characters that no disk takes are replaced, and a number is added where that makes two names the same. \`offset\` must be the size the server holds, else 409 \`offset_mismatch\` with \`error.size\` to continue from; while another piece of the file is still arriving, 409 \`piece_in_progress\`, also with \`error.size\`. \`total\` is the file's size, at most 300 MB for an e-book and ${maxTranscriptBytes / 1024 / 1024} MB for a VTT file. The file is complete when \`size\` reaches \`total\`. An upload holds one e-book, or up to 500 audio files and beside them up to 500 VTT files, 409 \`too_many_files\` beyond; other files than EPUB, PDF, MP3, M4A, M4B and VTT give 400 \`unsupported_file\`.`,
       request: {
         params: UploadParams,
         query: PieceQuery,

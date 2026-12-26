@@ -1,4 +1,4 @@
-import { readWebVtt, type TranscriptLine } from "./web-vtt.ts";
+import { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 
 export type TranscriptFile = { name: string; text: string };
 /** `name` is the audio file's name with its ending; `duration` 0 when unknown. */
@@ -86,6 +86,32 @@ export function readTranscript(
     offset += duration;
   }
   return transcript;
+}
+
+/**
+ * One WebVTT text per track, with times from the track's beginning. The lines
+ * come by start; each goes to the track it starts in.
+ */
+export function writeTranscript(
+  lines: TranscriptLine[],
+  tracks: { duration: number }[],
+): string[] {
+  const own: TranscriptLine[][] = tracks.map(() => []);
+  let index = 0;
+  let offset = 0;
+  for (const { start, end, text } of lines) {
+    let duration = tracks[index]?.duration ?? 0;
+    while (index < tracks.length - 1 && start >= offset + duration) {
+      offset += duration;
+      duration = tracks[++index]?.duration ?? 0;
+    }
+    own[index]?.push({
+      start: start - offset,
+      end: Math.min(end - offset, duration),
+      text,
+    });
+  }
+  return own.map(writeWebVtt);
 }
 
 function inTrackOrder(

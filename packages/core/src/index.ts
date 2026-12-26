@@ -252,6 +252,7 @@ export {
   type TranscriptRefusal,
   type TranscriptTrack,
   trackOfUnknownLength,
+  writeTranscript,
 } from "./transcripts.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";

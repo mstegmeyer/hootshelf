@@ -46,6 +46,7 @@ import { inTurn } from "../files/turns.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
+import { maxTranscriptBytes } from "../transcripts/store.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 export const maxTrackBytes = 4 * 1024 ** 3;
@@ -75,7 +76,9 @@ const notComplete = () =>
   new ApiError(409, "upload_incomplete", "The upload is not complete");
 
 const isEbookName = (name: string) => /\.(epub|pdf)$/i.test(name);
-const isSupported = (name: string) => isAudioFile(name) || isEbookName(name);
+const isVttName = (name: string) => /\.vtt$/i.test(name);
+const isSupported = (name: string) =>
+  isAudioFile(name) || isEbookName(name) || isVttName(name);
 
 /**
  * Where the upload lives: a folder for sent files with a file of the names
@@ -249,7 +252,7 @@ async function pathOf(paths: Paths, id: string, name: string) {
     throw new ApiError(
       400,
       "unsupported_file",
-      "Only EPUB, PDF, MP3, M4A and M4B files can be added",
+      "Only EPUB, PDF, MP3, M4A, M4B and VTT files can be added",
     );
   }
   const file = pathsOf(paths, id).names;
@@ -295,9 +298,13 @@ const limited = (allowed: number, fail: () => Error) => {
   });
 };
 
-/** The most one file may hold: an e-book less than an audio track. */
+/** The most one file may hold: a transcript less than an e-book, less than a track. */
 function limitOf(path: string, demo: boolean) {
-  const limit = isEbookName(path) ? maxFileBytes : maxTrackBytes;
+  const limit = isVttName(path)
+    ? maxTranscriptBytes
+    : isEbookName(path)
+      ? maxFileBytes
+      : maxTrackBytes;
   return demo ? Math.min(limit, demoMaxFileBytes) : limit;
 }
 
@@ -396,7 +403,9 @@ async function receivePiece(
         "An e-book is uploaded on its own",
       );
     }
-    if (others.length >= maxFiles) {
+    // Each track can bring a VTT file, which does not count against the tracks.
+    const alike = others.filter((file) => isVttName(file) === isVttName(path));
+    if (alike.length >= maxFiles) {
       throw new ApiError(
         409,
         "too_many_files",
@@ -505,8 +514,9 @@ function assertOpenedNotInLibrary(db: Db, opened: Opened) {
  * Reads what the upload holds. Refuses an upload that is not complete (409
  * `upload_incomplete`) and files the library has (409 `duplicate_file`).
  * Caches the inspected result per upload until mutated, discarded or consumed;
- * it holds no file bytes. An import entry is the user's own folder and may
- * change at any time, so it is read again each time.
+ * it holds no file bytes, but the lines of a transcript. An import entry is
+ * the user's own folder and may change at any time, so it is read again each
+ * time.
  */
 export async function openUpload(
   db: Db,

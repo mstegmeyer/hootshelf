@@ -201,6 +201,26 @@ describe("receiving pieces", () => {
     expect(res.body.error?.code).toBe("unsupported_file");
   });
 
+  it("takes a VTT file of up to 10 MB", async () => {
+    const { create, put } = await setup();
+    const id = await create();
+    const small = await put(id, "a.VTT", 0, 3, Buffer.from("abc"));
+    expect(small.status).toBe(200);
+    const big = 10 * 1024 * 1024 + 1;
+    const refused = await put(id, "b.vtt", 0, big, Buffer.from("abc"));
+    expect(refused.status).toBe(413);
+    expect(refused.body.error?.code).toBe("file_too_large");
+  });
+
+  it("holds no audiobook of VTT files alone", async () => {
+    const { create, put, state } = await setup();
+    const id = await create();
+    await put(id, "a.vtt", 0, 3, Buffer.from("abc"));
+    const { status, body } = await state(id);
+    expect(status).toBe(404);
+    expect(body.error?.code).toBe("not_found");
+  });
+
   it("tells a damaged file from a wrong type when it is read", async () => {
     const { create, put, state } = await setup();
     const damaged = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
@@ -382,6 +402,21 @@ describe("receiving pieces", () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error?.code).toBe("too_many_files");
     expect((await put(id, "1.mp3", 1, 2, Buffer.from("y"))).status).toBe(200);
+  });
+
+  it("counts VTT files apart from the 500 audio files", async () => {
+    const { create, put, folder } = await setup();
+    const id = await create();
+    for (let n = 0; n < 500; n++) {
+      writeFileSync(join(folder(id), `${n}.mp3`), "x");
+    }
+    const vtt = await put(id, "0.vtt", 0, 3, Buffer.from("abc"));
+    expect(vtt.status).toBe(200);
+    for (let n = 1; n < 500; n++) {
+      writeFileSync(join(folder(id), `${n}.vtt`), "x");
+    }
+    const refused = await put(id, "extra.vtt", 0, 3, Buffer.from("abc"));
+    expect(refused.body.error?.code).toBe("too_many_files");
   });
 
   it("rejects pieces for an already-complete file without creating a .part", async () => {

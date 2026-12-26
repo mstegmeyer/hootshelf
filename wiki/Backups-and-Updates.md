@@ -27,6 +27,8 @@ therefore included in backups too.
 
 [Transcripts](Audiobooks.md#finding-a-line) of audiobooks are in it as well,
 about 250 kB for each hour of audio, so some 2 MB for an audiobook of 8 hours.
+They also lie as VTT files beside the audio, so whoever saves `/audiobook` saves
+them too.
 
 The first backup is made as soon as the server starts with the folder mounted,
 then one every day shortly after midnight UTC.

@@ -1,0 +1,1 @@
+ALTER TABLE `audio_track` ADD `transcript_sha256` text;

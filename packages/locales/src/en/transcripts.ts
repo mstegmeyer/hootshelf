@@ -9,6 +9,8 @@ const transcripts = {
   uploadAnother: "Upload another",
   added_one: "Added on {{date}} · {{formatted}} line",
   added_other: "Added on {{date}} · {{formatted}} lines",
+  noCopy:
+    "It is only in Hootshelf's database: another file has the name it needs beside the audio, or the folder cannot be written to.",
   download: "Download (VTT)",
   remove: "Remove",
   removeTitle: "Remove the transcript?",
@@ -39,7 +41,8 @@ const transcripts = {
       "This audiobook was replaced in the meantime. Close this and try again.",
     tooLarge: "These files are too large.",
   },
-  replaceAudiobook: "Its transcript is removed too, if it has one.",
+  replaceAudiobook:
+    "If it has a transcript, that is removed too, unless the new files bring one.",
   search: "Search in audiobook",
   searchField: "A line you remember",
   searchAll: "Search in audiobooks",

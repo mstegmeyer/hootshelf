@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import {
   chapterAt,
   lineQuery,
@@ -19,10 +20,13 @@ import {
   transcript,
   transcriptLine,
 } from "../../db/schema.ts";
-import { tracksOf } from "../audiobooks/store.ts";
+import type { Deps } from "../../deps.ts";
+import { audiobookTurn, tracksOf } from "../audiobooks/store.ts";
 import { coverUrls } from "../books/covers.ts";
 import { librarySource } from "../books/library.ts";
 import { findFileById } from "../files/service.ts";
+import { inTurn } from "../files/turns.ts";
+import { hasCopies, removeCopies, writeCopies } from "./copies.ts";
 import { findLines } from "./line-search-thread.ts";
 import {
   lineRoom,
@@ -62,6 +66,7 @@ export function transcriptState(db: Db, fileId: string) {
             transcriptLine,
             between(transcriptLine.id, ...linesOf(found.id)),
           ),
+          hasCopies: hasCopies(db, fileId),
         }
       : null,
   };
@@ -82,25 +87,34 @@ function refusalMessage(refused: TranscriptRefusal) {
   }
 }
 
+/** In the audiobook's turn, as its transcript files are written and deleted. */
+async function inAudiobookTurn<T>(
+  db: Db,
+  fileId: string,
+  work: () => Promise<T>,
+) {
+  return inTurn(audiobookTurn(findAudiobook(db, fileId).bookId), work);
+}
+
 /** Stores the files as the audiobook's transcript, if it is still the audio of `createdAt`. */
 export function uploadTranscript(
   db: Db,
+  audiobookDir: string,
   clock: Clock,
   fileId: string,
   { createdAt, files }: { createdAt: number; files: TranscriptFile[] },
 ) {
-  findAudiobook(db, fileId);
-  const read = readTranscript(files, transcriptTracks(db, fileId));
-  db.transaction((tx) => {
+  return inAudiobookTurn(db, fileId, async () => {
     // A replaced audiobook keeps its id. Checked before the files, which may
     // only fail to fit because the tracks are others now.
-    if (findAudiobook(tx, fileId).createdAt !== createdAt) {
+    if (findAudiobook(db, fileId).createdAt !== createdAt) {
       throw new ApiError(
         409,
         "audiobook_replaced",
         "The audiobook was replaced in the meantime",
       );
     }
+    const read = readTranscript(files, transcriptTracks(db, fileId));
     if ("refused" in read) {
       throw new ApiError(
         400,
@@ -108,9 +122,20 @@ export function uploadTranscript(
         refusalMessage(read.refused),
       );
     }
-    saveTranscript(tx, { fileId, createdAt: clock.now(), lines: read.lines });
+    await removeCopies(db, audiobookDir, fileId);
+    try {
+      db.transaction((tx) =>
+        saveTranscript(tx, {
+          fileId,
+          createdAt: clock.now(),
+          lines: read.lines,
+        }),
+      );
+    } finally {
+      await writeCopies(db, audiobookDir, fileId);
+    }
+    return transcriptState(db, fileId);
   });
-  return transcriptState(db, fileId);
 }
 
 /** The whole book's transcript as one WebVTT file, and the book's title. */
@@ -134,9 +159,48 @@ export function transcriptDownload(db: Db, fileId: string) {
   return { title, text: writeWebVtt(lines) };
 }
 
-export function deleteTranscript(db: Db, fileId: string) {
-  findAudiobook(db, fileId);
-  db.transaction((tx) => removeTranscript(tx, fileId));
+export function deleteTranscript(db: Db, audiobookDir: string, fileId: string) {
+  return inAudiobookTurn(db, fileId, async () => {
+    findAudiobook(db, fileId);
+    await removeCopies(db, audiobookDir, fileId);
+    db.transaction((tx) => removeTranscript(tx, fileId));
+  });
+}
+
+const copyRuns = new WeakMap<Db, { isStopped: boolean; done: Promise<void> }>();
+
+/** Writes the missing transcript files in the background, one audiobook after the other. */
+export function startCopies({ db, paths }: Pick<Deps, "db" | "paths">) {
+  const run = { isStopped: false, done: Promise.resolve() };
+  const writeAll = async () => {
+    // The caller goes on before any audiobook is looked at.
+    await setImmediate();
+    const files = db
+      .select({ fileId: transcript.fileId, bookId: bookFile.bookId })
+      .from(transcript)
+      .innerJoin(bookFile, eq(bookFile.id, transcript.fileId))
+      .orderBy(asc(transcript.id))
+      .all();
+    for (const { fileId, bookId } of files) {
+      await setImmediate();
+      if (run.isStopped) return;
+      await inTurn(audiobookTurn(bookId), () =>
+        writeCopies(db, paths.audiobookDir, fileId),
+      );
+    }
+  };
+  run.done = writeAll().catch((error) =>
+    console.warn(`Transcript files not checked: ${error}`),
+  );
+  copyRuns.set(db, run);
+}
+
+/** Ends the run after the audiobook it is at. */
+export function stopCopies(db: Db): Promise<void> {
+  const run = copyRuns.get(db);
+  if (!run) return Promise.resolve();
+  run.isStopped = true;
+  return run.done;
 }
 
 /** The transcripts of the books that `filters` leave, by their ids. */

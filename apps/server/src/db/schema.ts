@@ -319,6 +319,9 @@ export const audioTrack = sqliteTable(
     duration: integer("duration").notNull(),
     sha256: text("sha256").notNull(),
     title: text("title").notNull(),
+    // Of the VTT file that Hootshelf wrote beside the track, so that it never
+    // takes one of somebody else for its own.
+    transcriptSha256: text("transcript_sha256"),
   },
   (t) => [
     uniqueIndex("audio_track_file_position_idx").on(t.fileId, t.position),

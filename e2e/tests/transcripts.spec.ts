@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { importAudiobook } from "../catalogue.ts";
+import { audiobookFixtures, importAudiobook } from "../catalogue.ts";
 import {
   contentsRow,
   expect,
@@ -112,4 +114,26 @@ test("finding a line in an audiobook and playing from it", async ({
 
   expect(await searchLibrary(page, "waldern tiefer schnee")).toEqual([]);
   await expect(libraryLines(page)).toHaveCount(0);
+});
+
+test("adding an audiobook with its transcript", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
+  await dialog.getByLabel("Choose files").setInputFiles([
+    {
+      name: "long.mp3",
+      mimeType: "audio/mpeg",
+      buffer: await readFile(join(audiobookFixtures, "long.mp3")),
+    },
+    vtt("long.vtt"),
+  ]);
+  await expect(dialog).toContainText("With the audiobook");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await searchLibrary(page, "waldern tiefer schnee");
+  await expect(libraryLines(page)).toHaveCount(1);
+  await expect(libraryLines(page)).toContainText("0:12");
 });

@@ -51,11 +51,11 @@ the same title and first author, otherwise add a new book. A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
 The audiobooks are then added one after another. Each leaves the import folder
-once it is stored, with pictures, PDFs and notes from its folder; anything that
-fails stays there, and the page says why. A file the library has already is
-noticed only at this point, because the list reads just the tags. An audiobook
-whose files have changed since, as while they are still being copied, is not
-added. "Check again" lists what is left.
+once it is stored, with pictures, PDFs, notes and VTT files from its folder;
+anything that fails stays there, and the page says why. A file the library has
+already is noticed only at this point, because the list reads just the tags. An
+audiobook whose files have changed since, as while they are still being copied,
+is not added. "Check again" lists what is left.
 
 ## Finding a line
 
@@ -70,7 +70,22 @@ Upload one file for the whole audiobook, or one for each of its audio files.
 Name each like its audio file, such as `01 - Chapter 1.vtt`; if the names do not
 fit, the files are taken in the order of their names. A file of a part without
 speech, such as a music intro, may be empty. Replacing the audiobook removes its
-transcript.
+transcript, unless the new files bring one.
+
+An audiobook that is added with a VTT file for every audio file has its
+transcript at once, whether you upload it in the browser (choose the VTT files
+together with the audio), from the import folder or many at once. Name each like
+its audio file, `01.vtt` or `01.mp3.vtt` for `01.mp3`. If one is missing, cannot
+be read or is not UTF-8 text, the audiobook is added without a transcript, and
+the VTT files stay as they are.
+
+A transcript also lies beside the audio, as one VTT file for each audio file with
+the same name. These are copies: changing one changes nothing in Hootshelf until
+you upload it. They also take the place of the VTT files that an audiobook
+brought from the import folder. Formatting, notes and speaker marks are not
+kept, so save such files elsewhere first if you need those. Uploading or removing
+a transcript leaves alone any VTT file that Hootshelf did not write or that was
+changed since.
 
 Names and invented words are often misheard, so search for the ordinary words
 around them. Some limits:

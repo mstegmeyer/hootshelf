@@ -388,6 +388,98 @@ describe("the bulk import of audiobooks", () => {
     ]);
   });
 
+  it.each([
+    ["none", []],
+    ["two", ["Emma", "Dune"]],
+    ["each", ["Emma", "Dune", "Ulysses"]],
+  ])(
+    "adds every M4B of a shared folder at once, %s with a VTT",
+    async (_, transcribed) => {
+      const app = await setup();
+      for (const title of ["Emma", "Dune", "Ulysses"]) {
+        copyWithAlbum("book.m4b", app.at(`Ada/${title}.m4b`), title);
+      }
+      for (const title of transcribed) {
+        app.write(
+          `Ada/${title}.vtt`,
+          `WEBVTT\n\n00:00.500 --> 00:00.900\nof ${title}\n`,
+        );
+      }
+      const items = await app.propose();
+      expect(items.map(({ key, files }) => [key, files])).toEqual([
+        ["Ada/Dune.m4b", 1],
+        ["Ada/Emma.m4b", 1],
+        ["Ada/Ulysses.m4b", 1],
+      ]);
+
+      const results = await app.apply(
+        ...items.map(({ key }) => ({ key, action: "new" })),
+      );
+
+      const lines = [];
+      for (const { bookId, error } of results) {
+        expect(error).toBeNull();
+        const { files } = (await app.getBook(bookId)) as unknown as {
+          files: { id: string }[];
+        };
+        const res = await app.request(
+          `/api/v1/files/${files[0]?.id}/transcript.vtt`,
+          { token: app.token },
+        );
+        lines.push(res.ok ? (await res.text()).match(/of \w+/)?.[0] : null);
+      }
+      expect(lines).toEqual(
+        ["Dune", "Emma", "Ulysses"].map((title) =>
+          transcribed.includes(title) ? `of ${title}` : null,
+        ),
+      );
+      expect(existsSync(app.at("Ada"))).toBe(false);
+    },
+  );
+
+  it("adds two files of one album that are left together one by one", async () => {
+    const app = await setup();
+    for (const [name, album, title] of [
+      ["A1", "Emma", "Part 1"],
+      ["A2", "Emma", "Part 2"],
+      ["B", "Dune", "Dune"],
+    ] as const) {
+      const tags = { "©alb": album, "©nam": title };
+      copyWithToneTags("book.m4b", app.at(`Ada/${name}.m4b`), {}, tags);
+    }
+
+    const results = await app.apply(
+      { key: "Ada/B.m4b", action: "new" },
+      { key: "Ada/A1.m4b", action: "new" },
+      { key: "Ada/A2.m4b", action: "new" },
+    );
+
+    expect(results.map(({ error }) => error)).toEqual([null, null, null]);
+    expect(await app.countBooks()).toBe(3);
+    expect(existsSync(app.at("Ada"))).toBe(false);
+  });
+
+  it("finds no file that is not there, and no MP3 track of a folder", async () => {
+    const app = await setup();
+    copyFixture("01 one.mp3", app.at("Emma/01.mp3"));
+    copyFixture("02 two.mp3", app.at("Emma/02.mp3"));
+    copyFixture("book.m4b", app.at("Ada/Dune.m4b"));
+    const results = await app.send(
+      ["Emma/01.mp3", "Ada/Gone.m4b", "Gone/Gone.m4b"].map((key) => ({
+        key,
+        action: "new",
+        files: 1,
+        size: 1,
+      })),
+    );
+    expect(results.map(({ error }) => error?.code)).toEqual([
+      "not_found",
+      "not_found",
+      "not_found",
+    ]);
+    expect(await app.countBooks()).toBe(0);
+  });
+
   it("leaves other books beside a single file where they are", async () => {
     const app = await setup();
     copyWithAlbum("book.m4b", app.at("Herbert/Dune.m4b"), "Dune");

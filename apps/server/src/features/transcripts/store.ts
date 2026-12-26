@@ -6,6 +6,9 @@ import { transcript, transcriptLine, transcriptWord } from "../../db/schema.ts";
 import { foldVersion } from "../books/fold.ts";
 import { fileToken } from "./line-search.ts";
 
+/** Of one transcript's files together: about 100 hours of audio. */
+export const maxTranscriptBytes = 10 * 1024 * 1024;
+
 /** Room for the lines of one transcript: line id = transcript id * this + position. */
 export const lineRoom = 2 ** 20;
 

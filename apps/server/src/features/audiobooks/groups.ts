@@ -1,6 +1,6 @@
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fold } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import { isSystemFile } from "../files/common.ts";
@@ -35,7 +35,7 @@ export type AudioGroup = {
 const discFolder = /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i;
 /** What may lie beside an audiobook's tracks and move along with them. */
 const companion =
-  /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv)$/i;
+  /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv|vtt)$/i;
 
 const isM4b = (path: string) => /\.m4b$/i.test(path);
 const isHidden = (path: string) =>
@@ -178,15 +178,31 @@ export const audioGroupsAfter = (importDir: string, after: string) =>
     folder: (path) => path > after || after.startsWith(path),
   });
 
-/**
- * The group with this key, 404 when there is none. The key is only compared
- * with what the import folder holds, so it leads nowhere else.
- */
-export async function findAudioGroup(importDir: string, key: string) {
+/** The group that `groupsIn` yields with this key, if any. */
+async function groupWithKey(importDir: string, key: string) {
   const wanted: Wanted = {
     key: (found) => found === key,
     folder: (path) => key.startsWith(path),
   };
   for await (const group of groupsIn(importDir, "", wanted)) return group;
+}
+
+/**
+ * The group with this key, 404 when there is none. The key is only compared
+ * with what the import folder holds, so it leads nowhere else.
+ */
+export async function findAudioGroup(
+  importDir: string,
+  key: string,
+): Promise<AudioGroup> {
+  const group = await groupWithKey(importDir, key);
+  if (group) return group;
+  // M4Bs listed one by one can look like one book once others of their folder
+  // are imported.
+  if (isM4b(key)) {
+    const folder = await groupWithKey(importDir, `${posix.dirname(key)}/`);
+    const file = folder?.files.find(({ path }) => path === key);
+    if (file) return { key, kind: "file", files: [file] };
+  }
   throw new ApiError(404, "not_found", "Not in the import folder");
 }

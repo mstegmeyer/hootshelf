@@ -11,6 +11,8 @@ export default {
   uploadAnother: "Een ander uploaden",
   added_one: "Toegevoegd op {{date}} · {{formatted}} regel",
   added_other: "Toegevoegd op {{date}} · {{formatted}} regels",
+  noCopy:
+    "Het staat alleen in de database van Hootshelf: naast de audio heeft een ander bestand al de naam die het nodig heeft, of er kan niet in de map worden geschreven.",
   download: "Downloaden (VTT)",
   remove: "Verwijderen",
   removeTitle: "Het transcript verwijderen?",
@@ -40,7 +42,8 @@ export default {
       "Dit luisterboek is intussen vervangen. Sluit dit venster en probeer het opnieuw.",
     tooLarge: "Deze bestanden zijn te groot.",
   },
-  replaceAudiobook: "Het transcript wordt ook verwijderd, als er een is.",
+  replaceAudiobook:
+    "Als er een transcript is, wordt dat ook verwijderd, tenzij de nieuwe bestanden er een meebrengen.",
   search: "In luisterboek zoeken",
   searchField: "Een zin die je nog weet",
   searchAll: "In luisterboeken zoeken",

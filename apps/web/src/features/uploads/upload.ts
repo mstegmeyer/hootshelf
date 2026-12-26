@@ -11,7 +11,7 @@ const legacyStorageKey = "uploads.upload";
 const storagePrefix = "uploads.upload.";
 const audioExtensions = [".mp3", ".m4a", ".m4b"];
 
-export const audioTypes = audioExtensions.join(",");
+export const audioTypes = [...audioExtensions, ".vtt"].join(",");
 
 type Named = { name: string; webkitRelativePath?: string; size: number };
 
@@ -19,30 +19,51 @@ type Named = { name: string; webkitRelativePath?: string; size: number };
 export class UploadStopped extends Error {}
 
 /**
- * The audio files with their names inside the audiobook: for a chosen
- * folder the path below the folder itself. Safari lets people choose several
- * folders at once; then the names keep the folder, as each may hold a
- * `01.mp3`. Names that are still the same get a number. Sorted by name.
+ * The audio files and their transcripts with their names inside the
+ * audiobook: for a chosen folder the path below the folder itself. Safari
+ * lets people choose several folders at once; then the names keep the folder,
+ * as each may hold a `01.mp3`. Names that are still the same get a number;
+ * then no transcript is taken, as it could belong to either. Sorted by name.
  */
 export function audioFilesOf(files: Named[]) {
-  const audio = files
-    .map((file, index) => ({
-      path: file.webkitRelativePath || file.name,
-      folder: file.webkitRelativePath?.split("/")[0] ?? "",
-      index,
-    }))
-    .filter(({ path }) =>
-      audioExtensions.some((extension) =>
-        path.toLowerCase().endsWith(extension),
-      ),
-    );
+  const chosen = files.map((file, index) => ({
+    path: file.webkitRelativePath || file.name,
+    folder: file.webkitRelativePath?.split("/")[0] ?? "",
+    index,
+  }));
+  const audio = chosen.filter(({ path }) =>
+    audioExtensions.some((extension) => path.toLowerCase().endsWith(extension)),
+  );
   const oneFolder = new Set(audio.map(({ folder }) => folder)).size === 1;
-  return numbered(
-    audio.map(({ path, folder, index }) => ({
-      name: folder && oneFolder ? path.slice(folder.length + 1) : path,
-      index,
-    })),
-  ).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const inAudiobook = ({ path, folder, index }: (typeof chosen)[number]) => ({
+    name: folder && oneFolder ? path.slice(folder.length + 1) : path,
+    index,
+  });
+  const tracks = numbered(audio.map(inAudiobook));
+  const transcripts: typeof tracks = tracks.some((track) => track.numbered)
+    ? []
+    : transcriptsOf(audio, chosen).map(inAudiobook);
+  return [...tracks, ...transcripts].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true }),
+  );
+}
+
+/**
+ * The files named like an audio file, `01.vtt` or `01.mp3.vtt`, compared as
+ * the server compares names.
+ */
+function transcriptsOf<File extends { path: string }>(
+  audio: File[],
+  chosen: File[],
+) {
+  const caseless = (path: string) => path.normalize("NFC").toLowerCase();
+  const names = new Set(
+    audio.flatMap(({ path }) => [
+      caseless(`${path.slice(0, path.lastIndexOf("."))}.vtt`),
+      caseless(`${path}.vtt`),
+    ]),
+  );
+  return chosen.filter(({ path }) => names.has(caseless(path)));
 }
 
 /** Gives all but the first file of a name a number, `01 (2).mp3`. */
@@ -282,9 +303,9 @@ type Options = {
 };
 
 /**
- * Sends the audio files in pieces and resolves with the upload's id. An
- * earlier upload of the same files is continued from what the server holds,
- * unless some have the same name.
+ * Sends the audio files and their transcripts in pieces and resolves with the
+ * upload's id. An earlier upload of the same files is continued from what the
+ * server holds, unless some have the same name.
  */
 export async function uploadAudiobook(files: File[], options: Options = {}) {
   const audio = audioFilesOf(files).map(({ name, index, numbered }) => ({
