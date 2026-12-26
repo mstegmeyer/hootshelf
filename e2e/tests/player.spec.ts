@@ -226,7 +226,7 @@ test("the sleep timer pauses the audio", async ({ page, audiobookDir }) => {
   await page.clock.install();
   const player = await controls(page);
   await player.getByRole("button", { name: "Sleep timer" }).click();
-  await page.getByRole("menuitemradio", { name: "15 minutes" }).click();
+  await page.getByRole("button", { name: "15 minutes", exact: true }).click();
   await expect(player.getByRole("button", { name: /^Stops in/ })).toBeVisible();
   await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
 
@@ -238,6 +238,32 @@ test("the sleep timer pauses the audio", async ({ page, audiobookDir }) => {
     player.getByRole("button", { name: "Sleep timer" }),
   ).toBeVisible();
   await savedPlace(page);
+});
+
+test("the sleep timer takes minutes of one's own, also while it runs", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  await page.clock.install();
+  const player = await controls(page);
+  const card = page.getByRole("dialog", { name: "Sleep timer" });
+  await player.getByRole("button", { name: "Sleep timer" }).click();
+  await card.getByLabel("Your own time").click();
+  await page.keyboard.type("25");
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+
+  await player.getByRole("button", { name: "Stops in 25 min" }).click();
+  await card.getByRole("button", { name: "5 minutes less" }).click();
+  await expect(card.getByLabel("Time left")).toHaveValue("20");
+  await page.clock.fastForward("02:00");
+  await expect(card.getByLabel("Time left")).toHaveValue("18");
+
+  await card.getByLabel("Time left").fill("7");
+  await card.getByRole("button", { name: "Turn off" }).click();
+  await player.getByRole("button", { name: "Sleep timer" }).click();
+  await expect(card.getByLabel("Your own time")).toHaveValue("25");
 });
 
 test("closing removes the bar", async ({ page, audiobookDir }) => {

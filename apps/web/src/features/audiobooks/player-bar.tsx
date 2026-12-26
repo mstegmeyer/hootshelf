@@ -1,10 +1,4 @@
-import {
-  chapterAt,
-  clock,
-  type SleepChoice,
-  sleepChoices,
-  todayIso,
-} from "@hootshelf/core";
+import { chapterAt, clock, sleepMinutesLeft, todayIso } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -21,13 +15,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
@@ -39,6 +26,7 @@ import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
 import { seekKeyTarget } from "./seek-keys";
+import { SleepCard } from "./sleep-card";
 import { SpeedControl } from "./speed-control";
 import type { PlayerBook } from "./tracking";
 
@@ -233,7 +221,7 @@ function SpeedMenu() {
   );
 }
 
-/** The time left of a timer in minutes, rounded up; follows the clock while one runs. */
+/** The minutes left of a timer; follows the clock while one runs. */
 function useSleepLeft(until: number | null) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -242,31 +230,24 @@ function useSleepLeft(until: number | null) {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
   }, [until]);
-  return until === null
-    ? 0
-    : Math.ceil(Math.max(0, until - now) / 60_000) * 60_000;
+  return until === null ? 0 : sleepMinutesLeft(until, now);
 }
 
 function SleepMenu() {
   const { t } = useTranslation("audiobooks");
   const format = useFormat();
-  const { sleep, setSleep } = usePlayer();
-  const left = useSleepLeft(sleep?.kind === "time" ? sleep.until : null);
-  const label = (choice: SleepChoice) =>
-    choice === "off"
-      ? t("player.sleepOff")
-      : choice === "chapter"
-        ? t("player.sleepChapter")
-        : t("player.sleepMinutes", { count: choice });
+  const { sleep } = usePlayer();
+  const [open, setOpen] = useState(false);
+  const minutes = useSleepLeft(sleep?.kind === "time" ? sleep.until : null);
+  const left = format.length(minutes * 60_000);
   const status = !sleep
     ? null
     : sleep.kind === "chapter"
       ? t("player.sleepOnChapter")
-      : t("player.sleepOn", { time: format.length(left) });
-  const value = !sleep ? "off" : sleep.kind === "chapter" ? "chapter" : "time";
+      : t("player.sleepOn", { time: left });
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
         <Button
           variant="ghost"
           aria-label={status ?? t("player.sleep")}
@@ -274,28 +255,20 @@ function SleepMenu() {
           className="gap-1.5 px-2.5 tabular-nums"
         >
           <Moon aria-hidden size={18} fill={sleep ? "currentColor" : "none"} />
-          {sleep?.kind === "time" && (
-            <span className="text-xs">{format.length(left)}</span>
-          )}
+          {sleep?.kind === "time" && <span className="text-xs">{left}</span>}
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(next) =>
-            setSleep(
-              sleepChoices.find((choice) => String(choice) === next) ?? "off",
-            )
-          }
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label={t("player.sleep")}
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 w-80 rounded-xl border border-border bg-surface p-4 shadow-lg"
         >
-          {sleepChoices.map((choice) => (
-            <DropdownMenuRadioItem key={choice} value={String(choice)}>
-              {label(choice)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <SleepCard onDone={() => setOpen(false)} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

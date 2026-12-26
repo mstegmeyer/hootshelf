@@ -16,6 +16,7 @@ const userKeys = new Set([
   "player.open",
   "player.settings",
   "player.chosen",
+  "player.sleepMinutes",
 ]);
 
 /** Removes browser state belonging to the signed-in user so another member does not see it. */
