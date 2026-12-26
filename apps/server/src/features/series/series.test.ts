@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { type FilePatterns, patternLayouts } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import { bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import { addEbook } from "../../test/books.ts";
 import { testClock } from "../../test/clock.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
 import { nameCheckSettled } from "../files/check-names.ts";
@@ -106,18 +107,7 @@ describe("series", () => {
     ).body;
     storeFilePatterns(db, layoutOf("series"));
     const path = "Herbert, Frank/Dune/01 - Dune.epub";
-    mkdirSync(dirname(join(ebookDir, path)), { recursive: true });
-    writeFileSync(join(ebookDir, path), "bytes");
-    db.insert(bookFile)
-      .values({
-        bookId: book.id,
-        format: "epub",
-        path,
-        size: 1,
-        sha256: path,
-        uploadSha256: path,
-      })
-      .run();
+    addEbook(db, ebookDir, book.id, path);
 
     await call(`/series/${s.id}`, "PATCH", { name: "Dune Chronicles" });
     await nameCheckSettled(db);

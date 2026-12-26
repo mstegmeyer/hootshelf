@@ -1,19 +1,16 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync, readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { type FilePatterns, patternLayouts } from "@hootshelf/core";
 import { describe, expect, it, vi } from "vitest";
 import { getMeta } from "../../db/meta.ts";
 import { audioTrack, bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
-import { bareBook } from "../../test/books.ts";
+import {
+  addAudiobook as addAudiobookTo,
+  addEbook as addEbookTo,
+  bareBook,
+} from "../../test/books.ts";
 import { removeBooks } from "../books/remove.ts";
 import type { BookInput } from "../books/service.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
@@ -33,56 +30,12 @@ async function setup() {
   const app = createTestApp();
   await app.setupAdmin();
   const { db, ebookDir, audiobookDir } = app;
-  const write = (path: string) => {
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, path);
-    return path;
-  };
   const addBook = (title: string, input: Partial<BookInput> = {}) =>
     bareBook(db, { title, authors: ["Frank Herbert"], ...input });
-  /** A row with its file at `path`, whose content is its first place. */
-  const addEbook = (bookId: string, path: string) => {
-    write(join(ebookDir, path));
-    db.insert(bookFile)
-      .values({
-        bookId,
-        format: "epub",
-        path,
-        size: 1,
-        sha256: path,
-        uploadSha256: path,
-      })
-      .run();
-  };
-  const addAudiobook = (bookId: string, path: string, names: string[]) => {
-    const { id } = db
-      .insert(bookFile)
-      .values({
-        bookId,
-        format: "audio",
-        path,
-        size: 1,
-        sha256: path,
-        uploadSha256: path,
-      })
-      .returning()
-      .get();
-    names.forEach((name, position) => {
-      const track = `${path}/${name}`;
-      write(join(audiobookDir, track));
-      db.insert(audioTrack)
-        .values({
-          fileId: id,
-          position,
-          path: track,
-          size: 1,
-          duration: 1,
-          sha256: track,
-          title: `Part ${position + 1}`,
-        })
-        .run();
-    });
-  };
+  const addEbook = (bookId: string, path: string) =>
+    addEbookTo(db, ebookDir, bookId, path);
+  const addAudiobook = (bookId: string, path: string, names: string[]) =>
+    addAudiobookTo(db, audiobookDir, bookId, path, names);
   /** Every row's path, with the tracks' of an audiobook, in the order added. */
   const rowPaths = () => [
     ...db

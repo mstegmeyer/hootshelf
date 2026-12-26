@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import {
   defaultPatterns,
   type FilePatterns,
   patternLayouts,
 } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
-import { audioTrack, bookFile } from "../../db/schema.ts";
+import { bookFile } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
-import { bareBook } from "../../test/books.ts";
+import { addAudiobook, addEbook, bareBook } from "../../test/books.ts";
 import { nameCheckSettled } from "../files/check-names.ts";
 import { inTurn } from "../files/turns.ts";
 import { getFilePatterns } from "./service.ts";
@@ -24,26 +24,14 @@ async function setup(env: Record<string, string> = {}) {
   const token = await app.setupAdmin();
   const { db, ebookDir, request } = app;
   /** A book with its e-book where the default patterns put it. */
-  const addEbook = (title: string, seriesName?: string) => {
+  const addBook = (title: string, seriesName?: string) => {
     const bookId = bareBook(db, {
       title,
       authors: ["Frank Herbert"],
       seriesName,
       seriesPosition: seriesName ? 1 : undefined,
     });
-    const path = `Herbert, Frank/${title}.epub`;
-    mkdirSync(dirname(join(ebookDir, path)), { recursive: true });
-    writeFileSync(join(ebookDir, path), path);
-    db.insert(bookFile)
-      .values({
-        bookId,
-        format: "epub",
-        path,
-        size: 1,
-        sha256: path,
-        uploadSha256: path,
-      })
-      .run();
+    addEbook(db, ebookDir, bookId, `Herbert, Frank/${title}.epub`);
     return bookId;
   };
   const paths = () =>
@@ -57,7 +45,7 @@ async function setup(env: Record<string, string> = {}) {
     request("/api/v1/file-patterns", { method: "PUT", token, body });
   const preview = (body: unknown) =>
     request("/api/v1/file-patterns/moves", { method: "POST", token, body });
-  return { ...app, token, addEbook, paths, get, save, preview };
+  return { ...app, token, addBook, paths, get, save, preview };
 }
 
 describe("reading the patterns", () => {
@@ -77,8 +65,8 @@ describe("reading the patterns", () => {
 
 describe("saving patterns", () => {
   it("stores them and moves the files", async () => {
-    const { db, ebookDir, addEbook, paths, get, save } = await setup();
-    addEbook("Dune", "Saga");
+    const { db, ebookDir, addBook, paths, get, save } = await setup();
+    addBook("Dune", "Saga");
 
     const res = await save(series);
 
@@ -99,8 +87,8 @@ describe("saving patterns", () => {
   });
 
   it("starts nothing for the stored patterns", async () => {
-    const { addEbook, save } = await setup();
-    addEbook("Dune", "Saga");
+    const { addBook, save } = await setup();
+    addBook("Dune", "Saga");
 
     const res = await save(defaultPatterns);
 
@@ -109,8 +97,8 @@ describe("saving patterns", () => {
   });
 
   it("tries again when files are left out of place", async () => {
-    const { db, ebookDir, addEbook, paths, save } = await setup();
-    addEbook("Dune", "Saga");
+    const { db, ebookDir, addBook, paths, save } = await setup();
+    addBook("Dune", "Saga");
     const away = join(ebookDir, "away.epub");
     renameSync(join(ebookDir, inPlace), away);
     await save(series);
@@ -128,8 +116,8 @@ describe("saving patterns", () => {
   });
 
   it("is refused while files are moving", async () => {
-    const { db, addEbook, save } = await setup();
-    const id = addEbook("Dune", "Saga");
+    const { db, addBook, save } = await setup();
+    const id = addBook("Dune", "Saga");
     // The run cannot get past the book while something else has its turn.
     let release = () => {};
     const busy = inTurn(
@@ -165,10 +153,10 @@ describe("saving patterns", () => {
 
 describe("what patterns would move", () => {
   it("counts the files that really move, names one and changes nothing", async () => {
-    const { db, ebookDir, addEbook, paths, preview } = await setup();
-    addEbook("Alpha");
-    addEbook("Dune", "Saga");
-    addEbook("Gone", "Saga");
+    const { db, ebookDir, addBook, paths, preview } = await setup();
+    addBook("Alpha");
+    addBook("Dune", "Saga");
+    addBook("Gone", "Saga");
     renameSync(
       join(ebookDir, "Herbert, Frank/Gone.epub"),
       join(ebookDir, "away.epub"),
@@ -189,34 +177,9 @@ describe("what patterns would move", () => {
   });
 
   it("counts audiobooks apart", async () => {
-    const { db, audiobookDir, addEbook, preview } = await setup();
-    const bookId = addEbook("Dune");
+    const { db, audiobookDir, addBook, preview } = await setup();
     const path = "Herbert, Frank/Dune.mp3";
-    mkdirSync(dirname(join(audiobookDir, path)), { recursive: true });
-    writeFileSync(join(audiobookDir, path), path);
-    const { id } = db
-      .insert(bookFile)
-      .values({
-        bookId,
-        format: "audio",
-        path,
-        size: 1,
-        sha256: path,
-        uploadSha256: path,
-      })
-      .returning()
-      .get();
-    db.insert(audioTrack)
-      .values({
-        fileId: id,
-        position: 0,
-        path,
-        size: 1,
-        duration: 1,
-        sha256: path,
-        title: "Dune",
-      })
-      .run();
+    addAudiobook(db, audiobookDir, addBook("Dune"), path);
 
     const res = await preview({ ...series, audiobook: "{title}" });
 
@@ -228,8 +191,8 @@ describe("what patterns would move", () => {
   });
 
   it("has no example when nothing moves", async () => {
-    const { addEbook, preview } = await setup();
-    addEbook("Alpha");
+    const { addBook, preview } = await setup();
+    addBook("Alpha");
 
     const res = await preview(series);
 
