@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  placeOf,
-  playerActionOnSession,
-  skipBack,
-  skipForward,
-  timeOfPlace,
-} from "./player-rules.ts";
+import { placeOf, playerActionOnSession, timeOfPlace } from "./player-rules.ts";
 import { createSessionStore } from "./session-store.ts";
-
-describe("skips", () => {
-  it("go back 15 seconds and forward 30", () => {
-    expect([skipBack, skipForward]).toEqual([15_000, 30_000]);
-  });
-});
 
 describe("placeOf", () => {
   it("keeps the time as text and the share of the book", () => {

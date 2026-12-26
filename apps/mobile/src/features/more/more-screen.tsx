@@ -43,6 +43,7 @@ export function MoreScreen() {
     "genres",
     "downloads",
     "account",
+    "settings",
     "support",
   ]);
   const user = useSession().user;
@@ -103,6 +104,12 @@ export function MoreScreen() {
           title: t("account:title"),
           detail: user?.name,
           href: "/account",
+        },
+        {
+          key: "listening",
+          icon: "headphones",
+          title: t("settings:pages.listening.title"),
+          href: "/listening",
         },
         ...(user?.role === "admin"
           ? [

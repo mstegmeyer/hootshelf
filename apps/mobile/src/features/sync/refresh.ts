@@ -3,6 +3,7 @@ import { t } from "i18next";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { fetchMarks } from "../../data/marks.ts";
+import { syncPlayerSettings } from "../../data/player-settings.ts";
 import { syncPositions } from "../../data/positions.ts";
 import { hasLoaded } from "../../data/pull.ts";
 import { firstWaiting } from "../../data/queue-send.ts";
@@ -155,6 +156,7 @@ async function run({
       () => getSession().server === server && getSession().token === token,
     );
     fetchMarks(localDb, { baseUrl: server, token }).catch(() => {});
+    void syncPlayerSettings(localDb, { baseUrl: server, token });
     // Positions decide which file of a book the automatic pass fetches.
     const positions = syncPositions(localDb, { baseUrl: server, token })
       .then(() => {

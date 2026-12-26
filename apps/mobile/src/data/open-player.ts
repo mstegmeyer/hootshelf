@@ -15,14 +15,31 @@ export type OpenPlayer = StoredPlayer<"thumbnailUrl">;
 /** The `setting` row holding the open audiobook; signing out empties it with the table. */
 const OPEN_PLAYER = "player.open";
 
-/** Keeps the open audiobook. Nothing on screen reads it, so subscribers are not told. */
-export function rememberOpenPlayer(db: LocalDb, open: OpenPlayer) {
-  const value = JSON.stringify(open);
+/** The `setting` row holding where the person last moved an audiobook to. */
+const CHOSEN_PLACE = "player.chosen";
+
+function keep(db: LocalDb, key: string, value: string) {
   db.insert(setting)
-    .values({ key: OPEN_PLAYER, value })
+    .values({ key, value })
     .onConflictDoUpdate({ target: setting.key, set: { value } })
     .run();
 }
+
+/** Keeps the open audiobook. Nothing on screen reads it, so subscribers are not told. */
+export const rememberOpenPlayer = (db: LocalDb, open: OpenPlayer) =>
+  keep(db, OPEN_PLAYER, JSON.stringify(open));
+
+/** Keeps the place the person moved an audiobook to, so that it is known also after the app was ended. */
+export const rememberChosenPlace = (
+  db: LocalDb,
+  fileId: string,
+  time: number,
+) => keep(db, CHOSEN_PLACE, `${fileId} ${time}`);
+
+/** Whether the person moved the audiobook to `time` by hand, and nowhere else since. */
+export const isChosenPlace = (db: LocalDb, fileId: string, time: number) =>
+  db.select().from(setting).where(eq(setting.key, CHOSEN_PLACE)).get()
+    ?.value === `${fileId} ${time}`;
 
 /** Forgets the open audiobook, as closing the player does. */
 export function forgetOpenPlayer(db: LocalDb) {

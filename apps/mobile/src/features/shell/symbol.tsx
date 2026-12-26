@@ -13,8 +13,17 @@ const androidSymbols = {
   ellipsis: "more_vert",
   "play.fill": "play_arrow",
   "pause.fill": "pause",
+  // "replay" carries no number: `SkipButton` writes it on.
+  "gobackward.10": "replay_10",
   "gobackward.15": "replay",
+  "gobackward.30": "replay_30",
+  "gobackward.45": "replay",
+  "gobackward.60": "replay",
+  "goforward.10": "forward_10",
+  "goforward.15": "replay",
   "goforward.30": "forward_30",
+  "goforward.45": "replay",
+  "goforward.60": "replay",
   "moon.zzz": "bedtime",
   speedometer: "speed",
   minus: "remove",
@@ -72,11 +81,14 @@ export function PlatformSymbol({
   const colors = useColors();
   const color = givenColor ?? colors.ink;
   if (process.env.EXPO_OS === "android") {
+    const symbol = androidSymbols[name];
+    const mirrored = symbol === "replay" && name.startsWith("goforward");
     return (
       <SymbolView
-        name={{ android: androidSymbols[name] }}
+        name={{ android: symbol }}
         size={size}
         tintColor={color}
+        style={mirrored && { transform: [{ scaleX: -1 }] }}
       />
     );
   }
