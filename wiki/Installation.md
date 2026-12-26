@@ -34,11 +34,11 @@ Your own settings go in a `docker-compose.override.yml`; see
 
 The container has three volumes:
 
-| Volume       | Holds                                                               |
-| ------------ | ------------------------------------------------------------------- |
-| `/data`      | The database `library.db`, covers and the auth secret               |
-| `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)                |
-| `/audiobook` | Audiobooks, as `<author>/<title>.m4b`, or a folder with the tracks  |
+| Volume       | Holds                                                              |
+| ------------ | ------------------------------------------------------------------ |
+| `/data`      | The database `library.db`, covers and the auth secret              |
+| `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)               |
+| `/audiobook` | Audiobooks, as `<author>/<title>.m4b`, or a folder with the tracks |
 
 A folder mounted at `/backup` turns on
 [daily backups](Backups-and-Updates.md#backups).

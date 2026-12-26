@@ -68,17 +68,17 @@ books. The **{}** button, or typing `{`, lists the words.
 
 The words are English in every interface language.
 
-| Word            | Becomes                                                       | Example        |
-| --------------- | ------------------------------------------------------------- | -------------- |
-| `{author}`      | The first author, or "Unknown author"                         | Frank Herbert  |
+| Word            | Becomes                                                          | Example        |
+| --------------- | ---------------------------------------------------------------- | -------------- |
+| `{author}`      | The first author, or "Unknown author"                            | Frank Herbert  |
 | `{author_sort}` | The book's "Sort as", usually surname first, or "Unknown author" | Herbert, Frank |
-| `{title}`       | The title                                                     | Dune Messiah   |
-| `{series}`      | The series                                                    | Dune           |
-| `{number}`      | The number in the series, two digits; 1.5 becomes `01.5`      | 02             |
-| `{year}`        | The year of publication                                       | 1969           |
-| `{language}`    | The book's language                                           | en             |
-| `{track}`       | The track's number. Several files only                        | 01             |
-| `{track_title}` | The track's title. Several files only                         | Chapter 1      |
+| `{title}`       | The title                                                        | Dune Messiah   |
+| `{series}`      | The series                                                       | Dune           |
+| `{number}`      | The number in the series, two digits; 1.5 becomes `01.5`         | 02             |
+| `{year}`        | The year of publication                                          | 1969           |
+| `{language}`    | The book's language                                              | en             |
+| `{track}`       | The track's number. Several files only                           | 01             |
+| `{track_title}` | The track's title. Several files only                            | Chapter 1      |
 
 A track without a title in its tags takes the name its file came with. A track
 number at the start of a title is not repeated: track 1, titled
