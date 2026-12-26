@@ -4,6 +4,7 @@ import type { Db, DbOrTx } from "../../db/client.ts";
 import { getMeta, setMeta } from "../../db/meta.ts";
 import { transcript, transcriptLine, transcriptWord } from "../../db/schema.ts";
 import { foldVersion } from "../books/fold.ts";
+import { fileToken } from "./line-search.ts";
 
 /** Room for the lines of one transcript: line id = transcript id * this + position. */
 export const lineRoom = 2 ** 20;
@@ -11,9 +12,6 @@ export const lineRoom = 2 ** 20;
 /** The second part is for changes to the index itself. */
 const indexVersion = `${foldVersion}.1`;
 const indexVersionKey = "transcript_index";
-
-/** One token per transcript, which the index stores with every line. */
-export const fileToken = (transcriptId: number) => `t${transcriptId}`;
 
 /** The first and the last id a transcript's lines can have. */
 export const linesOf = (transcriptId: number) =>
