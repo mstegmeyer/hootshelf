@@ -17,7 +17,11 @@ import {
 } from "../audiobooks/tags.ts";
 import { findBook } from "../books/find.ts";
 import { createMatcher, type Match } from "../books/matches.ts";
-import { createBook, deleteBookIfUnreferenced } from "../books/service.ts";
+import {
+  createBook,
+  deleteBookIfUnreferenced,
+  fillNarrators,
+} from "../books/service.ts";
 import { assertFormatFree } from "../files/common.ts";
 import { imageTypeOf } from "./image-type.ts";
 
@@ -95,6 +99,7 @@ function bookOf({ key, kind, areDiscs, files }: AudioGroup): AudiobookDetails {
     title: fallback,
     subtitle: null,
     authors: [],
+    narrators: [],
     publishedYear: null,
     language: null,
     series: null,
@@ -234,6 +239,7 @@ async function importAudiobook(
   }
   try {
     await storeAudiobook(db, paths, clock, userId, bookId, staged);
+    fillNarrators(db, bookId, staged.candidate.narrators);
   } catch (error) {
     if (choice.action === "new") {
       // A book created only to hold the files must not stay behind without them.

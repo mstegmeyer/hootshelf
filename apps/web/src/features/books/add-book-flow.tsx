@@ -41,7 +41,9 @@ export const planFileOf = (file: Staged): PlanFile => ({
 const lastLocationKey = "books.lastLocation";
 
 /** The book as it is sent; `coverUrl` and `sources` come from a lookup. */
-export type BookPayload = Omit<BookFormValues, "sortAs"> & {
+export type BookPayload = Omit<BookFormValues, "sortAs" | "narrators"> & {
+  /** Left out, the server takes them from an audiobook's files. */
+  narrators?: string[];
   coverUrl?: string;
   sources?: Candidate["sources"];
   /** A series the lookup found that the library lacks: offered, not filled in. */

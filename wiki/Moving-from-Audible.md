@@ -22,8 +22,8 @@ Neither belongs to Hootshelf.
 - [Libation](https://getlibation.com), free and open source
 - [OpenAudible](https://openaudible.org), paid
 
-Hootshelf reads subtitle, series, number in the series and language from the
-files Libation writes. Its default settings suit Hootshelf:
+Hootshelf reads subtitle, narrators, series, number in the series and language
+from the files Libation writes. Its default settings suit Hootshelf:
 
 - **Allow Libation to fix up audiobook metadata** is on. Without it, those
   details are missing.

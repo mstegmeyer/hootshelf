@@ -119,6 +119,7 @@ function LibraryGrid() {
       reading: undefined,
       genre: undefined,
       series: undefined,
+      narrator: undefined,
       sort: undefined,
     });
   };

@@ -122,6 +122,8 @@ export function getBook(
     title: b.title,
     subtitle: b.subtitle,
     authors: b.authors,
+    // Null in a phone's copy from before narrators, until the next pull.
+    narrators: b.narrators ?? [],
     sortAs: b.sortAs,
     description: b.description,
     pageCount: b.pageCount,

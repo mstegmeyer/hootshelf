@@ -87,6 +87,7 @@ async function setup() {
       title: string;
       subtitle: string | null;
       authors: string[];
+      narrators: string[];
       language: string | null;
       duration: number | null;
       coverUrl: string | null;
@@ -97,11 +98,15 @@ async function setup() {
     const res = await app.request("/api/v1/books", { token });
     return ((await res.json()) as { total: number }).total;
   };
-  const addBook = async (title: string, authors: string[]) => {
+  const addBook = async (
+    title: string,
+    authors: string[],
+    narrators?: string[],
+  ) => {
     const res = await app.request("/api/v1/books", {
       method: "POST",
       token,
-      body: { title, authors, copy: {} },
+      body: { title, authors, narrators, copy: {} },
     });
     expect(res.status).toBe(201);
     return ((await res.json()) as { id: string }).id;
@@ -205,6 +210,39 @@ describe("the bulk import of audiobooks", () => {
     expect(book.duration).toBeGreaterThan(0);
     expect(book.coverUrl).not.toBeNull();
     expect(readdirSync(app.paths.importDir)).toEqual([]);
+  });
+
+  it("gives books without narrators those the files name", async () => {
+    const app = await setup();
+    const named = (title: string) => ({
+      "©nam": title,
+      "©ART": "Ann Author",
+      "©nrt": "Nora Narrator",
+    });
+    for (const title of ["New", "Without", "With"]) {
+      copyWithToneTags(
+        "book.m4b",
+        app.at(`${title}/${title}.m4b`),
+        tone,
+        named(title),
+      );
+    }
+    const without = await app.addBook("Without", ["Ann Author"]);
+    const typed = await app.addBook("With", ["Ann Author"], ["Hal Hand"]);
+
+    const results = await app.apply(
+      { key: "New/", action: "new" },
+      { key: "Without/", action: "attach", bookId: without },
+      { key: "With/", action: "attach", bookId: typed },
+    );
+    const narrators = await Promise.all(
+      results.map(async ({ bookId }) => (await app.getBook(bookId)).narrators),
+    );
+    expect(narrators).toEqual([
+      ["Nora Narrator"],
+      ["Nora Narrator"],
+      ["Hal Hand"],
+    ]);
   });
 
   it("reads no whole file for the proposals", async () => {

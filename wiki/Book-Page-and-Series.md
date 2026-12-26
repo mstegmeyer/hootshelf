@@ -12,6 +12,12 @@ or a file, and each row's "…" menu holds what else you can do with it.
   <img src="images/app-android-book.webp" width="32%" alt="A book's page in the Android app">
 </p>
 
+## Narrators
+
+A book can name who reads it, under "Narrators" when you add or edit it. Its
+page then says "Read by", the library search finds it by these names, and a
+name leads to the library with that person's audiobooks.
+
 ## Series
 
 Books that belong together are grouped into a series, in their order. The

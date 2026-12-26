@@ -38,6 +38,11 @@ export default {
     abandoned: "Gestopt",
     none: "Geen status",
   },
+  narrator: {
+    label: "Voorlezer",
+    any: "Alle voorlezers",
+    noneFound: "Geen voorlezer heet zo.",
+  },
   clearAll: "Alles wissen",
   anyGenre: "Alle genres",
   sort: {
@@ -55,6 +60,7 @@ export default {
     done: "Klaar",
     back: "Terug",
     findSeries: "Serie zoeken",
+    findNarrator: "Voorlezer zoeken",
   },
   columns: {
     book: "Boek",

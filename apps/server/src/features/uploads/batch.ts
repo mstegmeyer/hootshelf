@@ -418,6 +418,7 @@ export type BatchDetails = {
   title: string;
   subtitle?: string | null;
   authors?: string[];
+  narrators?: string[];
   description?: string | null;
   pageCount?: number | null;
   publishedYear?: number | null;
