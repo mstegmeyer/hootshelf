@@ -16,9 +16,14 @@ pauses there, and you press Play to go on.
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 
 The full player skips back and forward, changes the speed, lists the chapters
-and has a sleep timer that stops after some minutes or at the end of the
-chapter. The sound fades out over its last ten seconds. While an audiobook
-plays, a mini player stays at the bottom of the screen.
+and has a sleep timer. While an audiobook plays, a mini player stays at the
+bottom of the screen.
+
+The sleep timer stops the book after 15, 30 or 60 minutes, at the end of the
+chapter, or after any time up to two hours that you set yourself: type the
+minutes or change them by five. While it runs, the same button shows the time
+left, which you can change in the same way, and turns the timer off. On the
+phone, the sound fades out over the last ten seconds.
 
 Your place is kept across the browser and your devices: Play on a device you
 had paused goes on where you last listened, also when that was on another one.

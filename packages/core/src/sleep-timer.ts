@@ -1,6 +1,7 @@
 import { chapterAt } from "./timeline.ts";
 
-export type SleepChoice = "off" | 15 | 30 | 60 | "chapter";
+/** A number is minutes. */
+export type SleepChoice = "off" | number | "chapter";
 
 export type SleepTimer =
   { kind: "time"; until: number } | { kind: "chapter"; end: number } | null;
@@ -8,10 +9,26 @@ export type SleepTimer =
 /** The part of a player's timeline the sleep timer needs. */
 type Line = { duration: number; chapters: { start: number }[] };
 
-/** The choices of the sleep menu, in the order they are shown. */
-export const sleepChoices: SleepChoice[] = ["off", 15, 30, 60, "chapter"];
+/** The minutes that the sleep timer's card offers beside a person's own. */
+export const sleepPresets = [15, 30, 60];
 
-/** The timer a choice in the sleep menu starts. */
+/** The minutes a person can set, and those the card shows before they did. */
+export const sleepRange = { min: 1, max: 120, step: 5, first: 40 };
+
+export const nearestSleepMinutes = (minutes: number) =>
+  Math.min(sleepRange.max, Math.max(sleepRange.min, minutes));
+
+/** The minutes in what a person typed, or null while there are none. */
+export function typedSleepMinutes(text: string): number | null {
+  const minutes = Number(text.replace(/\D/g, ""));
+  return minutes === 0 ? null : nearestSleepMinutes(minutes);
+}
+
+/** The minutes until a timer stops the book, the last one counting as whole. */
+export const sleepMinutesLeft = (until: number, now: number) =>
+  Math.ceil(Math.max(0, until - now) / 60_000);
+
+/** The timer a choice in the sleep timer's card starts. */
 export function sleepFor(
   choice: SleepChoice,
   now: number,

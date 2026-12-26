@@ -4,6 +4,8 @@ import {
   sleepAfterMove,
   sleepDue,
   sleepFor,
+  sleepMinutesLeft,
+  typedSleepMinutes,
 } from "./sleep-timer.ts";
 
 const line = {
@@ -72,5 +74,29 @@ describe("sleepDue", () => {
   });
   it("is never due without a timer", () => {
     expect(sleepDue(null, 99_999, 99_999)).toBe(false);
+  });
+});
+
+describe("typedSleepMinutes", () => {
+  it("takes the digits of what was typed", () => {
+    expect(typedSleepMinutes("25")).toBe(25);
+    expect(typedSleepMinutes(" 7 min")).toBe(7);
+  });
+
+  it("has none for an empty field or zero", () => {
+    expect(typedSleepMinutes("")).toBeNull();
+    expect(typedSleepMinutes("0")).toBeNull();
+  });
+
+  it("stays within two hours", () => {
+    expect(typedSleepMinutes("999")).toBe(120);
+  });
+});
+
+describe("sleepMinutesLeft", () => {
+  it("counts a minute that has begun as whole", () => {
+    expect(sleepMinutesLeft(90_000, 0)).toBe(2);
+    expect(sleepMinutesLeft(60_000, 0)).toBe(1);
+    expect(sleepMinutesLeft(60_000, 90_000)).toBe(0);
   });
 });
