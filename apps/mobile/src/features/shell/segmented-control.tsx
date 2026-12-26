@@ -65,6 +65,8 @@ export function SegmentedControl<T extends string>({
   options: {
     value: T;
     label: string;
+    /** What a screen reader says instead of a label such as "15". */
+    accessibilityLabel?: string;
     icon?: SymbolName;
     disabled?: boolean;
   }[];
@@ -275,7 +277,7 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             layout={resize}
             accessibilityRole="button"
-            accessibilityLabel={option.label}
+            accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => press(option.value)}
