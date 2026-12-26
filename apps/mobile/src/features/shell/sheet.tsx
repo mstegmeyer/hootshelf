@@ -13,11 +13,22 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { AlertText } from "./announce.tsx";
 import { readableColumn } from "./layout.ts";
 import { titleFont } from "./title-font.ts";
+
+/**
+ * The room a sheet leaves for the system's bar below it. iOS keeps sheets above
+ * its home indicator by itself, while Android draws its navigation bar over
+ * them.
+ */
+export function useSheetBottom() {
+  const { bottom } = useSafeAreaInsets();
+  return process.env.EXPO_OS === "android" ? bottom : 0;
+}
 
 /**
  * The content of a sheet that changes something, as the AppProgress and
@@ -39,6 +50,7 @@ export function SheetContent({
   ink?: string;
 }) {
   const styles = useThemed(themedStyles);
+  const bottom = useSheetBottom();
   const scroll = useRef<ScrollViewInstance>(null);
   const keyboardUp = useRef(false);
   // iOS raises the sheet with the keyboard only as far as the top of the
@@ -66,7 +78,7 @@ export function SheetContent({
     <ScrollView
       ref={scroll}
       style={styles.scroll}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: bottom + 16 }]}
       onContentSizeChange={showButtons}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
@@ -235,7 +247,6 @@ const themedStyles = themed((colors) =>
       ...readableColumn,
       paddingTop: 28,
       paddingHorizontal: 20,
-      paddingBottom: 16,
       gap: 18,
     },
     footer: { gap: 8 },

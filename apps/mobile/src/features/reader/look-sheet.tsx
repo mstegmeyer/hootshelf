@@ -13,6 +13,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { type Palette, palettes } from "../shell/palette.ts";
+import { useSheetBottom } from "../shell/sheet.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useReaderLook } from "./look.ts";
@@ -109,12 +110,18 @@ export function LookSheet() {
   const { t } = useTranslation("reader");
   const { number } = useFormat();
   const { palette, settings } = useReaderLook();
+  const bottom = useSheetBottom();
   const [dragged, setDragged] = useState<number | null>(null);
   const textSize = dragged ?? settings.textSize;
   const percent = t("percent", { percent: number(Math.round(textSize * 100)) });
 
   return (
-    <View style={[styles.sheet, { backgroundColor: palette.sheet }]}>
+    <View
+      style={[
+        styles.sheet,
+        { backgroundColor: palette.sheet, paddingBottom: bottom + 32 },
+      ]}
+    >
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
       />
@@ -241,7 +248,7 @@ export function LookSheet() {
 }
 
 const styles = StyleSheet.create({
-  sheet: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 32 },
+  sheet: { paddingHorizontal: 20, paddingTop: 24 },
   heading: {
     fontSize: 13,
     fontWeight: "600",

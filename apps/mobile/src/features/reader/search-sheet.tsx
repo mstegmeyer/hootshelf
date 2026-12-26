@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { hitChapter, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
+import { useSheetBottom } from "../shell/sheet.tsx";
 import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -35,6 +36,7 @@ export function SearchSheet() {
   const { t } = useTranslation("reader");
   const { number } = useFormat();
   const { palette, theme } = useReaderLook();
+  const bottom = useSheetBottom();
   const session = useReaderSession();
   const pending = session?.search;
   useEffect(() => {
@@ -106,6 +108,7 @@ export function SearchSheet() {
       ) : null}
       <FlatList
         data={search?.hits ?? []}
+        contentContainerStyle={{ paddingBottom: bottom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         keyExtractor={(hit, index) => `${index}${hit.locator}`}
