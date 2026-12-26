@@ -773,3 +773,77 @@ describe("jumping to a bookmark", () => {
     expect(player.state.get().backTo).toBeNull();
   });
 });
+
+describe("playing from a line", () => {
+  const other = { ...book, id: "b2" };
+
+  it("starts two seconds before the line and keeps the way back", async () => {
+    const { audio, player, openAndLoad } = setup();
+    await openAndLoad();
+    player.seek(20_000);
+
+    await player.openAt(book, fileId, 70_000, 2_000);
+
+    expect(player.time.get()).toBe(68_000);
+    expect(player.state.get()).toMatchObject({
+      backTo: 20_000,
+      isPlaying: true,
+    });
+    expect(audio.src).toBe("/two.mp3");
+  });
+
+  it("starts a paused book again, whatever was heard elsewhere since", async () => {
+    const { audio, player, listenElsewhere, openAndLoad } = setup();
+    await openAndLoad();
+    audio.reaches(20_000);
+    player.toggle();
+    await settled();
+    await vi.advanceTimersByTimeAsync(minute);
+    listenElsewhere(90_000);
+
+    await player.openAt(book, fileId, 70_000, 2_000);
+    await vi.advanceTimersByTimeAsync(newerPlaceWaitMs);
+    audio.emit("loadedmetadata");
+
+    expect(player.time.get()).toBe(68_000);
+    expect(audio.currentTime).toBe(8);
+    expect(audio.paused).toBe(false);
+    expect(player.state.get().isPlaying).toBe(true);
+  });
+
+  it("opens a book that is not open", async () => {
+    const { audio, player } = setup();
+
+    await player.openAt(book, fileId, 70_000, 2_000);
+    audio.emit("loadedmetadata");
+
+    expect(player.time.get()).toBe(68_000);
+    expect(audio.src).toBe("/two.mp3");
+    expect(audio.currentTime).toBe(8);
+    expect(player.state.get().isPlaying).toBe(true);
+  });
+
+  it("plays the line chosen last", async () => {
+    const { player } = setup();
+
+    const first = player.openAt(book, fileId, 70_000, 2_000);
+    const second = player.openAt(other, "f2", 30_000, 2_000);
+    await Promise.all([first, second]);
+
+    expect(player.state.get().loaded?.fileId).toBe("f2");
+    expect(player.time.get()).toBe(28_000);
+  });
+
+  it("plays the line chosen last in one book, however slow the first load is", async () => {
+    const { calls, player } = setup();
+    const slow = Promise.withResolvers<typeof detail>();
+    calls.audiobook.mockReturnValueOnce(slow.promise);
+
+    const first = player.openAt(book, fileId, 70_000, 2_000);
+    await player.openAt(book, fileId, 30_000, 2_000);
+    slow.resolve(detail);
+    await first;
+
+    expect(player.time.get()).toBe(28_000);
+  });
+});
