@@ -45,12 +45,12 @@ export default {
   player: {
     play: "Afspelen",
     pause: "Pauzeren",
-    back: "15 seconden terug",
-    forward: "30 seconden vooruit",
+    back: "{{count}} seconden terug",
+    forward: "{{count}} seconden vooruit",
     playShortcut: "Afspelen (spatiebalk)",
     pauseShortcut: "Pauzeren (spatiebalk)",
-    backShortcut: "15 seconden terug (←)",
-    forwardShortcut: "30 seconden vooruit (→)",
+    backShortcut: "{{count}} seconden terug (←)",
+    forwardShortcut: "{{count}} seconden vooruit (→)",
     speed: "Snelheid",
     slower: "Langzamer",
     faster: "Sneller",
@@ -79,6 +79,14 @@ export default {
     sleepChapter: "Einde van het hoofdstuk",
     sleepOn: "Stopt over {{time}}",
     sleepOnChapter: "Stopt aan het einde van het hoofdstuk",
+  },
+  listening: {
+    skipBack: "Terugspringen",
+    skipForward: "Vooruitspringen",
+    seconds: "{{count}} seconden",
+    rewind: "Na een pauze een stukje terug",
+    rewindHint:
+      "Het afspelen begint een paar seconden eerder, na een langere pauze verder terug.",
   },
   car: {
     continue: "Verder luisteren",

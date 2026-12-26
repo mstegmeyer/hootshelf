@@ -11,6 +11,7 @@ export const queryKeys = {
   instance: ["instance"] as const,
   session: ["session"] as const,
   appPasswords: ["app-passwords"] as const,
+  playerSettings: ["player-settings"] as const,
 
   library: {
     all: ["library"] as const,

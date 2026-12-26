@@ -80,6 +80,7 @@ describe("instance", () => {
       wishlistLinks: true,
       marks: true,
       highlights: true,
+      playerSettings: true,
     });
   });
 

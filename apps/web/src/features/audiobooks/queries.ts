@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import type { BookDetail, FileDetail } from "../books/queries";
+import type { ServerSettings } from "./player-settings";
 
 /** The book's audiobook: its one file of format "audio", if it has one. */
 export const audiobookOf = (book: BookDetail): FileDetail | undefined =>
@@ -48,3 +49,15 @@ export const positionQuery = (fileId: string) =>
       }
     },
   });
+
+/** The person's player settings as the server has them. */
+export const playerSettingsQuery = queryOptions({
+  queryKey: queryKeys.playerSettings,
+  queryFn: async () => {
+    const { settings, serverTime } = await unwrap(
+      api.account["player-settings"].$get(),
+    );
+    return { settings, offset: serverTime - Date.now() } as ServerSettings;
+  },
+  staleTime: 0,
+});

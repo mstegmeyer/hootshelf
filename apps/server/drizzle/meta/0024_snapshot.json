@@ -1,8 +1,8 @@
 {
-  "id": "5c5fc845-c5df-4c02-8c41-b5502a5e8b91",
-  "prevId": "af58e22e-4dde-4957-b4dd-63ab51e93e8c",
   "version": "6",
   "dialect": "sqlite",
+  "id": "96aa1202-b611-4183-a152-92a8f38ff141",
+  "prevId": "af58e22e-4dde-4957-b4dd-63ab51e93e8c",
   "tables": {
     "account": {
       "name": "account",
@@ -112,15 +112,15 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -200,15 +200,15 @@
         "app_password_user_id_user_id_fk": {
           "name": "app_password_user_id_user_id_fk",
           "tableFrom": "app_password",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -268,15 +268,15 @@
         "audio_chapter_file_id_book_file_id_fk": {
           "name": "audio_chapter_file_id_book_file_id_fk",
           "tableFrom": "audio_chapter",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -364,15 +364,15 @@
         "audio_track_file_id_book_file_id_fk": {
           "name": "audio_track_file_id_book_file_id_fk",
           "tableFrom": "audio_track",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -587,41 +587,41 @@
         "book_genre_id_genre_id_fk": {
           "name": "book_genre_id_genre_id_fk",
           "tableFrom": "book",
+          "tableTo": "genre",
           "columnsFrom": [
             "genre_id"
           ],
-          "tableTo": "genre",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "book_series_id_series_id_fk": {
           "name": "book_series_id_series_id_fk",
           "tableFrom": "book",
+          "tableTo": "series",
           "columnsFrom": [
             "series_id"
           ],
-          "tableTo": "series",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "book_created_by_user_id_fk": {
           "name": "book_created_by_user_id_fk",
           "tableFrom": "book",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -751,28 +751,28 @@
         "book_file_book_id_book_id_fk": {
           "name": "book_file_book_id_book_id_fk",
           "tableFrom": "book_file",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "book_file_created_by_user_id_fk": {
           "name": "book_file_created_by_user_id_fk",
           "tableFrom": "book_file",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -815,15 +815,15 @@
         "book_file_digest_file_id_book_file_id_fk": {
           "name": "book_file_digest_file_id_book_file_id_fk",
           "tableFrom": "book_file_digest",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -883,15 +883,15 @@
         "book_identifier_book_id_book_id_fk": {
           "name": "book_identifier_book_id_book_id_fk",
           "tableFrom": "book_identifier",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1003,41 +1003,41 @@
         "copy_book_id_book_id_fk": {
           "name": "copy_book_id_book_id_fk",
           "tableFrom": "copy",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "copy_location_id_location_id_fk": {
           "name": "copy_location_id_location_id_fk",
           "tableFrom": "copy",
+          "tableTo": "location",
           "columnsFrom": [
             "location_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "copy_created_by_user_id_fk": {
           "name": "copy_created_by_user_id_fk",
           "tableFrom": "copy",
+          "tableTo": "user",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1166,28 +1166,28 @@
         "kosync_place_user_id_user_id_fk": {
           "name": "kosync_place_user_id_user_id_fk",
           "tableFrom": "kosync_place",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "kosync_place_file_id_book_file_id_fk": {
           "name": "kosync_place_file_id_book_file_id_fk",
           "tableFrom": "kosync_place",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1304,49 +1304,49 @@
           "columns": [
             "copy_id"
           ],
-          "where": "\"loan\".\"copy_id\" is not null and \"loan\".\"ended_on\" is null",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"loan\".\"copy_id\" is not null and \"loan\".\"ended_on\" is null"
         }
       },
       "foreignKeys": {
         "loan_book_id_book_id_fk": {
           "name": "loan_book_id_book_id_fk",
           "tableFrom": "loan",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "loan_copy_id_copy_id_fk": {
           "name": "loan_copy_id_copy_id_fk",
           "tableFrom": "loan",
+          "tableTo": "copy",
           "columnsFrom": [
             "copy_id"
           ],
-          "tableTo": "copy",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "loan_contact_id_contact_id_fk": {
           "name": "loan_contact_id_contact_id_fk",
           "tableFrom": "loan",
+          "tableTo": "contact",
           "columnsFrom": [
             "contact_id"
           ],
-          "tableTo": "contact",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1417,15 +1417,15 @@
         "location_parent_id_location_id_fk": {
           "name": "location_parent_id_location_id_fk",
           "tableFrom": "location",
+          "tableTo": "location",
           "columnsFrom": [
             "parent_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1572,41 +1572,41 @@
         "mark_user_id_user_id_fk": {
           "name": "mark_user_id_user_id_fk",
           "tableFrom": "mark",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "mark_book_id_book_id_fk": {
           "name": "mark_book_id_book_id_fk",
           "tableFrom": "mark",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "mark_file_id_book_file_id_fk": {
           "name": "mark_file_id_book_file_id_fk",
           "tableFrom": "mark",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1654,6 +1654,44 @@
       },
       "indexes": {},
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "player_settings": {
+      "name": "player_settings",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "settings": {
+          "name": "settings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "player_settings_user_id_user_id_fk": {
+          "name": "player_settings_user_id_user_id_fk",
+          "tableFrom": "player_settings",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1754,28 +1792,28 @@
         "reading_user_id_user_id_fk": {
           "name": "reading_user_id_user_id_fk",
           "tableFrom": "reading",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         },
         "reading_book_id_book_id_fk": {
           "name": "reading_book_id_book_id_fk",
           "tableFrom": "reading",
+          "tableTo": "book",
           "columnsFrom": [
             "book_id"
           ],
-          "tableTo": "book",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1844,15 +1882,15 @@
         "reading_goal_user_id_user_id_fk": {
           "name": "reading_goal_user_id_user_id_fk",
           "tableFrom": "reading_goal",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1948,28 +1986,28 @@
         "reading_position_user_id_user_id_fk": {
           "name": "reading_position_user_id_user_id_fk",
           "tableFrom": "reading_position",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "reading_position_file_id_book_file_id_fk": {
           "name": "reading_position_file_id_book_file_id_fk",
           "tableFrom": "reading_position",
+          "tableTo": "book_file",
           "columnsFrom": [
             "file_id"
           ],
-          "tableTo": "book_file",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2034,15 +2072,15 @@
         "reading_progress_reading_id_reading_id_fk": {
           "name": "reading_progress_reading_id_reading_id_fk",
           "tableFrom": "reading_progress",
+          "tableTo": "reading",
           "columnsFrom": [
             "reading_id"
           ],
-          "tableTo": "reading",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2191,15 +2229,15 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2415,28 +2453,28 @@
         "wish_mark_reading_id_reading_id_fk": {
           "name": "wish_mark_reading_id_reading_id_fk",
           "tableFrom": "wish_mark",
+          "tableTo": "reading",
           "columnsFrom": [
             "reading_id"
           ],
-          "tableTo": "reading",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "wish_mark_member_id_user_id_fk": {
           "name": "wish_mark_member_id_user_id_fk",
           "tableFrom": "wish_mark",
+          "tableTo": "user",
           "columnsFrom": [
             "member_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2481,15 +2519,15 @@
         "wishlist_link_user_id_user_id_fk": {
           "name": "wishlist_link_user_id_user_id_fk",
           "tableFrom": "wishlist_link",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2500,9 +2538,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

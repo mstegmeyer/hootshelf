@@ -8,7 +8,6 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
-import { backMs, forwardMs } from "../../features/audiobooks/player-controller";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { ReviewProvider } from "../../features/reading/review";
 import { useStartOffer } from "../../features/reading/start-bar";
@@ -55,8 +54,8 @@ function useShortcuts(enabled: boolean) {
       if (!shortcut) return;
       event.preventDefault();
       if (shortcut === "toggle") player.toggle();
-      else if (shortcut === "back") player.skip(-backMs);
-      else if (shortcut === "forward") player.skip(forwardMs);
+      else if (shortcut === "back") player.skipBack();
+      else if (shortcut === "forward") player.skipForward();
       else {
         clearTimeout(retry);
         if (!document.getElementById(searchFieldId)) {

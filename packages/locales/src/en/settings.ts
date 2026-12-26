@@ -13,6 +13,10 @@ const settings = {
       title: "Apps & e-readers",
       description: "Phone app, KOReader, OPDS",
     },
+    listening: {
+      title: "Listening",
+      description: "Speed, skip buttons and pauses",
+    },
     importExport: {
       title: "Import & export",
       description: "Reading history, CSV files",

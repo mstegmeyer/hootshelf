@@ -5,6 +5,7 @@ import {
   newerPlaceWaitMs,
   opensAt,
   parseOpenPlayer,
+  placeAfterPause,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
@@ -20,6 +21,7 @@ import {
   shouldLogProgress,
 } from "../reading/tracking";
 import type { PlayerCalls } from "./player-calls";
+import type { PlayerSettingsStore } from "./player-settings";
 import { hasPlayableAudioFile } from "./queries";
 import {
   isNewerPlace,
@@ -29,10 +31,8 @@ import {
   placeBody,
 } from "./tracking";
 
-export const backMs = 15_000;
-export const forwardMs = 30_000;
-export const speeds = [0.75, 1, 1.25, 1.5, 1.75, 2];
-const rateKey = "player.rate";
+/** Where the person last jumped to, kept so that it is known also after a reload. */
+export const chosenKey = "player.chosen";
 const placeEveryMs = 30_000;
 const progressEveryMs = 60_000;
 
@@ -71,6 +71,7 @@ type AudioElement = Pick<
 type Deps = {
   calls: PlayerCalls;
   storage: StorageReadWrite;
+  settings: Pick<PlayerSettingsStore, "get" | "subscribe" | "change">;
   /** The clock, in milliseconds. */
   now(): number;
   isOnline(): boolean;
@@ -97,9 +98,9 @@ function createStore<T>(initial: T) {
   };
 }
 
-function storedRate(storage: Pick<Storage, "getItem">) {
-  const rate = Number(storage.getItem(rateKey));
-  return speeds.includes(rate) ? rate : 1;
+function chosenPlace(storage: Pick<Storage, "getItem">, fileId: string) {
+  const [file, at] = (storage.getItem(chosenKey) ?? "").split(" ");
+  return file === fileId ? Number(at) : null;
 }
 
 const endOf = (timer: SleepTimer) =>
@@ -109,6 +110,7 @@ const endOf = (timer: SleepTimer) =>
 export function createPlayer({
   calls,
   storage,
+  settings,
   now,
   isOnline,
   showPosition,
@@ -117,7 +119,7 @@ export function createPlayer({
     loaded: null,
     chapterIndex: undefined,
     isPlaying: false,
-    rate: storedRate(storage),
+    rate: settings.get().rate,
     failed: false,
     sleep: null,
     backTo: null,
@@ -133,6 +135,10 @@ export function createPlayer({
   let openSeq = 0;
   /** Brought back after a reload and not played or moved since: nothing to save. */
   let untouched = false;
+  /** When the audio stopped, or the place it is at was reached; `null` once that pause is over. */
+  let pausedAt: number | null = null;
+  /** The furthest place heard before going back after a pause: what is saved until it is passed. */
+  let heardTo: number | null = null;
   let ownPlace: OwnPlace | null = null;
   let saving: Promise<void> = Promise.resolve();
   /** The play that waits to hear of a newer place, until something else happens. */
@@ -179,6 +185,8 @@ export function createPlayer({
   };
 
   const setPlaying = (next: boolean) => {
+    // A play still asking for a newer place has not been heard.
+    if (!next && state.get().isPlaying && asking === null) pausedAt = now();
     update({ isPlaying: next });
     // A play that the browser refuses at once was none and saves nothing.
     queueMicrotask(playingChanged);
@@ -195,7 +203,7 @@ export function createPlayer({
     }
     placeTimer = setInterval(save, placeEveryMs);
     progressTimer = setInterval(
-      () => void logProgress(time.get()),
+      () => void logProgress(placeHeard()),
       progressEveryMs,
     );
   };
@@ -290,15 +298,37 @@ export function createPlayer({
     return calls.logProgress({ bookId, date, time: at, id }).catch(() => {});
   };
 
+  /** The place to keep: going back after a pause must not move it backwards. */
+  const placeHeard = () => Math.max(time.get(), heardTo ?? 0);
+
+  /** Where playing goes on from `place`, a little earlier after a pause. */
+  const afterPause = (place: number) => {
+    const { loaded } = state.get();
+    const reachedAt = pausedAt;
+    pausedAt = null;
+    if (!loaded || reachedAt === null || !settings.get().rewind) return place;
+    // A place the person chose plays from exactly there.
+    if (place === chosenPlace(storage, loaded.fileId)) return place;
+    const { start } = chapterAt(loaded.line, place);
+    const from = placeAfterPause({
+      reachedAt,
+      now: now(),
+      place,
+      floor: start,
+    });
+    if (from < place) heardTo = Math.max(place, heardTo ?? 0);
+    return from;
+  };
+
   /** Saves the place and today's progress, and waits for both. */
   const flush = async () => {
     if (untouched) return;
-    const at = time.get();
+    const at = placeHeard();
     await Promise.all([savePlace(at), logProgress(at)]);
   };
 
   /** Saves the place now. */
-  const save = () => void savePlace(time.get());
+  const save = () => void savePlace(placeHeard());
 
   /** Moves to a time; `save: false` while a scrubber is still being dragged. */
   const seek = (target: number, options?: { save?: boolean }) => {
@@ -308,8 +338,12 @@ export function createPlayer({
     asking = null;
     untouched = false;
     update({ backTo: null });
+    if (isPlaying) pausedAt = null;
     const place = Math.round(Math.min(Math.max(target, 0), line.duration));
     const atEnd = place >= line.duration;
+    // Going back by hand moves the saved place too.
+    if (place < time.get()) heardTo = null;
+    storage.setItem(chosenKey, `${loaded.fileId} ${place}`);
     setSleepTimer(sleepAfterMove(sleep, line, place));
     setTime(place);
     const { index, offset } = trackAt(line, place);
@@ -318,7 +352,7 @@ export function createPlayer({
       audio?.pause();
       setPlaying(false);
     }
-    if (options?.save !== false) void savePlace(place);
+    if (options?.save !== false) save();
   };
 
   /** Goes a little before a bookmark's moment. */
@@ -345,27 +379,37 @@ export function createPlayer({
         const { reachedAt, revision } = newer;
         const stored = Number(newer.locator);
         ownPlace = { time: stored, reachedAt, sent: true, revision };
-        const place = opensAt(line, stored, null);
+        heardTo = null;
+        storage.removeItem(chosenKey);
+        const opened = opensAt(line, stored, null);
+        pausedAt = opened === stored ? reachedAt : null;
+        const place = afterPause(opened);
         setSleepTimer(sleepAfterMove(state.get().sleep, line, place));
         setTime(place);
         const { index, offset } = trackAt(line, place);
         goTo(index, offset, true);
       } else if (time.get() >= line.duration) {
+        pausedAt = null;
         setTime(0);
         goTo(0, 0, true);
-      } else if (trackIndex < 0) {
-        const { index, offset } = trackAt(line, time.get());
-        goTo(index, offset, true);
       } else {
-        playAudio();
+        const at = time.get();
+        const from = afterPause(at);
+        if (from === at && trackIndex >= 0) {
+          playAudio();
+          return;
+        }
+        setTime(from);
+        const { index, offset } = trackAt(line, from);
+        goTo(index, offset, true);
       }
     });
   };
 
   const pause = () => {
-    asking = null;
     audio?.pause();
     setPlaying(false);
+    asking = null;
   };
 
   const stopAudio = () => {
@@ -436,8 +480,11 @@ export function createPlayer({
     setSleepTimer(null);
     untouched = !autoplay;
     update({ loaded: { book, fileId, line }, failed: false, backTo: null });
-    setTime(start);
-    const { index, offset } = trackAt(line, start);
+    heardTo = null;
+    pausedAt = position && start === stored ? position.reachedAt : null;
+    const from = autoplay ? afterPause(start) : start;
+    setTime(from);
+    const { index, offset } = trackAt(line, from);
     goTo(index, offset, autoplay);
     setPlaying(autoplay);
   };
@@ -470,8 +517,9 @@ export function createPlayer({
     }
   };
 
-  const setRate = (rate: number) => {
-    storage.setItem(rateKey, String(rate));
+  const followRate = () => {
+    const { rate } = settings.get();
+    if (rate === state.get().rate) return;
     update({ rate });
     applyRate();
     const { loaded } = state.get();
@@ -540,10 +588,19 @@ export function createPlayer({
 
   // Whatever the element does itself, such as a media key pausing it.
   const onPlay = () => {
+    const { loaded, isPlaying } = state.get();
     // Paused again before the browser reported the start.
-    if (!state.get().loaded || audio?.paused) return;
+    if (!loaded || audio?.paused) return;
     untouched = false;
     setPlaying(true);
+    if (isPlaying || pendingOffset !== null) return;
+    // Started by the element itself: go back as a pressed Play does.
+    const at = time.get();
+    const from = afterPause(at);
+    if (from === at) return;
+    setTime(from);
+    const { index, offset } = trackAt(loaded.line, from);
+    goTo(index, offset, true);
   };
   const onPause = () => {
     if (
@@ -568,10 +625,13 @@ export function createPlayer({
       pause: onPause,
     });
     audio = element;
+    followRate();
+    const unfollow = settings.subscribe(followRate);
     for (const [event, listener] of listeners) {
       element.addEventListener(event, listener);
     }
     return () => {
+      unfollow();
       void flush();
       stopTimers();
       clearTimeout(sleepTimer);
@@ -597,10 +657,10 @@ export function createPlayer({
     seek,
     jumpToMark,
     save,
-    skip: (ms: number) => seek(time.get() + ms),
+    skipBack: () => seek(time.get() - settings.get().skipBack * 1000),
+    skipForward: () => seek(time.get() + settings.get().skipForward * 1000),
     jumpToChapter: (index: number) =>
       seek(state.get().loaded?.line.chapters[index]?.start ?? 0),
-    setRate,
     setSleep,
   };
 }

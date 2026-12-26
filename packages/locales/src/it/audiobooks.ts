@@ -45,12 +45,12 @@ export default {
   player: {
     play: "Riproduci",
     pause: "Pausa",
-    back: "Indietro di 15 secondi",
-    forward: "Avanti di 30 secondi",
+    back: "Indietro di {{count}} secondi",
+    forward: "Avanti di {{count}} secondi",
     playShortcut: "Riproduci (Spazio)",
     pauseShortcut: "Pausa (Spazio)",
-    backShortcut: "Indietro di 15 secondi (←)",
-    forwardShortcut: "Avanti di 30 secondi (→)",
+    backShortcut: "Indietro di {{count}} secondi (←)",
+    forwardShortcut: "Avanti di {{count}} secondi (→)",
     speed: "Velocità",
     slower: "Più lento",
     faster: "Più veloce",
@@ -79,6 +79,14 @@ export default {
     sleepChapter: "Fine del capitolo",
     sleepOn: "Si ferma tra {{time}}",
     sleepOnChapter: "Si ferma alla fine del capitolo",
+  },
+  listening: {
+    skipBack: "Salto indietro",
+    skipForward: "Salto avanti",
+    seconds: "{{count}} secondi",
+    rewind: "Torna un po’ indietro dopo una pausa",
+    rewindHint:
+      "La riproduzione riparte qualche secondo prima, di più dopo una pausa lunga.",
   },
   car: {
     continue: "Continua",

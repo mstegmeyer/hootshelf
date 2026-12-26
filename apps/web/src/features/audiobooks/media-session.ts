@@ -1,10 +1,5 @@
 import { useEffect } from "react";
-import {
-  backMs,
-  forwardMs,
-  type PlayerController,
-  type PlayerState,
-} from "./player-controller";
+import type { PlayerController, PlayerState } from "./player-controller";
 
 /** Converts Media Session `seekto` details (in seconds) into player milliseconds. */
 export function seekTimeToMs(
@@ -75,8 +70,8 @@ export function useMediaSession(
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
       ["play", () => player.play()],
       ["pause", () => player.pause()],
-      ["seekbackward", () => player.skip(-backMs)],
-      ["seekforward", () => player.skip(forwardMs)],
+      ["seekbackward", () => player.skipBack()],
+      ["seekforward", () => player.skipForward()],
       ["seekto", (details) => player.seek(seekTimeToMs(details))],
     ];
     for (const [action, handler] of handlers) {
