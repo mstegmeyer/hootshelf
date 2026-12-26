@@ -74,6 +74,8 @@ async function setup() {
       body: { createdAt: createdAt ?? (await state()).createdAt, files },
     });
   const download = () => app.request(`${url()}.vtt`, { token });
+  const lines = async () =>
+    (await app.request(`${url()}/lines`, { token })).json();
   const total = async () =>
     (await state()).tracks.reduce((sum, track) => sum + track.duration, 0);
   const append = async (
@@ -131,6 +133,7 @@ async function setup() {
     state,
     put,
     download,
+    lines,
     downloadedStarts,
     replaceAudio,
     total,
@@ -298,6 +301,7 @@ describe("transcripts", () => {
       ["GET", url("pdf")],
       ["PUT", url("pdf"), body],
       ["GET", `${url("pdf")}.vtt`],
+      ["GET", `${url("pdf")}/lines`],
       ["DELETE", url("pdf")],
     ] as const) {
       const res = await request(path, { method, token, body: sent });
@@ -310,6 +314,33 @@ describe("transcripts", () => {
       });
       expect(unknown.status).toBe(404);
     }
+  });
+
+  it("gives the lines on the whole book's timeline", async () => {
+    const { put, lines, state, request, url, token } = await setup();
+    const none = await request(`${url()}/lines`, { token });
+    expect(none.status).toBe(404);
+    expect(await errorCode(none)).toBe("not_found");
+
+    await put(perTrack);
+    const [first] = (await state()).tracks;
+    const second = 500 + (first?.duration ?? 0);
+    expect(await lines()).toEqual({
+      until: null,
+      lines: [
+        { start: 500, end: 900, text: "at 500" },
+        { start: second, end: second + 400, text: "at 500" },
+      ],
+    });
+  });
+
+  it("says how far the lines of an unfinished transcript reach", async () => {
+    const { append, lines } = await setup();
+    await append(0, 2500, [500]);
+    expect(await lines()).toEqual({
+      until: 2500,
+      lines: [{ start: 500, end: 900, text: "at 500" }],
+    });
   });
 
   it("makes a transcript in two pieces", async () => {
