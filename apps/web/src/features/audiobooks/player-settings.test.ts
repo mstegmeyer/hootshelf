@@ -1,5 +1,5 @@
 import type { StampedSettings } from "@hootshelf/core";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlayerSettings, settingsKey } from "./player-settings";
 
 function setup(initial: Record<string, string> = {}) {
@@ -13,6 +13,9 @@ function setup(initial: Record<string, string> = {}) {
   const settings = createPlayerSettings({ storage, now: () => 1000, send });
   return { data, settings, send };
 }
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
 
 describe("the browser's player settings", () => {
   it("are the defaults until something is known", () => {
@@ -31,14 +34,34 @@ describe("the browser's player settings", () => {
 
     expect(settings.get().skipBack).toBe(10);
     expect(listener).toHaveBeenCalledOnce();
+    vi.runAllTimers();
     expect(send).toHaveBeenCalledWith({
       skipBack: { value: 10, changedAt: 1500 },
     });
   });
 
+  it("send a dragged speed once, where it rests", () => {
+    const { settings, send } = setup();
+    for (const rate of [1.05, 1.1, 1.15]) settings.change({ rate });
+    expect(settings.get().rate).toBe(1.15);
+    vi.runAllTimers();
+    expect(send.mock.calls).toEqual([
+      [{ rate: { value: 1.15, changedAt: 1000 } }],
+    ]);
+  });
+
+  it("send nothing of a person who signed out meanwhile", () => {
+    const { data, settings, send } = setup();
+    settings.change({ rate: 1.5 });
+    data.clear();
+    vi.runAllTimers();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("take what another device changed later", () => {
     const { settings, send } = setup();
     settings.change({ skipBack: 10, rate: 1.5 });
+    vi.runAllTimers();
     send.mockClear();
 
     settings.sync({
@@ -56,6 +79,7 @@ describe("the browser's player settings", () => {
   it("send again what the server does not have, such as a change made offline", () => {
     const { settings, send } = setup();
     settings.change({ skipForward: 60, rewind: false });
+    vi.runAllTimers();
     send.mockClear();
 
     settings.sync({

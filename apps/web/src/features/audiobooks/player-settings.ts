@@ -12,6 +12,8 @@ import {
 export const settingsKey = "player.settings";
 /** The speed this browser kept before the server did. */
 const rateKey = "player.rate";
+/** A dragged slider changes a setting many times over; only where it rests is sent. */
+const restMs = 500;
 
 export type ServerSettings = {
   settings: StampedSettings;
@@ -28,6 +30,8 @@ type Deps = {
 export function createPlayerSettings({ storage, now, send }: Deps) {
   const listeners = new Set<() => void>();
   let read: { raw: string; settings: PlayerSettings } | null = null;
+  const changed = new Set<PlayerSettingKey>();
+  let resting: ReturnType<typeof setTimeout> | undefined;
 
   const stored = (): ServerSettings => {
     let known: ServerSettings = { settings: {}, offset: 0 };
@@ -64,6 +68,17 @@ export function createPlayerSettings({ storage, now, send }: Deps) {
     };
   };
 
+  const sendStored = (keys: PlayerSettingKey[]) => {
+    const { settings } = stored();
+    const known = keys.filter((key) => settings[key]);
+    if (known.length === 0) return;
+    send(
+      Object.fromEntries(
+        known.map((key) => [key, settings[key]]),
+      ) as StampedSettings,
+    );
+  };
+
   const change = (values: Partial<PlayerSettings>) => {
     const { settings, offset } = stored();
     const changedAt = Math.round(now() + offset);
@@ -71,7 +86,12 @@ export function createPlayerSettings({ storage, now, send }: Deps) {
       Object.entries(values).map(([key, value]) => [key, { value, changedAt }]),
     ) as StampedSettings;
     store({ settings: { ...settings, ...changes }, offset });
-    send(changes);
+    for (const key of Object.keys(values)) changed.add(key as PlayerSettingKey);
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      sendStored([...changed]);
+      changed.clear();
+    }, restMs);
   };
 
   /** Takes over what the server stores, except where this browser's is later. */
@@ -96,14 +116,7 @@ export function createPlayerSettings({ storage, now, send }: Deps) {
       const theirs = server.settings[key];
       return own && (!theirs || own.changedAt > theirs.changedAt);
     };
-    const unsent = playerSettingKeys.filter(later);
-    if (unsent.length === 0) return;
-    const { settings } = stored();
-    send(
-      Object.fromEntries(
-        unsent.map((key) => [key, settings[key]]),
-      ) as StampedSettings,
-    );
+    sendStored(playerSettingKeys.filter(later));
   };
 
   return { get, subscribe, change, receive, sync };

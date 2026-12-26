@@ -56,7 +56,8 @@ export function SpeedControl({ className }: { className?: string }) {
             className="block size-4 cursor-pointer rounded-full bg-accent shadow focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           />
         </Slider.Root>
-        <div className="flex justify-between">
+        {/* Pulled out so that each number is under the thumb's middle. */}
+        <div className="-mx-3 flex justify-between">
           {marks.map((mark) => (
             <button
               key={mark}
