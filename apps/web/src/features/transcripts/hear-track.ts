@@ -48,9 +48,10 @@ export async function hearTrack({
     const words = await hear(samples.subarray(0, cut));
     // Lines of their own for each stretch, so that any cut is a place to go on.
     for (const line of linesOf(words, language)) {
+      const lineStart = Math.min(start + line.start, end);
       lines.push({
-        start: Math.min(start + line.start, end),
-        end: Math.min(start + line.end, end),
+        start: lineStart,
+        end: Math.min(Math.max(start + line.end, lineStart), end),
         text: line.text,
       });
     }

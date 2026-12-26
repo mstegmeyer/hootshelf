@@ -12,7 +12,7 @@ const minutes = (count: number) => count * 60_000;
 /** A pause of 300 ms every 4.3 s, so that pauses fall at odd places. */
 const isQuiet = (time: number) => time % 4_300 >= 4_000;
 
-async function run(duration: number, from = 0) {
+async function run(duration: number, from = 0, wordLength = 600) {
   /** Where each stretch of sound begins, known to the model by its buffer. */
   const starts = new WeakMap<ArrayBufferLike, number>();
   const audio: TrackAudio = {
@@ -44,7 +44,7 @@ async function run(duration: number, from = 0) {
       for (let at = first; at < start + length; at += 1000) {
         words.push({
           start: at - start,
-          end: at - start + 600,
+          end: at - start + wordLength,
           text: `w${at / 1000}`,
         });
       }
@@ -90,6 +90,13 @@ describe("hearTrack", () => {
         ({ start, end }) => line.start >= start && line.start < end,
       );
       expect(line.end).toBeLessThanOrEqual(stretch?.end as number);
+    }
+  });
+
+  it("ends no line before it starts", async () => {
+    const { lines } = await run(minutes(1), 0, -5_000);
+    for (const line of lines) {
+      expect(line.end).toBeGreaterThanOrEqual(line.start);
     }
   });
 
