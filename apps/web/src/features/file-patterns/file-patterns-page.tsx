@@ -6,7 +6,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
@@ -14,7 +14,7 @@ import { Button } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/document-title";
-import { invalidate, queryKeys } from "../../lib/query-keys";
+import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { LayoutList } from "./layout-list";
@@ -79,21 +79,12 @@ function PatternsForm({
     },
   });
 
-  const isMoving = moving !== null;
-  const wasMoving = useRef(isMoving);
-  useEffect(() => {
-    if (wasMoving.current && !isMoving) {
-      void invalidate(queryClient, "filesMoved");
-    }
-    wasMoving.current = isMoving;
-  }, [isMoving, queryClient]);
-
   const busy = check.isPending || save.isPending;
+  // Saving the stored patterns moves what an earlier run could not.
   const canSave =
     !demo &&
-    draft !== null &&
-    !samePatterns(draft, settings.patterns) &&
-    patternKinds.every((kind) => !checkPattern(kind, draft[kind]));
+    (notMoved > 0 || !samePatterns(patterns, settings.patterns)) &&
+    patternKinds.every((kind) => !checkPattern(kind, patterns[kind]));
 
   const change = (next: FilePatterns) => {
     setDraft(next);
@@ -120,7 +111,7 @@ function PatternsForm({
       <LayoutList
         value={patterns}
         onChange={change}
-        readOnly={demo || isMoving || save.isPending}
+        readOnly={demo || moving !== null || save.isPending}
       />
       <div
         ref={actions}

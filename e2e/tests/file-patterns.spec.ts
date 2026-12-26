@@ -157,6 +157,30 @@ test("a running move shows its progress, then what stayed behind", async ({
   await expect(save(page)).toBeVisible();
 });
 
+test("what stayed behind is tried again without a change", async ({ page }) => {
+  await setupAdmin(page);
+  let notMoved = 2;
+  const sent: unknown[] = [];
+  await page.route(api, (route) => {
+    if (route.request().method() === "PUT") {
+      sent.push(route.request().postDataJSON());
+      notMoved = 0;
+    }
+    return route.fulfill({
+      json: { patterns: stored, moving: null, notMoved },
+    });
+  });
+  await openPage(page);
+
+  await expect(page.getByText("2 files could not be moved.")).toBeVisible();
+  await expect(save(page)).toBeEnabled();
+  await save(page).click();
+
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect(sent).toEqual([stored]);
+  await expect(save(page)).toBeDisabled();
+});
+
 test("a save during someone else's move keeps the draft", async ({ page }) => {
   await setupAdmin(page);
   // The other move only shows once the page has asked again.
