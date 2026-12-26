@@ -33,6 +33,10 @@ const settings = {
       title: "Book catalogues",
       description: "Where book details come from",
     },
+    files: {
+      title: "Files & folders",
+      description: "Names of stored books",
+    },
   },
 };
 

@@ -29,7 +29,9 @@ The first backup is made as soon as the server starts with the folder mounted,
 then one every day shortly after midnight UTC.
 
 E-books and audiobooks are not in it. Copy `/ebook` and `/audiobook`
-separately.
+separately. The database remembers where each file lies, and files are
+[renamed and moved](Files-and-Folders.md#when-files-move), so keep copies from
+the same days as the backups.
 
 ### What is kept
 
@@ -45,7 +47,10 @@ each failure.
 
 ### Restoring a backup
 
-Everything entered after the backup was made is lost.
+Everything entered after the backup was made is lost. If you restore `/ebook`
+and `/audiobook` too, or files were renamed or moved since the backup, use
+copies of the two folders from the same day as the database: otherwise the
+library does not find its files.
 
 A server that starts with an empty `/data` writes backups of that empty library
 too, and after some days they replace the good ones. So restore soon, and pick
@@ -118,7 +123,9 @@ and the log says what failed. Put the version you had before in place of
 
 To go back after an update that worked, the older version needs the older
 database. Everything entered since the update is lost, and books added since
-have to be added again.
+have to be added again. If the update renamed files, as the one that brought
+[Files and folders](Files-and-Folders.md#the-update-from-an-earlier-version)
+does, also put back your copies of `/ebook` and `/audiobook` from before it.
 
 1. Stop the server with `docker compose stop`.
 2. Open a shell in the volumes with
@@ -126,9 +133,16 @@ have to be added again.
    `ls -l /data` that `library.before-update.db` is from the day of the update.
    An update that did not change the database wrote none; then leave the files
    alone and go on with step 4.
-3. In `/data`, delete `library.db-wal` and `library.db-shm` if they are there,
-   and rename `library.before-update.db` to `library.db`.
+3. In `/data`, rename `library.db` to `library.after-update.db`, and
+   `library.db-wal` and `library.db-shm`, if they are there, to
+   `library.after-update.db-wal` and `library.after-update.db-shm`. Only these
+   know the new names of your files, and lead back to the newer version. Then
+   rename `library.before-update.db` to `library.db`.
 4. Put the older version in place of `latest` and run `docker compose up -d`.
+
+If audiobooks or e-books show as missing after that, `/ebook` or `/audiobook` is
+not the copy from before the update. Do not remove or replace them before the
+folders are back: the older version can delete other books' files with them.
 
 ### From 0.3 or earlier
 

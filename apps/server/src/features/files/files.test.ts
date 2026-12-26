@@ -1,10 +1,15 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { audioTrack } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { buildPdf } from "../../test/epub.ts";
+import { audiobookTurn } from "../audiobooks/store.ts";
 import { byteRange } from "./serve.ts";
+import { inTurn } from "./turns.ts";
 
 describe("byteRange", () => {
   it.each([
@@ -49,7 +54,7 @@ async function stored() {
     app.request(`/api/v1/files/${fileId}${path}`, { token, headers });
   const onDisk = (track: string) =>
     readFileSync(join(app.audiobookDir, "Author, Ada", name, track));
-  return { get, fileId, bookId: book.id, onDisk };
+  return { ...app, get, fileId, bookId: book.id, onDisk };
 }
 
 describe("audiobook detail", () => {
@@ -86,6 +91,17 @@ describe("audiobook detail", () => {
     );
   });
 
+  it("is missing without its tracks, although its folder is there", async () => {
+    const { get, audiobookDir } = await stored();
+    const folder = join(audiobookDir, "Author, Ada/Two Files");
+    const isMissing = async () =>
+      ((await (await get("/info")).json()) as { missing: boolean }).missing;
+    expect(await isMissing()).toBe(false);
+
+    for (const track of readdirSync(folder)) rmSync(join(folder, track));
+    expect(await isMissing()).toBe(true);
+  });
+
   it("is 404 for an unknown file", async () => {
     const { get } = await stored();
     const app = createTestApp();
@@ -102,7 +118,7 @@ describe("audiobook tracks", () => {
     const res = await get("/tracks/0");
     const bytes = Buffer.from(await res.arrayBuffer());
     expect(res.status).toBe(200);
-    expect(bytes.equals(onDisk("01 one.mp3"))).toBe(true);
+    expect(bytes.equals(onDisk("01 - One.mp3"))).toBe(true);
     expect(res.headers.get("accept-ranges")).toBe("bytes");
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(res.headers.get("content-length")).toBe(String(bytes.length));
@@ -113,7 +129,7 @@ describe("audiobook tracks", () => {
 
   it("answers a range", async () => {
     const { get, onDisk } = await stored();
-    const whole = onDisk("01 one.mp3");
+    const whole = onDisk("01 - One.mp3");
     const res = await get("/tracks/0", { range: "bytes=10-19" });
     expect(res.status).toBe(206);
     expect(res.headers.get("content-range")).toBe(
@@ -126,7 +142,7 @@ describe("audiobook tracks", () => {
 
   it("answers a suffix range and an open range", async () => {
     const { get, onDisk } = await stored();
-    const whole = onDisk("01 one.mp3");
+    const whole = onDisk("01 - One.mp3");
     const tail = await get("/tracks/0", { range: "bytes=-500" });
     expect(tail.status).toBe(206);
     expect(
@@ -141,10 +157,37 @@ describe("audiobook tracks", () => {
 
   it("refuses a range beyond the end", async () => {
     const { get, onDisk } = await stored();
-    const size = onDisk("01 one.mp3").length;
+    const size = onDisk("01 - One.mp3").length;
     const res = await get("/tracks/0", { range: `bytes=${size}-` });
     expect(res.status).toBe(416);
     expect(res.headers.get("content-range")).toBe(`bytes */${size}`);
+  });
+
+  it("waits for a move before sending a track", async () => {
+    const { get, bookId, onDisk, db, audiobookDir } = await stored();
+    const folder = join(audiobookDir, "Author, Ada", "Two Files");
+    const bytes = onDisk("01 - One.mp3");
+    const moved = Promise.withResolvers<void>();
+    const moving = inTurn(audiobookTurn(bookId), () => moved.promise);
+    let answered = false;
+    const sending = Promise.resolve(get("/tracks/0")).finally(() => {
+      answered = true;
+    });
+    await setTimeout(50);
+    expect(answered).toBe(false);
+
+    renameSync(join(folder, "01 - One.mp3"), join(folder, "new.mp3"));
+    renameSync(join(folder, "02 - Two.mp3"), join(folder, "01 - One.mp3"));
+    db.update(audioTrack)
+      .set({ path: "Author, Ada/Two Files/new.mp3" })
+      .where(eq(audioTrack.position, 0))
+      .run();
+    moved.resolve();
+    await moving;
+
+    const res = await sending;
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
   it("is 404 for an unknown position", async () => {

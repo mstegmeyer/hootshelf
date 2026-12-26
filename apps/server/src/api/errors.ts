@@ -59,6 +59,8 @@ export const errorCodes = [
   "too_many_files",
   "piece_in_progress",
   "offset_mismatch",
+  "invalid_pattern",
+  "files_moving",
   "sync_format_unsupported",
   "invalid_credentials",
   "wrong_password",

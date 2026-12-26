@@ -5,7 +5,12 @@ import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
-import { moveAudiobook, removeAudiobook } from "../audiobooks/store.ts";
+import {
+  audiobookMissing,
+  removeAudiobook,
+  syncAudiobook,
+  tracksOf,
+} from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { removeEbook, syncEbooks } from "../ebooks/store.ts";
@@ -47,13 +52,16 @@ export function fileInfo(db: Db, paths: Paths, fileId: string) {
     .where(eq(bookFile.id, fileId))
     .get();
   if (!found) throw new ApiError(404, "not_found", "File not found");
-  const root = found.format === "audio" ? paths.audiobookDir : paths.ebookDir;
+  const missing =
+    found.format === "audio"
+      ? audiobookMissing(paths.audiobookDir, tracksOf(db, fileId))
+      : !existsSync(join(paths.ebookDir, found.path));
   return {
     id: found.id,
     bookId: found.bookId,
     format: found.format,
     isProtected: found.isProtected,
-    missing: !existsSync(join(root, found.path)),
+    missing,
     url: found.format === "audio" ? null : `/api/v1/files/${found.id}`,
     title: found.title,
     authors: found.authors,
@@ -67,12 +75,7 @@ export function audiobookDetail(db: Db, fileId: string) {
   if (file.format !== "audio") {
     throw new ApiError(400, "not_audiobook", "The file is not an audiobook");
   }
-  const tracks = db
-    .select()
-    .from(audioTrack)
-    .where(eq(audioTrack.fileId, fileId))
-    .orderBy(asc(audioTrack.position))
-    .all();
+  const tracks = tracksOf(db, fileId);
   const chapters = db
     .select()
     .from(audioChapter)
@@ -98,34 +101,27 @@ export function audiobookDetail(db: Db, fileId: string) {
   };
 }
 
-/** A track of an audiobook with the folder its file is in. */
 export function findTrack(db: Db, fileId: string, position: number) {
-  const found = db
-    .select({ track: audioTrack, folder: bookFile.path })
+  const track = db
+    .select()
     .from(audioTrack)
-    .innerJoin(bookFile, eq(bookFile.id, audioTrack.fileId))
     .where(
       and(eq(audioTrack.fileId, fileId), eq(audioTrack.position, position)),
     )
     .get();
-  if (!found) throw new ApiError(404, "not_found", "The track does not exist");
-  return found;
+  if (!track) throw new ApiError(404, "not_found", "The track does not exist");
+  return track;
 }
 
 /**
- * Brings the book's files in line with the catalogue: moves them when the
- * title or "Sort as" changed, and writes title, authors and (with `cover`)
- * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone.
+ * Moves the book's files to where the patterns want them. Missing files are
+ * left alone, and so is an audiobook when any of its tracks is missing;
+ * `missing` counts them.
  */
-export async function syncFiles(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean } = {},
-) {
-  await syncEbooks(db, paths, bookId, write);
-  await moveAudiobook(db, paths.audiobookDir, bookId);
+export async function syncFiles(db: Db, paths: Paths, bookId: string) {
+  const missingEbooks = await syncEbooks(db, paths, bookId);
+  const audiobook = await syncAudiobook(db, paths, bookId);
+  return { missing: missingEbooks + (audiobook === "missing" ? 1 : 0) };
 }
 
 /**

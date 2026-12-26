@@ -810,11 +810,11 @@
             "type": "boolean"
           },
           "missing": {
-            "description": "The file is no longer in its folder; for an audiobook, the folder or a track is gone",
+            "description": "The file is no longer in its folder; for an audiobook, a track is gone",
             "type": "boolean"
           },
           "path": {
-            "description": "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
+            "description": "Where the file is in the e-book folder, or the audiobook in the audiobook folder: its only file, or the folder with its files",
             "type": "string"
           },
           "size": {
@@ -1422,6 +1422,8 @@
                   "too_many_files",
                   "piece_in_progress",
                   "offset_mismatch",
+                  "invalid_pattern",
+                  "files_moving",
                   "sync_format_unsupported",
                   "invalid_credentials",
                   "wrong_password",
@@ -1525,6 +1527,83 @@
           "authors",
           "pageCount"
         ],
+        "type": "object"
+      },
+      "FileMoves": {
+        "properties": {
+          "audiobooks": {
+            "description": "Audiobooks to move",
+            "type": "integer"
+          },
+          "ebooks": {
+            "description": "E-book files to move",
+            "type": "integer"
+          },
+          "example": {
+            "description": "One of the moves, with paths below the e-book or audiobook folder; of an audiobook in several files, the first of its files that changes. Null when nothing would move",
+            "nullable": true,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": ["from", "to"],
+            "type": "object"
+          }
+        },
+        "required": ["ebooks", "audiobooks", "example"],
+        "type": "object"
+      },
+      "FilePatternSettings": {
+        "properties": {
+          "moving": {
+            "description": "While files are moving, how many e-books and audiobooks have been moved of those found so far; an audiobook counts once, whatever its files. Null otherwise",
+            "nullable": true,
+            "properties": {
+              "done": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": ["done", "total"],
+            "type": "object"
+          },
+          "notMoved": {
+            "description": "How many e-books and audiobooks the last finished run could not bring to their places; the server's log says why",
+            "type": "integer"
+          },
+          "patterns": {
+            "$ref": "#/components/schemas/FilePatterns"
+          }
+        },
+        "required": ["patterns", "moving", "notMoved"],
+        "type": "object"
+      },
+      "FilePatterns": {
+        "description": "Complete paths below the e-book or audiobook folder, without the file ending, such as `{author_sort}/{title}`. At most 200 characters each.",
+        "properties": {
+          "audiobook": {
+            "description": "Names an audiobook in a single file",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "ebook": {
+            "description": "Names an e-book",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "tracks": {
+            "description": "Names each file of an audiobook in several",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": ["ebook", "audiobook", "tracks"],
         "type": "object"
       },
       "FinishedRead": {
@@ -5846,7 +5925,7 @@
         "tags": ["Books"]
       },
       "patch": {
-        "description": "`isbns`, when given, replaces the whole list. An ISBN that is not valid gives 400 `invalid_isbn`, an ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
+        "description": "`isbns`, when given, replaces the whole list. An ISBN that is not valid gives 400 `invalid_isbn`, an ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's files move when a detail that the file patterns use changes, and a new title or new authors are written into its EPUB. A file that cannot be moved keeps its name until a later start of the server, and the edit is saved all the same.",
         "parameters": [
           {
             "in": "path",
@@ -6933,7 +7012,7 @@
     },
     "/api/v1/books/{id}/lookup": {
       "post": {
-        "description": "Looks up the book's ISBNs like `GET /metadata/isbn/{isbn}` and replaces title, subtitle, authors, description, page count, year, language, cover and genre with what the catalogues say. A field they have nothing for keeps its value, and the genre stays without a guess. With exactly one ISBN, every copy takes the binding the catalogues state. `sortAs` is guessed anew only when the authors change. The e-book files follow as for an edit. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached; nothing changes then.",
+        "description": "Looks up the book's ISBNs like `GET /metadata/isbn/{isbn}` and replaces title, subtitle, authors, description, page count, year, language, cover and genre with what the catalogues say. A field they have nothing for keeps its value, and the genre stays without a guess. With exactly one ISBN, every copy takes the binding the catalogues state. `sortAs` is guessed anew only when the authors change. The book's files follow as for an edit. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached; nothing changes then.",
         "parameters": [
           {
             "in": "path",
@@ -7798,9 +7877,234 @@
         "tags": ["Export"]
       }
     },
+    "/api/v1/file-patterns": {
+      "get": {
+        "description": "Returns the patterns that stored books are named by, and how far the files have followed them.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePatternSettings"
+                }
+              }
+            },
+            "description": "The patterns"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Get the file patterns",
+        "tags": ["File patterns"]
+      },
+      "put": {
+        "description": "Stores the patterns and moves all stored files to their new places in the background. Saving the stored patterns moves nothing, unless files are left out of place from an earlier run. Answers 400 `invalid_pattern` for a pattern that breaks the rules, 409 `files_moving` while files are moving, and 403 `demo_locked` in demo mode.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePatterns"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePatternSettings"
+                }
+              }
+            },
+            "description": "The saved patterns"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Save file patterns",
+        "tags": ["File patterns"]
+      }
+    },
+    "/api/v1/file-patterns/moves": {
+      "post": {
+        "description": "Tells which files saving these patterns would move, without storing or moving anything. Missing files are not counted. Answers 400 `invalid_pattern` for a pattern that breaks the rules.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePatterns"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileMoves"
+                }
+              }
+            },
+            "description": "The files that would move"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Preview the moves of file patterns",
+        "tags": ["File patterns"]
+      }
+    },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
         "parameters": [
           {
             "in": "path",
@@ -14228,7 +14532,7 @@
         "tags": ["Series"]
       },
       "patch": {
-        "description": "A name another series has, ignoring case and accents, gives 409 `series_exists`.",
+        "description": "The files of its books move to the names that follow from the new one, after the answer. A name another series has, ignoring case and accents, gives 409 `series_exists`.",
         "parameters": [
           {
             "in": "path",

@@ -12,6 +12,10 @@ import { updateDatabase } from "./update.ts";
 export function openDatabase(dataDir: string, migrations = migrationsFolder) {
   const sqlite = new Database(join(dataDir, "library.db"));
   sqlite.pragma("journal_mode = WAL");
+  // With NORMAL, the default here, a power cut can lose the latest commits. A
+  // change of stored files relies on its entry (`recordPending`) being on the
+  // disk before the first file moves.
+  sqlite.pragma("synchronous = FULL");
   // Waits for a lock another connection holds, such as `sqlite3 .backup`,
   // instead of failing at once with SQLITE_BUSY.
   sqlite.pragma("busy_timeout = 5000");

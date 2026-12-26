@@ -119,6 +119,10 @@ export const queryKeys = {
   catalogues: {
     all: ["catalogues"] as const,
   },
+
+  filePatterns: {
+    all: ["file-patterns"] as const,
+  },
 } as const;
 
 /**

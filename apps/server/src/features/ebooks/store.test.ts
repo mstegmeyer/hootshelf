@@ -1,26 +1,63 @@
 import { createHash } from "node:crypto";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import {
+  defaultPatterns,
+  type FilePatterns,
+  patternLayouts,
+} from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { book, bookFile, user } from "../../db/schema.ts";
+import { book, bookFile, meta, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
 import { removeBooks } from "../books/remove.ts";
-import { safeName } from "../files/common.ts";
-import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
-import { inTurn } from "../files/turns.ts";
+import { storeFilePatterns } from "../file-patterns/service.ts";
+import {
+  pendingEntries,
+  recordPending,
+  recoverReplacements,
+} from "../files/replacements.ts";
+import { holdName, inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEbookFile, storeEbook } from "./store.ts";
+
+/** What the next call of an operation waits for. */
+const holds = vi.hoisted(() => new Map<string, () => Promise<void>>());
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  const holdable =
+    <A extends unknown[]>(
+      name: string,
+      run: (...args: A) => Promise<unknown>,
+    ) =>
+    async (...args: A) => {
+      const wait = holds.get(name);
+      holds.delete(name);
+      await wait?.();
+      return run(...args);
+    };
+  return {
+    ...real,
+    copyFile: holdable("copyFile", real.copyFile),
+    rename: holdable("rename", real.rename),
+  };
+});
 
 type BookFile = {
   id: string;
@@ -40,8 +77,7 @@ type Book = {
   files: BookFile[];
 };
 
-async function setup() {
-  const app = createTestApp();
+async function setup(app = createTestApp()) {
   const token = await app.setupAdmin();
   const call = async (path: string, method = "GET", body?: unknown) => {
     const res = await app.request(`/api/v1${path}`, { method, token, body });
@@ -125,19 +161,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe("file names", () => {
-  it("makes names safe for every file system", () => {
-    expect(safeName("Dune: Messiah")).toBe("Dune_ Messiah");
-    expect(safeName('a/b\\c?*"<>|')).toBe("a_b_c______");
-    expect(safeName("...hidden. ")).toBe("hidden");
-    expect(safeName("CON")).toBe("CON_");
-    expect(safeName("  many   spaces\t")).toBe("many spaces");
-    expect(safeName("x".repeat(300))).toHaveLength(100);
-    expect(safeName("???")).toBe("___");
-    expect(safeName("Café")).toBe("Café");
-  });
 });
 
 describe("uploading an EPUB", () => {
@@ -556,6 +579,44 @@ describe("the folder follows the catalogue", () => {
     ]);
   });
 
+  it("writes a new title into an EPUB that cannot be moved", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    const added = await addFile(buildEpub({ title: "Rose" }), {
+      title: "Rose",
+    });
+    app.db.$client.exec(
+      "CREATE TRIGGER broken BEFORE UPDATE OF path ON book_file BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+
+    const renamed = await call(`/books/${added.body.id}`, "PATCH", {
+      title: "Der Name der Rose",
+    });
+
+    expect(renamed.status).toBe(200);
+    const [file] = renamed.body.files;
+    expect(file.path).toBe(added.body.files[0].path);
+    expect(readEpub(readFileSync(onDisk(file.path))).title).toBe(
+      "Der Name der Rose",
+    );
+  });
+
+  it("fails when a new title cannot be written into the EPUB", async () => {
+    const { app, addFile, call } = await setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const added = await addFile(buildEpub({ title: "Rose" }), {
+      title: "Rose",
+    });
+    app.db.$client.exec(
+      "CREATE TRIGGER broken BEFORE UPDATE OF sha256 ON book_file BEGIN SELECT RAISE(ABORT, 'broken'); END",
+    );
+
+    const renamed = await call(`/books/${added.body.id}`, "PATCH", {
+      title: "Der Name der Rose",
+    });
+
+    expect(renamed.status).toBe(500);
+  });
+
   it("numbers a name that is taken, ignoring case", async () => {
     const { addFile } = await setup();
     const first = await addFile(buildPdf("1"), {
@@ -580,6 +641,248 @@ describe("the folder follows the catalogue", () => {
       readFileSync(onDisk(added.body.files[0].path)),
     ).cover;
     expect(cover?.subarray(0, 2)).toEqual(new Uint8Array([0xff, 0xd8]));
+  });
+});
+
+describe("names by the pattern", () => {
+  const seriesLayout = patternLayouts.find(({ id }) => id === "series")
+    ?.patterns as FilePatterns;
+  const messiah = {
+    title: "Dune Messiah",
+    authors: ["Frank Herbert"],
+    seriesName: "Dune",
+    seriesPosition: 2,
+  };
+
+  it("names an e-book after the series layout", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, seriesLayout);
+    const added = await addFile(buildEpub({ title: "Dune Messiah" }), messiah);
+    expect(added.body.files[0].path).toBe(
+      "Herbert, Frank/Dune/02 - Dune Messiah.epub",
+    );
+
+    const alone = await call(`/books/${added.body.id}`, "PATCH", {
+      seriesId: null,
+    });
+
+    expect(alone.body.files[0].path).toBe("Herbert, Frank/Dune Messiah.epub");
+    expect(existsSync(onDisk(alone.body.files[0].path))).toBe(true);
+    expect(existsSync(onDisk("Herbert, Frank/Dune"))).toBe(false);
+  });
+
+  it("moves an e-book when anything in its name changes", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{language}/{year}/{author}/{series} {number} {title}",
+    });
+    const added = await addFile(buildEpub({ title: "Dune Messiah" }), {
+      ...messiah,
+      language: "en",
+      publishedYear: 1969,
+    });
+    const path = async (change: Record<string, unknown>) => {
+      const res = await call(`/books/${added.body.id}`, "PATCH", change);
+      const [file] = res.body.files;
+      expect(existsSync(onDisk(file.path))).toBe(true);
+      return file.path;
+    };
+
+    expect(await path({ seriesPosition: 1.5 })).toBe(
+      "en/1969/Frank Herbert/Dune 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ seriesName: "Arrakis" })).toBe(
+      "en/1969/Frank Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ language: "de", publishedYear: 1970 })).toBe(
+      "de/1970/Frank Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(await path({ authors: ["F. Herbert"] })).toBe(
+      "de/1970/F. Herbert/Arrakis 01.5 Dune Messiah.epub",
+    );
+    expect(readdirSync(app.ebookDir)).toEqual(["de"]);
+  });
+
+  it("stores an e-book at the top of the folder", async () => {
+    const { app, addFile, call } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort} - {title}",
+    });
+    const added = await addFile(buildPdf(), messiah);
+    const [file] = added.body.files;
+    expect(file.path).toBe("Herbert, Frank - Dune Messiah.pdf");
+
+    await call(`/files/${file.id}`, "DELETE");
+
+    expect(readdirSync(app.ebookDir)).toEqual([]);
+  });
+
+  it("keeps the books of a series named like a system's folder", async () => {
+    const { app, addFile, call, onDisk } = await setup();
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{series}/{title}",
+    });
+    const author = { authors: ["Frank Herbert"] };
+    const kept = await addFile(buildPdf("1"), {
+      ...author,
+      title: "Kept",
+      seriesName: "@eaDir",
+    });
+    const other = await addFile(buildPdf("2"), { ...author, title: "Other" });
+
+    await call(`/files/${other.body.files[0].id}`, "DELETE");
+
+    expect(existsSync(onDisk(kept.body.files[0].path))).toBe(true);
+  });
+
+  it("removes folders that hold only system files", async () => {
+    const { addFile, call, onDisk } = await setup();
+    const move = async (author: string, extra: string) => {
+      const added = await addFile(buildPdf(author), {
+        title: "Dune",
+        authors: [author],
+      });
+      writeFileSync(onDisk(`${author}/${extra}`), "bytes");
+      await call(`/books/${added.body.id}`, "PATCH", { sortAs: "Moved" });
+    };
+
+    await move("Homer", ".DS_Store");
+    await move("Sappho", "notes.txt");
+
+    expect(existsSync(onDisk("Homer"))).toBe(false);
+    expect(readdirSync(onDisk("Sappho"))).toEqual(["notes.txt"]);
+  });
+});
+
+describe("an author's folder that empties as another e-book goes into it", () => {
+  function holdNext(operation: "copyFile" | "rename") {
+    const reached = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    holds.set(operation, () => {
+      reached.resolve();
+      return released.promise;
+    });
+    return { reached: reached.promise, release: () => released.resolve() };
+  }
+
+  /**
+   * Removes `file` while `change` has made its folder and not yet put its
+   * e-book there, which is where `operation` is held.
+   */
+  async function removeDuring(
+    t: Awaited<ReturnType<typeof setup>>,
+    file: BookFile,
+    operation: "copyFile" | "rename",
+    change: () => ReturnType<Awaited<ReturnType<typeof setup>>["call"]>,
+  ) {
+    const held = holdNext(operation);
+    const changing = change();
+    await held.reached;
+    const removing = t.call(`/files/${file.id}`, "DELETE");
+    // The removal may wait for the change, so it cannot just be awaited.
+    await Promise.race([removing, setTimeout(500)]);
+    held.release();
+    expect((await removing).status).toBe(200);
+    return changing;
+  }
+
+  const addHomer = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const res = await t.addFile(buildPdf("1"), {
+      title: "Iliad",
+      authors: ["Homer"],
+    });
+    return res.body.files[0] as BookFile;
+  };
+
+  it("keeps the folder of an e-book that is being stored", async () => {
+    const t = await setup();
+    const iliad = await addHomer(t);
+    const { id: upload } = (await t.stage(buildPdf("2"))).body;
+
+    const added = await removeDuring(t, iliad, "copyFile", () =>
+      t.call("/books", "POST", {
+        title: "Odyssey",
+        authors: ["Homer"],
+        upload,
+      }),
+    );
+
+    expect(added.status).toBe(201);
+    expect(readdirSync(t.onDisk("Homer"))).toEqual(["Odyssey.pdf"]);
+  });
+
+  it("keeps the folder of an e-book that is being moved there", async () => {
+    const t = await setup();
+    const iliad = await addHomer(t);
+    const other = await t.addFile(buildPdf("2"), {
+      title: "Odyssey",
+      authors: ["Sappho"],
+    });
+
+    const renamed = await removeDuring(t, iliad, "rename", () =>
+      t.call(`/books/${other.body.id}`, "PATCH", { authors: ["Homer"] }),
+    );
+
+    expect(renamed.status).toBe(200);
+    expect(readdirSync(t.onDisk("Homer"))).toEqual(["Odyssey.pdf"]);
+  });
+});
+
+describe("temporary files", () => {
+  const addMomo = async () => {
+    const t = await setup();
+    const added = await t.addFile(buildEpub({ title: "Momo" }), {
+      title: "Momo",
+    });
+    const [file] = added.body.files;
+    return { ...t, id: added.body.id as string, path: t.onDisk(file.path) };
+  };
+
+  it("leaves none beside an EPUB that cannot be rewritten", async () => {
+    const t = await addMomo();
+    writeFileSync(t.path, "damaged");
+
+    await t.call(`/books/${t.id}`, "PATCH", { authors: ["Michael Ende"] });
+    await t.putCover(t.id);
+
+    expect(readdirSync(t.app.ebookDir, { recursive: true }).sort()).toEqual([
+      "Ende, Michael",
+      "Ende, Michael/Momo.epub",
+    ]);
+  });
+
+  it("leaves none when a rewrite fails before the swap", async () => {
+    const t = await addMomo();
+    const insert = t.app.db.insert.bind(t.app.db);
+    // The record of the change, which is the last step before the swap.
+    vi.spyOn(t.app.db, "insert").mockImplementation((table) => {
+      if (table === meta) throw new Error("disk full");
+      return insert(table);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await t.putCover(t.id)).status).toBe(500);
+
+    expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Momo.epub"]);
+  });
+
+  it("leaves none when a new file cannot be recorded", async () => {
+    const t = await setup();
+    const { id: upload } = (await t.stage(buildPdf())).body;
+    const insert = t.app.db.insert.bind(t.app.db);
+    vi.spyOn(t.app.db, "insert").mockImplementation((table) => {
+      if (table === meta) throw new Error("disk full");
+      return insert(table);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const added = await t.call("/books", "POST", { title: "Dune", upload });
+
+    expect(added.status).toBe(500);
+    expect(readdirSync(t.app.ebookDir)).toEqual([]);
   });
 });
 
@@ -751,6 +1054,47 @@ describe("replacing a file", () => {
     expect(existsSync(onDisk(file.path))).toBe(false);
   });
 
+  it("leaves another's file that has the name of a missing one by now", async () => {
+    const { app, addFile, attach, call, onDisk } = await setup();
+    const add = async (title: string) =>
+      (await addFile(buildPdf(title), { title })).body as Book;
+    const first = await add("First");
+    await add("Second one");
+    const path = "Unknown author/First.pdf";
+    // As after restoring only the database, from before the books were renamed.
+    renameSync(onDisk("Unknown author/Second one.pdf"), onDisk(path));
+
+    const replaced = await attach(first.id, buildPdf("a new version"), true);
+    expect(replaced.body.files[0].path).toBe("Unknown author/First (2).pdf");
+    expect(readFileSync(onDisk(path), "latin1")).toContain("Second one");
+
+    app.db
+      .update(bookFile)
+      .set({ path })
+      .where(eq(bookFile.bookId, first.id))
+      .run();
+    await call(`/files/${first.files[0]?.id}`, "DELETE");
+    expect(readFileSync(onDisk(path), "latin1")).toContain("Second one");
+  });
+
+  it("writes no title into another's file that has its name by now", async () => {
+    const { addFile, call, onDisk } = await setup();
+    const add = async (title: string) =>
+      (await addFile(buildEpub({ title }), { title })).body as Book;
+    const first = await add("First");
+    await add("Second one");
+    renameSync(
+      onDisk("Unknown author/Second one.epub"),
+      onDisk("Unknown author/First.epub"),
+    );
+
+    const renamed = await call(`/books/${first.id}`, "PATCH", {
+      title: "New title",
+    });
+    const [file] = renamed.body.files;
+    expect(readEpub(readFileSync(onDisk(file.path))).title).toBe("Second one");
+  });
+
   it("deletes a file only while it is the one the person saw", async () => {
     const { call, addFile, attach, onDisk } = await setup();
     const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))
@@ -803,8 +1147,12 @@ describe("changes while an EPUB waits to be written", () => {
   }
 
   /** Starts adding `epub` as a book and waits until only its file is missing. */
-  async function startAdding(epub: Uint8Array, title: string) {
-    const t = await setup();
+  async function startAdding(
+    epub: Uint8Array,
+    title: string,
+    app = createTestApp(),
+  ) {
+    const t = await setup(app);
     const { id: upload } = (await t.stage(epub)).body;
     const books = () => t.app.db.select().from(book).all();
     const release = holdLine();
@@ -831,6 +1179,32 @@ describe("changes while an EPUB waits to be written", () => {
     expect(stored(t)).toEqual(["Unknown author", "Unknown author/New.epub"]);
     const bytes = readFileSync(t.onDisk("Unknown author/New.epub"));
     expect(readEpub(bytes).title).toBe("New");
+  });
+
+  it("takes a folder that an audiobook left meanwhile", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "hootshelf-test-"));
+    const app = createTestApp(
+      { AUDIOBOOK_DIR: join(dataDir, "ebook") },
+      { dataDir },
+    );
+    storeFilePatterns(app.db, {
+      ...defaultPatterns,
+      ebook: "{author_sort}/{title}/{title}",
+    });
+    const leave = holdName(app.audiobookDir, "Unknown author/Momo");
+    const t = await startAdding(buildEpub(), "Momo", app);
+    await vi.waitFor(() =>
+      expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Momo (2)"]),
+    );
+    leave();
+    t.release();
+    expect((await t.adding).status).toBe(201);
+
+    const folder = "Unknown author";
+    expect(readdirSync(t.onDisk(folder), { recursive: true })).toEqual([
+      "Momo",
+      "Momo/Momo.epub",
+    ]);
   });
 
   it("keeps the cover the book got meanwhile", async () => {
@@ -977,6 +1351,223 @@ describe("recovering at startup", () => {
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
+  const aside = ".replaced-22222222-2222-4222-8222-222222222222.tmp";
+
+  /** A book with a PDF whose first replacement is still to come. */
+  async function withPdf(
+    title = "Dune",
+    t?: Awaited<ReturnType<typeof setup>>,
+  ) {
+    const { app, token, call, attach, onDisk, ...rest } = t ?? (await setup());
+    const { id } = (await call("/books", "POST", { title, copy: {} }))
+      .body as Book;
+    const { files } = (await attach(id, buildPdf(`first ${title}`))).body;
+    const file = files[0] as BookFile;
+    return { app, token, call, attach, onDisk, ...rest, id, file };
+  }
+
+  /** The same after a replacement that the disk interrupted for good: the old file is still aside. */
+  async function withFailedReplacement(pattern = defaultPatterns.ebook) {
+    const t = await withPdf();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    storeFilePatterns(t.app.db, { ...defaultPatterns, ebook: pattern });
+    const upload = await t.app.upload(t.token, [
+      { name: "book.pdf", bytes: buildPdf("second") },
+    ]);
+    const fail = async () => {
+      holds.set("rename", fail);
+      throw new Error("No disk");
+    };
+    holds.set("rename", async () => {
+      holds.set("rename", fail);
+    });
+    const failed = await t.call(`/books/${t.id}/files`, "POST", {
+      upload,
+      replace: true,
+    });
+    expect(failed.status).toBe(500);
+    expect(existsSync(t.onDisk(t.file.path))).toBe(false);
+    expect(pendingEntries(t.app.db)).toHaveLength(1);
+    return { ...t, upload, mount: () => holds.delete("rename") };
+  }
+
+  it.each([defaultPatterns.ebook, "{title}/{title}"])(
+    "keeps an e-book that was replaced after a replacement that failed, under %s",
+    async (pattern) => {
+      const t = await withFailedReplacement(pattern);
+      const again = () =>
+        t.call(`/books/${t.id}/files`, "POST", {
+          upload: t.upload,
+          replace: true,
+        });
+      expect((await again()).status).toBe(500);
+      expect(pendingEntries(t.app.db)).toHaveLength(1);
+
+      t.mount();
+      expect((await again()).status).toBe(201);
+      await recover(t.app);
+      const [row] = t.app.db.select().from(bookFile).all();
+      expect(readFileSync(t.onDisk(row?.path ?? ""), "latin1")).toContain(
+        "second",
+      );
+      expect(
+        readdirSync(t.app.ebookDir, { recursive: true }).filter((name) =>
+          /\.(pdf|tmp)$/.test(String(name)),
+        ),
+      ).toEqual([row?.path]);
+    },
+  );
+
+  it("moves an e-book although its replacement before that failed", async () => {
+    const t = await withFailedReplacement();
+    t.mount();
+    await t.call(`/books/${t.id}`, "PATCH", { title: "Renamed" });
+    expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Renamed.pdf"]);
+    await recover(t.app);
+  });
+
+  it("removes an e-book for good although its replacement before that failed", async () => {
+    const t = await withFailedReplacement();
+    t.mount();
+    const removed = await t.call(`/files/${t.file.id}`, "DELETE");
+    expect(removed.status).toBe(200);
+    await recover(t.app);
+    expect(readdirSync(t.app.ebookDir)).toEqual([]);
+  });
+
+  it.each(["with", "without"])(
+    "brings back an e-book when its folder is mounted again, %s the new file in place",
+    async (state) => {
+      const { app, id, attach, file, onDisk } = await withPdf();
+      const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+      await attach(id, buildPdf("second"), true);
+      stop.restore();
+      if (state === "without") rmSync(onDisk(file.path));
+
+      const away = `${app.ebookDir}.away`;
+      renameSync(app.ebookDir, away);
+      mkdirSync(app.ebookDir);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await recoverReplacements(app.db, app.paths);
+      expect.soft(pendingEntries(app.db)).toHaveLength(1);
+      expect.soft(warn).toHaveBeenCalledOnce();
+      rmSync(app.ebookDir, { recursive: true });
+      renameSync(away, app.ebookDir);
+
+      await recover(app);
+      expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+    },
+  );
+
+  it("keeps an aside whose entry is lost while a file beside it is missing", async () => {
+    const { app, file, onDisk } = await withPdf();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    renameSync(onDisk(file.path), onDisk(`Unknown author/${aside}`));
+    mkdirSync(onDisk("Eco, Umberto"));
+    writeFileSync(onDisk(`Eco, Umberto/${aside}`), "replaced");
+
+    await recoverReplacements(app.db, app.paths);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual([aside]);
+    expect(existsSync(onDisk("Eco, Umberto"))).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0]?.[0]).toContain(aside);
+
+    cpSync(onDisk(`Unknown author/${aside}`), onDisk(file.path));
+    await recover(app);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  describe("after a change that was left over", () => {
+    /** Two stored e-books; the entry is for the first one. */
+    async function withTwo() {
+      const t = await withPdf("Dune");
+      const { file: other } = await withPdf("Emma", t);
+      return { ...t, other };
+    }
+
+    it.each(["Dune.pdf", "DUNE.pdf"])(
+      "leaves alone what was stored since where a new one went, as %s",
+      async (name) => {
+        const { app } = await withPdf();
+        recordPending(app.db, {
+          root: "ebook",
+          fileId: null,
+          target: `Unknown author/${name}`,
+          aside: null,
+        });
+        await recover(app);
+      },
+    );
+
+    it("leaves alone what was stored since where one was moved", async () => {
+      const { app, file, other } = await withTwo();
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: { path: other.path, from: file.path },
+      });
+      await recover(app);
+    });
+
+    it("leaves alone the e-book itself when it was stored since", async () => {
+      const { app, file, other } = await withTwo();
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: file.path,
+        aside: { path: `Unknown author/${aside}`, from: other.path },
+      });
+      await recover(app);
+    });
+
+    it("puts no file back where a missing one of another book belongs", async () => {
+      const { app, file, other, onDisk } = await withTwo();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      rmSync(onDisk(other.path));
+      writeFileSync(onDisk(`Unknown author/${aside}`), "the only copy");
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: {
+          path: `Unknown author/${aside}`,
+          from: other.path.toUpperCase(),
+        },
+      });
+      await recoverReplacements(app.db, app.paths);
+      expect(readdirSync(onDisk("Unknown author")).sort()).toEqual([
+        aside,
+        "Dune.pdf",
+      ]);
+      expect(pendingEntries(app.db)).toHaveLength(1);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(onDisk(`Unknown author/${aside}`)),
+      );
+    });
+
+    it("puts no file back over one that has its name now", async () => {
+      const { app, file, other, onDisk } = await withTwo();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      writeFileSync(onDisk(`Unknown author/${aside}`), "the only copy");
+      recordPending(app.db, {
+        root: "ebook",
+        fileId: file.id,
+        target: null,
+        aside: { path: `Unknown author/${aside}`, from: other.path },
+      });
+      await recoverReplacements(app.db, app.paths);
+      expect(sha256Of(onDisk(other.path))).toBe(
+        app.db.select().from(bookFile).where(eq(bookFile.id, other.id)).get()
+          ?.sha256,
+      );
+      expect(readFileSync(onDisk(`Unknown author/${aside}`), "utf8")).toBe(
+        "the only copy",
+      );
+      expect(pendingEntries(app.db)).toHaveLength(1);
+    });
+  });
+
   it("moves an e-book back whose move stopped before the commit", async () => {
     const { app, addFile, call, onDisk } = await setup();
     const added = await addFile(buildEpub({ title: "Rose" }), {
@@ -986,15 +1577,24 @@ describe("recovering at startup", () => {
     const path = added.body.files[0].path as string;
 
     const stop = stopBeforeCommit(app.db, [app.ebookDir]);
-    await call(`/books/${added.body.id}`, "PATCH", { title: "Renamed" });
+    await call(`/books/${added.body.id}`, "PATCH", { sortAs: "Eco" });
     stop.restore();
-    expect(existsSync(onDisk("Eco, Umberto/Renamed.epub"))).toBe(true);
+    expect(existsSync(onDisk("Eco/The Name of the Rose.epub"))).toBe(true);
 
     await recover(app);
     expect(existsSync(onDisk(path))).toBe(true);
-    expect(readdirSync(onDisk("Eco, Umberto"))).toEqual([
-      "The Name of the Rose.epub",
-    ]);
+    expect(readdirSync(app.ebookDir)).toEqual(["Eco, Umberto"]);
+  });
+
+  it("gives an e-book its old letters back when only they were to change", async () => {
+    const { app, call, id, onDisk } = await withPdf();
+    const stop = stopBeforeCommit(app.db, [app.ebookDir]);
+    await call(`/books/${id}`, "PATCH", { title: "DUNE" });
+    stop.restore();
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["DUNE.pdf"]);
+
+    await recover(app);
+    expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
   it("brings back an EPUB whose rewrite stopped before the commit", async () => {
@@ -1025,6 +1625,16 @@ describe("recovering at startup", () => {
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
+  it("removes the folder that a stop after a move left empty", async () => {
+    const { app, file } = await withPdf();
+    mkdirSync(join(app.ebookDir, "Eco, Umberto/Rose"), { recursive: true });
+    await recover(app);
+    expect(readdirSync(app.ebookDir, { recursive: true }).sort()).toEqual([
+      "Unknown author",
+      file.path,
+    ]);
+  });
+
   it("deletes leftover asides and temporary files, and nothing else", async () => {
     const { app, onDisk } = await setup();
     const folder = onDisk("Eco, Umberto");
@@ -1047,5 +1657,36 @@ describe("recovering at startup", () => {
     await recoverReplacements(app.db, app.paths);
 
     expect(readdirSync(folder).sort()).toEqual([...kept].sort());
+  });
+
+  it("deletes leftover temporary files at every depth", async () => {
+    const { app, onDisk } = await setup();
+    const inAudio = (path: string) => join(app.audiobookDir, path);
+    const deep = onDisk("a/b/c");
+    const audioDeep = inAudio("a/b/c/d");
+    const outside = join(app.paths.dataDir, "outside");
+    for (const dir of [deep, audioDeep, outside]) {
+      mkdirSync(dir, { recursive: true });
+    }
+    const temporary = ".11111111-1111-4111-8111-111111111111.tmp";
+    const gone = [
+      ...[app.ebookDir, deep].flatMap((dir) => [
+        join(dir, temporary),
+        join(dir, ".replaced-22222222-2222-4222-8222-222222222222.tmp"),
+      ]),
+      join(audioDeep, ".moving-33333333-3333-4333-8333-333333333333"),
+    ];
+    const kept = [
+      onDisk(".other.tmp"),
+      join(deep, ".other.tmp"),
+      join(outside, temporary),
+    ];
+    for (const path of [...gone, ...kept]) writeFileSync(path, "bytes");
+    symlinkSync(outside, onDisk("a/link"));
+
+    await recoverReplacements(app.db, app.paths);
+
+    expect(gone.filter((path) => existsSync(path))).toEqual([]);
+    expect(kept.filter((path) => !existsSync(path))).toEqual([]);
   });
 });

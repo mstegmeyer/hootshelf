@@ -88,6 +88,7 @@ describe("queryKeys prefixes", () => {
       queryKeys.genres.all[0],
       queryKeys.statistics.all[0],
       queryKeys.uploads.all[0],
+      queryKeys.filePatterns.all[0],
       queryKeys.users.all[0],
     ];
     expect(new Set(roots).size).toBe(roots.length);

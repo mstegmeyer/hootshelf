@@ -244,14 +244,14 @@ const BookFile = z
     }),
     path: z.string().openapi({
       description:
-        "Where the file is in the e-book folder; an audiobook is a folder in the audiobook folder",
+        "Where the file is in the e-book folder, or the audiobook in the audiobook folder: its only file, or the folder with its files",
     }),
     isProtected: z.boolean().openapi({
       description: "Copy-protected (DRM): nothing is written into the file",
     }),
     missing: z.boolean().openapi({
       description:
-        "The file is no longer in its folder; for an audiobook, the folder or a track is gone",
+        "The file is no longer in its folder; for an audiobook, a track is gone",
     }),
     duration: z.number().int().nullable().openapi({
       description: "Length of an audiobook in milliseconds; null for e-books",
@@ -687,7 +687,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Edit a book's metadata and ISBNs",
       description:
-        "`isbns`, when given, replaces the whole list. An ISBN that is not valid gives 400 `invalid_isbn`, an ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's e-book files move when the title or `sortAs` changes, and a new title or new authors are written into its EPUB.",
+        "`isbns`, when given, replaces the whole list. An ISBN that is not valid gives 400 `invalid_isbn`, an ISBN of another book gives 409 `isbn_taken` with `error.bookId`. An empty or missing `sortAs` sorts the book by a guess from its first author's name. While the book has an audiobook its `duration` is the audiobook's, and another one gives 409 `duration_from_audiobook`. The book's files move when a detail that the file patterns use changes, and a new title or new authors are written into its EPUB. A file that cannot be moved keeps its name until a later start of the server, and the edit is saved all the same.",
       request: {
         params: BookParams,
         body: {
@@ -888,7 +888,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       tags: ["Books"],
       summary: "Update a book from the catalogues",
       description:
-        "Looks up the book's ISBNs like `GET /metadata/isbn/{isbn}` and replaces title, subtitle, authors, description, page count, year, language, cover and genre with what the catalogues say. A field they have nothing for keeps its value, and the genre stays without a guess. With exactly one ISBN, every copy takes the binding the catalogues state. `sortAs` is guessed anew only when the authors change. The e-book files follow as for an edit. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached; nothing changes then.",
+        "Looks up the book's ISBNs like `GET /metadata/isbn/{isbn}` and replaces title, subtitle, authors, description, page count, year, language, cover and genre with what the catalogues say. A field they have nothing for keeps its value, and the genre stays without a guess. With exactly one ISBN, every copy takes the binding the catalogues state. `sortAs` is guessed anew only when the authors change. The book's files follow as for an edit. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached; nothing changes then.",
       request: { params: BookParams },
       responses: {
         200: json(Book, "The updated book"),

@@ -3,6 +3,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fold } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
+import { isSystemFile } from "../files/common.ts";
 import { isAudioFile } from "./read.ts";
 import { filesIn } from "./staged.ts";
 import { readTags, setTitle, type Tags } from "./tags.ts";
@@ -35,8 +36,6 @@ const discFolder = /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i;
 /** What may lie beside an audiobook's tracks and move along with them. */
 const companion =
   /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv)$/i;
-const systemFile =
-  /(^|\/)(\.DS_Store|\._[^/]*|Thumbs\.db|desktop\.ini|@eaDir\/.*)$/i;
 
 const isM4b = (path: string) => /\.m4b$/i.test(path);
 const isHidden = (path: string) =>
@@ -133,7 +132,7 @@ async function* groupsIn(
     const isCrowded = all.some(
       (path) =>
         !companion.test(path) &&
-        !systemFile.test(path) &&
+        !isSystemFile(path) &&
         (!isAudioFile(path) || isHidden(path)),
     );
     const isAlone = own.length === 1 && below.length === 1;

@@ -1,10 +1,4 @@
-import {
-  cpSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
@@ -13,7 +7,7 @@ import {
   generateSQLiteMigration,
 } from "drizzle-kit/api";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { migrationsFolder } from "../config.ts";
+import { copyMigrationsBefore } from "../test/migrations.ts";
 import { openDatabase } from "./client.ts";
 import * as schema from "./schema.ts";
 
@@ -93,15 +87,7 @@ it("builds the same database from the migrations as from schema.ts", async () =>
 function databaseBefore(tag: string) {
   const dataDir = tempDir();
   const before = tempDir();
-  cpSync(migrationsFolder, before, { recursive: true });
-  const journalPath = join(before, "meta", "_journal.json");
-  const journal = JSON.parse(readFileSync(journalPath, "utf8"));
-  const cutoff = journal.entries.findIndex(
-    (entry: { tag: string }) => entry.tag === tag,
-  );
-  expect(cutoff).toBeGreaterThan(0);
-  journal.entries = journal.entries.slice(0, cutoff);
-  writeFileSync(journalPath, JSON.stringify(journal));
+  copyMigrationsBefore(before, tag);
   return { dataDir, old: openDatabase(dataDir, before).$client };
 }
 

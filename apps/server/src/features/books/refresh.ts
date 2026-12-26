@@ -10,7 +10,8 @@ import {
   reading,
   readingProgress,
 } from "../../db/schema.ts";
-import { syncFiles } from "../files/service.ts";
+import { writeIntoEpub } from "../ebooks/store.ts";
+import { moveAfterEdit } from "../files/check-names.ts";
 import { guessBinding } from "../metadata/guess-binding.ts";
 import { guessGenre } from "../metadata/guess-genre.ts";
 import {
@@ -86,7 +87,7 @@ export async function lookUpCover(
     }
   }
   if (stored) {
-    await syncFiles(db, paths, bookId, { cover: true });
+    await writeIntoEpub(db, paths, bookId, { cover: true });
     return;
   }
   if (unreachable) {
@@ -137,7 +138,7 @@ export async function chooseCover(
     );
   });
   await saveCover(db, paths, bookId, bytes);
-  await syncFiles(db, paths, bookId, { cover: true });
+  await writeIntoEpub(db, paths, bookId, { cover: true });
 }
 
 /**
@@ -225,8 +226,8 @@ export async function refreshFromCatalogue(
       console.warn(`Cover ${found.coverUrl} not stored: ${error}`);
     }
   }
-  await syncFiles(db, paths, bookId, {
-    metadata: titleOrAuthorsChanged,
-    cover: coverStored,
-  });
+  await moveAfterEdit({ db, paths }, bookId);
+  if (titleOrAuthorsChanged || coverStored) {
+    await writeIntoEpub(db, paths, bookId, { cover: coverStored });
+  }
 }

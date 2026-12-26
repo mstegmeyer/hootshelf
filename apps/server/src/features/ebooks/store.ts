@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, open, rename, rm } from "node:fs/promises";
+import { existsSync, statSync } from "node:fs";
+import { copyFile, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import {
   ApiError,
   fsErrorCode,
@@ -16,21 +16,23 @@ import { EpubError, type EpubMetadata } from "../books/epub.ts";
 import { readEpubFile, writeEpubFile } from "../books/epub-files.ts";
 import { findBook } from "../books/find.ts";
 import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
+import { getFilePatterns } from "../file-patterns/service.ts";
 import {
   assertFormatFree,
   assertNotInLibrary,
   type FileFormat,
   findFile,
-  freePath,
   hashFile,
-  removeEmptyParent,
+  removeEmptyParents,
 } from "../files/common.ts";
+import { movePath } from "../files/move.ts";
+import { bookNames, freeEbookPath } from "../files/names.ts";
 import {
   clearPending,
-  createSwapper,
   ebookAside,
   recordPending,
   temporaryPath,
+  undoPending,
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import {
@@ -102,9 +104,21 @@ export async function inspectFile(db: Db, path: string): Promise<Staged> {
   return staged;
 }
 
+/** Removes a temporary file that does not become the book, and its folder if empty. */
+async function discardTempFile(
+  ebookDir: string,
+  path: string,
+  temporary: string,
+) {
+  // One that cannot be removed goes at the next start.
+  await rm(temporary, { force: true }).catch(() => {});
+  await inTurn(names, () => removeEmptyParents(ebookDir, path));
+}
+
 /**
  * Has `write` fill a temporary file next to `path`, so a reader never sees
- * half a book, and removes it when that fails.
+ * half a book, and removes it when that fails. The file is there, empty, from
+ * the moment its folder is, so that nothing removes the folder meanwhile.
  */
 async function writeTempFile<T>(
   ebookDir: string,
@@ -113,30 +127,61 @@ async function writeTempFile<T>(
 ) {
   const temporary = temporaryPath(dirname(join(ebookDir, path)));
   try {
+    await inTurn(names, async () => {
+      await mkdir(dirname(temporary), { recursive: true });
+      await writeFile(temporary, "");
+    });
     return { temporary, written: await write(temporary) };
   } catch (error) {
-    await rm(temporary, { force: true }).catch(() => {});
-    await removeEmptyParent(ebookDir, path);
+    await discardTempFile(ebookDir, path, temporary);
     throw error;
   }
 }
 
+/**
+ * Puts the e-book at `temporary` at `path`, with the current one moved aside
+ * first when there is one. `undo` puts the current one back and says whether
+ * it could, but leaves the temporary file to the caller; `finish`, after the
+ * commit, deletes the aside.
+ */
 function ebookSwapper(
   ebookDir: string,
   temporary: string,
   path: string,
   aside: { path: string; from: string } | null,
 ) {
-  return createSwapper({
-    root: ebookDir,
-    path,
-    aside,
-    async place() {
-      await rename(temporary, join(ebookDir, path));
-      return () => rm(join(ebookDir, path), { force: true });
+  const onDisk = (name: string) => join(ebookDir, name);
+  let isAsideMoved = false;
+  let isPlaced = false;
+  return {
+    async run() {
+      if (aside) {
+        await movePath(onDisk(aside.from), onDisk(aside.path));
+        isAsideMoved = true;
+      }
+      // Not always the folder of the temporary file, see `storeInTurn`.
+      await mkdir(dirname(onDisk(path)), { recursive: true });
+      await rename(temporary, onDisk(path));
+      isPlaced = true;
     },
-    cleanupUnplaced: () => rm(temporary, { force: true }),
-  });
+    async undo() {
+      let restored = true;
+      const failed = () => {
+        restored = false;
+      };
+      if (isPlaced) await rm(onDisk(path), { force: true }).catch(failed);
+      if (aside && isAsideMoved) {
+        await movePath(onDisk(aside.path), onDisk(aside.from)).catch(failed);
+      }
+      await removeEmptyParents(ebookDir, path);
+      return restored;
+    },
+    async finish() {
+      if (!aside) return;
+      await rm(onDisk(aside.path), { force: true }).catch(() => {});
+      if (aside.from !== path) await removeEmptyParents(ebookDir, aside.from);
+    },
+  };
 }
 
 /**
@@ -173,8 +218,39 @@ async function writeWithMetadata(
 // Writing an EPUB takes long, so the changes to one book's e-books take turns:
 // each finds the files and the catalogue as the one before left them. Books
 // that may get the same file name take turns from finding a free one to
-// having it, which is short.
+// having it, which is short. Making a folder and putting something into it,
+// and removing empty ones, take these turns too, always inside a book's.
 const names = "ebook names";
+
+/**
+ * Whether the file at the e-book's path is another book's by now. The row does
+ * not know it after a database from before a move was restored, but the size
+ * of the file tells.
+ */
+function isOfAnother(
+  db: Db,
+  ebookDir: string,
+  { id, path, size }: { id: string; path: string; size: number },
+) {
+  const found = statSync(join(ebookDir, path), { throwIfNoEntry: false });
+  if (!found || found.size === size) return false;
+  const other = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(
+      and(
+        ne(bookFile.id, id),
+        ne(bookFile.format, "audio"),
+        eq(bookFile.size, found.size),
+      ),
+    )
+    .get();
+  return other !== undefined;
+}
+
+/** For the start of every change of a stored e-book, in the book's turn. */
+const undoLeftOver = (db: Db, ebookDir: string, fileId: string) =>
+  inTurn(names, () => undoPending(db, ebookDir, fileId));
 
 /**
  * Puts an uploaded file into the e-book folder as the book's file of its
@@ -214,21 +290,29 @@ async function storeInTurn(
     .from(bookFile)
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
     .get();
+  if (existing) await undoLeftOver(db, ebookDir, existing.id);
+  const isPlaceTaken = existing && isOfAnother(db, ebookDir, existing);
+  const named = bookNames(db, bookId);
+  const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
-    freePath(db, ebookDir, target, {
-      extension: `.${staged.format}`,
-      current: existing,
-    });
+    freeEbookPath(
+      db,
+      paths,
+      named,
+      pattern,
+      staged.format,
+      isPlaceTaken ? { id: existing.id } : existing,
+    );
+  const planned = place();
   const { temporary, written: rewritten } = await writeTempFile(
     ebookDir,
-    place(),
+    planned,
     async (to) => {
       const written =
         staged.format === "epub" && !isProtected
           ? await writeWithMetadata(db, paths, target, staged.path, to, true)
           : null;
       if (written) return written;
-      await mkdir(dirname(to), { recursive: true });
       // Copied, so the upload stays whole until the book has its file.
       await copyFile(staged.path, to);
       return null;
@@ -237,15 +321,15 @@ async function storeInTurn(
     assertNotInLibrary(db, "ebook", [staged.sha256], existing?.id);
     throw fsErrorCode(error) === "ENOENT" ? gone() : error;
   });
-  // Of the upload too: a download from before the metadata was written has it.
-  const contentDigests = [await partialMd5(staged.path)];
-  if (rewritten) contentDigests.push(await partialMd5(temporary));
   await inTurn(names, async () => {
+    // Of the upload too: a download from before the metadata was written has it.
+    const contentDigests = [await partialMd5(staged.path)];
+    if (rewritten) contentDigests.push(await partialMd5(temporary));
     const path = place();
 
     // The current file steps aside, so the new one may take its name.
     const current =
-      existing && existsSync(join(ebookDir, existing.path))
+      existing && !isPlaceTaken && existsSync(join(ebookDir, existing.path))
         ? existing.path
         : null;
     const aside = current ? { path: ebookAside(current), from: current } : null;
@@ -310,6 +394,11 @@ async function storeInTurn(
       throw error;
     }
     await swap.finish();
+    // An audiobook that left meanwhile can have freed a folder with a better name.
+    await removeEmptyParents(ebookDir, planned);
+  }).catch(async (error) => {
+    await discardTempFile(ebookDir, planned, temporary);
+    throw error;
   });
   await relocateMarks(db, paths, bookId, staged.format);
   // Asked again: a cover set meanwhile stays.
@@ -341,14 +430,14 @@ async function moveFile(
     await rename(join(ebookDir, file.path), join(ebookDir, path));
   } catch (error) {
     clearPending(db, pending);
-    await removeEmptyParent(ebookDir, path);
+    await removeEmptyParents(ebookDir, path);
     throw error;
   }
   db.transaction((tx) => {
     tx.update(bookFile).set({ path }).where(eq(bookFile.id, file.id)).run();
     clearPending(tx, pending);
   });
-  await removeEmptyParent(ebookDir, file.path);
+  await removeEmptyParents(ebookDir, file.path);
 }
 
 /**
@@ -387,67 +476,84 @@ async function rewriteFile(
 }
 
 /**
- * Brings the book's e-books in line with the catalogue: moves them when the
- * title or "Sort as" changed, and writes title, authors and (with `cover`)
- * the cover into EPUBs that are not copy-protected. Missing files are left
- * alone.
+ * Moves the book's e-books to where the pattern wants them. Missing files are
+ * left alone; the answer is how many.
  */
-export function syncEbooks(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean } = {},
-) {
-  return inTurn(bookId, () => syncInTurn(db, paths, bookId, write));
+export function syncEbooks(db: Db, paths: Paths, bookId: string) {
+  return inTurn(bookId, () => syncInTurn(db, paths, bookId));
 }
 
-async function syncInTurn(
-  db: Db,
-  paths: Paths,
-  bookId: string,
-  write: { metadata?: boolean; cover?: boolean },
-) {
+async function syncInTurn(db: Db, paths: Paths, bookId: string) {
   const { ebookDir } = paths;
   const target = findBook(db, bookId);
+  const named = bookNames(db, bookId);
+  const { ebook: pattern } = getFilePatterns(db);
   const files = db
     .select()
     .from(bookFile)
     .where(eq(bookFile.bookId, bookId))
     .all();
+  let missing = 0;
   for (const file of files) {
-    if (file.format === "audio") continue;
-    if (!existsSync(join(ebookDir, file.path))) continue;
+    const { format } = file;
+    if (format === "audio") continue;
+    await undoLeftOver(db, ebookDir, file.id);
+    if (!existsSync(join(ebookDir, file.path))) {
+      missing++;
+      continue;
+    }
     const path = await inTurn(names, async () => {
-      const free = freePath(db, ebookDir, target, {
-        extension: `.${file.format}`,
-        current: file,
-      });
+      const free = freeEbookPath(db, paths, named, pattern, format, file);
       if (free !== file.path) await moveFile(db, ebookDir, file, free);
       return free;
     });
     // The authors are in KOReader's name even where the path stays.
     recordDigests(db, file.id, fileNameDigests(path, target));
-    if (file.format !== "epub" || file.isProtected) continue;
-    if (!write.metadata && !(write.cover && target.coverPath)) continue;
-    const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
-      writeWithMetadata(
-        db,
-        paths,
-        target,
-        join(ebookDir, path),
-        to,
-        write.cover ?? false,
-      ),
-    );
-    if (!written) continue;
-    await rewriteFile(db, ebookDir, file.id, path, temporary, written);
   }
+  return missing;
 }
 
 /**
- * Deletes the e-book file from disk, then its row. With `createdAt`, a file
- * that was replaced since then, even while this waited its turn, stays.
- * Whether it was deleted.
+ * Writes the book's title, authors and (with `cover`) cover into its EPUB,
+ * unless that is copy-protected or missing.
+ */
+export function writeIntoEpub(
+  db: Db,
+  paths: Paths,
+  bookId: string,
+  { cover = false } = {},
+) {
+  return inTurn(bookId, async () => {
+    const { ebookDir } = paths;
+    const target = findBook(db, bookId);
+    const file = db
+      .select()
+      .from(bookFile)
+      .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "epub")))
+      .get();
+    if (!file || file.isProtected) return;
+    await undoLeftOver(db, ebookDir, file.id);
+    const { path } = file;
+    if (!existsSync(join(ebookDir, path)) || isOfAnother(db, ebookDir, file)) {
+      return;
+    }
+    const { temporary, written } = await writeTempFile(ebookDir, path, (to) =>
+      writeWithMetadata(db, paths, target, join(ebookDir, path), to, cover),
+    );
+    if (!written) return discardTempFile(ebookDir, path, temporary);
+    await inTurn(names, () =>
+      rewriteFile(db, ebookDir, file.id, path, temporary, written),
+    ).catch(async (error) => {
+      await discardTempFile(ebookDir, path, temporary);
+      throw error;
+    });
+  });
+}
+
+/**
+ * Deletes the e-book file from disk, unless the file there is another book's
+ * by now, then its row. With `createdAt`, a file that was replaced since then,
+ * even while this waited its turn, stays. Whether it was deleted.
  */
 export function removeEbook(
   db: Db,
@@ -459,8 +565,11 @@ export function removeEbook(
   return inTurn(bookId, async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
-    await rm(join(ebookDir, file.path), { force: true });
-    await removeEmptyParent(ebookDir, file.path);
+    await undoLeftOver(db, ebookDir, file.id);
+    if (!isOfAnother(db, ebookDir, file)) {
+      await rm(join(ebookDir, file.path), { force: true });
+    }
+    await inTurn(names, () => removeEmptyParents(ebookDir, file.path));
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
     return true;
   });

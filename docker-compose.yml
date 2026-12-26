@@ -11,7 +11,8 @@ services:
       # The e-book files, as <author>/<title>.epub. This may be a host folder
       # that is synced elsewhere, e.g. ./Books:/ebook.
       - library-files:/ebook
-      # The audiobook files, as <author>/<title>/ with the tracks inside.
+      # The audiobook files, as <author>/<title>.m4b, or as a folder
+      # <author>/<title> with the tracks inside.
       - library-audiobooks:/audiobook
       # Turns on daily backups. Use a folder on another disk or a NAS.
       # - ./backup:/backup

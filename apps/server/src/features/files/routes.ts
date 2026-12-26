@@ -4,6 +4,7 @@ import { ApiError } from "../../api/errors.ts";
 import { binary, errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { audioMediaType } from "../audiobooks/read.ts";
+import { audiobookTurn } from "../audiobooks/store.ts";
 import { sendFile } from "./serve.ts";
 import {
   audiobookDetail,
@@ -14,6 +15,7 @@ import {
   mediaTypes,
   removeFile,
 } from "./service.ts";
+import { inTurn } from "./turns.ts";
 
 const FileInfo = z
   .object({
@@ -153,11 +155,17 @@ export const filesRoutes = createRouter()
     }),
     async (c) => {
       const { fileId, position } = c.req.valid("param");
-      const { track, folder } = findTrack(c.var.db, fileId, position);
-      return sendFile(c, {
-        path: join(c.var.paths.audiobookDir, folder, track.path),
-        type: audioMediaType(track.path),
-        sha256: track.sha256,
+      const { db, paths } = c.var;
+      const { bookId } = findFileById(db, fileId);
+      // Looked up in its turn, as a move gives tracks other paths, and one
+      // the path that another had.
+      return inTurn(audiobookTurn(bookId), () => {
+        const track = findTrack(db, fileId, position);
+        return sendFile(c, {
+          path: join(paths.audiobookDir, track.path),
+          type: audioMediaType(track.path),
+          sha256: track.sha256,
+        });
       });
     },
   )
@@ -168,7 +176,7 @@ export const filesRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove a file",
       description:
-        "Deletes an e-book file, or an audiobook's folder, from disk (if it is still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
       request: {
         params: FileParams,
         query: z.object({

@@ -136,7 +136,7 @@ describe("demo seed", () => {
           .where(eq(audioChapter.fileId, file.id))
           .orderBy(asc(audioChapter.position))
           .all();
-        return [row?.title ?? "", { file, row, tracks, chapters }];
+        return [row?.title ?? "", { row, tracks, chapters }];
       }),
     );
 
@@ -151,13 +151,7 @@ describe("demo seed", () => {
         (ch, i) => i === 0 || ch.start > (m4b.chapters[i - 1]?.start ?? -1),
       ),
     ).toBe(true);
-    expect(
-      audiobookMissing(
-        audiobookDir,
-        m4b?.file ?? { path: "" },
-        m4b?.tracks ?? [],
-      ),
-    ).toBe(false);
+    expect(audiobookMissing(audiobookDir, m4b?.tracks ?? [])).toBe(false);
 
     const multi = byTitle.get("Fairy Tales and Stories");
     expect(multi).toBeDefined();
@@ -170,13 +164,7 @@ describe("demo seed", () => {
         (ch, i) => i === 0 || ch.start > (multi.chapters[i - 1]?.start ?? -1),
       ),
     ).toBe(true);
-    expect(
-      audiobookMissing(
-        audiobookDir,
-        multi?.file ?? { path: "" },
-        multi?.tracks ?? [],
-      ),
-    ).toBe(false);
+    expect(audiobookMissing(audiobookDir, multi?.tracks ?? [])).toBe(false);
 
     const leftover = await readdir(paths.uploadsDir).catch(() => []);
     expect(leftover).toEqual([]);

@@ -25,6 +25,7 @@
 - [Reading e-books](Reading-E-books.md)
 - [E-readers (OPDS)](E-readers-and-OPDS.md)
 - [Audiobooks](Audiobooks.md)
+- [Files and folders](Files-and-Folders.md)
 - [Household members](Household-Members.md)
 - [Appearance and languages](Appearance-and-Languages.md)
 
