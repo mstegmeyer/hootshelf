@@ -64,5 +64,15 @@ public class ReaderSupportModule: Module {
       let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
       return scene?.screen.traitCollection.userInterfaceStyle == .dark ? "dark" : "light"
     }.runOnQueue(.main)
+
+    View(ReaderAppearanceView.self) {
+      Prop("dark") { (view: ReaderAppearanceView, dark: Bool?) in
+        view.overrideUserInterfaceStyle = dark.map { $0 ? .dark : .light } ?? .unspecified
+      }
+    }
   }
 }
+
+/// Draws the system's controls inside it for the reader's theme instead of the device's appearance. Only for the
+/// controls themselves: `react-native-screens` reports a sheet's own appearance to React Native as the device's.
+public final class ReaderAppearanceView: ExpoView {}
