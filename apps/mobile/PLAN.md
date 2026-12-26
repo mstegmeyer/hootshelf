@@ -143,6 +143,10 @@ Above the books is a row of chips. The first is the sort: an up-and-down arrows 
 70. "Undo all" takes back only what the last "Move all here" moved, until the list is opened again; from then on each row has its own "Undo".
 71. A check whose place was deleted is hidden. Signing out deletes the checks, and its question says so.
 72. Tapping a place on Locations opens the Library with only its books (the places inside included), without the search, filters and sort set before; editing is in the row's "…" menu. A place without books is not a tap target. A check's progress line in the row is information only; the menu continues it.
+73. "Read along" and "Search in audiobook" show in the full player only for an audiobook with a transcript. The text takes the cover's place and stays open for that audiobook, also when the player is opened again, until it is closed or the app ends. The screen stays on while the text is open and the audiobook plays.
+74. The text follows until it is scrolled by hand; "Back to the current line" or choosing a line makes it follow again. Under a screen reader it never moves by itself. Choosing a line plays from its exact start, also while paused, and offers "Back to where you were".
+75. The lines of a downloaded audiobook are kept with its download: fetched when it is complete, and looked at again once per launch and whenever the player opens it, so that a transcript made later arrives without a new download. Lines are shown only for the audio they were made for.
+76. Searching for a line needs the server. Without a connection its buttons are disabled, and the Library lists only books, without a message.
 
 ## Stack
 

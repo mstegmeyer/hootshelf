@@ -65,8 +65,9 @@ book's page, open the audiobook's "…" menu and choose
 **Transcript…**. There you can have your browser
 [write one](#transcribing-in-the-browser) or upload a WebVTT file (.vtt).
 Everyone in the household can add, search and remove it. Lines are then found in the
-[Library](Library-and-Places.md) and [in the player](Listening.md#search-in-audiobook)
-of the web app.
+[Library](Library-and-Places.md) and [in the player](Listening.md#search-in-audiobook),
+in the browser and in the phone apps. Transcripts are added and removed only in
+the browser.
 
 Upload one file for the whole audiobook, or one for each of its audio files.
 Name each like its audio file, such as `01 - Chapter 1.vtt`; if the names do not
