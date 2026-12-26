@@ -32,6 +32,7 @@ import {
   ebookAside,
   recordPending,
   temporaryPath,
+  undoPending,
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import {
@@ -195,6 +196,10 @@ async function writeWithMetadata(
 // and removing empty ones, take these turns too, always inside a book's.
 const names = "ebook names";
 
+/** For the start of every change of a stored e-book, in the book's turn. */
+const undoLeftOver = (db: Db, ebookDir: string, fileId: string) =>
+  inTurn(names, () => undoPending(db, ebookDir, fileId));
+
 /**
  * Puts an uploaded file into the e-book folder as the book's file of its
  * format, replacing one of that format when `replace` is set. A book without
@@ -233,6 +238,7 @@ async function storeInTurn(
     .from(bookFile)
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
     .get();
+  if (existing) await undoLeftOver(db, ebookDir, existing.id);
   const named = bookNames(db, bookId);
   const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
@@ -443,6 +449,7 @@ async function syncInTurn(
   for (const file of files) {
     const { format } = file;
     if (format === "audio") continue;
+    await undoLeftOver(db, ebookDir, file.id);
     if (!existsSync(join(ebookDir, file.path))) {
       missing++;
       continue;
@@ -495,6 +502,7 @@ export function removeEbook(
   return inTurn(bookId, async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
+    await undoLeftOver(db, ebookDir, file.id);
     await rm(join(ebookDir, file.path), { force: true });
     await inTurn(names, () => removeEmptyParents(ebookDir, file.path));
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();

@@ -143,13 +143,13 @@ export function createSwapper(options: {
 }
 
 /**
- * Undoes what an earlier change of the audiobook could not undo, before the
- * next change: a start later on would take that one's files for the earlier's.
+ * Undoes what an earlier change of the stored file, an e-book or an audiobook,
+ * could not undo, before the next change: a start later on would take that
+ * one's files for the earlier's.
  */
 export async function undoPending(db: Db, root: string, fileId: string) {
   for (const { key, entry } of pendingEntries(db)) {
-    if (entry?.root !== "audiobook" || entry.fileId !== fileId) continue;
-    if (isGone(root, entry)) continue;
+    if (entry?.fileId !== fileId || isGone(root, entry)) continue;
     await undo(db, root, key, entry);
     clearPending(db, key);
   }

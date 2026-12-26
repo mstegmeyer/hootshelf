@@ -1270,6 +1270,88 @@ describe("recovering at startup", () => {
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
   });
 
+  /** A book with a PDF whose first replacement is still to come. */
+  async function withPdf(
+    title = "Dune",
+    t?: Awaited<ReturnType<typeof setup>>,
+  ) {
+    const { app, token, call, attach, onDisk, ...rest } = t ?? (await setup());
+    const { id } = (await call("/books", "POST", { title, copy: {} }))
+      .body as Book;
+    const { files } = (await attach(id, buildPdf(`first ${title}`))).body;
+    const file = files[0] as BookFile;
+    return { app, token, call, attach, onDisk, ...rest, id, file };
+  }
+
+  /** The same after a replacement that the disk interrupted for good: the old file is still aside. */
+  async function withFailedReplacement(pattern = defaultPatterns.ebook) {
+    const t = await withPdf();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    storeFilePatterns(t.app.db, { ...defaultPatterns, ebook: pattern });
+    const upload = await t.app.upload(t.token, [
+      { name: "book.pdf", bytes: buildPdf("second") },
+    ]);
+    const fail = async () => {
+      holds.set("rename", fail);
+      throw new Error("No disk");
+    };
+    holds.set("rename", async () => {
+      holds.set("rename", fail);
+    });
+    const failed = await t.call(`/books/${t.id}/files`, "POST", {
+      upload,
+      replace: true,
+    });
+    expect(failed.status).toBe(500);
+    expect(existsSync(t.onDisk(t.file.path))).toBe(false);
+    expect(pendingEntries(t.app.db)).toHaveLength(1);
+    return { ...t, upload, mount: () => holds.delete("rename") };
+  }
+
+  it.each([defaultPatterns.ebook, "{title}/{title}"])(
+    "keeps an e-book that was replaced after a replacement that failed, under %s",
+    async (pattern) => {
+      const t = await withFailedReplacement(pattern);
+      const again = () =>
+        t.call(`/books/${t.id}/files`, "POST", {
+          upload: t.upload,
+          replace: true,
+        });
+      expect((await again()).status).toBe(500);
+      expect(pendingEntries(t.app.db)).toHaveLength(1);
+
+      t.mount();
+      expect((await again()).status).toBe(201);
+      await recover(t.app);
+      const [row] = t.app.db.select().from(bookFile).all();
+      expect(readFileSync(t.onDisk(row?.path ?? ""), "latin1")).toContain(
+        "second",
+      );
+      expect(
+        readdirSync(t.app.ebookDir, { recursive: true }).filter((name) =>
+          /\.(pdf|tmp)$/.test(String(name)),
+        ),
+      ).toEqual([row?.path]);
+    },
+  );
+
+  it("moves an e-book although its replacement before that failed", async () => {
+    const t = await withFailedReplacement();
+    t.mount();
+    await t.call(`/books/${t.id}`, "PATCH", { title: "Renamed" });
+    expect(readdirSync(t.onDisk("Unknown author"))).toEqual(["Renamed.pdf"]);
+    await recover(t.app);
+  });
+
+  it("removes an e-book for good although its replacement before that failed", async () => {
+    const t = await withFailedReplacement();
+    t.mount();
+    const removed = await t.call(`/files/${t.file.id}`, "DELETE");
+    expect(removed.status).toBe(200);
+    await recover(t.app);
+    expect(readdirSync(t.app.ebookDir)).toEqual([]);
+  });
+
   it("leaves alone what was stored after a new e-book that failed", async () => {
     const { app, call, attach } = await setup();
     const added = (await call("/books", "POST", { title: "Dune", copy: {} }))
