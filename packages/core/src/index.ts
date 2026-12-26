@@ -17,7 +17,7 @@ export {
   latestPublishedYear,
 } from "./book-numbers.ts";
 export { type BookQuery, parseBookQuery } from "./book-query.ts";
-export { closeMatches } from "./close-match.ts";
+export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
@@ -74,6 +74,14 @@ export {
   maxLoanNote,
   maxPages,
 } from "./limits.ts";
+export {
+  hitLeadMs,
+  isPhraseHit,
+  isWordsHit,
+  lineQuery,
+  minSearchLetters,
+  searchWords,
+} from "./line-search.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export {
@@ -211,5 +219,15 @@ export {
   timeOf,
   trackAt,
 } from "./timeline.ts";
+export {
+  readTranscript,
+  type Transcript,
+  type TranscriptFile,
+  type TranscriptPart,
+  type TranscriptRefusal,
+  type TranscriptTrack,
+  trackOfUnknownLength,
+} from "./transcripts.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
+export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";

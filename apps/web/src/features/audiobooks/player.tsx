@@ -32,6 +32,7 @@ type Player = Pick<
   Pick<
     PlayerController,
     | "open"
+    | "openAt"
     | "close"
     | "flush"
     | "toggle"
