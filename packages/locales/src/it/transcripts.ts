@@ -75,6 +75,8 @@ export default {
     left: "ancora circa {{time}}",
     keepOpen:
       "Tieni aperta questa scheda e non lasciare che il computer vada in stop. Puoi continuare a usare Hootshelf.",
+    keepVisible:
+      "Tieni visibile questa scheda e non lasciare che il computer vada in stop: Safari va in pausa poco dopo che la scheda è nascosta o coperta. Puoi continuare a usare Hootshelf.",
     stop: "Interrompi",
     waiting: "Questo audiolibro è il prossimo in coda, dopo “{{title}}”.",
     leaveLine: "Togli dalla coda",
@@ -90,12 +92,11 @@ export default {
     made_other: "Creata nel browser il {{date}} · {{formatted}} righe",
     cannot: {
       noHttps:
-        "La trascrizione funziona solo con Chrome su un computer e richiede una connessione HTTPS.",
+        "La trascrizione funziona solo su un computer e richiede una connessione HTTPS.",
       howHttps: "Come configurarla",
-      notChrome:
-        "Per ora la trascrizione funziona solo con Chrome su un computer.",
+      notComputer: "La trascrizione funziona solo su un computer.",
       noGraphics:
-        "Il chip grafico di questo computer non riesce a eseguire il modello vocale.",
+        "Questo browser o il chip grafico di questo computer non riesce a eseguire il modello vocale. Prova con una versione recente di Chrome, Safari o Firefox.",
       language:
         "Il modello vocale non conosce la lingua di questo audiolibro ({{language}}).",
     },

@@ -75,6 +75,8 @@ export default {
     left: "tiempo restante : unos {{time}}",
     keepOpen:
       "Deja esta pestaña abierta y el ordenador encendido, sin suspenderse. Puedes seguir usando Hootshelf.",
+    keepVisible:
+      "Deja esta pestaña visible y el ordenador encendido, sin suspenderse: Safari se pausa poco después de que la pestaña quede oculta o tapada. Puedes seguir usando Hootshelf.",
     stop: "Detener",
     waiting:
       "Este audiolibro es el siguiente en la cola, después de “{{title}}”.",
@@ -91,12 +93,11 @@ export default {
     made_other: "Creada en el navegador el {{date}} · {{formatted}} líneas",
     cannot: {
       noHttps:
-        "La transcripción solo funciona en Chrome en un ordenador y necesita una conexión HTTPS.",
+        "La transcripción solo funciona en un ordenador y necesita una conexión HTTPS.",
       howHttps: "Cómo configurarla",
-      notChrome:
-        "Por ahora, la transcripción solo funciona en Chrome en un ordenador.",
+      notComputer: "La transcripción solo funciona en un ordenador.",
       noGraphics:
-        "El chip gráfico de este ordenador no puede ejecutar el modelo de voz.",
+        "Este navegador o el chip gráfico de este ordenador no puede ejecutar el modelo de voz. Prueba con una versión actual de Chrome, Safari o Firefox.",
       language:
         "El modelo de voz no conoce el idioma de este audiolibro ({{language}}).",
     },

@@ -75,6 +75,8 @@ export default {
     left: "noch etwa {{time}}",
     keepOpen:
       "Lass diesen Tab offen und den Computer wach. Du kannst Hootshelf weiter benutzen.",
+    keepVisible:
+      "Lass diesen Tab sichtbar und den Computer wach: Safari pausiert bald, wenn der Tab verborgen oder verdeckt ist. Du kannst Hootshelf weiter benutzen.",
     stop: "Anhalten",
     waiting: "Dieses Hörbuch kommt als Nächstes dran, nach „{{title}}“.",
     leaveLine: "Aus der Warteschlange nehmen",
@@ -90,12 +92,11 @@ export default {
     made_other: "Im Browser erstellt am {{date}} · {{formatted}} Zeilen",
     cannot: {
       noHttps:
-        "Transkribieren geht nur mit Chrome auf einem Computer und braucht eine HTTPS-Verbindung.",
+        "Transkribieren geht nur auf einem Computer und braucht eine HTTPS-Verbindung.",
       howHttps: "So richtest du das ein",
-      notChrome:
-        "Transkribieren geht bisher nur mit Chrome auf einem Computer.",
+      notComputer: "Transkribieren geht nur auf einem Computer.",
       noGraphics:
-        "Der Grafikchip dieses Computers kann das Sprachmodell nicht ausführen.",
+        "Dieser Browser oder der Grafikchip dieses Computers kann das Sprachmodell nicht ausführen. Versuch es mit einer aktuellen Version von Chrome, Safari oder Firefox.",
       language:
         "Das Sprachmodell kennt die Sprache dieses Hörbuchs nicht ({{language}}).",
     },

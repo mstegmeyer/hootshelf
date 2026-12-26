@@ -75,6 +75,8 @@ export default {
     left: "encore environ {{time}}",
     keepOpen:
       "Gardez cet onglet ouvert et l’ordinateur éveillé. Vous pouvez continuer à utiliser Hootshelf.",
+    keepVisible:
+      "Gardez cet onglet visible et l’ordinateur éveillé : Safari se met en pause peu après que l’onglet est masqué ou recouvert. Vous pouvez continuer à utiliser Hootshelf.",
     stop: "Arrêter",
     waiting:
       "Ce livre audio est le prochain dans la file, après « {{title}} ».",
@@ -91,12 +93,11 @@ export default {
     made_other: "Créée dans le navigateur le {{date}} · {{formatted}} lignes",
     cannot: {
       noHttps:
-        "La transcription ne fonctionne que dans Chrome sur un ordinateur et nécessite une connexion HTTPS.",
+        "La transcription ne fonctionne que sur un ordinateur et nécessite une connexion HTTPS.",
       howHttps: "Comment la mettre en place",
-      notChrome:
-        "Pour l’instant, la transcription ne fonctionne que dans Chrome sur un ordinateur.",
+      notComputer: "La transcription ne fonctionne que sur un ordinateur.",
       noGraphics:
-        "La puce graphique de cet ordinateur ne peut pas faire tourner le modèle vocal.",
+        "Ce navigateur ou la puce graphique de cet ordinateur ne peut pas faire tourner le modèle vocal. Essayez avec une version récente de Chrome, Safari ou Firefox.",
       language:
         "Le modèle vocal ne connaît pas la langue de ce livre audio ({{language}}).",
     },

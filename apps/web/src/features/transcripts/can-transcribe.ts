@@ -1,23 +1,25 @@
-export type Obstacle = "noHttps" | "notChrome" | "noGraphics";
+export type Obstacle = "noHttps" | "notComputer" | "noGraphics";
+
+// iPads say they are Macs, and no Mac has a touch screen.
+const isPhoneOrTablet = (userAgent: string, maxTouchPoints: number) =>
+  /Android|iPhone|iPad/.test(userAgent) ||
+  (userAgent.includes("Macintosh") && maxTouchPoints > 1);
 
 /** Why this browser cannot transcribe, or `null` when it can. Checked in this order. */
 export async function transcribeObstacle(browser: {
   isSecureContext: boolean;
-  userAgentData?: { mobile: boolean; brands: { brand: string }[] };
+  userAgent: string;
+  maxTouchPoints: number;
   gpu?: {
     requestAdapter(): Promise<{
       features: { has(name: string): boolean };
     } | null>;
   };
 }): Promise<Obstacle | null> {
-  // Plain HTTP hides `userAgentData` and `gpu`, so it has to be told apart first.
+  // Plain HTTP hides `gpu`, so it has to be told apart first.
   if (!browser.isSecureContext) return "noHttps";
-  const { userAgentData, gpu } = browser;
-  const isDesktopChrome =
-    userAgentData &&
-    !userAgentData.mobile &&
-    userAgentData.brands.some(({ brand }) => brand === "Google Chrome");
-  if (!isDesktopChrome) return "notChrome";
+  const { userAgent, maxTouchPoints, gpu } = browser;
+  if (isPhoneOrTablet(userAgent, maxTouchPoints)) return "notComputer";
   const adapter = await gpu?.requestAdapter().catch(() => null);
   return adapter?.features.has("shader-f16") ? null : "noGraphics";
 }

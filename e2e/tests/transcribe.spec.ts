@@ -20,21 +20,22 @@ type PretendWorker = {
 type PretendWindow = Window & { pretendWorkers: PretendWorker[] };
 
 /**
- * Playwright's browsers are not Google Chrome and CI has no graphics chip, so
- * the page is told it has both, and the transcriber is a worker that only says
- * what the test tells it to. Every other worker stays real.
+ * CI has no graphics chip, so the page is told whether there is one, and the
+ * transcriber is a worker that only says what the test tells it to. Every
+ * other worker stays real.
  */
-const pretendChrome = (page: Page) =>
-  page.addInitScript(() => {
+const pretendComputer = (page: Page, { hasGraphics = true } = {}) =>
+  page.addInitScript((hasGraphics) => {
+    const adapter = hasGraphics ? { features: { has: () => true } } : null;
     const browser = {
-      userAgentData: {
-        mobile: false,
-        brands: [{ brand: "Google Chrome" }],
-      },
-      gpu: { requestAdapter: async () => ({ features: { has: () => true } }) },
+      userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
+      gpu: { requestAdapter: async () => adapter },
     };
     for (const [name, value] of Object.entries(browser)) {
-      Object.defineProperty(navigator, name, { get: () => value });
+      Object.defineProperty(navigator, name, {
+        get: () => value,
+        configurable: true,
+      });
     }
 
     const workers: PretendWorker[] = [];
@@ -58,7 +59,7 @@ const pretendChrome = (page: Page) =>
         return worker;
       },
     });
-  });
+  }, hasGraphics);
 
 /** The `count`th transcriber the page starts, once it has been told what to do. */
 async function startedWorker(page: Page, count: number) {
@@ -102,12 +103,12 @@ test.describe("on a computer", () => {
   test.beforeEach(() => {
     test.skip(
       test.info().project.name !== "desktop",
-      "only Chrome on a computer transcribes",
+      "only a computer transcribes",
     );
   });
 
   test("transcribes, stops and goes on", async ({ page, audiobookDir }) => {
-    await pretendChrome(page);
+    await pretendComputer(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
 
@@ -183,7 +184,7 @@ test.describe("on a computer", () => {
     page,
     audiobookDir,
   }) => {
-    await pretendChrome(page);
+    await pretendComputer(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
 
@@ -205,16 +206,20 @@ test("explains why it cannot transcribe", async ({ page, audiobookDir }) => {
   await setupAdmin(page);
   const book = await addAudiobook(page, audiobookDir, "sv");
 
+  const isPhone = test.info().project.name === "phone";
+  if (!isPhone) await pretendComputer(page, { hasGraphics: false });
   const dialog = await openTranscript(page, book.id);
   await expect(dialog).toContainText(
-    "Transcribing works only in Chrome on a computer for now.",
+    isPhone
+      ? "Transcribing works only on a computer."
+      : "Try a current version of Chrome, Safari or Firefox.",
   );
   await expect(transcribe(dialog)).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: "Upload a transcript" }),
   ).toBeVisible();
 
-  await pretendChrome(page);
+  await pretendComputer(page);
   await openTranscript(page, book.id);
   await expect(dialog).toContainText(
     "The speech model does not know this audiobook's language (Swedish).",

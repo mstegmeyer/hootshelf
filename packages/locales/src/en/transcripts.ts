@@ -73,6 +73,8 @@ const transcripts = {
     left: "about {{time}} left",
     keepOpen:
       "Keep this tab open and the computer awake. You can go on using Hootshelf.",
+    keepVisible:
+      "Keep this tab visible and the computer awake: Safari pauses soon after the tab is hidden or covered. You can go on using Hootshelf.",
     stop: "Stop",
     waiting: "This audiobook is next in line, after “{{title}}”.",
     leaveLine: "Take it out of the line",
@@ -87,10 +89,11 @@ const transcripts = {
     made_other: "Made in the browser on {{date}} · {{formatted}} lines",
     cannot: {
       noHttps:
-        "Transcribing works only in Chrome on a computer and needs an HTTPS connection.",
+        "Transcribing works only on a computer and needs an HTTPS connection.",
       howHttps: "How to set it up",
-      notChrome: "Transcribing works only in Chrome on a computer for now.",
-      noGraphics: "This computer's graphics chip cannot run the speech model.",
+      notComputer: "Transcribing works only on a computer.",
+      noGraphics:
+        "This browser or this computer's graphics chip cannot run the speech model. Try a current version of Chrome, Safari or Firefox.",
       language:
         "The speech model does not know this audiobook's language ({{language}}).",
     },
