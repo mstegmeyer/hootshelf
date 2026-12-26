@@ -28,6 +28,19 @@ function cut(text: string) {
     .join("");
 }
 
+/**
+ * The name without dots and spaces around it: no hidden files, and Windows
+ * drops them at the end. A pattern for the end would take ever longer for a
+ * name with many of them in the middle.
+ */
+function withoutOuterDots(name: string) {
+  let start = 0;
+  let end = name.length;
+  while (start < end && ". ".includes(name.charAt(start))) start++;
+  while (end > start && ". ".includes(name.charAt(end - 1))) end--;
+  return name.slice(start, end);
+}
+
 /** A file or folder name that every common file system accepts, but for its length if `whole`. */
 export function safeName(text: string, { whole = false } = {}) {
   const allowed = text
@@ -35,9 +48,7 @@ export function safeName(text: string, { whole = false } = {}) {
     .replace(/\s+/g, " ")
     .replace(forbidden, "_")
     .trim();
-  let name = whole ? allowed : cut(allowed);
-  // No hidden files, and Windows drops trailing dots and spaces.
-  name = name.replace(/^[.\s]+|[.\s]+$/g, "");
+  let name = withoutOuterDots(whole ? allowed : cut(allowed));
   if (reserved.test(name)) name = `${name}_`;
   return name || "_";
 }
