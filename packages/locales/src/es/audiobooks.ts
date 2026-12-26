@@ -87,6 +87,7 @@ export default {
     sleepLess: "{{count}} minutos menos",
     sleepMore: "{{count}} minutos más",
     sleepStart: "Iniciar",
+    sleepDone: "Listo",
     sleepTurnOff: "Desactivar",
   },
   listening: {
