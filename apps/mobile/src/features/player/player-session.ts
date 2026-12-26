@@ -1,7 +1,9 @@
 import {
+  chapterAt,
   markLeadMs,
   newerPlaceWaitMs,
   opensAt,
+  placeAfterPause,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,
@@ -17,7 +19,9 @@ import { isDownloaded } from "../../data/downloads.ts";
 import { getBook } from "../../data/library.ts";
 import {
   forgetOpenPlayer,
+  isChosenPlace,
   openPlayerToRestore,
+  rememberChosenPlace,
   rememberOpenPlayer,
   stillPlayable,
 } from "../../data/open-player.ts";
@@ -124,6 +128,12 @@ let untouched = false;
 let ownLocator: string | null = null;
 /** A play asking the server for a newer place; `waiting` while the audio has not started. */
 let asking: { since: number; waiting: boolean } | null = null;
+/** When the audio stopped, or the place it is at was reached; `null` once that pause is over. */
+let pausedAt: number | null = null;
+/** The furthest place heard before going back after a pause: what is saved until it is passed. */
+let heardTo: number | null = null;
+/** Whether the last play after a pause went back. */
+let wentBack = false;
 const listeners = new Set<() => void>();
 
 function publish(next: PlayerSession | null) {
@@ -164,18 +174,22 @@ function stopAsking() {
   asking = null;
 }
 
+/** The place to keep: going back after a pause must not move it backwards. */
+const placeHeard = (time: number) => Math.max(time, heardTo ?? 0);
+
 /** Saves the place unless it has not moved: a paused player must not outdate one saved on another device. */
 function keepPlace(s: PlayerSession, time: number) {
-  const { locator } = placeOf(time, s.line.duration);
+  const place = placeHeard(time);
+  const { locator } = placeOf(place, s.line.duration);
   if (locator === ownLocator) return;
   ownLocator = locator;
-  savePlace(s.line, time);
+  savePlace(s.line, place);
 }
 
 function flush(s: PlayerSession, time: number) {
   if (untouched || isAsking()) return;
   keepPlace(s, time);
-  logProgress(s.line, time);
+  logProgress(s.line, placeHeard(time));
   lastSaved = lastLogged = Date.now();
   sendLogged();
   void sendPositions();
@@ -329,6 +343,35 @@ function onFailed() {
   if (copyBroken && session?.playing) giveUp();
 }
 
+function pauseBegins(s: PlayerSession) {
+  // Nothing was heard since Play: the pause goes on, and a play that went back
+  // does not go back once more.
+  if (pausedAt !== null || (untouched && wentBack)) return;
+  pausedAt = s.waiting ? silentSince : Date.now();
+}
+
+/** Where playing goes on from `place`, a little earlier after a pause. */
+function afterPause(s: PlayerSession, place: number) {
+  const reachedAt = pausedAt;
+  pausedAt = null;
+  if (
+    reachedAt === null ||
+    !playerSettings(localDb).rewind ||
+    isChosenPlace(localDb, s.fileId, place)
+  ) {
+    return place;
+  }
+  const from = placeAfterPause({
+    reachedAt,
+    now: Date.now(),
+    place,
+    floor: chapterAt(s.line, place).start,
+  });
+  wentBack = from < place;
+  if (wentBack) heardTo = placeHeard(place);
+  return from;
+}
+
 /** Paused from outside during a wait for the server. */
 function onSilentPause() {
   if (session?.playing && !asking?.waiting) pauseNow();
@@ -338,6 +381,7 @@ function pauseNow() {
   const s = session;
   if (!s) return;
   stopAsking();
+  pauseBegins(s);
   nextLook = null;
   engine?.pause();
   update({ playing: false, waiting: false });
@@ -365,26 +409,29 @@ function onStatus(status: EngineStatus) {
   }
   // After a pause the engine still reports a slightly later time, which is not a move.
   if (!playing && !s.playing) return;
-  const heard =
-    s.playing && status.playing && Math.abs(time - s.time) >= movedMs;
+  if (!s.playing) {
+    // Played from outside: a headset's button, the lock screen, the end of a
+    // call. The audio may have run for a while, but the pause was at `s.time`.
+    update({ playing });
+    untouched = true;
+    askForNewerPlace(false);
+    playOn(true);
+    return;
+  }
+  const heard = status.playing && Math.abs(time - s.time) >= movedMs;
   update({ time, playing, waiting: s.waiting && playing && !heard });
   if (heard) {
     movedAt = Date.now();
     looks = 0;
     triedLoads = 0;
-    untouched = false;
     // The system brought the track back by itself.
     if (s.waiting) askForNewerPlace(false);
-  }
-  if (!s.playing) {
-    // Played from outside: a headset's button, the lock screen, the end of a call.
-    askForNewerPlace(false);
-    playOn(true);
-    return;
+    untouched = false;
   }
   if (!playing) {
     // Paused from outside: the lock screen, a call, another app's sound.
     stopAsking();
+    pauseBegins(s);
     flush(s, time);
     return;
   }
@@ -399,7 +446,7 @@ function onStatus(status: EngineStatus) {
     lastSaved = now;
   }
   if (now - lastLogged >= logEvery) {
-    logProgress(s.line, time);
+    logProgress(s.line, placeHeard(time));
     lastLogged = now;
   }
 }
@@ -433,7 +480,10 @@ function onFinished() {
   }
   const start = timeOf(s.line, next, 0);
   const due = sleepDue(s.sleep, Date.now(), start);
-  if (due) update({ sleep: null });
+  if (due) {
+    update({ sleep: null });
+    pauseBegins(s);
+  }
   loadTrack(start, !due);
 }
 
@@ -468,11 +518,12 @@ export async function openPlayer(file: {
   openingAutoplay = autoplay;
   const userId = getSession().user?.id ?? "";
   const stored = positionToOpen(localDb, file.fileId);
+  const storedTime = timeOfPlace(stored);
   const start =
     file.from ??
     opensAt(
       line,
-      timeOfPlace(stored),
+      storedTime,
       getMyReading(localDb, userId, file.bookId)?.current?.time ?? null,
     );
   const { rate } = playerSettings(localDb);
@@ -510,6 +561,12 @@ export async function openPlayer(file: {
   from = null;
   copyToFetch = "first";
   ownLocator = stored?.locator ?? null;
+  heardTo = null;
+  pausedAt = null;
+  wentBack = false;
+  if (file.from !== undefined) {
+    rememberChosenPlace(localDb, file.fileId, file.from);
+  } else if (stored && start === storedTime) pausedAt = stored.reachedAt;
   lastSaved = lastLogged = Date.now();
   publish({
     bookId: file.bookId,
@@ -638,12 +695,13 @@ export function playPlayer() {
 
 function askForNewerPlace(waiting: boolean) {
   const own = { since: Date.now(), waiting };
+  const resumes = untouched;
   const end = () => {
     if (asking !== own) return;
     const inTime = isAsking();
     asking = null;
     if (own.waiting) playOn();
-    else if (inTime) playOn(true);
+    else if (inTime) playOn(true, resumes);
   };
   asking = own;
   // The next timed save would put the old place over a newer one.
@@ -652,8 +710,12 @@ function askForNewerPlace(waiting: boolean) {
   void sendPositions().then(end);
 }
 
-/** `running`: the audio plays already, so only a newer place changes something. */
-function playOn(running = false) {
+/**
+ * `running`: the audio plays already, so only another place changes something.
+ * `resumes`: this ends a pause, not a wait for the connection, after which
+ * nothing goes back.
+ */
+function playOn(running = false, resumes = untouched) {
   const s = session;
   if (!s || !engine) return;
   // A timer that ran out while paused would stop this play at once.
@@ -661,15 +723,31 @@ function playOn(running = false) {
   const stored = positionToOpen(localDb, s.fileId);
   if (stored && stored.locator !== ownLocator) {
     ownLocator = stored.locator;
-    const time = opensAt(s.line, timeOfPlace(stored), null);
+    heardTo = null;
+    const storedTime = timeOfPlace(stored);
+    const place = opensAt(s.line, storedTime, null);
+    pausedAt = resumes && place === storedTime ? stored.reachedAt : null;
+    const time = afterPause(s, place);
     update({ sleep: sleepAfterMove(sleep, s.line, time) });
     loadTrack(time, true);
     return;
   }
   update({ sleep });
-  if (!running && (s.atEnd || !keepsTrack(s))) {
-    loadTrack(s.atEnd ? 0 : s.time, true);
+  if (!running && s.atEnd) {
+    heardTo = null;
+    loadTrack(0, true);
     return;
+  }
+  const time = afterPause(s, s.time);
+  const { index, offset } = trackAt(s.line, time);
+  if ((!running && !keepsTrack(s)) || (time < s.time && index !== trackIndex)) {
+    loadTrack(time, true);
+    return;
+  }
+  if (time < s.time) {
+    engine.seek(offset);
+    lastSeek = Date.now();
+    update({ time });
   }
   if (!running) engine.play();
   fetchCopy();
@@ -693,7 +771,11 @@ export function seekTo(time: number) {
   const starts = asking?.waiting ?? false;
   asking = null;
   untouched = false;
-  const target = Math.min(Math.max(time, 0), s.line.duration);
+  const target = Math.round(Math.min(Math.max(time, 0), s.line.duration));
+  if (s.playing) pausedAt = null;
+  // Going back by hand moves the saved place too.
+  if (target < s.time) heardTo = null;
+  rememberChosenPlace(localDb, s.fileId, target);
   if (trackAt(s.line, target).index === trackIndex && keepsTrack(s)) {
     engine.seek(trackAt(s.line, target).offset);
     if (starts) engine.play();

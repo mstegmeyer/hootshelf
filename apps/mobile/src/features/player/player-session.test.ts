@@ -1,10 +1,16 @@
-import { toIsoDate } from "@hootshelf/core";
+import { toIsoDate, trackAt } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { recordDownload } from "../../data/downloads.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { getMyReading } from "../../data/reading.ts";
-import type { LocalDb } from "../../data/schema.ts";
+import {
+  audioChapter,
+  audioTrack,
+  book,
+  type LocalDb,
+} from "../../data/schema.ts";
 import {
   addAudiobooks,
   localCopy,
@@ -165,7 +171,7 @@ async function setup({ streams = false } = {}) {
           param: { fileId },
           json: {
             locator: String(time),
-            fraction: time / 5000,
+            fraction: Math.min(1, time / 5000),
             reachedAt: Date.now(),
           },
         }),
@@ -179,6 +185,9 @@ async function setup({ streams = false } = {}) {
     },
   };
 }
+
+const pass = (ms: number) =>
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + ms });
 
 beforeEach(async () => {
   // The player remembers its last seek in the module.
@@ -383,9 +392,9 @@ test("Play from outside, such as a headset's button, moves to the newer place to
   const h = await setup();
   await h.open();
   await h.pauseAt(500);
+  pass(60_000);
   await h.listenElsewhere(1800);
   phone.engine.load.mockClear();
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
 
   phone.status({ playing: true, buffering: false, offset: 520 });
   phone.status({ playing: true, buffering: false, offset: 1020 });
@@ -723,6 +732,7 @@ test("a waiting player leaves a newer place from another device alone, and goes 
   await h.sync();
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
   await h.listenElsewhere(1800);
+  pass(60_000);
 
   for (const listener of phone.appState) listener("background");
   expect(await h.placeOnServer()).toBe(1800);
@@ -821,7 +831,7 @@ async function waitOut(
   }
 }
 
-test("ten minutes without a sound end the waiting, and Play goes on from there", async () => {
+test("ten minutes without a sound end the waiting as a pause does", async () => {
   const h = await streaming();
   h.net.fault = () => "fail";
   phone.fail();
@@ -835,9 +845,10 @@ test("ten minutes without a sound end the waiting, and Play goes on from there",
     time: 1200,
   });
 
+  // A pause of ten minutes by now, so Play goes back to the chapter's start.
   h.net.fault = () => undefined;
   player.playPlayer();
-  await h.loads(h.fromServer(0), 1200);
+  await h.loads(h.fromServer(0), 0);
 });
 
 test("the server coming back after ten minutes does not start it", async () => {
@@ -891,4 +902,286 @@ test("a sleep timer that runs out while it waits ends the waiting", async () => 
       sleep: null,
     });
   });
+});
+
+const second = 1000;
+const minute = 60 * second;
+const day = 24 * 60 * minute;
+
+/**
+ * An audiobook of 100 and 200 seconds with chapters at 0:00, 1:00 and 2:30,
+ * heard up to `time` and paused there.
+ */
+async function pausedAt(time: number, options: { streams?: boolean } = {}) {
+  const h = await setup(options);
+  for (const [position, duration] of [100_000, 200_000].entries()) {
+    h.db
+      .update(audioTrack)
+      .set({ duration })
+      .where(eq(audioTrack.position, position))
+      .run();
+  }
+  h.db.delete(audioChapter).run();
+  for (const [position, start] of [0, 60_000, 150_000].entries()) {
+    h.db
+      .insert(audioChapter)
+      .values({
+        id: `c${position}`,
+        fileId: h.file.fileId,
+        position,
+        title: "",
+        start,
+      })
+      .run();
+  }
+  await h.open(time - second);
+  const line = player.getPlayerSession()?.line;
+  const offsetOf = (at: number) => (line ? trackAt(line, at).offset : 0);
+  /** The audio reaches a time in the track it plays. */
+  const reach = (at: number) => {
+    // Past the moment after a seek in which reports are not trusted.
+    pass(1500);
+    phone.status({ playing: true, buffering: false, offset: offsetOf(at) });
+  };
+  const forget = () => {
+    for (const call of [
+      phone.engine.play,
+      phone.engine.load,
+      phone.engine.seek,
+    ])
+      call.mockClear();
+  };
+  reach(time);
+  player.pausePlayer();
+  await h.sync();
+  forget();
+  return {
+    ...h,
+    reach,
+    /** Presses Play and tells where the book goes on. */
+    resume: async () => {
+      forget();
+      player.playPlayer();
+      await vi.waitFor(() =>
+        expect(
+          phone.engine.play.mock.calls.length +
+            phone.engine.load.mock.calls.length,
+        ).toBe(1),
+      );
+      return player.getPlayerSession()?.time;
+    },
+  };
+}
+
+test("after a pause, Play goes back a little, more after a longer one", async () => {
+  for (const [wait, at] of [
+    [9 * second, 130_000],
+    [minute, 125_000],
+    [20 * minute, 115_000],
+    [2 * day, 100_000],
+  ] as const) {
+    const h = await pausedAt(130_000);
+    pass(wait);
+    expect(await h.resume()).toBe(at);
+    expect(phone.engine.seek.mock.calls).toEqual(
+      at === 130_000 ? [] : [[at - 100_000]],
+    );
+    player.closePlayer();
+  }
+});
+
+test("going back reaches into the track before, but not the chapter before", async () => {
+  const h = await pausedAt(110_000);
+  pass(20 * minute);
+  expect(await h.resume()).toBe(95_000);
+  expect(phone.engine.load).toHaveBeenCalledWith(copy(0), {
+    offset: 95_000,
+    play: true,
+  });
+  player.closePlayer();
+
+  const late = await pausedAt(155_000);
+  pass(2 * day);
+  expect(await late.resume()).toBe(150_000);
+});
+
+test("a place chosen by hand plays from exactly there, also after a restart", async () => {
+  const h = await pausedAt(130_000);
+  player.seekTo(200_000.4);
+  pass(day);
+  expect(await h.resume()).toBe(200_000);
+
+  player.pausePlayer();
+  player.closePlayer();
+  pass(day);
+  await player.openPlayer({ ...h.file, autoplay: false });
+  expect(await h.resume()).toBe(200_000);
+
+  h.reach(210_000);
+  player.pausePlayer();
+  pass(day);
+  expect(await h.resume()).toBe(180_000);
+});
+
+test.each([
+  ["a skip", () => player.skip(30_000), 160_000],
+  ["a bookmark", () => player.jumpToMark(250_000), 240_000],
+  ["the way back", () => backAgain(), 130_000],
+])("Play does not go back after %s", async (_, move, at) => {
+  const h = await pausedAt(130_000);
+  move();
+  pass(day);
+  expect(await h.resume()).toBe(at);
+});
+
+function backAgain() {
+  player.jumpToMark(250_000);
+  player.seekTo(player.getPlayerSession()?.backTo ?? 0);
+}
+
+test("the pause counts from when the place was reached, also after a restart", async () => {
+  const h = await pausedAt(130_000);
+  player.closePlayer();
+  pass(2 * day);
+  await player.openPlayer({ ...h.file, autoplay: false });
+  expect(player.getPlayerSession()).toMatchObject({ time: 130_000 });
+  expect(await h.resume()).toBe(100_000);
+});
+
+test("a newer place from another device goes back by its own age", async () => {
+  const h = await pausedAt(130_000);
+  pass(2 * day);
+  await h.listenElsewhere(200_000);
+  pass(minute);
+  expect(await h.resume()).toBe(195_000);
+  expect(await h.placeOnServer()).toBe(200_000);
+});
+
+test("Play from outside goes back at once, and from the paused place", async () => {
+  const h = await pausedAt(130_000);
+  pass(20 * minute);
+  phone.status({ playing: true, buffering: false, offset: 32_000 });
+  expect(phone.engine.seek).toHaveBeenCalledExactlyOnceWith(15_000);
+  // Reported before the seek was done.
+  phone.status({ playing: true, buffering: false, offset: 32_500 });
+  expect(player.getPlayerSession()).toMatchObject({
+    time: 115_000,
+    playing: true,
+  });
+  await h.sync();
+  h.reach(118_000);
+  expect(player.getPlayerSession()).toMatchObject({ time: 118_000 });
+  expect(phone.engine.seek).toHaveBeenCalledOnce();
+  expect(phone.engine.play).not.toHaveBeenCalled();
+});
+
+test("in the background of Android, Play goes back before the audio starts", async () => {
+  vi.stubEnv("EXPO_OS", "android");
+  const h = await pausedAt(130_000);
+  phone.currentState = "background";
+  pass(20 * minute);
+  await h.listenElsewhere(200_000);
+  pass(minute);
+
+  player.playPlayer();
+  expect(phone.engine.seek).toHaveBeenCalledExactlyOnceWith(15_000);
+  expect(phone.engine.seek.mock.invocationCallOrder[0]).toBeLessThan(
+    phone.engine.play.mock.invocationCallOrder[0] ?? 0,
+  );
+  await vi.waitFor(() =>
+    expect(phone.engine.load).toHaveBeenCalledExactlyOnceWith(copy(1), {
+      offset: 95_000,
+      play: true,
+    }),
+  );
+});
+
+test("a Play that is paused before it is heard does not go back twice", async () => {
+  const h = await pausedAt(130_000);
+  pass(20 * minute);
+  player.playPlayer();
+  player.pausePlayer();
+  expect(player.getPlayerSession()).toMatchObject({ time: 130_000 });
+  expect(await h.resume()).toBe(115_000);
+
+  player.pausePlayer();
+  pass(20 * minute);
+  expect(await h.resume()).toBe(115_000);
+  expect(await h.placeOnServer()).toBe(130_000);
+});
+
+test("a status from before the pause, sent late, does not end it", async () => {
+  const h = await pausedAt(130_000);
+  pass(20 * minute);
+  await h.resume();
+  h.reach(120_000);
+  player.pausePlayer();
+  phone.status({ playing: true, buffering: false, offset: 20_100 });
+  phone.status({ playing: false, buffering: false, offset: 20_100 });
+  pass(20 * minute);
+  expect(await h.resume()).toBe(105_100);
+});
+
+test("going back can be switched off", async () => {
+  const h = await pausedAt(130_000);
+  changePlayerSettings({ rewind: false });
+  pass(day);
+  expect(await h.resume()).toBe(130_000);
+});
+
+test("going back moves neither the saved place nor the progress backwards", async () => {
+  const h = await pausedAt(130_000);
+  const { bookId } = h.file;
+  await ok(
+    h.admin.api.reading.books[":bookId"].$put({
+      param: { bookId },
+      json: { status: "reading", date: toIsoDate(new Date()) },
+    }),
+  );
+  await pullInto(h.db, h.admin.api);
+  h.db.update(book).set({ duration: 300_000 }).run();
+  const entries = () =>
+    getMyReading(h.db, h.admin.id, bookId)?.current?.entries.map(
+      ({ time }) => time,
+    );
+  await h.resume();
+  h.reach(131_000);
+  player.pausePlayer();
+  expect(entries()).toEqual([131_000]);
+
+  pass(2 * day);
+  expect(await h.resume()).toBe(101_000);
+  h.reach(105_000);
+  pass(2 * minute);
+  h.reach(110_000);
+  player.pausePlayer();
+  expect(entries()).toEqual([131_000]);
+  expect(await h.placeOnServer()).toBe(131_000);
+
+  await h.resume();
+  h.reach(140_000);
+  player.pausePlayer();
+  expect(entries()).toEqual([140_000, 131_000]);
+  expect(await h.placeOnServer()).toBe(140_000);
+});
+
+test("moving back by hand moves the saved place too", async () => {
+  const h = await pausedAt(130_000);
+  pass(20 * minute);
+  await h.resume();
+  h.reach(118_000);
+  player.skip(-15_000);
+  expect(await h.placeOnServer()).toBe(103_000);
+});
+
+test("the book played again from its end starts a new saved place", async () => {
+  const h = await pausedAt(299_000);
+  pass(20 * minute);
+  expect(await h.resume()).toBe(284_000);
+  phone.finish();
+  expect(player.getPlayerSession()).toMatchObject({ atEnd: true });
+  expect(await h.resume()).toBe(0);
+  h.reach(20_000);
+  player.pausePlayer();
+  expect(await h.placeOnServer()).toBe(20_000);
 });
