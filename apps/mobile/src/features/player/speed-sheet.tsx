@@ -1,15 +1,16 @@
+import { nearestRate, rateRange } from "@hootshelf/core";
 import { router, useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { nearestRate, rateRange } from "../../data/player-settings.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { IconButton } from "./controls.tsx";
-import { setRate, usePlayerSession } from "./player-session.ts";
+import { usePlayerSession } from "./player-session.ts";
+import { changePlayerSettings } from "./settings.ts";
 
 const marks = [0.5, 1, 1.5, 2];
 const markWidth = 48;
@@ -31,7 +32,7 @@ export function SpeedSheet() {
   const label = (value: number) => `${format.number(value)}×`;
   const choose = (value: number) => {
     const next = nearestRate(value);
-    if (next !== rate) setRate(next);
+    if (next !== rate) changePlayerSettings({ rate: next });
   };
   const chooseSteps = (steps: number) => choose(steps * rateRange.step);
 

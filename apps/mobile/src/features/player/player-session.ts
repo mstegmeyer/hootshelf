@@ -26,10 +26,7 @@ import {
   playerActionOnSession,
   timeOfPlace,
 } from "../../data/player-rules.ts";
-import {
-  playerSettings,
-  savePlayerSettings,
-} from "../../data/player-settings.ts";
+import { playerSettings } from "../../data/player-settings.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { getMyReading } from "../../data/reading.ts";
 import {
@@ -478,7 +475,7 @@ export async function openPlayer(file: {
       timeOfPlace(stored),
       getMyReading(localDb, userId, file.bookId)?.current?.time ?? null,
     );
-  const rate = playerSettings(localDb).rate;
+  const { rate } = playerSettings(localDb);
   const coverUri = book.thumbnailUrl ? thumbnailFile(book.thumbnailUrl) : null;
   const mayPlay = () =>
     openingAutoplay &&
@@ -548,6 +545,11 @@ export async function openPlayer(file: {
       copyToFetch = null;
       from = null;
       if (session.playing) loadTrack(session.time, true);
+    }
+    const { rate } = playerSettings(localDb);
+    if (session && session.rate !== rate) {
+      engine?.setRate(rate);
+      update({ rate });
     }
   });
   // An update of the audiobook must not swap the files under the player.
@@ -717,12 +719,6 @@ export function jumpToMark(at: number) {
 
 export function skip(by: number) {
   if (session) seekTo(session.time + by);
-}
-
-export function setRate(rate: number) {
-  engine?.setRate(rate);
-  update({ rate });
-  savePlayerSettings(localDb, { rate });
 }
 
 export function setSleep(choice: SleepChoice) {

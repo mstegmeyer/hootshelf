@@ -1,3 +1,4 @@
+import { nearestRate } from "@hootshelf/core";
 import {
   addNetworkStateListener,
   getNetworkStateAsync,
@@ -15,7 +16,6 @@ import {
   queryCarLibrary,
 } from "../../data/car-library.ts";
 import { skipBack, skipForward } from "../../data/player-rules.ts";
-import { nearestRate } from "../../data/player-settings.ts";
 import { subscribe } from "../../data/version.ts";
 import i18n from "../../i18n.ts";
 import { localDb } from "../../local-db.ts";
@@ -28,10 +28,10 @@ import {
   playPlayer,
   restorePlayer,
   seekTo,
-  setRate,
   skip,
   togglePlay,
 } from "../player/player-session.ts";
+import { changePlayerSettings } from "../player/settings.ts";
 import {
   getSession,
   isSignedIn,
@@ -215,11 +215,11 @@ function handleCommand(event: CarCommandEvent) {
     }
     case "setRate": {
       if (!player) return;
-      const nextRate =
+      const rate =
         event.rate !== undefined
           ? nearestRate(event.rate)
           : nextPlaybackRate(player.rate);
-      setRate(nextRate);
+      changePlayerSettings({ rate });
       return;
     }
   }

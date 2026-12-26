@@ -108,6 +108,7 @@ vi.mock("./player-engine.ts", () => ({
 let player: typeof import("./player-session.ts");
 let syncPositions: typeof import("../../data/positions.ts").syncPositions;
 let declineDownload: typeof import("../../data/downloads.ts").declineDownload;
+let changePlayerSettings: typeof import("./settings.ts").changePlayerSettings;
 
 const copy = (position: number) => ({
   from: "device",
@@ -185,6 +186,7 @@ beforeEach(async () => {
   player = await import("./player-session.ts");
   ({ syncPositions } = await import("../../data/positions.ts"));
   ({ declineDownload } = await import("../../data/downloads.ts"));
+  ({ changePlayerSettings } = await import("./settings.ts"));
   vi.clearAllMocks();
   phone.appState = [];
   phone.currentState = "active";
@@ -460,6 +462,16 @@ test("a sleep timer that ran out in the pause does not stop a play from outside"
   phone.status({ playing: true, buffering: false, offset: 1020 });
   expect(phone.engine.pause).not.toHaveBeenCalled();
   expect(player.getPlayerSession()).toMatchObject({ playing: true });
+});
+
+test("a changed speed is heard at once", async () => {
+  const h = await setup();
+  await h.open();
+  changePlayerSettings({ rate: 1.5 });
+  expect(phone.engine.setRate).toHaveBeenCalledExactlyOnceWith(1.5);
+  expect(player.getPlayerSession()).toMatchObject({ rate: 1.5 });
+  changePlayerSettings({ skipBack: 10 });
+  expect(phone.engine.setRate).toHaveBeenCalledOnce();
 });
 
 test("a jump to a bookmark keeps the way back until the next move", async () => {

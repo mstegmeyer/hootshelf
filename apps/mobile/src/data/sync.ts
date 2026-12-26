@@ -89,6 +89,8 @@ export type SyncState = {
   marks: boolean;
   /** Its bookmarks can be highlights, and be shared. */
   highlights: boolean;
+  /** The server stores each person's settings for the audiobook player. */
+  playerSettings: boolean;
 };
 
 const stateKey = "sync";
@@ -102,6 +104,7 @@ const unknownState: SyncState = {
   format: oldestSyncFormat,
   marks: false,
   highlights: false,
+  playerSettings: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -459,6 +462,7 @@ async function checkInstance(
     wishlistLinks: info.capabilities.wishlistLinks !== false,
     marks: info.capabilities.marks ?? false,
     highlights: info.capabilities.highlights ?? false,
+    playerSettings: info.capabilities.playerSettings ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
