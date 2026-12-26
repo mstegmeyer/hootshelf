@@ -31,5 +31,9 @@ export default {
       title: "Cataloghi di libri",
       description: "Da dove arrivano i dati dei libri",
     },
+    files: {
+      title: "File e cartelle",
+      description: "Nomi dei libri salvati",
+    },
   },
 } satisfies Translation<"settings">;

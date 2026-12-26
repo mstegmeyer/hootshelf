@@ -31,5 +31,9 @@ export default {
       title: "Boekencatalogi",
       description: "Waar de boekgegevens vandaan komen",
     },
+    files: {
+      title: "Bestanden & mappen",
+      description: "Namen van opgeslagen boeken",
+    },
   },
 } satisfies Translation<"settings">;
