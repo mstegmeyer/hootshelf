@@ -30,3 +30,8 @@ itself, on Wi-Fi only unless you turn on "Download on mobile data"; downloads
 you start yourself use any connection. Downloads go on while the app is in
 the background or the phone is locked; on Android a notification shows how far
 one is. The Downloads screen lists what is on the device and removes it.
+
+An audiobook that is not on the device plays from the server and is downloaded
+meanwhile, under the same Wi-Fi rule, also when you removed its download
+before (see [Listening](Listening.md)). An e-book is always downloaded before
+it opens.

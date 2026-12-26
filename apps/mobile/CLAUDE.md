@@ -62,7 +62,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 
 - Book files on the device go only through this folder (`downloadedFileUri`, `startDownload`, `useDownloadProgress`). Which files come and go by themselves is decided in `src/data/downloads.ts`.
 - Transfers run in the background through `modules/background-download`. A piece lands at its destination whole, and a job keeps its `JobMeta`, with which the next launch takes it up.
-- An audiobook is one `download` row and a folder `downloads/<fileId>/` with a file per track (`trackUri`), filled as `<fileId>.part` and renamed when complete.
+- An audiobook is one `download` row and a folder `downloads/<fileId>/` with a file per track (`trackUri`), filled as `<fileId>.part` and renamed when complete. Whether a track plays from there or from the server is decided in `src/data/track-source.ts`.
 - The folders `downloads` and `thumbnails` stay out of backups: `modules/backup-exclusion` on iOS, `plugins/downloads-out-of-backup.ts` on Android. A new folder of files that can be fetched again needs both.
 
 ## Audiobook player (`src/features/player/`)
@@ -70,7 +70,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - One player is held by `player-session.ts` (`openPlayer`, `closePlayer`); the screens, the mini player and the car all talk to it. Only `player-engine.ts` imports `expo-audio`.
 - Its rules are in `src/data/player-rules.ts`, the speed in `src/data/player-settings.ts`.
 - A screen that scrolls under the mini player adds `useMiniPlayerInset()`.
-- CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works. While the iPhone is locked, React Native's timers of up to a second stand still in CarPlay; what playback waits for there uses `after` from `src/features/player/after.ts`.
+- CarPlay and Android Auto go through `src/features/car/` and `modules/car-audio`; what they list and how chapters skip is in `src/data/car-library.ts`. `index.js` starts the bridge before Expo Router, so that a cold launch from the car works. While the iPhone is locked, React Native's timers of up to a second stand still in CarPlay, and Android runs none while the app is not in front; what playback waits for there uses `after` from `src/features/player/after.ts`.
 
 ## Reader (`src/features/reader/`)
 

@@ -1,7 +1,14 @@
 # Listening
 
-On a book's page, tap Listen. The phone apps download an audiobook and play it
-in the background.
+On a book's page, tap Listen. The phone apps play it in the background.
+
+An audiobook that is not on the phone starts at once, straight from your
+server, over any connection, mobile data included. It is also downloaded, on
+Wi-Fi only unless you turn on "Download on mobile data" (see
+[Offline use](Offline-Use.md#downloads)), and plays from the phone as soon as
+it is there. If the connection drops, the player plays what it has, then says
+that it waits and goes on by itself at the same place. An audiobook on the
+phone needs no connection.
 
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 
@@ -40,13 +47,16 @@ were" returns you.
 
 ## In the car
 
-On Apple CarPlay and Android Auto, Hootshelf shows audiobooks you have already
-downloaded to your phone, so playback works offline and nothing downloads over
-mobile data while driving:
+On Apple CarPlay and Android Auto, Hootshelf shows:
 
 - **Continue**: the audiobook you listened to last.
-- **Listening**: downloaded audiobooks you are currently reading.
-- **Downloaded**: all downloaded audiobooks, alphabetically.
+- **Listening**: the audiobooks of the books you are currently reading.
+- **Downloaded**: all audiobooks on your phone, alphabetically.
+
+Audiobooks on your phone play without a connection. The others play from your
+server and use mobile data on the way. While the phone has no connection, they
+say "Needs a connection". To drive without using mobile data, download the
+audiobook before you leave.
 
 Choosing a book starts or resumes it in the phone's player, and your position
 and progress are saved and synced just like on the phone. Now Playing shows the
