@@ -211,6 +211,15 @@ export {
   timeOf,
   trackAt,
 } from "./timeline.ts";
+export {
+  readTranscript,
+  type Transcript,
+  type TranscriptFile,
+  type TranscriptPart,
+  type TranscriptRefusal,
+  type TranscriptTrack,
+  trackOfUnknownLength,
+} from "./transcripts.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";
