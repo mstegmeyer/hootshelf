@@ -4,7 +4,47 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
-import { lastValid, previewTree } from "./preview-tree";
+import {
+  lastValid,
+  nestRows,
+  previewTree,
+  type TreeNode,
+} from "./preview-tree";
+
+function Entries({ nodes }: { nodes: TreeNode[] }) {
+  const { t } = useTranslation("file-patterns");
+  return nodes.map((node) => (
+    <li key={`${node.folder}/${node.name}`}>
+      <div className="flex items-start gap-2 py-1">
+        {node.folder ? (
+          <Folder
+            aria-hidden
+            size={16}
+            className="mt-0.5 shrink-0 text-accent"
+          />
+        ) : (
+          <FileText
+            aria-hidden
+            size={16}
+            className="mt-0.5 shrink-0 text-ink-muted"
+          />
+        )}
+        <span className="min-w-0 wrap-anywhere">
+          {node.name}
+          <span className="text-[13px] text-ink-muted">
+            {node.noSeries && ` ${t("noSeries")}`}
+            {node.more > 0 && ` ${t("more", { count: node.more })}`}
+          </span>
+        </span>
+      </div>
+      {node.children.length > 0 && (
+        <ul className="pl-5">
+          <Entries nodes={node.children} />
+        </ul>
+      )}
+    </li>
+  ));
+}
 
 function Tree({
   root,
@@ -13,7 +53,6 @@ function Tree({
   root: "ebook" | "audiobook";
   patterns: FilePatterns;
 }) {
-  const { t } = useTranslation("file-patterns");
   const id = useId();
   return (
     <div className="min-w-0 rounded-[10px] bg-sidebar p-3">
@@ -21,35 +60,7 @@ function Tree({
         /{root}
       </h2>
       <ul aria-labelledby={id} className="text-sm">
-        {previewTree(patterns, root).map((row, index) => (
-          <li
-            // biome-ignore lint/suspicious/noArrayIndexKey: names repeat, and the rows hold no state
-            key={index}
-            className="flex items-start gap-2 py-1"
-            style={{ paddingLeft: row.depth * 20 }}
-          >
-            {row.folder ? (
-              <Folder
-                aria-hidden
-                size={16}
-                className="mt-0.5 shrink-0 text-accent"
-              />
-            ) : (
-              <FileText
-                aria-hidden
-                size={16}
-                className="mt-0.5 shrink-0 text-ink-muted"
-              />
-            )}
-            <span className="min-w-0 wrap-anywhere">
-              {row.name}
-              <span className="text-[13px] text-ink-muted">
-                {row.noSeries && ` ${t("noSeries")}`}
-                {row.more > 0 && ` ${t("more", { count: row.more })}`}
-              </span>
-            </span>
-          </li>
-        ))}
+        <Entries nodes={nestRows(previewTree(patterns, root))} />
       </ul>
     </div>
   );

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   examplePath,
   lastValid,
+  nestRows,
   previewTree,
   type TreeRow,
 } from "./preview-tree";
@@ -45,6 +46,22 @@ describe("previewTree", () => {
     expect(previewTree(defaultPatterns, "ebook").some((r) => r.noSeries)).toBe(
       false,
     ));
+});
+
+describe("nestRows", () => {
+  it("puts each row into the folder above it", () => {
+    const row = { folder: true, noSeries: false, more: 0 };
+    const nodes = nestRows([
+      { ...row, name: "a", depth: 0 },
+      { ...row, name: "b", depth: 1 },
+      { ...row, name: "c", depth: 2 },
+      { ...row, name: "d", depth: 1 },
+      { ...row, name: "e", depth: 0 },
+    ]);
+    const names = (list: typeof nodes): unknown[] =>
+      list.map((node) => [node.name, ...names(node.children)]);
+    expect(names(nodes)).toEqual([["a", ["b", ["c"]], ["d"]], ["e"]]);
+  });
 });
 
 describe("examplePath", () => {

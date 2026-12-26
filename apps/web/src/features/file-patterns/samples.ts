@@ -1,4 +1,9 @@
-import type { BookNames, PatternWord } from "@hootshelf/core";
+import {
+  type BookNames,
+  type PatternWord,
+  trackParts,
+  wordsOf,
+} from "@hootshelf/core";
 
 const herbert = {
   author: "Frank Herbert",
@@ -48,20 +53,19 @@ export const singleFileAudiobooks = [
   { book: effiBriest, ending: ".m4b" },
 ];
 
+const firstChapter = "Chapter 1";
+
 export const trackedAudiobooks = [
-  { book: duneMessiah, firstTrack: "Chapter 1", more: 13, ending: ".mp3" },
+  { book: duneMessiah, firstTrack: firstChapter, more: 13, ending: ".mp3" },
   { book: whitePlague, firstTrack: "Prologue", more: 18, ending: ".mp3" },
 ];
 
+// Below the folder of the title every word can stand, the track's ones too.
+const exampleOf = (word: PatternWord) =>
+  trackParts(`{title}/{${word}}`, duneMessiah, [{ title: firstChapter }])
+    .files[0]?.[0];
+
 /** What each word stands for in Dune Messiah. */
-export const wordExamples: Record<PatternWord, string> = {
-  author: "Frank Herbert",
-  author_sort: "Herbert, Frank",
-  title: "Dune Messiah",
-  series: "Dune",
-  number: "02",
-  year: "1969",
-  language: "en",
-  track: "01",
-  track_title: "Chapter 1",
-};
+export const wordExamples = Object.fromEntries(
+  wordsOf("tracks").map((word) => [word, exampleOf(word)]),
+) as Record<PatternWord, string>;

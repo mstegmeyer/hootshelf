@@ -117,6 +117,21 @@ export function previewTree(
   return rowsOf(tree, 0);
 }
 
+export type TreeNode = TreeRow & { children: TreeNode[] };
+
+/** The rows as folders that hold what is below them. */
+export function nestRows(rows: TreeRow[]) {
+  const roots: TreeNode[] = [];
+  const open: TreeNode[] = [];
+  for (const row of rows) {
+    const node: TreeNode = { ...row, children: [] };
+    open.length = row.depth;
+    (open.at(-1)?.children ?? roots).push(node);
+    open.push(node);
+  }
+  return roots;
+}
+
 /** Each pattern that has no problem, else the one shown before. */
 export function lastValid(
   previous: FilePatterns,

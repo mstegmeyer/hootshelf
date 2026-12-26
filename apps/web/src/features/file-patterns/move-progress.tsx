@@ -7,7 +7,7 @@ export function MoveProgress({ done, total }: { done: number; total: number }) {
   const format = useFormat();
   const id = useId();
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div role="status" className="flex w-full flex-col gap-2">
       <span id={id} className="font-medium text-sm">
         {t("moving", {
           done: format.number(done),
