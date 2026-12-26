@@ -1,12 +1,13 @@
 import { skipLengths } from "@hootshelf/core";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Switch, Text, View } from "react-native";
 import { playerSettings } from "../../data/player-settings.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows } from "../books/section.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { changePlayerSettings } from "./settings.ts";
 import { SpeedSlider, useSpeedLabel } from "./speed-slider.tsx";
@@ -22,10 +23,7 @@ export function ListeningScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("settings:pages.listening.title") }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
+      <PageScroll contentContainerStyle={styles.content}>
         <Rows>
           <View style={styles.adjust}>
             <View style={styles.heading}>
@@ -62,7 +60,7 @@ export function ListeningScreen() {
           value={shake}
           onChange={(value) => changePlayerSettings({ shake: value })}
         />
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -135,7 +133,7 @@ function LengthRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     adjust: {
       paddingHorizontal: 14,
       paddingTop: 14,

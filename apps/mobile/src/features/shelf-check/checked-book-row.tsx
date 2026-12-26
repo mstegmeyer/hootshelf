@@ -11,10 +11,8 @@ import type { ShelfLine } from "../../data/shelf-check-list.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { StatusLine } from "../books/status-line.tsx";
-import { showActionMenu } from "../shell/action-menu";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { largeTextScale } from "../shell/layout.ts";
-import { MoreButton } from "../shell/more-button.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { BlankCover } from "./blank-cover.tsx";
@@ -46,13 +44,7 @@ export function CheckedBookRow({
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation([
-    "shelf-check",
-    "books",
-    "locations",
-    "scan",
-    "common",
-  ]);
+  const { t } = useTranslation(["shelf-check", "books", "scan"]);
   const placeName = usePlaceName(check);
   const large = useWindowDimensions().fontScale > largeTextScale;
   const { book, copy, isbn13 } = row;
@@ -161,18 +153,11 @@ export function CheckedBookRow({
         inPlace &&
         !isHere &&
         copy && (
-          <View style={large && styles.moreLarge}>
-            <MoreButton
-              label={t("locations:menu", { name: title })}
-              onPress={() =>
-                showActionMenu({
-                  title,
-                  cancel: t("common:form.cancel"),
-                  actions: [{ label: t("clearPlace"), onPress: onClearPlace }],
-                })
-              }
-            />
-          </View>
+          <RowButton
+            label={t("clearPlace")}
+            accessibilityLabel={`${t("clearPlace")}, ${title}`}
+            onPress={onClearPlace}
+          />
         )
       )}
     </View>
@@ -225,8 +210,6 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
     },
     circleOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-    // Beside the cover, where a line of its own would be empty but for it.
-    moreLarge: { position: "absolute", top: 13, right: 8 },
     // Keeps the cover where it was before the book was moved.
     noCircle: { width: 26 },
     text: { flex: 1, gap: 2 },

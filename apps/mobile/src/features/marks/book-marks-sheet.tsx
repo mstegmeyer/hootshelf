@@ -2,7 +2,7 @@ import { markPlace } from "@hootshelf/core";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { getBook } from "../../data/library.ts";
 import type { Mark } from "../../data/marks.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -12,6 +12,7 @@ import { jumpToMark, openPlayer } from "../player/player-session.ts";
 import { useOpenFile } from "../reader/open-file.ts";
 import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { MarkList, NoMarks } from "./mark-list.tsx";
@@ -83,11 +84,7 @@ export function BookMarksSheet() {
   );
 
   return (
-    <ScrollView
-      style={styles.sheet}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
+    <PageScroll style={styles.sheet} contentContainerStyle={styles.content}>
       <Stack.Screen
         options={{ title: highlightsOffered ? t("yoursAll") : t("yours") }}
       />
@@ -120,14 +117,14 @@ export function BookMarksSheet() {
           onRemoved={onRemoved}
         />
       )}
-    </ScrollView>
+    </PageScroll>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { flex: 1 },
-    content: { ...readableColumn, paddingBottom: 32 },
+    content: readableColumn,
     missing: {
       fontSize: 14,
       lineHeight: 20,

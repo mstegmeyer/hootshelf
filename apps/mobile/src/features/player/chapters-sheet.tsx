@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { MarkList, NoMarks } from "../marks/mark-list.tsx";
@@ -17,7 +18,6 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { jumpToMark, seekTo, usePlayerSession } from "./player-session.ts";
 
@@ -26,7 +26,7 @@ const rowHeight = 52;
 export function ChaptersSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks"]);
-  const bottom = useSheetBottom();
+  const { bottom } = useSafeAreaInsets();
   const session = usePlayerSession();
   const offered = useSyncState().marks;
   const colors = useColors();

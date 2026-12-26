@@ -9,8 +9,8 @@ have not started it yet, a card asks "Are you reading this book?". "Yes, track
 progress" logs your progress from there on; "Just looking" closes the card.
 Audiobooks do the same, asking whether you are listening. A finished or
 abandoned book opens without the card: set its status on the book's page, or
-choose "Read again" or "Pick up again" under "…" in the reader, where "Read
-again" goes back to the start of the book.
+choose "Read again" or "Pick up again" in the reader (in the browser under "…"),
+where "Read again" goes back to the start of the book.
 
 Your place is saved, and the book opens there in the browser and on your other
 devices too.

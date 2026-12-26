@@ -2,7 +2,7 @@ import { formatPath } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { type BookDetail, getBook, listLibrary } from "../../data/library.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -12,6 +12,7 @@ import { NoneBox } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { Field, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { HouseholdNote } from "./household-note.tsx";
 
@@ -46,8 +47,7 @@ export function LendBookSheet() {
         </Toolbar.Button>
       </Toolbar>
       {/* No automaticallyAdjustKeyboardInsets: with the focused first field it scrolls the content under the header as the sheet opens. */}
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+      <PageScroll
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -61,7 +61,7 @@ export function LendBookSheet() {
         ) : (
           <BookSearch onChoose={choose} />
         )}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -197,7 +197,7 @@ function CopyChoice({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 20, paddingBottom: 32 },
+    content: { ...readableColumn, padding: 20 },
     search: { gap: 16 },
     results: {
       borderWidth: 1,

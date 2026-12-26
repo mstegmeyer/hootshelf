@@ -1,7 +1,7 @@
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { listToAdd, removeToAdd, type ToAddEntry } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
@@ -12,6 +12,7 @@ import { NoneBox } from "../books/section.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useDescribeDestination } from "./destination.ts";
@@ -38,10 +39,7 @@ export function ToAddScreen() {
           {t("done")}
         </Toolbar.Button>
       </Toolbar>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
+      <PageScroll contentContainerStyle={styles.content}>
         {added.count > countBefore && added.message && (
           <Text style={styles.added}>{added.message}</Text>
         )}
@@ -56,7 +54,7 @@ export function ToAddScreen() {
             ))}
           </>
         )}
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
@@ -110,7 +108,7 @@ function Entry({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 12 },
+    content: { ...readableColumn, padding: 16, gap: 12 },
     intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
     added: { fontSize: 15, lineHeight: 22, color: colors.accent },
     card: {

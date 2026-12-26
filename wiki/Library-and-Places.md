@@ -37,7 +37,7 @@ without a connection:
    not in your library. Tap a book without a barcode to tick it.
 
 Put the differences right in the list: **Move here** records the new place of a
-book, the "…" menu sets a missing one to "No location", and **Add** adds an
+book, **Not here** sets a missing one to "No location", and **Add** adds an
 unknown one. If you scanned another edition of a book you have, choose **It is
 this one**.
 

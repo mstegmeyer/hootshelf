@@ -8,6 +8,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - All interface text goes through i18next and lives in `packages/locales`; the rules are in the root `CLAUDE.md`.
 - Use the system's controls (tab bar, navigation bar, sheets) where the platform has one. Navigation bar buttons are `Toolbar` from `src/features/shell/toolbar`, menus of actions `showActionMenu` from `src/features/shell/action-menu`. A choice between values is no menu: use `SegmentedControl` for a few short ones, else a sheet through `usePickSheet`, both in `src/features/shell/`.
 - An Android difference goes behind `process.env.EXPO_OS` or into a `.android.ts(x)` file next to the shared one. Import such a pair without a file extension, or Metro skips the Android file.
+- Android draws its navigation bar over the app. A page that covers the tab bar scrolls in `PageScroll`, or `ModalScroll` with text fields; a sheet uses `SheetContent`, or adds `useSheetBottom()` to its padding (all in `src/features/shell/`). A list that fills a sheet ends with the safe area's bottom, on iOS too.
 - Wrap what is dragged inside a sheet in `TouchHold` from `src/features/shell/touch-hold`, as `ReaderSlider` does, or the drag moves the sheet.
 
 ### Larger screens
@@ -84,6 +85,7 @@ From 1.0.0 on, every 1.x app works with every 1.x server, because phones update 
 - Page maths is in `src/data/pages.ts` and `src/data/pdf-pages.ts` (a PDF's locator is its page index as text), settings in `src/data/reader-settings.ts`, "Just looking" answers in `src/data/reader-question.ts`.
 - The number of pages side by side is `readerColumns` in `src/features/shell/layout.ts`, which the footer has to agree with.
 - A move that the reader did not announce and that lands more than three screens away is a jump with a way back, not a page turn, and logs no progress (`moves.ts`).
+- A system control such as a switch on a sheet over an open book goes in `ReaderAppearance`, or iOS draws it for the device's appearance instead of the reader's theme.
 - The controls are drawn on `Glass` in `controls.tsx`. Under a screen reader they stay shown, and VoiceOver's two-finger escape closes the reader.
 - `react-native-readium` is patched (`patches/` in the repository's root); what the patch does is told in `engine.tsx`, `pdf-engine.android.tsx` and the patch's own "Hootshelf:" comments. Upgrading the package means redoing the patch with `pnpm patch`. `react-native-screens` is patched too, for the status bar after a sheet over the reader is swiped away.
 

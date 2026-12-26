@@ -230,7 +230,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 20, gap: 16 },
     title: {
       ...titleFont,
       fontSize: 24,

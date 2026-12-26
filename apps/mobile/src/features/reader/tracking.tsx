@@ -12,10 +12,9 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { markLogged, sendLogged } from "../reading/tracking.ts";
 import { getSession, useSession } from "../session/session.ts";
-import { showActionMenu } from "../shell/action-menu";
 import type { Palette } from "../shell/palette.ts";
-import { ReaderButton } from "./controls.tsx";
-import { jumpInReader, useReaderSession } from "./reader-session.ts";
+import { Capsule } from "./controls.tsx";
+import { jumpInReader } from "./reader-session.ts";
 
 /** Logs the page a turn reached while the person is reading the book; `filePages` (a PDF's) stands in for a missing page count. */
 export function logTurn(
@@ -64,44 +63,26 @@ export function useReaderTracking() {
   }, []);
 }
 
-/** Whether the person is reading the book, when the top bar's "…" has nothing to offer. */
-export function useIsReading(bookId: string): boolean {
+/** "Start reading", "Read again" or "Pick up again" over the page; nothing while the book is being read. */
+export function StartCapsule({
+  bookId,
+  palette,
+}: {
+  bookId: string;
+  palette: Palette;
+}): ReactNode {
+  const { t } = useTranslation(["reader", "reading"]);
   const userId = useSession().user?.id ?? "";
-  return (
-    useLocalData((db) => getMyReading(db, userId, bookId)?.current?.status) ===
-    "reading"
-  );
-}
-
-/** The top bar's "…" with "Start reading" or "Read again"; nothing while the book is being read. */
-export function StartMenuButton({ palette }: { palette: Palette }): ReactNode {
-  const { t } = useTranslation(["reader", "reading", "common"]);
-  const session = useReaderSession();
-  const userId = useSession().user?.id ?? "";
-  const bookId = session?.bookId ?? "";
   const status = useLocalData(
     (db) => getMyReading(db, userId, bookId)?.current?.status,
   );
   const start = useStartReading(bookId);
-  if (!session || status === "reading") return null;
+  if (status === "reading") return null;
   const label =
     status === "read"
       ? t("reader:readAgain")
       : status === "abandoned"
         ? t("reading:abandoned.pickUp")
         : t("reader:startReading");
-  return (
-    <ReaderButton
-      label={t("reader:more")}
-      palette={palette}
-      symbol="ellipsis"
-      onPress={() =>
-        showActionMenu({
-          title: session.title,
-          actions: [{ label, onPress: start }],
-          cancel: t("common:form.cancel"),
-        })
-      }
-    />
-  );
+  return <Capsule label={label} palette={palette} onPress={start} />;
 }

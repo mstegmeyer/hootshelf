@@ -1,11 +1,12 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { Mark } from "../../data/marks.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useNotice } from "./notice.ts";
@@ -39,11 +40,7 @@ export function SharedHighlightsSheet() {
   };
 
   return (
-    <ScrollView
-      style={styles.sheet}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
+    <PageScroll style={styles.sheet} contentContainerStyle={styles.content}>
       <Stack.Screen
         options={{
           title:
@@ -82,14 +79,14 @@ export function SharedHighlightsSheet() {
           accent={colors.accent}
         />
       )}
-    </ScrollView>
+    </PageScroll>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { flex: 1 },
-    content: { ...readableColumn, paddingBottom: 32 },
+    content: readableColumn,
     entry: {
       gap: 4,
       paddingHorizontal: 20,

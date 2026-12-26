@@ -21,9 +21,10 @@ import { readableColumn } from "./layout.ts";
 import { titleFont } from "./title-font.ts";
 
 /**
- * The room a sheet leaves for the system's bar below it. iOS keeps sheets above
- * its home indicator by itself, while Android draws its navigation bar over
- * them.
+ * The room a sheet or page leaves for the system's bar below it. iOS keeps them
+ * above its home indicator by itself, while Android draws its navigation bar
+ * over them. A list that fills a sheet gets no room on iOS either, and takes
+ * the safe area's.
  */
 export function useSheetBottom() {
   const { bottom } = useSafeAreaInsets();

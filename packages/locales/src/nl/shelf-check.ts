@@ -29,7 +29,7 @@ export default {
   lent: "Uitgeleend",
   here: "Hier",
   tick: "“{{title}}” staat hier",
-  clearPlace: "Op “Geen locatie” zetten",
+  clearPlace: "Niet hier",
   moveHere: "Hierheen",
   moveHereNamed: "“{{title}}” hierheen verplaatsen",
   moveAll: "Alles hierheen",

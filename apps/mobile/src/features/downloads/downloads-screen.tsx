@@ -1,13 +1,6 @@
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, Switch, Text, View } from "react-native";
 import { listDownloads, mobileDataAllowed } from "../../data/downloads.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -15,6 +8,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
+import { PageScroll } from "../shell/page-scroll.tsx";
 import { setMobileData } from "./downloads.ts";
 import { removeAllDownloads, removeDownload } from "./files.ts";
 
@@ -40,10 +34,7 @@ export function DownloadsScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("title") }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-      >
+      <PageScroll contentContainerStyle={styles.content}>
         <Text style={styles.subtitle}>{t("intro")}</Text>
         <View style={styles.setting}>
           <Rows>
@@ -111,14 +102,14 @@ export function DownloadsScreen() {
             </>
           )}
         </Section>
-      </ScrollView>
+      </PageScroll>
     </>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     setting: { gap: 8 },
     switchRow: {

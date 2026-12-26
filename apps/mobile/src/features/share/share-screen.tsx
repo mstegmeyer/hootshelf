@@ -499,7 +499,7 @@ function SearchResultRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 20, paddingBottom: 32, gap: 14 },
+    content: { ...readableColumn, padding: 20, gap: 14 },
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
     muted: {
       flexShrink: 1,
