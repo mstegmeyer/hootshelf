@@ -49,17 +49,16 @@ export function wordsOf(kind: PatternKind): readonly PatternWord[] {
 const braces = /\{([^{}]*)\}|[{}]/g;
 // An underscore belongs to a run only between letters. A run is a word only as
 // a whole, so that a mistyped one is reported instead of half read.
-const textRun = /\p{L}+(?:_\p{L}+)*/gu;
+const textRun = /\p{L}+(?:_+\p{L}+)*/gu;
 /** A run at the end of a text, also while its next underscore waits for letters. */
-export const unfinishedWord = /(?:\p{L}+_)*\p{L}*$/u;
+export const unfinishedWord = /(?:\p{L}+_+)*\p{L}*$/u;
 /** What is left of a run from a place inside it. */
-export const restOfWord = /^(?:_?\p{L}+)*/u;
-
-const runsIn = (text: string): string[] => text.match(textRun) ?? [];
+export const restOfWord = /^(?:_*\p{L}+)*/u;
 
 export function knownWords(text: string) {
   const words: readonly string[] = trackWords;
-  return runsIn(text).filter((run) => words.includes(run));
+  const runs: string[] = text.match(textRun) ?? [];
+  return runs.filter((run) => words.includes(run));
 }
 
 /** Where the words of `words` stand in a text. All else in it is text. */
@@ -84,26 +83,30 @@ export type PatternProblem =
       part: string;
       /** The run of letters that the suggestion is for. */
       typed: string | null;
+      /** Where that run starts in `part`. */
+      typedAt: number | null;
       suggestion: string | null;
     };
 
 /** The known word closest to any of the typed ones. */
-function suggestionFor(runs: string[], words: readonly PatternWord[]) {
+function suggestionFor(part: string, words: readonly PatternWord[]) {
   let typed: string | null = null;
+  let typedAt: number | null = null;
   let best: PatternWord | null = null;
   let bestDistance = Infinity;
-  for (const run of runs) {
+  for (const { 0: run, index } of part.matchAll(textRun)) {
     const max = run.length <= 4 ? 1 : 2;
     for (const candidate of words) {
       const distance = editDistance(run.toLowerCase(), candidate, max);
       if (distance <= max && distance < bestDistance) {
         typed = run;
+        typedAt = index;
         best = candidate;
         bestDistance = distance;
       }
     }
   }
-  return { typed, suggestion: best && `{${best}}` };
+  return { typed, typedAt, suggestion: best && `{${best}}` };
 }
 
 function checkBraces(
@@ -114,7 +117,7 @@ function checkBraces(
   const [known, ...more] = wordsAmong(part, words);
   if (more.length > 0) return { code: "severalWords", part };
   if (known) return null;
-  const suggestion = suggestionFor(runsIn(part), words);
+  const suggestion = suggestionFor(part, words);
   return { code: "unknownWord", part, ...suggestion };
 }
 
@@ -178,7 +181,8 @@ function valuesOf(book: BookNames): Values {
 /** A part of a checked pattern as a name, or null when nothing is left of it. */
 function fill(part: string, values: Values) {
   // One pass over the pattern, so that braces in a value stay as they are.
-  const text = part.replace(braces, (_, inside: string) => {
+  const text = part.replace(braces, (token, inside: string | undefined) => {
+    if (inside === undefined) return token;
     const [found] = wordsAmong(inside, Object.keys(values));
     const value = found && values[found[0] as PatternWord];
     if (!value) return "";

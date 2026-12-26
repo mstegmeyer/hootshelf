@@ -41,9 +41,11 @@ export function applySuggestion(
   {
     part,
     typed,
+    typedAt,
     suggestion,
-  }: { part: string; typed: string; suggestion: string },
+  }: { part: string; typed: string; typedAt: number; suggestion: string },
 ) {
-  const repaired = part.replace(typed, suggestion.slice(1, -1));
+  const after = part.slice(typedAt + typed.length);
+  const repaired = part.slice(0, typedAt) + suggestion.slice(1, -1) + after;
   return pattern.replace(part, () => repaired);
 }

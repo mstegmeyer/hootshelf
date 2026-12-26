@@ -103,10 +103,14 @@ export function PatternField({
   };
 
   const suggestion =
-    problem?.code === "unknownWord" && problem.typed && problem.suggestion
+    problem?.code === "unknownWord" &&
+    problem.typed !== null &&
+    problem.typedAt !== null &&
+    problem.suggestion !== null
       ? {
           part: problem.part,
           typed: problem.typed,
+          typedAt: problem.typedAt,
           suggestion: problem.suggestion,
         }
       : null;
