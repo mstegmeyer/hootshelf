@@ -4,9 +4,11 @@ M4B files with chapters and audiobooks of several MP3 or M4A files, uploaded in
 the browser ("Choose files" or "Choose a folder") or copied to the server's
 import folder: copy an audiobook, a folder or a single file, into
 `/audiobook/_import` and pick it under "From the import folder". Many at once go in
-[as described below](#importing-many-audiobooks-at-once). Audiobooks are
-stored as `<author>/<title>/` with the tracks inside (see
-[Installation](Installation.md#your-files)).
+[as described below](#importing-many-audiobooks-at-once).
+
+An audiobook in one file is stored as `<author>/<title>.m4b`, one in several
+files as a folder `<author>/<title>/` with tracks such as `01 - Chapter 1.mp3`.
+An admin can choose other names; see [Files and folders](Files-and-Folders.md).
 
 ![A book's page with its audiobook playing in the player bar](images/player.webp)
 

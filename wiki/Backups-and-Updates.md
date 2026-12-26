@@ -29,7 +29,9 @@ The first backup is made as soon as the server starts with the folder mounted,
 then one every day shortly after midnight UTC.
 
 E-books and audiobooks are not in it. Copy `/ebook` and `/audiobook`
-separately.
+separately. The database remembers where each file lies, and files are
+[renamed and moved](Files-and-Folders.md#when-files-move), so keep copies from
+the same days as the backups.
 
 ### What is kept
 
@@ -45,7 +47,10 @@ each failure.
 
 ### Restoring a backup
 
-Everything entered after the backup was made is lost.
+Everything entered after the backup was made is lost. If you restore `/ebook`
+and `/audiobook` too, or files were renamed or moved since the backup, use
+copies of the two folders from the same day as the database: otherwise the
+library does not find its files.
 
 A server that starts with an empty `/data` writes backups of that empty library
 too, and after some days they replace the good ones. So restore soon, and pick
@@ -118,7 +123,9 @@ and the log says what failed. Put the version you had before in place of
 
 To go back after an update that worked, the older version needs the older
 database. Everything entered since the update is lost, and books added since
-have to be added again.
+have to be added again. If the update renamed files, as the one that brought
+[Files and folders](Files-and-Folders.md#the-update-from-an-earlier-version)
+does, also put back your copies of `/ebook` and `/audiobook` from before it.
 
 1. Stop the server with `docker compose stop`.
 2. Open a shell in the volumes with

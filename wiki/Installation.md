@@ -34,17 +34,20 @@ Your own settings go in a `docker-compose.override.yml`; see
 
 The container has three volumes:
 
-| Volume       | Holds                                                     |
-| ------------ | --------------------------------------------------------- |
-| `/data`      | The database `library.db`, covers and the auth secret     |
-| `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)      |
-| `/audiobook` | Audiobooks, as `<author>/<title>/` with the tracks inside |
+| Volume       | Holds                                                               |
+| ------------ | ------------------------------------------------------------------- |
+| `/data`      | The database `library.db`, covers and the auth secret               |
+| `/ebook`     | E-book files, as `<author>/<title>.epub` (or `.pdf`)                |
+| `/audiobook` | Audiobooks, as `<author>/<title>.m4b`, or a folder with the tracks  |
 
 A folder mounted at `/backup` turns on
 [daily backups](Backups-and-Updates.md#backups).
 
-The author in a folder name is written surname first, as the book's "Sort as"
-value.
+The author is written surname first, as the book's "Sort as" value. An
+audiobook in one file lies in the author's folder; one in several files has a
+folder `<author>/<title>/` with tracks such as `01 - Chapter 1.mp3`. These are
+the default names; an admin can choose others, see
+[Files and folders](Files-and-Folders.md).
 
 Copy an audiobook, a folder or a single file, into `/audiobook/_import` to add
 it from the web app; MP3, M4A and M4B are taken. E-books share this import
@@ -56,9 +59,10 @@ temporary `.replaced-*` and `.moving-*` folders belong to the server; a
 replacement or move that a stop interrupted is undone at the next start.
 
 The server owns both file folders: it renames and moves files when a book's
-title or "Sort as" changes, and writes title, authors and cover into EPUBs that
-are not copy-protected. The folders may be synced elsewhere, for example to an
-e-reader, but nothing else should write into them.
+title, "Sort as" or another detail in their names changes, and writes title,
+authors and cover into EPUBs that are not copy-protected. The folders may be
+synced elsewhere, for example to an e-reader, but nothing else should write
+into them.
 
 ### Syncing the folders
 
