@@ -5,7 +5,12 @@ import { ApiError } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { audioChapter, audioTrack, book, bookFile } from "../../db/schema.ts";
-import { removeAudiobook, syncAudiobook } from "../audiobooks/store.ts";
+import {
+  audiobookMissing,
+  removeAudiobook,
+  syncAudiobook,
+  tracksOf,
+} from "../audiobooks/store.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { removeEbook, syncEbooks } from "../ebooks/store.ts";
@@ -47,13 +52,16 @@ export function fileInfo(db: Db, paths: Paths, fileId: string) {
     .where(eq(bookFile.id, fileId))
     .get();
   if (!found) throw new ApiError(404, "not_found", "File not found");
-  const root = found.format === "audio" ? paths.audiobookDir : paths.ebookDir;
+  const missing =
+    found.format === "audio"
+      ? audiobookMissing(paths.audiobookDir, tracksOf(db, fileId))
+      : !existsSync(join(paths.ebookDir, found.path));
   return {
     id: found.id,
     bookId: found.bookId,
     format: found.format,
     isProtected: found.isProtected,
-    missing: !existsSync(join(root, found.path)),
+    missing,
     url: found.format === "audio" ? null : `/api/v1/files/${found.id}`,
     title: found.title,
     authors: found.authors,
@@ -67,12 +75,7 @@ export function audiobookDetail(db: Db, fileId: string) {
   if (file.format !== "audio") {
     throw new ApiError(400, "not_audiobook", "The file is not an audiobook");
   }
-  const tracks = db
-    .select()
-    .from(audioTrack)
-    .where(eq(audioTrack.fileId, fileId))
-    .orderBy(asc(audioTrack.position))
-    .all();
+  const tracks = tracksOf(db, fileId);
   const chapters = db
     .select()
     .from(audioChapter)

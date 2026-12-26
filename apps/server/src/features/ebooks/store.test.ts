@@ -1016,6 +1016,29 @@ describe("replacing a file", () => {
     expect(existsSync(onDisk(file.path))).toBe(false);
   });
 
+  it("leaves another's file that has the name of a missing one by now", async () => {
+    const { app, addFile, attach, call, onDisk } = await setup();
+    const add = async (title: string) =>
+      (await addFile(buildPdf(title), { title })).body as Book;
+    const first = await add("First");
+    await add("Second one");
+    const path = "Unknown author/First.pdf";
+    // As after restoring only the database, from before the books were renamed.
+    renameSync(onDisk("Unknown author/Second one.pdf"), onDisk(path));
+
+    const replaced = await attach(first.id, buildPdf("a new version"), true);
+    expect(replaced.body.files[0].path).toBe("Unknown author/First (2).pdf");
+    expect(readFileSync(onDisk(path), "latin1")).toContain("Second one");
+
+    app.db
+      .update(bookFile)
+      .set({ path })
+      .where(eq(bookFile.bookId, first.id))
+      .run();
+    await call(`/files/${first.files[0]?.id}`, "DELETE");
+    expect(readFileSync(onDisk(path), "latin1")).toContain("Second one");
+  });
+
   it("deletes a file only while it is the one the person saw", async () => {
     const { call, addFile, attach, onDisk } = await setup();
     const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))

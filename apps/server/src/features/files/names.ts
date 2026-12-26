@@ -49,11 +49,12 @@ export function bookNames(db: Db, bookId: string): BookNames {
 const isFileAt = (path: string) =>
   statSync(path, { throwIfNoEntry: false })?.isDirectory() === false;
 
-type Current = { id: string; path: string; tracks?: string[] };
+/** The book's file by now; without `path` when what it had is not its own any more. */
+export type Current = { id: string; path?: string; tracks?: string[] };
 
 /** Whether a path on disk is one of the book's current files, by whatever letters its disk takes for the same. */
 const isOwn = (root: string, path: string, current?: Current) =>
-  current !== undefined &&
+  current?.path !== undefined &&
   [current.path, ...(current.tracks ?? [])].some(
     (name) =>
       name === path ||
@@ -141,7 +142,7 @@ export function freeEbookPath(
   names: BookNames,
   pattern: string,
   format: FileFormat,
-  current?: { id: string; path: string },
+  current?: Current,
 ) {
   const audiobooks = isSameFolder(ebookDir, audiobookDir)
     ? audiobookPaths(db, audiobookDir)

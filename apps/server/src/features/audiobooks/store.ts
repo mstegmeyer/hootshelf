@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 import type { FilePatterns } from "@hootshelf/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { throwConstraintConflict } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
@@ -26,6 +26,7 @@ import {
 import {
   type AudiobookPlace,
   bookNames,
+  type Current,
   holdName,
   placeAudiobook,
 } from "../files/names.ts";
@@ -37,6 +38,7 @@ import {
 } from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { relocateMarks } from "../marks/relocate.ts";
+import { isAudioFile } from "./read.ts";
 import { type Staged, stagedCover } from "./staged.ts";
 
 /**
@@ -53,7 +55,7 @@ const audioFileOf = (db: Db, bookId: string) =>
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, "audio")))
     .get();
 
-const tracksOf = (db: Db, fileId: string) =>
+export const tracksOf = (db: Db, fileId: string) =>
   db
     .select()
     .from(audioTrack)
@@ -75,6 +77,55 @@ async function othersIn(folder: string, tracks: string[]) {
   );
 }
 
+/**
+ * The files below `folder` but those that are another audiobook's by now. The
+ * rows do not know it after a database from before a move was restored, but
+ * the size of such a file tells.
+ */
+function withoutOthers(
+  db: Db,
+  folder: string,
+  fileId: string,
+  files: string[],
+) {
+  const sizes = new Map(
+    files
+      .filter(isAudioFile)
+      .map((file) => [file, lstatSync(join(folder, file)).size]),
+  );
+  const known = db
+    .select({ fileId: audioTrack.fileId, size: audioTrack.size })
+    .from(audioTrack)
+    .where(inArray(audioTrack.size, [...sizes.values()]))
+    .all();
+  const own = known.filter((track) => track.fileId === fileId);
+  const others = known.filter(
+    ({ size }) => !own.some((track) => track.size === size),
+  );
+  return files.filter(
+    (file) => !others.some(({ size }) => size === sizes.get(file)),
+  );
+}
+
+/**
+ * Whether what lies at the audiobook's path is its own, to be deleted or moved
+ * aside: one of its tracks is there, and no other audiobook's.
+ */
+async function ownsPlace(
+  db: Db,
+  audiobookDir: string,
+  { id, path }: { id: string; path: string },
+) {
+  const tracks = tracksOf(db, id).map((track) => track.path);
+  if (!tracks.some((track) => isOnDisk(join(audiobookDir, track)))) {
+    return false;
+  }
+  const files = tracks.includes(path)
+    ? [path]
+    : await allFilesIn(audiobookDir, `${path}/`);
+  return withoutOthers(db, audiobookDir, id, files).length === files.length;
+}
+
 /** Where `patterns` put the book's audiobook by the names it has now. */
 const placeOf = (
   db: Db,
@@ -83,7 +134,7 @@ const placeOf = (
   tracks: { title: string; path: string }[],
   others: string[],
   patterns: FilePatterns,
-  current?: { id: string; path: string },
+  current?: Current,
 ) =>
   placeAudiobook(
     db,
@@ -175,6 +226,10 @@ async function storeInTurn(
   const others = staged.single ? [] : await othersIn(staged.root, files);
 
   const existing = audioFileOf(db, bookId);
+  const isInPlace = existing && (await ownsPlace(db, audiobookDir, existing));
+  if (existing && !isInPlace) {
+    await removeEmptyFolders(audiobookDir, existing.path);
+  }
   const place = placeOf(
     db,
     audiobookDir,
@@ -182,14 +237,13 @@ async function storeInTurn(
     layout.tracks,
     others,
     getFilePatterns(db),
-    existing,
+    isInPlace ? existing : existing && { id: existing.id },
   );
   const source = relative(audiobookDir, staged.root);
   // The replaced audiobook steps aside first, so a new one may take its name.
-  const aside =
-    existing && isOnDisk(join(audiobookDir, existing.path))
-      ? { path: audiobookAside(), from: existing.path }
-      : null;
+  const aside = isInPlace
+    ? { path: audiobookAside(), from: existing.path }
+    : null;
   await moveWithNames(
     db,
     audiobookDir,
@@ -293,9 +347,14 @@ export async function planAudiobook(
   const others =
     trackPaths.includes(file.path) || !existsSync(folder)
       ? []
-      : await othersIn(
+      : withoutOthers(
+          db,
           folder,
-          trackPaths.map((path) => path.slice(file.path.length + 1)),
+          file.id,
+          await othersIn(
+            folder,
+            trackPaths.map((path) => path.slice(file.path.length + 1)),
+          ),
         );
   const place = placeOf(
     db,
@@ -391,8 +450,9 @@ async function syncInTurn(db: Db, { audiobookDir }: Paths, bookId: string) {
 
 /**
  * Deletes the audiobook's file, or its folder with everything in it, then the
- * rows. With `createdAt`, an audiobook that was replaced since then, even
- * while this waited its turn, stays. Whether it was deleted.
+ * rows; only the rows when what is there is not its own. With `createdAt`, an
+ * audiobook that was replaced since then, even while this waited its turn,
+ * stays. Whether it was deleted.
  */
 export function removeAudiobook(
   db: Db,
@@ -405,7 +465,11 @@ export function removeAudiobook(
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await undoPending(db, audiobookDir, file.id);
-    await rm(join(audiobookDir, file.path), { recursive: true, force: true });
+    if (await ownsPlace(db, audiobookDir, file)) {
+      await rm(join(audiobookDir, file.path), { recursive: true, force: true });
+    } else {
+      await removeEmptyFolders(audiobookDir, file.path);
+    }
     await removeEmptyParents(audiobookDir, file.path);
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
     return true;

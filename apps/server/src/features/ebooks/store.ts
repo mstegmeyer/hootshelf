@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { copyFile, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import {
   ApiError,
   fsErrorCode,
@@ -196,6 +196,32 @@ async function writeWithMetadata(
 // and removing empty ones, take these turns too, always inside a book's.
 const names = "ebook names";
 
+/**
+ * Whether the file at the e-book's path is another book's by now. The row does
+ * not know it after a database from before a move was restored, but the size
+ * of the file tells.
+ */
+function isOfAnother(
+  db: Db,
+  ebookDir: string,
+  { id, path, size }: { id: string; path: string; size: number },
+) {
+  const found = statSync(join(ebookDir, path), { throwIfNoEntry: false });
+  if (!found || found.size === size) return false;
+  const other = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(
+      and(
+        ne(bookFile.id, id),
+        ne(bookFile.format, "audio"),
+        eq(bookFile.size, found.size),
+      ),
+    )
+    .get();
+  return other !== undefined;
+}
+
 /** For the start of every change of a stored e-book, in the book's turn. */
 const undoLeftOver = (db: Db, ebookDir: string, fileId: string) =>
   inTurn(names, () => undoPending(db, ebookDir, fileId));
@@ -239,10 +265,18 @@ async function storeInTurn(
     .where(and(eq(bookFile.bookId, bookId), eq(bookFile.format, staged.format)))
     .get();
   if (existing) await undoLeftOver(db, ebookDir, existing.id);
+  const isPlaceTaken = existing && isOfAnother(db, ebookDir, existing);
   const named = bookNames(db, bookId);
   const { ebook: pattern } = getFilePatterns(db);
   const place = () =>
-    freeEbookPath(db, paths, named, pattern, staged.format, existing);
+    freeEbookPath(
+      db,
+      paths,
+      named,
+      pattern,
+      staged.format,
+      isPlaceTaken ? { id: existing.id } : existing,
+    );
   const planned = place();
   const { temporary, written: rewritten } = await writeTempFile(
     ebookDir,
@@ -269,7 +303,7 @@ async function storeInTurn(
 
     // The current file steps aside, so the new one may take its name.
     const current =
-      existing && existsSync(join(ebookDir, existing.path))
+      existing && !isPlaceTaken && existsSync(join(ebookDir, existing.path))
         ? existing.path
         : null;
     const aside = current ? { path: ebookAside(current), from: current } : null;
@@ -488,9 +522,9 @@ async function syncInTurn(
 }
 
 /**
- * Deletes the e-book file from disk, then its row. With `createdAt`, a file
- * that was replaced since then, even while this waited its turn, stays.
- * Whether it was deleted.
+ * Deletes the e-book file from disk, unless the file there is another book's
+ * by now, then its row. With `createdAt`, a file that was replaced since then,
+ * even while this waited its turn, stays. Whether it was deleted.
  */
 export function removeEbook(
   db: Db,
@@ -503,7 +537,9 @@ export function removeEbook(
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
     await undoLeftOver(db, ebookDir, file.id);
-    await rm(join(ebookDir, file.path), { force: true });
+    if (!isOfAnother(db, ebookDir, file)) {
+      await rm(join(ebookDir, file.path), { force: true });
+    }
     await inTurn(names, () => removeEmptyParents(ebookDir, file.path));
     db.delete(bookFile).where(eq(bookFile.id, file.id)).run();
     return true;

@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { eq } from "drizzle-orm";
@@ -89,6 +89,17 @@ describe("audiobook detail", () => {
     expect(detail.duration).toBe(
       detail.tracks.reduce((sum, t) => sum + t.duration, 0),
     );
+  });
+
+  it("is missing without its tracks, although its folder is there", async () => {
+    const { get, audiobookDir } = await stored();
+    const folder = join(audiobookDir, "Author, Ada/Two Files");
+    const isMissing = async () =>
+      ((await (await get("/info")).json()) as { missing: boolean }).missing;
+    expect(await isMissing()).toBe(false);
+
+    for (const track of readdirSync(folder)) rmSync(join(folder, track));
+    expect(await isMissing()).toBe(true);
   });
 
   it("is 404 for an unknown file", async () => {

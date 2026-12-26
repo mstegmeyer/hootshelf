@@ -16,7 +16,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { defaultPatterns, patternLayouts } from "@hootshelf/core";
+import {
+  defaultPatterns,
+  type FilePatterns,
+  patternLayouts,
+} from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setMeta } from "../../db/meta.ts";
@@ -583,6 +587,27 @@ describe("an audiobook of a book", () => {
       path: "Author, Ada/Two Files",
       missing: true,
     });
+  });
+
+  it("gets a new version under its name when only its empty folder is left", async () => {
+    const { call, addTwoFiles, inImport, imported, audioPath } = await setup();
+    const { body } = await addTwoFiles();
+    const folder = audioPath("Author, Ada/Two Files");
+    rmSync(folder, { recursive: true });
+    mkdirSync(join(folder, "CD 1"), { recursive: true });
+    inImport("book.m4b", "New/book.m4b");
+    writeFileSync(audioPath("_import/New/notes.txt"), "notes");
+
+    const replaced = await call(`/books/${body.id}/files`, "POST", {
+      upload: await imported("New"),
+      replace: true,
+    });
+    expect(replaced.body.files[0]?.path).toBe("Author, Ada/Two Files");
+
+    rmSync(folder, { recursive: true });
+    mkdirSync(folder);
+    await call(`/files/${body.files[0]?.id}`, "DELETE");
+    expect(existsSync(audioPath("Author, Ada"))).toBe(false);
   });
 
   it("takes its length for the book's and refuses another", async () => {
@@ -1323,6 +1348,161 @@ describe("audiobooks of other books", () => {
     expect(audioRow(app, await first)?.path).toBe("Author, Ada/Same.m4b");
     expectPlayable(app, second);
     expectPlayable(app, await first);
+  });
+});
+
+describe("a database from before a move", () => {
+  const seriesPatterns =
+    patternLayouts.find(({ id }) => id === "series")?.patterns ??
+    defaultPatterns;
+
+  /**
+   * Moves the audiobooks to where `patterns` want them, then has the rows name
+   * their old places again, as after restoring only the database.
+   */
+  async function moveAndRestore(
+    app: App,
+    ids: string[],
+    patterns: FilePatterns,
+  ) {
+    const files = app.db.select().from(bookFile).all();
+    const tracks = app.db.select().from(audioTrack).all();
+    storeFilePatterns(app.db, patterns);
+    for (const id of ids) {
+      expect(await syncAudiobook(app.db, app.paths, id)).toBe("moved");
+    }
+    storeFilePatterns(app.db, defaultPatterns);
+    for (const { id, path } of files) {
+      app.db.update(bookFile).set({ path }).where(eq(bookFile.id, id)).run();
+    }
+    for (const { id, path } of tracks) {
+      app.db
+        .update(audioTrack)
+        .set({ path })
+        .where(eq(audioTrack.id, id))
+        .run();
+    }
+  }
+
+  /** "Dune", whose row names the folder that its series has by now. */
+  async function restoredSeries() {
+    const app = await setup();
+    app.twoFiles("Dune");
+    const inSeries = { authors: ["Ada Author"], seriesName: "Dune" };
+    const dune = await app.call("/books", "POST", {
+      ...inSeries,
+      title: "Dune",
+      seriesPosition: 1,
+      upload: await app.imported("Dune"),
+    });
+    const messiah = await addSingle(app, {
+      ...inSeries,
+      title: "Dune Messiah",
+      seriesPosition: 2,
+    });
+    await moveAndRestore(app, [dune.body.id, messiah], seriesPatterns);
+    const file = audioRow(app, dune.body.id);
+    expect(file?.path).toBe("Author, Ada/Dune");
+    expect(readdirSync(app.audioPath("Author, Ada/Dune")).sort()).toEqual([
+      "01 - Dune",
+      "02 - Dune Messiah.m4b",
+    ]);
+    const before = treeOf(app.audioPath("Author, Ada"));
+    return { ...app, id: dune.body.id, fileId: file?.id ?? "", before };
+  }
+
+  it("lets a missing audiobook be removed without the folder it had", async () => {
+    const app = await restoredSeries();
+    const removed = await app.call(`/files/${app.fileId}`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(treeOf(app.audioPath("Author, Ada"))).toEqual(app.before);
+    expect(audioRow(app, app.id)).toBeUndefined();
+  });
+
+  it("lets a missing audiobook be removed with others", async () => {
+    const app = await restoredSeries();
+    const removed = await app.call("/books/remove", "POST", {
+      bookIds: [app.id],
+    });
+    expect(removed.body).toEqual({ removed: 1, kept: [], inLibrary: [] });
+    expect(treeOf(app.audioPath("Author, Ada"))).toEqual(app.before);
+  });
+
+  it("puts a new version of a missing audiobook beside the folder it had", async () => {
+    const app = await restoredSeries();
+    app.inImport("book.m4b", "New/book.m4b");
+    writeFileSync(app.audioPath("_import/New/notes.txt"), "notes");
+    const { status } = await app.call(`/books/${app.id}/files`, "POST", {
+      upload: await app.imported("New"),
+      replace: true,
+    });
+    expect(status).toBe(201);
+    expect(audioRow(app, app.id)?.path).toBe("Author, Ada/Dune (2)");
+    expectPlayable(app, app.id);
+    expect(treeOf(app.audioPath("Author, Ada"))).toMatchObject(app.before);
+  });
+
+  /** "First", whose row names the file that "Second" has by now. */
+  async function restoredNames() {
+    const app = await setup();
+    const id = await addSingle(app, { title: "First" });
+    const second = await addSingle(app, { title: "Second" });
+    const file = audioRow(app, id);
+    renameSync(
+      app.audioPath("Author, Ada/Second.m4b"),
+      app.audioPath("Author, Ada/First.m4b"),
+    );
+    const before = treeOf(app.audioPath("Author, Ada"));
+    expect(before).toEqual({
+      "First.m4b": trackRows(app, second)[0]?.sha256,
+    });
+    return { ...app, id, fileId: file?.id ?? "", before };
+  }
+
+  it("leaves another's file when one of its name is removed", async () => {
+    const app = await restoredNames();
+    const removed = await app.call(`/files/${app.fileId}`, "DELETE");
+    expect(removed.status).toBe(200);
+    expect(treeOf(app.audioPath("Author, Ada"))).toEqual(app.before);
+  });
+
+  it("leaves another's file when one of its name is replaced", async () => {
+    const app = await restoredNames();
+    app.inImport("01 one.mp3", "New.mp3");
+    const { status } = await app.call(`/books/${app.id}/files`, "POST", {
+      upload: await app.imported("New.mp3"),
+      replace: true,
+    });
+    expect(status).toBe(201);
+    expect(audioRow(app, app.id)?.path).toBe("Author, Ada/First (2).mp3");
+    expect(treeOf(app.audioPath("Author, Ada"))).toMatchObject(app.before);
+  });
+
+  it("takes only its own file out of a folder it shares by now", async () => {
+    const app = await setup();
+    const id = await addSingle(app, { title: "Dune" });
+    await addSingle(app, { title: "Dune Messiah" });
+    arrange(app, id, "Author, Ada/Dune", ["Dune.m4b"]);
+    const shared = app.audioPath("Author, Ada/Dune/Dune Messiah.m4b");
+    renameSync(app.audioPath("Author, Ada/Dune Messiah.m4b"), shared);
+
+    expect(await syncAudiobook(app.db, app.paths, id)).toBe("moved");
+    expect(audioRow(app, id)?.path).toBe("Author, Ada/Dune.m4b");
+    expectPlayable(app, id);
+    expect(existsSync(shared)).toBe(true);
+  });
+
+  it("leaves a folder with another's file when its audiobook is removed", async () => {
+    const app = await setup();
+    const id = await addSingle(app, { title: "Dune" });
+    await addSingle(app, { title: "Dune Messiah" });
+    arrange(app, id, "Author, Ada/Dune", ["Dune.m4b"]);
+    const shared = app.audioPath("Author, Ada/Dune/Dune Messiah.m4b");
+    renameSync(app.audioPath("Author, Ada/Dune Messiah.m4b"), shared);
+
+    const { body } = await app.call(`/books/${id}`);
+    await app.call(`/files/${body.files[0]?.id}`, "DELETE");
+    expect(existsSync(shared)).toBe(true);
   });
 });
 
