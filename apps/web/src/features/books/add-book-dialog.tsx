@@ -303,6 +303,7 @@ function AddBook({
     title: candidate.title,
     subtitle: null,
     authors: candidate.authors,
+    narrators: candidate.narrators,
     description: null,
     pageCount: null,
     publishedYear: candidate.publishedYear,
@@ -442,9 +443,15 @@ function AddBook({
           seriesSuggestion={manual.values.seriesSuggestion}
           onSubmit={({ sortAs: _, ...values }, chosenFile, nextIntent) => {
             const cover = chosenFile ?? manual.cover ?? null;
+            // Empty only counts when there was something to clear.
+            const narrators =
+              values.narrators.length > 0 || manual.values.narrators
+                ? values.narrators
+                : undefined;
             createBook(
               {
                 ...values,
+                narrators,
                 // A chosen image replaces the one the lookup found.
                 coverUrl: cover ? undefined : manual.values.coverUrl,
                 sources: manual.values.sources,

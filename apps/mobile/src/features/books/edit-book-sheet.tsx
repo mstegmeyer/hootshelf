@@ -63,6 +63,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     title: book.title,
     subtitle: book.subtitle,
     authors: book.authors,
+    narrators: book.narrators,
     sortAs: book.sortAs,
     description: book.description,
     pageCount: book.pageCount,

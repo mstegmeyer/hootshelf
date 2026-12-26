@@ -1,0 +1,1 @@
+ALTER TABLE `book` ADD `narrators` text DEFAULT '[]' NOT NULL;

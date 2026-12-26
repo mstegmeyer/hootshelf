@@ -38,6 +38,11 @@ export default {
     abandoned: "Abbandonato",
     none: "Nessuno stato",
   },
+  narrator: {
+    label: "Narratore",
+    any: "Tutti i narratori",
+    noneFound: "Nessun narratore ha questo nome.",
+  },
   clearAll: "Cancella tutto",
   anyGenre: "Tutti i generi",
   sort: {
@@ -55,6 +60,7 @@ export default {
     done: "Fine",
     back: "Indietro",
     findSeries: "Trova una serie",
+    findNarrator: "Trova un narratore",
   },
   columns: {
     book: "Libro",

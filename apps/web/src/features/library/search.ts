@@ -38,6 +38,8 @@ export type LibrarySearch = {
   genre?: string;
   /** A series's id. */
   series?: string;
+  /** A narrator's name. */
+  narrator?: string;
   /** "added" is only kept under a series, where leaving it out means the series order. */
   sort?: (typeof sorts)[number];
 } & AddBookSearch;
@@ -72,6 +74,7 @@ export function parseLibrarySearch(
     reading: oneOf(readingFilters, search.reading),
     genre: text(search.genre),
     series,
+    narrator: text(search.narrator),
     sort: oneOf(series ? sorts : (["title", "author"] as const), search.sort),
     ...parseAddBookSearch(search),
   };

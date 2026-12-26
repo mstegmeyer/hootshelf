@@ -183,6 +183,7 @@ describe("updating a book from the catalogues", () => {
       .select({
         title: book.title,
         authors: book.authors,
+        narrators: book.narrators,
         sortAs: book.sortAs,
         foldedTitle: book.foldedTitle,
         foldedSortKey: book.foldedSortKey,

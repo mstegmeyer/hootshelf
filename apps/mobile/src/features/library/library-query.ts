@@ -45,6 +45,12 @@ export function showSeriesInLibrary(seriesId: string) {
   changeLibraryQuery({ series: seriesId });
 }
 
+/** Only the books a narrator reads, as `showSeriesInLibrary` does a series. */
+export function showNarratorInLibrary(narrator: string) {
+  query = {};
+  changeLibraryQuery({ narrator });
+}
+
 /**
  * Only the books of a place and of the places inside it, as its row on
  * Locations opens the Library: without the search, filters and sort set before.
@@ -60,6 +66,7 @@ export const filterKeys = [
   "reading",
   "format",
   "series",
+  "narrator",
 ] as const;
 export type FilterKey = (typeof filterKeys)[number];
 

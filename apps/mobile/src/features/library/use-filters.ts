@@ -55,6 +55,9 @@ export function useFilters(): Filter[] {
     .map((genre) => ({ value: genre.id, label: genreName(genre) }))
     .sort((a, b) => collator.compare(a.label, b.label));
   const series = useLocalData(listSeries);
+  // A narrator is only a name, so the counts are what lists them.
+  const narrators = new Set(facets.narrator.options.map((o) => o.value));
+  if (query.narrator) narrators.add(query.narrator);
 
   const filter = (
     key: FilterKey,
@@ -77,6 +80,19 @@ export function useFilters(): Filter[] {
         changeLibraryQuery({ [key]: next } as Partial<LibraryQuery>),
     };
   };
+
+  const narrator = filter(
+    "narrator",
+    facets.narrator,
+    t("narrator.label"),
+    t("narrator.any"),
+    [...narrators]
+      .sort(collator.compare)
+      .map((name) => ({ value: name, label: name })),
+  );
+  // There once the library has a narrator, also where all books have the same.
+  narrator.visible =
+    narrator.value !== undefined || narrator.options.length > 0;
 
   return [
     filter(
@@ -122,5 +138,6 @@ export function useFilters(): Filter[] {
       t("series:any"),
       series.map((s) => ({ value: s.id, label: s.name })),
     ),
+    narrator,
   ];
 }

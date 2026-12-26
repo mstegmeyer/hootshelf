@@ -32,6 +32,7 @@ function readState() {
     next.buyLink === found.buyLink &&
     next.wishlistSharing === found.wishlistSharing &&
     next.wishlistLinks === found.wishlistLinks &&
+    next.format === found.format &&
     next.marks === found.marks
   ) {
     return;

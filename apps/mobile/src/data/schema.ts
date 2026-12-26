@@ -29,7 +29,7 @@ type Reading = InferResponseType<
   200
 >["items"][number];
 
-// One table per table of sync format 7, with exactly its columns. The types
+// One table per table of the newest sync format, with exactly its columns. The types
 // follow the server's columns, but the created tables accept null everywhere:
 // a column missing from a pull is stored as null rather than refused.
 
@@ -59,6 +59,7 @@ export const book = sqliteTable(
     subtitle: text("subtitle"),
     // Kept as the server keeps it, JSON text.
     authors: text("authors", { mode: "json" }).$type<string[]>().notNull(),
+    narrators: text("narrators", { mode: "json" }).$type<string[]>().notNull(),
     sortAs: text("sort_as").notNull(),
     foldedTitle: text("folded_title").notNull(),
     foldedSortKey: text("folded_sort_key").notNull(),
@@ -227,7 +228,7 @@ export const readingGoal = sqliteTable(
   (t) => [index("reading_goal_user_year_idx").on(t.userId, t.year)],
 );
 
-/** The local table for each table of sync format 7, by its name in a pull. */
+/** The local table for each table of a sync format, by its name in a pull. */
 export const syncedTables = {
   member,
   genre,

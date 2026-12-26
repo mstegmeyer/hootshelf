@@ -78,6 +78,7 @@ const searchable = {
   locationId: ["locations:find", "locations:noneFound"],
   genre: ["genres:find", "genres:noneFound"],
   series: ["library:sheet.findSeries", "series:noneFound"],
+  narrator: ["library:sheet.findNarrator", "library:narrator.noneFound"],
 } as const;
 
 /** A filter's values with their counts; places are a tree. */

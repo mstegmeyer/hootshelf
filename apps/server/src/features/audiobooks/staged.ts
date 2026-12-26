@@ -25,6 +25,7 @@ export type Staged = {
   candidate: {
     title: string;
     authors: string[];
+    narrators: string[];
     publishedYear: number | null;
   };
   coverFile: string | null;
@@ -195,6 +196,7 @@ export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
     candidate: {
       title: first?.album || (entry.single ? first?.title : "") || entryTitle,
       authors: first?.artists ?? [],
+      narrators: first?.narrators ?? [],
       publishedYear: first?.year ?? null,
     },
     coverFile: withPicture ?? (entry.single ? null : await coverImageIn(root)),

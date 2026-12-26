@@ -26,6 +26,7 @@ export type BookFormValues = {
   title: string;
   subtitle: string | null;
   authors: string[];
+  narrators: string[];
   /** Only when editing; empty means the server's guess. */
   sortAs?: string;
   description: string | null;
@@ -146,6 +147,7 @@ export function BookForm({
         title: String(data.get("title")).trim(),
         subtitle: text(data.get("subtitle")),
         authors: list(data.get("authors"), /,/),
+        narrators: list(data.get("narrators"), /,/),
         sortAs: withSortAs ? String(data.get("sortAs")).trim() : undefined,
         description: text(data.get("description")),
         pageCount: number(data.get("pageCount")),
@@ -198,6 +200,12 @@ export function BookForm({
           maxLength={200}
         />
       )}
+      <Field
+        label={t("form.narrators")}
+        hint={t("form.narratorsHint")}
+        name="narrators"
+        defaultValue={initialValues.narrators?.join(", ")}
+      />
       <div className="grid grid-cols-3 gap-3">
         <Field
           label={t("form.pages")}

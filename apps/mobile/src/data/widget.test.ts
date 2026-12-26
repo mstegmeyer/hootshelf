@@ -35,6 +35,7 @@ function addBook(
       title: `Book ${id}`,
       subtitle: null,
       authors: ["Ada", "Ben"],
+      narrators: [],
       sortAs: id,
       foldedTitle: id,
       foldedSortKey: id,
