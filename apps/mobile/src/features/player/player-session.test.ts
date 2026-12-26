@@ -488,6 +488,23 @@ test("a sleep timer that ran out in the pause does not stop a play from outside"
   expect(player.getPlayerSession()).toMatchObject({ playing: true });
 });
 
+test("a sleep timer that ran out in the pause does not stop a play from a chosen line", async () => {
+  const h = await setup();
+  await h.open();
+  phone.status({ playing: true, buffering: false, offset: 300 });
+  player.setSleep(15);
+  await h.pauseAt(500);
+  phone.engine.pause.mockClear();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 20 * 60_000 });
+
+  player.playPlayer();
+  player.jumpToMark(1000, 0);
+  expect(player.getPlayerSession()).toMatchObject({ sleep: null });
+  phone.status({ playing: true, buffering: false, offset: 1020 });
+  expect(phone.engine.pause).not.toHaveBeenCalled();
+  expect(player.getPlayerSession()).toMatchObject({ playing: true });
+});
+
 test("a changed speed is heard at once", async () => {
   const h = await setup();
   await h.open();
@@ -1218,6 +1235,24 @@ test("the skips go as far as the person set them", async () => {
 });
 
 const volume = () => phone.engine.setVolume.mock.lastCall?.[0];
+
+test("only a move to another place counts as one", async () => {
+  const h = await pausedAt(130_000);
+  const moves = () => player.getPlayerSession()?.moves;
+  const before = moves() ?? 0;
+  pass(20 * minute);
+  expect(await h.resume()).toBe(115_000);
+  h.reach(118_000);
+  player.pausePlayer();
+  expect(moves()).toBe(before);
+
+  player.seekTo(50_000);
+  expect(moves()).toBe(before + 1);
+  player.skipBack();
+  expect(moves()).toBe(before + 2);
+  player.jumpToMark(150_000);
+  expect(moves()).toBe(before + 3);
+});
 
 /** Plays from `time` with a sleep timer. */
 async function sleeping(time: number, choice: SleepChoice) {

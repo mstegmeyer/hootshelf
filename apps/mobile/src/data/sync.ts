@@ -333,7 +333,7 @@ function send(
   }
 }
 
-type Answer = {
+export type Answer = {
   ok: boolean;
   status: number;
   statusText: string;
@@ -342,7 +342,7 @@ type Answer = {
 };
 
 /** The API's own error in an answer; undefined when something else answered. */
-async function apiErrorOf(res: Answer) {
+export async function apiErrorOf(res: Answer) {
   const body: unknown = await res.json().catch(() => undefined);
   const error =
     body && typeof body === "object" && "error" in body

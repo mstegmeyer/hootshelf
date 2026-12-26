@@ -86,8 +86,8 @@ finished, the text ends with "Transcribed up to here".
 
 In the phone apps, the screen stays on while you read along, and a downloaded
 audiobook has its text without a connection too. With VoiceOver or TalkBack on,
-the text does not scroll by itself; **Back to the current line** takes you to
-the line being spoken.
+the text does not scroll by itself; **Back to the current line** scrolls to the
+line being spoken.
 
 ## In the car
 

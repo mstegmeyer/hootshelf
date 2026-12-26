@@ -2,7 +2,7 @@ import type { InferResponseType } from "hono/client";
 import { createApi } from "./api.ts";
 import { findBookFileSha256, findDownload } from "./downloads.ts";
 import type { LocalDb } from "./schema.ts";
-import { reach, type Server } from "./sync.ts";
+import { type Answer, apiErrorOf, reach, type Server } from "./sync.ts";
 
 type Api = ReturnType<typeof createApi>;
 
@@ -26,33 +26,39 @@ export function linesFor(text: string, sha256: string) {
 export const playedSha256 = (db: LocalDb, fileId: string) =>
   findDownload(db, fileId)?.sha256 ?? findBookFileSha256(db, fileId);
 
-/** The typed client leaves out the refusals that every route may answer with. */
-const isMissing = (res: { status: number }) => res.status === 404;
+/** Only the API can say so: a proxy answers with 404 too while the server restarts. */
+const isMissing = async (res: Answer) =>
+  res.status === 404 && (await apiErrorOf(res))?.code === "not_found";
 
 /**
  * The server's lines when they are others than those `kept`, which about 1 MB
  * is asked for only then. "none" when the audiobook has no transcript,
- * "unknown" when the server did not say.
+ * "unknown" when the server did not say. While a transcript grows, someone who
+ * listens far ahead of it, at `time`, needs the new lines only once they get
+ * there.
  */
 export async function latestLines(
   server: Server,
   fileId: string,
   kept: TranscriptLines | null,
+  time = 0,
 ): Promise<TranscriptLines | "same" | "none" | "unknown"> {
   const answer = await reach(server, async (fetchLimited) => {
     const { transcript } = createApi(server.baseUrl, server.token, fetchLimited)
       .files[":fileId"];
     const param = { fileId };
     const state = await transcript.$get({ param });
-    if (isMissing(state)) return "none";
+    if (await isMissing(state)) return "none";
     if (!state.ok) return "unknown";
     const { transcript: found } = await state.json();
     if (found === null) return "none";
-    if (kept?.createdAt === found.createdAt && kept.until === found.until) {
+    const { createdAt, until } = found;
+    const isFarAhead = until !== null && until <= time;
+    if (kept?.createdAt === createdAt && (kept.until === until || isFarAhead)) {
       return "same";
     }
     const lines = await transcript.lines.$get({ param });
-    if (isMissing(lines)) return "none";
+    if (await isMissing(lines)) return "none";
     return lines.ok ? await lines.json() : "unknown";
   });
   return answer ?? "unknown";

@@ -3,9 +3,12 @@ import { router } from "expo-router";
 import { t } from "i18next";
 import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
+import { stillPlayable } from "../../data/open-player.ts";
 import { needsConnection } from "../../data/track-source.ts";
 import { localDb } from "../../local-db.ts";
+import { refresh } from "../sync/refresh.ts";
 import {
+  getPlayerSession,
   jumpToMark,
   openPlayer,
   playerIsOpen,
@@ -32,13 +35,20 @@ export async function canPlayNow(fileId: string) {
 
 /**
  * Plays an audiobook from a found line, `leadMs` before it, and keeps the way
- * back. False when it does not play, which the person has been told then.
+ * back. False when it does not play, which the person has been told then, or
+ * when another audiobook was opened in the meantime.
  */
 export async function playFrom(
   file: { fileId: string; bookId: string },
   at: number,
   leadMs: number,
 ) {
+  // The server also finds lines in an audiobook that is not on the phone's list yet.
+  if (!stillPlayable(localDb, file)) await refresh();
+  if (!stillPlayable(localDb, file)) {
+    Alert.alert(t("errors.generic", { ns: "common" }));
+    return false;
+  }
   if (!(await canPlayNow(file.fileId))) return false;
   try {
     await openPlayer(file);
@@ -47,8 +57,9 @@ export async function playFrom(
     Alert.alert(t("errors.generic", { ns: "common" }));
     return false;
   }
+  if (getPlayerSession()?.fileId !== file.fileId) return false;
   jumpToMark(at, leadMs);
-  return playerIsOpen();
+  return true;
 }
 
 /** Opens an audiobook in the player, which streams it when it is not on the device; the counterpart of `useOpenFile`. */

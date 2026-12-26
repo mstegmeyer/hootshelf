@@ -146,7 +146,7 @@ Above the books is a row of chips. The first is the sort: an up-and-down arrows 
 73. "Read along" and "Search in audiobook" show in the full player only for an audiobook with a transcript. The text takes the cover's place and stays open for that audiobook, also when the player is opened again, until it is closed or the app ends. The screen stays on while the text is open and the audiobook plays.
 74. The text follows until it is scrolled by hand; "Back to the current line" or any move of the audiobook to another place (a line, a chapter, a search result, the slider, skipping) makes it follow again. Under a screen reader it never moves by itself. Choosing a line plays from its exact start, also while paused, and offers "Back to where you were".
 75. The lines of a downloaded audiobook are kept with its download: fetched when it is complete, and looked at again once per launch and whenever the player opens it, so that a transcript made later arrives without a new download. Lines are shown only for the audio they were made for.
-76. Searching for a line needs the server. Without a connection its buttons are disabled, and the Library lists only books, without a message.
+76. Searching for a line needs the server. Without a connection the player's button is disabled, the audiobook's "…" menu on the book's page offers it only once the server has said that there is a transcript, and the Library lists only books, without a message.
 
 ## Stack
 

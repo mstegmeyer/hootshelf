@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { playedSha256, type TranscriptLines } from "../../data/transcripts.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { keptLines, lookForLines } from "../downloads/kept-lines.ts";
+import { getPlayerSession } from "../player/player-session.ts";
 import { onSessionReset } from "../session/session.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 
@@ -43,7 +44,8 @@ export function useTranscriptLines(
         if (kept) show(kept);
       }
       if (!live || !reachable) return;
-      const latest = await lookForLines(fileId, fits(last));
+      const now = getPlayerSession()?.time;
+      const latest = await lookForLines(fileId, fits(last), now);
       if (latest === "none") show(null);
       else if (typeof latest === "object") show(latest);
     };

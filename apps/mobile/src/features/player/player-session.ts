@@ -796,6 +796,9 @@ export function seekTo(time: number) {
   const starts = asking?.waiting ?? false;
   asking = null;
   untouched = false;
+  if (starts) sleptAt = null;
+  // As in `playOn`, which this play does not come to any more.
+  const isOver = starts && sleepDue(s.sleep, Date.now(), s.time);
   const target = Math.round(Math.min(Math.max(time, 0), s.line.duration));
   if (s.playing) pausedAt = null;
   // Going back by hand moves the saved place too.
@@ -810,7 +813,7 @@ export function seekTo(time: number) {
     loadTrack(target, s.playing);
   }
   update({
-    sleep: sleepAfterMove(s.sleep, s.line, target),
+    sleep: isOver ? null : sleepAfterMove(s.sleep, s.line, target),
     backTo: null,
     moves: s.moves + 1,
   });

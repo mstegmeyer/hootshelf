@@ -792,6 +792,30 @@ describe("jumping to a bookmark", () => {
   });
 });
 
+describe("counting the moves to another place", () => {
+  it("counts them, but neither playing on nor a slider still being dragged", async () => {
+    const { audio, player, openAndLoad } = setup();
+    const moves = () => player.state.get().moves;
+    await openAndLoad();
+    audio.reaches(50_000);
+    player.pause();
+    await settled();
+    await vi.advanceTimersByTimeAsync(20 * minute);
+    player.play();
+    await settled();
+    expect(player.time.get()).toBe(35_000);
+    audio.emit("ended");
+    expect(audio.src).toBe("/two.mp3");
+    player.seek(90_000, { save: false });
+    expect(moves()).toBe(0);
+
+    player.seek(90_000);
+    expect(moves()).toBe(1);
+    player.jumpToMark(70_000);
+    expect(moves()).toBe(2);
+  });
+});
+
 describe("playing from a line", () => {
   const other = { ...book, id: "b2" };
 

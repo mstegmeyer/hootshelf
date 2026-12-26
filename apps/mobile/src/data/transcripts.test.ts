@@ -42,8 +42,8 @@ async function setup() {
     audio: getAudiobook(db, fileId)?.sha256 ?? "",
     server,
     requests,
-    latest: (kept: TranscriptLines | null = null) =>
-      latestLines(server, fileId, kept),
+    latest: (kept: TranscriptLines | null = null, time?: number) =>
+      latestLines(server, fileId, kept, time),
     transcribe: async (from: number, to: number) => {
       const { createdAt } = await ok(transcript.$get({ param }));
       const lines = [{ start: from, end: to, text: `from ${from}` }];
@@ -98,12 +98,27 @@ test("tells an audiobook without a transcript from a server that does not answer
     ["a broken server", async () => new Response("", { status: 502 })],
     ["an ended session", async () => new Response("{}", { status: 401 })],
     ["a sign-in page", async () => new Response("<html>")],
+    [
+      "a proxy whose server restarts",
+      async () => new Response("404 page not found", { status: 404 }),
+    ],
   ];
   for (const [name, fetch] of answers) {
     expect(await latestLines({ ...server, fetch }, fileId, kept), name).toBe(
       "unknown",
     );
   }
+});
+
+test("gets the new lines of a growing transcript only for someone who is there", async () => {
+  const { latest, transcribe, requests } = await setup();
+  await transcribe(0, 1000);
+  const kept = linesOf(await latest());
+  await transcribe(1000, 1500);
+  requests.length = 0;
+  expect(await latest(kept, 4000)).toBe("same");
+  expect(requests).toEqual([""]);
+  expect(linesOf(await latest(kept, 1200)).lines).toHaveLength(2);
 });
 
 test("keeps lines only with the audio they were made for", async () => {

@@ -28,18 +28,24 @@ export async function keptLines(
 }
 
 /**
- * Asks the server for others than the lines that are `known`, and keeps what
- * it answers with the download, if there is one.
+ * Asks the server for others than the lines that are `known`, for someone who
+ * is at `time`, and keeps what it answers with the download, if there is one.
  */
 export async function lookForLines(
   fileId: string,
   known: TranscriptLines | null,
+  time?: number,
 ) {
   const { server, token } = getSession();
   if (server === null || token === null || !syncState(localDb).transcripts) {
     return "unknown";
   }
-  const latest = await latestLines({ baseUrl: server, token }, fileId, known);
+  const latest = await latestLines(
+    { baseUrl: server, token },
+    fileId,
+    known,
+    time,
+  );
   // These are for the audiobook that replaced the one on the phone.
   if (
     typeof latest === "object" &&
