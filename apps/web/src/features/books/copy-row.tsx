@@ -1,10 +1,9 @@
-import { fromIsoDate } from "@hootshelf/core";
+import { formatPath, fromIsoDate } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { formatPath } from "../locations/queries";
 import { MoveCopyDialog, RemoveCopyDialog } from "./copy-dialogs";
 import { CopyLoanActions } from "./copy-loan-actions";
 import { dangerItem, ListRow, rowDetail } from "./list-row";

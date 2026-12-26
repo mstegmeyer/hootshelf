@@ -13,6 +13,24 @@ export type PlaceRow<T> = {
   onTheWay: boolean;
 };
 
+/** A place's path as both apps show it: "Living room › Shelf A". */
+export const formatPath = (path: readonly string[]) => path.join(" › ");
+
+/** The places that the one with this id can move into: not itself or any inside it. */
+export function placesOutside<T extends TreePlace>(
+  places: readonly T[],
+  id: string | undefined,
+): T[] {
+  const inside = new Set(id === undefined ? [] : [id]);
+  // A set also visits what is added while it is walked through.
+  for (const parent of inside) {
+    for (const { id: child, parentId } of places) {
+      if (parentId === parent) inside.add(child);
+    }
+  }
+  return places.filter((place) => !inside.has(place.id));
+}
+
 type Tree<T> = { place: T; inside: Tree<T>[] };
 
 /** A place whose parent is not in the list counts as a top one. */

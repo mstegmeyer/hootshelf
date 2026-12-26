@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { openAtFirst, placeRows, type TreePlace } from "./place-tree.ts";
+import {
+  openAtFirst,
+  placeRows,
+  placesOutside,
+  type TreePlace,
+} from "./place-tree.ts";
 
 const place = (id: string, parentId: string | null, name = id): TreePlace => ({
   id,
@@ -84,5 +89,29 @@ describe("openAtFirst", () => {
     expect(openAtFirst(places, null)).toEqual(new Set());
     expect(openAtFirst(places.slice(0, 5), null)).toEqual(new Set(["home"]));
     expect(openAtFirst(places, "gone")).toEqual(new Set());
+  });
+});
+
+describe("placesOutside", () => {
+  const outside = (list: TreePlace[], id?: string) =>
+    placesOutside(list, id).map((p) => p.id);
+
+  test("leaves out the place and all inside it, in any order of the list", () => {
+    expect(outside(places, "living")).toEqual([
+      "home",
+      "study",
+      "cellar",
+      "box",
+    ]);
+    expect(outside([...places].reverse(), "living")).toEqual([
+      "box",
+      "cellar",
+      "study",
+      "home",
+    ]);
+  });
+
+  test("leaves out nothing without a place", () => {
+    expect(outside(places)).toEqual(places.map((p) => p.id));
   });
 });

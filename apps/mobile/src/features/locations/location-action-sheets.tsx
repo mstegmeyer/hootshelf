@@ -1,3 +1,4 @@
+import { formatPath, placesOutside } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -14,8 +15,7 @@ import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
-import { formatPath } from "./path.ts";
-import { directChildCount, validTargets } from "./targets.ts";
+import { directChildCount } from "./targets.ts";
 
 /**
  * Deletes a location that still holds books or other locations, moving its
@@ -36,7 +36,7 @@ export function DeleteLocationSheet() {
 
   const choices = [
     { value: null, label: t("noLocation") },
-    ...validTargets(locations, id).map((other) => ({
+    ...placesOutside(locations, id).map((other) => ({
       value: other.id,
       label: formatPath(other.path),
     })),
@@ -119,7 +119,7 @@ export function MoveLocationBooksSheet() {
 
   const choices = [
     { value: null, label: t("noLocation") },
-    ...validTargets(locations, id).map((other) => ({
+    ...placesOutside(locations, id).map((other) => ({
       value: other.id,
       label: formatPath(other.path),
     })),

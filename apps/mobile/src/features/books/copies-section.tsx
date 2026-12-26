@@ -1,3 +1,4 @@
+import { formatPath } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,6 @@ import { listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { formatPath } from "../locations/path.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";

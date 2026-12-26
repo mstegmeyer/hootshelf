@@ -1,3 +1,4 @@
+import { formatPath } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import {
   type StyleProp,
@@ -10,7 +11,6 @@ import type { CheckRow, OpenCheck } from "../../data/shelf-check.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { StatusLine } from "../books/status-line.tsx";
-import { formatPath } from "../locations/path.ts";
 
 type Places = Pick<OpenCheck, "places" | "scope">;
 

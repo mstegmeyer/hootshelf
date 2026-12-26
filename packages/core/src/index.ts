@@ -150,9 +150,11 @@ export {
   searchFrom,
 } from "./pick-list.ts";
 export {
+  formatPath,
   openAtFirst,
   type PlaceRow,
   placeRows,
+  placesOutside,
   type TreePlace,
 } from "./place-tree.ts";
 export { startsNewReadThrough } from "./read-through.ts";

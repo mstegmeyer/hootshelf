@@ -1,3 +1,4 @@
+import { formatPath, placesOutside } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -16,8 +17,6 @@ import {
   cancelLocationRequest,
   completeLocationRequest,
 } from "./location-handover.ts";
-import { formatPath } from "./path.ts";
-import { validTargets } from "./targets.ts";
 
 /**
  * "Add a location" (choosing where it goes unless a fixed `parentId` is given);
@@ -45,7 +44,7 @@ export function LocationSheet() {
   }, [request]);
 
   // A place cannot be moved into itself or anything inside it.
-  const targets = validTargets(locations, id);
+  const targets = placesOutside(locations, id);
 
   const close = useCloseWhileOpen();
   const save = useMutation({

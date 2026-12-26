@@ -1,4 +1,5 @@
 import {
+  formatPath,
   fromIsoDate,
   isbnMatchOf,
   matchesToChoose,
@@ -14,7 +15,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
-import { formatPath, locationsQuery } from "../locations/queries";
+import { locationsQuery } from "../locations/queries";
 import { resolveSeriesPayload } from "../series/queries";
 import type { SeriesSuggestion } from "../series/series-picker";
 import type { Staged } from "../uploads/queries";

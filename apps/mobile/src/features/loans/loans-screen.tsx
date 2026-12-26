@@ -1,4 +1,10 @@
-import { daysBetween, isOverdue, isSameDay, todayIso } from "@hootshelf/core";
+import {
+  daysBetween,
+  formatPath,
+  isOverdue,
+  isSameDay,
+  todayIso,
+} from "@hootshelf/core";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +26,6 @@ import { BookCover } from "../books/book-cover.tsx";
 import { NoneBox, Rows, Section } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
-import { formatPath } from "../locations/path.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";

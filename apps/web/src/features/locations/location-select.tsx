@@ -1,7 +1,8 @@
+import { formatPath, placesOutside } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { Select, SelectField } from "../../components/ui/select";
-import { formatPath, locationsQuery } from "./queries";
+import { locationsQuery } from "./queries";
 
 type Props = Omit<ComponentProps<"select">, "children"> & {
   /** Label of the empty choice; without it a location must be picked. */
@@ -18,20 +19,14 @@ export function LocationSelect({
   ...props
 }: Props & { label?: string }) {
   const { data: locations = [] } = useQuery(locationsQuery);
-  const excluded = new Set(exclude ? [exclude] : []);
-  for (const node of locations) {
-    if (node.parentId && excluded.has(node.parentId)) excluded.add(node.id);
-  }
   const options = (
     <>
       {noneLabel !== undefined && <option value="">{noneLabel}</option>}
-      {locations
-        .filter((node) => !excluded.has(node.id))
-        .map((node) => (
-          <option key={node.id} value={node.id}>
-            {formatPath(node.path)}
-          </option>
-        ))}
+      {placesOutside(locations, exclude).map((node) => (
+        <option key={node.id} value={node.id}>
+          {formatPath(node.path)}
+        </option>
+      ))}
     </>
   );
   return label ? (

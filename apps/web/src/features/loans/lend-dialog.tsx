@@ -1,4 +1,4 @@
-import { lendNote, todayIso } from "@hootshelf/core";
+import { formatPath, lendNote, todayIso } from "@hootshelf/core";
 import { lendSentence } from "@hootshelf/locales/lend-sentence";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -20,7 +20,6 @@ import { queryKeys } from "../../lib/query-keys";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
-import { formatPath } from "../locations/queries";
 import { householdQuery, myReadingQuery } from "../reading/queries";
 import { useLoanErrorMessage } from "./loan-dialogs";
 import { refreshLoans } from "./queries";

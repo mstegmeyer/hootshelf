@@ -1,3 +1,4 @@
+import { formatPath } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,6 @@ import {
   cancelLocationRequest,
   startLocationRequest,
 } from "./location-handover.ts";
-import { formatPath } from "./path.ts";
 
 /**
  * Picks a location (or none), with "New place…" at the end to create a
