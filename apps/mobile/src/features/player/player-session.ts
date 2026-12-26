@@ -92,6 +92,8 @@ const seekSettleMs = 1000;
 const lookEvery = 3000;
 /** While it waits, the looks get rarer, up to this. */
 const lookAtLeastEvery = 15_000;
+/** Without a sound for this long, the player pauses: it must not start to talk hours later. */
+const waitAtMost = 10 * 60_000;
 /** Closer reports of the engine tell the same place: loading a track again shifts it by a moment. */
 const movedMs = 100;
 /** A track the server has but that still does not play is broken after this many tries. */
@@ -113,6 +115,8 @@ let opening: string | null = null;
 let openingAutoplay = false;
 /** When the audio last went on, or was asked to. */
 let movedAt = 0;
+/** While it waits: when the audio stopped. */
+let silentSince = 0;
 let looks = 0;
 let triedLoads = 0;
 /** The look at the streamed track that comes next or is under way. */
@@ -276,8 +280,13 @@ async function lookAfterStream(look: object) {
   }
   looks++;
   if (!s.waiting) {
+    silentSince = movedAt;
     update({ waiting: true });
     flush(s, s.time);
+  }
+  if (now - silentSince >= waitAtMost) {
+    pauseNow();
+    return;
   }
   const { server, token } = getSession();
   const track = s.line.tracks[trackIndex];

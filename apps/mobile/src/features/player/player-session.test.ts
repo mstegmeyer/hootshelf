@@ -490,6 +490,7 @@ async function streaming() {
   phone.engine.load.mockClear();
   return {
     ...h,
+    looks: () => waits.length,
     look: () => {
       const wait = waits.at(-1);
       vi.useFakeTimers({
@@ -789,6 +790,77 @@ test("a track that the server has but that never plays is given up", async () =>
   h.look();
   await h.waitFor({ failed: true, playing: false });
   expect(phone.engine.load).toHaveBeenCalledTimes(3);
+});
+
+/** Looks, as time passes, until it waits for `minutes` or no longer. */
+async function waitOut(
+  h: Awaited<ReturnType<typeof streaming>>,
+  minutes: number,
+) {
+  const end = Date.now() + minutes * 60_000;
+  while (Date.now() < end && player.getPlayerSession()?.playing) {
+    const looked = h.looks();
+    h.look();
+    await vi.waitFor(() =>
+      expect(h.looks() > looked || !player.getPlayerSession()?.playing).toBe(
+        true,
+      ),
+    );
+  }
+}
+
+test("ten minutes without a sound end the waiting, and Play goes on from there", async () => {
+  const h = await streaming();
+  h.net.fault = () => "fail";
+  phone.fail();
+  await waitOut(h, 9);
+  expect(player.getPlayerSession()).toMatchObject({ waiting: true });
+  await waitOut(h, 2);
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: false,
+    waiting: false,
+    failed: false,
+    time: 1200,
+  });
+
+  h.net.fault = () => undefined;
+  player.playPlayer();
+  await h.loads(h.fromServer(0), 1200);
+});
+
+test("the server coming back after ten minutes does not start it", async () => {
+  const h = await streaming();
+  h.net.fault = () => "fail";
+  phone.fail();
+  h.look();
+  await h.waitFor({ waiting: true });
+
+  // The system held the app back meanwhile.
+  h.net.fault = () => undefined;
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60 * 60_000 });
+  h.look();
+  await h.waitFor({ playing: false, waiting: false });
+  expect(phone.engine.load).not.toHaveBeenCalled();
+});
+
+test("a sound in between starts the ten minutes anew", async () => {
+  const h = await streaming();
+  h.net.fault = () => "fail";
+  phone.fail();
+  await waitOut(h, 8);
+  h.net.fault = () => undefined;
+  h.look();
+  await h.loads(h.fromServer(0), 1200);
+  phone.status({ playing: true, buffering: false, offset: 1700 });
+  await h.waitFor({ waiting: false, playing: true });
+
+  h.net.fault = () => "fail";
+  phone.fail();
+  await waitOut(h, 8);
+  expect(player.getPlayerSession()).toMatchObject({
+    playing: true,
+    waiting: true,
+  });
 });
 
 test("a sleep timer that runs out while it waits ends the waiting", async () => {

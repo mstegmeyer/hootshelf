@@ -10,7 +10,8 @@ it is there. The download stays on the phone until you remove it. An audiobook
 on the phone needs no connection.
 
 If the connection drops, the player plays what it has, then says that it waits
-and goes on by itself at the same place.
+and goes on by itself at the same place. After ten minutes without a sound it
+pauses there, and you press Play to go on.
 
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 
