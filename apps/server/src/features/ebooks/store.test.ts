@@ -24,7 +24,11 @@ import { stopBeforeCommit } from "../../test/stop.ts";
 import { readEpub } from "../books/epub.ts";
 import { removeBooks } from "../books/remove.ts";
 import { storeFilePatterns } from "../file-patterns/service.ts";
-import { pendingEntries, recoverReplacements } from "../files/replacements.ts";
+import {
+  pendingEntries,
+  recordPending,
+  recoverReplacements,
+} from "../files/replacements.ts";
 import { inTurn } from "../files/turns.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { readEbookFile, storeEbook } from "./store.ts";
@@ -1233,6 +1237,22 @@ describe("recovering at startup", () => {
     await recover(app);
     expect(readFileSync(onDisk(path))).toEqual(before);
     expect(readdirSync(onDisk("Unknown author"))).toEqual(["Dune.pdf"]);
+  });
+
+  it("leaves alone what was stored after a new e-book that failed", async () => {
+    const { app, call, attach } = await setup();
+    const added = (await call("/books", "POST", { title: "Dune", copy: {} }))
+      .body as Book;
+    const stored = await attach(added.id, buildPdf("stored"));
+    recordPending(app.db, {
+      root: "ebook",
+      fileId: null,
+      target: stored.body.files[0].path as string,
+      aside: null,
+    });
+
+    await recover(app);
+    expect(app.db.select().from(bookFile).all()).toHaveLength(1);
   });
 
   it("moves an e-book back whose move stopped before the commit", async () => {

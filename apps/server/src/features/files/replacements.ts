@@ -7,9 +7,10 @@ import { fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import { deleteMeta, metaWithPrefix, setMeta } from "../../db/meta.ts";
-import { audioTrack } from "../../db/schema.ts";
+import { audioTrack, bookFile } from "../../db/schema.ts";
 import {
   allFilesIn,
+  caseless,
   hashFile,
   isOnDisk,
   isSameEntry,
@@ -205,25 +206,41 @@ async function restoreAside(
   }
 }
 
-/** Whether a later change, which is committed, put a track there. */
-function isTrackSince(
+/**
+ * Tells of a path whether a later change, which is committed, stored something
+ * there: another e-book, or another audiobook with all that lies in its folder.
+ */
+function storedSince(
   db: Db,
-  path: string,
-  { fileId, aside }: Pick<PendingReplace, "fileId" | "aside">,
+  { root, fileId, aside }: Pick<PendingReplace, "root" | "fileId" | "aside">,
 ) {
-  // Of a replaced audiobook, the tracks that stepped aside may have the names.
-  const ownId = aside ? fileId : null;
-  const track = db
-    .select({ id: audioTrack.id })
-    .from(audioTrack)
+  const others = db
+    .select({ path: bookFile.path })
+    .from(bookFile)
     .where(
       and(
-        eq(audioTrack.path, path),
-        ownId === null ? undefined : ne(audioTrack.fileId, ownId),
+        root === "audiobook"
+          ? eq(bookFile.format, "audio")
+          : ne(bookFile.format, "audio"),
+        fileId === null ? undefined : ne(bookFile.id, fileId),
       ),
     )
-    .get();
-  return track !== undefined;
+    .all()
+    .map(({ path }) => caseless(path));
+  // With an aside, its own rows have the names of before, and a new file may
+  // have the same.
+  const own =
+    fileId === null || aside
+      ? []
+      : db
+          .select({ path: audioTrack.path })
+          .from(audioTrack)
+          .where(eq(audioTrack.fileId, fileId))
+          .all()
+          .map(({ path }) => path);
+  return (path: string) =>
+    own.includes(path) ||
+    others.some((other) => isWithin(caseless(path), other));
 }
 
 /** Takes an audiobook's files back; without its aside, nothing has moved yet. */
@@ -235,8 +252,9 @@ async function undoMoves(
 ) {
   const { aside, moves } = entry;
   if (aside && !isOnDisk(join(root, aside.path))) return;
+  const isStoredSince = storedSince(db, entry);
   for (const { from, to } of moves) {
-    if (isTrackSince(db, to, entry)) continue;
+    if (isStoredSince(to)) continue;
     // One that stays is not ours: the original is still where it was.
     await takeBack(join(root, to), join(root, from));
     await removeEmptyParents(root, to);
@@ -294,7 +312,11 @@ async function undo(db: Db, root: string, key: string, entry: PendingReplace) {
   if (moves) return undoMoves(db, root, key, { ...entry, moves });
 
   const asideThere = aside !== null && existsSync(join(root, aside.path));
-  if (target !== null && (asideThere || target !== aside?.from)) {
+  if (
+    target !== null &&
+    (asideThere || target !== aside?.from) &&
+    !storedSince(db, entry)(target)
+  ) {
     await removeTarget(root, target, origin);
   }
   if (aside && asideThere) {
@@ -413,19 +435,20 @@ const isAnyTrackMissing = (db: Db, audiobookDir: string) =>
     .some(({ path }) => !existsSync(join(audiobookDir, path)));
 
 /** What the log says is back, or gone, after a change was undone. */
-function undoneFiles({ target, aside, moves }: PendingReplace) {
+function undoneFiles({ target, aside, moves = [] }: PendingReplace) {
   if (aside) return `restored ${aside.from}`;
   if (target !== null) return `removed ${target}`;
-  return `restored ${moves?.map(({ from }) => from).join(", ")}`;
+  const more = moves.length > 1 ? ` and ${moves.length - 1} more` : "";
+  return `restored ${moves[0]?.from}${more}`;
 }
 
 /**
  * Brings the stored files back in line with the database after a stop in
  * the middle of a change: every pending change is undone, and asides of
  * committed changes, temporary e-book files and partial cross-device copies
- * are deleted. An audiobook's change that cannot be undone keeps its entry and
- * its aside for the next start, and an aside without an entry stays while an
- * audiobook misses a track. Runs at startup, before the server takes requests.
+ * are deleted. A change that cannot be undone keeps its entry and its aside for
+ * the next start, and an audiobook's aside without an entry stays while a track
+ * is missing. Runs at startup, before the server takes requests.
  */
 export async function recoverReplacements(
   db: Db,
@@ -440,11 +463,8 @@ export async function recoverReplacements(
       try {
         await undo(db, roots[entry.root], key, entry);
       } catch (error) {
-        // Only an audiobook's next change undoes what was left before it, so
-        // an e-book's entry would later cost the file that came since.
-        if (entry.root === "ebook") throw error;
         console.warn(
-          `Interrupted audiobook replacement not undone, which the next start tries again: ${error}`,
+          `Interrupted ${entry.root} replacement not undone, which the next start tries again: ${error}`,
         );
         if (entry.aside) kept.add(basename(entry.aside.path));
         continue;
@@ -473,7 +493,7 @@ export async function recoverReplacements(
     await removeMatching(folder, movingName);
   }
   for (const folder of await foldersIn(paths.ebookDir)) {
-    await removeMatching(folder, ebookAsideName);
+    await removeMatching(folder, ebookAsideName, kept);
     await removeMatching(folder, temporaryName);
   }
 }

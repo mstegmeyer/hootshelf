@@ -17,6 +17,7 @@ import { basename, dirname, join } from "node:path";
 import { defaultPatterns, patternLayouts } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setMeta } from "../../db/meta.ts";
 import {
   audioChapter,
   audioTrack,
@@ -1207,6 +1208,17 @@ describe("audiobooks of other books", () => {
   });
 });
 
+/** Takes the audiobook folder away, as a network folder that drops out, until the returned function is called. */
+function unmount({ audiobookDir }: App) {
+  const away = `${audiobookDir}.away`;
+  renameSync(audiobookDir, away);
+  mkdirSync(audiobookDir);
+  return () => {
+    rmSync(audiobookDir, { recursive: true });
+    renameSync(away, audiobookDir);
+  };
+}
+
 /** Fails a rename as between two disks, unless it stays in its folder. */
 function crossDevice(operation: string, from = "", to = "") {
   if (operation === "rename" && dirname(from) !== dirname(to)) {
@@ -1673,9 +1685,77 @@ describe("recovering at startup", () => {
     expect(pendingEntries(app.db)).toEqual([]);
   });
 
+  it("goes on after an e-book that cannot be put back", async () => {
+    const app = await setup();
+    const ebookAside = "A/.replaced-22222222-2222-4222-8222-222222222222.tmp";
+    mkdirSync(join(app.ebookDir, "A"), { recursive: true });
+    writeFileSync(join(app.ebookDir, ebookAside), "the only copy");
+    // Before the other entries, which have random keys.
+    setMeta(
+      app.db,
+      "pending_replace:0",
+      JSON.stringify({
+        root: "ebook",
+        fileId: null,
+        target: "A/Dune.epub",
+        aside: { path: ebookAside, from: "A/Dune.epub" },
+      } satisfies PendingReplace),
+    );
+    interrupted(
+      app,
+      { moves: [{ from: "_import/2.mp3", to: "A/2.mp3" }] },
+      { "A/2.mp3": "two" },
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    disk.before = (_, path) => {
+      if (path?.startsWith(app.ebookDir)) throw new Error("No e-book disk");
+    };
+    await recoverReplacements(app.db, app.paths);
+
+    expect(filesOf(app)).toEqual({ "_import/2.mp3": "two" });
+    expect(pendingEntries(app.db).map(({ key }) => key)).toEqual([
+      "pending_replace:0",
+    ]);
+    expect(warn).toHaveBeenCalledOnce();
+
+    disk.before = undefined;
+    await recoverReplacements(app.db, app.paths);
+    expect(readFileSync(join(app.ebookDir, "A/Dune.epub"), "utf8")).toBe(
+      "the only copy",
+    );
+    expect(pendingEntries(app.db)).toEqual([]);
+  });
+
+  it("names one file of many in the log", async () => {
+    const app = await setup();
+    const names = ["1.mp3", "2.mp3", "3.mp3"];
+    interrupted(
+      app,
+      {
+        moves: names.map((name) => ({
+          from: `_import/Dune/${name}`,
+          to: `A/Dune/${name}`,
+        })),
+      },
+      { "A/Dune/1.mp3": "one" },
+    );
+    interrupted(
+      app,
+      { moves: [{ from: "_import/Emma.m4b", to: "A/Emma.m4b" }] },
+      { "A/Emma.m4b": "emma" },
+    );
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await recoverReplacements(app.db, app.paths);
+
+    expect(log.mock.calls.flat().sort()).toEqual([
+      "Interrupted audiobook replacement undone: restored _import/Dune/1.mp3 and 2 more",
+      "Interrupted audiobook replacement undone: restored _import/Emma.m4b",
+    ]);
+  });
+
   it("waits for a folder that is not mounted", async () => {
     const app = await setup();
-    const away = `${app.audiobookDir}.away`;
     const files = { [`${aside}/1.mp3`]: "one" };
     interrupted(
       app,
@@ -1692,13 +1772,11 @@ describe("recovering at startup", () => {
     );
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    renameSync(app.audiobookDir, away);
-    mkdirSync(app.audiobookDir);
+    const mount = unmount(app);
     await recoverReplacements(app.db, app.paths);
     expect(pendingEntries(app.db)).toHaveLength(2);
 
-    rmSync(app.audiobookDir, { recursive: true });
-    renameSync(away, app.audiobookDir);
+    mount();
     await recoverReplacements(app.db, app.paths);
     expect(filesOf(app)).toEqual({
       "A/Book/1.mp3": "one",
@@ -1867,7 +1945,23 @@ describe("recovering at startup", () => {
           authors: ["Ada Author"],
           wantToRead: true,
         });
-        return { id: body.id, change: await store(app, body.id, n) };
+        await stagedFolder(app, n);
+        // Read anew at each try, as when it is imported again.
+        const change = async () => {
+          const staged = await readStaged(
+            app.db,
+            await importEntry(app.paths, "New"),
+          );
+          await storeAudiobook(
+            app.db,
+            app.paths,
+            app.clock,
+            adminId(app),
+            body.id,
+            staged,
+          );
+        };
+        return { id: body.id, change };
       },
     };
     const kinds = Object.keys(changes) as (keyof typeof changes)[];
@@ -1987,33 +2081,96 @@ describe("recovering at startup", () => {
       },
     );
 
-    it.each(cases.filter(([kind]) => kind !== "a new audiobook"))(
+    it.each(cases)(
       "%s can be made again when the disk is back, %s",
       async (kind, _, onDisk) => {
         const app = await setup();
         const next = await changes[kind](app);
+        const audioInImport = () =>
+          Object.keys(treeOf(app.audioPath("_import"))).some((path) =>
+            path.endsWith(".mp3"),
+          );
         for (let n = 1, isDone = false; !isDone; n++) {
           const { id, change } = await next(n);
           const before = rowsOf(app, id);
           let operations = 0;
+          let mount: (() => void) | undefined;
           disk.before = (...operation) => {
             operations++;
+            if (operations === n) mount = unmount(app);
             if (operations >= n) throw new Error("No disk");
             return onDisk?.(...operation);
           };
           await change().catch(() => {});
-          isDone = operations < n;
+          isDone = mount === undefined;
+          mount?.();
           disk.before = onDisk;
-          if (rowsOf(app, id) === before) await change();
+          if (rowsOf(app, id) === before) {
+            if (kind === "a new audiobook" && !audioInImport()) {
+              // All of it is on its way, and only a start brings it back.
+              await recoverReplacements(app.db, app.paths);
+            }
+            await change();
+          }
           disk.before = undefined;
           expect(rowsOf(app, id)).not.toBe(before);
           expectPlayable(app, id);
 
+          const path = audioRow(app, id)?.path ?? "";
+          const filesOfBook = () =>
+            Object.entries(treeOf(app.audiobookDir)).filter(([name]) =>
+              name.startsWith(path),
+            );
+          const files = filesOfBook();
           await recoverReplacements(app.db, app.paths);
+          expect(filesOfBook()).toEqual(files);
           expectPlayable(app, id);
-          expect(pendingEntries(app.db)).toEqual([]);
+          // Of an import that went to another place the second time, an entry
+          // may stay of which no file is left.
+          const left = pendingEntries(app.db).filter(
+            ({ entry }) =>
+              kind !== "a new audiobook" ||
+              entry?.moves?.some(({ to }) => existsSync(app.audioPath(to))),
+          );
+          expect(left).toEqual([]);
           expect(readdirSync(app.audiobookDir).join()).not.toMatch(/replaced/);
         }
+      },
+      30_000,
+    );
+
+    it.each(["Dune", "DUNE"])(
+      "leaves alone what was imported again as %s",
+      async (again) => {
+        const app = await setup();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        app.twoFiles("Dune");
+        const add = async (title: string, upload: string) =>
+          app.call("/books", "POST", {
+            title,
+            authors: ["Ada Author"],
+            upload,
+          });
+        const first = await app.imported("Dune");
+        let mount: (() => void) | undefined;
+        disk.before = () => {
+          mount ??= unmount(app);
+          throw new Error("No disk");
+        };
+        expect((await add("Dune", first)).status).toBe(500);
+        mount?.();
+        disk.before = undefined;
+        expect(pendingEntries(app.db)).toHaveLength(1);
+
+        const { body } = await add(again, await app.imported("Dune"));
+        const path = audioRow(app, body.id)?.path ?? "";
+        expect(path).toBe(`Author, Ada/${again}`);
+        const files = treeOf(app.audioPath(path));
+
+        await recoverReplacements(app.db, app.paths);
+        expect(treeOf(app.audioPath(path))).toEqual(files);
+        expectPlayable(app, body.id);
+        expect(pendingEntries(app.db)).toEqual([]);
       },
     );
 
@@ -2059,6 +2216,23 @@ describe("recovering at startup", () => {
         target: null,
         aside: null,
         moves: [{ from: "_import/Spike Book.m4b", to: path }],
+      });
+      await recoverReplacements(app.db, app.paths);
+      expectPlayable(app, id);
+      expect(pendingEntries(app.db)).toEqual([]);
+    });
+
+    it("leaves alone what a later change of the same audiobook moved", async () => {
+      const app = await setup();
+      const id = await addSingle(app);
+      recordPending(app.db, {
+        root: "audiobook",
+        fileId: audioRow(app, id)?.id ?? null,
+        target: null,
+        aside: null,
+        moves: [
+          { from: "Author, Ada/Old.m4b", to: "Author, Ada/Spike Book.m4b" },
+        ],
       });
       await recoverReplacements(app.db, app.paths);
       expectPlayable(app, id);
