@@ -18,7 +18,7 @@ import { bookNames, freeEbookPath } from "./names.ts";
 import { syncFiles } from "./service.ts";
 import { inTurn } from "./turns.ts";
 
-/** An audiobook in several files is told by its first track. */
+/** Of an audiobook in several files, the first that changes, tracks before others. */
 export type Move = {
   bookId: string;
   kind: "ebook" | "audiobook";
@@ -83,11 +83,21 @@ async function audiobookMoves(
     file,
     patterns,
   );
-  const [first] = moves;
-  if (!first || moves.every(({ from, to }) => from === to)) return [];
+  const first = moves.find(({ from, to }) => from !== to);
+  if (!first) return [];
   const isMissing = audiobookMissing(audiobookDir, tracks);
   return [{ bookId, kind: "audiobook", ...first, fileId: file.id, isMissing }];
 }
+
+type Look = {
+  isStopped?: () => boolean;
+  /**
+   * Waits for each book's turns, so that the files of one being stored or
+   * moved are seen where they end up.
+   */
+  takesTurns?: boolean;
+  onFailure?: (bookId: string, error: unknown) => void;
+};
 
 /** `findMoves`, with the books that could not be looked at or miss something. */
 async function scan(
@@ -95,28 +105,28 @@ async function scan(
   paths: Paths,
   patterns: FilePatterns,
   bookIds: string[] | undefined,
-  isStopped: () => boolean = () => false,
+  { isStopped, takesTurns, onFailure }: Look = {},
 ) {
   const moves: Move[] = [];
   const missing: { bookId: string; fileId: string }[] = [];
   const failed: string[] = [];
+  const turn = <T>(key: string, work: () => Promise<T>) =>
+    takesTurns ? inTurn(key, work) : work();
+  // Not from `book_file`: the first file of a book may be on its way in.
   const ids =
     bookIds ??
     db
-      .selectDistinct({ id: bookFile.bookId })
-      .from(bookFile)
+      .select({ id: book.id })
+      .from(book)
       .all()
       .map((row) => row.id);
   for (const bookId of ids) {
     await setImmediate();
-    if (isStopped()) break;
+    if (isStopped?.()) break;
     try {
-      // In the book's turns, so that no file is looked at halfway through a move.
       const found = [
-        ...(await inTurn(bookId, () =>
-          ebookMoves(db, paths, bookId, patterns),
-        )),
-        ...(await inTurn(audiobookTurn(bookId), () =>
+        ...(await turn(bookId, () => ebookMoves(db, paths, bookId, patterns))),
+        ...(await turn(audiobookTurn(bookId), () =>
           audiobookMoves(db, paths.audiobookDir, bookId, patterns),
         )),
       ];
@@ -126,7 +136,7 @@ async function scan(
       }
     } catch (error) {
       if (!bookExists(db, bookId)) continue;
-      console.warn(`Files of book ${bookId} not looked at: ${error}`);
+      onFailure?.(bookId, error);
       failed.push(bookId);
     }
   }
@@ -136,7 +146,8 @@ async function scan(
 /**
  * The files that `patterns` would move, without moving or holding anything, so
  * that books which would get the same place are all told it. `missing` has the
- * ids of the files that would move but are gone, or partly.
+ * ids of the files that would move but are gone, or partly. An estimate, which
+ * waits for no book and passes over one it cannot look at.
  */
 export async function findMoves(
   db: Db,
@@ -154,6 +165,8 @@ type State = {
   run: Promise<void> | null;
   moving: { done: number; total: number } | null;
   notMoved: number;
+  /** The last run ended early, so `notMoved` says nothing about it. */
+  isUnfinished: boolean;
   stopped: boolean;
 };
 
@@ -167,6 +180,7 @@ function stateOf(db: Db) {
       run: null,
       moving: null,
       notMoved: 0,
+      isUnfinished: false,
       stopped: false,
     };
     states.set(db, state);
@@ -180,7 +194,28 @@ type Trouble = {
   failed: Set<string>;
   /** To be looked at once more, to count what is left of them. */
   unsure: Set<string>;
+  /** Already in the server's log. */
+  logged: Set<string>;
 };
+
+function logOnce(
+  { logged }: Trouble,
+  bookId: string,
+  what: string,
+  error: unknown,
+) {
+  if (!logged.has(bookId)) {
+    console.warn(`Files of book ${bookId} ${what}: ${error}`);
+  }
+  logged.add(bookId);
+}
+
+const lookForRun = (state: State, trouble: Trouble): Look => ({
+  isStopped: () => state.stopped,
+  takesTurns: true,
+  onFailure: (bookId, error) =>
+    logOnce(trouble, bookId, "not looked at", error),
+});
 
 /**
  * Moves the files of the books to their places. Twice, as a name with a number
@@ -190,9 +225,10 @@ async function bringInLine(
   { db, paths }: Pick<Deps, "db" | "paths">,
   state: State,
   bookIds: string[] | undefined,
-  { failed, unsure }: Trouble,
+  trouble: Trouble,
 ) {
-  const isStopped = () => state.stopped;
+  const { failed, unsure } = trouble;
+  const look = lookForRun(state, trouble);
   const skipped = new Set<string>();
   const fail = (bookId: string) => {
     failed.add(bookId);
@@ -200,13 +236,7 @@ async function bringInLine(
     skipped.add(bookId);
   };
   for (let time = 0; time < 2; time++) {
-    const found = await scan(
-      db,
-      paths,
-      getFilePatterns(db),
-      bookIds,
-      isStopped,
-    );
+    const found = await scan(db, paths, getFilePatterns(db), bookIds, look);
     found.failed.forEach(fail);
     for (const { bookId } of found.missing) unsure.add(bookId);
 
@@ -220,14 +250,14 @@ async function bringInLine(
 
     for (const [bookId, count] of filesOf) {
       await setImmediate();
-      if (isStopped()) return;
+      if (state.stopped) return;
       try {
         const { missing } = await syncFiles(db, paths, bookId);
         failed.delete(bookId);
         if (missing > 0) unsure.add(bookId);
       } catch (error) {
         if (bookExists(db, bookId)) {
-          console.warn(`Files of book ${bookId} not moved: ${error}`);
+          logOnce(trouble, bookId, "not moved", error);
           fail(bookId);
         }
       }
@@ -238,7 +268,11 @@ async function bringInLine(
 
 async function run(deps: Pick<Deps, "db" | "paths">, state: State) {
   const { db, paths } = deps;
-  const trouble: Trouble = { failed: new Set(), unsure: new Set() };
+  const trouble: Trouble = {
+    failed: new Set(),
+    unsure: new Set(),
+    logged: new Set(),
+  };
   try {
     // The caller, a request among them, goes on before any book is looked at.
     await setImmediate();
@@ -255,18 +289,20 @@ async function run(deps: Pick<Deps, "db" | "paths">, state: State) {
         paths,
         getFilePatterns(db),
         [...trouble.unsure],
-        () => state.stopped,
+        lookForRun(state, trouble),
       );
       // Books asked for during that look are part of this run.
       if (state.queued || state.stopped) continue;
       state.notMoved =
         left.moves.length + left.missing.length + left.failed.length;
+      state.isUnfinished = false;
       if (state.notMoved === 0 && trouble.failed.size === 0) {
         setMeta(db, checkedKey, "1");
       }
       return;
     }
   } catch (error) {
+    state.isUnfinished = true;
     console.warn(`File names not checked: ${error}`);
   } finally {
     state.run = null;
@@ -301,6 +337,8 @@ export function nameCheckStatus(db: Db) {
   const { moving, notMoved } = stateOf(db);
   return { moving: moving && { ...moving }, notMoved };
 }
+
+export const isNameCheckUnfinished = (db: Db) => stateOf(db).isUnfinished;
 
 export function nameCheckSettled(db: Db): Promise<void> {
   return stateOf(db).run ?? Promise.resolve();

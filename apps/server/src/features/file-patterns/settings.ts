@@ -4,6 +4,7 @@ import type { Db } from "../../db/client.ts";
 import type { Deps } from "../../deps.ts";
 import {
   findMoves,
+  isNameCheckUnfinished,
   nameCheckStatus,
   queueNameCheck,
 } from "../files/check-names.ts";
@@ -53,7 +54,7 @@ export function updateFilePatterns(
   const isStored = patternKinds.every(
     (kind) => stored[kind] === patterns[kind],
   );
-  if (!isStored || notMoved > 0) {
+  if (!isStored || notMoved > 0 || isNameCheckUnfinished(db)) {
     db.transaction(() => {
       storeFilePatterns(db, patterns);
       queueNameCheck(deps);

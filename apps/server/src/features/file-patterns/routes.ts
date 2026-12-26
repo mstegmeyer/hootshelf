@@ -60,7 +60,7 @@ const FileMovesSchema = z
     audiobooks: z.number().int().openapi({ description: "Audiobooks to move" }),
     example: z.object({ from: z.string(), to: z.string() }).nullable().openapi({
       description:
-        "One of the moves, with paths below the e-book or audiobook folder; of an audiobook in several files, its first. Null when nothing would move",
+        "One of the moves, with paths below the e-book or audiobook folder; of an audiobook in several files, the first of its files that changes. Null when nothing would move",
     }),
   })
   .openapi("FileMoves");
