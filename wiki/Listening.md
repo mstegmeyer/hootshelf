@@ -15,10 +15,10 @@ pauses there, and you press Play to go on.
 
 <img src="images/app-ios-player.webp" width="32%" alt="The iPhone app's full player, with the cover, the chapter and the controls">
 
-The full player goes back 15 seconds and forward 30, changes the speed, lists
-the chapters and has a sleep timer that stops after some minutes or at the end
-of the chapter. While an audiobook plays, a mini player stays at the bottom of
-the screen.
+The full player skips back and forward, changes the speed, lists the chapters
+and has a sleep timer that stops after some minutes or at the end of the
+chapter. While an audiobook plays, a mini player stays at the bottom of the
+screen.
 
 Your place is kept across the browser and your devices: Play on a device you
 had paused goes on where you last listened, also when that was on another one.
@@ -28,17 +28,18 @@ For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
 ## Settings
 
-In the browser, **Settings → Listening** holds the speed, how far the skip
-buttons go back and forward (10, 15, 30, 45 or 60 seconds) and **Go back a
-little after a pause**. The server keeps them for each person.
+**Settings → Listening** in the browser and **More → Listening** in the phone
+apps hold the speed, how far the skip buttons go back and forward (10, 15, 30,
+45 or 60 seconds) and **Go back a little after a pause**. The server keeps them
+for each person, so they are the same in the browser and on your phones. What
+you change without a connection is sent once there is one.
 
-With going back on, as it is at first, Play in the browser starts a little
-earlier: 5 seconds after a short pause, 15 after 10 minutes and 30 after a day.
-It does not after a pause under 10 seconds or from a place you just jumped to,
-and it never goes back past the start of the chapter. What you hear twice does
-not count twice.
-
-The phone apps do not use these settings yet.
+With going back on, as it is at first, Play starts a little earlier: 5 seconds
+after a short pause, 15 after 10 minutes and 30 after a day. It does not after
+a pause under 10 seconds or from a place you just jumped to, and it never goes
+back past the start of the chapter. What you hear twice does not count twice.
+When the player waited for a connection and goes on by itself, it does not go
+back either.
 
 ## Bookmarks
 
@@ -66,10 +67,10 @@ and progress are saved and synced just like on the phone. Now Playing shows the
 current chapter as the title, with the book title and author below, and the
 book's cover; while the player waits for your server, the title says so. Next
 and previous skip by chapter (after three seconds, previous restarts the
-current chapter). Rewind 15 seconds, forward 30 seconds and playback speed are
-available from the car controls, and the full chapter list opens as a second
-level (Chapters / Up Next on CarPlay; Queue and Chapters under Continue on
-Android Auto).
+current chapter). The car controls also have the playback speed and the skip
+buttons, which go as far as you [set them](#settings), and the full chapter
+list opens as a second level (Chapters / Up Next on CarPlay; Queue and Chapters
+under Continue on Android Auto).
 
 ### Android Auto and the GitHub APK
 
