@@ -76,6 +76,7 @@ export default {
     shellMore_one: "Nog {{formatted}} in de wachtrij",
     shellMore_other: "Nog {{formatted}} in de wachtrij",
     done: "“{{title}}” is getranscribeerd",
+    failed: "Het transcriberen van “{{title}}” is afgebroken",
     upTo: "Getranscribeerd tot {{time}}. In dit deel kun je al zoeken.",
     made_one: "In de browser gemaakt op {{date}} · {{formatted}} regel",
     made_other: "In de browser gemaakt op {{date}} · {{formatted}} regels",

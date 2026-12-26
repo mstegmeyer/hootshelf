@@ -76,6 +76,7 @@ export default {
     shellMore_one: "{{formatted}} weiteres in der Warteschlange",
     shellMore_other: "{{formatted}} weitere in der Warteschlange",
     done: "„{{title}}“ ist transkribiert",
+    failed: "Das Transkribieren von „{{title}}“ wurde abgebrochen",
     upTo: "Bis {{time}} transkribiert. Diesen Teil kannst du schon durchsuchen.",
     made_one: "Im Browser erstellt am {{date}} · {{formatted}} Zeile",
     made_other: "Im Browser erstellt am {{date}} · {{formatted}} Zeilen",

@@ -77,6 +77,7 @@ export default {
     shellMore_one: "{{formatted}} más en cola",
     shellMore_other: "{{formatted}} más en cola",
     done: "“{{title}}” ya está transcrito",
+    failed: "La transcripción de “{{title}}” se ha interrumpido",
     upTo: "Transcrito hasta {{time}}. Ya puedes buscar en esta parte.",
     made_one: "Creada en el navegador el {{date}} · {{formatted}} línea",
     made_other: "Creada en el navegador el {{date}} · {{formatted}} líneas",

@@ -69,9 +69,14 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation("transcripts");
   const onEnd = useRef((_book: Book, _ending: Ending) => {});
   onEnd.current = (book, ending) => {
-    if (ending === "finished") {
-      toast({ message: t("transcribe.done", { title: book.title }) });
-    }
+    if (ending === "stopped") return;
+    const { title } = book;
+    toast({
+      message:
+        ending === "finished"
+          ? t("transcribe.done", { title })
+          : t("transcribe.failed", { title }),
+    });
   };
   const [transcriber] = useState(() =>
     createTranscriber({

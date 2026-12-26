@@ -77,6 +77,7 @@ export default {
     shellMore_one: "{{formatted}} autre en attente",
     shellMore_other: "{{formatted}} autres en attente",
     done: "« {{title}} » est transcrit",
+    failed: "La transcription de « {{title}} » s’est interrompue",
     upTo: "Transcrit jusqu’à {{time}}. Vous pouvez déjà chercher dans cette partie.",
     made_one: "Créée dans le navigateur le {{date}} · {{formatted}} ligne",
     made_other: "Créée dans le navigateur le {{date}} · {{formatted}} lignes",

@@ -76,6 +76,7 @@ export default {
     shellMore_one: "{{formatted}} altro in coda",
     shellMore_other: "{{formatted}} altri in coda",
     done: "“{{title}}” è stato trascritto",
+    failed: "La trascrizione di “{{title}}” si è interrotta",
     upTo: "Trascritto fino a {{time}}. Puoi già cercare in questa parte.",
     made_one: "Creata nel browser il {{date}} · {{formatted}} riga",
     made_other: "Creata nel browser il {{date}} · {{formatted}} righe",

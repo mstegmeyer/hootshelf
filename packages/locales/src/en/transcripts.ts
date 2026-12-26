@@ -73,6 +73,7 @@ const transcripts = {
     shellMore_one: "{{formatted}} more in line",
     shellMore_other: "{{formatted}} more in line",
     done: "“{{title}}” is transcribed",
+    failed: "Transcribing “{{title}}” stopped early",
     upTo: "Transcribed up to {{time}}. This part can be searched already.",
     made_one: "Made in the browser on {{date}} · {{formatted}} line",
     made_other: "Made in the browser on {{date}} · {{formatted}} lines",
