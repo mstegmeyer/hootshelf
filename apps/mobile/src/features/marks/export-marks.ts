@@ -9,7 +9,7 @@ export async function exportMarks(name: string, markdown: string) {
   clearExports();
   exports.create();
   const file = new File(exports, name.replaceAll("/", "-"));
-  file.write(markdown);
+  await file.write(markdown);
   await shareMarkdown(file.uri);
 }
 
