@@ -20,21 +20,28 @@ export class UploadStopped extends Error {}
 
 /**
  * The audio files with their names inside the audiobook: for a chosen
- * folder the path below the folder itself. Sorted by name.
+ * folder the path below the folder itself. Safari lets people choose several
+ * folders at once; then the names keep the folder, as each may hold a
+ * `01.mp3`. Sorted by name.
  */
 export function audioFilesOf(files: Named[]) {
-  return files
+  const audio = files
     .map((file, index) => ({
-      name: file.webkitRelativePath
-        ? file.webkitRelativePath.split("/").slice(1).join("/")
-        : file.name,
+      path: file.webkitRelativePath || file.name,
+      folder: file.webkitRelativePath?.split("/")[0] ?? "",
       index,
     }))
-    .filter(({ name }) =>
+    .filter(({ path }) =>
       audioExtensions.some((extension) =>
-        name.toLowerCase().endsWith(extension),
+        path.toLowerCase().endsWith(extension),
       ),
-    )
+    );
+  const oneFolder = new Set(audio.map(({ folder }) => folder)).size === 1;
+  return audio
+    .map(({ path, folder, index }) => ({
+      name: folder && oneFolder ? path.slice(folder.length + 1) : path,
+      index,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 

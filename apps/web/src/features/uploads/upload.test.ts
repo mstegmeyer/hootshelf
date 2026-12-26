@@ -48,6 +48,30 @@ describe("audioFilesOf", () => {
     expect(audioFilesOf(files)).toEqual([{ name: "CD1/01.mp3", index: 1 }]);
   });
 
+  it("keeps the names of several folders, whose tracks may be named alike", () => {
+    const files = [
+      { name: "01.mp3", webkitRelativePath: "CD 2/01.mp3", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+      { name: "02.mp3", webkitRelativePath: "CD 1/02.mp3", size: 1 },
+    ];
+    expect(audioFilesOf(files)).toEqual([
+      { name: "CD 1/01.mp3", index: 1 },
+      { name: "CD 1/02.mp3", index: 2 },
+      { name: "CD 2/01.mp3", index: 0 },
+    ]);
+  });
+
+  it("keeps the folder's name when files outside it are chosen with it", () => {
+    const files = [
+      { name: "01.mp3", webkitRelativePath: "", size: 1 },
+      { name: "01.mp3", webkitRelativePath: "CD 1/01.mp3", size: 1 },
+    ];
+    expect(audioFilesOf(files)).toEqual([
+      { name: "01.mp3", index: 0 },
+      { name: "CD 1/01.mp3", index: 1 },
+    ]);
+  });
+
   it("uses the plain name for chosen files and sorts by name", () => {
     const files = [
       { name: "10 b.m4a", size: 1 },
