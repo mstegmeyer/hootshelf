@@ -132,7 +132,8 @@ export function PatternField({
           <div
             ref={box}
             className={cn(
-              "flex rounded-lg border bg-surface",
+              // The ring goes round the button too, which is part of the field.
+              "flex rounded-lg border bg-surface has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-accent has-[textarea:focus-visible]:outline-offset-2",
               problem ? "border-danger" : "border-control",
             )}
           >
@@ -165,7 +166,7 @@ export function PatternField({
                 }}
                 className={cn(
                   textClasses,
-                  "resize-none overflow-hidden rounded-l-lg bg-transparent text-ink",
+                  "resize-none overflow-hidden rounded-l-lg bg-transparent text-ink focus-visible:outline-hidden",
                 )}
               />
               <div aria-hidden className={cn(textClasses, "invisible")}>
