@@ -33,7 +33,13 @@ export function SleepCard({ onDone }: { onDone: () => void }) {
 
   if (sleep) {
     return (
-      <div className="flex flex-col gap-4">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onDone();
+        }}
+        className="flex flex-col gap-4"
+      >
         {sleep.kind === "chapter" ? (
           <p className="text-sm">{t("player.sleepOnChapter")}</p>
         ) : (
@@ -43,10 +49,15 @@ export function SleepCard({ onDone }: { onDone: () => void }) {
             onChange={setSleep}
           />
         )}
-        <Button variant="secondary" onClick={() => setAndClose("off")}>
-          {t("player.sleepTurnOff")}
-        </Button>
-      </div>
+        <div className="flex flex-col gap-2">
+          {sleep.kind === "time" && (
+            <Button type="submit">{t("player.sleepDone")}</Button>
+          )}
+          <Button variant="secondary" onClick={() => setAndClose("off")}>
+            {t("player.sleepTurnOff")}
+          </Button>
+        </div>
+      </form>
     );
   }
   return (

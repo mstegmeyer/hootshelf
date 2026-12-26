@@ -261,6 +261,9 @@ test("the sleep timer takes minutes of one's own, also while it runs", async ({
   await expect(card.getByLabel("Time left")).toHaveValue("18");
 
   await card.getByLabel("Time left").fill("7");
+  await card.getByRole("button", { name: "Done" }).click();
+  await expect(card).toBeHidden();
+  await player.getByRole("button", { name: "Stops in 7 min" }).click();
   await card.getByRole("button", { name: "Turn off" }).click();
   await player.getByRole("button", { name: "Sleep timer" }).click();
   await expect(card.getByLabel("Your own time")).toHaveValue("25");

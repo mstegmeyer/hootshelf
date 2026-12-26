@@ -85,10 +85,18 @@ function RunningTimer({ sleep }: { sleep: NonNullable<SleepTimer> }) {
         sleep.kind === "chapter" ? t("player.sleepOnChapter") : undefined
       }
       footer={
-        <SecondaryButton
-          label={t("player.sleepTurnOff")}
-          onPress={() => setAndClose("off")}
-        />
+        <>
+          {sleep.kind === "time" && (
+            <PrimaryButton
+              label={t("player.sleepDone")}
+              onPress={() => router.back()}
+            />
+          )}
+          <SecondaryButton
+            label={t("player.sleepTurnOff")}
+            onPress={() => setAndClose("off")}
+          />
+        </>
       }
     >
       {sleep.kind === "time" && <TimeLeft until={sleep.until} />}

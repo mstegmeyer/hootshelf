@@ -84,6 +84,7 @@ const audiobooks = {
     sleepLess: "{{count}} minutes less",
     sleepMore: "{{count}} minutes more",
     sleepStart: "Start",
+    sleepDone: "Done",
     sleepTurnOff: "Turn off",
   },
   listening: {
