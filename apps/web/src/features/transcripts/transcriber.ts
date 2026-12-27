@@ -115,6 +115,7 @@ export function createTranscriber({
   startWorker,
   whenAwake,
   now,
+  remember,
   onEnd,
 }: {
   calls: TranscriberCalls;
@@ -122,15 +123,29 @@ export function createTranscriber({
   /** Resolves once the browser lets the page work. */
   whenAwake: () => Promise<void>;
   now: () => number;
+  /** Keeps the books that a page which is loaded again goes on with. */
+  remember: (books: Book[]) => void;
   onEnd: (book: Book, ending: Ending) => void;
 }) {
   let state: TranscriberState = { current: null, waiting: [], ended: {} };
   let run: Run | null = null;
+  /**
+   * Resumed books are not remembered before a new piece is stored. Else a page
+   * that transcribing brings down would load and break down forever.
+   */
+  let awaitsPiece = false;
   const listeners = new Set<() => void>();
 
   function set(changes: Partial<TranscriberState>) {
     state = { ...state, ...changes };
+    remember(unfinished());
     for (const listener of listeners) listener();
+  }
+
+  function unfinished() {
+    if (!run || awaitsPiece) return [];
+    const isGivenUp = run.ending && run.ending !== "finished";
+    return isGivenUp ? state.waiting : [run.book, ...state.waiting];
   }
 
   function show(changes: Partial<NonNullable<TranscriberState["current"]>>) {
@@ -161,6 +176,15 @@ export function createTranscriber({
       },
     });
     void work(opened);
+  }
+
+  function add(book: Book) {
+    const isThis = (other: Book) => other.fileId === book.fileId;
+    if (run?.book.fileId === book.fileId || state.waiting.some(isThis)) return;
+    const { [book.fileId]: _, ...ended } = state.ended;
+    set({ ended });
+    if (run) set({ waiting: [...state.waiting, book] });
+    else open(book);
   }
 
   function release(of: Run) {
@@ -292,6 +316,7 @@ export function createTranscriber({
     if (run !== of) return;
     of.pieces.shift();
     of.unsure = false;
+    awaitsPiece = false;
     show({ offline: false });
   }
 
@@ -349,13 +374,13 @@ export function createTranscriber({
       };
     },
     start(book: Book) {
-      const isThis = (other: Book) => other.fileId === book.fileId;
-      if (run?.book.fileId === book.fileId || state.waiting.some(isThis))
-        return;
-      const { [book.fileId]: _, ...ended } = state.ended;
-      set({ ended });
-      if (run) set({ waiting: [...state.waiting, book] });
-      else open(book);
+      awaitsPiece = false;
+      add(book);
+    },
+    /** Goes on with the books remembered before the page was loaded again. */
+    resume(books: Book[]) {
+      awaitsPiece = true;
+      for (const book of books) add(book);
     },
     stop(fileId: string) {
       if (run?.book.fileId !== fileId) {

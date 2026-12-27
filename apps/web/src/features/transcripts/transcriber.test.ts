@@ -62,6 +62,7 @@ function setup() {
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const onEnd = vi.fn<(book: Book, ending: Ending) => void>();
   const whenAwake = vi.fn(async () => {});
+  const remember = vi.fn<(books: Book[]) => void>();
   const transcriber = createTranscriber({
     calls,
     startWorker: () => {
@@ -71,6 +72,7 @@ function setup() {
     },
     whenAwake,
     now: () => Date.now(),
+    remember,
     onEnd,
   });
   const say = async (message: FromWorker, index = workers.length - 1) => {
@@ -95,6 +97,7 @@ function setup() {
     workers,
     onEnd,
     whenAwake,
+    remember,
     transcriber,
     say,
     hear,
@@ -489,6 +492,68 @@ describe("createTranscriber", () => {
     expect(workers).toHaveLength(0);
     expect(calls.tracks).not.toHaveBeenCalled();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith(book, "stopped");
+  });
+
+  it("remembers its books in order for a page that is loaded again", async () => {
+    const { transcriber, remember, say, start } = setup();
+    await start();
+    await start(other);
+    expect(remember).toHaveBeenLastCalledWith([book, other]);
+    await say({ type: "finished" });
+    expect(remember).toHaveBeenLastCalledWith([other]);
+    transcriber.stop("b");
+    expect(remember).toHaveBeenLastCalledWith([]);
+  });
+
+  it("remembers a heard book until its last piece is stored", async () => {
+    const { calls, remember, say, hear, start } = setup();
+    await start();
+    calls.append.mockRejectedValueOnce(new TypeError("away"));
+    await hear(0, 6 * hour);
+    await say({ type: "finished" });
+    expect(remember).toHaveBeenLastCalledWith([book]);
+    await wait();
+    expect(remember).toHaveBeenLastCalledWith([]);
+  });
+
+  it("does not remember a stopped book whose last piece still waits", async () => {
+    const { transcriber, calls, remember, hear, start } = setup();
+    await start();
+    await start(other);
+    calls.append.mockRejectedValueOnce(new TypeError("away"));
+    await hear(0, hour);
+    transcriber.stop("a");
+    expect(transcriber.get().current).toMatchObject({ closing: true });
+    expect(remember).toHaveBeenLastCalledWith([other]);
+  });
+
+  it("goes on with the remembered books after the last stored piece", async () => {
+    const { transcriber, until, workers } = setup();
+    until.set("a", hour);
+    transcriber.resume([book, other]);
+    await settle();
+    expect(workers).toHaveLength(1);
+    expect(workers[0]?.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ language: "en", from: hour }),
+    );
+    expect(transcriber.get().waiting).toEqual([other]);
+  });
+
+  it("remembers resumed books only once a new piece is stored", async () => {
+    const { transcriber, remember, say, hear } = setup();
+    transcriber.resume([book, other]);
+    await settle();
+    await say({ type: "progress", position: 1000 });
+    expect(remember).toHaveBeenLastCalledWith([]);
+    await hear(0, hour);
+    expect(remember).toHaveBeenLastCalledWith([book, other]);
+  });
+
+  it("remembers resumed books at once when another is started", async () => {
+    const { transcriber, remember, start } = setup();
+    transcriber.resume([book]);
+    await start(other);
+    expect(remember).toHaveBeenLastCalledWith([book, other]);
   });
 
   it("leaves nothing behind when it is disposed", async () => {
