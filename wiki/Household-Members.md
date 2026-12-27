@@ -32,6 +32,18 @@ an admin can
 - remove a user: they can no longer sign in and their reading history is
   deleted, while the books and copies they added stay in the library.
 
+## Deleting an account
+
+Your Hootshelf account exists only on your household's server, so the developer
+of the app can neither see nor delete it. To have it deleted, ask the person who
+manages your library: an admin opens **Users** (in the app under **More**, in the
+browser under **Settings**), chooses you and then **Remove user**. That deletes
+your account and your reading history at once. The books and copies you added
+stay in the library, since they belong to the household.
+
+Whoever runs the server deletes everything, all accounts included, by removing the
+server and its data.
+
 ## Forgotten passwords
 
 An admin resets a forgotten password on the Users page. When no admin can sign

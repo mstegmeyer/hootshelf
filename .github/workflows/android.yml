@@ -3,7 +3,8 @@ name: Android
 # Tests the plain Kotlin of the background downloads and builds the app. ci.yml
 # already typechecks and tests the JavaScript. Called by release.yml for a tag
 # v*, it also signs the APK with the release key and attaches it to that tag's
-# GitHub release, creating the release unless it exists.
+# GitHub release, creating the release unless it exists, and uploads the same
+# app as a bundle to Google Play's internal testers.
 on:
   push:
     branches: [main]
@@ -25,6 +26,8 @@ on:
         required: true
       ANDROID_KEYSTORE_PASSWORD:
         required: true
+      PLAY_SERVICE_ACCOUNT:
+        required: false
 
 # Named here, because github.workflow is the caller's name in a release.
 concurrency:
@@ -99,15 +102,21 @@ jobs:
       # Release, so the APK carries its JavaScript. Through pnpm exec, which
       # puts the pinned Node on the PATH for the bundling step. Release tags
       # build both 64-bit and 32-bit ARM; PRs and main build arm64 only.
-      - name: Build the release APK
+      # Google Play takes only the bundle.
+      - name: Build the release APK and bundle
         working-directory: apps/mobile/android
         env:
           ARCHS: ${{ startsWith(github.ref, 'refs/tags/v') && 'arm64-v8a,armeabi-v7a' || 'arm64-v8a' }}
-        run: pnpm exec ./gradlew assembleRelease --build-cache -PreactNativeArchitectures="$ARCHS"
+        run: pnpm exec ./gradlew assembleRelease bundleRelease --build-cache -PreactNativeArchitectures="$ARCHS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: apk
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bundle
+          path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
   release:
@@ -147,3 +156,47 @@ jobs:
               --title "$GITHUB_REF_NAME" --generate-notes
           gh release upload "$GITHUB_REF_NAME" "$apk" "$apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
+
+  play:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: bundle
+      # As for the APK, the release key replaces Android's debug key. Google
+      # Play refuses a bundle with two signatures, so the first one goes.
+      - name: Sign and verify with the release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          bundle="Hootshelf-$GITHUB_REF_NAME.aab"
+          mv app-release.aab "$bundle"
+          zip --quiet --delete "$bundle" 'META-INF/*.SF' 'META-INF/*.RSA' META-INF/MANIFEST.MF
+          echo "$KEYSTORE" | base64 --decode > release.keystore
+          alias=$(keytool -list -v -keystore release.keystore -storepass:env KEYSTORE_PASSWORD |
+            sed -n 's/^Alias name: //p')
+          jarsigner -keystore release.keystore -storepass:env KEYSTORE_PASSWORD "$bundle" "$alias"
+          rm release.keystore
+          jarsigner -verify "$bundle" | grep -x 'jar verified.'
+      # For the first upload, which Google Play takes only by hand.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: play-bundle
+          path: Hootshelf-*.aab
+          if-no-files-found: error
+      # Skipped until the secret is set. A prerelease has the version code of
+      # the release after it, and Google Play takes each code only once.
+      - name: Upload to Google Play's internal testers
+        if: env.HAS_PLAY_ACCOUNT == 'true' && !contains(github.ref_name, '-')
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          packageName: dev.stegmeyer.hootshelf
+          releaseFiles: Hootshelf-*.aab
+          tracks: internal
