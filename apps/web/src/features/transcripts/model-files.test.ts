@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
-import { NoModel, readModel, type StoredFiles } from "./model-files.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  browserFiles,
+  NoModel,
+  readModel,
+  type StoredFiles,
+} from "./model-files.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -138,5 +143,58 @@ describe("readModel", () => {
     );
     expect(progress[0]).toEqual([7, 9]);
     expect(progress.at(-1)).toEqual([9, 9]);
+  });
+});
+
+describe("browserFiles", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A browser's storage that has one file and can only write it in place. */
+  function pretendBrowser(content: string) {
+    const file = { data: bytes(content), isOpen: false };
+    const handle = {
+      createSyncAccessHandle: async () => {
+        file.isOpen = true;
+        return {
+          truncate: (size: number) => {
+            file.data = file.data.slice(0, size);
+          },
+          write: (data: Uint8Array<ArrayBuffer>) => {
+            const rest = file.data.slice(data.length);
+            file.data = new Uint8Array([...data, ...rest]);
+          },
+          flush: () => {},
+          close: () => {
+            file.isOpen = false;
+          },
+        };
+      },
+    };
+    const folder = { getFileHandle: async () => handle };
+    const root = { getDirectoryHandle: async () => folder };
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => root } });
+    return { file, handle };
+  }
+
+  it("replaces a file in place", async () => {
+    const { file } = pretendBrowser("older and longer");
+    await (await browserFiles()).write("name", bytes("weights"));
+    expect(file).toEqual({ data: bytes("weights"), isOpen: false });
+  });
+
+  it("lets go of a file that it cannot write", async () => {
+    const { file, handle } = pretendBrowser("");
+    const open = handle.createSyncAccessHandle;
+    handle.createSyncAccessHandle = async () => ({
+      ...(await open()),
+      write: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+    });
+    const stored = await browserFiles();
+    await expect(stored.write("name", bytes("weights"))).rejects.toThrow(
+      "full",
+    );
+    expect(file.isOpen).toBe(false);
   });
 });
