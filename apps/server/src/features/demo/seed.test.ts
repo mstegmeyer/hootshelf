@@ -323,7 +323,7 @@ describe("demo seed", () => {
       { title: "Fairy Tales and Stories", transcript: null },
       copied("Het kasteel dat er niet was", 84),
       copied("La tortuga gigante", 142),
-      copied("Le petit chaperon rouge", 72),
+      copied("Le Petit Chaperon rouge", 72),
       copied("Max und Moritz", 234),
       copied("Pinocchio, capitoli I e II", 135),
     ]);
