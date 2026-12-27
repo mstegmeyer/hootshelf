@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>De stille kracht</title>
+  <rect width="800" height="1200" fill="#10312f"/>
+  <circle cx="400" cy="600" r="150" fill="#f0dfb2"/>
+  <path d="M0 960L250 700C290 664 330 690 352 720L400 690L460 740C520 760 640 880 800 950V1200H0Z" fill="#1d4a46"/>
+  <path d="M300 676C280 620 340 610 326 556C316 512 366 500 372 452C396 500 372 530 384 566C396 610 356 630 366 690C346 660 322 660 300 676Z" fill="#8fb0a4" opacity=".75"/>
+  <path d="M0 1010H800V1200H0Z" fill="#0b2321"/>
+  <path d="M170 1010V860H630V1010Z" fill="#e6d3a1"/><path d="M130 866L230 770H570L670 866Z" fill="#8c3b2a"/>
+  <path d="M196 866v144" stroke="#fbf3dc" stroke-width="18"/><path d="M292 866v144" stroke="#fbf3dc" stroke-width="18"/><path d="M388 866v144" stroke="#fbf3dc" stroke-width="18"/><path d="M484 866v144" stroke="#fbf3dc" stroke-width="18"/><path d="M580 866v144" stroke="#fbf3dc" stroke-width="18"/>
+  <path d="M320 1010V900h50v110ZM410 1010V900h50v110Z" fill="#10312f"/><path d="M226 960v-54h42v54ZM512 960v-54h42v54Z" fill="#f6b94a"/>
+  <path d="M150 1010H650V1030H150Z" fill="#fbf3dc"/>
+  <path d="M96 1200C106 980 80 760 130 560" stroke="#061513" stroke-width="20" fill="none"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(-190)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(-150)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(-105)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(-60)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(-20)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(130 560) rotate(20)"/>
+  <path d="M716 1200C706 980 732 760 682 520" stroke="#061513" stroke-width="20" fill="none"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(-190)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(-150)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(-105)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(-60)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(-20)"/><path d="M0 0C46-54 130-56 190 8C126-16 60-8 0 0Z" fill="#061513" transform="translate(682 520) rotate(20)"/>
+  <g fill="#f0dfb2" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="124">De stille</text>
+    <text x="400" y="284" font-size="124">kracht</text>
+  </g>
+  <text x="400" y="350" fill="#f0dfb2" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Louis Couperus</text>
+</svg>

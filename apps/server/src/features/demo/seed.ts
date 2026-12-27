@@ -203,7 +203,7 @@ export async function seedDemo(
       title: entry.title ?? epub?.title ?? file,
       authors: epub?.authors ?? [],
       language: epub?.language,
-      publishedYear: epub?.publishedYear,
+      publishedYear: entry.publishedYear,
       description: entry.description,
       genreId: genres.get(entry.genre),
       copy: place

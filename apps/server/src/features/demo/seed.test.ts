@@ -28,7 +28,13 @@ import { findEpubPlaces } from "../books/epub-files.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
 import { marks, readingPlaces } from "./ebook-places.ts";
-import { audiobooks, ebooks, reviews } from "./household.ts";
+import {
+  audiobooks,
+  ebooks,
+  reading as inProgress,
+  reviews,
+  wished,
+} from "./household.ts";
 import { seedDemo } from "./seed.ts";
 
 const today = "2026-12-12";
@@ -89,8 +95,8 @@ describe("demo seed", () => {
 
   it("fills the library", async () => {
     const { db } = await seeded();
-    expect(await db.$count(book)).toBe(38);
-    expect(await db.$count(bookFile)).toBe(7);
+    expect(await db.$count(book)).toBe(63);
+    expect(await db.$count(bookFile)).toBe(16);
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
     expect(await db.$count(book, eq(book.title, "A Christmas Carol"))).toBe(1);
@@ -136,7 +142,7 @@ describe("demo seed", () => {
   it("has covers of its own for the e-books and audiobooks it names", async () => {
     const { db, paths } = await seeded();
     const named = [...ebooks, ...audiobooks].filter((b) => b.cover);
-    expect(named).toHaveLength(5);
+    expect(named).toHaveLength(14);
     const stored = db
       .select({ coverPath: book.coverPath })
       .from(book)
@@ -148,10 +154,16 @@ describe("demo seed", () => {
         return (await sharp(await readFile(file)).metadata()).width;
       }),
     );
-    // The recordings' and EPUBs' own covers are never this wide.
-    expect(
-      sizes.filter((width) => width === 700 || width === 800),
-    ).toHaveLength(named.length);
+    const own = await Promise.all(
+      named.map(async ({ cover = "" }) => {
+        const file = join(demoFolder, "covers", cover);
+        return (await sharp(await readFile(file)).metadata()).width;
+      }),
+    );
+    // No other recording or EPUB brings a cover as wide as one of these.
+    expect(sizes.filter((width) => own.includes(width)).sort()).toEqual(
+      own.sort(),
+    );
   });
 
   it("marks passages that are in the e-books", async () => {
@@ -166,7 +178,12 @@ describe("demo seed", () => {
 
   it("has people reading e-books, with highlights the others see", async () => {
     const { db, request, signIn } = await seeded();
-    expect(await db.$count(readingPosition)).toBe(readingPlaces.length + 1);
+    const listening = inProgress.filter((r) =>
+      audiobooks.some((a) => a.source === r.book),
+    );
+    expect(await db.$count(readingPosition)).toBe(
+      readingPlaces.length + listening.length,
+    );
     expect(await db.$count(mark)).toBe(marks.length);
     const token = (await signIn("mara@example.com", "hootshelf")).token ?? "";
     const holmes = db
@@ -189,7 +206,7 @@ describe("demo seed", () => {
     const text = await res.text();
     expect(text).toContain("Children of Time");
     expect(text).toContain("Krabat");
-    expect(await db.$count(wishMark)).toBe(1);
+    expect(await db.$count(wishMark)).toBe(2);
   });
 
   it("sets reading goals for the year of the day it is moved to", async () => {
@@ -218,7 +235,7 @@ describe("demo seed", () => {
       .from(bookFile)
       .where(eq(bookFile.format, "audio"))
       .all();
-    expect(audioFiles).toHaveLength(2);
+    expect(audioFiles).toHaveLength(7);
 
     const byTitle = new Map(
       audioFiles.map((file) => {
@@ -269,11 +286,14 @@ describe("demo seed", () => {
     ).toBe(true);
     expect(audiobookMissing(audiobookDir, multi?.tracks ?? [])).toBe(false);
 
+    expect(byTitle.get("Max und Moritz")?.chapters).toHaveLength(9);
+    expect(byTitle.get("Pinocchio, capitoli I e II")?.chapters).toHaveLength(2);
+
     const leftover = await readdir(paths.uploadsDir).catch(() => []);
     expect(leftover).toEqual([]);
   });
 
-  it("has a transcript for one of its audiobooks", async () => {
+  it("has a transcript for every audiobook but one", async () => {
     const { db, audiobookDir, request, signIn } = await seeded();
     const token = (await signIn("ben@example.com", "hootshelf")).token ?? "";
     const files = db
@@ -290,22 +310,44 @@ describe("demo seed", () => {
         return { title, transcript };
       }),
     );
+    const copied = (title: string, lines: number) => ({
+      title,
+      transcript: expect.objectContaining({
+        lines,
+        until: null,
+        hasCopies: true,
+      }),
+    });
     expect(transcripts).toEqual([
-      {
-        title: "Aesop's Fables",
-        transcript: expect.objectContaining({
-          lines: 130,
-          until: null,
-          hasCopies: true,
-        }),
-      },
+      copied("Aesop's Fables", 130),
       { title: "Fairy Tales and Stories", transcript: null },
+      copied("Het kasteel dat er niet was", 84),
+      copied("La tortuga gigante", 142),
+      copied("Le petit chaperon rouge", 72),
+      copied("Max und Moritz", 234),
+      copied("Pinocchio, capitoli I e II", 135),
     ]);
     const aesop = files[0]?.path ?? "";
     expect(aesop).toMatch(/\.m4b$/);
     expect(
       await readFile(join(audiobookDir, aesop.replace(/m4b$/, "vtt")), "utf8"),
     ).toContain("the daughter of a king of Athens");
+  });
+
+  it("has something to read, to hear and to wish for in every language", async () => {
+    const { db } = await seeded();
+    for (const language of ["en", "de", "fr", "es", "it", "nl"]) {
+      const formats = db
+        .select({ format: bookFile.format })
+        .from(bookFile)
+        .innerJoin(book, eq(book.id, bookFile.bookId))
+        .where(eq(book.language, language))
+        .all();
+      expect(new Set(formats.map((f) => f.format))).toEqual(
+        new Set(["epub", "audio"]),
+      );
+      expect(wished.some((w) => w.language === language)).toBe(true);
+    }
   });
 
   it("moves the dates to the reset day", async () => {
@@ -407,7 +449,7 @@ describe("demo seed", () => {
 
   it("returns the printed books for covers", async () => {
     const { printed } = await seeded();
-    expect(printed).toHaveLength(31);
+    expect(printed).toHaveLength(47);
     expect(printed.every((p) => p.isbn.length === 13)).toBe(true);
   });
 
