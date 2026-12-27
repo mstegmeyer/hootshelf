@@ -21,6 +21,7 @@
     "e2e": "pnpm build && pnpm --filter @hootshelf/e2e e2e",
     "screenshots": "pnpm build && pnpm --filter @hootshelf/e2e screenshots",
     "db:generate": "pnpm --filter @hootshelf/server db:generate",
+    "third-party": "node scripts/third-party.mjs",
     "openapi:snapshot": "pnpm --filter @hootshelf/server openapi:snapshot && biome format --write apps/server/openapi.json"
   },
   "devDependencies": {

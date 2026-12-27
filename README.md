@@ -124,5 +124,6 @@ bookshops; purchases through some of them earn the developer a commission.
 
 [GNU Affero General Public License v3.0](LICENSE).
 
-Transcribing audiobooks in the browser uses speech models by Cohere and code by
-others, see [who made it](wiki/Transcripts.md#who-made-it).
+Hootshelf is built with software by others, listed with its licences in
+[THIRD-PARTY.md](THIRD-PARTY.md). Transcribing audiobooks in the browser uses
+speech models by Cohere, see [who made it](wiki/Transcripts.md#who-made-it).

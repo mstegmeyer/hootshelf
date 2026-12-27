@@ -32,3 +32,12 @@ The screenshots show a made-up household, the same one as the
 - Add the people you live with: [Household members](Household-Members.md).
 - Put the app on your phone: [Getting the apps](Getting-the-Apps.md).
 - Something does not work: [Troubleshooting](Troubleshooting.md).
+
+## Built with
+
+Hootshelf contains software by many others. The full list with every licence is
+under **Settings → Open-source software** in the web app and under **More →
+Open-source software** in the phone apps, and as an
+[overview](https://github.com/mstegmeyer/hootshelf/blob/main/THIRD-PARTY.md) in
+the repository. The Android app also contains libraries by Google that are not
+open source, for scanning, notifications and tips; the list marks them.

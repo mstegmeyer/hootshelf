@@ -27,6 +27,11 @@ jobs:
       # pnpm lint's checks, reported as annotations on the lines they concern.
       - run: pnpm exec biome ci --error-on-warnings .
       - run: pnpm typecheck
+      # ios.yml and android.yml check the phone apps' lists.
+      - name: Check the list of third-party software
+        run: |
+          pnpm third-party web server
+          git diff --exit-code -- THIRD-PARTY.md apps/web/src/features/third-party
       - name: Check Dockerfile sync
         run: |
           node scripts/check-dockerfile-sync.mjs

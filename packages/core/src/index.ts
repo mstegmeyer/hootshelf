@@ -237,6 +237,12 @@ export {
   typedSleepMinutes,
 } from "./sleep-timer.ts";
 export {
+  type Notice,
+  type Software,
+  softwareOf,
+  withoutLineBreaks,
+} from "./third-party.ts";
+export {
   dayIn,
   isTimeZone,
   localTimeZone,

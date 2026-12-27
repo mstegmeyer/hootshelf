@@ -38,6 +38,7 @@ test("an admin finds every settings page in one list", async ({ page }) => {
     "Genres",
     "Book catalogues",
     "Files & folders",
+    "Open-source software",
   ];
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
@@ -68,6 +69,7 @@ test("a member finds no admin pages in the settings", async ({
     "Listening",
     "Import & export",
     "Genres",
+    "Open-source software",
   ];
   await expect(settingsList(page)).toHaveCount(pages.length);
   await expect(settingsList(page)).toContainText(pages);
@@ -304,4 +306,24 @@ test("the genre's editor is beside the list at 1280 px", async ({ page }) => {
     page.getByRole("region", { name: "Crime" }).boundingBox(),
   ]);
   expect(editorBox?.y).toBe(listBox?.y);
+});
+
+test("the licences of the software in Hootshelf are listed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/open-source");
+
+  const server = page.getByRole("region", { name: "Server" });
+  const hono = server.getByRole("listitem").filter({ hasText: /^hono/ });
+  await expect(hono.getByText("Permission is hereby granted")).toBeHidden();
+  await hono.getByText("hono", { exact: true }).click();
+  await expect(hono.getByText("Permission is hereby granted")).toBeVisible();
+
+  await expect(
+    page
+      .getByRole("region", { name: "Speech models" })
+      .getByRole("link", { name: "Cohere" })
+      .first(),
+  ).toBeVisible();
 });

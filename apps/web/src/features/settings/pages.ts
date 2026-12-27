@@ -4,6 +4,7 @@ import {
   Globe,
   Headphones,
   type LucideIcon,
+  PackageOpen,
   Smartphone,
   Tags,
   UserRound,
@@ -38,6 +39,12 @@ export const settingsGroups = [
         icon: FolderTree,
         adminOnly: true,
       },
+    ],
+  },
+  {
+    key: "about",
+    pages: [
+      { key: "openSource", to: "/settings/open-source", icon: PackageOpen },
     ],
   },
 ] as const satisfies {

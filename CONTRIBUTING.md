@@ -29,6 +29,7 @@ pnpm dev          # API on :3000, web app on :5173 with hot reload
 | `pnpm screenshots`      | Builds, then retakes the web app's screenshots                      |
 | `pnpm db:generate`      | Generates a migration after changing `apps/server/src/db/schema.ts` |
 | `pnpm openapi:snapshot` | Updates `apps/server/openapi.json` after changing the API           |
+| `pnpm third-party`      | Updates the lists of [third-party software](#third-party-software)  |
 
 Before the first `pnpm e2e`, install the browsers:
 `pnpm --filter @hootshelf/e2e exec playwright install chromium webkit`.
@@ -126,6 +127,25 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 That APK is signed with Android's debug key.
+
+## Third-party software
+
+[THIRD-PARTY.md](THIRD-PARTY.md) and the "Open-source software" pages in the
+apps list what Hootshelf contains that others made. `pnpm third-party` writes
+them from the real builds, and CI fails when a dependency was added or removed,
+or its licence changed. Then write the part that changed again and commit it:
+
+```sh
+pnpm third-party web server
+```
+
+The phone apps' parts, `ios` and `android`, read the generated native projects,
+so run `expo prebuild` for the platform first, as described above (for `ios`
+without `--no-install`). `ios` needs a Mac.
+
+The command stops at a licence that nobody has compared with AGPL-3.0 yet, and
+at software that does not say its licence. Look it up in the project itself and
+add it to `third-party/known.mjs`.
 
 ## Releases
 

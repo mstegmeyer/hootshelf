@@ -10,6 +10,7 @@ Everything runs through pnpm, which also provides the pinned Node runtime (`pnpm
 
 - `pnpm dev` · `pnpm build` · `pnpm lint` (`pnpm format` to fix) · `pnpm typecheck` · `pnpm test` · `pnpm e2e`
 - `pnpm db:generate` after a change to the database schema, `pnpm openapi:snapshot` after a change to the API: see `apps/server/CLAUDE.md`.
+- `pnpm third-party` after a change to the dependencies, for the lists of licences: see `CONTRIBUTING.md`.
 
 ## Shared packages (`packages/`)
 

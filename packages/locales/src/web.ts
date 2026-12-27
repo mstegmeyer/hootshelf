@@ -21,6 +21,7 @@ import deSeries from "./de/series.ts";
 import deSettings from "./de/settings.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
+import deThirdParty from "./de/third-party.ts";
 import deTranscripts from "./de/transcripts.ts";
 import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
@@ -48,6 +49,7 @@ import series from "./en/series.ts";
 import settings from "./en/settings.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
+import thirdParty from "./en/third-party.ts";
 import transcripts from "./en/transcripts.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
@@ -75,6 +77,7 @@ import esSeries from "./es/series.ts";
 import esSettings from "./es/settings.ts";
 import esStatistics from "./es/statistics.ts";
 import esSupport from "./es/support.ts";
+import esThirdParty from "./es/third-party.ts";
 import esTranscripts from "./es/transcripts.ts";
 import esUploads from "./es/uploads.ts";
 import esUsers from "./es/users.ts";
@@ -102,6 +105,7 @@ import frSeries from "./fr/series.ts";
 import frSettings from "./fr/settings.ts";
 import frStatistics from "./fr/statistics.ts";
 import frSupport from "./fr/support.ts";
+import frThirdParty from "./fr/third-party.ts";
 import frTranscripts from "./fr/transcripts.ts";
 import frUploads from "./fr/uploads.ts";
 import frUsers from "./fr/users.ts";
@@ -129,6 +133,7 @@ import itSeries from "./it/series.ts";
 import itSettings from "./it/settings.ts";
 import itStatistics from "./it/statistics.ts";
 import itSupport from "./it/support.ts";
+import itThirdParty from "./it/third-party.ts";
 import itTranscripts from "./it/transcripts.ts";
 import itUploads from "./it/uploads.ts";
 import itUsers from "./it/users.ts";
@@ -156,6 +161,7 @@ import nlSeries from "./nl/series.ts";
 import nlSettings from "./nl/settings.ts";
 import nlStatistics from "./nl/statistics.ts";
 import nlSupport from "./nl/support.ts";
+import nlThirdParty from "./nl/third-party.ts";
 import nlTranscripts from "./nl/transcripts.ts";
 import nlUploads from "./nl/uploads.ts";
 import nlUsers from "./nl/users.ts";
@@ -201,6 +207,7 @@ export const resources = {
     settings,
     statistics,
     support,
+    "third-party": thirdParty,
     transcripts,
     uploads,
     users,
@@ -230,6 +237,7 @@ export const resources = {
     settings: deSettings,
     statistics: deStatistics,
     support: deSupport,
+    "third-party": deThirdParty,
     transcripts: deTranscripts,
     uploads: deUploads,
     users: deUsers,
@@ -259,6 +267,7 @@ export const resources = {
     settings: frSettings,
     statistics: frStatistics,
     support: frSupport,
+    "third-party": frThirdParty,
     transcripts: frTranscripts,
     uploads: frUploads,
     users: frUsers,
@@ -288,6 +297,7 @@ export const resources = {
     settings: esSettings,
     statistics: esStatistics,
     support: esSupport,
+    "third-party": esThirdParty,
     transcripts: esTranscripts,
     uploads: esUploads,
     users: esUsers,
@@ -317,6 +327,7 @@ export const resources = {
     settings: itSettings,
     statistics: itStatistics,
     support: itSupport,
+    "third-party": itThirdParty,
     transcripts: itTranscripts,
     uploads: itUploads,
     users: itUsers,
@@ -346,6 +357,7 @@ export const resources = {
     settings: nlSettings,
     statistics: nlStatistics,
     support: nlSupport,
+    "third-party": nlThirdParty,
     transcripts: nlTranscripts,
     uploads: nlUploads,
     users: nlUsers,
