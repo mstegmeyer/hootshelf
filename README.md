@@ -141,9 +141,7 @@ goes to no other service.
 ## Support
 
 Hootshelf is free. If it is useful to you, you can support its development
-through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
-tip in the iOS and Android apps, under "Support Hootshelf" in the account
-menu.
+through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer).
 
 A book on your wishlist links to a page on hootshelf.com with links to several
 bookshops; purchases through some of them earn the developer a commission.
