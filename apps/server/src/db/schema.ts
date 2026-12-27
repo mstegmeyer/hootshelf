@@ -358,9 +358,9 @@ export const transcript = sqliteTable("transcript", {
   createdAt: integer("created_at").notNull(),
   // How far a transcript made in the browser reaches, in ms; null when it is complete.
   until: integer("until"),
-  inBrowser: integer("in_browser", { mode: "boolean" })
-    .notNull()
-    .default(false),
+  // The speech model's name when it was made in the browser, not uploaded. Any
+  // text, so that a new model needs no change here.
+  model: text("model"),
 });
 
 /** `id` is `transcript.id * lineRoom + position`: the full-text index can only

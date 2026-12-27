@@ -72,7 +72,8 @@ export function transcriptState(db: Db, fileId: string) {
           ),
           hasCopies: hasCopies(db, fileId),
           until: found.until,
-          inBrowser: found.inBrowser,
+          inBrowser: found.model !== null,
+          model: found.model,
         }
       : null,
   };
@@ -150,6 +151,9 @@ export function uploadTranscript(
 
 type Piece = {
   createdAt: number;
+  model: string;
+  /** The `createdAt` of the transcript that the first piece takes the place of. */
+  replaces?: number;
   from: number;
   to: number;
   lines: TranscriptLine[];
@@ -190,33 +194,38 @@ export function appendTranscript(
   piece: Piece,
 ) {
   return inAudiobookTurn(db, fileId, async () => {
-    const { createdAt, from, to, lines } = piece;
+    const { createdAt, model, replaces, from, to, lines } = piece;
     assertSameAudio(db, fileId, createdAt);
     const total = assertPieceFits(db, fileId, piece);
     const until = to === total ? null : to;
-    db.transaction((tx) => {
-      const found = findTranscript(db, fileId);
-      if (found ? from !== found.until : from !== 0) {
-        throw new ApiError(
-          409,
-          "transcript_moved_on",
-          "The transcript does not end where this piece starts",
-        );
-      }
-      const id =
-        found?.id ??
-        saveTranscript(tx, {
-          fileId,
-          createdAt: clock.now(),
-          lines: [],
-          inBrowser: true,
-        });
-      if (lines.length > freeLines(tx, id)) {
-        throw invalidTranscript("The transcript has too many lines");
-      }
-      appendLines(tx, id, lines, until);
-    });
-    if (until === null) await writeCopies(db, audiobookDir, fileId);
+    const old = findTranscript(db, fileId);
+    const found = from === 0 && old?.createdAt === replaces ? undefined : old;
+    if (found ? from !== found.until || model !== found.model : from !== 0) {
+      throw new ApiError(
+        409,
+        "transcript_moved_on",
+        "The transcript does not end where this piece starts, or is another model's",
+      );
+    }
+    if (old && !found) await removeCopies(db, audiobookDir, fileId);
+    try {
+      db.transaction((tx) => {
+        const id =
+          found?.id ??
+          saveTranscript(tx, {
+            fileId,
+            createdAt: clock.now(),
+            lines: [],
+            model,
+          });
+        if (lines.length > freeLines(tx, id)) {
+          throw invalidTranscript("The transcript has too many lines");
+        }
+        appendLines(tx, id, lines, until);
+      });
+    } finally {
+      await writeCopies(db, audiobookDir, fileId);
+    }
     return transcriptState(db, fileId);
   });
 }
@@ -238,8 +247,8 @@ export function transcriptLines(db: Db, fileId: string) {
     .where(between(transcriptLine.id, ...linesOf(found.id)))
     .orderBy(asc(transcriptLine.id))
     .all();
-  const { createdAt, until, inBrowser } = found;
-  return { sha256, createdAt, until, inBrowser, lines };
+  const { createdAt, until, model } = found;
+  return { sha256, createdAt, until, inBrowser: model !== null, lines };
 }
 
 /** The whole book's transcript as one WebVTT file, and the book's title. */

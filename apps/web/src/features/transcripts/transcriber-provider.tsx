@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
+import { isPhoneOrTablet } from "./can-transcribe";
 import {
   type Book,
   createTranscriber,
@@ -64,6 +65,8 @@ function useStayingAwake(isBusy: boolean) {
 
 /** Safari puts a hidden page to sleep and gives it no graphics chip. */
 export const sleepsWhenHidden = navigator.vendor.startsWith("Apple");
+
+export const isPhone = isPhoneOrTablet(navigator);
 
 const whenAwake = () =>
   new Promise<void>((resolve) => {

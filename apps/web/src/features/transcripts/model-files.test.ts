@@ -6,6 +6,7 @@ import {
   readModel,
   type StoredFiles,
 } from "./model-files.ts";
+import { type SpeechModel, speechModels } from "./speech-models.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -18,6 +19,15 @@ const pretend = (name: "decoder.bin" | "decoder.json", content: string) => ({
 const first = pretend("decoder.bin", "weights");
 const second = pretend("decoder.json", "{}");
 const files = [first, second];
+const model = { ...speechModels[0], name: "First", files } as SpeechModel;
+const otherFile = pretend("decoder.bin", "small weights");
+const other = {
+  ...model,
+  name: "Other",
+  repository: "someone/other",
+  revision: "abc",
+  files: [otherFile],
+};
 
 function pretendStorage(entries: [string, string][] = []) {
   const map = new Map(entries.map(([name, text]) => [name, bytes(text)]));
@@ -36,7 +46,8 @@ function pretendNetwork(answers: Record<string, () => Response> = {}) {
   const fetch = async (input: RequestInfo | URL) => {
     const url = String(input);
     asked.push(url);
-    const file = files.find((f) => url.endsWith(`/${f.name}`));
+    const served = url.includes(other.repository) ? other.files : files;
+    const file = served.find((f) => url.endsWith(`/${f.name}`));
     if (!file) return new Response(null, { status: 404 });
     return answers[file.name]?.() ?? new Response(file.content);
   };
@@ -48,7 +59,7 @@ function load(
   fetch: typeof globalThis.fetch,
   onProgress: (loaded: number, total: number) => void = () => {},
 ) {
-  return readModel({ stored, fetch, onProgress, files });
+  return readModel({ stored, fetch, onProgress, model, models: [model] });
 }
 
 const texts = (model: Record<string, Uint8Array>) =>
@@ -124,7 +135,29 @@ describe("readModel", () => {
     expect(texts(await load(stored, fetch))).toEqual(whole);
   });
 
-  it("deletes files of an older model", async () => {
+  it("keeps the files of every model that is offered", async () => {
+    const { map, stored } = pretendStorage([["0ld", "old weights"]]);
+    const { asked, fetch } = pretendNetwork();
+    const models = [model, other];
+    const read = (model: SpeechModel) =>
+      readModel({ stored, fetch, onProgress: () => {}, model, models });
+    await read(model);
+    expect(texts(await read(other))).toEqual({
+      "decoder.bin": "small weights",
+    });
+    expect(asked.at(-1)).toBe(
+      "https://huggingface.co/someone/other/resolve/abc/decoder.bin",
+    );
+    expect(texts(await read(model))).toEqual(whole);
+    expect(asked).toHaveLength(3);
+    expect([...map.keys()]).toEqual([
+      first.sha256,
+      second.sha256,
+      otherFile.sha256,
+    ]);
+  });
+
+  it("deletes files of a model that is no longer offered", async () => {
     const { map, stored } = pretendStorage([
       ["0ld", "old weights"],
       [first.sha256, first.content],

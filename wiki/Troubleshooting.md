@@ -71,17 +71,17 @@ The **Transcript…** dialog says what is wrong. What you can do:
 - **It needs an HTTPS connection**: browsers let only pages with an HTTPS address
   use the graphics chip. See [Reverse proxy](Reverse-Proxy.md).
 - **The graphics chip cannot run the speech model**: try a current version of
-  Chrome, Safari or Firefox, or another computer. You can also
+  Chrome, Safari or Firefox, or another device. You can also
   [make the transcript yourself](Transcripts.md#making-a-transcript-yourself).
 - **The speech model could not be loaded**: the browser downloads it from
   `huggingface.co` and `hf.co`. If the internet connection works, look for
   something that blocks these addresses, such as a filter in your network or a
   browser extension.
 - **It stopped early**: open the dialog again and choose **Continue**. What was
-  done is saved. Close other programs if it happens again, as the model needs
-  about 4 GB of memory.
-- **It stands still**: the computer sleeps, or the tab is hidden in Safari. It
-  goes on when you return to it.
+  done is saved. If it happens again, close other programs, as the model with the
+  best quality needs about 4 GB of memory, or start anew with the small one.
+- **It stands still**: the device sleeps, or the tab is hidden in Safari or on a
+  phone. It goes on when you return to it.
 
 ## Hootshelf does not appear in Android Auto
 

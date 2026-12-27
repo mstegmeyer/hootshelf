@@ -66,8 +66,24 @@ const transcripts = {
     continue: "Continue ({{done}} of {{total}} done)",
     language: "Spoken language",
     chooseLanguage: "Choose a language",
+    model: {
+      label: "Speech model",
+      best: {
+        title: "Best quality",
+        text: "Makes the fewest mistakes, but takes longer and needs more memory.",
+      },
+      small: {
+        title: "Small",
+        text: "Faster and needs less memory, but mishears more words.",
+      },
+      maker: "Made by {{name}}",
+      converter: "Browser version by {{name}}",
+    },
+    energy:
+      "This uses a lot of energy, and the device may get hot. Keep it plugged in.",
     firstTime:
-      "The first time, this loads a 1.3 GB speech model from Hugging Face and keeps it in this browser. The audio stays in your household.",
+      "The first time, this downloads {{size}} from Hugging Face and keeps the model in this browser. The audio stays in your household.",
+    mobileData: "Better not over mobile data.",
     loadingModel: "Loading the speech model: {{loaded}} of {{total}}",
     running: "Transcribing",
     progress: "{{done}} of {{total}}",
@@ -76,6 +92,7 @@ const transcripts = {
       "Keep this tab open and the computer awake. You can go on using Hootshelf.",
     keepVisible:
       "Keep this tab visible and the computer awake: Safari pauses soon after the tab is hidden or covered. You can go on using Hootshelf.",
+    keepInFront: "Keep this page open and in front, with the screen on.",
     stop: "Stop",
     waiting: "This audiobook is next in line, after “{{title}}”.",
     leaveLine: "Take it out of the line",
@@ -86,15 +103,21 @@ const transcripts = {
     done: "“{{title}}” is transcribed",
     failed: "Transcribing “{{title}}” stopped early",
     upTo: "Transcribed up to {{time}}. This part can be searched already.",
-    made_one: "Made in the browser on {{date}} · {{formatted}} line",
-    made_other: "Made in the browser on {{date}} · {{formatted}} lines",
+    made_one:
+      "Made in the browser on {{date}} with {{model}} · {{formatted}} line",
+    made_other:
+      "Made in the browser on {{date}} with {{model}} · {{formatted}} lines",
+    again: "Transcribe again",
+    startOver: "Start over",
+    otherDevice:
+      "This transcript was started with {{model}}, which does not run here. Go on with it on a computer, or start over here. That replaces what is done.",
+    modelGone:
+      "This transcript was started with {{model}}, which Hootshelf no longer offers. You can only start over. That replaces what is done.",
     cannot: {
-      noHttps:
-        "Transcribing works only on a computer and needs an HTTPS connection.",
+      noHttps: "Transcribing needs an HTTPS connection.",
       howHttps: "How to set it up",
-      notComputer: "Transcribing works only on a computer.",
       noGraphics:
-        "This browser or this computer's graphics chip cannot run the speech model. Try a current version of Chrome, Safari or Firefox.",
+        "This browser or this device's graphics chip cannot run the speech model. Try a current version of Chrome, Safari or Firefox.",
       language:
         "The speech model does not know this audiobook's language ({{language}}).",
     },

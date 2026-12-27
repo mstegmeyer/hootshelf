@@ -155,6 +155,27 @@ it("mends rows that the constraints migration would refuse", () => {
   migrated.close();
 });
 
+it("names the model of the transcripts made in the browser", () => {
+  const { dataDir, old } = databaseBefore("0029_speech_model");
+  old.exec(`
+    insert into book (id, title, created_at, updated_at) values ('b1', 'T', 1, 1), ('b2', 'U', 1, 1);
+    insert into book_file (id, book_id, format, path, size, sha256, upload_sha256, created_at) values
+      ('f1', 'b1', 'audio', 'one.m4b', 1, 'a', 'a', 1), ('f2', 'b2', 'audio', 'two.m4b', 1, 'b', 'b', 1);
+    insert into transcript (id, file_id, created_at, until, in_browser) values
+      (1, 'f1', 1, 5000, 1), (2, 'f2', 1, null, 0);
+  `);
+  old.close();
+
+  const migrated = openDatabase(dataDir).$client;
+  expect(
+    migrated.prepare("select id, until, model from transcript").all(),
+  ).toEqual([
+    { id: 1, until: 5000, model: "Cohere Transcribe 2.0" },
+    { id: 2, until: null, model: null },
+  ]);
+  migrated.close();
+});
+
 it("numbers the stored positions in the order they were reached", () => {
   const { dataDir, old } = databaseBefore("0011_brave_blue_shield");
   old.exec(`

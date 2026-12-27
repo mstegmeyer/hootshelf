@@ -20,6 +20,7 @@ type State = {
     lines: number;
     until: number | null;
     inBrowser: boolean;
+    model: string | null;
   } | null;
 };
 
@@ -82,13 +83,19 @@ async function setup() {
     from: number,
     to: number,
     starts = [from],
-    { createdAt }: { createdAt?: number } = {},
+    {
+      createdAt,
+      model,
+      replaces,
+    }: { createdAt?: number; model?: string; replaces?: number } = {},
   ) =>
     app.request(`${url()}/lines`, {
       method: "POST",
       token,
       body: {
         createdAt: createdAt ?? (await state()).createdAt,
+        model,
+        replaces,
         from,
         to,
         lines: starts.map((start) => ({
@@ -456,6 +463,60 @@ describe("transcripts", () => {
     expect((await state()).transcript).toMatchObject({ until: 1000 });
   });
 
+  it("remembers the model, and takes no piece from another", async () => {
+    const { state, append } = await setup();
+    await append(0, 1000, [0], { model: "Small" });
+    const other = await append(1000, 2000, [1000], { model: "Large" });
+    expect(other.status).toBe(409);
+    expect(await errorCode(other)).toBe("transcript_moved_on");
+    await append(1000, 2000, [1000], { model: "Small" });
+    expect((await state()).transcript).toMatchObject({
+      lines: 2,
+      until: 2000,
+      inBrowser: true,
+      model: "Small",
+    });
+  });
+
+  it("takes pieces of a page from before there was a choice", async () => {
+    const { state, append } = await setup();
+    await append(0, 1000);
+    expect((await state()).transcript?.model).toBe("Cohere Transcribe 2.0");
+  });
+
+  it.each<
+    [string, (app: Awaited<ReturnType<typeof setup>>) => Promise<unknown>]
+  >([
+    ["an uploaded transcript", ({ put }) => put(perTrack)],
+    [
+      "a finished one",
+      async ({ append, total }) => append(0, await total(), [0, 500]),
+    ],
+    ["an unfinished one", ({ append }) => append(0, 2500, [0, 500])],
+  ])("replaces %s with the first piece of a new one", async (_, prepare) => {
+    const app = await setup();
+    await prepare(app);
+    const replaces = (await app.state()).transcript?.createdAt;
+    app.db.update(transcript).set({ createdAt: 7 }).run();
+
+    const unknown = await app.append(0, 1000, [0], { replaces });
+    expect(await errorCode(unknown)).toBe("transcript_moved_on");
+    const options = { model: "Small", replaces: 7 };
+    expect((await app.append(0, 1000, [100], options)).status).toBe(200);
+    expect((await app.state()).transcript).toMatchObject({
+      lines: 1,
+      until: 1000,
+      model: "Small",
+    });
+    expect(await app.downloadedStarts()).toEqual([100]);
+
+    const twice = await app.append(0, 1000, [100], options);
+    expect(await errorCode(twice)).toBe("transcript_moved_on");
+    const end = await app.total();
+    await app.append(1000, end, [1200], options);
+    expect(await app.downloadedStarts()).toEqual([100, 1200]);
+  });
+
   it("replaces an unfinished transcript with an upload", async () => {
     const { state, append, put } = await setup();
     await append(0, 1000);
@@ -464,6 +525,7 @@ describe("transcripts", () => {
       lines: 2,
       until: null,
       inBrowser: false,
+      model: null,
     });
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { speechLanguage, transcribeObstacle } from "./can-transcribe.ts";
+import { speechLanguage, usableModels } from "./can-transcribe.ts";
+import { type SpeechModel, speechModels } from "./speech-models.ts";
 
-type Browser = Parameters<typeof transcribeObstacle>[0];
+type Browser = Parameters<typeof usableModels>[0];
 
 const gpu = (features: string[]) => ({
   requestAdapter: async () => ({ features: new Set(features) }),
@@ -17,8 +18,14 @@ const computer: Browser = {
   gpu: gpu(["shader-f16"]),
 };
 
-describe("transcribeObstacle", () => {
-  it.each<[string, Partial<Browser>, string | null]>([
+const both = ["Cohere Transcribe 2.0", "Cohere Transcribe 2.0 Nano"];
+const small = ["Cohere Transcribe 2.0 Nano"];
+
+const namesOf = (usable: Awaited<ReturnType<typeof usableModels>>) =>
+  typeof usable === "string" ? usable : usable.map(({ name }) => name);
+
+describe("usableModels", () => {
+  it.each<[string, Partial<Browser>, string | string[]]>([
     [
       "plain HTTP, which hides the rest",
       { isSecureContext: false, gpu: undefined },
@@ -27,21 +34,21 @@ describe("transcribeObstacle", () => {
     [
       "an iPhone",
       { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)" },
-      "notComputer",
+      small,
     ],
     [
       "Android",
       { userAgent: "Mozilla/5.0 (Android 16; Mobile; rv:162.0)" },
-      "notComputer",
+      small,
     ],
-    ["an iPad, which says it is a Mac", { maxTouchPoints: 5 }, "notComputer"],
+    ["an iPad, which says it is a Mac", { maxTouchPoints: 5 }, small],
     [
       "a Windows laptop with a touch screen",
       {
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0)",
         maxTouchPoints: 10,
       },
-      null,
+      both,
     ],
     ["no WebGPU", { gpu: undefined }, "noGraphics"],
     ["no adapter", { gpu: { requestAdapter: async () => null } }, "noGraphics"],
@@ -57,9 +64,23 @@ describe("transcribeObstacle", () => {
       },
       "noGraphics",
     ],
-    ["a computer with everything", {}, null],
-  ])("%s", async (_, change, obstacle) => {
-    expect(await transcribeObstacle({ ...computer, ...change })).toBe(obstacle);
+    ["a computer with everything", {}, both],
+  ])("%s", async (_, change, usable) => {
+    expect(namesOf(await usableModels({ ...computer, ...change }))).toEqual(
+      usable,
+    );
+  });
+
+  it("asks each model what it needs", async () => {
+    const [best] = speechModels as [SpeechModel];
+    const demanding = { ...best, name: "New", gpuFeatures: ["subgroups"] };
+    const models = [demanding, ...speechModels];
+    expect(namesOf(await usableModels(computer, models))).toEqual(both);
+    expect(
+      namesOf(
+        await usableModels({ ...computer, gpu: gpu(["subgroups"]) }, models),
+      ),
+    ).toEqual(["New"]);
   });
 });
 
@@ -70,6 +91,6 @@ describe("speechLanguage", () => {
     ["sv", null],
     [null, null],
   ])("%s", (code, language) => {
-    expect(speechLanguage(code)).toBe(language);
+    expect(speechLanguage(code, speechModels)).toBe(language);
   });
 });

@@ -11,8 +11,9 @@ import {
 import type { FromWorker, Piece } from "./worker-messages";
 
 const hour = 3_600_000;
-const book: Book = { fileId: "a", title: "A", language: "en" };
-const other: Book = { fileId: "b", title: "B", language: "de" };
+const model = "Small";
+const book: Book = { fileId: "a", title: "A", language: "en", model };
+const other: Book = { fileId: "b", title: "B", language: "de", model };
 
 const stateOf = (
   until: number | null | undefined,
@@ -23,7 +24,14 @@ const stateOf = (
   transcript:
     until === undefined
       ? null
-      : { createdAt: 2, lines: 1, hasCopies: false, until, inBrowser: true },
+      : {
+          createdAt: 2,
+          lines: 1,
+          hasCopies: false,
+          until,
+          inBrowser: true,
+          model,
+        },
 });
 
 const piece = (from: number, to: number): Piece => ({ from, to, lines: [] });
@@ -127,6 +135,7 @@ describe("createTranscriber", () => {
     } = setup();
     await start();
     expect(workers[0]?.postMessage).toHaveBeenCalledWith({
+      model,
       language: "en",
       from: 0,
       tracks: [
@@ -158,6 +167,7 @@ describe("createTranscriber", () => {
     await settle();
     expect(calls.append).toHaveBeenNthCalledWith(1, "a", {
       createdAt: 1,
+      model,
       ...piece(0, hour),
     });
     expect(sent).toEqual([`a 0-${hour}`]);
@@ -185,6 +195,47 @@ describe("createTranscriber", () => {
     await start();
     expect(workers).toHaveLength(0);
     expect(onEnd).toHaveBeenCalledWith(book, "movedOn");
+  });
+
+  it("does not go on with what another model began", async () => {
+    const { until, workers, onEnd, start } = setup();
+    until.set("a", hour);
+    const larger = { ...book, model: "Large" };
+    await start(larger);
+    expect(workers).toHaveLength(0);
+    expect(onEnd).toHaveBeenCalledWith(larger, "movedOn");
+  });
+
+  it.each([
+    ["a complete", null],
+    ["an unfinished", hour],
+  ])("begins anew in place of %s transcript", async (_, old) => {
+    const { until, calls, workers, hear, start } = setup();
+    until.set("a", old);
+    await start({ ...book, model: "Large", replaces: 2 });
+    expect(workers[0]?.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "Large", from: 0 }),
+    );
+    await hear(0, hour);
+    expect(calls.append).toHaveBeenCalledWith("a", {
+      createdAt: 1,
+      model: "Large",
+      replaces: 2,
+      ...piece(0, hour),
+    });
+  });
+
+  it("does not take the old transcript for a piece whose answer was lost", async () => {
+    const { until, calls, onEnd, say, hear, start } = setup();
+    until.set("a", null);
+    const again = { ...book, replaces: 2 };
+    await start(again);
+    calls.append.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await hear(0, 6 * hour);
+    await say({ type: "finished" });
+    await wait();
+    expect(calls.append).toHaveBeenCalledTimes(2);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(again, "finished");
   });
 
   it("takes the next book in line, with its state of that moment", async () => {

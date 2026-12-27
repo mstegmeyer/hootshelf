@@ -68,8 +68,24 @@ export default {
     continue: "Continuer ({{done}} sur {{total}} déjà fait)",
     language: "Langue parlée",
     chooseLanguage: "Choisissez une langue",
+    model: {
+      label: "Modèle vocal",
+      best: {
+        title: "Meilleure qualité",
+        text: "Fait le moins d’erreurs, mais prend plus de temps et demande plus de mémoire.",
+      },
+      small: {
+        title: "Petit",
+        text: "Plus rapide et moins gourmand en mémoire, mais comprend mal plus de mots.",
+      },
+      maker: "Créé par {{name}}",
+      converter: "Version pour navigateur par {{name}}",
+    },
+    energy:
+      "Cela consomme beaucoup d’énergie et l’appareil peut devenir très chaud. Laissez-le branché.",
     firstTime:
-      "La première fois, un modèle vocal de 1,3 Go est téléchargé depuis Hugging Face et conservé dans ce navigateur. L’audio reste dans votre foyer.",
+      "La première fois, {{size}} sont téléchargés depuis Hugging Face et le modèle est conservé dans ce navigateur. L’audio reste dans votre foyer.",
+    mobileData: "De préférence pas avec les données mobiles.",
     loadingModel: "Chargement du modèle vocal : {{loaded}} sur {{total}}",
     running: "Transcription en cours",
     progress: "{{done}} sur {{total}}",
@@ -78,6 +94,7 @@ export default {
       "Gardez cet onglet ouvert et l’ordinateur éveillé. Vous pouvez continuer à utiliser Hootshelf.",
     keepVisible:
       "Gardez cet onglet visible et l’ordinateur éveillé : Safari se met en pause peu après que l’onglet est masqué ou recouvert. Vous pouvez continuer à utiliser Hootshelf.",
+    keepInFront: "Gardez cette page ouverte au premier plan et l’écran allumé.",
     stop: "Arrêter",
     waiting:
       "Ce livre audio est le prochain dans la file, après « {{title}} ».",
@@ -90,15 +107,21 @@ export default {
     done: "« {{title}} » est transcrit",
     failed: "La transcription de « {{title}} » s’est interrompue",
     upTo: "Transcrit jusqu’à {{time}}. Vous pouvez déjà chercher dans cette partie.",
-    made_one: "Créée dans le navigateur le {{date}} · {{formatted}} ligne",
-    made_other: "Créée dans le navigateur le {{date}} · {{formatted}} lignes",
+    made_one:
+      "Créée dans le navigateur le {{date}} avec {{model}} · {{formatted}} ligne",
+    made_other:
+      "Créée dans le navigateur le {{date}} avec {{model}} · {{formatted}} lignes",
+    again: "Transcrire à nouveau",
+    startOver: "Recommencer",
+    otherDevice:
+      "Cette transcription a été commencée avec {{model}}, qui ne fonctionne pas ici. Continuez-la sur un ordinateur ou recommencez ici. Ce qui est déjà fait sera remplacé.",
+    modelGone:
+      "Cette transcription a été commencée avec {{model}}, que Hootshelf ne propose plus. Vous pouvez seulement recommencer. Ce qui est déjà fait sera remplacé.",
     cannot: {
-      noHttps:
-        "La transcription ne fonctionne que sur un ordinateur et nécessite une connexion HTTPS.",
+      noHttps: "La transcription nécessite une connexion HTTPS.",
       howHttps: "Comment la mettre en place",
-      notComputer: "La transcription ne fonctionne que sur un ordinateur.",
       noGraphics:
-        "Ce navigateur ou la puce graphique de cet ordinateur ne peut pas faire tourner le modèle vocal. Essayez avec une version récente de Chrome, Safari ou Firefox.",
+        "Ce navigateur ou la puce graphique de cet appareil ne peut pas faire tourner le modèle vocal. Essayez avec une version récente de Chrome, Safari ou Firefox.",
       language:
         "Le modèle vocal ne connaît pas la langue de ce livre audio ({{language}}).",
     },

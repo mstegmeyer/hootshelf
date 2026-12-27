@@ -20,37 +20,70 @@ On the book's page in the web app, open the audiobook's "…" menu and choose
 Everyone in the household can add and remove transcripts, and one is there for
 all. The phone apps use them, but cannot add or remove any.
 
-![The transcript dialog, with the button to upload a file and the button to transcribe in this browser](images/transcript.webp)
+![The transcript dialog, with the button to upload a file, the two speech models and the button to transcribe in this browser](images/transcript.webp)
 
 ### Transcribing in the browser
 
-**Transcribe in this browser** listens to the audiobook on your computer and
+**Transcribe in this browser** listens to the audiobook on your own device and
 writes the transcript. The audio goes to no other service. It needs:
 
-- A current version of Chrome, Safari (26 or later) or Firefox on a computer.
-  Phones and tablets cannot do it.
+- A current version of Chrome, Safari (26 or later) or Firefox.
 - A graphics chip that the speech model runs on; the dialog says so if yours
-  cannot. Have about 4 GB of memory free.
+  cannot.
 - Hootshelf at an HTTPS address, see [Reverse proxy](Reverse-Proxy.md).
 - A book in Arabic, Chinese, Dutch, English, French, German, Greek, Italian,
   Japanese, Korean, Polish, Portuguese, Spanish or Vietnamese.
 
-The first time, the browser downloads a speech model of 1.3 GB from Hugging Face
-and keeps it for the next audiobook.
+There are two speech models to choose from:
 
-In Chrome, a Mac with an M4 Pro needs about half an hour for a book of ten hours.
-Safari and Firefox take two to three times as long, other computers can take much
-longer. You can use Hootshelf meanwhile, or another tab, as long as this one stays
-open and the computer awake. Safari also pauses soon after the tab is hidden or
-covered by other windows, and goes on when you return to it.
+|                                             | Best quality          | Small                         |
+| ------------------------------------------- | --------------------- | ----------------------------- |
+| Model                                       | Cohere Transcribe 2.0 | Cohere Transcribe 2.0 Nano    |
+| Download                                    | 1.3 GB                | 286 MB                        |
+| Runs on                                     | computers             | computers, phones and tablets |
+| Wrong words in our test, German             | 2 of 100              | 3 of 100                      |
+| Ten hours in Chrome on a Mac with an M4 Pro | about 30 minutes      | less than half of that        |
+
+Take **Best quality** if you can. **Small** is for phones, for computers with
+little memory (Best quality needs about 4 GB free), and for a transcript in a
+hurry. The first time, the browser downloads the model from Hugging Face and keeps
+it for the next audiobook.
+
+Transcribing uses a lot of energy, and the device may get hot, a phone very hot.
+Keep it plugged in.
+
+Safari and Firefox take two to three times as long as Chrome, and other computers
+can take much longer. You can use Hootshelf meanwhile, or another tab, as long as
+this one stays open and the computer awake. Safari also pauses soon after the tab
+is hidden or covered by other windows, and goes on when you return to it. On a
+phone, keep the page in front and the screen on.
 
 What is done is saved every few minutes and can be searched at once. When the
 page is reloaded, it goes on by itself. After **Stop**, a closed tab or a restart,
-open the dialog again and choose **Continue**; any computer in the household can
-go on. More audiobooks wait in line in the same tab.
+open the dialog again and choose **Continue**; any device in the household that
+the same model runs on can go on. More audiobooks wait in line in the same tab.
+
+To make a finished transcript anew, such as with the other model, choose
+**Transcribe again**. The old transcript stays until the first lines of the new
+one are saved, and is replaced then.
 
 If it does not start or stops early, see
 [Troubleshooting](Troubleshooting.md#an-audiobook-cannot-be-transcribed).
+
+#### Who made it
+
+Hootshelf did not make the speech models, and Cohere has no part in Hootshelf:
+
+- [Cohere](https://cohere.com) made
+  [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)
+  and [Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
+  (Apache License 2.0).
+- Robert Wittams converted
+  [both](https://huggingface.co/rjwittams/cohere-transcribe-2-onnx-q4)
+  [models](https://huggingface.co/rjwittams/cohere-transcribe-2-nano-onnx-q4) for
+  browsers and wrote [Earshot](https://github.com/rjwittams/earshot), from which
+  Hootshelf has the code around them (Apache License 2.0).
+- [ONNX Runtime](https://onnxruntime.ai) by Microsoft runs them (MIT License).
 
 ### Uploading a transcript
 

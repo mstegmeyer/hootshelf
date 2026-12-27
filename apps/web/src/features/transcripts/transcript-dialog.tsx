@@ -57,6 +57,7 @@ export function TranscriptDialog({
   const cancelRemove = useRef<HTMLButtonElement>(null);
   const removeTextId = useId();
   const [removing, setRemoving] = useState(false);
+  const [isAgain, setIsAgain] = useState(false);
   const read = useMutation({
     // Reading local files needs no connection.
     networkMode: "always",
@@ -205,6 +206,15 @@ export function TranscriptDialog({
       );
     }
 
+    if (isAgain && state.transcript && !isTaken) {
+      return (
+        <TranscribeSection
+          file={state}
+          book={book}
+          again={{ onClose: () => setIsAgain(false) }}
+        />
+      );
+    }
     const section = <TranscribeSection file={state} book={book} />;
 
     if (!state.transcript) {
@@ -230,7 +240,7 @@ export function TranscriptDialog({
       );
     }
 
-    const { createdAt, lines, until, inBrowser, hasCopies } = state.transcript;
+    const { createdAt, lines, until, model, hasCopies } = state.transcript;
     const added = {
       date: format.date(createdAt),
       count: lines,
@@ -242,7 +252,9 @@ export function TranscriptDialog({
         {until === null && (
           <>
             <p className="text-sm">
-              {inBrowser ? t("transcribe.made", added) : t("added", added)}
+              {model === null
+                ? t("added", added)
+                : t("transcribe.made", { ...added, model })}
             </p>
             {!hasCopies && <p className="text-sm">{t("noCopy")}</p>}
           </>
@@ -258,6 +270,11 @@ export function TranscriptDialog({
           </a>
           {!isTaken && (
             <>
+              {until === null && (
+                <Button variant="secondary" onClick={() => setIsAgain(true)}>
+                  {t("transcribe.again")}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 disabled={read.isPending}

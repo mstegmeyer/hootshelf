@@ -14,7 +14,15 @@ const asleepMs = 300_000;
  */
 const restartMs = [5000, 30_000, 150_000];
 
-export type Book = { fileId: string; title: string; language: string };
+export type Book = {
+  fileId: string;
+  title: string;
+  language: string;
+  /** The speech model's name. */
+  model: string;
+  /** The `createdAt` of the transcript that the new one takes the place of. */
+  replaces?: number;
+};
 export type Ending =
   | "finished"
   | "stopped"
@@ -48,7 +56,7 @@ export type TranscriberCalls = {
   tracks(fileId: string): Promise<{ url: string; duration: number }[]>;
   append(
     fileId: string,
-    body: { createdAt: number } & Piece,
+    body: { createdAt: number; model: string; replaces?: number } & Piece,
   ): Promise<TranscriptState>;
 };
 
@@ -104,6 +112,7 @@ function isStored(
 ) {
   const { transcript } = state;
   if (!transcript || state.createdAt !== run.createdAt) return false;
+  if (transcript.createdAt === run.book.replaces) return false;
   return transcript.until === null
     ? transcript.inBrowser && piece.to === total
     : transcript.until === piece.to;
@@ -269,10 +278,12 @@ export function createTranscriber({
   }
 
   async function begin(of: Run) {
-    const { fileId, language } = of.book;
-    const { createdAt, transcript } = await calls.state(fileId);
+    const { fileId, language, model, replaces } = of.book;
+    const { createdAt, transcript: found } = await calls.state(fileId);
     if (run !== of) return;
-    if (transcript && transcript.until === null) return end("movedOn");
+    const transcript = found?.createdAt === replaces ? null : found;
+    if (transcript && (transcript.until === null || transcript.model !== model))
+      return end("movedOn");
     const tracks = await calls.tracks(fileId);
     if (run !== of) return;
 
@@ -290,13 +301,18 @@ export function createTranscriber({
     worker.onerror = () => {
       if (isLive()) breakOff(of);
     };
-    worker.postMessage({ language, from, tracks } satisfies ToWorker);
+    worker.postMessage({
+      model,
+      language,
+      from,
+      tracks,
+    } satisfies ToWorker);
     of.createdAt = createdAt;
     of.isDue = false;
   }
 
   async function send(of: Run, piece: Piece) {
-    const { fileId } = of.book;
+    const { fileId, model, replaces } = of.book;
     const total = state.current?.total ?? 0;
     const isThere = async () =>
       isStored(await calls.state(fileId), of, piece, total);
@@ -306,6 +322,8 @@ export function createTranscriber({
       try {
         await calls.append(fileId, {
           createdAt: of.createdAt as number,
+          model,
+          replaces,
           ...piece,
         });
       } catch (error) {
