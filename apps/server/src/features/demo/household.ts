@@ -452,7 +452,7 @@ export const owned: DemoBook[] = [
     place: "bigShelf",
     format: "paperback",
     description:
-      "En la Barcelona de 1945, Daniel elige un libro en un cementerio de libros olvidados. Alguien está quemando todos los demás ejemplares.",
+      "En la Barcelona de 1945, Daniel elige una novela en el Cementerio de los Libros Olvidados. Alguien está quemando todos los demás libros de su autor.",
     added: "2026-01-06",
   },
   {
@@ -467,7 +467,7 @@ export const owned: DemoBook[] = [
     place: "bigShelf",
     format: "paperback",
     description:
-      "Florentino Ariza espera a Fermina Daza cincuenta y un años, nueve meses y cuatro días. Después vuelve a declararse.",
+      "Florentino Ariza espera a Fermina Daza cincuenta y un años, nueve meses y cuatro días. Entonces le declara su amor por segunda vez.",
     added: "2026-04-23",
   },
   {
@@ -497,7 +497,7 @@ export const owned: DemoBook[] = [
     place: "bigShelf",
     format: "paperback",
     description:
-      "Elena e Lila crescono in un rione povero di Napoli. Sono amiche, rivali e l'una la misura dell'altra.",
+      "Elena e Lila crescono in un rione povero di Napoli. Sono amiche e rivali, e ognuna si misura con l'altra.",
     added: "2026-03-08",
   },
   {
@@ -512,7 +512,7 @@ export const owned: DemoBook[] = [
     place: "study",
     format: "paperback",
     description:
-      "Un giovane chimico torinese racconta il suo anno ad Auschwitz, con parole calme e precise.",
+      "Un giovane chimico torinese racconta la sua prigionia ad Auschwitz, con parole calme e precise.",
     added: "2026-04-25",
   },
   {
@@ -542,7 +542,7 @@ export const owned: DemoBook[] = [
     place: "windowSill",
     format: "paperback",
     description:
-      "Twee broers en hun vrouwen eten in een duur restaurant. Pas bij het hoofdgerecht gaat het over wat hun zonen hebben gedaan.",
+      "Twee broers en hun vrouwen eten in een duur restaurant. Pas laat op de avond gaat het over wat hun zonen hebben gedaan.",
     added: "2026-05-05",
   },
   {
@@ -557,7 +557,7 @@ export const owned: DemoBook[] = [
     place: "study",
     format: "paperback",
     description:
-      "In de laatste oorlogswinter wordt voor het huis van Anton iemand doodgeschoten. Jaren later komt hij stukje bij beetje te weten waarom.",
+      "In de laatste oorlogswinter ligt er een dode voor het huis van Anton. In de jaren daarna komt hij stukje bij beetje te weten hoe die daar terechtkwam.",
     added: "2026-06-13",
   },
   {
@@ -572,7 +572,7 @@ export const owned: DemoBook[] = [
     place: "bigShelf",
     format: "paperback",
     description:
-      "Jörgen Hofmeester bereidt het eindexamenfeest van zijn lievelingsdochter voor. Alles moet perfect zijn, en niets is het.",
+      "Jörgen Hofmeester bereidt het eindexamenfeest van zijn lievelingsdochter voor. Alles moet perfect zijn, maar dat is het allang niet meer.",
     added: "2026-10-10",
   },
 ];
@@ -1126,7 +1126,7 @@ export const ebooks: {
     title: "Le Tour du monde en quatre-vingts jours",
     publishedYear: 1872,
     description:
-      "Phileas Fogg parie sa fortune qu'il fera le tour de la Terre en quatre-vingts jours. Un inspecteur le prend pour un voleur et le suit partout.",
+      "Phileas Fogg parie la moitié de sa fortune qu'il fera le tour de la Terre en quatre-vingts jours. Un inspecteur le prend pour un voleur et le suit partout.",
     added: "2026-08-29",
   },
   {
@@ -1146,7 +1146,7 @@ export const ebooks: {
     title: "Le avventure di Pinocchio",
     publishedYear: 1883,
     description:
-      "Un burattino di legno vuole diventare un bambino vero, ma prima deve imparare a non fidarsi di gatti e volpi.",
+      "Un burattino di legno vuole diventare un bambino vero, ma prima deve imparare a non fidarsi del Gatto e della Volpe.",
     added: "2026-10-03",
   },
   {
@@ -1221,6 +1221,7 @@ export const audiobooks: {
     language: "fr",
     narrators: ["Ezwa"],
     transcript: "charles-perrault_le-petit-chaperon-rouge.vtt",
+    title: "Le Petit Chaperon rouge",
     description:
       "Une galette, un petit pot de beurre et un loup qui connaît un chemin plus court. Le conte de 1697, avec sa morale.",
     added: "2026-10-18",
