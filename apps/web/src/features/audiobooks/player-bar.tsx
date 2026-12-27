@@ -510,7 +510,6 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
           title={`${book.title} · ${now.name}`}
           fileId={playing.fileId}
           createdAt={transcript.createdAt}
-          inBrowser={transcript.inBrowser}
           onClose={(byKeyboard) => {
             setOpenTranscript(null);
             // After a click, Space would open the text again instead of pausing.
@@ -567,7 +566,6 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <ReadAlong
                 fileId={playing.fileId}
                 createdAt={transcript.createdAt}
-                inBrowser={transcript.inBrowser}
                 className="min-h-56 w-full shrink-0 grow basis-0"
               />
             ) : (

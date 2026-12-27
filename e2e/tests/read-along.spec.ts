@@ -86,9 +86,6 @@ test("the text follows the audio at any speed and after a jump", async ({
 }) => {
   const step = 1000;
   const player = await readAlong(page, audiobookDir, ["long.mp3"], { step });
-  await expect(player).toContainText(
-    "A computer wrote this text. It can contain mistakes.",
-  );
 
   const speeds = page.getByRole("dialog", { name: "Speed" });
   for (const { speed, from } of [
