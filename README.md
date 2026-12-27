@@ -122,7 +122,9 @@ bookshops; purchases through some of them earn the developer a commission.
 
 ## Licence
 
-[GNU Affero General Public License v3.0](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE), with an
+[additional permission](LICENSE-EXCEPTION.md) for Google's Android libraries
+and app stores.
 
 Hootshelf is built with software by others, listed with its licences in
 [THIRD-PARTY.md](THIRD-PARTY.md). Transcribing audiobooks in the browser uses
