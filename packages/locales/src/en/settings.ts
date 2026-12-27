@@ -3,6 +3,7 @@ const settings = {
   groups: {
     you: "You",
     household: "Household",
+    about: "About Hootshelf",
   },
   pages: {
     account: {
@@ -36,6 +37,10 @@ const settings = {
     files: {
       title: "Files & folders",
       description: "Names of stored books",
+    },
+    openSource: {
+      title: "Open-source software",
+      description: "What Hootshelf is built with",
     },
   },
 };

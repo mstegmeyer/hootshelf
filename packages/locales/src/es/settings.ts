@@ -5,6 +5,7 @@ export default {
   groups: {
     you: "Tú",
     household: "Hogar",
+    about: "Acerca de Hootshelf",
   },
   pages: {
     account: {
@@ -38,6 +39,10 @@ export default {
     files: {
       title: "Archivos y carpetas",
       description: "Nombres de los libros guardados",
+    },
+    openSource: {
+      title: "Software de código abierto",
+      description: "De qué está hecho Hootshelf",
     },
   },
 } satisfies Translation<"settings">;
