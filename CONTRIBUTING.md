@@ -169,8 +169,9 @@ only when the one before succeeded:
 
 1. `docker.yml` publishes the server's image to the GitHub Container Registry
    and Docker Hub.
-2. `android.yml` signs the APK and attaches it to the release, while
-   `testflight.yml` uploads the iPhone app to App Store Connect.
+2. `android.yml` signs the APK, attaches it to the release and uploads the app
+   to Google Play, while `testflight.yml` uploads the iPhone app to App Store
+   Connect.
 3. `wiki.yml` publishes the wiki.
 
 If CI has not passed on the tagged commit, only the release page that you made
@@ -188,6 +189,15 @@ The key comes from two repository secrets, `ANDROID_KEYSTORE` (a PKCS12
 keystore, base64-encoded) and `ANDROID_KEYSTORE_PASSWORD`. Keep the keystore:
 Android installs a new version over an old one only when both are signed with
 the same key.
+
+### Google Play
+
+`android.yml` uploads the app as a bundle to the internal testers. From there,
+promote it to the other testers or to everyone in the Play Console. The upload
+needs the repository secret `PLAY_SERVICE_ACCOUNT`, the JSON key of a Google
+Cloud service account that the Play Console lets release to testing tracks.
+Without it, and for a prerelease such as `v1.0.0-rc.1`, the upload is skipped;
+the signed bundle is in the run's artifact `play-bundle` either way.
 
 ### App Store
 
