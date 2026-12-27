@@ -156,6 +156,12 @@ export function MoreScreen() {
           title: t("support:menu"),
           href: "/support",
         },
+        {
+          key: "openSource",
+          icon: "shippingbox",
+          title: t("settings:pages.openSource.title"),
+          href: "/open-source",
+        },
       ],
     },
     {
