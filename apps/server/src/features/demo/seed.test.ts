@@ -5,6 +5,7 @@ import { languages } from "@hootshelf/locales/web";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
+import { demoFolder } from "../../config.ts";
 import {
   audioChapter,
   audioTrack,
@@ -12,16 +13,22 @@ import {
   bookFile,
   loan,
   location,
+  mark,
   reading,
   readingGoal,
+  readingPosition,
   readingProgress,
+  series,
   user,
+  wishMark,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
+import { findEpubPlaces } from "../books/epub-files.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
-import { reviews } from "./household.ts";
+import { marks, readingPlaces } from "./ebook-places.ts";
+import { audiobooks, ebooks, reviews } from "./household.ts";
 import { seedDemo } from "./seed.ts";
 
 const today = "2026-12-12";
@@ -82,11 +89,107 @@ describe("demo seed", () => {
 
   it("fills the library", async () => {
     const { db } = await seeded();
-    expect(await db.$count(book)).toBe(33);
+    expect(await db.$count(book)).toBe(38);
     expect(await db.$count(bookFile)).toBe(7);
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
     expect(await db.$count(book, eq(book.title, "A Christmas Carol"))).toBe(1);
+  });
+
+  it("gives every book a description, and every audiobook its narrators", async () => {
+    const { db } = await seeded();
+    const books = db.select().from(book).all();
+    expect(books.filter((b) => !b.description).map((b) => b.title)).toEqual([]);
+    expect(books.filter((b) => b.duration && !b.narrators?.length)).toEqual([]);
+  });
+
+  it("puts the books of a series in their order", async () => {
+    const { db } = await seeded();
+    const dune = db
+      .select({ title: book.title })
+      .from(book)
+      .innerJoin(series, eq(series.id, book.seriesId))
+      .where(eq(series.name, "Dune"))
+      .orderBy(asc(book.seriesPosition))
+      .all();
+    expect(dune.map((b) => b.title)).toEqual(["Dune", "Dune Messiah"]);
+  });
+
+  it("adds the books over the months, each before anybody reads it", async () => {
+    const { db } = await seeded();
+    const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+    const books = db.select().from(book).all();
+    const days = new Map(books.map((b) => [b.id, dayOf(b.createdAt)]));
+    expect(new Set(days.values()).size).toBeGreaterThan(10);
+    expect([...days.values()].every((day) => day < today)).toBe(true);
+    const early = db
+      .select()
+      .from(reading)
+      .all()
+      .filter((r) => {
+        const first = r.startedOn ?? r.endedOn;
+        return first !== null && first < (days.get(r.bookId) ?? "");
+      });
+    expect(early).toEqual([]);
+  });
+
+  it("has covers of its own for the e-books and audiobooks it names", async () => {
+    const { db, paths } = await seeded();
+    const named = [...ebooks, ...audiobooks].filter((b) => b.cover);
+    expect(named).toHaveLength(5);
+    const stored = db
+      .select({ coverPath: book.coverPath })
+      .from(book)
+      .innerJoin(bookFile, eq(bookFile.bookId, book.id))
+      .all();
+    const sizes = await Promise.all(
+      stored.map(async ({ coverPath }) => {
+        const file = join(paths.coversDir, coverPath ?? "");
+        return (await sharp(await readFile(file)).metadata()).width;
+      }),
+    );
+    // The recordings' and EPUBs' own covers are never this wide.
+    expect(
+      sizes.filter((width) => width === 700 || width === 800),
+    ).toHaveLength(named.length);
+  });
+
+  it("marks passages that are in the e-books", async () => {
+    for (const { book: file, colour, locator } of marks) {
+      const [found] = await findEpubPlaces(join(demoFolder, file), [
+        { ...locator, isHighlight: colour !== undefined },
+      ]);
+      expect(found?.text.highlight).toBe(locator.text.highlight);
+      expect(found?.href).toBe(locator.href);
+    }
+  });
+
+  it("has people reading e-books, with highlights the others see", async () => {
+    const { db, request, signIn } = await seeded();
+    expect(await db.$count(readingPosition)).toBe(readingPlaces.length + 1);
+    expect(await db.$count(mark)).toBe(marks.length);
+    const token = (await signIn("mara@example.com", "hootshelf")).token ?? "";
+    const holmes = db
+      .select({ id: book.id })
+      .from(book)
+      .where(eq(book.title, "The Adventures of Sherlock Holmes"))
+      .get();
+    const res = await request(`/api/v1/marks/shared?bookId=${holmes?.id}`, {
+      token,
+    });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("You see, but you do not observe.");
+  });
+
+  it("has wishes of several people, one of them taken", async () => {
+    const { db, request, signIn } = await seeded();
+    const token = (await signIn("mara@example.com", "hootshelf")).token ?? "";
+    const res = await request("/api/v1/reading/household/wishlists", { token });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain("Children of Time");
+    expect(text).toContain("Krabat");
+    expect(await db.$count(wishMark)).toBe(1);
   });
 
   it("sets reading goals for the year of the day it is moved to", async () => {
@@ -304,7 +407,7 @@ describe("demo seed", () => {
 
   it("returns the printed books for covers", async () => {
     const { printed } = await seeded();
-    expect(printed).toHaveLength(26);
+    expect(printed).toHaveLength(31);
     expect(printed.every((p) => p.isbn.length === 13)).toBe(true);
   });
 

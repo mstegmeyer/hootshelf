@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { cp, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -7,12 +8,19 @@ import type { Db } from "../../db/client.ts";
 import { book, bookFile, copy } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import { addBook } from "../books/add.ts";
+import { saveCover } from "../books/covers.ts";
 import { listGenres } from "../genres/service.ts";
 import { lendCopy } from "../loans/service.ts";
 import { createLocation } from "../locations/service.ts";
+import { fileOf, saveMark } from "../marks/service.ts";
 import { savePosition } from "../reading/positions.ts";
 import { addProgress } from "../reading/progress.ts";
-import { finish, setReview, setStatus } from "../reading/status.ts";
+import {
+  finish,
+  readThroughs,
+  setReview,
+  setStatus,
+} from "../reading/status.ts";
 import { setGoal } from "../statistics/service.ts";
 import {
   createUpload,
@@ -20,8 +28,10 @@ import {
   openUpload,
 } from "../uploads/service.ts";
 import { createUser } from "../users/service.ts";
+import { putMark } from "../wishlist/marks.ts";
 import { demoAccounts, demoPassword } from "./accounts.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
+import { marks, readingPlaces } from "./ebook-places.ts";
 import {
   abandoned,
   audiobooks,
@@ -33,6 +43,7 @@ import {
   goals,
   householdToday,
   lent,
+  libraryStarted,
   type Member,
   owned,
   type Place,
@@ -86,6 +97,12 @@ function audiobookOf(db: Db, bookId: string) {
   return row?.duration ? { fileId: row.fileId, duration: row.duration } : null;
 }
 
+function ebookOf(db: Db, bookId: string) {
+  const file = fileOf(db, bookId, "epub");
+  if (!file) throw new Error(`Demo book ${bookId} has no e-book`);
+  return file.id;
+}
+
 /**
  * Fills an empty instance with the demo household, its dates moved so that
  * the household's day is `today`. Returns the printed books that want covers.
@@ -100,11 +117,10 @@ export async function seedDemo(
   const genres = new Map(listGenres(db).map((g) => [g.key, g.id]));
   const shift = daysBetween(householdToday, today);
   const date = (day: string) => shiftDate(day, shift);
-  const mara = people.mara;
   const bookIds = new Map<string, string>();
   const printed: { bookId: string; isbn: string }[] = [];
 
-  const describe = (b: DemoBook | typeof borrowed) => ({
+  const describe = (b: Omit<DemoBook, "place" | "format" | "added">) => ({
     title: b.title,
     authors: b.authors,
     pageCount: b.pages,
@@ -112,22 +128,33 @@ export async function seedDemo(
     language: b.language,
     isbns: [b.isbn],
     genreId: genres.get(b.genre),
-    description: "description" in b ? b.description : undefined,
+    description: b.description,
+    seriesName: b.series?.name,
+    seriesPosition: b.series?.position,
   });
 
-  // Each book is added one millisecond after the last so the Library keeps
-  // this order.
-  const start = clock.now();
+  // Books of the same day are added one millisecond after the other so the
+  // Library keeps their order.
   let added = 0;
-  const add = async (key: string, input: Parameters<typeof addBook>[2]) => {
-    const at = start + added++;
+  const add = async (
+    key: string,
+    day: string,
+    input: Parameters<typeof addBook>[2],
+    by: Member = "mara",
+  ) => {
+    const at = Date.parse(`${date(day)}T00:00:00Z`) + added++;
     const bookId = await addBook(
       { ...deps, clock: { now: () => at } },
-      mara,
+      people[by],
       input,
     );
     bookIds.set(key, bookId);
     return bookId;
+  };
+  const addCover = async (bookId: string, cover: string | undefined) => {
+    if (!cover) return;
+    const image = await readFile(join(demoFolder, "covers", cover));
+    await saveCover(db, paths, bookId, image);
   };
   const idOf = (key: string) => {
     const id = bookIds.get(key);
@@ -136,14 +163,14 @@ export async function seedDemo(
   };
 
   for (const b of owned) {
-    const bookId = await add(b.key, {
+    const bookId = await add(b.key, b.added ?? libraryStarted, {
       ...describe(b),
       copy: { locationId: places[b.place], format: b.format },
     });
     printed.push({ bookId, isbn: b.isbn });
   }
   printed.push({
-    bookId: await add(borrowed.key, {
+    bookId: await add(borrowed.key, borrowedFrom.on, {
       ...describe(borrowed),
       borrowedFrom: { name: borrowedFrom.name },
       borrowedOn: date(borrowedFrom.on),
@@ -151,28 +178,40 @@ export async function seedDemo(
     }),
     isbn: borrowed.isbn,
   });
-  printed.push({
-    bookId: await add(wished.key, { ...describe(wished), wantToRead: true }),
-    isbn: wished.isbn,
-  });
+  for (const wish of wished) {
+    const bookId = await add(
+      wish.key,
+      wish.added,
+      { ...describe(wish), wantToRead: true },
+      wish.member,
+    );
+    printed.push({ bookId, isbn: wish.isbn });
+    if (wish.takenBy) {
+      const [own] = readThroughs(db, people[wish.member], bookId);
+      if (!own) throw new Error(`Demo book ${wish.key} is on no wishlist`);
+      putMark(db, clock, own.id, randomUUID(), people[wish.takenBy]);
+    }
+  }
 
-  for (const { file, genre, title, copy: place } of ebooks) {
+  for (const entry of ebooks) {
+    const { file, copy: place } = entry;
     const bytes = new Uint8Array(await readFile(join(demoFolder, file)));
     const uploadId = await createUploadOf(paths, clock, file, bytes);
     const opened = await openUpload(db, paths, uploadId);
     const epub = opened.kind === "ebook" ? opened.staged.epub : null;
-    await add(file, {
-      title: title ?? epub?.title ?? file,
+    const bookId = await add(file, entry.added, {
+      title: entry.title ?? epub?.title ?? file,
       authors: epub?.authors ?? [],
       language: epub?.language,
       publishedYear: epub?.publishedYear,
-      description: epub?.description,
-      genreId: genres.get(genre),
+      description: entry.description,
+      genreId: genres.get(entry.genre),
       copy: place
         ? { locationId: places[place], format: "paperback" }
         : undefined,
       upload: uploadId,
     });
+    await addCover(bookId, entry.cover);
   }
 
   for (const entry of audiobooks) {
@@ -196,7 +235,7 @@ export async function seedDemo(
       throw new Error(`Demo audiobook ${entry.source} is not an audiobook`);
     }
     const { staged } = opened;
-    await add(entry.source, {
+    const bookId = await add(entry.source, entry.added, {
       title: entry.title ?? staged.candidate.title,
       authors: entry.authors ?? staged.candidate.authors,
       language: entry.language,
@@ -204,8 +243,10 @@ export async function seedDemo(
         entry.publishedYear ?? staged.candidate.publishedYear ?? undefined,
       description: entry.description,
       genreId: genres.get(entry.genre),
+      narrators: entry.narrators,
       upload: uploadId,
     });
+    await addCover(bookId, entry.cover);
   }
 
   for (const member of Object.keys(finished) as Member[]) {
@@ -261,6 +302,30 @@ export async function seedDemo(
         clock,
       );
     }
+  }
+  for (const { member, book: key, locator, fraction } of readingPlaces) {
+    savePosition(
+      db,
+      people[member],
+      ebookOf(db, idOf(key)),
+      {
+        locator: JSON.stringify(locator),
+        fraction,
+        reachedAt: clock.now(),
+      },
+      clock,
+    );
+  }
+  for (const { member, book: key, colour, locator, note, shared } of marks) {
+    saveMark(db, people[member], randomUUID(), {
+      bookId: idOf(key),
+      format: "epub",
+      kind: colour ? "highlight" : "bookmark",
+      colour,
+      note,
+      shared,
+      locator: JSON.stringify(locator),
+    });
   }
   for (const w of wanted) {
     setStatus(db, clock, people[w.member], idOf(w.book), "want", null);

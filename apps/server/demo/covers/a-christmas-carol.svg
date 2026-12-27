@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>A Christmas Carol</title>
+  <rect width="800" height="1200" fill="#16233f"/>
+  <circle cx="610" cy="520" r="96" fill="#f4e7bd"/>
+  <path d="M-30 1100V770L65 680L160 770V1100Z" fill="#31466f"/><path d="M-40 776L65 676L170 776L65 706Z" fill="#f4f1e8"/><rect x="-4" y="810" width="30" height="46" fill="#1a2847"/><rect x="-4" y="898" width="30" height="46" fill="#1a2847"/><rect x="-4" y="986" width="30" height="46" fill="#1a2847"/><rect x="50" y="810" width="30" height="46" fill="#1a2847"/><rect x="50" y="898" width="30" height="46" fill="#1a2847"/><rect x="50" y="986" width="30" height="46" fill="#1a2847"/><rect x="104" y="810" width="30" height="46" fill="#1a2847"/><rect x="104" y="898" width="30" height="46" fill="#1a2847"/><rect x="104" y="986" width="30" height="46" fill="#1a2847"/>
+  <path d="M620 1100V720L730 620L840 720V1100Z" fill="#31466f"/><path d="M610 726L730 616L850 726L730 646Z" fill="#f4f1e8"/><rect x="661" y="760" width="30" height="46" fill="#1a2847"/><rect x="661" y="848" width="30" height="46" fill="#1a2847"/><rect x="661" y="936" width="30" height="46" fill="#1a2847"/><rect x="715" y="760" width="30" height="46" fill="#1a2847"/><rect x="715" y="848" width="30" height="46" fill="#1a2847"/><rect x="715" y="936" width="30" height="46" fill="#1a2847"/><rect x="769" y="760" width="30" height="46" fill="#1a2847"/><rect x="769" y="848" width="30" height="46" fill="#f6c453"/><rect x="769" y="936" width="30" height="46" fill="#1a2847"/>
+  <path d="M310 1100V640H490V1100Z" fill="#4a608c"/><path d="M296 648L400 440L504 648Z" fill="#f4f1e8"/><path d="M322 640L400 484L478 640Z" fill="#4a608c"/>
+  <circle cx="400" cy="720" r="62" fill="#f4f1e8"/><circle cx="400" cy="720" r="50" fill="#f6c453"/>
+  <path d="M400 720V680M400 720L416 692" stroke="#16233f" stroke-width="9" stroke-linecap="round"/><circle cx="400" cy="720" r="7" fill="#16233f"/>
+  <path d="M372 1100V880a28 34 0 0 1 56 0V1100Z" fill="#1a2847"/>
+  <path d="M130 1100V870L215 786L300 870V1100Z" fill="#3b527f"/><path d="M120 876L215 782L310 876L215 812Z" fill="#f4f1e8"/><rect x="173" y="910" width="30" height="46" fill="#1a2847"/><rect x="173" y="998" width="30" height="46" fill="#1a2847"/><rect x="227" y="910" width="30" height="46" fill="#f6c453"/><rect x="227" y="998" width="30" height="46" fill="#1a2847"/>
+  <path d="M500 1100V890L580 810L660 890V1100Z" fill="#3b527f"/><path d="M490 896L580 806L670 896L580 836Z" fill="#f4f1e8"/><rect x="538" y="930" width="30" height="46" fill="#1a2847"/><rect x="592" y="930" width="30" height="46" fill="#1a2847"/>
+  <path d="M0 1084C180 1050 300 1092 440 1074S700 1050 800 1082V1200H0Z" fill="#f4f1e8"/>
+  <path d="M0 1140C240 1108 520 1160 800 1124V1200H0Z" fill="#d7dfe9"/>
+  <circle cx="600.7" cy="408" r="4.5" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="162.2" cy="888.8" r="4.5" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="527.7" cy="686.1" r="3.4" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="658.3" cy="1021.7" r="7.6" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="767.1" cy="407.4" r="6.8" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="579.2" cy="1009.8" r="3.2" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="64.2" cy="464.7" r="3.4" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="484" cy="1042.6" r="4" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="161.8" cy="855.7" r="4.2" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="795.2" cy="681.6" r="6.4" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="317.5" cy="677.3" r="3.3" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="646.1" cy="1062.3" r="3.8" fill="#f4f1e8" opacity="1"/>
+  <circle cx="407" cy="474.3" r="4.1" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="136.4" cy="443.9" r="4.4" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="444.9" cy="721.6" r="8" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="330.7" cy="607" r="3" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="330.8" cy="453" r="4.2" fill="#f4f1e8" opacity="1"/>
+  <circle cx="622" cy="917.1" r="5.2" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="770" cy="942.7" r="6.3" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="278.4" cy="670.8" r="5.5" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="453.9" cy="888" r="6.3" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="583.2" cy="1000.3" r="7.2" fill="#f4f1e8" opacity="1"/>
+  <circle cx="350.4" cy="726.1" r="7.8" fill="#f4f1e8" opacity="1"/>
+  <circle cx="286.2" cy="444.7" r="4.7" fill="#f4f1e8" opacity="1"/>
+  <circle cx="566.7" cy="899.3" r="7.8" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="165.7" cy="554.3" r="7" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="732.4" cy="942.1" r="6.2" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="428.7" cy="695.7" r="7.4" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="699" cy="576.7" r="6.4" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="316.1" cy="519.4" r="5.9" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="719.1" cy="957.2" r="4.7" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="701.9" cy="470" r="4.5" fill="#f4f1e8" opacity="1"/>
+  <circle cx="1.1" cy="481" r="5" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="554.3" cy="1009.5" r="3.9" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="757.9" cy="872.9" r="3.9" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="501.3" cy="401" r="7.1" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="600.9" cy="478.4" r="4.7" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="764" cy="768" r="5.9" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="562" cy="896.2" r="6" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="36.3" cy="813.2" r="4.1" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="200.7" cy="543.9" r="6.1" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="650.3" cy="555.2" r="7.5" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="552.6" cy="670.6" r="7" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="643.7" cy="462.2" r="7.6" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="658.4" cy="683.2" r="7.3" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="581.7" cy="1016.4" r="7.3" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="575.8" cy="496.7" r="3.6" fill="#f4f1e8" opacity="1"/>
+  <circle cx="763.8" cy="429" r="3.4" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="752.6" cy="990.1" r="7.8" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="158.6" cy="410.5" r="5.3" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="113.3" cy="612.9" r="5.4" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="44" cy="420.6" r="3.5" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="374.4" cy="947.6" r="6.6" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="560.3" cy="657.7" r="6.1" fill="#f4f1e8" opacity="1"/>
+  <circle cx="616.5" cy="1053.8" r="6.6" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="642.2" cy="508.1" r="3.3" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="517.4" cy="687.5" r="5.7" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="395.6" cy="474.1" r="3.3" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="283.4" cy="627.8" r="4" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="100.3" cy="426" r="3" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="695.6" cy="420.7" r="6.8" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="321.9" cy="1016.6" r="7" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="794.7" cy="531.8" r="6.2" fill="#f4f1e8" opacity="0.8"/>
+  <circle cx="26.6" cy="509.2" r="6.8" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="199.3" cy="981.7" r="7.1" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="367.4" cy="596.2" r="4.3" fill="#f4f1e8" opacity="1"/>
+  <circle cx="696" cy="858" r="5.5" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="655.8" cy="951" r="6.8" fill="#f4f1e8" opacity="1"/>
+  <circle cx="553.1" cy="586.9" r="6.6" fill="#f4f1e8" opacity="0.7"/>
+  <circle cx="691.2" cy="502.4" r="7.2" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="652.8" cy="712.2" r="7" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="34" cy="550" r="4" fill="#f4f1e8" opacity="0.6"/>
+  <circle cx="462" cy="950.2" r="6.1" fill="#f4f1e8" opacity="0.9"/>
+  <circle cx="692.4" cy="951.3" r="4" fill="#f4f1e8" opacity="0.8"/>
+  <g fill="#f4f1e8" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="112">A Christmas</text>
+    <text x="400" y="271" font-size="112">Carol</text>
+  </g>
+  <text x="400" y="337" fill="#f4f1e8" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Charles Dickens</text>
+</svg>

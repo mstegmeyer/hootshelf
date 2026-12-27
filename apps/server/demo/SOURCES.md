@@ -1,4 +1,4 @@
-# Demo e-books and audiobooks
+# Demo e-books, audiobooks and covers
 
 ## E-books
 
@@ -30,3 +30,13 @@ speech model wrote it, and its mistakes are left in, as in any transcript.
 | -------------------------------------------------- | ------------------------------------------------------------------------ | ----------- |
 | `aesop_aesops-fables.m4b`                          | https://librivox.org/aesops-fables-volume-12-fables-276-284/             | c. 564 BCE  |
 | `hans-christian-andersen_fairy-tales-and-stories/` | https://librivox.org/fairy-tales-and-stories-by-hans-christian-andersen/ | 1875        |
+
+## Covers
+
+`covers/` holds the covers that replace a file's own. The printed books' covers
+are not here: the demo asks the catalogues for them.
+
+| File                      | Source                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pride-and-prejudice.jpg` | The binding of the 1894 edition by Hugh Thomson (died 1920), in the public domain, from https://www.gutenberg.org/ebooks/1342, made smaller |
+| the others                | Drawn for this demo. The `.svg` beside each is what it was rendered from, 800 × 1200 pixels, with the fonts Literata and Inter              |

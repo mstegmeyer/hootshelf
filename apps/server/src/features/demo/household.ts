@@ -17,10 +17,15 @@ export type DemoBook = {
   genre: string;
   place: Place;
   format: "paperback" | "hardcover";
-  description?: string;
+  description: string;
+  series?: { name: string; position: number };
+  /** The day it was added, `libraryStarted` when it has none. */
+  added?: string;
 };
 
-/** Oldest first: the Library shows the most recently added book first. */
+/** The day the household's first books were added. */
+export const libraryStarted = "2025-07-26";
+
 export const owned: DemoBook[] = [
   {
     key: "parfum",
@@ -33,18 +38,22 @@ export const owned: DemoBook[] = [
     genre: "historical-novel",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "Jean-Baptiste Grenouille hat selbst keinen Geruch, aber die feinste Nase im Paris des 18. Jahrhunderts. Für den vollkommenen Duft geht er über Leichen.",
   },
   {
     key: "crime",
-    isbn: "9780140449136",
+    isbn: "9780679734505",
     title: "Crime and Punishment",
     authors: ["Fyodor Dostoevsky"],
-    pages: 671,
-    year: 2003,
+    pages: 564,
+    year: 1993,
     language: "en",
     genre: "classic",
     place: "study",
     format: "paperback",
+    description:
+      "A penniless student in St Petersburg talks himself into a murder. The punishment starts long before anybody accuses him.",
   },
   {
     key: "schwarm",
@@ -57,6 +66,8 @@ export const owned: DemoBook[] = [
     genre: "thriller",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "Wale greifen Boote an, Muscheln legen Schiffe lahm, und am Meeresgrund gerät etwas in Bewegung. Eine Gruppe von Forschern sucht nach dem, was dahintersteckt.",
   },
   {
     key: "potter",
@@ -69,6 +80,9 @@ export const owned: DemoBook[] = [
     genre: "childrens-book",
     place: "bedroom",
     format: "paperback",
+    description:
+      "On his eleventh birthday, an orphan who sleeps in a cupboard learns that he is a wizard, and that a school is waiting for him.",
+    series: { name: "Harry Potter", position: 1 },
   },
   {
     key: "davinci",
@@ -81,6 +95,8 @@ export const owned: DemoBook[] = [
     genre: "thriller",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "A murder in the Louvre leaves a trail of codes, and a professor of symbols has one night to follow it through Paris.",
   },
   {
     key: "faber",
@@ -93,18 +109,22 @@ export const owned: DemoBook[] = [
     genre: "classic",
     place: "study",
     format: "paperback",
+    description:
+      "Ein Ingenieur, der nur an Zahlen glaubt, gerät durch eine Kette von Zufällen in eine Geschichte, die sich nicht ausrechnen lässt.",
   },
   {
     key: "solitude",
-    isbn: "9780060883287",
+    isbn: "9780060531041",
     title: "One Hundred Years of Solitude",
     authors: ["Gabriel García Márquez"],
     pages: 417,
-    year: 2006,
+    year: 2003,
     language: "en",
     genre: "novel",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "Seven generations of the Buendía family in the town of Macondo, where ghosts sit at the table and it once rains for almost five years.",
   },
   {
     key: "unendliche",
@@ -117,6 +137,9 @@ export const owned: DemoBook[] = [
     genre: "fantasy",
     place: "bedroom",
     format: "hardcover",
+    description:
+      "Bastian stiehlt ein Buch und liest sich auf dem Dachboden der Schule in ein Reich hinein, das ohne ihn verschwindet.",
+    added: "2026-10-10",
   },
   {
     key: "hobbit",
@@ -129,6 +152,8 @@ export const owned: DemoBook[] = [
     genre: "fantasy",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "Bilbo Baggins likes his armchair and regular meals. Then thirteen dwarves and a wizard come to tea, and there is a dragon to be robbed.",
   },
   {
     key: "vorleser",
@@ -141,6 +166,8 @@ export const owned: DemoBook[] = [
     genre: "novel",
     place: "study",
     format: "paperback",
+    description:
+      "Der fünfzehnjährige Michael liest einer älteren Frau vor. Jahre später sieht er sie wieder, auf der Anklagebank.",
   },
   {
     key: "1984",
@@ -153,6 +180,8 @@ export const owned: DemoBook[] = [
     genre: "classic",
     place: "study",
     format: "paperback",
+    description:
+      "Winston Smith rewrites old newspapers for a state that watches everybody. Then he starts a diary.",
   },
   {
     key: "martian",
@@ -165,6 +194,9 @@ export const owned: DemoBook[] = [
     genre: "science-fiction",
     place: "bigShelf",
     format: "hardcover",
+    description:
+      "Left behind on Mars with a few potatoes and a lot of duct tape, an astronaut works out how to stay alive until somebody can fetch him.",
+    added: "2026-02-21",
   },
   {
     key: "tschick",
@@ -177,6 +209,9 @@ export const owned: DemoBook[] = [
     genre: "young-adult",
     place: "bedroom",
     format: "paperback",
+    description:
+      "Zwei Außenseiter, ein geklauter Lada und kein Plan: Maik und Tschick fahren in den Sommerferien einfach los, Richtung Walachei.",
+    added: "2026-03-14",
   },
   {
     key: "sapiens",
@@ -189,6 +224,9 @@ export const owned: DemoBook[] = [
     genre: "history",
     place: "study",
     format: "paperback",
+    description:
+      "How one unremarkable ape came to run the planet, from the first campfires to the laboratory, told in big steps.",
+    added: "2026-04-11",
   },
   {
     key: "gatsby",
@@ -201,18 +239,22 @@ export const owned: DemoBook[] = [
     genre: "classic",
     place: "bigShelf",
     format: "hardcover",
+    description:
+      "Every weekend the whole of Long Island comes to Jay Gatsby's parties. He gives them for one guest only.",
   },
   {
     key: "watchmen",
-    isbn: "9780930289232",
+    isbn: "9781779501127",
     title: "Watchmen",
     authors: ["Alan Moore", "Dave Gibbons"],
-    pages: 413,
-    year: 1987,
+    pages: 414,
+    year: 2019,
     language: "en",
     genre: "comic",
     place: "windowSill",
     format: "paperback",
+    description:
+      "Somebody is killing retired superheroes. The few who are left have to ask what they were good for in the first place.",
   },
   {
     key: "thrones",
@@ -225,6 +267,10 @@ export const owned: DemoBook[] = [
     genre: "fantasy",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "Noble families scheme for one throne while winter, and something worse, gathers in the north.",
+    series: { name: "A Song of Ice and Fire", position: 1 },
+    added: "2026-07-04",
   },
   {
     key: "persepolis",
@@ -237,6 +283,9 @@ export const owned: DemoBook[] = [
     genre: "comic",
     place: "windowSill",
     format: "paperback",
+    description:
+      "Growing up in Tehran during the revolution and the war, drawn in black and white by the girl who lived through it.",
+    added: "2026-08-08",
   },
   {
     key: "kite",
@@ -249,6 +298,9 @@ export const owned: DemoBook[] = [
     genre: "novel",
     place: "bedroom",
     format: "paperback",
+    description:
+      "Two boys fly kites in Kabul until one of them looks away at the wrong moment. Twenty-six years later he goes back.",
+    added: "2026-08-29",
   },
   {
     key: "vermessung",
@@ -261,6 +313,9 @@ export const owned: DemoBook[] = [
     genre: "historical-novel",
     place: "study",
     format: "paperback",
+    description:
+      "Humboldt klettert auf jeden Berg, Gauß bleibt lieber zu Hause. Beide vermessen die Welt, und am Ende treffen sie sich in Berlin.",
+    added: "2026-09-19",
   },
   {
     key: "mockingbird",
@@ -273,6 +328,8 @@ export const owned: DemoBook[] = [
     genre: "classic",
     place: "bigShelf",
     format: "paperback",
+    description:
+      "In a small town in Alabama, a lawyer defends a Black man against a false charge. His daughter tells what she saw.",
   },
   {
     key: "hitchhiker",
@@ -285,6 +342,9 @@ export const owned: DemoBook[] = [
     genre: "science-fiction",
     place: "windowSill",
     format: "paperback",
+    description:
+      "The Earth is demolished to make way for a bypass. Arthur Dent escapes with a towel, a friend and a very calm guidebook.",
+    series: { name: "The Hitchhiker's Guide to the Galaxy", position: 1 },
   },
   {
     key: "salt",
@@ -297,6 +357,9 @@ export const owned: DemoBook[] = [
     genre: "cookbook",
     place: "living",
     format: "hardcover",
+    description:
+      "Four elements decide whether food tastes good. This is a cookbook that explains them first and gives the recipes second.",
+    added: "2026-10-28",
   },
   {
     key: "dune",
@@ -311,10 +374,28 @@ export const owned: DemoBook[] = [
     format: "paperback",
     description:
       "On the desert planet Arrakis, the only source of the most valuable substance in the universe, a young heir is drawn into a struggle between noble houses, an empire and the people of the sand.",
+    series: { name: "Dune", position: 1 },
+    added: "2026-01-24",
+  },
+  {
+    key: "messiah",
+    isbn: "9780593098233",
+    title: "Dune Messiah",
+    authors: ["Frank Herbert"],
+    pages: 352,
+    year: 2019,
+    language: "en",
+    genre: "science-fiction",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "Twelve years on the throne have made Paul Atreides a god to his followers. Now those closest to him plan his fall.",
+    series: { name: "Dune", position: 2 },
+    added: "2026-11-14",
   },
 ];
 
-type NotOwned = Omit<DemoBook, "place" | "format">;
+type NotOwned = Omit<DemoBook, "place" | "format" | "added">;
 
 export const borrowed: NotOwned = {
   key: "becoming",
@@ -325,23 +406,97 @@ export const borrowed: NotOwned = {
   year: 2018,
   language: "en",
   genre: "biography",
-};
-
-export const wished: NotOwned = {
-  key: "habits",
-  isbn: "9780735211292",
-  title: "Atomic Habits",
-  authors: ["James Clear"],
-  pages: 320,
-  year: 2018,
-  language: "en",
-  genre: "guide",
+  description:
+    "From the South Side of Chicago to the White House, and what it takes to stay yourself on the way.",
 };
 
 export type Member =
   "mara" | "ben" | "theo" | "lea" | "lucia" | "giulia" | "sanne";
 
-/** The audiobooks' keys: their sources in `apps/server/demo`. */
+/** Books on a wishlist, `takenBy` whoever is going to give it. */
+export const wished: (NotOwned & {
+  member: Member;
+  added: string;
+  takenBy?: Member;
+})[] = [
+  {
+    key: "habits",
+    isbn: "9780735211292",
+    title: "Atomic Habits",
+    authors: ["James Clear"],
+    pages: 320,
+    year: 2018,
+    language: "en",
+    genre: "guide",
+    description:
+      "Why small changes last longer than big resolutions, and how to set up a day so that they happen by themselves.",
+    member: "mara",
+    added: "2026-10-03",
+  },
+  {
+    key: "hailmary",
+    isbn: "9780593135204",
+    title: "Project Hail Mary",
+    authors: ["Andy Weir"],
+    pages: 496,
+    year: 2021,
+    language: "en",
+    genre: "science-fiction",
+    description:
+      "A man wakes up alone on a spaceship and cannot remember why he is there. It turns out that quite a lot depends on it.",
+    member: "mara",
+    added: "2026-10-12",
+  },
+  {
+    key: "ministry",
+    isbn: "9780316300131",
+    title: "The Ministry for the Future",
+    authors: ["Kim Stanley Robinson"],
+    pages: 576,
+    year: 2020,
+    language: "en",
+    genre: "science-fiction",
+    description:
+      "A new authority in Zurich is to speak for everybody who is not born yet. It has hardly any power and very little time.",
+    member: "mara",
+    added: "2026-10-22",
+  },
+  {
+    key: "children",
+    isbn: "9780316452502",
+    title: "Children of Time",
+    authors: ["Adrian Tchaikovsky"],
+    pages: 640,
+    year: 2018,
+    language: "en",
+    genre: "science-fiction",
+    description:
+      "The last humans find a green planet. Somebody else has been growing up there for a few thousand years, on eight legs.",
+    member: "ben",
+    added: "2026-10-19",
+    takenBy: "lea",
+  },
+  {
+    key: "krabat",
+    isbn: "9783522202275",
+    title: "Krabat",
+    authors: ["Otfried Preußler"],
+    pages: 267,
+    year: 2016,
+    language: "de",
+    genre: "young-adult",
+    description:
+      "Zwölf Gesellen lernen in einer Mühle das Zaubern, und in jeder Neujahrsnacht zahlt einer von ihnen dafür.",
+    member: "theo",
+    added: "2026-11-08",
+  },
+];
+
+/** The e-books' and audiobooks' keys: their sources in `apps/server/demo`. */
+export const pride = "jane-austen_pride-and-prejudice.epub";
+export const sherlock =
+  "arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub";
+export const verwandlung = "franz-kafka_die-verwandlung.epub";
 const aesop = "aesop_aesops-fables.m4b";
 const fairyTales = "hans-christian-andersen_fairy-tales-and-stories";
 
@@ -523,6 +678,30 @@ export const reading: {
   },
   {
     member: "mara",
+    book: pride,
+    since: "2026-11-01",
+    progress: [
+      ["2026-11-04", { page: 31 }],
+      ["2026-11-12", { page: 79 }],
+    ],
+  },
+  {
+    member: "ben",
+    book: sherlock,
+    since: "2026-11-05",
+    progress: [
+      ["2026-11-08", { page: 28 }],
+      ["2026-11-15", { page: 75 }],
+    ],
+  },
+  {
+    member: "theo",
+    book: verwandlung,
+    since: "2026-11-08",
+    progress: [["2026-11-13", { page: 54 }]],
+  },
+  {
+    member: "mara",
     book: aesop,
     since: "2026-11-02",
     progress: [
@@ -535,6 +714,7 @@ export const reading: {
 ];
 
 export const wanted: { member: Member; book: string }[] = [
+  { member: "mara", book: "messiah" },
   { member: "mara", book: "solitude" },
   { member: "mara", book: "faber" },
   { member: "mara", book: "unendliche" },
@@ -567,50 +747,99 @@ export const borrowedFrom = {
 /** E-books of the demo instance: files in `apps/server/demo`. */
 export const ebooks: {
   file: string;
+  /** The cover in `apps/server/demo/covers`, in place of the EPUB's own. */
+  cover?: string;
   genre: string;
   /** Replaces the title the EPUB carries. */
   title?: string;
+  description: string;
   copy?: Place;
+  added: string;
 }[] = [
   {
-    file: "jane-austen_pride-and-prejudice.epub",
+    file: "theodor-fontane_effi-briest.epub",
+    cover: "effi-briest.jpg",
     genre: "classic",
-    copy: "study",
+    description:
+      "Mit siebzehn wird Effi an einen Mann verheiratet, der einmal ihre Mutter wollte. An der Ostsee ist es einsam, und dann kommt Major Crampas.",
+    added: "2026-09-26",
   },
   {
-    file: "arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub",
+    file: sherlock,
     genre: "classic",
+    description:
+      "Twelve cases from Baker Street, among them the red-headed league, the speckled band, and the one person who got the better of Holmes.",
+    added: "2026-10-17",
+  },
+  {
+    file: pride,
+    cover: "pride-and-prejudice.jpg",
+    genre: "classic",
+    description:
+      "Elizabeth Bennet has made up her mind about Mr. Darcy, and he about her. Both are wrong, and it takes them a whole book to admit it.",
+    copy: "study",
+    added: "2026-10-31",
+  },
+  {
+    file: verwandlung,
+    cover: "die-verwandlung.jpg",
+    genre: "classic",
+    description:
+      "Gregor Samsa wacht eines Morgens als Käfer auf. Seine größte Sorge ist, dass er den Zug zur Arbeit verpasst.",
+    copy: "study",
+    added: "2026-11-07",
   },
   {
     file: "charles-dickens_a-christmas-carol.epub",
+    cover: "a-christmas-carol.jpg",
     genre: "classic",
     title: "A Christmas Carol",
+    description:
+      "One Christmas Eve, three spirits and a dead business partner try to talk some warmth into the coldest man in London.",
+    added: "2026-11-12",
   },
-  { file: "franz-kafka_die-verwandlung.epub", genre: "classic", copy: "study" },
-  { file: "theodor-fontane_effi-briest.epub", genre: "classic" },
 ];
 
 /** Audiobooks of the demo instance: files or folders in `apps/server/demo`. */
 export const audiobooks: {
   source: string;
+  /** The cover in `apps/server/demo/covers`, in place of the recording's own. */
+  cover?: string;
   genre: string;
   language: "en" | "de";
+  narrators: string[];
   /** A WebVTT file beside the source, named like it. */
   transcript?: string;
   title?: string;
   authors?: string[];
   publishedYear?: number;
-  description?: string;
+  description: string;
+  added: string;
 }[] = [
+  {
+    source: fairyTales,
+    cover: "fairy-tales-and-stories.jpg",
+    genre: "classic",
+    language: "en",
+    narrators: ["Faith Pak", "Tinflab"],
+    description:
+      "Three short tales: a flower in too much of a hurry, a pin that brings luck, and a princess who sleeps badly.",
+    added: "2026-07-25",
+  },
   {
     source: aesop,
     genre: "classic",
     language: "en",
+    narrators: [
+      "Alex Buie",
+      "Alan Davis Drake",
+      "Annie Coleman Rothenberg",
+      "Brennan Holtzclaw",
+      "JemmaBlythe",
+    ],
     transcript: "aesop_aesops-fables.vtt",
-  },
-  {
-    source: fairyTales,
-    genre: "classic",
-    language: "en",
+    description:
+      "Nine fables about hawks, goats and fortune, each over in a minute or two and each with something to think about.",
+    added: "2026-11-01",
   },
 ];
