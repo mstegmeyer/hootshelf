@@ -4,6 +4,8 @@ import type { TranscriptLine } from "@hootshelf/core";
 export type Piece = { from: number; to: number; lines: TranscriptLine[] };
 
 export type ToWorker = {
+  /** The model's name. */
+  model: string;
   language: string;
   from: number;
   tracks: { url: string; duration: number }[];

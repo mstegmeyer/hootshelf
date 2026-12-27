@@ -68,8 +68,24 @@ export default {
     continue: "Doorgaan ({{done}} van {{total}} klaar)",
     language: "Gesproken taal",
     chooseLanguage: "Kies een taal",
+    model: {
+      label: "Spraakmodel",
+      best: {
+        title: "Beste kwaliteit",
+        text: "Maakt de minste fouten, maar duurt langer en heeft meer geheugen nodig.",
+      },
+      small: {
+        title: "Klein",
+        text: "Sneller en met minder geheugen, maar verstaat meer woorden verkeerd.",
+      },
+      maker: "Gemaakt door {{name}}",
+      converter: "Browserversie door {{name}}",
+    },
+    energy:
+      "Dit kost veel energie en het apparaat kan heet worden. Laat het aan de stroom.",
     firstTime:
-      "De eerste keer wordt een spraakmodel van 1,3 GB van Hugging Face geladen en in deze browser bewaard. De audio blijft binnen je huishouden.",
+      "De eerste keer wordt {{size}} van Hugging Face geladen en blijft het model in deze browser bewaard. De audio blijft binnen je huishouden.",
+    mobileData: "Liever niet via mobiele data.",
     loadingModel: "Spraakmodel laden: {{loaded}} van {{total}}",
     running: "Bezig met transcriberen",
     progress: "{{done}} van {{total}}",
@@ -78,6 +94,8 @@ export default {
       "Houd dit tabblad open en de computer wakker. Je kunt Hootshelf gewoon blijven gebruiken.",
     keepVisible:
       "Houd dit tabblad zichtbaar en de computer wakker: Safari pauzeert kort nadat het tabblad verborgen of bedekt is. Je kunt Hootshelf gewoon blijven gebruiken.",
+    keepInFront:
+      "Houd deze pagina open en op de voorgrond, met het scherm aan.",
     stop: "Stoppen",
     waiting: "Dit luisterboek is als volgende aan de beurt, na “{{title}}”.",
     leaveLine: "Uit de wachtrij halen",
@@ -89,15 +107,21 @@ export default {
     done: "“{{title}}” is getranscribeerd",
     failed: "Het transcriberen van “{{title}}” is afgebroken",
     upTo: "Getranscribeerd tot {{time}}. In dit deel kun je al zoeken.",
-    made_one: "In de browser gemaakt op {{date}} · {{formatted}} regel",
-    made_other: "In de browser gemaakt op {{date}} · {{formatted}} regels",
+    made_one:
+      "In de browser gemaakt op {{date}} met {{model}} · {{formatted}} regel",
+    made_other:
+      "In de browser gemaakt op {{date}} met {{model}} · {{formatted}} regels",
+    again: "Opnieuw transcriberen",
+    startOver: "Opnieuw beginnen",
+    otherDevice:
+      "Dit transcript is begonnen met {{model}}, dat hier niet werkt. Ga ermee verder op een computer of begin hier opnieuw. Dat vervangt wat al klaar is.",
+    modelGone:
+      "Dit transcript is begonnen met {{model}}, dat Hootshelf niet meer aanbiedt. Je kunt alleen opnieuw beginnen. Dat vervangt wat al klaar is.",
     cannot: {
-      noHttps:
-        "Transcriberen werkt alleen op een computer en heeft een HTTPS-verbinding nodig.",
+      noHttps: "Transcriberen heeft een HTTPS-verbinding nodig.",
       howHttps: "Zo stel je dat in",
-      notComputer: "Transcriberen werkt alleen op een computer.",
       noGraphics:
-        "Deze browser of de grafische chip van deze computer kan het spraakmodel niet uitvoeren. Probeer het met een actuele versie van Chrome, Safari of Firefox.",
+        "Deze browser of de grafische chip van dit apparaat kan het spraakmodel niet uitvoeren. Probeer het met een actuele versie van Chrome, Safari of Firefox.",
       language:
         "Het spraakmodel kent de taal van dit luisterboek niet ({{language}}).",
     },

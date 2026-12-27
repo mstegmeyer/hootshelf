@@ -33,6 +33,7 @@ async function run(duration: number, from = 0, wordLength = 600) {
   await hearTrack({
     audio,
     language: "de",
+    longestStretch: 35_000,
     from,
     // A word a second, running past the stretch like a word that is cut into.
     async hear(samples) {
@@ -137,6 +138,7 @@ describe("hearTrack", () => {
         audio: { read: () => Promise.reject(broken) },
         hear: async () => [],
         language: "de",
+        longestStretch: 35_000,
         from: 0,
         onProgress: () => {},
         onPiece: () => {},

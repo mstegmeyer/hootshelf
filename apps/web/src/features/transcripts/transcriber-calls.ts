@@ -4,7 +4,6 @@ import { invalidate } from "../../lib/query-keys";
 import { audiobookQuery } from "../audiobooks/queries";
 import { transcriptQuery } from "./queries";
 import type { TranscriberCalls } from "./transcriber";
-import type { Piece } from "./worker-messages";
 
 // The transcriber tries again itself, after it has read the state: a request
 // that TanStack Query holds back until there is a connection would skip that.
@@ -35,7 +34,7 @@ export function transcriberCalls(queryClient: QueryClient): TranscriberCalls {
       body,
     }: {
       fileId: string;
-      body: { createdAt: number } & Piece;
+      body: Parameters<TranscriberCalls["append"]>[1];
     }) => {
       const answer = await unwrap(
         api.files[":fileId"].transcript.lines.$post({

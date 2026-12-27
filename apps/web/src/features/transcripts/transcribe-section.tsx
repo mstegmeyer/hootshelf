@@ -3,17 +3,17 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { DialogFooter } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
-import { SelectField } from "../../components/ui/select";
 import { useFormat } from "../../lib/format";
-import {
-  type Obstacle,
-  speechLanguage,
-  speechLanguages,
-  transcribeObstacle,
-} from "./can-transcribe";
+import { type Obstacle, usableModels } from "./can-transcribe";
 import type { TranscriptState } from "./queries";
+import { type SpeechModel, speechModel } from "./speech-models";
+import { StartForm } from "./start-form";
 import type { Ending, TranscriberState } from "./transcriber";
-import { sleepsWhenHidden, useTranscriber } from "./transcriber-provider";
+import {
+  isPhone,
+  sleepsWhenHidden,
+  useTranscriber,
+} from "./transcriber-provider";
 
 const httpsGuide = "https://github.com/mstegmeyer/hootshelf/wiki/Reverse-Proxy";
 
@@ -23,23 +23,29 @@ export type TranscribedBook = {
   language: string | null;
 };
 
-/** `undefined` while the browser is still asked. */
-function useObstacle() {
-  const [obstacle, setObstacle] = useState<Obstacle | null>();
+/** The models that run here or why none does, `undefined` while the browser is still asked. */
+function useUsableModels() {
+  const [usable, setUsable] = useState<SpeechModel[] | Obstacle>();
   useEffect(() => {
     const { userAgent, maxTouchPoints, gpu } = navigator as Parameters<
-      typeof transcribeObstacle
+      typeof usableModels
     >[0] &
       Navigator;
-    void transcribeObstacle({
+    void usableModels({
       isSecureContext: window.isSecureContext,
       userAgent,
       maxTouchPoints,
       gpu,
-    }).then(setObstacle);
+    }).then(setUsable);
   }, []);
-  return obstacle;
+  return usable;
 }
+
+const keepRunning = isPhone
+  ? "transcribe.keepInFront"
+  : sleepsWhenHidden
+    ? "transcribe.keepVisible"
+    : "transcribe.keepOpen";
 
 function Running({
   current,
@@ -86,9 +92,7 @@ function Running({
         </p>
       )}
       {current.offline && <p role="status">{t("transcribe.offline")}</p>}
-      <p>
-        {t(sleepsWhenHidden ? "transcribe.keepVisible" : "transcribe.keepOpen")}
-      </p>
+      <p>{t(keepRunning)}</p>
       {/* Once closing there is nothing left to stop, only lines to send. */}
       {!current.closing && (
         <DialogFooter>
@@ -103,22 +107,22 @@ function Running({
 
 /**
  * Transcribing the audiobook in this browser: starting it, how far it is, or
- * why it cannot be done. Nothing for a complete transcript.
+ * why it cannot be done. For a complete transcript only what `again` asks for.
  */
 export function TranscribeSection({
   file,
   book,
+  again,
 }: {
   file: TranscriptState;
   book: TranscribedBook;
+  /** The transcript is to be made anew; `onClose` once that starts or is given up. */
+  again?: { onClose: () => void };
 }) {
-  const { t } = useTranslation(["transcripts", "demo"]);
+  const { t } = useTranslation(["transcripts", "demo", "common"]);
   const format = useFormat();
   const { state, start, stop } = useTranscriber();
-  const obstacle = useObstacle();
-  const [language, setLanguage] = useState(
-    () => speechLanguage(book.language) ?? "",
-  );
+  const usable = useUsableModels();
   const { fileId, title } = book;
   const { current, waiting, ended } = state;
 
@@ -139,8 +143,6 @@ export function TranscribeSection({
       </div>
     );
   }
-  const until = file.transcript?.until;
-  if (until === null) return null;
 
   const reason = (ending: Ending | undefined) => {
     switch (ending) {
@@ -155,69 +157,95 @@ export function TranscribeSection({
         return t("demo:full");
     }
   };
+  const error = <FormError>{reason(ended[fileId])}</FormError>;
+
+  const { transcript } = file;
+  const isComplete = transcript?.until === null;
+  if (isComplete && !again) return error;
+  const until = transcript?.until ?? undefined;
+
+  const cancel = again && (
+    <Button variant="secondary" onClick={again.onClose}>
+      {t("common:form.cancel")}
+    </Button>
+  );
 
   const view = () => {
-    if (obstacle === undefined) return null;
-    if (obstacle) {
+    if (usable === undefined) return null;
+    if (typeof usable === "string") {
       return (
-        <p className="text-sm">
-          {t(`transcribe.cannot.${obstacle}`)}
-          {obstacle === "noHttps" && (
-            <>
-              {" "}
-              <a href={httpsGuide} target="_blank" rel="noreferrer">
-                {t("transcribe.cannot.howHttps")}
-              </a>
-            </>
-          )}
-        </p>
+        <>
+          <p className="text-sm">
+            {t(`transcribe.cannot.${usable}`)}
+            {usable === "noHttps" && (
+              <>
+                {" "}
+                <a href={httpsGuide} target="_blank" rel="noreferrer">
+                  {t("transcribe.cannot.howHttps")}
+                </a>
+              </>
+            )}
+          </p>
+          {cancel && <DialogFooter>{cancel}</DialogFooter>}
+        </>
       );
     }
-    if (book.language && !speechLanguage(book.language)) {
+
+    const begin =
+      (replaces?: number) => (chosen: { language: string; model: string }) => {
+        start({ fileId, title, ...chosen, replaces });
+        again?.onClose();
+      };
+    if (transcript && until !== undefined) {
+      const model = usable.find(({ name }) => name === transcript.model);
+      if (model) {
+        const total = file.tracks.reduce(
+          (sum, { duration }) => sum + duration,
+          0,
+        );
+        return (
+          <StartForm
+            key="continue"
+            models={[model]}
+            bookLanguage={book.language}
+            action={t("transcribe.continue", {
+              done: format.length(until),
+              total: format.length(total),
+            })}
+            onStart={begin()}
+          />
+        );
+      }
+      const isOffered = speechModel(transcript.model) !== undefined;
       return (
-        <p className="text-sm">
-          {t("transcribe.cannot.language", {
-            language: format.language(book.language),
-          })}
-        </p>
+        <>
+          <p className="text-sm">
+            {t(isOffered ? "transcribe.otherDevice" : "transcribe.modelGone", {
+              model: transcript.model,
+            })}
+          </p>
+          <StartForm
+            key="startOver"
+            models={usable}
+            bookLanguage={book.language}
+            action={t("transcribe.startOver")}
+            onStart={begin(transcript.createdAt)}
+          />
+        </>
       );
     }
-    const total = file.tracks.reduce((sum, track) => sum + track.duration, 0);
-    const languages = speechLanguages
-      .map((code) => ({ code, name: format.language(code) ?? code }))
-      .sort((a, b) => a.name.localeCompare(b.name));
     return (
       <>
-        <SelectField
-          label={t("transcribe.language")}
-          value={language}
-          onChange={(event) => setLanguage(event.target.value)}
+        {transcript && <p className="text-sm">{t("replaces")}</p>}
+        <StartForm
+          key="start"
+          models={usable}
+          bookLanguage={book.language}
+          action={t("transcribe.action")}
+          onStart={begin(transcript?.createdAt)}
         >
-          <option value="" disabled>
-            {t("transcribe.chooseLanguage")}
-          </option>
-          {languages.map(({ code, name }) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
-        <DialogFooter>
-          <Button
-            disabled={!language}
-            onClick={() => start({ fileId, title, language })}
-          >
-            {until === undefined
-              ? t("transcribe.action")
-              : t("transcribe.continue", {
-                  done: format.length(until),
-                  total: format.length(total),
-                })}
-          </Button>
-        </DialogFooter>
-        <p className="text-[13px] text-ink-muted leading-[18px]">
-          {t("transcribe.firstTime")}
-        </p>
+          {cancel}
+        </StartForm>
       </>
     );
   };
@@ -229,7 +257,7 @@ export function TranscribeSection({
           {t("transcribe.upTo", { time: format.length(until) })}
         </p>
       )}
-      <FormError>{reason(ended[fileId])}</FormError>
+      {error}
       {view()}
     </div>
   );

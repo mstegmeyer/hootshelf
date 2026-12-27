@@ -14,7 +14,6 @@ export type TrackPiece = {
   lines: TranscriptLine[];
 };
 
-const stretchLength = 35_000;
 const cutWithin = 5_000;
 const quietLength = 100;
 const pieceLength = 300_000;
@@ -23,6 +22,7 @@ export async function hearTrack({
   audio,
   hear,
   language,
+  longestStretch,
   from,
   onProgress,
   onPiece,
@@ -30,6 +30,8 @@ export async function hearTrack({
   audio: TrackAudio;
   hear: Hear;
   language: string;
+  /** The most sound that `hear` takes, in ms. */
+  longestStretch: number;
   /** Where an earlier run ended, a `to` of one of its pieces. */
   from: number;
   onProgress(position: number): void;
@@ -39,9 +41,9 @@ export async function hearTrack({
   let sent = from;
   let lines: TranscriptLine[] = [];
   for (;;) {
-    const samples = await audio.read(position, stretchLength);
+    const samples = await audio.read(position, longestStretch);
     if (!samples.length) break;
-    const last = samples.length < stretchLength * samplesPerMs;
+    const last = samples.length < longestStretch * samplesPerMs;
     const cut = last ? samples.length : quietestPlace(samples);
     const start = position;
     const end = start + Math.round(cut / samplesPerMs);

@@ -15,6 +15,7 @@ import { Tokenizer } from "./earshot/tokenizer.ts";
 import type { TranscriberResult } from "./earshot/types.ts";
 import { spaceBetween, withUntimed } from "./lines-of-words.ts";
 import { browserFiles, readModel } from "./model-files.ts";
+import type { SpeechModel } from "./speech-models.ts";
 
 /** A word with its time inside the samples, in ms. */
 export type Word = { start: number; end: number; text: string };
@@ -33,10 +34,12 @@ const fewestSamples = 320;
 const encoderOutputs = ["cross_k", "cross_v", "h_ts", "h_wb"];
 
 export async function loadSpeechModel({
+  model,
   language,
   onLost,
   onProgress,
 }: {
+  model: SpeechModel;
   language: string;
   /** The browser took the graphics chip away; what runs may never end. */
   onLost(reason: Error): void;
@@ -52,7 +55,11 @@ export async function loadSpeechModel({
       .then((response) => response.arrayBuffer())
       .then((data) => new Float32Array(data)),
   ]);
-  const { encoder, decoder, align } = await createSessions(onLost, onProgress);
+  const { encoder, decoder, align } = await createSessions(
+    model,
+    onLost,
+    onProgress,
+  );
   const prompt = [
     decoderStart,
     ...[
@@ -168,21 +175,23 @@ export async function loadSpeechModel({
 
 /** Apart from the rest, so that nothing that stays holds the downloaded bytes. */
 async function createSessions(
+  model: SpeechModel,
   onLost: (reason: Error) => void,
   onProgress: (loaded: number, total: number) => void,
 ) {
-  const model = await readModel({
+  const files = await readModel({
     stored: await browserFiles(),
     fetch,
     onProgress,
+    model,
   });
   const session = (
     name: "encoder-fp16.onnx" | "align.onnx",
     outputs: string[],
   ) =>
-    ort.InferenceSession.create(model[name], {
+    ort.InferenceSession.create(files[name], {
       executionProviders: ["webgpu"],
-      externalData: [{ path: `${name}.data`, data: model[`${name}.data`] }],
+      externalData: [{ path: `${name}.data`, data: files[`${name}.data`] }],
       graphOptimizationLevel: "all",
       // Errors only: the graphs carry harmless warnings.
       logSeverityLevel: 3,
@@ -197,10 +206,10 @@ async function createSessions(
   void device.lost.then(({ message }) =>
     onLost(new Error(`The graphics chip is gone: ${message}`)),
   );
-  const weights = model["decoder.bin"].buffer;
+  const weights = files["decoder.bin"].buffer;
   const decoder = await GpuDecoder.create(
     device,
-    JSON.parse(new TextDecoder().decode(model["decoder.json"])),
+    JSON.parse(new TextDecoder().decode(files["decoder.json"])),
     weights,
     maxTokens,
   );

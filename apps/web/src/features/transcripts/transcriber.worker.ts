@@ -2,8 +2,13 @@ import { timeOf, trackAt } from "@hootshelf/core";
 import { hearTrack } from "./hear-track.ts";
 import { NoModel } from "./model-files.ts";
 import { loadSpeechModel } from "./speech-model.ts";
+import { type SpeechModel, speechModel } from "./speech-models.ts";
 import { openTrack, UnreadableAudio } from "./track-audio.ts";
 import type { FromWorker, ToWorker } from "./worker-messages.ts";
+
+const engines: Record<SpeechModel["engine"], typeof loadSpeechModel> = {
+  transcribe2: loadSpeechModel,
+};
 
 const send = (message: FromWorker) => self.postMessage(message);
 
@@ -26,11 +31,14 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
 };
 
 async function transcribe(
-  { language, from, tracks }: ToWorker,
+  { model: name, language, from, tracks }: ToWorker,
   onLost: (reason: Error) => void,
 ) {
+  const model = speechModel(name);
+  if (!model) throw new NoModel(`${name} is not offered any more`);
   let told = 0;
-  const hear = await loadSpeechModel({
+  const hear = await engines[model.engine]({
+    model,
     language,
     onLost,
     onProgress: (loaded, total) => {
@@ -56,6 +64,7 @@ async function transcribe(
         audio,
         hear,
         language,
+        longestStretch: model.longestStretch,
         from: track.position === first.index ? first.offset : 0,
         onProgress: (position) =>
           send({ type: "progress", position: inBook(position) }),
