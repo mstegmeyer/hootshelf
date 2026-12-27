@@ -26,6 +26,15 @@ export function linesFor(text: string, sha256: string) {
 export const playedSha256 = (db: LocalDb, fileId: string) =>
   findDownload(db, fileId)?.sha256 ?? findBookFileSha256(db, fileId);
 
+/**
+ * Whether a line that the server found is at its place in the audio that plays
+ * here. Servers up to 0.9.0 do not say which audio it is from: the latest.
+ */
+export const isInPlayedAudio = (
+  db: LocalDb,
+  { fileId, sha256 }: { fileId: string; sha256?: string },
+) => playedSha256(db, fileId) === (sha256 ?? findBookFileSha256(db, fileId));
+
 /** Only the API can say so: a proxy answers with 404 too while the server restarts. */
 const isMissing = async (res: Answer) =>
   res.status === 404 && (await apiErrorOf(res))?.code === "not_found";

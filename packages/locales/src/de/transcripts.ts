@@ -54,6 +54,9 @@ export default {
   tooMany:
     "Das sind die ersten {{formatted}}. Füge ein Wort hinzu, um weniger zu sehen.",
   playFrom: "Ab {{time}} abspielen",
+  outdatedTitle: "Dieses Hörbuch wurde ersetzt",
+  outdatedText:
+    "Auf diesem Gerät ist noch das alte. Das neue wird im WLAN von selbst geladen, sobald der Player geschlossen ist. Danach kannst du diese Stelle abspielen.",
   readAlong: {
     action: "Mitlesen",
     close: "Text schließen",

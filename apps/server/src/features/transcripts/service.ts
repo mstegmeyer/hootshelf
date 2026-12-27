@@ -309,6 +309,7 @@ function searchedTranscripts(
     .select({
       id: transcript.id,
       fileId: transcript.fileId,
+      sha256: bookFile.sha256,
       bookId: book.id,
       title: book.title,
       foldedTitle: book.foldedTitle,
@@ -387,6 +388,7 @@ export async function searchTranscripts(
       title: of.title,
       authors: of.authors,
       coverUrl: coverUrls(of.bookId, of.coverPath).coverUrl,
+      sha256: of.sha256,
       start,
       text,
       chapter: chapter ? { index: chapter.index, title: chapter.title } : null,
