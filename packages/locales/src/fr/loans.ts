@@ -117,6 +117,9 @@ export default {
   dueReminders: {
     label: "Me rappeler les retours prévus",
     hint: "Une notification à 9 h le jour où un livre doit être rendu.",
+    note: "Vous recevrez un rappel ce jour-là à 9 h.",
+    off: "Les rappels sont désactivés.",
+    turnOn: "Activer",
     lent: "{{name}} doit vous rendre « {{title}} » aujourd’hui.",
     borrowed: "« {{title}} » est à rendre à {{name}} aujourd’hui.",
     title: "Retour prévu",

@@ -4,10 +4,10 @@ import { StyleSheet, Text, View } from "react-native";
 import type { copy } from "../../data/schema.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
+import { DueDayField } from "../loans/due-day-field.tsx";
 import { LocationRow } from "../locations/location-row.tsx";
 import { ChoicePill } from "../shell/choice-pill.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { OptionalDateField } from "../shell/sheet.tsx";
 
 const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 type OwnershipKind = (typeof ownershipKinds)[number];
@@ -60,7 +60,7 @@ export function OwnershipFields({
   withFormat?: boolean;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["books", "loans"]);
+  const { t } = useTranslation("books");
 
   return (
     <View style={styles.fields}>
@@ -101,13 +101,10 @@ export function OwnershipFields({
             value={value.person}
             onChange={(person) => onChange({ ...value, person })}
           />
-          <OptionalDateField
-            label={t("loans:edit.dueOn")}
+          <DueDayField
             value={value.dueOn ?? null}
             onChange={(dueOn) => onChange({ ...value, dueOn })}
             minimumDate={value.borrowedOn ?? toIsoDate(new Date())}
-            noneLabel={t("loans:lend.noDueOn")}
-            clearLabel={t("loans:lend.removeDueOn")}
           />
         </>
       )}

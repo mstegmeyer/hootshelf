@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import {
   chooseLoanReminders,
   loanRemindersChoice,
+  reminderAt,
+  remindersState,
   upcomingDueLoans,
 } from "./loan-reminders.ts";
 import { lendCopy, returnLoan } from "./queue.ts";
@@ -52,4 +54,18 @@ test("the choice is undecided until made, then kept", async () => {
   expect(loanRemindersChoice(h.db)).toBe("on");
   chooseLoanReminders(h.db, false);
   expect(loanRemindersChoice(h.db)).toBe("off");
+});
+
+test("reminds at nine in the morning of the due day", () => {
+  expect(reminderAt("2027-01-23")).toEqual(new Date(2027, 0, 23, 9));
+});
+
+test("the choice counts only as far as the system allows it", () => {
+  expect(remindersState("on", "granted")).toBe("on");
+  expect(remindersState("off", "granted")).toBe("off");
+  expect(remindersState("on", "askable")).toBe("off");
+  expect(remindersState(null, "askable")).toBeNull();
+  expect(remindersState("on", "blocked")).toBe("blocked");
+  expect(remindersState("off", "blocked")).toBe("blocked");
+  expect(remindersState("on", null)).toBe("on");
 });

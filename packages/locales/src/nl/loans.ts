@@ -122,6 +122,9 @@ export default {
   dueReminders: {
     label: "Herinner me als boeken terug moeten",
     hint: "Een melding om 9:00 uur op de dag dat een boek terug moet zijn.",
+    note: "Je krijgt die dag om 9:00 uur een herinnering.",
+    off: "Herinneringen staan uit.",
+    turnOn: "Aanzetten",
     lent: "{{name}} zou “{{title}}” vandaag terugbrengen.",
     borrowed: "“{{title}}” gaat vandaag terug naar {{name}}.",
     title: "Boek moet terug",

@@ -11,7 +11,8 @@ import {
 import { hasHousehold } from "../../data/household.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { Rows, rowStylesThemed } from "../books/section.tsx";
+import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
+import { useRemindersState } from "../loans/reminders.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
@@ -34,7 +35,8 @@ type Entry = {
 
 /**
  * What has no tab of its own: how the phone stands with the server, the
- * household, the library's management, the account and signing out.
+ * household and the library's management, the settings, the account with its
+ * server, and signing out.
  */
 export function MoreScreen() {
   const styles = useThemed(themedStyles);
@@ -45,10 +47,13 @@ export function MoreScreen() {
     "account",
     "settings",
     "support",
+    "notifications",
+    "server",
   ]);
-  const user = useSession().user;
+  const { user, server } = useSession();
   const { lines } = useStatus();
   const household = useLocalData(hasHousehold);
+  const remindersOn = useRemindersState() === "on";
   const confirmSignOut = useConfirmSignOut();
   const miniInset = useMiniPlayerInset();
   const { refreshing, onRefresh } = usePullToRefresh();
@@ -57,24 +62,22 @@ export function MoreScreen() {
     if (user && (await confirmSignOut(user.name, unsent()))) signOut();
   };
 
-  const groups: { key: string; entries: Entry[] }[] = [
+  const groups: { key: string; title?: string; entries: Entry[] }[] = [
     { key: "status", entries: lines },
     {
-      key: "household",
-      entries: household
-        ? [
-            {
-              key: "household",
-              icon: "person.2",
-              title: t("common:nav.household"),
-              href: "/more/household",
-            },
-          ]
-        : [],
-    },
-    {
       key: "library",
+      title: t("common:nav.library"),
       entries: [
+        ...(household
+          ? [
+              {
+                key: "household",
+                icon: "person.2" as const,
+                title: t("common:nav.household"),
+                href: "/more/household" as const,
+              },
+            ]
+          : []),
         {
           key: "locations",
           icon: "mappin.and.ellipse",
@@ -96,7 +99,27 @@ export function MoreScreen() {
       ],
     },
     {
+      key: "settings",
+      title: t("settings:title"),
+      entries: [
+        {
+          key: "listening",
+          icon: "headphones",
+          title: t("settings:pages.listening.title"),
+          href: "/listening",
+        },
+        {
+          key: "notifications",
+          icon: "bell",
+          title: t("notifications:title"),
+          detail: remindersOn ? t("notifications:on") : t("notifications:off"),
+          href: "/notifications",
+        },
+      ],
+    },
+    {
       key: "account",
+      title: t("server:accountAndServer"),
       entries: [
         {
           key: "account",
@@ -106,21 +129,27 @@ export function MoreScreen() {
           href: "/account",
         },
         {
-          key: "listening",
-          icon: "headphones",
-          title: t("settings:pages.listening.title"),
-          href: "/listening",
+          key: "server",
+          icon: "server.rack",
+          title: t("server:title"),
+          detail: server?.replace(/^https?:\/\//, ""),
+          href: "/server",
         },
         ...(user?.role === "admin"
           ? [
               {
                 key: "users",
-                icon: "person.2" as const,
+                icon: "person.badge.key" as const,
                 title: t("common:account.users"),
                 href: "/users" as const,
               },
             ]
           : []),
+      ],
+    },
+    {
+      key: "support",
+      entries: [
         {
           key: "support",
           icon: "heart",
@@ -155,13 +184,22 @@ export function MoreScreen() {
       >
         {groups
           .filter((group) => group.entries.length > 0)
-          .map((group) => (
-            <Rows key={group.key}>
-              {group.entries.map(({ key, ...entry }, index) => (
-                <EntryRow key={key} {...entry} first={index === 0} />
-              ))}
-            </Rows>
-          ))}
+          .map((group) => {
+            const rows = (
+              <Rows key={group.key}>
+                {group.entries.map(({ key, ...entry }, index) => (
+                  <EntryRow key={key} {...entry} first={index === 0} />
+                ))}
+              </Rows>
+            );
+            return group.title ? (
+              <Section key={group.key} title={group.title}>
+                {rows}
+              </Section>
+            ) : (
+              rows
+            );
+          })}
       </ScrollView>
     </>
   );

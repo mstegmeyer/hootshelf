@@ -5,6 +5,8 @@ const sync = {
     refreshedOn: "Last refreshed {{date}}",
     tryAgain: "Try again",
     trying: "Trying…",
+    changeServer: "Change server address",
+    changeServerHint: "If your server has a new address",
     waiting_one: "{{count}} change waiting to be sent",
     waiting_other: "{{count}} changes waiting to be sent",
     notSent: "Not sent",

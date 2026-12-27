@@ -7,6 +7,8 @@ export default {
     refreshedOn: "Laatst bijgewerkt: {{date}}",
     tryAgain: "Opnieuw proberen",
     trying: "Nieuwe poging…",
+    changeServer: "Serveradres wijzigen",
+    changeServerHint: "Als je server een nieuw adres heeft",
     waiting_one: "{{count}} wijziging wacht op verzending",
     waiting_other: "{{count}} wijzigingen wachten op verzending",
     notSent: "Niet verzonden",

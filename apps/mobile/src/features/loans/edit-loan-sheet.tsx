@@ -11,13 +11,9 @@ import {
   useChosenName,
 } from "../contacts/person-picker.tsx";
 import { Field, PrimaryButton, TextButton } from "../shell/form-controls.tsx";
-import {
-  DateField,
-  OptionalDateField,
-  RefusalText,
-  SheetContent,
-} from "../shell/sheet.tsx";
+import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { DueDayField } from "./due-day-field.tsx";
 import { useLoanRefusal } from "./refusal.ts";
 import { offerLoanReminders } from "./reminders.ts";
 
@@ -111,13 +107,10 @@ function EditLoanForm({ loan }: { loan: LoanItem }) {
         />
       )}
       {!opened.endedOn && (
-        <OptionalDateField
-          label={t("edit.dueOn")}
+        <DueDayField
           value={dueOn}
           onChange={setDueOn}
           minimumDate={startedOn}
-          noneLabel={t("lend.noDueOn")}
-          clearLabel={t("lend.removeDueOn")}
         />
       )}
       <Field

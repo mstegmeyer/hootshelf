@@ -2,11 +2,38 @@
 // The notifications themselves are scheduled by
 // src/features/loans/reminders.ts.
 
+import { fromIsoDate } from "@hootshelf/core";
 import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import { book, contact, type LocalDb, loan, setting } from "./schema.ts";
 import { dataChanged } from "./version.ts";
 
 const KEY = "loanReminders";
+
+// A notification at this hour of the due day, in the phone's time zone.
+const hour = 9;
+
+/** When a loan due on `dueOn` is reminded of. */
+export function reminderAt(dueOn: string): Date {
+  const at = fromIsoDate(dueOn);
+  at.setHours(hour, 0, 0, 0);
+  return at;
+}
+
+/** Whether the system lets the app notify, and if not, whether it may ask. */
+export type NotificationAccess = "granted" | "askable" | "blocked";
+
+/**
+ * Whether reminders come: the choice as far as the system allows it, which
+ * is not known (null) right after the app has started.
+ */
+export function remindersState(
+  choice: "on" | "off" | null,
+  access: NotificationAccess | null,
+): "on" | "off" | "blocked" | null {
+  if (access === "blocked") return "blocked";
+  if (access === "askable" && choice === "on") return "off";
+  return choice;
+}
 
 /**
  * Whether this phone reminds of due loans: "on", "off", or null while nobody

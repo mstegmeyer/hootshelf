@@ -1,20 +1,22 @@
-import { fromIsoDate, todayIso } from "@hootshelf/core";
+import { todayIso } from "@hootshelf/core";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { AppState, Linking } from "react-native";
 import {
   chooseLoanReminders,
   type DueLoan,
   loanRemindersChoice,
+  type NotificationAccess,
+  reminderAt,
+  remindersState,
   upcomingDueLoans,
 } from "../../data/loan-reminders.ts";
 import i18n from "../../i18n.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 
-// A notification at this hour of the due day, in the phone's time zone.
-const hour = 9;
 const prefix = "loan-due-";
 const channelId = "loans";
 
@@ -27,6 +29,35 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
+
+let access: NotificationAccess | null = null;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function setAccess(found: { granted: boolean; canAskAgain: boolean }) {
+  access = found.granted
+    ? "granted"
+    : found.canAskAgain
+      ? "askable"
+      : "blocked";
+  for (const listener of listeners) listener();
+}
+
+const readAccess = async () =>
+  setAccess(await Notifications.getPermissionsAsync());
+
+/** Whether this phone reminds of due loans; null while nobody has decided. */
+export function useRemindersState() {
+  const choice = useLocalData(loanRemindersChoice);
+  const allowed = useSyncExternalStore(subscribe, () => access);
+  return remindersState(choice, allowed);
+}
 
 let pending = Promise.resolve();
 
@@ -71,8 +102,7 @@ function scheduleReminders(loans: DueLoan[], on: boolean) {
       await ensureChannel();
       const now = Date.now();
       for (const loan of loans) {
-        const at = fromIsoDate(loan.dueOn);
-        at.setHours(hour, 0, 0, 0);
+        const at = reminderAt(loan.dueOn);
         if (at.getTime() <= now) continue;
         await Notifications.scheduleNotificationAsync({
           identifier: `${prefix}${loan.id}`,
@@ -100,7 +130,15 @@ function scheduleReminders(loans: DueLoan[], on: boolean) {
  */
 export function useLoanReminders() {
   const { i18n: current } = useTranslation();
-  const on = useLocalData(loanRemindersChoice) === "on";
+  const on = useRemindersState() === "on";
+  useEffect(() => {
+    void readAccess();
+    // The system's settings may have changed it meanwhile.
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void readAccess();
+    });
+    return () => subscription.remove();
+  }, []);
   const loans = useLocalData((db) => upcomingDueLoans(db, todayIso()));
   const key = JSON.stringify(loans);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the loans, and the language for the texts
@@ -118,15 +156,25 @@ export function useLoanReminders() {
   }, [response]);
 }
 
-/**
- * Turns the reminders on, asking the system first; off without asking.
- * Returns whether they are on.
- */
+/** Turns the reminders on, asking the system first; off without asking. */
 export async function setLoanReminders(on: boolean) {
-  if (on) await ensureChannel();
-  const granted = on && (await Notifications.requestPermissionsAsync()).granted;
-  chooseLoanReminders(localDb, granted);
-  return granted;
+  if (!on) {
+    chooseLoanReminders(localDb, false);
+    return;
+  }
+  await ensureChannel();
+  const answer = await Notifications.requestPermissionsAsync();
+  chooseLoanReminders(localDb, answer.granted);
+  setAccess(answer);
+}
+
+/**
+ * For notifications the system blocks: opens its settings. The reminders are
+ * on as soon as the person allows notifications there.
+ */
+export function allowInSettings() {
+  chooseLoanReminders(localDb, true);
+  void Linking.openSettings();
 }
 
 /**
