@@ -8,7 +8,6 @@ import { checkDockerfileSync } from "./check-dockerfile-sync.mjs";
 import { releaseBlocker } from "./release-gate.mjs";
 import {
   checkLicenses,
-  gradleArtifacts,
   licenseId,
   packageOf,
   toNotices,
@@ -143,20 +142,6 @@ describe("the list of third-party software", () => {
       folder,
     });
     assert.equal(packageOf("../src/main.tsx"), null);
-  });
-
-  it("reads the libraries that Gradle chose", () => {
-    const output = `
-+--- project :expo
-|    +--- com.squareup.okio:okio:3.0.0 -> 3.9.0 (*)
-|    +--- org.jetbrains.kotlin:kotlin-stdlib:{prefer 2.1.0} -> 2.4.20 (c)
-|    \\--- old.group:old:1.0 -> new.group:new:2.0
-\\--- com.squareup.okio:okio:3.9.0`;
-    assert.deepEqual(gradleArtifacts(output), [
-      "com.squareup.okio:okio:3.9.0",
-      "new.group:new:2.0",
-      "org.jetbrains.kotlin:kotlin-stdlib:2.4.20",
-    ]);
   });
 
   it("gives a licence the name SPDX has for it", () => {

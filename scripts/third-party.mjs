@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { speechModels } from "../apps/web/src/features/transcripts/speech-models.ts";
@@ -56,22 +56,6 @@ export function licenseId(name) {
   if (/^bsd[- ]3-clause/i.test(name)) return "BSD-3-Clause";
   if (/^(bsd[- ]2-clause|simplified bsd)/i.test(name)) return "BSD-2-Clause";
   return name.replace(/^\((.*)\)$/, "$1");
-}
-
-/** `group:artifact:version` of every library in the output of Gradle's `dependencies`. */
-export function gradleArtifacts(output) {
-  const found = new Set();
-  for (const line of output.split("\n")) {
-    const match =
-      /^[ |+\\-]*--- ([\w.-]+):([\w.-]+)(?::(\{[^}]*\}|[^ ]+))?(?: -> ([^ ]+))?/.exec(
-        line,
-      );
-    if (!match) continue;
-    const [, group, artifact, asked, chosen] = match;
-    if (chosen?.includes(":")) found.add(chosen);
-    else found.add(`${group}:${artifact}:${chosen ?? asked}`);
-  }
-  return [...found].sort();
 }
 
 /** Stops at a licence nobody has compared with AGPL-3.0 yet. */
@@ -373,48 +357,35 @@ function ios() {
 /** Needs the project that `expo prebuild --platform android` generates. */
 function android() {
   const output = run(join(mobile, "android"), "pnpm", [
-    ..."exec ./gradlew --quiet :app:dependencies --configuration releaseRuntimeClasspath".split(
-      " ",
-    ),
+    ...["exec", "./gradlew", "--quiet"],
+    ...["--init-script", join(texts, "poms.gradle"), ":app:thirdPartyPoms"],
   ]);
-  const cache = join(
-    process.env.GRADLE_USER_HOME ?? join(homedir(), ".gradle"),
-    "caches/modules-2/files-2.1",
-  );
-  const pom = (group, artifact, version) => {
-    const [file] = globSync("*/*.pom", {
-      cwd: join(cache, group, artifact, version),
-    });
-    return file && read(join(cache, group, artifact, version, file));
-  };
+  // Expo's plugins print lines of their own before it.
+  const { libraries, poms } = JSON.parse(output.trim().split("\n").at(-1));
   const tag = (xml, name) =>
     new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`).exec(xml)?.[1];
   const block = (xml, name) =>
     new RegExp(`<${name}>[\\s\\S]*?</${name}>`).exec(xml)?.[0] ?? "";
   const withLicense = (xml) => {
-    if (!xml || block(xml, "licenses")) return xml;
+    if (block(xml, "licenses")) return xml;
     const parent = block(xml, "parent");
-    return (
-      parent &&
-      withLicense(
-        pom(
-          ...["groupId", "artifactId", "version"].map((it) => tag(parent, it)),
-        ),
-      )
-    );
+    const id = ["groupId", "artifactId", "version"]
+      .map((it) => tag(parent, it))
+      .join(":");
+    return parent && withLicense(read(poms[id]));
   };
 
-  const libraries = gradleArtifacts(output).flatMap((id) => {
-    const [group, artifact, version] = id.split(":");
+  const entries = libraries.flatMap((id) => {
+    const [group, artifact] = id.split(":");
     // Expo's modules come from their npm packages, which are on the list.
     if (/^(expo\.modules|host\.exp\.exponent)/.test(group)) return [];
     const own = [`${group}:${artifact}`, group].find((name) => known[name]);
     if (own) return [knownEntry(own, group)];
 
-    const xml = withLicense(pom(group, artifact, version));
-    const licenses = xml
-      ? [...block(xml, "licenses").matchAll(/<license>[\s\S]*?<\/license>/g)]
-      : [];
+    const xml = withLicense(read(poms[id]));
+    const licenses = [
+      ...block(xml, "licenses").matchAll(/<license>[\s\S]*?<\/license>/g),
+    ];
     if (licenses.length === 0) throw new Error(`${id} names no licence`);
     const name = tag(licenses[0][0], "name");
     if (closedSource.has(name)) {
@@ -445,7 +416,7 @@ function android() {
   });
   return [
     ...phonePackages("android"),
-    ...libraries,
+    ...entries,
     ...insideReactNative.map((name) => knownEntry(name)),
     knownEntry("SQLite"),
   ];
