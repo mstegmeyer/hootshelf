@@ -5,6 +5,8 @@
 
 export type Place = "living" | "bigShelf" | "windowSill" | "study" | "bedroom";
 
+export type Language = "en" | "de" | "fr" | "es" | "it" | "nl";
+
 export type DemoBook = {
   key: string;
   isbn: string;
@@ -12,7 +14,7 @@ export type DemoBook = {
   authors: string[];
   pages: number;
   year: number;
-  language: "en" | "de";
+  language: Language;
   /** A built-in genre's key. */
   genre: string;
   place: Place;
@@ -393,6 +395,186 @@ export const owned: DemoBook[] = [
     series: { name: "Dune", position: 2 },
     added: "2026-11-14",
   },
+  {
+    key: "prince",
+    isbn: "9782070612758",
+    title: "Le Petit Prince",
+    authors: ["Antoine de Saint-Exupéry"],
+    pages: 120,
+    year: 2007,
+    language: "fr",
+    genre: "childrens-book",
+    place: "bedroom",
+    format: "paperback",
+    description:
+      "Un aviateur en panne dans le désert rencontre un enfant tombé d'une autre planète, qui lui demande de dessiner un mouton.",
+    added: "2025-12-24",
+  },
+  {
+    key: "etranger",
+    isbn: "9782070360024",
+    title: "L'Étranger",
+    authors: ["Albert Camus"],
+    pages: 194,
+    year: 1972,
+    language: "fr",
+    genre: "classic",
+    place: "study",
+    format: "paperback",
+    description:
+      "Meursault ne pleure pas à l'enterrement de sa mère. Quelques semaines plus tard, un coup de feu sur une plage change tout.",
+    added: "2026-02-14",
+  },
+  {
+    key: "germinal",
+    isbn: "9782253004226",
+    title: "Germinal",
+    authors: ["Émile Zola"],
+    pages: 503,
+    year: 1983,
+    language: "fr",
+    genre: "classic",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "Étienne trouve du travail au fond de la mine et découvre la faim, la colère et l'espoir de ceux qui y descendent chaque jour.",
+    added: "2026-07-04",
+  },
+  {
+    key: "sombra",
+    isbn: "9788408163435",
+    title: "La sombra del viento",
+    authors: ["Carlos Ruiz Zafón"],
+    pages: 575,
+    year: 2016,
+    language: "es",
+    genre: "historical-novel",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "En la Barcelona de 1945, Daniel elige un libro en un cementerio de libros olvidados. Alguien está quemando todos los demás ejemplares.",
+    added: "2026-01-06",
+  },
+  {
+    key: "colera",
+    isbn: "9788497592451",
+    title: "El amor en los tiempos del cólera",
+    authors: ["Gabriel García Márquez"],
+    pages: 494,
+    year: 2003,
+    language: "es",
+    genre: "novel",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "Florentino Ariza espera a Fermina Daza cincuenta y un años, nueve meses y cuatro días. Después vuelve a declararse.",
+    added: "2026-04-23",
+  },
+  {
+    key: "nada",
+    isbn: "9788423342792",
+    title: "Nada",
+    authors: ["Carmen Laforet"],
+    pages: 303,
+    year: 2010,
+    language: "es",
+    genre: "classic",
+    place: "windowSill",
+    format: "paperback",
+    description:
+      "Andrea llega a Barcelona para estudiar y encuentra una casa oscura, una familia rota y una amiga que lo cambia todo.",
+    added: "2026-08-19",
+  },
+  {
+    key: "amica",
+    isbn: "9788866320326",
+    title: "L'amica geniale",
+    authors: ["Elena Ferrante"],
+    pages: 327,
+    year: 2019,
+    language: "it",
+    genre: "novel",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "Elena e Lila crescono in un rione povero di Napoli. Sono amiche, rivali e l'una la misura dell'altra.",
+    added: "2026-03-08",
+  },
+  {
+    key: "uomo",
+    isbn: "9788806219352",
+    title: "Se questo è un uomo",
+    authors: ["Primo Levi"],
+    pages: 219,
+    year: 2014,
+    language: "it",
+    genre: "biography",
+    place: "study",
+    format: "paperback",
+    description:
+      "Un giovane chimico torinese racconta il suo anno ad Auschwitz, con parole calme e precise.",
+    added: "2026-04-25",
+  },
+  {
+    key: "rosa",
+    isbn: "9788845296833",
+    title: "Il nome della rosa",
+    authors: ["Umberto Eco"],
+    pages: 624,
+    year: 2018,
+    language: "it",
+    genre: "historical-novel",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "In un'abbazia del Trecento i monaci muoiono uno dopo l'altro, e tutte le tracce portano alla biblioteca.",
+    added: "2026-09-19",
+  },
+  {
+    key: "diner",
+    isbn: "9789041413680",
+    title: "Het diner",
+    authors: ["Herman Koch"],
+    pages: 300,
+    year: 2009,
+    language: "nl",
+    genre: "thriller",
+    place: "windowSill",
+    format: "paperback",
+    description:
+      "Twee broers en hun vrouwen eten in een duur restaurant. Pas bij het hoofdgerecht gaat het over wat hun zonen hebben gedaan.",
+    added: "2026-05-05",
+  },
+  {
+    key: "aanslag",
+    isbn: "9789023463726",
+    title: "De aanslag",
+    authors: ["Harry Mulisch"],
+    pages: 247,
+    year: 2017,
+    language: "nl",
+    genre: "historical-novel",
+    place: "study",
+    format: "paperback",
+    description:
+      "In de laatste oorlogswinter wordt voor het huis van Anton iemand doodgeschoten. Jaren later komt hij stukje bij beetje te weten waarom.",
+    added: "2026-06-13",
+  },
+  {
+    key: "tirza",
+    isbn: "9789038890593",
+    title: "Tirza",
+    authors: ["Arnon Grunberg"],
+    pages: 430,
+    year: 2009,
+    language: "nl",
+    genre: "novel",
+    place: "bigShelf",
+    format: "paperback",
+    description:
+      "Jörgen Hofmeester bereidt het eindexamenfeest van zijn lievelingsdochter voor. Alles moet perfect zijn, en niets is het.",
+    added: "2026-10-10",
+  },
 ];
 
 type NotOwned = Omit<DemoBook, "place" | "format" | "added">;
@@ -490,6 +672,63 @@ export const wished: (NotOwned & {
     member: "theo",
     added: "2026-11-08",
   },
+  {
+    key: "herisson",
+    isbn: "9782070391653",
+    title: "L'Élégance du hérisson",
+    authors: ["Muriel Barbery"],
+    pages: 416,
+    year: 2009,
+    language: "fr",
+    genre: "novel",
+    description:
+      "Une concierge cache sa bibliothèque et une fille de douze ans son intelligence. Un nouveau voisin les démasque toutes les deux.",
+    member: "lea",
+    added: "2026-10-08",
+  },
+  {
+    key: "rayuela",
+    isbn: "9788437624747",
+    title: "Rayuela",
+    authors: ["Julio Cortázar"],
+    pages: 746,
+    year: 2008,
+    language: "es",
+    genre: "classic",
+    description:
+      "Una historia de amor entre París y Buenos Aires que se puede leer de principio a fin o saltando de capítulo en capítulo.",
+    member: "lucia",
+    added: "2026-10-15",
+    takenBy: "ben",
+  },
+  {
+    key: "mattia",
+    isbn: "9788807900389",
+    title: "Il fu Mattia Pascal",
+    authors: ["Luigi Pirandello"],
+    pages: 288,
+    year: 2013,
+    language: "it",
+    genre: "classic",
+    description:
+      "Tutti lo credono morto, e Mattia Pascal ne approfitta per ricominciare. Essere nessuno è più difficile del previsto.",
+    member: "giulia",
+    added: "2026-10-26",
+  },
+  {
+    key: "turks",
+    isbn: "9789029077033",
+    title: "Turks fruit",
+    authors: ["Jan Wolkers"],
+    pages: 189,
+    year: 2019,
+    language: "nl",
+    genre: "classic",
+    description:
+      "Een beeldhouwer kan Olga niet vergeten. Hij vertelt hoe ze elkaar vonden, kwijtraakten en nog één keer terugzagen.",
+    member: "sanne",
+    added: "2026-11-03",
+  },
 ];
 
 /** The e-books' and audiobooks' keys: their sources in `apps/server/demo`. */
@@ -499,6 +738,15 @@ export const sherlock =
 export const verwandlung = "franz-kafka_die-verwandlung.epub";
 const aesop = "aesop_aesops-fables.m4b";
 const fairyTales = "hans-christian-andersen_fairy-tales-and-stories";
+const maxUndMoritz = "wilhelm-busch_max-und-moritz.m4b";
+const chaperonRouge = "charles-perrault_le-petit-chaperon-rouge.m4b";
+const tortuga = "horacio-quiroga_la-tortuga-gigante.m4b";
+const pinocchio = "carlo-collodi_pinocchio.m4b";
+const kasteel = "louis-couperus_het-kasteel-dat-er-niet-was.m4b";
+const tourDuMonde = "jules-verne_le-tour-du-monde-en-quatre-vingts-jours.epub";
+const cuentos = "horacio-quiroga_cuentos-de-amor-de-locura-y-de-muerte.epub";
+const avventure = "carlo-collodi_le-avventure-di-pinocchio.epub";
+const stilleKracht = "louis-couperus_de-stille-kracht.epub";
 
 /** The day the dates below are written from. */
 export const householdToday = "2026-11-16";
@@ -537,19 +785,27 @@ export const finished: Record<Member, [book: string, date: string][]> = {
   ],
   theo: [],
   lea: [
+    ["prince", "2026-01-24"],
     ["gatsby", "2026-03-14"],
+    ["etranger", "2026-05-30"],
     ["parfum", "2026-08-22"],
   ],
   lucia: [
+    ["sombra", "2026-02-21"],
     ["1984", "2026-05-09"],
+    ["nada", "2026-09-05"],
     ["kite", "2026-10-03"],
   ],
   giulia: [
     ["potter", "2026-04-18"],
+    ["amica", "2026-05-31"],
+    ["uomo", "2026-07-12"],
     ["mockingbird", "2026-09-12"],
   ],
   sanne: [
+    ["diner", "2026-05-24"],
     ["martian", "2026-06-20"],
+    ["aanslag", "2026-08-08"],
     ["sapiens", "2026-10-11"],
   ],
 };
@@ -606,10 +862,31 @@ export const reviews: Record<
     schwarm: { rating: 2 },
   },
   theo: {},
-  lea: { parfum: { rating: 5 } },
-  lucia: { "1984": { rating: 4 }, kite: { rating: 5 } },
-  giulia: { potter: { rating: 5 } },
-  sanne: { martian: { rating: 4 }, sapiens: { rating: 4 } },
+  lea: {
+    parfum: { rating: 5 },
+    prince: { rating: 5, note: "Relu en une soirée. Toujours aussi beau." },
+    etranger: { rating: 4 },
+  },
+  lucia: {
+    "1984": { rating: 4 },
+    kite: { rating: 5 },
+    sombra: { rating: 5, note: "No pude soltarlo en todo el fin de semana." },
+    nada: { rating: 4 },
+  },
+  giulia: {
+    potter: { rating: 5 },
+    amica: {
+      rating: 5,
+      note: "Finito in tre giorni. Adesso voglio il secondo!",
+    },
+    uomo: { rating: 5 },
+  },
+  sanne: {
+    martian: { rating: 4 },
+    sapiens: { rating: 4 },
+    diner: { rating: 4, note: "Niemand aan die tafel is aardig. Heerlijk." },
+    aanslag: { rating: 5 },
+  },
 };
 
 /**
@@ -660,7 +937,7 @@ export const reading: {
   },
   {
     member: "lucia",
-    book: "solitude",
+    book: "colera",
     since: "2026-11-03",
     progress: [["2026-11-12", { page: 178 }]],
   },
@@ -711,6 +988,36 @@ export const reading: {
       ["2026-11-15", { listened: 0.52 }],
     ],
   },
+  {
+    member: "theo",
+    book: maxUndMoritz,
+    since: "2026-11-12",
+    progress: [["2026-11-15", { listened: 0.35 }]],
+  },
+  {
+    member: "lea",
+    book: chaperonRouge,
+    since: "2026-11-14",
+    progress: [["2026-11-14", { listened: 0.4 }]],
+  },
+  {
+    member: "lucia",
+    book: tortuga,
+    since: "2026-11-10",
+    progress: [["2026-11-13", { listened: 0.45 }]],
+  },
+  {
+    member: "giulia",
+    book: pinocchio,
+    since: "2026-11-08",
+    progress: [["2026-11-14", { listened: 0.55 }]],
+  },
+  {
+    member: "sanne",
+    book: kasteel,
+    since: "2026-11-11",
+    progress: [["2026-11-15", { listened: 0.3 }]],
+  },
 ];
 
 export const wanted: { member: Member; book: string }[] = [
@@ -722,9 +1029,16 @@ export const wanted: { member: Member; book: string }[] = [
   { member: "theo", book: "dune" },
   { member: "theo", book: "1984" },
   { member: "lea", book: "sapiens" },
+  { member: "lea", book: "germinal" },
+  { member: "lea", book: tourDuMonde },
   { member: "lucia", book: "hobbit" },
+  { member: "lucia", book: cuentos },
   { member: "giulia", book: "thrones" },
+  { member: "giulia", book: "rosa" },
+  { member: "giulia", book: avventure },
   { member: "sanne", book: "gatsby" },
+  { member: "sanne", book: "tirza" },
+  { member: "sanne", book: stilleKracht },
 ];
 
 export const abandoned: { member: Member; book: string; on: string }[] = [
@@ -798,6 +1112,42 @@ export const ebooks: {
       "One Christmas Eve, three spirits and a dead business partner try to talk some warmth into the coldest man in London.",
     added: "2026-11-12",
   },
+  {
+    file: tourDuMonde,
+    cover: "le-tour-du-monde-en-quatre-vingts-jours.jpg",
+    genre: "classic",
+    title: "Le Tour du monde en quatre-vingts jours",
+    description:
+      "Phileas Fogg parie sa fortune qu'il fera le tour de la Terre en quatre-vingts jours. Un inspecteur le prend pour un voleur et le suit partout.",
+    added: "2026-08-29",
+  },
+  {
+    file: cuentos,
+    cover: "cuentos-de-amor-de-locura-y-de-muerte.jpg",
+    genre: "classic",
+    title: "Cuentos de amor de locura y de muerte",
+    description:
+      "Una almohada que esconde algo, una gallina degollada y un hombre a la deriva en el Paraná. Cuentos cortos que no se olvidan.",
+    added: "2026-09-12",
+  },
+  {
+    file: avventure,
+    cover: "le-avventure-di-pinocchio.jpg",
+    genre: "classic",
+    title: "Le avventure di Pinocchio",
+    description:
+      "Un burattino di legno vuole diventare un bambino vero, ma prima deve imparare a non fidarsi di gatti e volpi.",
+    added: "2026-10-03",
+  },
+  {
+    file: stilleKracht,
+    cover: "de-stille-kracht.jpg",
+    genre: "classic",
+    title: "De stille kracht",
+    description:
+      "Resident Van Oudijck gelooft alleen in plicht en orde. Dan gebeuren er in zijn huis op Java dingen die hij niet kan verklaren.",
+    added: "2026-10-24",
+  },
 ];
 
 /** Audiobooks of the demo instance: files or folders in `apps/server/demo`. */
@@ -806,7 +1156,7 @@ export const audiobooks: {
   /** The cover in `apps/server/demo/covers`, in place of the recording's own. */
   cover?: string;
   genre: string;
-  language: "en" | "de";
+  language: Language;
   narrators: string[];
   /** A WebVTT file beside the source, named like it. */
   transcript?: string;
@@ -841,5 +1191,60 @@ export const audiobooks: {
     description:
       "Nine fables about hawks, goats and fortune, each over in a minute or two and each with something to think about.",
     added: "2026-11-01",
+  },
+  {
+    source: maxUndMoritz,
+    cover: "max-und-moritz.jpg",
+    genre: "childrens-book",
+    language: "de",
+    narrators: ["Mikki Starzmann-Kassi"],
+    transcript: "wilhelm-busch_max-und-moritz.vtt",
+    description:
+      "Zwei Jungen, sieben Streiche und ein Ende in der Mühle. Witwe Bolte, Lehrer Lämpel und Onkel Fritz kommen gerade so davon.",
+    added: "2026-10-11",
+  },
+  {
+    source: chaperonRouge,
+    cover: "le-petit-chaperon-rouge.jpg",
+    genre: "childrens-book",
+    language: "fr",
+    narrators: ["Ezwa"],
+    transcript: "charles-perrault_le-petit-chaperon-rouge.vtt",
+    description:
+      "Une galette, un petit pot de beurre et un loup qui connaît un chemin plus court. Le conte de 1697, avec sa morale.",
+    added: "2026-10-18",
+  },
+  {
+    source: tortuga,
+    cover: "la-tortuga-gigante.jpg",
+    genre: "childrens-book",
+    language: "es",
+    narrators: ["AnabelleC"],
+    transcript: "horacio-quiroga_la-tortuga-gigante.vtt",
+    description:
+      "Un hombre salva a una tortuga en el monte. Cuando él enferma, ella lo lleva a cuestas hasta Buenos Aires.",
+    added: "2026-11-04",
+  },
+  {
+    source: pinocchio,
+    cover: "pinocchio.jpg",
+    genre: "childrens-book",
+    language: "it",
+    narrators: ["Simona"],
+    transcript: "carlo-collodi_pinocchio.vtt",
+    description:
+      "Un pezzo di legno che ride e piange finisce nella bottega di Mastro Ciliegia. I primi due capitoli, letti ad alta voce.",
+    added: "2026-11-06",
+  },
+  {
+    source: kasteel,
+    cover: "het-kasteel-dat-er-niet-was.jpg",
+    genre: "classic",
+    language: "nl",
+    narrators: ["Availle"],
+    transcript: "louis-couperus_het-kasteel-dat-er-niet-was.vtt",
+    description:
+      "Een verdwaalde toerist klopt aan bij een kasteel in de mist. De volgende ochtend is het er niet meer.",
+    added: "2026-11-09",
   },
 ];
