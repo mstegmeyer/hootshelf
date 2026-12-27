@@ -31,6 +31,7 @@ The screenshots show a made-up household, the same one as the
   [Configuration](Configuration.md).
 - Add the people you live with: [Household members](Household-Members.md).
 - Put the app on your phone: [Getting the apps](Getting-the-Apps.md).
+- Bring the books you have already: [Import and export](Import-and-Export.md).
 - Something does not work: [Troubleshooting](Troubleshooting.md).
 
 ## Built with

@@ -1,7 +1,8 @@
-# Importing
+# Import and export
 
-Hootshelf can import your reading history from Goodreads or StoryGraph, as well
-as batches of e-books and audiobooks from the server's import folder.
+Bring along your reading history from Goodreads or StoryGraph and the e-books
+and audiobooks you have as files, and take your data out as CSV files. In the
+web app, all of it is under **Settings → Import & export**.
 
 ## Reading history from Goodreads and StoryGraph
 
@@ -47,13 +48,37 @@ Ratings are rounded to 1–5 stars (0 becomes unrated), and reviews are saved as
 reading notes (up to 2,000 characters). Re-importing the same file skips reading
 entries that already exist with the same book, status and finish date.
 
-## E-books and Calibre libraries
+## The import folder
 
-Admins can also import batches of EPUB and PDF files (including Calibre
-libraries) from the server's `_import` folder; see [E-books](E-books.md).
+E-books and audiobooks you have as files go into the server's import folder,
+`/audiobook/_import`. One folder serves both, so you copy a collection to a
+single place, whatever it holds. An admin then adds many books at once:
 
-## Audiobooks
+- **Import e-books** takes EPUB and PDF files and whole Calibre libraries; see
+  [E-books](E-books.md#importing-many-e-books-at-once).
+- **Import audiobooks** takes M4B, M4A and MP3 files; see
+  [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
+  [Moving from Audible](Moving-from-Audible.md) if that is where yours are.
 
-Admins can import many audiobooks at once from the same folder; see
-[Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
-[Moving from Audible](Moving-from-Audible.md) if that is where yours are.
+Wait until everything is copied before you open the page. It lists one row per
+book and proposes what to do with each: a new book, a file for a book you have
+already, or nothing. Change any row before starting the import.
+
+The books are added one after another while the page shows how far it is. What
+is stored leaves the import folder; what fails stays there, and the page says
+why. "Check again" lists what is left.
+
+## Exporting
+
+**Export as CSV** gives you files that any spreadsheet opens:
+
+- **Library CSV**: the books of the household, one row for each copy and each
+  e-book or audiobook file, with title, authors, narrators, series, ISBNs,
+  genre, place, who has borrowed it and your own reading status.
+- **Reading history CSV**: your own reading, with status, start and end date
+  and the last page or time you logged. Ratings and notes are not in it.
+
+The column names and the values are in English.
+
+The files are for your own use, not a backup: they cannot be read back in. To
+keep the library safe, see [Backups and updates](Backups-and-Updates.md).

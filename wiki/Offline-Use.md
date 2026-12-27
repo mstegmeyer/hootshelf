@@ -10,8 +10,8 @@ wait on the device and are sent once the server can be reached again:
 - bookmarks, highlights and their notes, and sharing a highlight,
 - how audiobooks play ([Listening](Listening.md#settings)),
 - removing a book from the library,
-- [checking a shelf](Library-and-Places.md#checking-a-shelf) and moving books
-  to another place from there.
+- [checking a shelf](Checking-a-Shelf.md) and moving books to another place from
+  there.
 
 The ISBN of a book you scan offline waits on a "To add" list if it is not in
 your library. Everything else needs the server.

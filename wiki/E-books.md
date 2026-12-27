@@ -10,11 +10,11 @@ have up to 300 MB.
 
 ## Importing many e-books at once
 
-To bring in an existing collection, copy it into the server's import folder,
-`/audiobook/_import` (the same folder audiobooks are imported from), and open
-**Settings → Import & export → Import e-books** in the web app (admins only). Any layout works:
-loose EPUB and PDF files, folders of them, or a whole Calibre library. Hidden
-files and folders that hold audio files are left out.
+To bring in an existing collection, copy it into the server's
+[import folder](Import-and-Export.md#the-import-folder), `/audiobook/_import`,
+and open **Settings → Import & export → Import e-books** in the web app (admins
+only). Any layout works: loose EPUB and PDF files, folders of them, or a whole
+Calibre library. Hidden files and folders that hold audio files are left out.
 
 The page lists one row per book:
 
@@ -38,10 +38,7 @@ details on the spot and shows them in the row, with their cover, marked
 the arrow back returns to Calibre's (or the file's) details. The import takes
 what the row shows.
 
-The books are then added one after another while the page shows how far it
-is. Each file leaves the import folder once it is stored, with Calibre's files
-once the whole book is; anything that fails stays there, and the page says
-why. "Check again" lists what is left.
+Calibre's own files leave the import folder with the last file of their book.
 
 Where the files live and how to sync the folder is in
 [Installation](Installation.md#your-files).

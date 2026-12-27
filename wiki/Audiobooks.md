@@ -1,9 +1,10 @@
 # Audiobooks
 
 M4B files with chapters and audiobooks of several MP3 or M4A files, uploaded in
-the browser ("Choose files" or "Choose a folder") or copied to the server's
-import folder: copy an audiobook, a folder or a single file, into
-`/audiobook/_import` and pick it under "From the import folder". Many at once go in
+the browser ("Choose files" or "Choose a folder") or copied, as a folder or a
+single file, to the server's
+[import folder](Import-and-Export.md#the-import-folder) and picked under "From
+the import folder". Many at once go in
 [as described below](#importing-many-audiobooks-at-once).
 
 An audiobook in one file is stored as `<author>/<title>.m4b`, one in several
@@ -23,10 +24,11 @@ browser, Space or K plays and pauses, and the arrow keys or J and L skip.
 Coming from Audible or Audiobookshelf? See
 [Moving from Audible](Moving-from-Audible.md) first.
 
-Copy the audiobooks into the server's import folder, `/audiobook/_import`, wait
-until everything is copied, and open **Settings → Import & export → Import
-audiobooks** in the web app (admins only). The page lists one row per
-audiobook:
+Copy the audiobooks into the server's
+[import folder](Import-and-Export.md#the-import-folder), `/audiobook/_import`,
+wait until everything is copied, and open
+**Settings → Import & export → Import audiobooks** in the web app (admins only).
+The page lists one row per audiobook:
 
 - A folder that holds audio files is one audiobook, however deep it lies. So
   `Author/Title` and `Author/Series/Title` folders work.
@@ -50,12 +52,10 @@ Each row proposes what to do: add the audiobook to a book of the library with
 the same title and first author, otherwise add a new book. A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
-The audiobooks are then added one after another. Each leaves the import folder
-once it is stored, with pictures, PDFs, notes and VTT files from its folder;
-anything that fails stays there, and the page says why. A file the library has
-already is noticed only at this point, because the list reads just the tags. An
-audiobook whose files have changed since, as while they are still being copied,
-is not added. "Check again" lists what is left.
+An audiobook leaves the import folder with the pictures, PDFs, notes and VTT
+files from its folder. A file the library has already is noticed only while
+importing, because the list reads just the tags. An audiobook whose files have
+changed since, as while they are still being copied, is not added.
 
 ## Transcripts
 

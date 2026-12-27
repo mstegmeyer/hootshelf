@@ -32,30 +32,8 @@ Click or tap a place on the Locations page to see its books, together with those
 in the places inside it. Its "…" menu renames or moves it, adds a place inside,
 moves all its books and deletes it.
 
-## Checking a shelf
-
-The phone apps can check whether the books of a place really stand there, also
-without a connection:
-
-1. Under **More → Locations**, open the place's "…" menu and choose **Check books…**.
-   With places inside it, such as the shelves of a room, you decide whether to
-   include them.
-2. Scan the barcode of every book standing there, one after the other. A sound
-   and the card at the bottom tell you whether a book belongs here, belongs
-   elsewhere or is not in your library, so you can put it aside at once.
-3. **Show list** shows what was not scanned, what belongs elsewhere and what is
-   not in your library. Tap a book without a barcode to tick it.
-
-<img src="images/app-android-shelf-check.webp" width="32%" alt="The list of a shelf check in the Android app: two books not scanned, two lent out and six here">
-
-Put the differences right in the list: **Move here** records the new place of a
-book, **Not here** sets a missing one to "No location", and **Add** adds an
-unknown one. If you scanned another edition of a book you have, choose **It is
-this one**.
-
-You can stop at any time. The check stays on that phone until you choose
-**Finish**; **More** and the place's "…" menu lead back to it. Lent books do
-not count as missing.
+To see whether the books of a place really stand there, see
+[Checking a shelf](Checking-a-Shelf.md).
 
 ## Genres
 
