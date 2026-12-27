@@ -1066,6 +1066,8 @@ export const ebooks: {
   genre: string;
   /** Replaces the title the EPUB carries. */
   title?: string;
+  /** Its date in the EPUB is the day Project Gutenberg published the file. */
+  publishedYear: number;
   description: string;
   copy?: Place;
   added: string;
@@ -1074,6 +1076,7 @@ export const ebooks: {
     file: "theodor-fontane_effi-briest.epub",
     cover: "effi-briest.jpg",
     genre: "classic",
+    publishedYear: 1896,
     description:
       "Mit siebzehn wird Effi an einen Mann verheiratet, der einmal ihre Mutter wollte. An der Ostsee ist es einsam, und dann kommt Major Crampas.",
     added: "2026-09-26",
@@ -1081,6 +1084,7 @@ export const ebooks: {
   {
     file: sherlock,
     genre: "classic",
+    publishedYear: 1892,
     description:
       "Twelve cases from Baker Street, among them the red-headed league, the speckled band, and the one person who got the better of Holmes.",
     added: "2026-10-17",
@@ -1089,6 +1093,7 @@ export const ebooks: {
     file: pride,
     cover: "pride-and-prejudice.jpg",
     genre: "classic",
+    publishedYear: 1813,
     description:
       "Elizabeth Bennet has made up her mind about Mr. Darcy, and he about her. Both are wrong, and it takes them a whole book to admit it.",
     copy: "study",
@@ -1098,6 +1103,7 @@ export const ebooks: {
     file: verwandlung,
     cover: "die-verwandlung.jpg",
     genre: "classic",
+    publishedYear: 1915,
     description:
       "Gregor Samsa wacht eines Morgens als Käfer auf. Seine größte Sorge ist, dass er den Zug zur Arbeit verpasst.",
     copy: "study",
@@ -1108,6 +1114,7 @@ export const ebooks: {
     cover: "a-christmas-carol.jpg",
     genre: "classic",
     title: "A Christmas Carol",
+    publishedYear: 1843,
     description:
       "One Christmas Eve, three spirits and a dead business partner try to talk some warmth into the coldest man in London.",
     added: "2026-11-12",
@@ -1117,6 +1124,7 @@ export const ebooks: {
     cover: "le-tour-du-monde-en-quatre-vingts-jours.jpg",
     genre: "classic",
     title: "Le Tour du monde en quatre-vingts jours",
+    publishedYear: 1872,
     description:
       "Phileas Fogg parie sa fortune qu'il fera le tour de la Terre en quatre-vingts jours. Un inspecteur le prend pour un voleur et le suit partout.",
     added: "2026-08-29",
@@ -1126,6 +1134,7 @@ export const ebooks: {
     cover: "cuentos-de-amor-de-locura-y-de-muerte.jpg",
     genre: "classic",
     title: "Cuentos de amor de locura y de muerte",
+    publishedYear: 1917,
     description:
       "Una almohada que esconde algo, una gallina degollada y un hombre a la deriva en el Paraná. Cuentos cortos que no se olvidan.",
     added: "2026-09-12",
@@ -1135,6 +1144,7 @@ export const ebooks: {
     cover: "le-avventure-di-pinocchio.jpg",
     genre: "classic",
     title: "Le avventure di Pinocchio",
+    publishedYear: 1883,
     description:
       "Un burattino di legno vuole diventare un bambino vero, ma prima deve imparare a non fidarsi di gatti e volpi.",
     added: "2026-10-03",
@@ -1144,6 +1154,7 @@ export const ebooks: {
     cover: "de-stille-kracht.jpg",
     genre: "classic",
     title: "De stille kracht",
+    publishedYear: 1900,
     description:
       "Resident Van Oudijck gelooft alleen in plicht en orde. Dan gebeuren er in zijn huis op Java dingen die hij niet kan verklaren.",
     added: "2026-10-24",
@@ -1243,6 +1254,7 @@ export const audiobooks: {
     language: "nl",
     narrators: ["Availle"],
     transcript: "louis-couperus_het-kasteel-dat-er-niet-was.vtt",
+    publishedYear: 1917,
     description:
       "Een verdwaalde toerist klopt aan bij een kasteel in de mist. De volgende ochtend is het er niet meer.",
     added: "2026-11-09",
