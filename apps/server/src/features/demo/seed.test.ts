@@ -3,7 +3,6 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { languages } from "@hootshelf/locales/web";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
-import { strFromU8, unzipSync } from "fflate";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { demoFolder } from "../../config.ts";
@@ -25,6 +24,7 @@ import {
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { audiobookMissing } from "../audiobooks/store.ts";
+import { findEpubPlaces } from "../books/epub-files.ts";
 import { addDemoCovers } from "./covers.ts";
 import { daysBetween, shiftDate } from "./dates.ts";
 import { marks, readingPlaces } from "./ebook-places.ts";
@@ -155,15 +155,12 @@ describe("demo seed", () => {
   });
 
   it("marks passages that are in the e-books", async () => {
-    const plain = (text: string) => text.replace(/\s+/g, " ");
-    for (const { book: file, locator } of marks) {
-      const chapter = unzipSync(await readFile(join(demoFolder, file)))[
-        locator.href
-      ];
-      const text = strFromU8(chapter ?? new Uint8Array())
-        .replace(/<[^>]+>/g, "")
-        .replaceAll("&amp;", "&");
-      expect(plain(text)).toContain(plain(locator.text.highlight));
+    for (const { book: file, colour, locator } of marks) {
+      const [found] = await findEpubPlaces(join(demoFolder, file), [
+        { ...locator, isHighlight: colour !== undefined },
+      ]);
+      expect(found?.text.highlight).toBe(locator.text.highlight);
+      expect(found?.href).toBe(locator.href);
     }
   });
 
