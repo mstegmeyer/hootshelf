@@ -17,6 +17,7 @@ type Hit = {
   title: string;
   authors: string[];
   coverUrl: string | null;
+  sha256: string;
   start: number;
   text: string;
   chapter: { index: number; title: string } | null;
@@ -190,6 +191,17 @@ describe("transcript search", () => {
     vi.mocked(findLines).mockClear();
     expect(await found({ q: "tiefer schnee" })).toEqual([]);
     expect(findLines).not.toHaveBeenCalled();
+  });
+
+  it("names the audio a line was found in, as its lines do", async () => {
+    const { request, token, winter, search } = await setupBoth();
+    const res = await request(
+      `/api/v1/files/${winter.fileId}/transcript/lines`,
+      { token },
+    );
+    const { sha256 } = (await res.json()) as { sha256: string };
+    const hits = await search({ q: "tiefer schnee", fileId: winter.fileId });
+    expect(hits.map((hit) => hit.sha256)).toEqual([sha256, sha256]);
   });
 
   it("names the chapter a line is in", async () => {

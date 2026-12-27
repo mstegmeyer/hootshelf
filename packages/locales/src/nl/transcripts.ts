@@ -54,6 +54,9 @@ export default {
   tooMany:
     "Dit zijn de eerste {{formatted}}. Voeg een woord toe om er minder te zien.",
   playFrom: "Afspelen vanaf {{time}}",
+  outdatedTitle: "Dit luisterboek is vervangen",
+  outdatedText:
+    "Op dit apparaat staat het oude nog. Het nieuwe wordt vanzelf via wifi gedownload zodra de speler gesloten is. Daarna kun je deze zin afspelen.",
   readAlong: {
     action: "Meelezen",
     close: "Tekst sluiten",

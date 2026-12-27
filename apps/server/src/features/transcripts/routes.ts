@@ -283,6 +283,10 @@ const TranscriptHit = z
     title: z.string(),
     authors: z.array(z.string()),
     coverUrl: z.string().nullable(),
+    sha256: z.string().openapi({
+      description:
+        "The audiobook's, as in the library: whether a copy of it has the line at this place",
+    }),
     start: z.number().int().openapi({
       description: "Milliseconds on the whole audiobook's timeline",
     }),

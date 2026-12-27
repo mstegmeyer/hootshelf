@@ -1,6 +1,7 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { expect, test } from "vitest";
 import { getAudiobook } from "./audiobooks.ts";
+import { recordDownload } from "./downloads.ts";
 import {
   addAudiobooks,
   buildLibrary,
@@ -8,7 +9,12 @@ import {
   ok,
   pullInto,
 } from "./test/fixture.ts";
-import { latestLines, linesFor, type TranscriptLines } from "./transcripts.ts";
+import {
+  isInPlayedAudio,
+  latestLines,
+  linesFor,
+  type TranscriptLines,
+} from "./transcripts.ts";
 
 const baseUrl = "http://192.168.1.2:3000";
 
@@ -38,6 +44,8 @@ async function setup() {
     },
   };
   return {
+    db,
+    bookId,
     fileId,
     audio: getAudiobook(db, fileId)?.sha256 ?? "",
     server,
@@ -130,4 +138,26 @@ test("keeps lines only with the audio they were made for", async () => {
   expect(linesFor(text, "another")).toBe(null);
   expect(linesFor(text.slice(0, 40), audio)).toBe(null);
   expect(linesFor("null", audio)).toBe(null);
+});
+
+test("knows whether a found line is in the audio that plays", async () => {
+  const { db, bookId, fileId, audio } = await setup();
+  const fits = (sha256?: string) => isInPlayedAudio(db, { fileId, sha256 });
+  expect(fits(audio)).toBe(true);
+  expect(fits("replaced since the last sync")).toBe(false);
+
+  const copy = { fileId, bookId, format: "audio", size: 1 } as const;
+  recordDownload(db, { ...copy, sha256: "older", how: "hand" });
+  expect(fits(audio)).toBe(false);
+  expect(fits("older")).toBe(true);
+  recordDownload(db, { ...copy, sha256: audio, how: "hand" });
+  expect(fits(audio)).toBe(true);
+});
+
+test("takes a line of a server that does not name its audio for one of the latest", async () => {
+  const { db, bookId, fileId } = await setup();
+  expect(isInPlayedAudio(db, { fileId })).toBe(true);
+  const copy = { fileId, bookId, format: "audio", size: 1 } as const;
+  recordDownload(db, { ...copy, sha256: "older", how: "hand" });
+  expect(isInPlayedAudio(db, { fileId })).toBe(false);
 });

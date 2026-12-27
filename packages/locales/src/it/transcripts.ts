@@ -54,6 +54,9 @@ export default {
   tooMany:
     "Questi sono i primi {{formatted}}. Aggiungi una parola per vederne meno.",
   playFrom: "Riproduci da {{time}}",
+  outdatedTitle: "Questo audiolibro è stato sostituito",
+  outdatedText:
+    "Questo dispositivo ha ancora quello vecchio. Quello nuovo si scarica da solo con il Wi‑Fi quando il player è chiuso. Poi potrai riprodurre questa frase.",
   readAlong: {
     action: "Segui il testo",
     close: "Chiudi il testo",

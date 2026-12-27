@@ -5,6 +5,7 @@ import { Alert } from "react-native";
 import type { DownloadTarget } from "../../data/downloads.ts";
 import { stillPlayable } from "../../data/open-player.ts";
 import { needsConnection } from "../../data/track-source.ts";
+import { isInPlayedAudio } from "../../data/transcripts.ts";
 import { localDb } from "../../local-db.ts";
 import { refresh } from "../sync/refresh.ts";
 import {
@@ -39,14 +40,23 @@ export async function canPlayNow(fileId: string) {
  * when another audiobook was opened in the meantime.
  */
 export async function playFrom(
-  file: { fileId: string; bookId: string },
+  file: { fileId: string; bookId: string; sha256?: string },
   at: number,
   leadMs: number,
 ) {
-  // The server also finds lines in an audiobook that is not on the phone's list yet.
-  if (!stillPlayable(localDb, file)) await refresh();
+  // The server also finds lines in an audiobook that the phone does not know yet, or knows as it was.
+  if (!stillPlayable(localDb, file) || !isInPlayedAudio(localDb, file)) {
+    await refresh();
+  }
   if (!stillPlayable(localDb, file)) {
     Alert.alert(t("errors.generic", { ns: "common" }));
+    return false;
+  }
+  if (!isInPlayedAudio(localDb, file)) {
+    Alert.alert(
+      t("outdatedTitle", { ns: "transcripts" }),
+      t("outdatedText", { ns: "transcripts" }),
+    );
     return false;
   }
   if (!(await canPlayNow(file.fileId))) return false;

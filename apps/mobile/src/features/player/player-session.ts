@@ -44,7 +44,10 @@ import {
 import { subscribe } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { thumbnailFile } from "../books/thumbnails.ts";
-import { downloadWhileListening } from "../downloads/downloads.ts";
+import {
+  downloadAutomatically,
+  downloadWhileListening,
+} from "../downloads/downloads.ts";
 import { holdFile, trackUri } from "../downloads/files.ts";
 import { syncQuickActions } from "../quick-actions/quick-actions.ts";
 import { sendLogged, sendPositions } from "../reading/tracking.ts";
@@ -673,10 +676,14 @@ export async function restorePlayer() {
 
 /** Stops the audiobook, keeps the place and removes the mini player. */
 export function closePlayer() {
+  const wasOpen = session !== null;
   stopPlayer(true);
   forgetOpenPlayer(localDb);
   syncQuickActions();
   syncWidget();
+  // A replaced audiobook could not be fetched while it was open.
+  const { user } = getSession();
+  if (wasOpen && user) void downloadAutomatically(user.id);
 }
 
 function stopPlayer(keepPlace: boolean) {

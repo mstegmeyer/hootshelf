@@ -97,7 +97,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 26. The tab bar stays where the system puts it: at the top on iPad, at the bottom on Android tablets.
 27. A book's automatic file is the one read last among those that open on the device, else its EPUB if not copy-protected, else its PDF.
 28. Removing the download of a book you are reading keeps it off the device until the book is no longer being read; downloading it by hand or listening to it brings it back, and that copy stays.
-29. A downloaded file whose size on the server changes (also when a metadata edit rewrote the EPUB) is fetched again by the automatic pass, whether it came by hand or by itself; the old copy stays until the new one is complete. A downloaded file that leaves the library is deleted from the device.
+29. A downloaded file whose size on the server changes (also when a metadata edit rewrote the EPUB) is fetched again by the automatic pass, whether it came by hand or by itself; the old copy stays until the new one is complete. An audiobook open in the player waits until it is closed, which starts a pass. A downloaded file that leaves the library is deleted from the device.
 30. The mobile-data switch belongs to the device and goes back to off when signing out.
 31. Downloaded e-books are kept out of iCloud and Android backups.
 32. An e-book row's actions are in one "…" menu: download or remove the download, share (iOS) or open with (Android), and delete the file from the library.
@@ -144,9 +144,9 @@ Above the books is a row of chips. The first is the sort: an up-and-down arrows 
 71. A check whose place was deleted is hidden. Signing out deletes the checks, and its question says so.
 72. Tapping a place on Locations opens the Library with only its books (the places inside included), without the search, filters and sort set before; editing is in the row's "…" menu. A place without books is not a tap target. A check's progress line in the row is information only; the menu continues it.
 73. "Read along" and "Search in audiobook" show in the full player only for an audiobook with a transcript. The text takes the cover's place and stays open for that audiobook, also when the player is opened again, until it is closed or the app ends. The screen stays on while the text is open and the audiobook plays.
-74. The text follows until it is scrolled by hand; "Back to the current line" or any move of the audiobook to another place (a line, a chapter, a search result, the slider, skipping) makes it follow again. Under a screen reader it never moves by itself. Choosing a line plays from its exact start, also while paused, and offers "Back to where you were".
+74. The text follows until it is scrolled by hand; "Back to the current line" or any move of the audiobook to another place (a line, a chapter, a search result, the slider, skipping) makes it follow again. Under a screen reader it never moves by itself, and "Back to the current line" takes the screen reader along to that line. Choosing a line plays from its exact start, also while paused, and offers "Back to where you were".
 75. The lines of a downloaded audiobook are kept with its download: fetched when it is complete, and looked at again once per launch and whenever the player opens it, so that a transcript made later arrives without a new download. Lines are shown only for the audio they were made for.
-76. Searching for a line needs the server. Without a connection the player's button is disabled, the audiobook's "…" menu on the book's page offers it only once the server has said that there is a transcript, and the Library lists only books, without a message.
+76. Searching for a line needs the server. Without a connection the player's button is disabled, the audiobook's "…" menu on the book's page offers it only once the server has said that there is a transcript, and the Library lists only books, without a message. A found line plays only in the audio it is from: while the device still has an audiobook that was replaced, choosing one says so and plays nothing.
 
 ## Stack
 

@@ -3659,6 +3659,10 @@
           "fileId": {
             "type": "string"
           },
+          "sha256": {
+            "description": "The audiobook's, as in the library: whether a copy of it has the line at this place",
+            "type": "string"
+          },
           "start": {
             "description": "Milliseconds on the whole audiobook's timeline",
             "type": "integer"
@@ -3677,6 +3681,7 @@
           "title",
           "authors",
           "coverUrl",
+          "sha256",
           "start",
           "text",
           "chapter"
