@@ -51,7 +51,9 @@ Hootshelf tells the books in a folder apart is described under
 [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once).
 
 What you have listened to is not taken over. Mark books as read on their page,
-or import your [reading history](Importing.md) from Goodreads or StoryGraph.
+or import your
+[reading history](Import-and-Export.md#reading-history-from-goodreads-and-storygraph)
+from Goodreads or StoryGraph.
 
 ## Coming from Audiobookshelf
 

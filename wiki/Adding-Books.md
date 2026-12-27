@@ -15,7 +15,7 @@ from Google Books if you set an API key (see
   a shelf. **Borrowed** takes the person it comes from and, if you like, the day
   it goes back; the book is listed under [Loans](Loans.md), not in your library.
   **Reading list only** puts a book you do not have on your
-  [wishlist](Reading-and-Progress.md).
+  [wishlist](Wishlist.md).
 - With a stack of books, "Add and enter next" adds the book and goes straight on
   to the next one.
 - If the cover is not the one on your shelf, tap the pencil on it, right after
@@ -30,6 +30,6 @@ from Google Books if you set an API key (see
 - To add an e-book or audiobook (the latter on the web), choose its file first,
   then search for the book or enter it; it is added with the file. See
   [E-books](E-books.md) and [Audiobooks](Audiobooks.md).
-- To bring in a whole collection, see [Importing](Importing.md).
+- To bring in a whole collection, see [Import and export](Import-and-Export.md).
 
 !["Choose cover" with the covers the catalogues have for a book](images/choose-cover.webp)

@@ -15,9 +15,8 @@ and notes, and your statistics.
 
 In the web app, admins also find **Users** (which has the switch for whether
 people without an account can open wishlists, see
-[Sharing your wishlist](Reading-and-Progress.md#sharing-your-wishlist)),
-**Book catalogues** (see
-[Book catalogues and covers](Book-Catalogues-and-Covers.md)),
+[Sharing your wishlist](Wishlist.md#sharing-your-wishlist)), **Book catalogues**
+(see [Book catalogues and covers](Book-Catalogues-and-Covers.md)),
 **Files & folders** (see [Files and folders](Files-and-Folders.md)) and, on the
 **Import & export** page, **Import e-books** (see
 [E-books](E-books.md#importing-many-e-books-at-once)) and **Import audiobooks**
