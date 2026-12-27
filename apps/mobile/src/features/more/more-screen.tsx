@@ -34,6 +34,12 @@ type Entry = {
 };
 
 /**
+ * The App Store sells the tips only once Apple's agreement for paid apps is
+ * signed. On Google Play, selling anything shows the developer's home address.
+ */
+const tipsOnSale = false;
+
+/**
  * What has no tab of its own: how the phone stands with the server, the
  * household and the library's management, the settings, the account with its
  * server, and signing out.
@@ -150,18 +156,16 @@ export function MoreScreen() {
     {
       key: "support",
       entries: [
-        // The App Store sells the tips only once Apple's agreement for paid
-        // apps is signed.
-        ...(process.env.EXPO_OS === "ios"
-          ? []
-          : [
+        ...(tipsOnSale
+          ? [
               {
                 key: "support",
                 icon: "heart" as const,
                 title: t("support:menu"),
                 href: "/support" as const,
               },
-            ]),
+            ]
+          : []),
         {
           key: "openSource",
           icon: "shippingbox",
