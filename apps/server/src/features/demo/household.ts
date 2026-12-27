@@ -114,11 +114,11 @@ export const owned: DemoBook[] = [
   },
   {
     key: "solitude",
-    isbn: "9780060883287",
+    isbn: "9780060531041",
     title: "One Hundred Years of Solitude",
     authors: ["Gabriel García Márquez"],
     pages: 417,
-    year: 2006,
+    year: 2003,
     language: "en",
     genre: "novel",
     place: "bigShelf",
