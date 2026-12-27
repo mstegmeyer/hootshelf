@@ -12,7 +12,7 @@ without a connection:
 3. **Show list** shows what was not scanned, what belongs elsewhere and what is
    not in your library. Tap a book without a barcode to tick it.
 
-<img src="images/app-android-shelf-check.webp" width="32%" alt="The list of a shelf check in the Android app: two books not scanned, two lent out and six here">
+<img src="images/app-android-shelf-check.webp" width="32%" alt="The list of a shelf check in the Android app: two books not scanned, two lent out and 13 here">
 
 Put the differences right in the list: **Move here** records the new place of a
 book, **Not here** sets a missing one to "No location", and **Add** adds an
