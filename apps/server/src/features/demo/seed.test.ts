@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { languages } from "@hootshelf/locales/web";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import sharp from "sharp";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { demoFolder } from "../../config.ts";
 import {
   audioChapter,
@@ -39,10 +40,25 @@ import { seedDemo } from "./seed.ts";
 
 const today = "2026-12-12";
 
-async function seeded() {
+let filledDir = "";
+let printed: Awaited<ReturnType<typeof seedDemo>> = [];
+
+// Filling the whole demo can take a slow CI runner over five seconds.
+beforeAll(async () => {
   const t = createTestApp();
-  const printed = await seedDemo(t, today);
-  return { ...t, printed };
+  printed = await seedDemo(t, today);
+  t.db.$client.close();
+  // The test app removes its own folder after the first test.
+  filledDir = `${t.paths.dataDir}-filled`;
+  await rename(t.paths.dataDir, filledDir);
+}, 20_000);
+afterAll(() => rm(filledDir, { recursive: true, force: true }));
+
+/** Filling the demo is slow, so each test gets a copy of one that is filled. */
+async function seeded() {
+  const dataDir = await mkdtemp(join(tmpdir(), "hootshelf-test-"));
+  await cp(filledDir, dataDir, { recursive: true });
+  return { ...createTestApp({}, { dataDir }), printed };
 }
 
 const jpeg = () =>
@@ -52,8 +68,7 @@ const jpeg = () =>
     .jpeg()
     .toBuffer();
 
-// Nearly every test fills the whole demo, which takes a slow CI runner over five
-// seconds.
+// Room for a slow CI runner, as for filling the demo above.
 describe("demo seed", { timeout: 20_000 }, () => {
   it("shifts dates by whole days", () => {
     expect(shiftDate("2026-11-15", 26)).toBe("2026-12-11");
