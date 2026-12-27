@@ -64,7 +64,7 @@ function ModelCard({
           </span>
           <span id={`${id}-text`} className="flex flex-col gap-0.5">
             <span>
-              {name} · {size(model)}
+              {name} · {size(model)} · {license}
             </span>
             <span>{t(`transcribe.model.${place}.text`)}</span>
           </span>
@@ -78,8 +78,6 @@ function ModelCard({
           `https://huggingface.co/${repository}`,
           t("transcribe.model.converter", { name: converter }),
         )}
-        {" · "}
-        {license}
       </p>
     </div>
   );
