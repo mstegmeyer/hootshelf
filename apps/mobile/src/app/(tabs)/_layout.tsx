@@ -97,7 +97,7 @@ export default function TabsLayout() {
           // The badge alone says nothing to a screen reader.
           accessibilityLabel={[
             t("nav.more"),
-            ...lines.map((line) => line.title),
+            ...lines.filter((line) => !line.action).map((line) => line.title),
           ].join(", ")}
         >
           <NativeTabs.Trigger.Icon

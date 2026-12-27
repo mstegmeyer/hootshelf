@@ -121,6 +121,9 @@ export default {
   dueReminders: {
     label: "An fällige Ausleihen erinnern",
     hint: "Eine Mitteilung um 9:00 Uhr an dem Tag, an dem ein Buch zurück sein soll.",
+    note: "Du wirst an dem Tag um 9:00 Uhr erinnert.",
+    off: "Erinnerungen sind aus.",
+    turnOn: "Einschalten",
     lent: "{{name}} sollte „{{title}}“ heute zurückbringen.",
     borrowed: "„{{title}}“ geht heute zurück an {{name}}.",
     title: "Ausleihe fällig",

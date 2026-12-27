@@ -175,6 +175,7 @@ export function DateField({
 /**
  * A day that may be left out: `noneLabel` until one is chosen, which starts
  * from today (or `minimumDate`, if later); `clearLabel` takes it away again.
+ * `note` stands below a chosen day.
  */
 export function OptionalDateField({
   label,
@@ -183,6 +184,7 @@ export function OptionalDateField({
   minimumDate,
   noneLabel,
   clearLabel,
+  note,
 }: {
   label: string;
   value: string | null;
@@ -190,6 +192,7 @@ export function OptionalDateField({
   minimumDate?: string;
   noneLabel: string;
   clearLabel: string;
+  note?: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
   if (value !== null) {
@@ -201,14 +204,17 @@ export function OptionalDateField({
           onChange={onChange}
           minimumDate={minimumDate}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${clearLabel}, ${label}`}
-          onPress={() => onChange(null)}
-          style={styles.clear}
-        >
-          <Text style={styles.clearText}>{clearLabel}</Text>
-        </Pressable>
+        <View style={styles.belowDate}>
+          <View style={styles.note}>{note}</View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${clearLabel}, ${label}`}
+            onPress={() => onChange(null)}
+            style={styles.clear}
+          >
+            <Text style={styles.clearText}>{clearLabel}</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -285,8 +291,9 @@ const themedStyles = themed((colors) =>
     },
     dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },
     optional: { gap: 4 },
+    belowDate: { flexDirection: "row", gap: 12 },
+    note: { flex: 1 },
     clear: {
-      alignSelf: "flex-end",
       minHeight: 44,
       justifyContent: "center",
       paddingHorizontal: 4,

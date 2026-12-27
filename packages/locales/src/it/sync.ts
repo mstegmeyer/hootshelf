@@ -7,6 +7,8 @@ export default {
     refreshedOn: "Ultimo aggiornamento: {{date}}",
     tryAgain: "Riprova",
     trying: "Nuovo tentativo…",
+    changeServer: "Modifica l’indirizzo del server",
+    changeServerHint: "Se il tuo server ha un nuovo indirizzo",
     waiting_one: "{{count}} modifica in attesa di invio",
     waiting_other: "{{count}} modifiche in attesa di invio",
     notSent: "Modifiche non inviate",

@@ -17,6 +17,8 @@ export type StatusLine = {
   /** Where the line leads. */
   href?: Href;
   onPress?: () => void;
+  /** Something to do about the lines above it, not a state of its own. */
+  action?: true;
 };
 
 /**
@@ -53,6 +55,16 @@ export function useStatus() {
       icon: "arrow.clockwise",
       title: refreshing ? t("status.trying") : t("status.tryAgain"),
       onPress: refreshing ? undefined : () => void refresh(),
+      action: true,
+    });
+    // A server that moved looks the same as no connection.
+    lines.push({
+      key: "changeServer",
+      icon: "server.rack",
+      title: t("status.changeServer"),
+      subtitle: t("status.changeServerHint"),
+      href: "/server",
+      action: true,
     });
   }
   if (waiting > 0) {

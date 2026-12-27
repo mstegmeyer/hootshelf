@@ -121,6 +121,9 @@ export default {
   dueReminders: {
     label: "Ricordami i prestiti in scadenza",
     hint: "Una notifica alle 9:00 del giorno in cui un libro va restituito.",
+    note: "Riceverai un promemoria quel giorno alle 9:00.",
+    off: "I promemoria sono disattivati.",
+    turnOn: "Attiva",
     lent: "Oggi {{name}} dovrebbe restituirti “{{title}}”.",
     borrowed: "Oggi “{{title}}” va restituito a {{name}}.",
     title: "Prestito in scadenza",

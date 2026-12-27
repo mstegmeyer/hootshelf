@@ -115,6 +115,9 @@ const loans = {
   dueReminders: {
     label: "Remind me when loans are due",
     hint: "A notification at 9:00 on the day a book should be back.",
+    note: "You get a reminder at 9:00 that day.",
+    off: "Reminders are off.",
+    turnOn: "Turn on",
     lent: "{{name}} should bring back “{{title}}” today.",
     borrowed: "“{{title}}” goes back to {{name}} today.",
     title: "Loan due",

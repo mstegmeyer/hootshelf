@@ -13,11 +13,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from "react-native";
-import { loanRemindersChoice } from "../../data/loan-reminders.ts";
 import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -42,7 +40,6 @@ import {
 } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useLoanMenu } from "./loan-menu.ts";
-import { setLoanReminders } from "./reminders.ts";
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
@@ -99,41 +96,9 @@ function LoanLists() {
           <Chevron direction={showReturned ? "down" : "right"} />
         </Pressable>
         {showReturned && <LoanSection list="returned" items={returned.items} />}
-        <DueReminders />
         <PeopleCard />
       </ScrollView>
     </>
-  );
-}
-
-/** "Remind me when loans are due", for this phone. */
-function DueReminders() {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("loans");
-  const on = useLocalData(loanRemindersChoice) === "on";
-  const [denied, setDenied] = useState(false);
-  const change = async (value: boolean) => {
-    const turnedOn = await setLoanReminders(value);
-    setDenied(value && !turnedOn);
-  };
-  return (
-    <View style={styles.setting}>
-      <Rows>
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>{t("dueReminders.label")}</Text>
-          <Switch
-            accessibilityLabel={t("dueReminders.label")}
-            value={on}
-            onValueChange={(value) => void change(value)}
-            trackColor={{ true: colors.accent }}
-          />
-        </View>
-      </Rows>
-      <Text style={styles.summary}>
-        {denied ? t("dueReminders.denied") : t("dueReminders.hint")}
-      </Text>
-    </View>
   );
 }
 
@@ -356,15 +321,6 @@ const themedStyles = themed((colors) =>
     },
     note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     overdue: { fontWeight: "600", color: colors.danger },
-    setting: { gap: 8 },
-    switchRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-    },
-    switchLabel: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
     toggle: {
       flexDirection: "row",
       alignItems: "center",

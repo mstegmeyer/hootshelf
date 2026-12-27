@@ -121,6 +121,9 @@ export default {
   dueReminders: {
     label: "Avisarme cuando venza un préstamo",
     hint: "Una notificación a las 9:00 del día en que haya que devolver un libro.",
+    note: "Recibirás un aviso ese día a las 9:00.",
+    off: "Los avisos están desactivados.",
+    turnOn: "Activar",
     lent: "{{name}} debería devolverte “{{title}}” hoy.",
     borrowed: "Hoy toca devolver “{{title}}” a {{name}}.",
     title: "Hoy vence un préstamo",

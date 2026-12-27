@@ -1,14 +1,15 @@
 import { skipLengths } from "@hootshelf/core";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { playerSettings } from "../../data/player-settings.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows } from "../books/section.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { SwitchSetting } from "../shell/switch-setting.tsx";
 import { changePlayerSettings } from "./settings.ts";
 import { SpeedSlider, useSpeedLabel } from "./speed-slider.tsx";
 
@@ -65,37 +66,6 @@ export function ListeningScreen() {
   );
 }
 
-function SwitchSetting({
-  title,
-  hint,
-  value,
-  onChange,
-}: {
-  title: string;
-  hint: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  return (
-    <View style={styles.setting}>
-      <Rows>
-        <View style={styles.row}>
-          <Text style={styles.name}>{title}</Text>
-          <Switch
-            accessibilityLabel={title}
-            value={value}
-            onValueChange={onChange}
-            trackColor={{ true: colors.accent }}
-          />
-        </View>
-      </Rows>
-      <Text style={styles.hint}>{hint}</Text>
-    </View>
-  );
-}
-
 /** How far a skip button goes. */
 function LengthRow({
   title,
@@ -141,14 +111,6 @@ const themedStyles = themed((colors) =>
       gap: 8,
     },
     heading: { flexDirection: "row", gap: 12 },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      minHeight: 48,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-    },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
     name: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.ink },
     value: {
@@ -157,7 +119,5 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
       fontVariant: ["tabular-nums"],
     },
-    setting: { gap: 8 },
-    hint: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   }),
 );
