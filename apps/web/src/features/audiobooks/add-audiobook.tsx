@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Headphones } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
@@ -35,11 +35,17 @@ export function AddAudiobook({
   onStaged,
   onChoose,
   onOpenBook,
+  children,
 }: {
   onStaged: (staged: StagedAudiobook) => void;
   /** Files or an import entry were picked: the one before is cleared. */
   onChoose?: () => void;
   onOpenBook?: () => void;
+  /**
+   * Stands above the import folder's list, which loads late: below it, it
+   * would move away under a finger already pressing it.
+   */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation(["audiobooks", "uploads"]);
   const format = useFormat();
@@ -107,6 +113,7 @@ export function AddAudiobook({
           {...{ webkitdirectory: "" }}
           onChange={(event) => choose(event.target)}
         />
+        {children}
       </div>
       {upload.continued && (
         <p role="status" className="text-ink-muted text-sm">
