@@ -105,9 +105,14 @@ export function ReadAlong({
   const follows = scrolledAfterMove !== moves && !screenReader;
   const list = useRef<FlashListRef<Row>>(null);
   const placeRow = useRef<HostInstance>(null);
-  const shownPlace = useRef(place);
+  // Null until the text is first shown, which must not be animated: the rows are
+  // not measured yet, and on Android the animation outlasts the list's own
+  // correction and ends where the line was thought to be.
+  const shownPlace = useRef<number | null>(null);
   const showPlace = useCallback(async (row: number) => {
-    const isFar = Math.abs(row - shownPlace.current) > scrollsUpToRows;
+    const isFar =
+      shownPlace.current === null ||
+      Math.abs(row - shownPlace.current) > scrollsUpToRows;
     shownPlace.current = row;
     if (!list.current) return;
     // A line taller than the text's area, in large type, shows from its first word on.
