@@ -3,6 +3,10 @@
 User documentation is in the [wiki](https://github.com/mstegmeyer/hootshelf/wiki),
 written in `wiki/` and published when a version is tagged (`wiki.yml`).
 
+What you contribute is licensed like the rest of Hootshelf: under the
+[AGPL-3.0](LICENSE) with the [additional permission](LICENSE-EXCEPTION.md) for
+Google's Android libraries and app stores.
+
 ## Setup
 
 You need [pnpm](https://pnpm.io) 12.18.0 and nothing else: pnpm downloads the

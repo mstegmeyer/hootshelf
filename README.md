@@ -122,7 +122,9 @@ bookshops; purchases through some of them earn the developer a commission.
 
 ## Licence
 
-[GNU Affero General Public License v3.0](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE), with an
+[additional permission](LICENSE-EXCEPTION.md) for Google's Android libraries
+and app stores.
 
 Transcribing audiobooks in the browser uses speech models by Cohere and code by
 others, see [who made it](wiki/Transcripts.md#who-made-it).
