@@ -180,7 +180,7 @@ export function ReadAlong({
       {error && !data && (
         <QueryError error={error} onRetry={() => void refetch()} />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col border-border border-t">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {/* biome-ignore lint/a11y/noStaticElementInteractions: only notices that the person scrolls */}
         <div
           ref={scroller}

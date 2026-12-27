@@ -420,7 +420,7 @@ function ReadAlongPanel({
             <X aria-hidden size={20} />
           </button>
         </div>
-        <ReadAlong {...transcript} className="flex-1" />
+        <ReadAlong {...transcript} className="flex-1 border-border border-t" />
       </div>
     </section>
   );
@@ -566,7 +566,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <ReadAlong
                 fileId={playing.fileId}
                 createdAt={transcript.createdAt}
-                className="min-h-56 w-full shrink-0 grow basis-0"
+                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-ground px-1.5"
               />
             ) : (
               <Cover book={book} size="page" />
