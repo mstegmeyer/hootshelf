@@ -71,8 +71,13 @@ household read this year.
 
 Also: phone apps for iPhone and Android that work offline, a light and a dark
 appearance, CSV export, and everything in English, German, French, Spanish,
-Italian and Dutch. The Android app is an APK in each release; the iPhone app is
-not in the App Store yet.
+Italian and Dutch.
+
+**Get the apps:**
+[iPhone and iPad](https://testflight.apple.com/join/jmqJgxcK), a public beta on
+TestFlight until the app is in the App Store, and
+[Android](https://github.com/mstegmeyer/hootshelf/releases/latest), an APK in
+each release.
 
 ## Quick start
 

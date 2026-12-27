@@ -13,8 +13,16 @@ apps. A later release installs over the one you have and keeps its data.
 
 ## iPhone and iPad
 
-You need iOS or iPadOS 16.4 or later. The app is not in the App Store yet. Until
-then you can only build it yourself, on a Mac with Xcode; see
+You need iOS or iPadOS 16.4 or later. The app is not in the App Store yet; until
+then it is a public beta on TestFlight, Apple's free app for trying betas:
+
+1. Install [TestFlight](https://apps.apple.com/app/testflight/id899247664) from
+   the App Store.
+2. Open the [invitation to the Hootshelf beta](https://testflight.apple.com/join/jmqJgxcK)
+   on your iPhone or iPad, and accept and install it in TestFlight.
+
+Updates come through TestFlight too. You can also build the app yourself, on a
+Mac with Xcode; see
 [CONTRIBUTING.md](https://github.com/mstegmeyer/hootshelf/blob/main/CONTRIBUTING.md#iphone).
 
 Then [connect it to your server](Connecting-to-Your-Server.md).
