@@ -13,6 +13,8 @@ on:
       - packages/core/**
       - packages/queries/**
       - patches/**
+      - scripts/third-party.mjs
+      - third-party/**
       - package.json
       - pnpm-lock.yaml
       - .github/workflows/android.yml
@@ -53,7 +55,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- \
               apps/mobile packages/locales packages/core packages/queries patches \
-              package.json pnpm-lock.yaml .github/workflows/android.yml)
+              scripts/third-party.mjs third-party package.json pnpm-lock.yaml .github/workflows/android.yml)
             [ -n "$changed" ] || exit 0
           fi
           echo "build=true" >> "$GITHUB_OUTPUT"
@@ -88,6 +90,12 @@ jobs:
       - name: Test which background downloads go on
         working-directory: apps/mobile/android
         run: pnpm exec ./gradlew :background-download:testReleaseUnitTest --build-cache
+      # A tag's commit was checked on its pull request.
+      - name: Check the list of third-party software
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          pnpm third-party android
+          git diff --exit-code -- THIRD-PARTY.md apps/mobile/src/features/third-party
       # Release, so the APK carries its JavaScript. Through pnpm exec, which
       # puts the pinned Node on the PATH for the bundling step. Release tags
       # build both 64-bit and 32-bit ARM; PRs and main build arm64 only.
