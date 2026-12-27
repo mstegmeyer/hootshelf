@@ -25,7 +25,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - Sessions last 90 days without use (server-wide, browsers included).
 - Signing out with unsent changes warns, then discards them and the phone's copy.
 - Places, Genres, Account, Server and Users are native screens.
-- "Support Hootshelf" under More opens a native screen with three one-time tips bought through the store. The row is hidden for now: on iOS until Apple's agreement for paid apps is signed, on Android because Google Play shows the home address of a developer who sells anything. A tip unlocks nothing and is not sent to the server; there are no reminders.
+- "Support Hootshelf" under More opens a native screen with three one-time tips bought through the store. On iOS the row is hidden until Apple's agreement for paid apps is signed. A tip unlocks nothing and is not sent to the server; there are no reminders.
 - Every member's reading entries are on every phone.
 - Search and sorting treat umlauts and accents like their base letters and ignore case for all letters (server and phone; "Mueller" does not find "Müller").
 - Being offline or having unsent changes shows as a badge on the More tab, with the details at the top of More; no line under the screen titles.
