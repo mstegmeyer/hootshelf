@@ -11,6 +11,6 @@
 
 ## Screenshots
 
-- `pnpm screenshots` retakes the web app's pictures in `wiki/images/`, which `README.md` and the wiki show, from a `DEMO=on` server. Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages.
+- `pnpm screenshots` retakes the web app's pictures in `wiki/images/`, which `README.md` and the wiki show, from a `DEMO=on` server. Run it after a change that shows on the Library, book, Reading, Statistics or Loans pages, in the player or the reader, on a shared wishlist or on the "Files & folders" and "Import audiobooks" settings pages.
 - It is not a test: the demo asks the real catalogues for covers.
 - The phone apps' pictures (`wiki/images/app-*.webp`) are taken by hand in the simulators, signed in to a `DEMO=on` server as `mara@example.com`.

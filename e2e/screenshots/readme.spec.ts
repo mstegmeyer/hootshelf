@@ -32,6 +32,89 @@ const sequel = {
   authors: ["Frank Herbert"],
 };
 
+/** Mara's wishlist gets these, besides the demo's own. */
+const wished = [
+  {
+    isbn: "9780593135204",
+    title: "Project Hail Mary",
+    authors: ["Andy Weir"],
+  },
+  {
+    isbn: "9780316300131",
+    title: "The Ministry for the Future",
+    authors: ["Kim Stanley Robinson"],
+  },
+];
+
+/** Invented audiobooks, as if they were waiting in the import folder. */
+const waiting = [
+  {
+    key: "A Winter Almanac [B0164KQ7XZ]/",
+    title: "A Winter Almanac",
+    subtitle: "Twelve Stories",
+    authors: ["Jonas Reed", "Clara Voss"],
+    minutes: 458,
+    megabytes: 412,
+    colour: "#3f5a85",
+  },
+  {
+    key: "Ada Author/Quiet Rooms/",
+    title: "Quiet Rooms",
+    authors: ["Ada Author"],
+    files: 24,
+    minutes: 552,
+    megabytes: 298,
+    colour: "#9c6644",
+    inLibrary: true,
+  },
+  ...["The Lantern Keeper", "The Salt Road", "The Tide Clock"].map(
+    (title, index) => ({
+      key: `${title} [B01${index}4KQ7XZ]/`,
+      title,
+      authors: ["Ida Marlow"],
+      series: { name: "Harbour Lights", position: index + 1 },
+      minutes: [694, 765, 651][index] ?? 0,
+      megabytes: [655, 701, 612][index] ?? 0,
+      colour: ["#1f6f54", "#7d4e50", "#545b70"][index] ?? "",
+    }),
+  ),
+];
+
+const plainCover = (colour: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 60"><rect width="40" height="60" fill="${colour}"/><path d="M5 16h30M5 22h18" stroke="#fff" stroke-width="3"/><circle cx="20" cy="40" r="8" fill="#fff" opacity=".3"/></svg>`,
+  )}`;
+
+/** Answers the import page with `waiting`, which no real files are needed for. */
+async function fillImportList(page: Page) {
+  const items = waiting.map((book) => {
+    const inLibrary = "inLibrary" in book;
+    return {
+      key: book.key,
+      files: "files" in book ? book.files : 1,
+      size: book.megabytes * 1_000_000,
+      duration: book.minutes * 60_000,
+      book: {
+        title: book.title,
+        subtitle: "subtitle" in book ? book.subtitle : null,
+        authors: book.authors,
+        narrators: [],
+        publishedYear: null,
+        language: "en",
+        series: "series" in book ? book.series : null,
+      },
+      coverUrl: plainCover(book.colour),
+      matches: inLibrary ? [{ book: { id: "quiet", title: book.title } }] : [],
+      proposal: inLibrary ? "attach" : "new",
+      bookId: inLibrary ? "quiet" : null,
+      problem: null,
+    };
+  });
+  await page.route("**/api/v1/uploads/import-audiobooks?*", (route) =>
+    route.fulfill({ json: { items, nextCursor: null } }),
+  );
+}
+
 const out = join(import.meta.dirname, "../../wiki/images");
 
 const test = base.extend<{ instance: { url: string } }>({
@@ -238,4 +321,101 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
   await player.getByRole("button", { name: "Read along" }).click();
   await player.locator("[aria-current=true][data-line]").waitFor();
   await shoot(page, "read-along", 1400);
+});
+
+test("the wiki's screenshots of covers, reading and wishlists", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const request = page.request;
+  await signIn(request, mara);
+  await waitForCovers(request);
+
+  await page.goto(`/books/${await bookId(request, "Dune")}`);
+  await page.getByRole("button", { name: "Choose cover" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose cover" });
+  await picker
+    .getByRole("region", { name: "Other editions" })
+    .getByRole("button")
+    .first()
+    .waitFor({ timeout: 60_000 });
+  await shoot(page, "choose-cover", 1400);
+
+  await page.goto(`/books/${await bookId(request, "Pride and Prejudice")}`);
+  await page
+    .getByRole("button", { name: /^(Read|Continue reading)$/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await page.getByRole("button", { name: "Contents" }).click();
+  await page
+    .getByRole("dialog", { name: "Contents" })
+    .getByRole("button", { name: "CHAPTER I.", exact: true })
+    .first()
+    .click();
+  await page
+    .getByTestId("reader-progress")
+    .getByText(/^Page [2-9] of/)
+    .waitFor();
+  await shoot(page, "reader", 1400);
+
+  for (const { isbn, ...book } of wished) {
+    const added = await request.post("/api/v1/books", {
+      data: {
+        ...book,
+        isbns: [isbn],
+        wantToRead: true,
+        ...(await coverOf(request, isbn)),
+      },
+    });
+    expect(added.status()).toBe(201);
+  }
+  const link = await request.post("/api/v1/reading/wishlist-link");
+  const { token } = await link.json();
+  const friend = await browser.newContext({
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+    baseURL,
+    locale: "en-US",
+  });
+  const wishlist = await friend.newPage();
+  await wishlist.goto(`/wish/${token}`);
+  await wishlist
+    .getByRole("button", { name: "I’ll get this one: Project Hail Mary" })
+    .click();
+  await wishlist.getByText("You’re getting this one").waitFor();
+  await shoot(wishlist, "wishlist", 1400);
+  await friend.close();
+});
+
+// The demo's admin cannot change these settings, so this takes its own server.
+test("the wiki's screenshots of an admin's settings", async ({ browser }) => {
+  const { url, server, dataDir } = await startInstance({});
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 2,
+    baseURL: url,
+    locale: "en-US",
+  });
+  const page = await context.newPage();
+  const created = await context.request.post("/api/v1/setup", {
+    data: { ...mara, name: "Mara" },
+  });
+  expect(created.ok()).toBe(true);
+
+  await page.goto("/settings/files");
+  await page
+    .getByRole("radio", { name: "Author / Title", exact: true })
+    .waitFor();
+  await shoot(page, "files-and-folders", 1400);
+
+  await fillImportList(page);
+  await page.goto("/settings/import-audiobooks");
+  await page.getByText("The Tide Clock", { exact: true }).waitFor();
+  await shoot(page, "import-audiobooks", 1400);
+
+  await context.close();
+  await stopInstance(server, dataDir);
 });
