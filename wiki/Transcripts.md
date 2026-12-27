@@ -8,6 +8,51 @@ one to try.
 
 ![A book's page with its audiobook playing and the text above the player, the line being spoken marked](images/read-along.webp)
 
+## Searching for a line
+
+- **In all audiobooks:** search the [Library](Library-and-Places.md). From three
+  letters on, lines are listed under **In audiobooks**, below the books.
+- **In one audiobook:** choose **Search in audiobook** in the
+  [player](Listening.md). The phone apps also have it in the audiobook's "…" menu
+  on the book's page.
+
+Choose a line, and the audiobook plays from just before it. "Back to where you
+were" takes you back. The phone apps ask your server for the lines, so searching
+needs a connection.
+
+![The Library's search with lines found in an audiobook](images/library-lines.webp)
+
+Names and invented words are often misheard, so search for the ordinary words
+around them. Some limits:
+
+- In Chinese and Japanese, only the beginning of a sentence is found.
+- A transcript with one word per line finds two words at most.
+- If someone else replaces the audiobook while you have a list of lines open,
+  the old lines stay until the list reloads.
+- If your phone still has the old version of a replaced audiobook, you can play
+  a found line once the new version has downloaded.
+
+## Read along
+
+**Read along** in the player opens the audiobook's text: above the player on a
+computer, in place of the cover on a phone. The line being spoken is marked and
+the text scrolls with it, at any speed.
+
+<img src="images/app-ios-read-along.webp" width="32%" alt="The iPhone app's full player with the text in place of the cover, the line being spoken marked">
+
+Choose a line to play from there. When you scroll by hand, the text stays where
+you put it until you choose **Back to the current line** or move the audiobook to
+another place, such as to a line, a chapter or a search result. With the
+keyboard, the arrow keys go from line to line and Enter plays one.
+
+The text can contain mistakes, above all when a computer wrote it. If the
+transcript is not finished, it ends with "Transcribed up to here".
+
+In the phone apps, the screen stays on while you read along, and a downloaded
+audiobook has its text without a connection too. With VoiceOver or TalkBack on,
+the text does not scroll by itself; **Back to the current line** takes you to
+the line being spoken.
+
 ## Adding a transcript
 
 On the book's page in the web app, open the audiobook's "…" menu and choose
@@ -127,51 +172,6 @@ first line:
 whisper=/path/to/whisper.cpp
 for f in *.mp3; do "$whisper/build/bin/whisper-cli" -m "$whisper/models/ggml-large-v3-turbo.bin" -l de -f "$f" -ovtt -of "${f%.mp3}"; done
 ```
-
-## Searching for a line
-
-- **In all audiobooks:** search the [Library](Library-and-Places.md). From three
-  letters on, lines are listed under **In audiobooks**, below the books.
-- **In one audiobook:** choose **Search in audiobook** in the
-  [player](Listening.md). The phone apps also have it in the audiobook's "…" menu
-  on the book's page.
-
-Choose a line, and the audiobook plays from just before it. "Back to where you
-were" takes you back. The phone apps ask your server for the lines, so searching
-needs a connection.
-
-![The Library's search with lines found in an audiobook](images/library-lines.webp)
-
-Names and invented words are often misheard, so search for the ordinary words
-around them. Some limits:
-
-- In Chinese and Japanese, only the beginning of a sentence is found.
-- A transcript with one word per line finds two words at most.
-- If someone else replaces the audiobook while you have a list of lines open,
-  the old lines stay until the list reloads.
-- If your phone still has the old version of a replaced audiobook, you can play
-  a found line once the new version has downloaded.
-
-## Read along
-
-**Read along** in the player opens the audiobook's text: above the player on a
-computer, in place of the cover on a phone. The line being spoken is marked and
-the text scrolls with it, at any speed.
-
-<img src="images/app-ios-read-along.webp" width="32%" alt="The iPhone app's full player with the text in place of the cover, the line being spoken marked">
-
-Choose a line to play from there. When you scroll by hand, the text stays where
-you put it until you choose **Back to the current line** or move the audiobook to
-another place, such as to a line, a chapter or a search result. With the
-keyboard, the arrow keys go from line to line and Enter plays one.
-
-The text can contain mistakes, above all when a computer wrote it. If the
-transcript is not finished, it ends with "Transcribed up to here".
-
-In the phone apps, the screen stays on while you read along, and a downloaded
-audiobook has its text without a connection too. With VoiceOver or TalkBack on,
-the text does not scroll by itself; **Back to the current line** takes you to
-the line being spoken.
 
 ## The files beside the audio
 
