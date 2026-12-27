@@ -13,7 +13,12 @@ const title = "Long Road";
 type Track = { url: string; duration: number };
 type PretendWorker = {
   url: string;
-  message?: { language: string; from: number; tracks: Track[] };
+  message?: {
+    model: string;
+    language: string;
+    from: number;
+    tracks: Track[];
+  };
   terminated: boolean;
   onmessage?: (event: { data: unknown }) => void;
 };
@@ -24,42 +29,51 @@ type PretendWindow = Window & { pretendWorkers: PretendWorker[] };
  * transcriber is a worker that only says what the test tells it to. Every
  * other worker stays real.
  */
-const pretendComputer = (page: Page, { hasGraphics = true } = {}) =>
-  page.addInitScript((hasGraphics) => {
-    const adapter = hasGraphics ? { features: { has: () => true } } : null;
-    const browser = {
-      userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
-      gpu: { requestAdapter: async () => adapter },
-    };
-    for (const [name, value] of Object.entries(browser)) {
-      Object.defineProperty(navigator, name, {
-        get: () => value,
-        configurable: true,
-      });
-    }
+const pretendDevice = (
+  page: Page,
+  {
+    hasGraphics = true,
+    userAgent = "Mozilla/5.0 (X11; Linux x86_64)",
+  }: { hasGraphics?: boolean; userAgent?: string } = {},
+) =>
+  page.addInitScript(
+    ({ hasGraphics, userAgent }) => {
+      const adapter = hasGraphics ? { features: { has: () => true } } : null;
+      const browser = {
+        userAgent,
+        gpu: { requestAdapter: async () => adapter },
+      };
+      for (const [name, value] of Object.entries(browser)) {
+        Object.defineProperty(navigator, name, {
+          get: () => value,
+          configurable: true,
+        });
+      }
 
-    const workers: PretendWorker[] = [];
-    (window as unknown as PretendWindow).pretendWorkers = workers;
-    window.Worker = new Proxy(window.Worker, {
-      construct(RealWorker, [url, options]) {
-        if (!/\/transcriber-[\w-]+\.js$/.test(String(url))) {
-          return new RealWorker(url, options);
-        }
-        const worker = {
-          url: String(url),
-          terminated: false,
-          postMessage(message: PretendWorker["message"]) {
-            this.message = message;
-          },
-          terminate() {
-            this.terminated = true;
-          },
-        } as PretendWorker;
-        workers.push(worker);
-        return worker;
-      },
-    });
-  }, hasGraphics);
+      const workers: PretendWorker[] = [];
+      (window as unknown as PretendWindow).pretendWorkers = workers;
+      window.Worker = new Proxy(window.Worker, {
+        construct(RealWorker, [url, options]) {
+          if (!/\/transcriber-[\w-]+\.js$/.test(String(url))) {
+            return new RealWorker(url, options);
+          }
+          const worker = {
+            url: String(url),
+            terminated: false,
+            postMessage(message: PretendWorker["message"]) {
+              this.message = message;
+            },
+            terminate() {
+              this.terminated = true;
+            },
+          } as PretendWorker;
+          workers.push(worker);
+          return worker;
+        },
+      });
+    },
+    { hasGraphics, userAgent },
+  );
 
 /** The `count`th transcriber the page starts, once it has been told what to do. */
 async function startedWorker(page: Page, count: number) {
@@ -96,6 +110,26 @@ async function openTranscript(page: Page, bookId: string) {
   return page.getByRole("dialog", { name: "Transcript" });
 }
 
+const best = "Cohere Transcribe 2.0";
+const small = "Cohere Transcribe 2.0 Nano";
+
+/** The whole audiobook as one piece, for a transcriber that begins at 0. */
+async function finish(
+  page: Page,
+  worker: Required<PretendWorker>,
+  text: string,
+) {
+  const to = worker.message.tracks.reduce((sum, t) => sum + t.duration, 0);
+  await say(
+    page,
+    {
+      type: "piece",
+      piece: { from: 0, to, lines: [{ start: 2000, end: 5000, text }] },
+    },
+    { type: "finished" },
+  );
+}
+
 const transcribe = (dialog: ReturnType<Page["getByRole"]>) =>
   dialog.getByRole("button", { name: "Transcribe in this browser" });
 
@@ -108,7 +142,7 @@ test.describe("on a computer", () => {
   });
 
   test("transcribes, stops and goes on", async ({ page, audiobookDir }) => {
-    await pretendComputer(page);
+    await pretendDevice(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
 
@@ -116,7 +150,11 @@ test.describe("on a computer", () => {
     await expect(dialog.getByLabel("Spoken language")).toHaveValue("de");
     await transcribe(dialog).click();
     const first = await startedWorker(page, 1);
-    expect(first.message).toMatchObject({ language: "de", from: 0 });
+    expect(first.message).toMatchObject({
+      model: best,
+      language: "de",
+      from: 0,
+    });
     await expect(dialog).toContainText("Keep this tab open");
     await say(
       page,
@@ -176,7 +214,56 @@ test.describe("on a computer", () => {
       page.getByText(`“${title}” is transcribed`, { exact: true }),
     ).toBeVisible();
     await expect(
-      dialog.getByText(/^Made in the browser on .+ 2 lines$/),
+      dialog.getByText(
+        /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 2 lines$/,
+      ),
+    ).toBeVisible();
+  });
+
+  test("offers two models and makes a finished transcript anew", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+
+    const dialog = await openTranscript(page, book.id);
+    const models = dialog.getByRole("group", { name: "Speech model" });
+    await expect(
+      models.getByRole("radio", { name: "Best quality" }),
+    ).toBeChecked();
+    await expect(
+      models.getByRole("link", { name: "Made by Cohere" }).first(),
+    ).toHaveAttribute(
+      "href",
+      "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
+    );
+    await expect(dialog).toContainText("the device may get hot");
+    await models.getByRole("radio", { name: "Small" }).check();
+    await transcribe(dialog).click();
+    const first = await startedWorker(page, 1);
+    expect(first.message).toMatchObject({ model: small, from: 0 });
+    await finish(page, first, "Der Schnee lag tief.");
+    await expect(
+      dialog.getByText(/with Cohere Transcribe 2\.0 Nano · 1 line$/),
+    ).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Transcribe again" }).click();
+    await expect(dialog).toContainText(
+      "This replaces the transcript that is there.",
+    );
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByRole("button", { name: "Transcribe again" }).click();
+    await transcribe(dialog).click();
+    const second = await startedWorker(page, 2);
+    expect(second.message).toMatchObject({ model: best, from: 0 });
+    await finish(page, second, "Der Schnee lag hoch.");
+    await expect(
+      dialog.getByText(/with Cohere Transcribe 2\.0 · 1 line$/),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Transcribe again" }),
     ).toBeVisible();
   });
 
@@ -184,7 +271,7 @@ test.describe("on a computer", () => {
     page,
     audiobookDir,
   }) => {
-    await pretendComputer(page);
+    await pretendDevice(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
     const line = page.getByRole("button", { name: `Transcribing “${title}”` });
@@ -219,7 +306,7 @@ test.describe("on a computer", () => {
     page,
     audiobookDir,
   }) => {
-    await pretendComputer(page);
+    await pretendDevice(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
 
@@ -237,24 +324,72 @@ test.describe("on a computer", () => {
   });
 });
 
+test("offers a phone only what runs on it", async ({ page, audiobookDir }) => {
+  const userAgent =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/605";
+  await pretendDevice(page, { userAgent });
+  await setupAdmin(page);
+  const book = await addAudiobook(page, audiobookDir, "de");
+
+  const dialog = await openTranscript(page, book.id);
+  await expect(dialog).toContainText(small);
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expect(dialog).not.toContainText("Best quality");
+  await expect(dialog).toContainText("Better not over mobile data.");
+  await transcribe(dialog).click();
+  const worker = await startedWorker(page, 1);
+  expect(worker.message).toMatchObject({ model: small, from: 0 });
+  await expect(dialog).toContainText("Keep this page open and in front");
+  const stored = page.waitForResponse((response) =>
+    response.url().endsWith("/transcript/lines"),
+  );
+  await say(page, { type: "piece", piece: { from: 0, to: 10_000, lines: [] } });
+  await stored;
+  await dialog.getByRole("button", { name: "Stop" }).click();
+  await expect(dialog.getByRole("button", { name: /^Continue/ })).toBeVisible();
+});
+
+test("offers to start over what another device began", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await addAudiobook(page, audiobookDir, "de");
+  const { files } = await (
+    await page.request.get(`/api/v1/books/${book.id}`)
+  ).json();
+  const url = `/api/v1/files/${files[0].id}/transcript`;
+  const { createdAt } = await (await page.request.get(url)).json();
+  const saved = await page.request.post(`${url}/lines`, {
+    data: { createdAt, model: best, from: 0, to: 10_000, lines: [] },
+  });
+  expect(saved.status()).toBe(200);
+
+  await pretendDevice(page, { userAgent: "Mozilla/5.0 (Linux; Android 16)" });
+  const dialog = await openTranscript(page, book.id);
+  await expect(dialog).toContainText(
+    "started with Cohere Transcribe 2.0, which does not run here",
+  );
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  const worker = await startedWorker(page, 1);
+  expect(worker.message).toMatchObject({ model: small, from: 0 });
+});
+
 test("explains why it cannot transcribe", async ({ page, audiobookDir }) => {
   await setupAdmin(page);
   const book = await addAudiobook(page, audiobookDir, "sv");
 
-  const isPhone = test.info().project.name === "phone";
-  if (!isPhone) await pretendComputer(page, { hasGraphics: false });
+  await pretendDevice(page, { hasGraphics: false });
   const dialog = await openTranscript(page, book.id);
   await expect(dialog).toContainText(
-    isPhone
-      ? "Transcribing works only on a computer."
-      : "Try a current version of Chrome, Safari or Firefox.",
+    "Try a current version of Chrome, Safari or Firefox.",
   );
   await expect(transcribe(dialog)).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: "Upload a transcript" }),
   ).toBeVisible();
 
-  await pretendComputer(page);
+  await pretendDevice(page);
   await openTranscript(page, book.id);
   await expect(dialog).toContainText(
     "The speech model does not know this audiobook's language (Swedish).",
