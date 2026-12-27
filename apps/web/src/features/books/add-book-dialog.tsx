@@ -519,14 +519,15 @@ function AddBook({
               replaceFile(staged);
             }}
             onOpenBook={onDone}
-          />
-          {session?.user.role === "admin" && (
-            <p className="text-ink-muted text-sm">
-              <Link to="/settings/import-audiobooks" onClick={onDone}>
-                {tAudiobooks("add.importMany")}
-              </Link>
-            </p>
-          )}
+          >
+            {session?.user.role === "admin" && (
+              <p className="text-ink-muted text-sm">
+                <Link to="/settings/import-audiobooks" onClick={onDone}>
+                  {tAudiobooks("add.importMany")}
+                </Link>
+              </p>
+            )}
+          </AddAudiobook>
           {file?.kind === "audiobook" && (
             <>
               <StagedAudiobookCard

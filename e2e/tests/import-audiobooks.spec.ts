@@ -79,3 +79,29 @@ test("a skipped audiobook stays in the import folder", async ({
     page.getByRole("combobox", { name: "What to do with Guards! Guards!" }),
   ).toBeHidden();
 });
+
+test("the link to the import page holds still while the folder's list loads", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "On a wide screen the centred dialog moves as it grows");
+  await setupAdmin(page);
+  fillImportFolder(audiobookDir);
+  const list = Promise.withResolvers<void>();
+  await page.route("**/api/v1/uploads/import", async (route) => {
+    await list.promise;
+    await route.continue();
+  });
+
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
+  await dialog.getByRole("link", { name: /^Many audiobooks/ }).hover();
+  // A click counts only when press and release land on the same element.
+  await page.mouse.down();
+  list.resolve();
+  await expect(dialog.getByRole("button", { name: /^Ann/ })).toBeVisible();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/settings\/import-audiobooks$/);
+});
