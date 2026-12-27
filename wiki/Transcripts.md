@@ -116,6 +116,8 @@ around them. Some limits:
 - A transcript with one word per line finds two words at most.
 - If someone else replaces the audiobook while you have a list of lines open,
   the old lines stay until the list reloads.
+- If your phone still has the old version of a replaced audiobook, you can play
+  a found line once the new version has downloaded.
 
 ## Read along
 
@@ -135,8 +137,8 @@ transcript is not finished, it ends with "Transcribed up to here".
 
 In the phone apps, the screen stays on while you read along, and a downloaded
 audiobook has its text without a connection too. With VoiceOver or TalkBack on,
-the text does not scroll by itself; **Back to the current line** scrolls to the
-line being spoken.
+the text does not scroll by itself; **Back to the current line** takes you to
+the line being spoken.
 
 ## The files beside the audio
 

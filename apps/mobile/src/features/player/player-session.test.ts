@@ -32,6 +32,8 @@ const phone = vi.hoisted(() => ({
   },
   sessionChanged: undefined as unknown as () => void,
   downloadWhileListening: vi.fn(async (_: object, _again: boolean) => true),
+  downloadAutomatically: vi.fn(async (_userId: string) => {}),
+  letGoOfFile: vi.fn(),
   currentState: "active",
   nativeWait: undefined as ((ms: number) => Promise<void>) | undefined,
   appState: [] as ((state: string) => void)[],
@@ -85,12 +87,13 @@ vi.mock("../../local-db.ts", () => ({
 }));
 vi.mock("../books/thumbnails.ts", () => ({ thumbnailFile: () => null }));
 vi.mock("../downloads/files.ts", () => ({
-  holdFile: () => () => {},
+  holdFile: () => phone.letGoOfFile,
   trackUri: (_: string, track: { position: number }) =>
     `file:///${track.position}.mp3`,
 }));
 vi.mock("../downloads/downloads.ts", () => ({
   downloadWhileListening: phone.downloadWhileListening,
+  downloadAutomatically: phone.downloadAutomatically,
 }));
 vi.mock("../quick-actions/quick-actions.ts", () => ({
   syncQuickActions: () => {},
@@ -222,6 +225,18 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+test("closing the player fetches a replaced audiobook that waited for it", async () => {
+  const h = await setup();
+  await h.open();
+  expect(phone.downloadAutomatically).not.toHaveBeenCalled();
+
+  player.closePlayer();
+  expect(phone.downloadAutomatically).toHaveBeenCalledExactlyOnceWith(
+    h.admin.id,
+  );
+  expect(phone.letGoOfFile).toHaveBeenCalledBefore(phone.downloadAutomatically);
 });
 
 test("a paused player leaves a place saved on another device alone", async () => {
