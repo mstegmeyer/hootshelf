@@ -1,7 +1,8 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  menu: "Transcript…",
+  add: "Transcript toevoegen",
+  manage: "Transcript beheren",
   title: "Transcript",
   intro:
     "Met een transcript kun je in dit luisterboek een zin zoeken, vanaf daar luisteren en meelezen tijdens het luisteren.",
@@ -58,8 +59,8 @@ export default {
   outdatedText:
     "Op dit apparaat staat het oude nog. Het nieuwe wordt vanzelf via wifi gedownload zodra de speler gesloten is. Daarna kun je deze zin afspelen.",
   readAlong: {
-    action: "Meelezen",
-    close: "Tekst sluiten",
+    action: "Transcript",
+    close: "Transcript sluiten",
     back: "Terug naar de huidige regel",
     end: "Tot hier getranscribeerd",
   },

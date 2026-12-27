@@ -149,7 +149,11 @@ export function AudiobookRow({
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={() => setDialog("transcript")}>
-              {t("transcripts:menu")}
+              {t(
+                transcript?.transcript === null
+                  ? "transcripts:add"
+                  : "transcripts:manage",
+              )}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("replace")}>
               {t("books:contents.newVersion")}

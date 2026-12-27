@@ -1,5 +1,6 @@
 const transcripts = {
-  menu: "Transcript…",
+  add: "Add a transcript",
+  manage: "Manage transcript",
   title: "Transcript",
   intro:
     "With a transcript you can search this audiobook for a line, play from there, and read along while you listen.",
@@ -56,8 +57,8 @@ const transcripts = {
   outdatedText:
     "This device still has the old one. The new one downloads by itself on Wi‑Fi once the player is closed. After that you can play this line.",
   readAlong: {
-    action: "Read along",
-    close: "Close the text",
+    action: "Transcript",
+    close: "Close the transcript",
     back: "Back to the current line",
     end: "Transcribed up to here",
   },

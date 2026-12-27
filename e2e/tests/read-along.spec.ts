@@ -52,7 +52,7 @@ async function readAlong(
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Just looking" }).click();
   const player = await controls(page, book.title);
-  await player.getByRole("button", { name: "Read along" }).click();
+  await player.getByRole("button", { name: "Transcript", exact: true }).click();
   await expect(line(player, 0)).toBeVisible();
   return player;
 }
@@ -189,7 +189,7 @@ test("Space pauses after a click on a line", async ({ page, audiobookDir }) => {
   ).toBeVisible();
   await expect(line(player, 3)).toBeVisible();
 
-  await player.getByRole("button", { name: "Close the text" }).click();
+  await player.getByRole("button", { name: "Close the transcript" }).click();
   await page.keyboard.press("Space");
   await expect(
     player.getByRole("button", { name: "Pause", exact: true }),
@@ -255,11 +255,14 @@ test("reading along with the keyboard", async ({ page, audiobookDir }) => {
     step: 1000,
   });
   await pause(player);
-  const button = player.getByRole("button", { name: "Read along" });
+  const button = player.getByRole("button", {
+    name: "Transcript",
+    exact: true,
+  });
   await expect(button).toHaveAttribute("aria-expanded", "true");
   await expect(player.locator("[data-line][tabindex='0']")).toHaveCount(1);
 
-  await player.getByRole("button", { name: "Close the text" }).focus();
+  await player.getByRole("button", { name: "Close the transcript" }).focus();
   await page.keyboard.press("Tab");
   await expect(player.locator("[data-line]:focus")).toHaveCount(1);
   const from = await player
@@ -317,7 +320,10 @@ test("the open text grows with its transcript and goes with it", async ({
 
   expect((await page.request.delete(url)).ok()).toBe(true);
   await comeBack();
-  const button = player.getByRole("button", { name: "Read along" });
+  const button = player.getByRole("button", {
+    name: "Transcript",
+    exact: true,
+  });
   await expect(button).toBeHidden();
   await expect(line(player, 0)).toBeHidden();
 

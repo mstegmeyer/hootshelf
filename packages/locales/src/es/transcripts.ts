@@ -1,7 +1,8 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  menu: "Transcripción…",
+  add: "Añadir una transcripción",
+  manage: "Gestionar la transcripción",
   title: "Transcripción",
   intro:
     "Con una transcripción puedes buscar una frase en este audiolibro, escuchar desde ahí y seguir el texto mientras escuchas.",
@@ -58,8 +59,8 @@ export default {
   outdatedText:
     "Este dispositivo todavía tiene el antiguo. El nuevo se descarga solo por Wi‑Fi cuando el reproductor está cerrado. Después podrás reproducir esta frase.",
   readAlong: {
-    action: "Seguir el texto",
-    close: "Cerrar el texto",
+    action: "Transcripción",
+    close: "Cerrar la transcripción",
     back: "Volver a la línea actual",
     end: "Transcrito hasta aquí",
   },

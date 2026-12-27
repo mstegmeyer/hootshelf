@@ -1,7 +1,8 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  menu: "Transkript…",
+  add: "Transkript hinzufügen",
+  manage: "Transkript verwalten",
   title: "Transkript",
   intro:
     "Mit einem Transkript kannst du in diesem Hörbuch nach einer Stelle suchen, von dort aus hören und beim Hören mitlesen.",
@@ -58,8 +59,8 @@ export default {
   outdatedText:
     "Auf diesem Gerät ist noch das alte. Das neue wird im WLAN von selbst geladen, sobald der Player geschlossen ist. Danach kannst du diese Stelle abspielen.",
   readAlong: {
-    action: "Mitlesen",
-    close: "Text schließen",
+    action: "Transkript",
+    close: "Transkript schließen",
     back: "Zurück zur aktuellen Zeile",
     end: "Bis hierher transkribiert",
   },

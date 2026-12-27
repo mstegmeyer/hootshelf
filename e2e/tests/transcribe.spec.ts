@@ -104,9 +104,13 @@ async function addAudiobook(
   return book;
 }
 
-async function openTranscript(page: Page, bookId: string) {
+async function openTranscript(
+  page: Page,
+  bookId: string,
+  entry: "Add a transcript" | "Manage transcript" = "Add a transcript",
+) {
   await page.goto(`/books/${bookId}`);
-  await rowAction(page, contentsRow(page, "Audiobook"), "Transcript…");
+  await rowAction(page, contentsRow(page, "Audiobook"), entry);
   return page.getByRole("dialog", { name: "Transcript" });
 }
 
@@ -191,7 +195,7 @@ test.describe("on a computer", () => {
     await expect(dialog).toContainText("Transcribed up to");
     expect((await startedWorker(page, 1)).terminated).toBe(true);
 
-    await openTranscript(page, book.id);
+    await openTranscript(page, book.id, "Manage transcript");
     await dialog
       .getByRole("button", { name: /^Continue \(.+ of .+ done\)$/ })
       .click();
@@ -366,7 +370,7 @@ test("offers to start over what another device began", async ({
   expect(saved.status()).toBe(200);
 
   await pretendDevice(page, { userAgent: "Mozilla/5.0 (Linux; Android 16)" });
-  const dialog = await openTranscript(page, book.id);
+  const dialog = await openTranscript(page, book.id, "Manage transcript");
   await expect(dialog).toContainText(
     "started with Cohere Transcribe 2.0, which does not run here",
   );
