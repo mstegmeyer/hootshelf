@@ -45,9 +45,13 @@ const playedSeconds = (page: Page) =>
     .locator("audio")
     .evaluate((audio: HTMLAudioElement) => audio.currentTime);
 
-async function openTranscript(page: Page, bookId: string) {
+async function openTranscript(
+  page: Page,
+  bookId: string,
+  entry: "Add a transcript" | "Manage transcript" = "Add a transcript",
+) {
   await page.goto(`/books/${bookId}`);
-  await rowAction(page, contentsRow(page, "Audiobook"), "Transcript…");
+  await rowAction(page, contentsRow(page, "Audiobook"), entry);
   return page.getByRole("dialog", { name: "Transcript" });
 }
 
@@ -104,7 +108,7 @@ test("finding a line in an audiobook and playing from it", async ({
     player.getByRole("button", { name: "Back to where you were" }),
   ).toBeVisible();
 
-  const stored = await openTranscript(page, book.id);
+  const stored = await openTranscript(page, book.id, "Manage transcript");
   await stored.getByRole("button", { name: "Remove", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Remove the transcript?" })

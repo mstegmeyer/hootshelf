@@ -2,7 +2,7 @@
 
 A transcript is the text of an audiobook with the time of every line. With one
 you can [search for a line you remember](#searching-for-a-line) and play from
-there, and [read along](#read-along) while you listen, in the browser and in the
+there, and [read along](#reading-along) while you listen, in the browser and in the
 phone apps. In the [public demo](https://demo.hootshelf.com), _Aesop's Fables_ has
 one to try.
 
@@ -32,9 +32,9 @@ around them. Some limits:
 - If your phone still has the old version of a replaced audiobook, you can play
   a found line once the new version has downloaded.
 
-## Read along
+## Reading along
 
-**Read along** in the player opens the audiobook's text: above the player on a
+**Transcript** in the player opens the audiobook's text: above the player on a
 computer, in place of the cover on a phone. The line being spoken is marked and
 the text scrolls with it, at any speed.
 
@@ -56,11 +56,14 @@ the line being spoken.
 ## Adding a transcript
 
 On the book's page in the web app, open the audiobook's "…" menu and choose
-**Transcript…**. There you can
+**Add a transcript**. There you can
 
 - have your browser [write one](#transcribing-in-the-browser), or
 - [upload one](#uploading-a-transcript) that you have or
   [made yourself](#making-a-transcript-yourself).
+
+Once there is one, the menu has **Manage transcript** instead, where you can
+download, replace or remove it.
 
 Everyone in the household can add and remove transcripts, and one is there for
 all. The phone apps use them, but cannot add or remove any.

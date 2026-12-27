@@ -294,7 +294,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
   // Aesop's Fables has a transcript already.
   const untranscribed = await bookId(request, "Fairy Tales and Stories");
   await page.goto(`/books/${untranscribed}`);
-  await rowAction(page, contentsRow(page, "Audiobook"), "Transcript…");
+  await rowAction(page, contentsRow(page, "Audiobook"), "Add a transcript");
   const dialog = page.getByRole("dialog", { name: "Transcript" });
   await dialog
     .getByRole("button", { name: "Transcribe in this browser" })
@@ -318,7 +318,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
     .first()
     .click();
   const player = page.getByRole("region", { name: "Audiobook player" });
-  await player.getByRole("button", { name: "Read along" }).click();
+  await player.getByRole("button", { name: "Transcript", exact: true }).click();
   await player.locator("[aria-current=true][data-line]").waitFor();
   await shoot(page, "read-along", 1400);
 });

@@ -66,7 +66,7 @@ change these folders; see [Your files](Installation.md#your-files).
 
 ## An audiobook cannot be transcribed
 
-The **Transcript…** dialog says what is wrong. What you can do:
+The **Transcript** dialog says what is wrong. What you can do:
 
 - **It needs an HTTPS connection**: browsers let only pages with an HTTPS address
   use the graphics chip. See [Reverse proxy](Reverse-Proxy.md).

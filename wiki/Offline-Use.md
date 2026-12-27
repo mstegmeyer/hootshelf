@@ -37,5 +37,5 @@ meanwhile, under the same Wi-Fi rule, also when you removed its download
 before (see [Listening](Listening.md)). It stays until you remove it, also
 after you finish the book. An e-book is always downloaded before it opens.
 
-The [text to read along](Transcripts.md#read-along) comes with a downloaded
+The [text to read along](Transcripts.md#reading-along) comes with a downloaded
 audiobook. Searching for a line needs the server.
