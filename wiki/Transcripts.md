@@ -36,13 +36,13 @@ writes the transcript. The audio goes to no other service. It needs:
 
 There are two speech models to choose from:
 
-| | Best quality | Small |
-| --- | --- | --- |
-| Model | Cohere Transcribe 2.0 | Cohere Transcribe 2.0 Nano |
-| Download | 1.3 GB | 286 MB |
-| Runs on | computers | computers, phones and tablets |
-| Wrong words in our test, German | 2 of 100 | 3 of 100 |
-| Ten hours in Chrome on a Mac with an M4 Pro | about 30 minutes | less than half of that |
+|                                             | Best quality          | Small                         |
+| ------------------------------------------- | --------------------- | ----------------------------- |
+| Model                                       | Cohere Transcribe 2.0 | Cohere Transcribe 2.0 Nano    |
+| Download                                    | 1.3 GB                | 286 MB                        |
+| Runs on                                     | computers             | computers, phones and tablets |
+| Wrong words in our test, German             | 2 of 100              | 3 of 100                      |
+| Ten hours in Chrome on a Mac with an M4 Pro | about 30 minutes      | less than half of that        |
 
 Take **Best quality** if you can. **Small** is for phones, for computers with
 little memory (Best quality needs about 4 GB free), and for a transcript in a
