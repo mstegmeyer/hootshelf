@@ -56,6 +56,8 @@ A visitor sees your name and, for each book, the cover, title, authors and,
 unless `BUY_LINK=off`, the buy link. Nothing else about your household. The
 page asks search engines not to list it.
 
+![A shared wishlist as a visitor sees it, with one book the visitor is getting](images/wishlist.webp)
+
 With "I'll get this one", a visitor marks a book, so that nobody buys it twice.
 Everybody else then sees it as taken. No name is asked for, and anybody with the
 link can make a book available again. You are told that books can be taken, but

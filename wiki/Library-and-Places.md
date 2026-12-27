@@ -2,9 +2,17 @@
 
 The Library page shows every book the household owns, as a grid of covers or a
 list. Filter by place, genre, reading status, format, series and narrator, or
-search. The filters offer only what you have, with the number of books for
-each; the series and narrator filters appear with your first series and
-narrator.
+search. The filters offer only what you have, with the number of books for each;
+the series and narrator filters appear with your first series and narrator. The
+link "2 lent out" above the books shows only those.
+
+Books are sorted by the day they were added, or by title or author if you choose
+so, and within a series by their number.
+
+The search looks at titles, authors, narrators, series and ISBNs. In the
+browser, the / key goes to the search field. When no book matches, "Did you
+mean" names books with a similar title or author, and "Look up … in the
+catalogues" searches for a new book to add.
 
 The search also finds lines from audiobooks that have a
 [transcript](Transcripts.md). From three letters on, they are
@@ -37,6 +45,8 @@ without a connection:
    elsewhere or is not in your library, so you can put it aside at once.
 3. **Show list** shows what was not scanned, what belongs elsewhere and what is
    not in your library. Tap a book without a barcode to tick it.
+
+<img src="images/app-android-shelf-check.webp" width="32%" alt="The list of a shelf check in the Android app: two books not scanned, two lent out and six here">
 
 Put the differences right in the list: **Move here** records the new place of a
 book, **Not here** sets a missing one to "No location", and **Add** adds an

@@ -12,6 +12,18 @@ or a file, and each row's "…" menu holds what else you can do with it.
   <img src="images/app-android-book.webp" width="32%" alt="A book's page in the Android app">
 </p>
 
+## Changing the details
+
+"Edit details" ("Edit" in the phone apps) is where you correct a book's title,
+authors, genre, series, ISBN and the rest. When the book has an ISBN,
+**Load details from the catalogue** there looks it up again and replaces title,
+authors, cover, genre, the copies' format and the other details with what the
+[catalogues](Book-Catalogues-and-Covers.md) say. It asks first, because your own
+corrections are lost.
+
+The pencil on the cover changes only the cover; see
+[Adding books](Adding-Books.md).
+
 ## Narrators
 
 A book can name who reads it, under "Narrators" when you add or edit it. Its
@@ -24,5 +36,9 @@ Books that belong together are grouped into a series, in their order. The
 series is looked up with the book when the catalogues know it, and you can set
 it yourself when you edit the book. A book's page says which book of the series
 it is ("Book 2 of Dune"), and the library can be filtered by series.
+
+In the browser, a filtered series also shows the numbers you do not have, such
+as "Book 3 · not in the library", up to the last book you own. The "…" menu
+beside the series' name renames it, and deletes it when no book is left in it.
 
 ![The library filtered to the Dune series, with both books in their order](images/series.webp)

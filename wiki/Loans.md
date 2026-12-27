@@ -2,14 +2,48 @@
 
 Who has which of your books and since when, and what you borrowed from whom.
 
+![Loans: books lent out, books borrowed and the people involved](images/loans.webp)
+
+<img src="images/app-android-loans.webp" width="32%" alt="Loans in the Android app">
+
+## Lending a book
+
+Choose **Lend** on the book's page, beside the copy, or "Lend a book" on the
+Loans page ("Lend" in the phone apps). Enter who gets it and, if you agreed on
+one, the day it should be back by. The form tells you when somebody in the
+household is reading the book or wants to.
+
+## Borrowing a book
+
+"Add a borrowed book" on the Loans page ("Add" beside "Borrowed" in the phone
+apps) adds a book you borrowed. It does not become part of your library, but
+stays in your reading history after you give it back.
+
+## Due days and reminders
+
 A loan can have a day it should be back by. Loans past that day are marked
 overdue and listed first. In the phone apps, "Remind me when loans are due"
 under **More → Notifications** brings a notification at 9:00 on the day a book
 should be back, for every loan of the household; the first time you set a due
 date on a phone, the app asks whether it may notify you.
 
+To ask for a book back, open the loan's "…" menu and choose "Copy reminder"
+("Share reminder" in the phone apps): it gives you a short, friendly text to
+send.
+
+## When a book is back
+
+"Mark returned" ends a loan. It then moves to "Returned loans", with the days it
+lasted. "Edit loan" in the "…" menu changes the person, the dates and the note.
+"Delete loan" there is for one entered by mistake: it disappears from the
+history too.
+
+## People
+
+People you lend to or borrow from are just names; they need no account. The
+Loans page lists them under "People", where you can add and rename them.
+Somebody who appears in a loan, also a returned one, cannot be deleted.
+
+## Without a connection
+
 Lending, returning and editing a loan work offline in the phone apps too.
-
-![Loans: books lent out, books borrowed and the people involved](images/loans.webp)
-
-<img src="images/app-android-loans.webp" width="32%" alt="Loans in the Android app">
