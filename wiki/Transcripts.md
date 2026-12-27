@@ -44,10 +44,10 @@ longer. You can use Hootshelf meanwhile, or another tab, as long as this one sta
 open and the computer awake. Safari also pauses soon after the tab is hidden or
 covered by other windows, and goes on when you return to it.
 
-What is done is saved every few minutes and can be searched at once. After
-**Stop**, a closed tab or a restart, open the dialog again and choose
-**Continue**; any computer in the household can go on. More audiobooks wait in
-line in the same tab.
+What is done is saved every few minutes and can be searched at once. When the
+page is reloaded, it goes on by itself. After **Stop**, a closed tab or a restart,
+open the dialog again and choose **Continue**; any computer in the household can
+go on. More audiobooks wait in line in the same tab.
 
 If it does not start or stops early, see
 [Troubleshooting](Troubleshooting.md#an-audiobook-cannot-be-transcribed).

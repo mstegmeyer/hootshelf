@@ -180,6 +180,41 @@ test.describe("on a computer", () => {
     ).toBeVisible();
   });
 
+  test("goes on after the page is loaded again, but not after Stop", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendComputer(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const line = page.getByRole("button", { name: `Transcribing “${title}”` });
+
+    const dialog = await openTranscript(page, book.id);
+    await transcribe(dialog).click();
+    await startedWorker(page, 1);
+    const stored = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/transcript/lines") &&
+        response.request().method() === "POST",
+    );
+    await say(page, {
+      type: "piece",
+      piece: { from: 0, to: 10_000, lines: [] },
+    });
+    await stored;
+
+    await page.reload();
+    const { message } = await startedWorker(page, 1);
+    expect(message).toMatchObject({ language: "de", from: 10_000 });
+
+    await line.click();
+    await dialog.getByRole("button", { name: "Stop" }).click();
+    await expect(line).toBeHidden();
+    await page.reload();
+    await expect(contentsRow(page, "Audiobook")).toBeVisible();
+    await expect(line).toBeHidden();
+  });
+
   test("lets only that script run WebAssembly", async ({
     page,
     audiobookDir,

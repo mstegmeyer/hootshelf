@@ -76,6 +76,8 @@ const whenAwake = () =>
     check();
   });
 
+const rememberedKey = "transcripts.unfinished";
+
 /** Holds the app's one transcriber, so that it goes on whatever page is open. */
 export function TranscriberProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -92,6 +94,9 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
           : t("transcribe.failed", { title }),
     });
   };
+  const [remembered] = useState<Book[]>(() =>
+    JSON.parse(sessionStorage.getItem(rememberedKey) ?? "[]"),
+  );
   const [transcriber] = useState(() =>
     createTranscriber({
       calls: transcriberCalls(queryClient),
@@ -101,18 +106,22 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
         }),
       whenAwake,
       now: () => Date.now(),
+      // The tab's own storage, so that another tab does not start them too.
+      remember: (books) =>
+        sessionStorage.setItem(rememberedKey, JSON.stringify(books)),
       onEnd: (book, ending) => onEnd.current(book, ending),
     }),
   );
   const state = useSyncExternalStore(transcriber.subscribe, transcriber.get);
 
   useEffect(() => {
+    transcriber.resume(remembered);
     window.addEventListener("online", transcriber.sendNow);
     return () => {
       window.removeEventListener("online", transcriber.sendNow);
       transcriber.dispose();
     };
-  }, [transcriber]);
+  }, [transcriber, remembered]);
 
   useStayingAwake(state.current !== null);
 
