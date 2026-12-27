@@ -57,8 +57,6 @@ export default {
   readAlong: {
     action: "Meelezen",
     close: "Tekst sluiten",
-    note: "Een computer heeft deze tekst geschreven. Er kunnen fouten in staan.",
-    noteUploaded: "Deze tekst kan fouten bevatten.",
     back: "Terug naar de huidige regel",
     end: "Tot hier getranscribeerd",
   },

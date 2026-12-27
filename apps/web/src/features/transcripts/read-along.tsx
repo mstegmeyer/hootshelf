@@ -38,14 +38,11 @@ const lineIndex = (element: HTMLElement) => Number(element.dataset.line);
 export function ReadAlong({
   fileId,
   createdAt,
-  inBrowser,
   className,
 }: {
   fileId: string;
   /** The transcript's. */
   createdAt: number;
-  /** Whether it was made here and not uploaded. */
-  inBrowser: boolean;
   className?: string;
 }) {
   const { t } = useTranslation("transcripts");
@@ -180,13 +177,10 @@ export function ReadAlong({
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
-      <p className="border-border border-b px-[15px] pb-2 text-ink-muted text-xs">
-        {inBrowser ? t("readAlong.note") : t("readAlong.noteUploaded")}
-      </p>
       {error && !data && (
         <QueryError error={error} onRetry={() => void refetch()} />
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col border-border border-t">
         {/* biome-ignore lint/a11y/noStaticElementInteractions: only notices that the person scrolls */}
         <div
           ref={scroller}

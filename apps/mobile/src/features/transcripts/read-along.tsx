@@ -69,7 +69,7 @@ export function ReadAlong({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["transcripts", "audiobooks"]);
-  const { lines, until, inBrowser } = transcript;
+  const { lines, until } = transcript;
   const { playing, moves } = session;
   const { chapters } = session.line;
   const { rows, rowOfLine } = useMemo(
@@ -114,11 +114,8 @@ export function ReadAlong({
   }, []);
 
   return (
-    <View style={[styles.text, { height }]}>
+    <View style={[styles.card, { height }]}>
       {playing && <ScreenStaysOn />}
-      <Text style={styles.note}>
-        {inBrowser ? t("readAlong.note") : t("readAlong.noteUploaded")}
-      </Text>
       <View style={styles.lines}>
         <FlashList
           ref={list}
@@ -208,18 +205,17 @@ const LineRow = memo(function LineRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    text: { alignSelf: "stretch" },
-    note: {
-      fontSize: 13,
-      lineHeight: 18,
-      paddingBottom: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+    card: {
+      alignSelf: "stretch",
+      overflow: "hidden",
+      borderWidth: 1,
       borderColor: colors.border,
-      color: colors.inkMuted,
+      borderRadius: 12,
+      backgroundColor: colors.ground,
     },
-    lines: { flex: 1 },
+    lines: { flex: 1, paddingHorizontal: 6 },
     // Room below the last line for "Back to the current line".
-    content: { paddingBottom: 64 },
+    content: { paddingTop: 6, paddingBottom: 64 },
     chapter: {
       fontFamily: fonts.title,
       fontSize: 17,

@@ -57,8 +57,6 @@ export default {
   readAlong: {
     action: "Mitlesen",
     close: "Text schließen",
-    note: "Diesen Text hat ein Computer geschrieben. Er kann Fehler enthalten.",
-    noteUploaded: "Dieser Text kann Fehler enthalten.",
     back: "Zurück zur aktuellen Zeile",
     end: "Bis hierher transkribiert",
   },

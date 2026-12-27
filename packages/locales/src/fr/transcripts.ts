@@ -57,8 +57,6 @@ export default {
   readAlong: {
     action: "Suivre le texte",
     close: "Fermer le texte",
-    note: "Ce texte a été écrit par un ordinateur. Il peut contenir des erreurs.",
-    noteUploaded: "Ce texte peut contenir des erreurs.",
     back: "Revenir à la ligne en cours",
     end: "Transcrit jusqu’ici",
   },
