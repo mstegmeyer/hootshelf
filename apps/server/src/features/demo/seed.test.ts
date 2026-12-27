@@ -89,7 +89,7 @@ describe("demo seed", () => {
 
   it("fills the library", async () => {
     const { db } = await seeded();
-    expect(await db.$count(book)).toBe(36);
+    expect(await db.$count(book)).toBe(38);
     expect(await db.$count(bookFile)).toBe(7);
     expect(await db.$count(location)).toBe(5);
     expect(await db.$count(loan)).toBe(3);
@@ -190,7 +190,7 @@ describe("demo seed", () => {
     const res = await request("/api/v1/reading/household/wishlists", { token });
     expect(res.status).toBe(200);
     const text = await res.text();
-    expect(text).toContain("Project Hail Mary");
+    expect(text).toContain("Children of Time");
     expect(text).toContain("Krabat");
     expect(await db.$count(wishMark)).toBe(1);
   });
@@ -410,7 +410,7 @@ describe("demo seed", () => {
 
   it("returns the printed books for covers", async () => {
     const { printed } = await seeded();
-    expect(printed).toHaveLength(29);
+    expect(printed).toHaveLength(31);
     expect(printed.every((p) => p.isbn.length === 13)).toBe(true);
   });
 
