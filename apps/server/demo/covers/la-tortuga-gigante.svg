@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>La tortuga gigante</title>
+  <rect width="800" height="1200" fill="#f3d9a4"/>
+  <circle cx="400" cy="640" r="190" fill="#e8743b"/>
+  <path d="M0 800C120 740 210 770 320 750S560 700 800 780V1200H0Z" fill="#7fa069"/>
+  <path d="M0 900C200 850 520 880 800 850V1200H0Z" fill="#4f7d54"/>
+  <path d="M60 1000C82 800 52 640 90 480" stroke="#5a3a22" stroke-width="22" fill="none" stroke-linecap="round"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(90 482) rotate(-150)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(90 482) rotate(-100)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(90 482) rotate(-50)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(90 482) rotate(-10)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(90 482) rotate(40)"/>
+  <path d="M742 1000C720 800 750 640 712 480" stroke="#5a3a22" stroke-width="22" fill="none" stroke-linecap="round"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(712 482) rotate(-150)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(712 482) rotate(-100)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(712 482) rotate(-50)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(712 482) rotate(-10)"/><path d="M0 0C50-46 130-44 176 6C120-10 60-4 0 0Z" fill="#23442f" transform="translate(712 482) rotate(40)"/>
+  <path d="M196 1030C180 1080 190 1108 214 1110H270L282 1040ZM520 1040L540 1110H596C616 1106 618 1076 604 1030Z" fill="#5b7a3c"/>
+  <path d="M610 962C660 900 700 850 744 868C786 886 778 946 740 960C700 972 680 1010 610 1030Z" fill="#6f9247"/><circle cx="742" cy="902" r="8" fill="#1d2b1f"/>
+  <path d="M176 1016L120 1048L190 1050Z" fill="#6f9247"/>
+  <path d="M150 1044C150 840 280 760 400 760S650 840 650 1044Z" fill="#2c5a3f"/>
+  <path d="M330 800H470L510 900L400 960L290 900ZM250 850L278 910L220 1000H176C184 930 210 880 250 850ZM550 850L522 910L580 1000H624C616 930 590 880 550 850ZM296 930L388 982V1020H250ZM504 930L412 982V1020H550Z" fill="#8fae5d"/>
+  <path d="M140 1030H660C668 1046 656 1062 640 1062H160C144 1062 132 1046 140 1030Z" fill="#c79b4b"/>
+  <path d="M0.1 1200q-7.5 -54.1 -22.7 -90.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M688.4 1200q0.7 -52.1 -1.6 -86.8" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M377.8 1200q-11.3 -45.2 10.7 -75.3" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M112.5 1200q3.5 -50.5 16.3 -84.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M306.1 1200q-11.3 -34.6 11.8 -57.6" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M473.9 1200q-0.9 -59.9 -13.3 -99.9" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M246.3 1200q-19.5 -73 -15.3 -121.7" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M460.8 1200q-19.5 -68.5 -5.8 -114.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M709.6 1200q-16.1 -58.2 5.5 -97" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M767.2 1200q16.1 -47.3 -24.1 -78.8" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M573.9 1200q18 -73.6 -10.7 -122.7" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M133.4 1200q17.9 -73.2 11.6 -122" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M799.8 1200q-2.7 -73.2 -12.2 -122" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M492.4 1200q18.1 -31.3 16.6 -52.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M281.4 1200q-19.9 -77.2 8.3 -128.7" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M760.9 1200q7.2 -59.7 0.5 -99.5" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M682.5 1200q17.1 -53.4 24.9 -89" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M340.3 1200q0.3 -73.8 -13.7 -123" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M38.3 1200q13.1 -32.8 -19.6 -54.7" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M280.6 1200q-4.9 -59.8 -1.4 -99.6" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M84.8 1200q-13 -50.5 3.7 -84.1" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M440.6 1200q-16.1 -79.9 24 -133.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M795.2 1200q2.6 -71.8 -6.5 -119.7" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M688.9 1200q0.1 -64.9 -9.7 -108.1" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M426.3 1200q18.5 -43.9 3.5 -73.1" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M728.3 1200q-13.6 -37.9 23.1 -63.2" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M552.7 1200q13.1 -45.5 -6.8 -75.9" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M703.2 1200q0.4 -56.1 -13.4 -93.5" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M80.3 1200q14.9 -73.1 -11.9 -121.8" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M606 1200q14.5 -48.4 -3.3 -80.6" stroke="#23442f" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <g fill="#23442f" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="112">La tortuga</text>
+    <text x="400" y="271" font-size="112">gigante</text>
+  </g>
+  <text x="400" y="337" fill="#23442f" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Horacio Quiroga</text>
+</svg>

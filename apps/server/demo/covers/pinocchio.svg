@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>Pinocchio</title>
+  <rect width="800" height="1200" fill="#2f7f86"/>
+  <ellipse cx="400" cy="780" rx="360" ry="430" fill="#37919a"/>
+  <ellipse cx="400" cy="780" rx="300" ry="364" fill="#2f7f86"/>
+  <ellipse cx="400" cy="780" rx="240" ry="298" fill="#37919a"/>
+  <ellipse cx="400" cy="780" rx="180" ry="232" fill="#2f7f86"/>
+  <path d="M250 1200C250 1040 320 1000 400 1000S550 1040 550 1200Z" fill="#c3322b"/>
+  <path d="M300 1010C330 972 470 972 500 1010C520 1040 280 1040 300 1010Z" fill="#fbf6e9"/>
+  <circle cx="380" cy="820" r="168" fill="#e3b277"/>
+  <path d="M212 800C220 640 330 610 400 620S548 690 548 800C480 740 300 740 212 800Z" fill="#5a3a22"/>
+  <path d="M210 742C300 690 470 690 556 742L470 420C464 398 440 398 430 418Z" fill="#f2c14e"/><path d="M210 742C300 690 470 690 556 742L550 772C460 724 304 724 212 772Z" fill="#c3322b"/>
+  <path d="M524 700C560 640 600 600 640 590C620 640 590 690 540 720Z" fill="#fbf6e9"/>
+  <path d="M430 824H716C734 824 734 860 716 860H430Z" fill="#c98f52"/><path d="M470 836H640M520 850H690" stroke="#a56f38" stroke-width="4" stroke-linecap="round"/>
+  <path d="M700 824C704 796 726 780 748 782C748 808 728 826 700 824Z" fill="#7fa069"/>
+  <circle cx="336" cy="808" r="24" fill="#fbf6e9"/><circle cx="452" cy="796" r="24" fill="#fbf6e9"/><circle cx="344" cy="808" r="11" fill="#2b2320"/><circle cx="460" cy="796" r="11" fill="#2b2320"/>
+  <circle cx="300" cy="872" r="22" fill="#d97b56" opacity=".7"/>
+  <path d="M340 912C370 946 430 946 456 908" stroke="#7a3a22" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M322 902v44M474 900v40" stroke="#a56f38" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="400" cy="1080" r="13" fill="#f2c14e"/><circle cx="400" cy="1140" r="13" fill="#f2c14e"/>
+  <g fill="#fbeed3" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="138">Pinocchio</text>
+  </g>
+  <text x="400" y="216" fill="#fbeed3" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Carlo Collodi</text>
+</svg>

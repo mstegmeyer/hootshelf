@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>Le petit chaperon rouge</title>
+  <rect width="800" height="1200" fill="#e8e3cf"/>
+  <path d="M20 460L125.6 680H77.2L160.8 847.2H37.6V900H2.4V847.2H-120.8L-37.2 680H-85.6Z" fill="#b9c4a5"/>
+  <path d="M116 377L234.3 623.5H180.1L273.8 810.8H135.7V870H96.3V810.8H-41.8L51.9 623.5H-2.3Z" fill="#b9c4a5"/>
+  <path d="M212 354L343 627H283L386.7 834.5H233.8V900H190.2V834.5H37.3L141 627H81Z" fill="#b9c4a5"/>
+  <path d="M308 401L420.6 635.5H369L458.1 813.7H326.8V870H289.2V813.7H157.9L247 635.5H195.4Z" fill="#b9c4a5"/>
+  <path d="M404 378L529.3 639H471.9L571 837.4H424.9V900H383.1V837.4H237L336.1 639H278.7Z" fill="#b9c4a5"/>
+  <path d="M500 425L606.8 647.5H557.9L642.4 816.6H517.8V870H482.2V816.6H357.6L442.2 647.5H393.2Z" fill="#b9c4a5"/>
+  <path d="M596 402L715.5 651H660.7L755.4 840.2H615.9V900H576.1V840.2H436.6L531.3 651H476.5Z" fill="#b9c4a5"/>
+  <path d="M692 319L824.2 594.5H763.6L868.3 803.9H714V870H670V803.9H515.7L620.4 594.5H559.8Z" fill="#b9c4a5"/>
+  <path d="M788 426L901.8 663H849.6L939.7 843.1H807V900H769V843.1H636.3L726.4 663H674.2Z" fill="#b9c4a5"/>
+  <path d="M-10 450L124.4 730H62.8L169.2 942.8H12.4V1010H-32.4V942.8H-189.2L-82.8 730H-144.4Z" fill="#6d8a67"/>
+  <path d="M154 379L305.4 694.5H236L355.9 934.3H179.2V1010H128.8V934.3H-47.9L72 694.5H2.6Z" fill="#5f7a5c"/>
+  <path d="M318 398L464.9 704H397.6L513.8 936.6H342.5V1010H293.5V936.6H122.2L238.4 704H171.1Z" fill="#6d8a67"/>
+  <path d="M482 417L624.3 713.5H559.1L671.8 938.8H505.7V1010H458.3V938.8H292.2L404.9 713.5H339.7Z" fill="#5f7a5c"/>
+  <path d="M646 436L783.8 723H720.6L829.7 941.1H669V1010H623V941.1H462.3L571.4 723H508.2Z" fill="#6d8a67"/>
+  <path d="M810 365L964.8 687.5H893.9L1016.4 932.6H835.8V1010H784.2V932.6H603.6L726.2 687.5H655.2Z" fill="#5f7a5c"/>
+  <path d="M0 930C220 890 560 900 800 940V1200H0Z" fill="#466350"/>
+  <path d="M0 1000C220 950 560 960 800 1010V1200H0Z" fill="#2f4a3a"/>
+  <path d="M330 1200C350 1110 470 1080 400 984C470 1060 560 1110 520 1200Z" fill="#e8e3cf"/>
+  <path d="M400 690C452 690 474 738 470 790C520 850 540 940 548 1040H252C260 940 280 850 330 790C326 738 348 690 400 690Z" fill="#c3322b"/>
+  <path d="M400 722C434 722 446 752 444 784C440 816 422 832 400 832S360 816 356 784C354 752 366 722 400 722Z" fill="#7d1f1c"/>
+  <path d="M400 742C424 742 432 762 430 784C427 806 416 818 400 818S373 806 370 784C368 762 376 742 400 742Z" fill="#f4d9bd"/>
+  <path d="M372 772C376 750 392 746 400 746S424 750 428 772C414 762 386 762 372 772Z" fill="#6b4226"/>
+  <path d="M400 832V1040" stroke="#7d1f1c" stroke-width="6"/>
+  <path d="M376 1040v44M424 1040v44" stroke="#2b2320" stroke-width="20" stroke-linecap="round"/>
+  <path d="M494 946a46 52 0 0 1 92 0" fill="none" stroke="#7a5230" stroke-width="9"/><path d="M482 946H598L584 1016H496Z" fill="#b98237"/><path d="M482 946H598L594 966H486Z" fill="#fbf6e9"/>
+  <g fill="#1f3228"><path d="M640 1060V850L664 890H700L724 850V930C760 960 800 960 800 960V1100H640Z"/></g>
+  <path d="M658 922l18 8-18 8ZM708 922l-18 8 18 8Z" fill="#f2c14e"/>
+  <g fill="#7d1f1c" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="96">Le petit</text>
+    <text x="400" y="254" font-size="96">chaperon rouge</text>
+  </g>
+  <text x="400" y="320" fill="#7d1f1c" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Charles Perrault</text>
+</svg>

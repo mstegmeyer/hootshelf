@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>Het kasteel dat er niet was</title>
+  <rect width="800" height="1200" fill="#2a2c4d"/>
+  <circle cx="236" cy="520" r="78" fill="#ece6f2" opacity=".9"/>
+  <path d="M0 860L150 640L262 790L420 560L560 760L676 620L800 800V1200H0Z" fill="#3a3d66"/>
+  <g opacity=".82">
+  <path d="M300 960V700h18v-22h18v22h18v-22h18v22h18V960Z" fill="#7c7aa8"/>
+  <path d="M470 960V610h22v-22h22v22h22v-22h22v22h22V960Z" fill="#8d8ab8"/>
+  <path d="M370 960V770h26v-22h26v22h26v-22h26v22h26V960Z" fill="#6f6d9b"/>
+  <path d="M462 588L525 470L588 588Z" fill="#5a5888"/><path d="M294 678L345 590L396 678Z" fill="#5a5888"/>
+  <path d="M525 470V430l34 12-34 14" stroke="#ece6f2" stroke-width="4" fill="#c3322b"/>
+  <path d="M410 960V880a25 32 0 0 1 50 0V960Z" fill="#2a2c4d"/>
+  <path d="M336 776V750a9 12 0 0 1 18 0V776Z" fill="#3c3f63"/><path d="M336 856V830a9 12 0 0 1 18 0V856Z" fill="#3c3f63"/><path d="M516 696V670a9 12 0 0 1 18 0V696Z" fill="#f6c453"/><path d="M516 786V760a9 12 0 0 1 18 0V786Z" fill="#3c3f63"/><path d="M516 876V850a9 12 0 0 1 18 0V876Z" fill="#3c3f63"/>
+  </g>
+  <path d="M-20 900C140 850 260 934 420 894S680 854 820 900V990H-20Z" fill="#c9c4de" opacity="0.31"/>
+  <path d="M-20 955C140 905 260 989 420 949S680 909 820 955V1045H-20Z" fill="#c9c4de" opacity="0.403"/>
+  <path d="M-20 1010C140 960 260 1044 420 1004S680 964 820 1010V1100H-20Z" fill="#c9c4de" opacity="0.527"/>
+  <path d="M0 1080C240 1030 520 1070 800 1040V1200H0Z" fill="#15162c"/>
+  <path d="M632 1064c-6-46 2-84 22-84s28 38 22 84Z" fill="#0b0c1a"/><circle cx="654" cy="962" r="17" fill="#0b0c1a"/><path d="M628 958h52l-10-8c-4-18-28-18-32 0Z" fill="#0b0c1a"/><path d="M688 990L700 1066" stroke="#0b0c1a" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="330.4" cy="343.3" r="1.6" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="466" cy="469.3" r="2.3" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="785.3" cy="418.9" r="3.4" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="630.7" cy="419.2" r="2.1" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="558.7" cy="439.7" r="2.6" fill="#ece6f2" opacity="0.6"/>
+  <circle cx="555.9" cy="421.5" r="1.8" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="705.5" cy="419.4" r="2.9" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="685.8" cy="399.8" r="1.8" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="507.7" cy="371.6" r="2.8" fill="#ece6f2" opacity="0.9"/>
+  <circle cx="511.2" cy="366.2" r="3.6" fill="#ece6f2" opacity="0.8"/>
+  <circle cx="664.1" cy="378.5" r="2.2" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="473.6" cy="486.9" r="3.2" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="524.3" cy="422.2" r="2.6" fill="#ece6f2" opacity="0.8"/>
+  <circle cx="336.4" cy="465.5" r="3.5" fill="#ece6f2" opacity="0.4"/>
+  <circle cx="690.5" cy="417.8" r="3" fill="#ece6f2" opacity="0.4"/>
+  <circle cx="718.6" cy="496" r="3.7" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="407.3" cy="398.8" r="2.7" fill="#ece6f2" opacity="0.9"/>
+  <circle cx="675.6" cy="415.1" r="2" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="608" cy="498.9" r="2.3" fill="#ece6f2" opacity="0.4"/>
+  <circle cx="543.9" cy="493.6" r="3.6" fill="#ece6f2" opacity="0.4"/>
+  <circle cx="596.2" cy="455.9" r="3.6" fill="#ece6f2" opacity="0.6"/>
+  <circle cx="497.4" cy="369.2" r="3.8" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="393.4" cy="428.7" r="2.4" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="716.6" cy="344.4" r="2.9" fill="#ece6f2" opacity="0.8"/>
+  <circle cx="701.6" cy="463.5" r="1.9" fill="#ece6f2" opacity="0.5"/>
+  <circle cx="673.3" cy="464" r="1.7" fill="#ece6f2" opacity="0.8"/>
+  <circle cx="719.9" cy="400.5" r="2.4" fill="#ece6f2" opacity="0.7"/>
+  <circle cx="419.7" cy="353.3" r="2.8" fill="#ece6f2" opacity="0.8"/>
+  <g fill="#ece6f2" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="92">Het kasteel dat</text>
+    <text x="400" y="249" font-size="92">er niet was</text>
+  </g>
+  <text x="400" y="315" fill="#ece6f2" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Louis Couperus</text>
+</svg>

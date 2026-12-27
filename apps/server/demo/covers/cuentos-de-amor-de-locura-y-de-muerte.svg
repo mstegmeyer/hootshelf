@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200">
+  <title>Cuentos de amor de locura y de muerte</title>
+  <rect width="800" height="1200" fill="#5c1a2b"/>
+  <path d="M400 1010C230 890 170 790 200 690C226 604 340 590 400 690C460 590 574 604 600 690C630 790 570 890 400 1010Z" fill="#c3322b"/>
+  <path d="M400 1200C404 1100 396 1060 400 1010M400 1120C360 1100 330 1110 300 1080M400 1150C450 1120 480 1130 512 1096" stroke="#8fae5d" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <path d="M300 1080C262 1084 236 1064 226 1036C262 1032 292 1046 300 1080ZM512 1096C548 1096 574 1078 584 1048C546 1046 520 1062 512 1096Z" fill="#8fae5d"/>
+  <path d="M176 1010C100 940 150 860 236 880S360 950 400 880S500 730 590 790S700 900 640 960" fill="none" stroke="#1c2b22" stroke-width="42" stroke-linecap="round"/>
+  <path d="M176 1010C100 940 150 860 236 880S360 950 400 880S500 730 590 790S700 900 640 960" fill="none" stroke="#f2c14e" stroke-width="10" stroke-dasharray="4 34" stroke-linecap="round"/>
+  <path d="M664 936C690 966 676 1016 640 1030C604 1034 590 990 612 950Z" fill="#1c2b22"/><circle cx="630" cy="986" r="7" fill="#f2c14e"/><circle cx="656" cy="984" r="7" fill="#f2c14e"/><path d="M640 1030v34l-10 16M640 1064l12 14" stroke="#f5dfc0" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <g fill="#f5dfc0" text-anchor="middle" font-family="Literata Variable, Literata, Georgia, serif" font-weight="600">
+    <text x="400" y="150" font-size="84">Cuentos de amor</text>
+    <text x="400" y="241" font-size="84">de locura</text>
+    <text x="400" y="331" font-size="84">y de muerte</text>
+  </g>
+  <text x="400" y="397" fill="#f5dfc0" text-anchor="middle" font-family="Inter Variable, Inter, sans-serif" font-size="30" font-weight="500" letter-spacing="3">Horacio Quiroga</text>
+</svg>
