@@ -25,27 +25,6 @@ const mara = { email: "mara@example.com", password: "hootshelf" };
 /** The book looked up in the "Add a book" picture; not in the library. */
 const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
 
-/** Added to put Dune into a series of two. */
-const sequel = {
-  isbn: "9780593098233",
-  title: "Dune Messiah",
-  authors: ["Frank Herbert"],
-};
-
-/** Mara's wishlist gets these, besides the demo's own. */
-const wished = [
-  {
-    isbn: "9780593135204",
-    title: "Project Hail Mary",
-    authors: ["Andy Weir"],
-  },
-  {
-    isbn: "9780316300131",
-    title: "The Ministry for the Future",
-    authors: ["Kim Stanley Robinson"],
-  },
-];
-
 /** Invented audiobooks, as if they were waiting in the import folder. */
 const waiting = [
   {
@@ -161,20 +140,6 @@ async function waitForCovers(request: APIRequestContext) {
   console.warn("Some demo books have no cover");
 }
 
-/** The lookup's cover for the ISBN; Open Library sometimes needs a second try. */
-async function coverOf(request: APIRequestContext, isbn: string) {
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await request.get(`/api/v1/metadata/isbn/${isbn}`);
-    const found = res.ok() ? await res.json() : null;
-    if (found?.coverUrl) {
-      return { coverUrl: found.coverUrl, sources: found.sources };
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-  }
-  console.warn(`No cover found for ${isbn}`);
-  return {};
-}
-
 /** Saves what the page shows, `width` pixels wide. */
 async function shoot(page: Page, name: string, width: number) {
   await page.waitForLoadState("networkidle");
@@ -231,27 +196,12 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   await player.getByRole("button", { name: "Close the player" }).click();
   await player.waitFor({ state: "hidden" });
 
-  const edited = await request.patch(`/api/v1/books/${dune}`, {
-    data: { seriesName: "Dune", seriesPosition: 1 },
-  });
-  expect(edited.ok()).toBe(true);
-  const added = await request.post("/api/v1/books", {
-    data: {
-      ...sequel,
-      isbns: [sequel.isbn],
-      seriesName: "Dune",
-      seriesPosition: 2,
-      copy: { format: "paperback" },
-      ...(await coverOf(request, sequel.isbn)),
-    },
-  });
-  expect(added.status()).toBe(201);
   const allSeries = await request.get("/api/v1/series");
   const { items } = (await allSeries.json()) as {
     items: { id: string; name: string }[];
   };
   const duneSeries = items.find((s) => s.name === "Dune");
-  if (!duneSeries) throw new Error("The Dune series was not created.");
+  if (!duneSeries) throw new Error("The demo has no Dune series.");
   await page.goto(`/library?series=${duneSeries.id}`);
   await page.getByText("Dune Messiah").first().waitFor();
   await shoot(page, "series", 1400);
@@ -343,11 +293,7 @@ test("the wiki's screenshots of covers, reading and wishlists", async ({
   await shoot(page, "choose-cover", 1400);
 
   await page.goto(`/books/${await bookId(request, "Pride and Prejudice")}`);
-  await page
-    .getByRole("button", { name: /^(Read|Continue reading)$/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Just looking" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Contents" }).click();
   await page
     .getByRole("dialog", { name: "Contents" })
@@ -360,17 +306,6 @@ test("the wiki's screenshots of covers, reading and wishlists", async ({
     .waitFor();
   await shoot(page, "reader", 1400);
 
-  for (const { isbn, ...book } of wished) {
-    const added = await request.post("/api/v1/books", {
-      data: {
-        ...book,
-        isbns: [isbn],
-        wantToRead: true,
-        ...(await coverOf(request, isbn)),
-      },
-    });
-    expect(added.status()).toBe(201);
-  }
   const link = await request.post("/api/v1/reading/wishlist-link");
   const { token } = await link.json();
   const friend = await browser.newContext({
