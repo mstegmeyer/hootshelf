@@ -7,9 +7,24 @@ import {
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useKeepAwake } from "expo-keep-awake";
 import type { TFunction } from "i18next";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { TranscriptLines } from "../../data/transcripts.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -89,8 +104,9 @@ export function ReadAlong({
   );
   const follows = scrolledAfterMove !== moves && !screenReader;
   const list = useRef<FlashListRef<Row>>(null);
+  const placeRow = useRef<HostInstance>(null);
   const shownPlace = useRef(place);
-  const showPlace = useCallback((row: number) => {
+  const showPlace = useCallback(async (row: number) => {
     const isFar = Math.abs(row - shownPlace.current) > scrollsUpToRows;
     shownPlace.current = row;
     if (!list.current) return;
@@ -98,14 +114,14 @@ export function ReadAlong({
     const isTall =
       (list.current.getLayout(row)?.height ?? 0) >
       list.current.getWindowSize().height;
-    void list.current.scrollToIndex({
+    await list.current.scrollToIndex({
       index: row,
       viewPosition: isTall ? 0 : spokenLinePlace,
       animated: !isFar,
     });
   }, []);
   useEffect(() => {
-    if (follows) showPlace(place);
+    if (follows) void showPlace(place);
   }, [follows, place, showPlace]);
 
   const playLine = useCallback((start: number) => {
@@ -120,14 +136,15 @@ export function ReadAlong({
         <FlashList
           ref={list}
           data={rows}
-          extraData={current}
+          extraData={isPastEnd ? "end" : current}
           initialScrollIndex={place}
           initialScrollIndexParams={{ viewOffset: -spokenLinePlace * height }}
           keyExtractor={(_, index) => String(index)}
           getItemType={(row) => row.kind}
-          renderItem={({ item }) =>
+          renderItem={({ item, index }) =>
             item.kind === "line" ? (
               <LineRow
+                ref={index === place ? placeRow : undefined}
                 text={item.text}
                 start={item.start}
                 isCurrent={item.index === current}
@@ -138,7 +155,12 @@ export function ReadAlong({
                 {item.title}
               </Text>
             ) : (
-              <Text style={styles.end}>{t("readAlong.end")}</Text>
+              <Text
+                ref={index === place ? placeRow : undefined}
+                style={styles.end}
+              >
+                {t("readAlong.end")}
+              </Text>
             )
           }
           // A line that is added at the end must not move the text.
@@ -153,9 +175,16 @@ export function ReadAlong({
             <RowButton
               primary
               label={t("readAlong.back")}
-              onPress={() => {
+              onPress={async () => {
                 setScrolledAfterMove(null);
-                showPlace(place);
+                await showPlace(place);
+                // A screen reader would stay on this button.
+                if (screenReader && placeRow.current) {
+                  AccessibilityInfo.sendAccessibilityEvent(
+                    placeRow.current,
+                    "focus",
+                  );
+                }
               }}
             />
           </View>
@@ -172,11 +201,13 @@ function ScreenStaysOn() {
 }
 
 const LineRow = memo(function LineRow({
+  ref,
   text,
   start,
   isCurrent,
   onPlay,
 }: {
+  ref: Ref<HostInstance> | undefined;
   text: string;
   start: number;
   isCurrent: boolean;
@@ -186,6 +217,7 @@ const LineRow = memo(function LineRow({
   const { t } = useTranslation("transcripts");
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityHint={t("playFrom", { time: clock(start) })}
       accessibilityState={{ selected: isCurrent }}
