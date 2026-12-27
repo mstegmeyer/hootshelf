@@ -101,18 +101,18 @@ export function saveTranscript(
     fileId,
     createdAt,
     lines,
-    inBrowser,
+    model,
   }: {
     fileId: string;
     createdAt: number;
     lines: TranscriptLine[];
-    inBrowser?: boolean;
+    model?: string;
   },
 ) {
   removeTranscript(tx, fileId);
   const { id } = tx
     .insert(transcript)
-    .values({ fileId, createdAt, inBrowser })
+    .values({ fileId, createdAt, model })
     .returning({ id: transcript.id })
     .get();
   insertLines(tx, id, lines);

@@ -56,6 +56,10 @@ const TranscriptState = z
         inBrowser: z.boolean().openapi({
           description: "Whether it was made in the browser, not uploaded",
         }),
+        model: z.string().nullable().openapi({
+          description:
+            "The speech model that made it in the browser; null when it was uploaded",
+        }),
       })
       .nullable(),
   })
@@ -180,7 +184,7 @@ export const transcriptsRoutes = createRouter()
       tags: ["Files"],
       summary: "Add a piece of an audiobook's transcript",
       description:
-        "For a transcript that is made bit by bit. The first piece starts at 0, each further one where the saved lines end, else 409 `transcript_moved_on`. A piece that ends at the audiobook's length completes the transcript. A piece or a line that does not fit the audiobook gives 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
+        "For a transcript that is made bit by bit. The first piece starts at 0, each further one where the saved lines end and from the same `model`, else 409 `transcript_moved_on`. The first piece also takes the place of the transcript whose `createdAt` it names in `replaces`. A piece that ends at the audiobook's length completes the transcript. A piece or a line that does not fit the audiobook gives 400 `invalid_transcript`, a `createdAt` of audio that was replaced since 409 `audiobook_replaced`, and an e-book 400 `not_audiobook`.",
       middleware: [requireRoom] as const,
       request: {
         params: FileParams,
@@ -190,6 +194,14 @@ export const transcriptsRoutes = createRouter()
             "application/json": {
               schema: z.object({
                 createdAt: z.number().int(),
+                // The only model there was before pages named theirs.
+                model: z
+                  .string()
+                  .min(1)
+                  .max(100)
+                  .default("Cohere Transcribe 2.0")
+                  .openapi({ description: "The speech model's name" }),
+                replaces: z.number().int().optional(),
                 from: z.number().int().openapi({
                   description: "Milliseconds on the whole book's timeline",
                 }),
