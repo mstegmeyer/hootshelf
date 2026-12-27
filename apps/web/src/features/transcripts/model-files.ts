@@ -118,6 +118,16 @@ async function download(
   return data;
 }
 
+/** Only workers can do this, so TypeScript's dom library leaves it out. */
+type WritableInPlace = FileSystemFileHandle & {
+  createSyncAccessHandle(): Promise<{
+    truncate(size: number): void;
+    write(data: Uint8Array<ArrayBuffer>): number;
+    flush(): void;
+    close(): void;
+  }>;
+};
+
 export async function browserFiles(): Promise<StoredFiles> {
   const root = await navigator.storage.getDirectory();
   const folder = await root.getDirectoryHandle("speech-model", {
@@ -133,11 +143,19 @@ export async function browserFiles(): Promise<StoredFiles> {
       }
     },
     async write(name, data) {
-      const handle = await folder.getFileHandle(name, { create: true });
-      // Replaces the file only on close, so none is ever half.
-      const writable = await handle.createWritable();
-      await writable.write(data);
-      await writable.close();
+      const handle = (await folder.getFileHandle(name, {
+        create: true,
+      })) as WritableInPlace;
+      // In place, as Safari never deletes the copy `createWritable` makes. A
+      // file left half has the wrong size and is loaded again.
+      const access = await handle.createSyncAccessHandle();
+      try {
+        access.truncate(0);
+        access.write(data);
+        access.flush();
+      } finally {
+        access.close();
+      }
     },
     async names() {
       // TypeScript's dom library does not know the folder's iteration yet.
