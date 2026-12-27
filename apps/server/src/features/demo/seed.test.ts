@@ -52,7 +52,9 @@ const jpeg = () =>
     .jpeg()
     .toBuffer();
 
-describe("demo seed", () => {
+// Nearly every test fills the whole demo, which takes a slow CI runner over five
+// seconds.
+describe("demo seed", { timeout: 20_000 }, () => {
   it("shifts dates by whole days", () => {
     expect(shiftDate("2026-11-15", 26)).toBe("2026-12-11");
     expect(shiftDate("2026-12-30", 3)).toBe("2027-01-02");

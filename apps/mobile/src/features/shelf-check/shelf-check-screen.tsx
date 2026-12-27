@@ -4,7 +4,7 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { type RefObject, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,18 +47,22 @@ export function ShelfCheckScreen() {
   const [finished, setFinished] = useState<OpenCheck>();
   const [opened, setOpened] = useState<CheckRow[]>(() => check?.rows ?? []);
   const [movedTogether, setMovedTogether] = useState<string[]>([]);
-  const askingWhere = useRef(false);
+  const coveredBySheet = useRef(false);
+  const list = useRef<FlatList<ShelfLine>>(null);
 
   useFocusEffect(
     useCallback(() => {
-      // Back from the question where a book stands, which is no new opening:
-      // the rows stay where they are, and "Undo all" stays on offer.
-      if (askingWhere.current) {
-        askingWhere.current = false;
+      // Back from the question where a book stands or from adding one, which
+      // is no new opening: the rows stay where they are, and "Undo all" stays
+      // on offer.
+      if (coveredBySheet.current) {
+        coveredBySheet.current = false;
         return;
       }
       setOpened(getCheck(localDb, id)?.rows ?? []);
       setMovedTogether([]);
+      // Android keeps the old offset even past the end of a shorter list.
+      list.current?.scrollToOffset({ offset: 0, animated: false });
     }, [id]),
   );
   // The place was deleted meanwhile.
@@ -74,12 +78,13 @@ export function ShelfCheckScreen() {
   return (
     <CheckList
       id={id}
+      list={list}
       check={shown}
       opened={opened}
       movedTogether={movedTogether}
       onMovedTogether={setMovedTogether}
-      onAskWhere={() => {
-        askingWhere.current = true;
+      onSheet={() => {
+        coveredBySheet.current = true;
       }}
       onFinish={() => {
         setFinished(shown);
@@ -92,22 +97,24 @@ export function ShelfCheckScreen() {
 
 function CheckList({
   id,
+  list,
   check,
   opened,
   movedTogether,
   onMovedTogether,
-  onAskWhere,
+  onSheet,
   onFinish,
 }: {
   id: string;
+  list: RefObject<FlatList<ShelfLine> | null>;
   check: OpenCheck;
   /** The rows as they were when the list was opened. */
   opened: CheckRow[];
   /** The copies "Move all here" moved, taken back together too. */
   movedTogether: string[];
   onMovedTogether: (copyIds: string[]) => void;
-  /** Called before the sheet with the places covers the list. */
-  onAskWhere: () => void;
+  /** Called before a sheet that asks about a book covers the list. */
+  onSheet: () => void;
   onFinish: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -141,7 +148,7 @@ function CheckList({
       onPlace(id);
       return;
     }
-    onAskWhere();
+    onSheet();
     pick({ kind: "shelf", title, subtitle, places: scope, onPick: onPlace });
   };
   const move = (copyIds: string[], locationId: string | null) =>
@@ -153,6 +160,7 @@ function CheckList({
 
   const add = (isbn13: string, title: string) => {
     if (reachable) {
+      onSheet();
       router.push({
         pathname: "/confirm-to-add",
         params: { isbn: isbn13, locationId: id },
@@ -258,6 +266,7 @@ function CheckList({
         </Toolbar>
       )}
       <FlatList
+        ref={list}
         data={lines}
         keyExtractor={(line) => line.key}
         renderItem={({ item }) => renderLine(item)}
