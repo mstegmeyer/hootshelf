@@ -141,7 +141,7 @@ function npmEntry({ name, folder }) {
     )
     .map((it) => it.name)
     .sort();
-  const holder = (author?.name ?? author)?.replace(/ *[<(].*/, "");
+  const holder = (author?.name ?? author)?.split(/ *[<(]/)[0];
   return {
     name,
     url: `https://www.npmjs.com/package/${name}`,
