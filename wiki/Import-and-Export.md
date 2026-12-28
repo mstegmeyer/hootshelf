@@ -59,6 +59,8 @@ server, one for each kind. An admin then adds many books at once:
   see [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
   [Moving from Audible](Moving-from-Audible.md) if that is where yours are.
 
+E-books in `/audiobook/_import` are listed too, but only until version 2.0.
+
 Wait until everything is copied before you open the page. It lists one row per
 book and proposes what to do with each: a new book, a file for a book you have
 already, or nothing. Change any row before starting the import.
