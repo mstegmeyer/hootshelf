@@ -6,6 +6,7 @@ import { withAndroidAuto } from "./plugins/android-auto.ts";
 import { withCarPlay } from "./plugins/car-play.ts";
 import { withCleartextTraffic } from "./plugins/cleartext-traffic.ts";
 import { withDownloadsOutOfBackup } from "./plugins/downloads-out-of-backup.ts";
+import { withOptionalFeatures } from "./plugins/optional-features.ts";
 import { withPhonePortraitLock } from "./plugins/phone-portrait-lock.ts";
 import { withReadiumAndroid } from "./plugins/readium-android.ts";
 import { withReadiumPods } from "./plugins/readium-pods.ts";
@@ -183,7 +184,9 @@ export default withHomeWidget(
               withPhonePortraitLock(
                 withAccentTheme(
                   withCleartextTraffic(
-                    withDownloadsOutOfBackup(withAccentColor(config, accent)),
+                    withDownloadsOutOfBackup(
+                      withOptionalFeatures(withAccentColor(config, accent)),
+                    ),
                   ),
                   accent,
                 ),
