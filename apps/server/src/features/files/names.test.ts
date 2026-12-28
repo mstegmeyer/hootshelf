@@ -175,6 +175,7 @@ describe("e-books and audiobooks in one folder", () => {
 
     expect(free("_Import", ebookDir)).toBe("_Import (2)/_Import.epub");
     expect(free("_uploads", ebookDir)).toBe("_uploads (2)/_uploads.epub");
+    expect(free("_Import", audiobookDir)).toBe("_Import (2)/_Import.epub");
     expect(free("_uploads", audiobookDir)).toBe("_uploads/_uploads.epub");
   });
 });

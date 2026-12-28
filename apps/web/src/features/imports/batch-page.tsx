@@ -61,6 +61,7 @@ export function BatchPage<T extends BatchItem>({
   title,
   subtitle,
   empty,
+  note,
   items,
   details,
   send,
@@ -73,6 +74,8 @@ export function BatchPage<T extends BatchItem>({
   title: string;
   subtitle: ReactNode;
   empty: string;
+  /** Stands above the list. */
+  note?: string;
   items: UseInfiniteQueryResult<
     InfiniteData<{ items: T[]; nextCursor?: string | null }>
   >;
@@ -221,6 +224,7 @@ export function BatchPage<T extends BatchItem>({
               ) : (
                 <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
               ))}
+            {note && <p className="mb-3 text-ink-muted text-sm">{note}</p>}
             {!hasNextPage &&
               tools?.(
                 list.filter((item) => chosenOption(item, chosen) === "new"),

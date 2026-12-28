@@ -3,7 +3,9 @@ const imports = {
   subtitle:
     "EPUBs and PDFs copied into the import folder on the server, a Calibre library too",
   empty:
-    "The import folder holds no e-books. Copy EPUB or PDF files, or a Calibre library, into _import in the audiobook folder, then check again.",
+    "The import folder holds no e-books. Copy EPUB or PDF files, or a Calibre library, into _import in the e-book folder, then check again.",
+  inAudiobookFolder:
+    "Some of these e-books are in _import in the audiobook folder. Version 2 will no longer look there: from now on, copy e-books into _import in the e-book folder.",
   checkAgain: "Check again",
   reading: "Reading the import folder…",
   actionLabel: "What to do with {{title}}",

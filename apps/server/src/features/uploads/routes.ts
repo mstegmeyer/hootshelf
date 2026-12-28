@@ -128,7 +128,11 @@ const BatchItem = z
   .object({
     key: z.string().openapi({
       description:
-        "The first file's path in the import folder, which names the item",
+        "Names the item: the first file's path in the import folder, after `/audiobook/` for one in the audiobook folder",
+    }),
+    importFolder: z.enum(["ebook", "audiobook"]).openapi({
+      description:
+        "The folder whose `_import` holds the item. `audiobook` is deprecated: from 2.0 on, e-books are imported only from the e-book folder.",
     }),
     files: z.array(
       z.object({
@@ -178,7 +182,7 @@ const BatchLookup = z
   .object({
     foundBy: z.enum(foundBy).nullable().openapi({
       description:
-        "`isbn`: the files name the ISBN; `printed_isbn`: it is printed in the text, and the catalogue's title fits; `title_author`: title and first author fit, but the edition is a guess, so its ISBN is not the book's; null without a match",
+        "`isbn`: the files name the ISBN; `printed_isbn`: it is printed in the text, and the catalogue's title fits; `title_author`: title and first author fit, but the edition is a guess, so its ISBN is not the book's and its page count is left out; null without a match",
     }),
     match: Candidate.nullable().openapi({
       description: "The book, when the lookup is sure of it",
@@ -322,7 +326,7 @@ export const uploadsRoutes = createRouter()
       summary: "Propose books for the e-books in the import folder",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
+        "Admins only. Every EPUB and PDF below `_import` inside the e-book folder, then those inside the audiobook folder (deprecated, until 2.0), hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
       request: { query: BatchQuery },
       responses: {
         200: json(
@@ -363,10 +367,7 @@ export const uploadsRoutes = createRouter()
       },
     }),
     async (c) => {
-      const cover = await batchCover(
-        c.var.paths.importDir,
-        c.req.valid("query").key,
-      );
+      const cover = await batchCover(c.var.paths, c.req.valid("query").key);
       if (!cover) {
         throw new ApiError(404, "not_found", "The item has no cover");
       }

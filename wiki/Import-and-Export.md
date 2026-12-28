@@ -50,15 +50,16 @@ entries that already exist with the same book, status and finish date.
 
 ## The import folder
 
-E-books and audiobooks you have as files go into the server's import folder,
-`/audiobook/_import`. One folder serves both, so you copy a collection to a
-single place, whatever it holds. An admin then adds many books at once:
+E-books and audiobooks you have as files go into an import folder on the
+server, one for each kind. An admin then adds many books at once:
 
-- **Import e-books** takes EPUB and PDF files and whole Calibre libraries; see
-  [E-books](E-books.md#importing-many-e-books-at-once).
-- **Import audiobooks** takes M4B, M4A and MP3 files; see
-  [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
+- **Import e-books** takes EPUB and PDF files and whole Calibre libraries from
+  `/ebook/_import`; see [E-books](E-books.md#importing-many-e-books-at-once).
+- **Import audiobooks** takes M4B, M4A and MP3 files from `/audiobook/_import`;
+  see [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once), or
   [Moving from Audible](Moving-from-Audible.md) if that is where yours are.
+
+E-books in `/audiobook/_import` are listed too, but only until version 2.0.
 
 Wait until everything is copied before you open the page. It lists one row per
 book and proposes what to do with each: a new book, a file for a book you have
