@@ -30,6 +30,7 @@ import { addCopy, moveCopies, removeCopy, updateCopy } from "./copies.ts";
 import { readCover, removeCover } from "./covers.ts";
 import { getBook } from "./detail.ts";
 import { editBook, replaceCover } from "./edit.ts";
+import { findKnown } from "./known.ts";
 import {
   libraryFacets,
   librarySummary,
@@ -233,6 +234,42 @@ export const BookMatch = z
       }),
   })
   .openapi("BookMatch");
+
+const KnownBook = BookMatch.omit({ reason: true })
+  .extend({
+    match: z.enum(["isbn", "title_author", "text"]).openapi({
+      description:
+        "`isbn` and `title_author` as the `reason` of a `BookMatch`; `text`: found by `q`",
+    }),
+    inLibrary: z.boolean().openapi({
+      description: "The household owns it, with at least one copy or file",
+    }),
+  })
+  .openapi("KnownBook");
+
+const KnownQuery = z
+  .object({
+    q: z.string().trim().min(1).optional().openapi({
+      description: "A search, as `q` of `GET /books`",
+    }),
+    title: z.string().trim().min(1).optional(),
+    author: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .openapi({
+        type: "array",
+        items: { type: "string" },
+        description: "The authors that go with `title`, the first one first",
+      }),
+    isbn: Isbn.optional(),
+  })
+  .refine(
+    ({ q, title, author, isbn }) =>
+      q === undefined
+        ? title !== undefined || isbn !== undefined
+        : title === undefined && author === undefined && isbn === undefined,
+    { message: "Give either q, or title and/or isbn" },
+  );
 
 const BookFile = z
   .object({
@@ -488,6 +525,29 @@ export const booksRoutes = createRouter()
         suggestBooks(c.var.db, c.var.user.id, c.req.valid("query").q),
         200,
       ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/known",
+      tags: ["Books"],
+      summary: "Find the books the household knows",
+      description:
+        "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, the library's first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation and spacing. At most 20.",
+      request: { query: KnownQuery },
+      responses: {
+        200: json(z.object({ items: z.array(KnownBook) }), "The books found"),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { q, title = "", author = [], isbn } = c.req.valid("query");
+      const wanted =
+        q === undefined
+          ? { title, authors: [author].flat(), isbns: isbn ? [isbn] : [] }
+          : { q };
+      return c.json({ items: findKnown(c.var.db, c.var.user.id, wanted) }, 200);
+    },
   )
   .openapi(
     createRoute({
