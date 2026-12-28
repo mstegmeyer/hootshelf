@@ -3,7 +3,6 @@ import { type ReactNode, useRef } from "react";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
 
-/** The one time a password or key is shown. */
 export function NewSecret({
   title,
   secret,

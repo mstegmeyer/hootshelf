@@ -116,7 +116,7 @@ export function Assistants() {
 
         {created && (
           <NewSecret
-            title={`${t("apiKeyCreatedTitle")}: ${created.name}`}
+            title={t("apiKeyCreatedTitle", { name: created.name })}
             secret={created.secret}
             copyLabel={t("apiKeyCopy")}
             copiedMessage={t("apiKeyCopied")}
@@ -129,9 +129,10 @@ export function Assistants() {
           {revoke.error ? errorMessage(revoke.error) : undefined}
         </FormError>
 
-        {items.length === 0 ? (
+        {data && items.length === 0 && (
           <p className="text-ink-muted text-sm">{t("apiKeyEmpty")}</p>
-        ) : (
+        )}
+        {items.length > 0 && (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
               <li

@@ -84,7 +84,7 @@ const account = {
   apiKeyAccess: "Access",
   apiKeyWrite: "Read and write",
   apiKeyRead: "Read only",
-  apiKeyCreatedTitle: "New API key",
+  apiKeyCreatedTitle: "New API key: {{name}}",
   apiKeyShownOnce: "Shown only once.",
   apiKeyCopy: "Copy key",
   apiKeyCopied: "API key copied",

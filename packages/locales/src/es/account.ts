@@ -90,7 +90,7 @@ export default {
   apiKeyAccess: "Acceso",
   apiKeyWrite: "Lectura y escritura",
   apiKeyRead: "Solo lectura",
-  apiKeyCreatedTitle: "Nueva clave de API",
+  apiKeyCreatedTitle: "Nueva clave de API: {{name}}",
   apiKeyShownOnce: "Solo se muestra una vez.",
   apiKeyCopy: "Copiar clave",
   apiKeyCopied: "Clave de API copiada",
