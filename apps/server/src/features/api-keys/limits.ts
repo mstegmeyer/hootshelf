@@ -40,4 +40,4 @@ export function keyMay(
 }
 
 export const keyNotAllowed = () =>
-  new ApiError(403, "key_not_allowed", "An API key may not do this");
+  new ApiError(403, "key_not_allowed", "This API key may not do this");

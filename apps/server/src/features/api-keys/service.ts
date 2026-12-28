@@ -44,7 +44,6 @@ export function listApiKeys(db: Db, userId: string): ApiKeySummary[] {
     .all();
 }
 
-/** Creates a key and returns the plaintext secret once. */
 export function createApiKey(
   db: Db,
   clock: Clock,
@@ -68,7 +67,6 @@ export function createApiKey(
   return { apiKey: created, secret };
 }
 
-/** Revokes a key owned by the user. */
 export function revokeApiKey(
   db: Db,
   accountUser: SessionUser,

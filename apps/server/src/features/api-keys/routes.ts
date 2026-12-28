@@ -15,7 +15,6 @@ const ApiKey = z
   })
   .openapi("ApiKey");
 
-/** API key management routes, mounted at `/account/api-keys`. */
 export const apiKeysRoutes = createRouter()
   .openapi(
     createRoute({

@@ -170,6 +170,63 @@ const openToWriteKeys = [
   "POST /api/v1/sync/pull",
 ];
 
+const openToAllKeys = [
+  "GET /api/v1/books",
+  "GET /api/v1/books/:bookId/marks",
+  "GET /api/v1/books/:id",
+  "GET /api/v1/books/:id/cover",
+  "GET /api/v1/books/facets",
+  "GET /api/v1/books/languages",
+  "GET /api/v1/books/suggestions",
+  "GET /api/v1/books/summary",
+  "GET /api/v1/contacts",
+  "GET /api/v1/export/library.csv",
+  "GET /api/v1/export/reading.csv",
+  "GET /api/v1/files/:fileId",
+  "GET /api/v1/files/:fileId/info",
+  "GET /api/v1/files/:fileId/tracks",
+  "GET /api/v1/files/:fileId/tracks/:position",
+  "GET /api/v1/files/:fileId/transcript",
+  "GET /api/v1/files/:fileId/transcript.vtt",
+  "GET /api/v1/files/:fileId/transcript/lines",
+  "GET /api/v1/genres",
+  "GET /api/v1/imports/reading/:id",
+  "GET /api/v1/loans/borrowed",
+  "GET /api/v1/loans/lent",
+  "GET /api/v1/loans/returned",
+  "GET /api/v1/locations",
+  "GET /api/v1/marks",
+  "GET /api/v1/marks/shared",
+  "GET /api/v1/metadata/cover",
+  "GET /api/v1/metadata/covers",
+  "GET /api/v1/metadata/isbn/:isbn",
+  "GET /api/v1/metadata/search",
+  "GET /api/v1/metadata/url",
+  "GET /api/v1/reading/abandoned",
+  "GET /api/v1/reading/books/:bookId",
+  "GET /api/v1/reading/books/:bookId/household",
+  "GET /api/v1/reading/current",
+  "GET /api/v1/reading/finished",
+  "GET /api/v1/reading/household/activity",
+  "GET /api/v1/reading/household/current",
+  "GET /api/v1/reading/household/wishlists",
+  "GET /api/v1/reading/positions",
+  "GET /api/v1/reading/positions/:fileId",
+  "GET /api/v1/reading/want",
+  "GET /api/v1/series",
+  "GET /api/v1/session",
+  "GET /api/v1/statistics",
+  "GET /api/v1/statistics/finished",
+  "GET /api/v1/statistics/finished/undated",
+  "GET /api/v1/statistics/goals/:year",
+  "GET /api/v1/statistics/members",
+  "GET /api/v1/statistics/read",
+  "GET /api/v1/transcripts/search",
+  "GET /api/v1/uploads/:id",
+  "GET /api/v1/uploads/:id/cover",
+  "GET /api/v1/uploads/import",
+];
+
 async function setupKeys() {
   const app = createTestApp();
   const session = await app.setupAdmin();
@@ -203,16 +260,15 @@ describe("what an API key may do", () => {
   const routes = apiRoutes().filter((route) => !publicRoutes.includes(route));
   const changing = routes.filter((route) => !route.startsWith("GET "));
 
-  it("decides every route that changes something", () => {
-    for (const route of changing) {
-      const lists = [closedToKeys, openToWriteKeys].filter((list) =>
-        list.includes(route),
-      );
-      expect(lists, route).toHaveLength(1);
+  it("decides every route", () => {
+    const lists = [closedToKeys, openToWriteKeys, openToAllKeys];
+    for (const route of routes) {
+      expect(
+        lists.filter((list) => list.includes(route)),
+        `${route} has to be in exactly one of the lists`,
+      ).toHaveLength(1);
     }
-    for (const route of [...closedToKeys, ...openToWriteKeys]) {
-      expect(routes).toContain(route);
-    }
+    for (const route of lists.flat()) expect(routes).toContain(route);
   });
 
   it("refuses a write key of an admin exactly the closed routes", async () => {
@@ -316,7 +372,7 @@ describe("what an API key may do", () => {
     expect((await post("Bearer hoot_unknown")).status).toBe(401);
   });
 
-  it("is not fooled by an encoded path", async () => {
+  it("is not fooled by another spelling of a closed path", async () => {
     const { request, createKey } = await setupKeys();
     const { secret } = await createKey("write");
     for (const path of [
@@ -324,6 +380,8 @@ describe("what an API key may do", () => {
       "/api/v1/account%2Fapi-keys",
       "/api/v1/reading/%77ishlist-link",
       "/api/v1/%75sers",
+      "/api/v1/account/",
+      "/api/v1//account/api-keys",
     ]) {
       const res = await request(path, { token: secret });
       expect([403, 404], path).toContain(res.status);
