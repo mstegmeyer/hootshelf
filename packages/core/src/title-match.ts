@@ -5,7 +5,7 @@ import { fold } from "./fold.ts";
 
 type Named = { title: string; subtitle?: string | null; authors: string[] };
 
-const bracketsAtEnd = /\s*[([][^()[\]]*[)\]][\s*]*$/;
+const bracketsAtEnd = /[([][^()[\]]*[)\]][\s*]*$/;
 /** At most two digits after zeros, which keeps "Fahrenheit 451 - Roman" a title. */
 const seriesPrefix = /^(?:\D*\D\s?)?0*\d{1,2}\s+[-–—]\s+(?=\S)/;
 const subtitleStart = /:\s+|\s[-–—]\s+/;
@@ -14,11 +14,11 @@ const wordsOf = (text: string): string[] =>
   fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 function partsOf({ title, subtitle }: Named) {
-  let tidy = title.trim();
-  while (tidy.replace(bracketsAtEnd, "")) {
-    const shorter = tidy.replace(bracketsAtEnd, "");
-    if (shorter === tidy) break;
+  let tidy = "";
+  let shorter = title.trim();
+  while (shorter && shorter !== tidy) {
     tidy = shorter;
+    shorter = tidy.replace(bracketsAtEnd, "").trimEnd();
   }
   tidy = tidy.replace(seriesPrefix, "");
   const [main = tidy] = tidy.split(subtitleStart, 1);

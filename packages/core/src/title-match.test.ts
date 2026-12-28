@@ -124,3 +124,10 @@ it("tells the book's own printed ISBN from another book's by the main title", ()
     sharesMainTitle(wanted, found("The Girl Before", "J. P. Delaney")),
   ).toBe(false);
 });
+
+it("reads a title of many spaces and brackets in no time", () => {
+  const title = `A${" ".repeat(50_000)}(${" ".repeat(50_000)}B`;
+  const start = performance.now();
+  searchQuery(file(title));
+  expect(performance.now() - start).toBeLessThan(500);
+});
