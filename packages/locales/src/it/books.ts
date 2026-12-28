@@ -36,6 +36,7 @@ export default {
       "Hootshelf non può usare la fotocamera. Consenti a Hootshelf l’accesso alla fotocamera nell’app Impostazioni di iOS.",
     cameraDeniedAndroid:
       "Hootshelf non può usare la fotocamera. Consenti a Hootshelf l’accesso alla fotocamera.",
+    cameraMissing: "Su questo dispositivo non è disponibile alcuna fotocamera.",
     isbnInvalid: "Uno degli ISBN non è valido. Controlla le cifre.",
     imageInvalid: "Questo file non è un’immagine leggibile.",
     sortAs: "Ordina come",

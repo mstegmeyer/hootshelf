@@ -32,6 +32,7 @@ const books = {
       "Hootshelf may not use the camera. Allow camera access for Hootshelf in the iOS Settings app.",
     cameraDeniedAndroid:
       "Hootshelf may not use the camera. Allow camera access for Hootshelf.",
+    cameraMissing: "No camera is available on this device.",
     isbnInvalid: "One of the ISBNs is not valid. Please check its digits.",
     imageInvalid: "This file is not an image we can read.",
     sortAs: "Sort as",

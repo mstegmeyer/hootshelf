@@ -21,6 +21,12 @@ const options: ImagePickerOptions = {
 const chosen = (result: ImagePickerResult) =>
   result.canceled ? null : (result.assets[0]?.uri ?? null);
 
+// Android's release build shortens the names that Expo makes its error codes
+// from, so only the message tells that there is no camera app to open.
+const isCameraMissing = (error: unknown) =>
+  error instanceof Error &&
+  error.message.includes("Failed to resolve activity");
+
 /**
  * A picture from the camera or the photos; each resolves to the file address
  * of the image, or null.
@@ -47,8 +53,14 @@ export function useCoverSources() {
   };
 
   const guarded = (choose: () => Promise<string | null>) => () =>
-    choose().catch(() => {
-      Alert.alert(t("common:errors.generic"));
+    choose().catch((error: unknown) => {
+      Alert.alert(
+        t(
+          isCameraMissing(error)
+            ? "form.cameraMissing"
+            : "common:errors.generic",
+        ),
+      );
       return null;
     });
 
