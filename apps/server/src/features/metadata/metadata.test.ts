@@ -732,6 +732,24 @@ describe("downloadCover", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("asks once more when the image host stalls", async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"))
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([1]), {
+          headers: { "content-type": "image/png" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const cover = await downloadCover(
+      catalogues,
+      "https://covers.openlibrary.org/b/id/1-L.jpg",
+    );
+    expect(cover.contentType).toBe("image/png");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses other hosts, also as a redirect target", async () => {
     const fetch = vi.fn(
       async () =>
