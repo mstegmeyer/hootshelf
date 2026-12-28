@@ -12,7 +12,7 @@ import { extractClientAddress } from "./auth.ts";
 import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
 import { keyMay, keyNotAllowed } from "./features/api-keys/limits.ts";
-import { keyPrefix, verifyApiKey } from "./features/api-keys/service.ts";
+import { sentKey, verifyApiKey } from "./features/api-keys/service.ts";
 import {
   type BasicAuthRateLimiter,
   createBasicAuthRateLimiter,
@@ -22,6 +22,7 @@ import {
 import { features } from "./features/index.ts";
 import { createInstanceRoutes } from "./features/instance/routes.ts";
 import { createKosyncRoutes } from "./features/kosync/routes.ts";
+import { createMcpRoutes } from "./features/mcp/routes.ts";
 import { createOpdsRoutes } from "./features/opds/routes.ts";
 import { publicSessionRoutes } from "./features/session/routes.ts";
 import { wishPage } from "./features/wishlist/page.ts";
@@ -32,12 +33,6 @@ const isOpdsLinkedAsset = (method: string, path: string) =>
   (method === "GET" || method === "HEAD") &&
   (/^\/api\/v1\/files\/[^/]+$/.test(path) ||
     /^\/api\/v1\/books\/[^/]+\/cover$/.test(path));
-
-/** The API key a request carries, if its bearer value is one. */
-function sentKey(authHeader: string | undefined) {
-  const value = authHeader?.match(/^Bearer\s+(.*)$/i)?.[1]?.trim();
-  return value?.startsWith(keyPrefix) ? value : null;
-}
 
 function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
   return createMiddleware<PublicEnv>(async (c, next) => {
@@ -152,6 +147,7 @@ const isOpdsPath = (path: string) =>
   path === "/opds" || path.startsWith("/opds/");
 const isKosyncPath = (path: string) =>
   path === "/kosync" || path.startsWith("/kosync/");
+const isMcpPath = (path: string) => path === "/mcp" || path.startsWith("/mcp/");
 
 export function createApp(deps: Deps) {
   const { auth } = deps;
@@ -188,9 +184,11 @@ export function createApp(deps: Deps) {
   app.use("/opds/*", attachDeps);
   app.use("/kosync/*", limitRequestBodies);
   app.use("/kosync/*", attachDeps);
+  app.use("/mcp", limitRequestBodies, attachDeps);
 
   app.route("/opds", createOpdsRoutes(basicAuthRateLimiter));
   app.route("/kosync", createKosyncRoutes(basicAuthRateLimiter));
+  app.route("/mcp", createMcpRoutes(app.request));
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",
@@ -243,7 +241,11 @@ export function createApp(deps: Deps) {
     app.get("/assets/*", (c) => c.notFound());
     app.get("*", async (c, next) => {
       // Unknown paths of an API answer with 404, not the web app.
-      if ([isApiPath, isOpdsPath, isKosyncPath].some((is) => is(c.req.path))) {
+      if (
+        [isApiPath, isOpdsPath, isKosyncPath, isMcpPath].some((is) =>
+          is(c.req.path),
+        )
+      ) {
         return c.notFound();
       }
       await next();

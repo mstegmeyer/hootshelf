@@ -11,6 +11,9 @@ allowBuilds:
 
 overrides:
   drizzle-orm>expo-sqlite: "-"
+  # The MCP library brings it, and drizzle-orm would be installed twice: with it
+  # for the server, without it for `packages/queries`, and their types differ.
+  drizzle-orm>@opentelemetry/api: "-"
   # GHSA-rwwr-mcmf-whxp: simple-plist (Expo's xcode plugin) still asks for plist 3.
   plist@<5.0.1: ^5.0.1
 

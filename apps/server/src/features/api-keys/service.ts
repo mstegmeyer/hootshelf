@@ -26,6 +26,12 @@ export type KeyCaller = {
 export const keyPrefix = "hoot_";
 const secretLength = 32;
 
+/** The API key a request carries, if its bearer value is one. */
+export function sentKey(authHeader: string | undefined) {
+  const value = authHeader?.match(/^Bearer\s+(.*)$/i)?.[1]?.trim();
+  return value?.startsWith(keyPrefix) ? value : null;
+}
+
 const summary = {
   id: apiKey.id,
   name: apiKey.name,
