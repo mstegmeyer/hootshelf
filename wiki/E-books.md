@@ -26,8 +26,9 @@ The page lists one row per book:
   described by the EPUB's own metadata, or named after the file.
 
 Each row proposes what to do: add it to a book of the library with the same
-ISBN, or with the same title and first author; otherwise add a new book, whose
-missing details and cover are looked up in the catalogues. Files the library
+ISBN, unless both its title and its authors differ, or with the same title and
+first author; otherwise add a new book, whose missing details and cover are
+looked up in the catalogues. Files the library
 has already, and matches that have a file of that format, are skipped. Change
 any row before starting the import. The rows of a large folder appear bit by
 bit, and the import can start once all of them are there.

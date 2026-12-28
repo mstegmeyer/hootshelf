@@ -11,7 +11,7 @@ import { isAudioFile } from "../audiobooks/read.ts";
 import { saveCover, storeCoverFromUrl } from "../books/covers.ts";
 import { EpubError, type PackageMetadata, readOpf } from "../books/epub.ts";
 import { findBook } from "../books/find.ts";
-import { createMatcher, type Match } from "../books/matches.ts";
+import { createMatcher, type Match, ownIsbns } from "../books/matches.ts";
 import {
   createBook,
   deleteBookIfUnreferenced,
@@ -301,8 +301,9 @@ function proposalOf(
   group: BatchGroup,
   read: Read,
 ) {
-  const book = bookOf(group, read);
+  const described = bookOf(group, read);
   const { printedIsbns } = wantedOf(group, read);
+  const book = { ...described, isbns: ownIsbns(db, described) };
   // A printed ISBN may be another book's, which then has another title.
   const matches = match({
     ...book,
@@ -604,7 +605,7 @@ export async function importGroup(
       userId,
       {
         ...details,
-        isbns: isbns ?? bookOf(group, read).isbns,
+        isbns: isbns ?? ownIsbns(db, bookOf(group, read)),
         sources: sources ?? [],
       },
       clock,
@@ -621,7 +622,7 @@ export async function importGroup(
     lookup = found?.match ?? null;
     const printed = found?.foundBy === "printed_isbn" ? lookup?.isbn13 : null;
     const wrong = lookup ? found?.doubtfulIsbns.map(({ isbn }) => isbn) : [];
-    const isbns = book.isbns.filter((isbn) => !wrong?.includes(isbn));
+    const isbns = ownIsbns(db, book).filter((isbn) => !wrong?.includes(isbn));
     bookId = createBook(
       db,
       userId,

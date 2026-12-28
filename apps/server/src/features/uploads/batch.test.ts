@@ -726,6 +726,57 @@ describe("the e-book batch of the import folder", () => {
       expect((await app.getBook(result?.bookId ?? "")).isbns).toEqual([isbn]);
     });
 
+    it("stay apart from the library's book that a wrong ISBN leads to", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      bareBook(app.db, {
+        title: "Fantastic Mr. Fox",
+        authors: ["Roald Dahl"],
+        isbns: ["9780140328721"],
+      });
+      const wrong = { ...vorleser, isbn: "9780140328721" };
+      app.put("looked-up.epub", buildEpub(wrong));
+      app.put("described.epub", buildEpub({ ...wrong, date: "2010-01-01" }));
+      const items = await app.propose();
+      expect(items).toHaveLength(2);
+      for (const item of items) {
+        expect(item).toMatchObject({
+          proposal: "new",
+          matches: [],
+          book: { isbns: [] },
+        });
+      }
+      const results = await app.apply([
+        { key: "looked-up.epub", action: "new" },
+        {
+          key: "described.epub",
+          action: "new",
+          details: { title: "Der Vorleser" },
+        },
+      ]);
+      expect(results).toHaveLength(2);
+      for (const { bookId, error } of results) {
+        expect(error).toBeNull();
+        expect((await app.getBook(bookId ?? "")).isbns).toEqual([]);
+      }
+    });
+
+    it("go to the library's book with their ISBN when only the author fits", async () => {
+      const app = await setup();
+      const owned = bareBook(app.db, {
+        title: "The Reader",
+        authors: ["Bernhard Schlink"],
+        isbns: [isbn],
+      });
+      app.put("book.epub", buildEpub({ ...vorleser, isbn }));
+      const [item] = await app.propose();
+      expect(item).toMatchObject({
+        proposal: "attach",
+        bookId: owned,
+        book: { isbns: [isbn] },
+      });
+    });
+
     it("go to the library's book with a printed ISBN, if its title fits", async () => {
       const app = await setup();
       const owned = bareBook(app.db, {

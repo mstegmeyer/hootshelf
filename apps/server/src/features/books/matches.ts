@@ -1,4 +1,4 @@
-import { fold } from "@hootshelf/core";
+import { fold, mayBeSameBook } from "@hootshelf/core";
 import { copyDetails } from "@hootshelf/queries";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
@@ -42,6 +42,27 @@ export const sameTitleAndAuthor = (
     comparable(a.authors[0]) === comparable(b.authors[0])
   );
 };
+
+/**
+ * The wanted book's ISBNs, except those that a book of the library has whose
+ * title and authors both differ: in a file, such an ISBN is most likely wrong,
+ * and no two books of the library can have the same one.
+ */
+export function ownIsbns(db: Db, wanted: Wanted) {
+  const others = db
+    .select({
+      isbn13: bookIdentifier.isbn13,
+      title: book.title,
+      authors: book.authors,
+    })
+    .from(bookIdentifier)
+    .innerJoin(book, eq(book.id, bookIdentifier.bookId))
+    .where(inArray(bookIdentifier.isbn13, wanted.isbns))
+    .all()
+    .filter((other) => !mayBeSameBook(wanted, other))
+    .map(({ isbn13 }) => isbn13);
+  return wanted.isbns.filter((isbn) => !others.includes(isbn));
+}
 
 /**
  * Finds the books of the library a lookup's results may be: the book that has
