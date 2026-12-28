@@ -27,8 +27,10 @@ import {
   assertNotInLibrary,
   bookWithFile,
 } from "../files/common.ts";
-import { lookupIsbn } from "../metadata/service.ts";
+import { findDetails, type WantedDetails } from "../metadata/find.ts";
+import { withGuesses } from "../metadata/guesses.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
+import { sharesMainTitle } from "../metadata/title-match.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 // E-books in the import folder, added many at once. A folder with a
@@ -208,6 +210,14 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
   };
 }
 
+/** What to look the group's book up by. */
+const wantedOf = (group: BatchGroup, read: Read): WantedDetails => ({
+  ...bookOf(group, read),
+  printedIsbns: unique(
+    read.files.flatMap((file) => file.staged.epub?.printedIsbns ?? []),
+  ),
+});
+
 const coverUrlOf = (key: string) =>
   `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(key)}`;
 
@@ -247,7 +257,17 @@ function proposalOf(
   read: Read,
 ) {
   const book = bookOf(group, read);
-  const matches = match(book);
+  const { printedIsbns } = wantedOf(group, read);
+  // A printed ISBN may be another book's, which then has another title.
+  const matches = match({
+    ...book,
+    isbns: [...book.isbns, ...printedIsbns],
+  }).filter(
+    ({ reason, book: found }) =>
+      reason !== "isbn" ||
+      found.isbns.some((isbn) => book.isbns.includes(isbn)) ||
+      sharesMainTitle(book, found),
+  );
   const duplicateOf =
     bookWithFile(
       db,
@@ -291,8 +311,8 @@ function proposalOf(
 
 /**
  * What the import folder's e-books would become: for each group, the book
- * the files describe, the books of the library it matches (by ISBN, else by
- * title and first author), and a proposal: attach the files to the first
+ * the files describe, the books of the library it matches (by ISBN, also one
+ * printed in the text, else by title and first author), and a proposal: attach the files to the first
  * match, add a new book, or skip it, when the files are in the library
  * already, the match has a file of their format, or they cannot be read.
  * Without a `limit`, all of them.
@@ -386,6 +406,36 @@ export async function batchCover(importDir: string, key: string) {
   return { bytes, type };
 }
 
+/**
+ * What the catalogues say about the group's book, for a client to show and to
+ * send back as `details`. 502 `metadata_unavailable` when they do not answer.
+ */
+export async function lookUpGroup(
+  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+  userId: string,
+  key: string,
+) {
+  const group = await findGroup(paths.importDir, key);
+  const read = await readGroup(paths.importDir, group);
+  const catalogues = resolveCatalogues(db, config.catalogues);
+  const found = await findDetails(catalogues, wantedOf(group, read));
+  if (found === "unavailable") {
+    throw new ApiError(
+      502,
+      "metadata_unavailable",
+      "No metadata source could be reached",
+    );
+  }
+  const match = createMatcher(db, userId);
+  const shown = (candidate: Candidate) =>
+    withGuesses(db, catalogues, match, candidate);
+  return {
+    foundBy: found.foundBy,
+    match: found.match && shown(found.match),
+    candidates: found.candidates.map(shown),
+  };
+}
+
 /** Removes the group's files that went into the library, and what is left empty. */
 async function removeImported(
   importDir: string,
@@ -416,6 +466,8 @@ async function removeImported(
  */
 export type BatchDetails = {
   title: string;
+  /** Of the edition a lookup found, beside those the files name. */
+  isbns?: string[];
   subtitle?: string | null;
   authors?: string[];
   narrators?: string[];
@@ -435,20 +487,22 @@ export type BatchChoice =
   | { key: string; action: "attach"; bookId: string };
 
 /**
- * A catalogue's answer for the files' first ISBN, to fill what they leave
- * out; none when the catalogues do not know it or cannot be reached.
+ * What the catalogues surely know about the book, to fill what its files leave
+ * out; nothing when they do not know it or cannot be reached. A book with
+ * neither ISBN nor author is not looked up: its title may be the name of a
+ * file that is nobody else's business.
  */
 async function lookupOf(
   catalogues: Deps["config"]["catalogues"],
-  isbns: string[],
-): Promise<Candidate | null> {
-  const [isbn] = isbns;
-  if (!isbn) return null;
+  wanted: WantedDetails,
+) {
+  const { isbns, printedIsbns, authors } = wanted;
+  if (![...isbns, ...printedIsbns, ...authors].length) return null;
   try {
-    const found = await lookupIsbn(catalogues, isbn);
-    return typeof found === "string" ? null : found;
+    const found = await findDetails(catalogues, wanted);
+    return found === "unavailable" ? null : found;
   } catch (error) {
-    console.warn(`Lookup of ${isbn} for the import failed: ${error}`);
+    console.warn(`Lookup of ${wanted.title} for the import failed: ${error}`);
     return null;
   }
 }
@@ -468,8 +522,7 @@ async function storeCoverFile(
 /**
  * Adds one group of the import folder: as a new book, described by the
  * details the client sends, else by its files completed by a catalogue
- * lookup of their ISBN, or to a book of the
- * library. Each file goes in on its own and leaves the import folder once it
+ * lookup, or to a book of the library. Each file goes in on its own and leaves the import folder once it
  * is stored; a file that fails stays there. Returns the book's id.
  */
 export async function importGroup(
@@ -493,11 +546,15 @@ export async function importGroup(
       assertFormatFree(db, bookId, staged.format);
     }
   } else if (choice.details) {
-    const { coverUrl, sources, ...details } = choice.details;
+    const { coverUrl, sources, isbns = [], ...details } = choice.details;
     bookId = createBook(
       db,
       userId,
-      { ...details, isbns: bookOf(group, read).isbns, sources: sources ?? [] },
+      {
+        ...details,
+        isbns: unique([...bookOf(group, read).isbns, ...isbns]),
+        sources: sources ?? [],
+      },
       clock,
     );
     if (coverUrl) {
@@ -508,14 +565,16 @@ export async function importGroup(
     }
   } else {
     const book = bookOf(group, read);
-    lookup = await lookupOf(catalogues, book.isbns);
+    const found = await lookupOf(catalogues, wantedOf(group, read));
+    lookup = found?.match ?? null;
+    const printed = found?.foundBy === "printed_isbn" ? lookup?.isbn13 : null;
     bookId = createBook(
       db,
       userId,
       {
         title: book.title,
         authors: book.authors.length ? book.authors : (lookup?.authors ?? []),
-        isbns: book.isbns,
+        isbns: printed ? unique([...book.isbns, printed]) : book.isbns,
         language: book.language ?? lookup?.language ?? null,
         description: book.description ?? lookup?.description ?? null,
         publishedYear: book.publishedYear ?? lookup?.publishedYear ?? null,

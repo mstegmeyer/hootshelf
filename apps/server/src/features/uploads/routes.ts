@@ -1,13 +1,20 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
 import { requireAdmin } from "../../api/guards.ts";
-import { binary, errors, fileErrors, json } from "../../api/openapi.ts";
+import {
+  binary,
+  catalogueErrors,
+  errors,
+  fileErrors,
+  json,
+} from "../../api/openapi.ts";
 import { PaginationQuery } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { ebookFormats } from "../../db/schema.ts";
 import { listImport } from "../audiobooks/staged.ts";
 import { BookFields, BookMatch } from "../books/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
+import { foundBy } from "../metadata/find.ts";
 import { Candidate } from "../metadata/routes.ts";
 import { sourceNames } from "../metadata/source.ts";
 import { maxTranscriptBytes } from "../transcripts/store.ts";
@@ -21,6 +28,7 @@ import {
   batchCover,
   batchProblemCodes,
   importBatch,
+  lookUpGroup,
   proposeBatch,
 } from "./batch.ts";
 import { imageTypes } from "./image-type.ts";
@@ -153,7 +161,7 @@ const BatchItem = z
     }),
     matches: z.array(BookMatch).openapi({
       description:
-        "Books of the library with one of the ISBNs, then with the same title and first author",
+        "Books of the library with one of the ISBNs, or with one printed in the text and a title that fits, then with the same title and first author",
     }),
     proposal: z.enum(["new", "attach", "skip"]),
     bookId: z.string().nullable().openapi({
@@ -166,8 +174,25 @@ const BatchItem = z
   })
   .openapi("BatchItem");
 
+const BatchLookup = z
+  .object({
+    foundBy: z.enum(foundBy).nullable().openapi({
+      description:
+        "`isbn`: the files name the ISBN; `printed_isbn`: it is printed in the text, and the catalogue's title fits; `title_author`: title and first author fit, but the edition is a guess, so its ISBN is not the book's; null without a match",
+    }),
+    match: Candidate.nullable().openapi({
+      description: "The book, when the lookup is sure of it",
+    }),
+    candidates: z.array(Candidate).openapi({
+      description:
+        "What a search by title and author found, for the user to choose from; empty when an ISBN led to the match",
+    }),
+  })
+  .openapi("BatchLookup");
+
 const BatchDetails = BookFields.pick({
   title: true,
+  isbns: true,
   subtitle: true,
   authors: true,
   narrators: true,
@@ -194,7 +219,7 @@ const BatchChoice = z
       action: z.literal("new"),
       details: BatchDetails.optional().openapi({
         description:
-          "The book's details as the client showed them, such as a lookup's (`GET /metadata/isbn/{isbn}`), in place of what the files say; the ISBNs stay the files'. Without them the files describe the book.",
+          "The book's details as the client showed them, such as a lookup's (`GET /uploads/import-batch/lookup`), in place of what the files say; `isbns` are added to the files' own. Without them the files describe the book.",
       }),
     }),
     z.object({
@@ -297,7 +322,7 @@ export const uploadsRoutes = createRouter()
       summary: "Propose books for the e-books in the import folder",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup of its ISBN. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
+        "Admins only. Every EPUB and PDF below `_import` inside the audiobook folder, hidden entries and folders that hold audio files left out. The e-books of a folder with a `metadata.opf` (a book of a Calibre library) are one item, described by that file and pictured by its `cover.jpg`; elsewhere e-books of the same name are one item. An item's `book` comes from Calibre's file, then the EPUB's own metadata, then the file name; `POST /uploads/import-batch` completes a new book by a catalogue lookup. Every file of an answer is read first, so ask for a large folder page by page, with `limit`; without it, the answer has all items and no `nextCursor`.",
       request: { query: BatchQuery },
       responses: {
         200: json(
@@ -353,13 +378,36 @@ export const uploadsRoutes = createRouter()
   )
   .openapi(
     createRoute({
+      method: "get",
+      path: "/import-batch/lookup",
+      tags: ["Uploads"],
+      summary: "Look up an item of the import folder in the catalogues",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. Looks for the files' ISBNs, then for those printed in the text, then by title and first author. Send what the user takes of it as `details` to `POST /uploads/import-batch`.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: json(BatchLookup, "What the catalogues know"),
+        ...errors,
+        ...fileErrors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await lookUpGroup(c.var, c.var.user.id, c.req.valid("query").key),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
       method: "post",
       path: "/import-batch",
       tags: ["Uploads"],
       summary: "Add e-books of the import folder",
       middleware: [requireAdmin, requireRoom] as const,
       description:
-        "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup of its first ISBN, `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `unreadable_file`, `file_too_large`. Send a few items at a time to show progress.",
+        "Admins only. Adds the chosen items of `GET /uploads/import-batch` one after another: `new` as a new book, completed by a catalogue lookup when it has an ISBN or an author (only a match that `GET /uploads/import-batch/lookup` would give counts, and only for what the files leave out), `attach` to the book `bookId`. Each file leaves the import folder once it is stored, with Calibre's files once the whole item is. An item that fails stays where it is and has its `error`: `not_found` when it is no longer in the import folder, `duplicate_file`, `format_exists`, `isbn_taken`, `unsupported_file`, `unreadable_file`, `file_too_large`. Send a few items at a time to show progress.",
       request: {
         body: {
           required: true,
