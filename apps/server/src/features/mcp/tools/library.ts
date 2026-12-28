@@ -38,14 +38,21 @@ export const searchLibrary = defineTool({
       .trim()
       .min(1)
       .optional()
-      .describe("Words of a title, author, narrator or series, or an ISBN"),
+      .describe(
+        "A piece of one title, one author's or narrator's name or one series name, as written, or an ISBN. Case and accents do not matter, subtitles are not searched. Words from different fields together find nothing: search by the title alone.",
+      ),
     locationId: z
-      .uuid()
+      .union([z.uuid(), z.literal("none")])
       .optional()
       .describe(
-        "Only books with a printed copy in this place or a place inside it; ids come from list_locations",
+        "Only books with a printed copy in this place or a place inside it; ids come from list_locations. none: books with a printed copy that is in no place",
       ),
-    genre: z.string().trim().min(1).optional().describe("A genre's name"),
+    genre: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe("A genre's name, or none for books without a genre"),
     status: libraryFilters.reading.describe(
       "The person's own reading status: want (to read), reading, read, abandoned, or none",
     ),
@@ -80,7 +87,7 @@ export const searchLibrary = defineTool({
       api.books.$get({
         query: {
           q: text,
-          genre: genre ? await genreId(api, genre) : undefined,
+          genre: genre && genre !== "none" ? await genreId(api, genre) : genre,
           reading: status,
           locationId,
           format,
@@ -99,6 +106,7 @@ export const searchLibrary = defineTool({
       availability,
       cursor,
     ].some(Boolean);
+    // Neither of the two routes below knows the other filters.
     const notInLibrary =
       text && textAlone
         ? (await unwrap(api.books.known.$get({ query: { q: text } }))).items
@@ -106,7 +114,7 @@ export const searchLibrary = defineTool({
             .map(knownLine)
         : [];
     const suggestions =
-      text && page.total === 0 && notInLibrary.length === 0
+      text && textAlone && page.total === 0 && notInLibrary.length === 0
         ? (await unwrap(api.books.suggestions.$get({ query: { q: text } })))
             .items
         : [];

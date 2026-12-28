@@ -145,6 +145,43 @@ describe("search_library", () => {
     );
   });
 
+  // What the description of `text` tells the model.
+  it("finds one title or name as written, not words from several", async () => {
+    const { call, add } = await setup();
+    await add({
+      title: "Emma",
+      subtitle: "A novel",
+      authors: ["Jane Austen"],
+    });
+    const total = async (text: string) =>
+      (await call("search_library", { text })).data.total;
+    for (const text of ["emm", "jane austen"]) {
+      expect(await total(text), text).toBe(1);
+    }
+    for (const text of ["emma austen", "austen jane", "novel"]) {
+      expect(await total(text), text).toBe(0);
+    }
+  });
+
+  it("finds the books with no place or no genre", async () => {
+    const { call, send, add } = await setup();
+    const home = await send("/locations", { name: "Home", parentId: null });
+    const atlas = await send("/genres", { name: "Atlas" });
+    await add({
+      title: "Placed",
+      genreId: atlas.id,
+      copy: { locationId: home.id },
+    });
+    await add({ title: "Loose" });
+
+    for (const filter of [{ locationId: "none" }, { genre: "none" }]) {
+      const { data } = await call("search_library", filter);
+      expect(data.books.map((b: { title: string }) => b.title)).toEqual([
+        "Loose",
+      ]);
+    }
+  });
+
   it("marks a borrowed book as not in the library", async () => {
     const { call, borrow } = await setup();
     const dune = await borrow({ title: "Dune" });
@@ -179,6 +216,11 @@ describe("search_library", () => {
     expect(data.suggestions).toEqual([
       { id: ulysses.id, title: "Ulysses", authors: [], formats: ["print"] },
     ]);
+    const filtered = await call("search_library", {
+      text: "Ulyses",
+      format: "print",
+    });
+    expect(filtered.data.suggestions).toBeUndefined();
   });
 });
 
