@@ -39,27 +39,33 @@ const found = {
 describe("what a lookup gives a row", () => {
   it("is the catalogue's book when an ISBN led to it", () => {
     for (const foundBy of ["isbn", "printed_isbn"] as const) {
-      expect(lookedUp(item, { foundBy, match: found, candidates: [] })).toEqual(
-        {
-          state: "found",
-          by: "isbn",
-          details: expect.objectContaining({
-            title: "The Legacy",
-            subtitle: "A Novel",
-            publishedYear: 2020,
-            isbns: ["9780000000002", "9781982187361"],
-            coverUrl: found.coverUrl,
-          }),
-          coverPreviewUrl: found.coverPreviewUrl,
-          coverIsbn: found.isbn13,
+      expect(
+        lookedUp(item, {
+          doubtfulIsbns: [],
+          foundBy,
+          match: found,
           candidates: [],
-        },
-      );
+        }),
+      ).toEqual({
+        state: "found",
+        by: "isbn",
+        details: expect.objectContaining({
+          title: "The Legacy",
+          subtitle: "A Novel",
+          publishedYear: 2020,
+          isbns: ["9780000000002", "9781982187361"],
+          coverUrl: found.coverUrl,
+        }),
+        coverPreviewUrl: found.coverPreviewUrl,
+        coverIsbn: found.isbn13,
+        candidates: [],
+      });
     }
   });
 
   it("is only what the file leaves out when title and author led to it", () => {
     const row = lookedUp(item, {
+      doubtfulIsbns: [],
       foundBy: "title_author",
       match: found,
       candidates: [found],
@@ -71,6 +77,7 @@ describe("what a lookup gives a row", () => {
         title: "The Legacy (Off-Campus Book 5)",
         subtitle: null,
         authors: ["Kennedy, Elle"],
+        isbns: ["9780000000002"],
         description: "Four stories.",
         pageCount: 400,
         publishedYear: 2021,
@@ -86,11 +93,38 @@ describe("what a lookup gives a row", () => {
     });
   });
 
+  it("drops the file's ISBN that leads to another book, and names that book", () => {
+    const doubtfulIsbns = [{ isbn: "9780000000002", title: "Mr. Fox" }];
+    const answer = { doubtfulIsbns, match: found, candidates: [found] };
+    expect(
+      lookedUp(item, { ...answer, foundBy: "title_author" }),
+    ).toMatchObject({ details: { isbns: [] }, otherBook: "Mr. Fox" });
+    expect(lookedUp(item, { ...answer, foundBy: "isbn" })).toMatchObject({
+      details: { isbns: [found.isbn13] },
+    });
+  });
+
+  it("keeps such an ISBN while nothing better is found", () => {
+    const row = lookedUp(item, {
+      doubtfulIsbns: [{ isbn: "9780000000002", title: "Mr. Fox" }],
+      foundBy: null,
+      match: null,
+      candidates: [found],
+    });
+    expect(row).toMatchObject({ state: "unsure", otherBook: "Mr. Fox" });
+    expect(detailsOf(row)).not.toHaveProperty("isbns");
+  });
+
   it("has the catalogue's cover when the file brings none", () => {
     expect(
       lookedUp(
         { ...item, coverUrl: null },
-        { foundBy: "title_author", match: found, candidates: [found] },
+        {
+          doubtfulIsbns: [],
+          foundBy: "title_author",
+          match: found,
+          candidates: [found],
+        },
       ),
     ).toMatchObject({
       details: { coverUrl: found.coverUrl },
@@ -99,7 +133,7 @@ describe("what a lookup gives a row", () => {
   });
 
   it("is a choice without a sure match, and nothing without results", () => {
-    const answer = { foundBy: null, match: null };
+    const answer = { doubtfulIsbns: [], foundBy: null, match: null };
     expect(lookedUp(item, { ...answer, candidates: [found] })).toMatchObject({
       state: "unsure",
       candidates: [found],
@@ -111,7 +145,7 @@ describe("what a lookup gives a row", () => {
   });
 
   it("keeps the file's details, which spares the import a second lookup", () => {
-    const answer = { foundBy: null, match: null };
+    const answer = { doubtfulIsbns: [], foundBy: null, match: null };
     const details = {
       title: "The Legacy (Off-Campus Book 5)",
       subtitle: null,
@@ -167,6 +201,7 @@ describe("the cover the user chooses", () => {
   const url = "https://covers.openlibrary.org/b/id/2-L.jpg";
   const cover = { url, previewUrl: url };
   const byTitle = lookedUp(item, {
+    doubtfulIsbns: [],
     foundBy: "title_author",
     match: found,
     candidates: [found],
@@ -187,7 +222,11 @@ describe("the cover the user chooses", () => {
       sources: ["dnb" as const],
     };
     const guide = { ...found, title: "The Legacy: Study Guide", isbn13: "1" };
-    const answer = { foundBy: "title_author" as const, match: german };
+    const answer = {
+      doubtfulIsbns: [],
+      foundBy: "title_author" as const,
+      match: german,
+    };
     expect(
       lookedUp(item, { ...answer, candidates: [german, guide, found] }),
     ).toMatchObject({ coverIsbn: found.isbn13 });

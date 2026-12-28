@@ -26,6 +26,7 @@ export default {
     notFound: "Aucun catalogue ne connaît ce livre.",
     unavailable: "Les catalogues sont injoignables. Réessayez plus tard.",
     byIsbn: "Trouvé par ISBN.",
+    otherBook: "L’ISBN du fichier est celui de « {{title}} ».",
     byTitle: "Trouvé par titre et auteur.",
     chooseAnother: "En choisir un autre",
     unsure: "Les catalogues ne savent pas exactement de quel livre il s’agit.",

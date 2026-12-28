@@ -26,6 +26,7 @@ export default {
     notFound: "Este libro no aparece en ningún catálogo.",
     unavailable: "No se puede acceder a los catálogos. Inténtalo más tarde.",
     byIsbn: "Encontrado por ISBN.",
+    otherBook: "El ISBN del archivo es de “{{title}}”.",
     byTitle: "Encontrado por título y autor.",
     chooseAnother: "Elegir otro",
     unsure: "Los catálogos no saben con seguridad qué libro es.",

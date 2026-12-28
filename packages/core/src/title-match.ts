@@ -65,6 +65,17 @@ export function sharesMainTitle(wanted: Named, found: Named) {
 }
 
 /**
+ * Whether the book of a file's ISBN may be the file's: either the title or an
+ * author fits. A translation shares only the author; when neither fits, the
+ * ISBN is most likely another book's.
+ */
+export const mayBeSameBook = (wanted: Named, found: Named) =>
+  sharesMainTitle(wanted, found) ||
+  wanted.authors.some((author) =>
+    found.authors.some((other) => isSameAuthor(author, other)),
+  );
+
+/**
  * Whether what a search found is the wanted book beyond doubt, if not the same
  * edition: title and first author fit, and so do the subtitles where both have
  * one, which may be all that tells the books of a series apart.

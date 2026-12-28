@@ -20,8 +20,10 @@ export type RowLookup<C = Candidate> =
       coverIsbn: string | null;
       /** What a search found, to pick another; empty before there was one. */
       candidates: C[];
+      /** The book of the file's ISBN, when it fits neither title nor author. */
+      otherBook?: string;
     }
-  | { state: "unsure"; details: Details; candidates: C[] }
+  | { state: "unsure"; details: Details; candidates: C[]; otherBook?: string }
   | { state: "failed"; reason: "notFound"; details: Details }
   | { state: "failed"; reason: "unavailable" };
 
@@ -50,6 +52,7 @@ type Answer<C> = {
   foundBy: "isbn" | "printed_isbn" | "title_author" | null;
   match: C | null;
   candidates: C[];
+  doubtfulIsbns: { isbn: string; title: string }[];
 };
 
 /**
@@ -113,28 +116,35 @@ function filledDetails(
 
 /**
  * What the server's lookup means for a row. A match by title and author is the
- * book but maybe another edition, so it only completes the file's details.
+ * book but maybe another edition, so it only completes the file's details. An
+ * ISBN that led to another book goes once the right one is found.
  */
 export function lookedUp<C extends Found>(
   item: Item,
-  { foundBy, match, candidates }: Answer<C>,
+  { foundBy, match, candidates, doubtfulIsbns }: Answer<C>,
 ): RowLookup<C> {
+  const isbns = item.book.isbns.filter((isbn) =>
+    doubtfulIsbns.every((doubtful) => doubtful.isbn !== isbn),
+  );
+  const otherBook = doubtfulIsbns[0]?.title;
   if (match && foundBy !== "title_author") {
-    return editionOf(item, "isbn", match, []);
+    const book = { ...item.book, isbns };
+    return editionOf({ ...item, book }, "isbn", match, []);
   }
   if (match) {
     return {
       state: "found",
       by: "title",
-      details: filledDetails(item, match),
+      details: { ...filledDetails(item, match), isbns },
       coverPreviewUrl: item.coverUrl ? null : match.coverPreviewUrl,
       coverIsbn: coverIsbnOf(match, candidates),
       candidates,
+      otherBook,
     };
   }
   const details = filledDetails(item);
   return candidates.length > 0
-    ? { state: "unsure", details, candidates }
+    ? { state: "unsure", details, candidates, otherBook }
     : { state: "failed", reason: "notFound", details };
 }
 

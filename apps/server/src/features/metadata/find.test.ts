@@ -67,6 +67,46 @@ describe("the details of a book from its file", () => {
     });
   });
 
+  it("come from a search when the file's ISBN leads to another book", async () => {
+    const found = await findDetails(catalogues, {
+      ...vorleser,
+      isbns: ["9780140328721"],
+    });
+    if (found === "unavailable") throw new Error("unavailable");
+    expect(found).toMatchObject({
+      foundBy: "title_author",
+      match: { title: "Der Vorleser" },
+      doubtfulIsbns: [{ isbn: "9780140328721", title: "Fantastic Mr. Fox" }],
+    });
+    // It may be the right one after all, so the user can still choose it.
+    expect(found.candidates.at(-1)).toMatchObject({ isbn13: "9780140328721" });
+  });
+
+  it("leave the other book to choose when the search is not sure either", async () => {
+    const found = await findDetails(catalogues, {
+      ...vorleser,
+      authors: ["Someone Else"],
+      isbns: ["9780140328721"],
+    });
+    if (found === "unavailable") throw new Error("unavailable");
+    expect(found).toMatchObject({ foundBy: null, match: null });
+    expect(found.candidates.at(-1)).toMatchObject({ isbn13: "9780140328721" });
+  });
+
+  it("come from the ISBN that fits among several", async () => {
+    expect(
+      await findDetails(catalogues, {
+        ...vorleser,
+        isbns: ["9780140328721", "9783257229530"],
+      }),
+    ).toMatchObject({
+      foundBy: "isbn",
+      match: { isbn13: "9783257229530" },
+      doubtfulIsbns: [{ isbn: "9780140328721" }],
+    });
+    expect(searches()).toEqual([]);
+  });
+
   it("come from a search when no ISBN leads to the book", async () => {
     const found = await findDetails(catalogues, {
       ...vorleser,

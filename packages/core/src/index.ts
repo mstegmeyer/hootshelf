@@ -259,7 +259,12 @@ export {
   timeOf,
   trackAt,
 } from "./timeline.ts";
-export { isSureMatch, searchQuery, sharesMainTitle } from "./title-match.ts";
+export {
+  isSureMatch,
+  mayBeSameBook,
+  searchQuery,
+  sharesMainTitle,
+} from "./title-match.ts";
 export {
   readTranscript,
   type Transcript,

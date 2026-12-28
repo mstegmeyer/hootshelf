@@ -49,11 +49,14 @@ catalogues have nothing for keeps the file's value. A book found by title and
 author may be another edition, so it only adds what the file leaves out, and
 neither its ISBN nor its page count is saved.
 
-"Choose another" is there for every book that was fetched, since the ISBN in a
-file can be wrong too; "Choose the book" stands there when no result is certain
-or none was found. Both search for the title and the author, and you can enter
-other words or the right ISBN. The edition you pick replaces the file's details,
-its ISBN included.
+An ISBN whose book has both another title and another author than the file is
+taken for a wrong one: the row names that book, and the search by title and
+author decides. When it finds the book, the wrong ISBN is not saved.
+
+"Choose another" is there for every book that was fetched; "Choose the book"
+stands there when no result is certain or none was found. Both search for the
+title and the author, and you can enter other words or the right ISBN. The
+edition you pick replaces the file's details, its ISBN included.
 
 The pencil on a fetched book's cover lists the covers of all its editions that
 the catalogues have. The arrow back returns to Calibre's (or the file's)

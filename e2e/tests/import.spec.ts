@@ -255,7 +255,10 @@ test("a book without an ISBN is chosen from what the catalogues find", async ({
   expect(items.map((book) => book.title)).toEqual(["Der Vorleser"]);
 });
 
-test("a book with a wrong ISBN is put right", async ({ page, ebookDir }) => {
+test("an ISBN of another book is found out by title and author", async ({
+  page,
+  ebookDir,
+}) => {
   await setupAdmin(page);
   const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
@@ -271,14 +274,18 @@ test("a book with a wrong ISBN is put right", async ({ page, ebookDir }) => {
       name: `Fetch the details of ${vorleser.title} from the catalogues`,
     })
     .click();
-  await expect(row).toContainText("Fantastic Mr. Fox");
-  await expect(row).toContainText("Found by ISBN.");
+  await expect(row).toContainText(
+    "The file’s ISBN belongs to “Fantastic Mr. Fox”. Found by title and author.",
+  );
 
   await row.getByRole("button", { name: /^Choose another/ }).click();
   const dialog = page.getByRole("dialog", { name: "Which book is it?" });
   await expect(dialog.getByRole("searchbox")).toHaveValue(
     "Der Vorleser Schlink Bernhard",
   );
+  await expect(
+    dialog.getByRole("button", { name: /9780140328721/ }),
+  ).toBeVisible();
   await dialog.getByRole("button", { name: /9783257229530/ }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText("Der Vorleser");
@@ -308,7 +315,7 @@ test("a book no catalogue finds is looked up by the ISBN entered, and gets the c
   await page.route("**/api/v1/uploads/import-batch/lookup*", (route) => {
     answers += 1;
     return route.fulfill({
-      json: { foundBy: null, match: null, candidates: [] },
+      json: { foundBy: null, match: null, candidates: [], doubtfulIsbns: [] },
     });
   });
 

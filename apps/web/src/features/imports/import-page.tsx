@@ -319,6 +319,7 @@ function statusOf(lookup: RowLookup | null) {
         isError: false,
         action: "fetch.chooseAnother",
         candidates: lookup.candidates,
+        otherBook: lookup.otherBook,
       } as const;
     case "unsure":
       return {
@@ -326,6 +327,7 @@ function statusOf(lookup: RowLookup | null) {
         isError: false,
         action: "fetch.choose",
         candidates: lookup.candidates,
+        otherBook: lookup.otherBook,
       } as const;
     case "failed":
       return {
@@ -333,6 +335,7 @@ function statusOf(lookup: RowLookup | null) {
         isError: true,
         action: "fetch.choose",
         candidates: [] as Candidate[],
+        otherBook: undefined,
       } as const;
     default:
       return null;
@@ -416,6 +419,8 @@ function ItemRow({
         <>
           {status && (
             <p className="text-[13px] leading-[18px]">
+              {status.otherBook &&
+                `${t("fetch.otherBook", { title: status.otherBook })} `}
               {status.text && (
                 <span className={status.isError ? "text-danger" : undefined}>
                   {t(status.text)}

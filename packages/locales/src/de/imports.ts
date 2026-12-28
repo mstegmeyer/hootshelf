@@ -27,6 +27,7 @@ export default {
     unavailable:
       "Die Kataloge sind nicht erreichbar. Versuche es später noch einmal.",
     byIsbn: "Über die ISBN gefunden.",
+    otherBook: "Die ISBN der Datei gehört zu „{{title}}“.",
     byTitle: "Über Titel und Autor gefunden.",
     chooseAnother: "Anderes wählen",
     unsure: "Die Kataloge finden das Buch nicht eindeutig.",

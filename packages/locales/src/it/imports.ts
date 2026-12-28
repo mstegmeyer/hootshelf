@@ -26,6 +26,7 @@ export default {
     notFound: "Nessun catalogo conosce questo libro.",
     unavailable: "I cataloghi non sono raggiungibili. Riprova più tardi.",
     byIsbn: "Trovato per ISBN.",
+    otherBook: "L’ISBN del file è di “{{title}}”.",
     byTitle: "Trovato per titolo e autore.",
     chooseAnother: "Scegli un altro",
     unsure: "I cataloghi non sanno con certezza quale libro sia.",

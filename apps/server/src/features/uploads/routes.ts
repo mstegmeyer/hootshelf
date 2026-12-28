@@ -187,8 +187,14 @@ const BatchLookup = z
     match: Candidate.nullable(),
     candidates: z.array(Candidate).openapi({
       description:
-        "What a search by title and author found, for the user to choose from; empty when an ISBN led to the match",
+        "What a search by title and author found, then the books of `doubtfulIsbns`, for the user to choose from; empty when an ISBN led to the match",
     }),
+    doubtfulIsbns: z
+      .array(z.object({ isbn: z.string(), title: z.string() }))
+      .openapi({
+        description:
+          "The files' ISBNs that lead to a book, named by its `title`, whose title and authors both differ from the files'. An import without `details` leaves them out when there is a match",
+      }),
   })
   .openapi("BatchLookup");
 
@@ -679,7 +685,7 @@ export const uploadsRoutes = createRouter()
       summary: "Look up an item of the import folder in the catalogues",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. Looks for the files' ISBNs, then for those printed in the text, then by title and first author. Send what the user takes of it as `details` to `POST /uploads/import-batch`.",
+        "Admins only. Looks for the files' ISBNs, whose book must fit the title or an author, then for those printed in the text, then by title and first author. Send what the user takes of it as `details` to `POST /uploads/import-batch`.",
       request: { query: z.object({ key: z.string().min(1) }) },
       responses: {
         200: json(BatchLookup, "What the catalogues know"),

@@ -26,6 +26,7 @@ export default {
     notFound: "Geen catalogus kent dit boek.",
     unavailable: "De catalogi zijn niet bereikbaar. Probeer het later opnieuw.",
     byIsbn: "Gevonden op ISBN.",
+    otherBook: "Het ISBN van het bestand hoort bij “{{title}}”.",
     byTitle: "Gevonden op titel en auteur.",
     chooseAnother: "Kies een ander",
     unsure: "De catalogi weten niet zeker welk boek dit is.",

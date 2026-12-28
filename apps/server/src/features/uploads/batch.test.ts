@@ -680,6 +680,39 @@ describe("the e-book batch of the import folder", () => {
       });
     });
 
+    it("leave out an ISBN of another book when title and author lead to theirs", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put("book.epub", buildEpub({ ...vorleser, isbn: "9780140328721" }));
+      expect(await (await lookUp(app, "book.epub")).json()).toMatchObject({
+        foundBy: "title_author",
+        doubtfulIsbns: [{ isbn: "9780140328721", title: "Fantastic Mr. Fox" }],
+      });
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      const book = await app.getBook(result?.bookId ?? "");
+      expect(book.isbns).toEqual([]);
+      expect(book.sources).toEqual(
+        expect.arrayContaining(["openlibrary", "dnb"]),
+      );
+    });
+
+    it("keep a doubtful ISBN when nothing better is found", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put(
+        "book.epub",
+        buildEpub({
+          title: "Der Vorleser",
+          authors: ["Someone Else"],
+          isbn: "9780140328721",
+        }),
+      );
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      const book = await app.getBook(result?.bookId ?? "");
+      expect(book.isbns).toEqual(["9780140328721"]);
+      expect(book.description).toBeNull();
+    });
+
     it("take the ISBN of the edition the user picked in place of a wrong one", async () => {
       const app = await setup();
       app.put("book.epub", buildEpub({ ...vorleser, isbn: "9780140328721" }));

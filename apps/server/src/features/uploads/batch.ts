@@ -482,6 +482,7 @@ export async function lookUpGroup(
     foundBy: found.foundBy,
     match: found.match && shown(found.match),
     candidates: found.candidates.map(shown),
+    doubtfulIsbns: found.doubtfulIsbns,
   };
 }
 
@@ -619,13 +620,15 @@ export async function importGroup(
     const found = await lookupOf(catalogues, wantedOf(group, read));
     lookup = found?.match ?? null;
     const printed = found?.foundBy === "printed_isbn" ? lookup?.isbn13 : null;
+    const wrong = lookup ? found?.doubtfulIsbns.map(({ isbn }) => isbn) : [];
+    const isbns = book.isbns.filter((isbn) => !wrong?.includes(isbn));
     bookId = createBook(
       db,
       userId,
       {
         title: book.title,
         authors: book.authors.length ? book.authors : (lookup?.authors ?? []),
-        isbns: printed ? unique([...book.isbns, printed]) : book.isbns,
+        isbns: printed ? unique([...isbns, printed]) : isbns,
         language: book.language ?? lookup?.language ?? null,
         description: book.description ?? lookup?.description ?? null,
         publishedYear: book.publishedYear ?? lookup?.publishedYear ?? null,

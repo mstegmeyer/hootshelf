@@ -24,6 +24,7 @@ const imports = {
     notFound: "No catalogue knows this book.",
     unavailable: "The catalogues cannot be reached. Try again later.",
     byIsbn: "Found by ISBN.",
+    otherBook: "The file’s ISBN belongs to “{{title}}”.",
     byTitle: "Found by title and author.",
     chooseAnother: "Choose another",
     unsure: "The catalogues are not sure which book this is.",

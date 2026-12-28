@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isSureMatch, searchQuery, sharesMainTitle } from "./title-match.ts";
+import {
+  isSureMatch,
+  mayBeSameBook,
+  searchQuery,
+  sharesMainTitle,
+} from "./title-match.ts";
 
 const found = (
   title: string,
@@ -123,6 +128,31 @@ it("tells the book's own printed ISBN from another book's by the main title", ()
   expect(
     sharesMainTitle(wanted, found("The Girl Before", "J. P. Delaney")),
   ).toBe(false);
+});
+
+describe("the book of an ISBN", () => {
+  it.each([
+    ["with the title", file("Mr Fox", "Unknown"), found("Mr. Fox", "R. Dahl")],
+    [
+      "translated, with the author",
+      file("Der Schwarm", "Schätzing, Frank"),
+      found("The Swarm", "Frank Schätzing"),
+    ],
+    [
+      "with another of the authors",
+      file("Good Omens (Roman)", "Neil Gaiman", "Terry Pratchett"),
+      found("Ein gutes Omen", "Terry Pratchett"),
+    ],
+  ])("may be the file's %s", (_, wanted, other) => {
+    expect(mayBeSameBook(wanted, other)).toBe(true);
+  });
+
+  it.each([[file("Der Vorleser", "Bernhard Schlink")], [file("Der Vorleser")]])(
+    "is another when neither title nor author fits",
+    (wanted) => {
+      expect(mayBeSameBook(wanted, found("Mr. Fox", "Roald Dahl"))).toBe(false);
+    },
+  );
 });
 
 it("reads a title of many spaces and brackets in no time", () => {
