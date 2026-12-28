@@ -6,6 +6,8 @@ export default {
     "Archivos EPUB y PDF copiados en la carpeta de importación del servidor, o también una biblioteca de Calibre",
   empty:
     "La carpeta de importación no contiene e-books. Copia archivos EPUB o PDF, o una biblioteca de Calibre, en _import, dentro de la carpeta de e-books, y comprueba de nuevo.",
+  inAudiobookFolder:
+    "Algunos de estos e-books están en _import, dentro de la carpeta de audiolibros. A partir de la versión 2 ya no se buscarán allí: desde ahora, copia los e-books en _import, dentro de la carpeta de e-books.",
   checkAgain: "Comprobar de nuevo",
   reading: "Leyendo la carpeta de importación…",
   actionLabel: "Qué hacer con {{title}}",

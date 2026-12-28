@@ -6,6 +6,8 @@ export default {
     "Les fichiers EPUB et PDF copiés dans le dossier d’import du serveur, y compris une bibliothèque Calibre",
   empty:
     "Le dossier d’import ne contient aucun e-book. Copiez des fichiers EPUB ou PDF, ou une bibliothèque Calibre, dans le dossier _import du dossier des e-books, puis vérifiez à nouveau.",
+  inAudiobookFolder:
+    "Certains de ces e-books se trouvent dans le dossier _import du dossier des livres audio. À partir de la version 2, ils n’y seront plus cherchés : copiez désormais les e-books dans le dossier _import du dossier des e-books.",
   checkAgain: "Vérifier à nouveau",
   reading: "Analyse du dossier d’import…",
   actionLabel: "Action pour {{title}}",

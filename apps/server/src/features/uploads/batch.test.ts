@@ -39,6 +39,7 @@ type Item = {
     series: { name: string; position: number | null } | null;
   };
   fromCalibre: boolean;
+  importFolder: "ebook" | "audiobook";
   coverUrl: string | null;
   duplicateOf: string | null;
   matches: { book: { id: string }; reason: string }[];
@@ -297,16 +298,80 @@ describe("the e-book batch of the import folder", () => {
     );
   });
 
-  it("leaves the e-books in the audiobooks' import folder alone", async () => {
-    const app = await setup();
-    const path = join(app.paths.importDir, "Dune.pdf");
-    mkdirSync(app.paths.importDir, { recursive: true });
-    writeFileSync(path, pdf);
+  describe("with e-books in the audiobooks' import folder", () => {
+    const old = "/audiobook/";
 
-    expect(await app.propose()).toEqual([]);
-    const [result] = await app.apply([{ key: "Dune.pdf", action: "new" }]);
-    expect(result?.error?.code).toBe("not_found");
-    expect(existsSync(path)).toBe(true);
+    async function setupBoth() {
+      const app = await setup();
+      const oldDir = app.paths.importDir;
+      mkdirSync(join(oldDir, "Shelf"), { recursive: true });
+      app.put("Dune.epub", buildEpub({ title: "New Dune" }));
+      writeFileSync(
+        join(oldDir, "Dune.epub"),
+        buildEpub({
+          title: "Old Dune",
+          cover: { data: await image("jpeg"), type: "image/jpeg" },
+        }),
+      );
+      writeFileSync(join(oldDir, "Shelf/Emma.pdf"), pdf);
+      return { ...app, oldDir };
+    }
+
+    it("lists them after its own and says where they are", async () => {
+      const app = await setupBoth();
+      const items = await app.propose();
+      expect(
+        items.map((item) => [item.key, item.importFolder, item.book.title]),
+      ).toEqual([
+        ["Dune.epub", "ebook", "New Dune"],
+        [`${old}Dune.epub`, "audiobook", "Old Dune"],
+        [`${old}Shelf/Emma.pdf`, "audiobook", "Emma"],
+      ]);
+
+      const paged: string[] = [];
+      let cursor: string | null = "";
+      while (cursor !== null) {
+        const query = new URLSearchParams({ limit: "1" });
+        if (cursor) query.set("cursor", cursor);
+        const res = await app.request(`/api/v1/uploads/import-batch?${query}`, {
+          token: app.token,
+        });
+        const page = (await res.json()) as {
+          items: Item[];
+          nextCursor: string | null;
+        };
+        paged.push(...page.items.map((item) => item.key));
+        cursor = page.nextCursor;
+      }
+      expect(paged).toEqual(items.map((item) => item.key));
+    });
+
+    it("imports the file of the folder that the key names", async () => {
+      const app = await setupBoth();
+      const cover = await app.request(
+        `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(`${old}Dune.epub`)}`,
+        { token: app.token },
+      );
+      expect(cover.status).toBe(200);
+
+      const [dune, emma] = await app.apply([
+        { key: `${old}Dune.epub`, action: "new" },
+        { key: `${old}Shelf/Emma.pdf`, action: "new" },
+      ]);
+      expect((await app.getBook(dune?.bookId ?? "")).title).toBe("Old Dune");
+      expect(emma?.error).toBeNull();
+      expect(await readdir(app.oldDir)).toEqual([]);
+      expect(existsSync(join(app.importDir, "Dune.epub"))).toBe(true);
+    });
+
+    it("lists them once when both are one folder", async () => {
+      const app = await setup();
+      app.put("Dune.epub", buildEpub({ title: "Dune" }));
+      symlinkSync(app.importDir, app.paths.importDir);
+      expect(
+        (await app.propose()).map((item) => [item.key, item.importFolder]),
+      ).toEqual([["Dune.epub", "ebook"]]);
+    });
   });
 
   it("takes only what it proposes: nothing of an audiobook, hidden or outside", async () => {
@@ -331,6 +396,9 @@ describe("the e-book batch of the import folder", () => {
       join(app.ebookDir, "Someone/Outside.pdf"),
       "Linked/Outside.pdf",
       "Loose\0/Dune.pdf",
+      "/audiobook/../Someone/Outside.pdf",
+      "/audiobook//Loose/Dune.pdf",
+      "/audiobook/",
       "Loose/Dune.pdf/x.pdf",
       "Loose",
     ];

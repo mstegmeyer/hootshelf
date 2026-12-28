@@ -3,6 +3,7 @@ import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import type { Deps } from "../../deps.ts";
 import { isAudioFile } from "../audiobooks/read.ts";
@@ -27,6 +28,7 @@ import {
   assertNotInLibrary,
   bookWithFile,
 } from "../files/common.ts";
+import { isSameFolder } from "../files/names.ts";
 import { lookupIsbn } from "../metadata/service.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
@@ -36,9 +38,29 @@ import { imageTypeOf } from "./image-type.ts";
 // described by that file and pictured by its `cover.jpg`. Elsewhere, e-books
 // of the same name (`Dune.epub`, `Dune.pdf`) are one book.
 
+type ImportDirs = Pick<Paths, "ebookImportDir" | "importDir">;
+
+/**
+ * Up to 1.0.0, e-books were imported from the audiobooks' import folder. That
+ * is deprecated and goes with 2.0, see `UPGRADE-2.0.md`. The keys of e-books
+ * there start with this, which no path inside a folder does.
+ */
+const audiobookPrefix = "/audiobook/";
+
+const isInAudiobookFolder = (key: string) => key.startsWith(audiobookPrefix);
+
+const importDirOf = (paths: ImportDirs, key: string) =>
+  isInAudiobookFolder(key) ? paths.importDir : paths.ebookImportDir;
+
+const withoutPrefix = (key: string) =>
+  isInAudiobookFolder(key) ? key.slice(audiobookPrefix.length) : key;
+
 /** E-books of the import folder that become one book. */
 export type BatchGroup = {
-  /** The first file's path in the import folder, which names the group. */
+  /**
+   * The first file's path in the import folder, which names the group; after
+   * `audiobookPrefix` in the audiobooks' one.
+   */
   key: string;
   /** Paths in the import folder, `/`-separated. */
   files: string[];
@@ -135,6 +157,24 @@ async function* groupsAfter(
   }
 }
 
+/** The groups of both import folders, or of the one that they are. */
+async function* allGroupsAfter(
+  paths: ImportDirs,
+  after: string,
+): AsyncGenerator<BatchGroup> {
+  if (!isInAudiobookFolder(after)) {
+    yield* groupsAfter(paths.ebookImportDir, after);
+  }
+  if (isSameFolder(paths.ebookImportDir, paths.importDir)) return;
+  const inAudiobookFolder = groupsAfter(
+    paths.importDir,
+    isInAudiobookFolder(after) ? withoutPrefix(after) : "",
+  );
+  for await (const group of inAudiobookFolder) {
+    yield { ...group, key: audiobookPrefix + group.key };
+  }
+}
+
 const groupNotFound = () =>
   new ApiError(404, "not_found", "Not in the import folder");
 
@@ -142,10 +182,12 @@ const groupNotFound = () =>
  * The group a client names by its key, read from the group's own folder. Only
  * folders that `groupsAfter` enters lead there, so never `..` or a link.
  */
-async function findGroup(importDir: string, key: string) {
+async function findGroup(paths: ImportDirs, key: string): Promise<BatchGroup> {
+  const importDir = importDirOf(paths, key);
+  const path = withoutPrefix(key);
   let folder = "";
   let held: Awaited<ReturnType<typeof readFolder>> | undefined;
-  for (const name of key.split("/").slice(0, -1)) {
+  for (const name of path.split("/").slice(0, -1)) {
     if (name === "" || isHidden(name)) throw groupNotFound();
     folder = pathIn(folder, name);
     const info = await lstat(join(importDir, folder)).catch(() => null);
@@ -153,9 +195,9 @@ async function findGroup(importDir: string, key: string) {
     if (!held) throw groupNotFound();
   }
   held ??= await readFolder(importDir, folder);
-  const group = held?.groups.find((g) => g.key === key);
+  const group = held?.groups.find((g) => g.key === path);
   if (!group) throw groupNotFound();
-  return group;
+  return { ...group, key };
 }
 
 type Read = {
@@ -207,6 +249,9 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
     series: opf?.series ?? epub?.series ?? null,
   };
 }
+
+const importFolderOf = (key: string) =>
+  isInAudiobookFolder(key) ? ("audiobook" as const) : ("ebook" as const);
 
 const coverUrlOf = (key: string) =>
   `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(key)}`;
@@ -273,6 +318,7 @@ function proposalOf(
   return {
     book,
     fromCalibre: read.opf !== null,
+    importFolder: importFolderOf(group.key),
     coverUrl:
       group.cover || read.files.some((file) => file.staged.epub?.cover)
         ? coverUrlOf(group.key)
@@ -304,7 +350,7 @@ export async function proposeBatch(
 ) {
   const [after] = cursor ? decodeCursor(cursor, ["string"]) : [""];
   const groups: BatchGroup[] = [];
-  for await (const group of groupsAfter(paths.ebookImportDir, after)) {
+  for await (const group of allGroupsAfter(paths, after)) {
     groups.push(group);
     if (groups.length > limit) break;
   }
@@ -319,7 +365,7 @@ export async function proposeBatch(
     }));
     let read: Read;
     try {
-      read = await readGroup(paths.ebookImportDir, group);
+      read = await readGroup(importDirOf(paths, group.key), group);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "not_found") continue;
@@ -337,6 +383,7 @@ export async function proposeBatch(
           series: null,
         },
         fromCalibre: group.opf !== null,
+        importFolder: importFolderOf(group.key),
         coverUrl: null,
         duplicateOf: null,
         matches: [],
@@ -363,8 +410,9 @@ export async function proposeBatch(
  * The cover the group brings: Calibre's image, else the first EPUB's own.
  * 400 `invalid_image` for anything but JPEG, PNG, WebP and GIF.
  */
-export async function batchCover(importDir: string, key: string) {
-  const group = await findGroup(importDir, key);
+export async function batchCover(paths: ImportDirs, key: string) {
+  const importDir = importDirOf(paths, key);
+  const group = await findGroup(paths, key);
   let bytes: Uint8Array | null = null;
   if (group.cover) {
     bytes = new Uint8Array(await readFile(join(importDir, group.cover)));
@@ -479,8 +527,9 @@ export async function importGroup(
 ) {
   const { db, paths, clock } = deps;
   const catalogues = resolveCatalogues(db, deps.config.catalogues);
-  const group = await findGroup(paths.ebookImportDir, choice.key);
-  const read = await readGroup(paths.ebookImportDir, group);
+  const importDir = importDirOf(paths, choice.key);
+  const group = await findGroup(paths, choice.key);
+  const read = await readGroup(importDir, group);
   for (const { staged } of read.files) {
     assertNotInLibrary(db, "ebook", [staged.sha256]);
   }
@@ -504,11 +553,7 @@ export async function importGroup(
       await storeCoverFromUrl(db, paths, catalogues, bookId, coverUrl);
     }
     if (group.cover && !findBook(db, bookId).coverPath) {
-      await storeCoverFile(
-        deps,
-        bookId,
-        join(paths.ebookImportDir, group.cover),
-      );
+      await storeCoverFile(deps, bookId, join(importDir, group.cover));
     }
   } else {
     const book = bookOf(group, read);
@@ -535,11 +580,7 @@ export async function importGroup(
       clock,
     );
     if (group.cover) {
-      await storeCoverFile(
-        deps,
-        bookId,
-        join(paths.ebookImportDir, group.cover),
-      );
+      await storeCoverFile(deps, bookId, join(importDir, group.cover));
     }
   }
 
@@ -555,13 +596,13 @@ export async function importGroup(
       // A book created only to hold the files must not stay behind without them.
       await deleteBookIfUnreferenced(db, paths, bookId);
     }
-    await removeImported(paths.ebookImportDir, group, stored);
+    await removeImported(importDir, group, stored);
     throw error;
   }
   if (lookup?.coverUrl && !findBook(db, bookId).coverPath) {
     await storeCoverFromUrl(db, paths, catalogues, bookId, lookup.coverUrl);
   }
-  await removeImported(paths.ebookImportDir, group, stored);
+  await removeImported(importDir, group, stored);
   return bookId;
 }
 

@@ -6,6 +6,8 @@ export default {
     "EPUBs und PDFs, die in den Importordner auf dem Server kopiert wurden, auch eine Calibre-Bibliothek",
   empty:
     "Im Importordner liegen keine E-Books. Kopiere EPUB- oder PDF-Dateien oder eine Calibre-Bibliothek nach _import im E-Book-Ordner und sieh dann noch einmal nach.",
+  inAudiobookFolder:
+    "Einige dieser E-Books liegen in _import im Hörbuchordner. Ab Version 2 wird dort nicht mehr nachgesehen: Kopiere E-Books künftig nach _import im E-Book-Ordner.",
   checkAgain: "Noch einmal nachsehen",
   reading: "Der Importordner wird gelesen …",
   actionLabel: "Was mit {{title}} geschehen soll",

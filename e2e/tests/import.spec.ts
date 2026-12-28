@@ -67,6 +67,40 @@ test("e-books in the import folder go into the library at once", async ({
   ).toHaveValue("new");
 });
 
+test("e-books in the audiobooks' import folder are listed until version 2", async ({
+  page,
+  ebookDir,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  for (const [folder, title] of [
+    [ebookDir, "New Place"],
+    [audiobookDir, "Old Place"],
+  ] as const) {
+    mkdirSync(join(folder, "_import"), { recursive: true });
+    writeFileSync(
+      join(folder, "_import", "book.epub"),
+      buildEpub({ title, authors: ["Ada Author"] }),
+    );
+  }
+  const note = page.getByText(/Version 2 will no longer look there/);
+
+  await page.goto("/settings/import-ebooks");
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 books" }).first().click();
+  await expect(page.getByText("2 books imported.")).toBeVisible();
+
+  writeFileSync(
+    join(ebookDir, "_import", "next.epub"),
+    buildEpub({ title: "Next One", authors: ["Ada Author"] }),
+  );
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Next One" }),
+  ).toHaveValue("new");
+  await expect(note).toBeHidden();
+});
+
 /** 45 books, "Book 10" to "Book 54": the page loads them in three parts. */
 function fillImportFolder(ebookDir: string) {
   const importDir = join(ebookDir, "_import");
