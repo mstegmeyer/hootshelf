@@ -70,6 +70,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
       cover,
       isProtected: false,
       characters: 17,
+      printedIsbns: [],
     });
   });
 
@@ -204,6 +205,44 @@ describe("ZIP bombs", () => {
     const epub = zipBombEpub("Bomb", maxUnpackedBytes + 1024 * 1024);
     expect(epub.length).toBeLessThan(1024 * 1024);
     expect(() => readEpub(epub)).toThrow("Too large when unpacked");
+  });
+});
+
+describe("ISBNs printed in the text", () => {
+  const printed = (text: string) =>
+    readEpub(buildEpub({ isbn: "9780140328721", text })).printedIsbns;
+
+  it("are those after the word ISBN, in reading order", () => {
+    expect(
+      printed(
+        "<p>ISBN 978-3-257-22953-0 (Print)</p><p>eISBN: <b>9780547928227</b></p>",
+      ),
+    ).toEqual(["9783257229530", "9780547928227"]);
+  });
+
+  it("may be an ISBN-10, or set with special dashes and spaces", () => {
+    expect(printed("<p>ISBN-10: 3-257-22953-4</p>")).toEqual(["9783257229530"]);
+    expect(
+      printed("<p>ISBN\u00a0978\u20113\u2011257\u201322953\u20130</p>"),
+    ).toEqual(["9783257229530"]);
+    expect(
+      printed("<p>ISBN&nbsp;978&#8209;3&#8209;257&#8209;22953&#8209;0</p>"),
+    ).toEqual(["9783257229530"]);
+  });
+
+  it("are no other numbers, and each counts once", () => {
+    expect(printed("<p>Call 9783257229530 today</p>")).toEqual([]);
+    expect(printed("<p>ISBN 978-3-257-22953-1</p>")).toEqual([]);
+    expect(
+      printed("<p>ISBN 9783257229530</p><p>ISBN 3-257-22953-4</p>"),
+    ).toEqual(["9783257229530"]);
+  });
+
+  it("are unknown in a copy-protected file", () => {
+    const text = "<p>ISBN 9783257229530</p>";
+    expect(
+      readEpub(buildEpub({ text, encryption: "drm" })).printedIsbns,
+    ).toEqual([]);
   });
 });
 
