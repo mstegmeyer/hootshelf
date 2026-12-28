@@ -80,7 +80,7 @@ Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one
 
 ## Keys
 
-Scripts and agents sign in with a personal API key, sent as \`Authorization: Bearer hoot_…\`, and act as its person. A read-only key may only send \`GET\` and \`HEAD\`; a read and write key may also add and change, but may delete only its person's own progress entries. No key may use \`/account\`, \`/reading/wishlist-link\` or what only admins can do, remove several books, replace a file or write a transcript. Such a request answers 403 \`key_not_allowed\`.
+Scripts and agents sign in with a personal API key, sent as \`Authorization: Bearer hoot_…\`, and act as its person. A read-only key may only send \`GET\` and \`HEAD\`; a read and write key may also add and change, but may delete only its person's own progress entries. No key may use \`/account\`, \`/reading/wishlist-link\` or what only admins can do, remove several books or replace a file. Such a request answers 403 \`key_not_allowed\`.
 
 ## Days
 

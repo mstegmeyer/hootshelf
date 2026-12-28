@@ -105,8 +105,6 @@ const closedToKeys = [
   "POST /api/v1/uploads/import-audiobooks",
   "DELETE /api/v1/uploads/:id",
   "DELETE /api/v1/files/:fileId",
-  "PUT /api/v1/files/:fileId/transcript",
-  "POST /api/v1/files/:fileId/transcript/lines",
   "DELETE /api/v1/files/:fileId/transcript",
   "GET /api/v1/file-patterns",
   "PUT /api/v1/file-patterns",
@@ -127,6 +125,8 @@ const closedToKeys = [
 ];
 
 const openToWriteKeys = [
+  "PUT /api/v1/files/:fileId/transcript",
+  "POST /api/v1/files/:fileId/transcript/lines",
   "POST /api/v1/locations",
   "PATCH /api/v1/locations/:id",
   "POST /api/v1/locations/:id/move-books",

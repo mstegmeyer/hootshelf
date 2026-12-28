@@ -32,6 +32,8 @@ describe("what a key may do", () => {
     expect(may("write", "POST", "/books")).toBe(true);
     expect(may("write", "PATCH", "/books/b")).toBe(true);
     expect(may("write", "PUT", "/books/b/cover")).toBe(true);
+    expect(may("write", "PUT", "/files/f/transcript")).toBe(true);
+    expect(may("write", "POST", "/files/f/transcript/lines")).toBe(true);
   });
 
   it("lets a write key delete only a progress entry", () => {
@@ -39,6 +41,7 @@ describe("what a key may do", () => {
     for (const path of [
       "/books/b",
       "/files/f",
+      "/files/f/transcript",
       "/reading/books/b",
       "/reading/books/b/progress",
       "/reading/books/b/progress/p/more",
@@ -52,8 +55,6 @@ describe("what a key may do", () => {
     ["POST", "/books/remove"],
     ["POST", "/reading/wishlist-link"],
     ["GET", "/reading/wishlist-link"],
-    ["PUT", "/files/f/transcript"],
-    ["POST", "/files/f/transcript/lines"],
   ])("does not let a write key %s %s", (method, path) => {
     expect(may("write", method, path)).toBe(false);
   });

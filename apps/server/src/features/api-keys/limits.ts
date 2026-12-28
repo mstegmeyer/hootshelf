@@ -8,13 +8,6 @@ const closedAreas = ["/account", "/reading/wishlist-link"];
 
 const ownProgressEntry = /^\/reading\/books\/[^/]+\/progress\/[^/]+$/;
 
-/** Changes other than `DELETE` that remove or replace what is stored. */
-const destructive = [
-  { method: "POST", path: /^\/books\/remove$/ },
-  { method: "PUT", path: /^\/files\/[^/]+\/transcript$/ },
-  { method: "POST", path: /^\/files\/[^/]+\/transcript\/lines$/ },
-];
-
 /**
  * Whether a key may send this request, `path` being the decoded one that the
  * router matches. Routes for admins are refused by `requireAdmin`, and
@@ -34,9 +27,7 @@ export function keyMay(
   if (method === "GET" || method === "HEAD") return true;
   if (access !== "write") return false;
   if (method === "DELETE") return ownProgressEntry.test(route);
-  return !destructive.some(
-    (change) => change.method === method && change.path.test(route),
-  );
+  return !(method === "POST" && route === "/books/remove");
 }
 
 export const keyNotAllowed = () =>
