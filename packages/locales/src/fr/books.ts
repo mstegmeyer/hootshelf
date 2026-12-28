@@ -34,6 +34,7 @@ export default {
       "Hootshelf n’a pas accès à l’appareil photo. Autorisez cet accès pour Hootshelf dans l’application Réglages d’iOS.",
     cameraDeniedAndroid:
       "Hootshelf n’a pas accès à l’appareil photo. Autorisez cet accès pour Hootshelf.",
+    cameraMissing: "Aucun appareil photo n’est disponible.",
     isbnInvalid: "L’un des ISBN n’est pas valide. Vérifiez ses chiffres.",
     imageInvalid: "Ce fichier n’est pas une image lisible.",
     sortAs: "Classer sous",
