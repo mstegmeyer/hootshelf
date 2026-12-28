@@ -28,10 +28,13 @@ const ownImage = "own";
 
 /** A cover as the button that opens the picker, with a pencil on it. */
 export function CoverButton({
+  label,
   badgeClassName,
   onClick,
   children,
 }: {
+  /** The book, where there are several on a page. */
+  label?: string;
   /** Size and place of the badge. */
   badgeClassName: string;
   onClick: () => void;
@@ -41,7 +44,7 @@ export function CoverButton({
   return (
     <button
       type="button"
-      aria-label={t("covers.title")}
+      aria-label={label ? `${t("covers.title")}: ${label}` : t("covers.title")}
       onClick={onClick}
       className="relative shrink-0 cursor-pointer self-start text-left"
     >
@@ -71,6 +74,8 @@ type PickerProps = {
   saved?: boolean;
   /** What was picked before for a book that is not added yet. */
   picked?: PickedCover;
+  /** Whether an image of the user's own can be taken. */
+  canUpload?: boolean;
   pending?: boolean;
   /** Why the picked cover was not saved. */
   error?: Error | null;
@@ -106,6 +111,7 @@ function Picker({
   currentCover,
   saved = false,
   picked,
+  canUpload = true,
   pending = false,
   error,
   onUse,
@@ -288,9 +294,11 @@ function Picker({
             if (file) void take(file);
           }}
         />
-        <Button variant="secondary" onClick={() => input.current?.click()}>
-          {t("covers.upload")}
-        </Button>
+        {canUpload && (
+          <Button variant="secondary" onClick={() => input.current?.click()}>
+            {t("covers.upload")}
+          </Button>
+        )}
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={onCancel}>
             {t("common:form.cancel")}

@@ -38,7 +38,11 @@ import {
   planFileOf,
   useAddBook,
 } from "./add-book-flow";
-import { BookSearch, type CandidateCover } from "./add-book-lookup";
+import {
+  BookSearch,
+  CandidateCard,
+  type CandidateCover,
+} from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
 import { CopyFormatPills, copyFormat } from "./copy-dialogs";
@@ -392,24 +396,10 @@ function AddBook({
           key={searchKey}
           // "Add and enter next" starts with an empty field.
           initialQuery={searchKey === 0 ? (lookupIsbn ?? title) : undefined}
-          chosen={chosen}
           onChoose={(candidate) => {
             flow.reset();
             flow.prefillFormat(candidate);
             setChosen(candidate);
-          }}
-          onNotRight={(candidate) => {
-            const { payload, preview, file } = withCover(
-              candidate,
-              fromCandidate(candidate),
-            );
-            setChosen(undefined);
-            fillManual(
-              payload,
-              preview ?? candidate.coverPreviewUrl ?? undefined,
-              file,
-            );
-            rejected.current = true;
           }}
           onNewSearch={() => {
             if (rejected.current) fillManual({});
@@ -420,17 +410,35 @@ function AddBook({
             flow.prefillFormat(null);
             openManual(entered ? { isbns: [entered] } : {});
           }}
-          coverOf={coverOf}
         >
-          {(candidate) =>
-            renderCandidateActions(
-              candidate.matches,
-              candidate.isbn13,
-              candidate.genreId,
-              fromCandidate(candidate),
-              candidate,
-            )
-          }
+          {chosen && (
+            <>
+              <CandidateCard
+                candidate={chosen}
+                cover={coverOf(chosen)}
+                onNotRight={(candidate) => {
+                  const { payload, preview, file } = withCover(
+                    candidate,
+                    fromCandidate(candidate),
+                  );
+                  setChosen(undefined);
+                  fillManual(
+                    payload,
+                    preview ?? candidate.coverPreviewUrl ?? undefined,
+                    file,
+                  );
+                  rejected.current = true;
+                }}
+              />
+              {renderCandidateActions(
+                chosen.matches,
+                chosen.isbn13,
+                chosen.genreId,
+                fromCandidate(chosen),
+                chosen,
+              )}
+            </>
+          )}
         </BookSearch>
       </Tabs.Content>
       <Tabs.Content value="manual">

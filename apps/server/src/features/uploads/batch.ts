@@ -1,6 +1,7 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
+import { sharesMainTitle } from "@hootshelf/core";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
@@ -10,7 +11,7 @@ import { isAudioFile } from "../audiobooks/read.ts";
 import { saveCover, storeCoverFromUrl } from "../books/covers.ts";
 import { EpubError, type PackageMetadata, readOpf } from "../books/epub.ts";
 import { findBook } from "../books/find.ts";
-import { createMatcher, type Match } from "../books/matches.ts";
+import { createMatcher, type Match, ownIsbns } from "../books/matches.ts";
 import {
   createBook,
   deleteBookIfUnreferenced,
@@ -29,7 +30,8 @@ import {
   bookWithFile,
 } from "../files/common.ts";
 import { isSameFolder } from "../files/names.ts";
-import { lookupIsbn } from "../metadata/service.ts";
+import { findDetails, type WantedDetails } from "../metadata/find.ts";
+import { withGuesses } from "../metadata/guesses.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
 
@@ -250,6 +252,14 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
   };
 }
 
+/** What to look the group's book up by. */
+const wantedOf = (group: BatchGroup, read: Read): WantedDetails => ({
+  ...bookOf(group, read),
+  printedIsbns: unique(
+    read.files.flatMap((file) => file.staged.epub?.printedIsbns ?? []),
+  ),
+});
+
 const importFolderOf = (key: string) =>
   isInAudiobookFolder(key) ? ("audiobook" as const) : ("ebook" as const);
 
@@ -291,8 +301,19 @@ function proposalOf(
   group: BatchGroup,
   read: Read,
 ) {
-  const book = bookOf(group, read);
-  const matches = match(book);
+  const described = bookOf(group, read);
+  const { printedIsbns } = wantedOf(group, read);
+  const book = { ...described, isbns: ownIsbns(db, described) };
+  // A printed ISBN may be another book's, which then has another title.
+  const matches = match({
+    ...book,
+    isbns: [...book.isbns, ...printedIsbns],
+  }).filter(
+    ({ reason, book: found }) =>
+      reason !== "isbn" ||
+      found.isbns.some((isbn) => book.isbns.includes(isbn)) ||
+      sharesMainTitle(book, found),
+  );
   const duplicateOf =
     bookWithFile(
       db,
@@ -337,10 +358,11 @@ function proposalOf(
 
 /**
  * What the import folder's e-books would become: for each group, the book
- * the files describe, the books of the library it matches (by ISBN, else by
- * title and first author), and a proposal: attach the files to the first
- * match, add a new book, or skip it, when the files are in the library
- * already, the match has a file of their format, or they cannot be read.
+ * the files describe, the books of the library it matches (by ISBN, also one
+ * printed in the text, else by title and first author), and a proposal: attach
+ * the files to the first match, add a new book, or skip it, when the files are
+ * in the library already, the match has a file of their format, or they cannot
+ * be read.
  * Without a `limit`, all of them.
  */
 export async function proposeBatch(
@@ -434,6 +456,37 @@ export async function batchCover(paths: ImportDirs, key: string) {
   return { bytes, type };
 }
 
+/**
+ * What the catalogues say about the group's book, for a client to show and to
+ * send back as `details`. 502 `metadata_unavailable` when they do not answer.
+ */
+export async function lookUpGroup(
+  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+  userId: string,
+  key: string,
+) {
+  const group = await findGroup(paths, key);
+  const read = await readGroup(importDirOf(paths, key), group);
+  const catalogues = resolveCatalogues(db, config.catalogues);
+  const found = await findDetails(catalogues, wantedOf(group, read));
+  if (found === "unavailable") {
+    throw new ApiError(
+      502,
+      "metadata_unavailable",
+      "No metadata source could be reached",
+    );
+  }
+  const match = createMatcher(db, userId);
+  const shown = (candidate: Candidate) =>
+    withGuesses(db, catalogues, match, candidate);
+  return {
+    foundBy: found.foundBy,
+    match: found.match && shown(found.match),
+    candidates: found.candidates.map(shown),
+    doubtfulIsbns: found.doubtfulIsbns,
+  };
+}
+
 /** Removes the group's files that went into the library, and what is left empty. */
 async function removeImported(
   importDir: string,
@@ -464,6 +517,8 @@ async function removeImported(
  */
 export type BatchDetails = {
   title: string;
+  /** In place of the files', which may be wrong. */
+  isbns?: string[];
   subtitle?: string | null;
   authors?: string[];
   narrators?: string[];
@@ -483,20 +538,22 @@ export type BatchChoice =
   | { key: string; action: "attach"; bookId: string };
 
 /**
- * A catalogue's answer for the files' first ISBN, to fill what they leave
- * out; none when the catalogues do not know it or cannot be reached.
+ * What the catalogues surely know about the book, to fill what its files leave
+ * out; nothing when they do not know it or cannot be reached. A book with
+ * neither ISBN nor author is not looked up: its title may be the name of a
+ * file that is nobody else's business.
  */
 async function lookupOf(
   catalogues: Deps["config"]["catalogues"],
-  isbns: string[],
-): Promise<Candidate | null> {
-  const [isbn] = isbns;
-  if (!isbn) return null;
+  wanted: WantedDetails,
+) {
+  const { isbns, printedIsbns, authors } = wanted;
+  if (![...isbns, ...printedIsbns, ...authors].length) return null;
   try {
-    const found = await lookupIsbn(catalogues, isbn);
-    return typeof found === "string" ? null : found;
+    const found = await findDetails(catalogues, wanted);
+    return found === "unavailable" ? null : found;
   } catch (error) {
-    console.warn(`Lookup of ${isbn} for the import failed: ${error}`);
+    console.warn(`Lookup of ${wanted.title} for the import failed: ${error}`);
     return null;
   }
 }
@@ -516,9 +573,9 @@ async function storeCoverFile(
 /**
  * Adds one group of the import folder: as a new book, described by the
  * details the client sends, else by its files completed by a catalogue
- * lookup of their ISBN, or to a book of the
- * library. Each file goes in on its own and leaves the import folder once it
- * is stored; a file that fails stays there. Returns the book's id.
+ * lookup, or to a book of the library. Each file goes in on its own and leaves
+ * the import folder once it is stored; a file that fails stays there. Returns
+ * the book's id.
  */
 export async function importGroup(
   deps: Pick<Deps, "db" | "paths" | "clock" | "config">,
@@ -542,11 +599,15 @@ export async function importGroup(
       assertFormatFree(db, bookId, staged.format);
     }
   } else if (choice.details) {
-    const { coverUrl, sources, ...details } = choice.details;
+    const { coverUrl, sources, isbns, ...details } = choice.details;
     bookId = createBook(
       db,
       userId,
-      { ...details, isbns: bookOf(group, read).isbns, sources: sources ?? [] },
+      {
+        ...details,
+        isbns: isbns ?? ownIsbns(db, bookOf(group, read)),
+        sources: sources ?? [],
+      },
       clock,
     );
     if (coverUrl) {
@@ -557,14 +618,18 @@ export async function importGroup(
     }
   } else {
     const book = bookOf(group, read);
-    lookup = await lookupOf(catalogues, book.isbns);
+    const found = await lookupOf(catalogues, wantedOf(group, read));
+    lookup = found?.match ?? null;
+    const printed = found?.foundBy === "printed_isbn" ? lookup?.isbn13 : null;
+    const wrong = lookup ? found?.doubtfulIsbns.map(({ isbn }) => isbn) : [];
+    const isbns = ownIsbns(db, book).filter((isbn) => !wrong?.includes(isbn));
     bookId = createBook(
       db,
       userId,
       {
         title: book.title,
         authors: book.authors.length ? book.authors : (lookup?.authors ?? []),
-        isbns: book.isbns,
+        isbns: printed ? unique([...isbns, printed]) : isbns,
         language: book.language ?? lookup?.language ?? null,
         description: book.description ?? lookup?.description ?? null,
         publishedYear: book.publishedYear ?? lookup?.publishedYear ?? null,

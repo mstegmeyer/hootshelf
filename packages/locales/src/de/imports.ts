@@ -23,9 +23,24 @@ export default {
     action: "Angaben zu {{title}} aus den Katalogen holen",
     revert: "Zurück zu den Angaben aus {{source}}",
     files: "der Datei",
-    notFound: "Kein Katalog kennt diese ISBN",
+    notFound: "Kein Katalog kennt dieses Buch.",
     unavailable:
       "Die Kataloge sind nicht erreichbar. Versuche es später noch einmal.",
+    byIsbn: "Über die ISBN gefunden.",
+    otherBook: "Die ISBN der Datei gehört zu „{{title}}“.",
+    byTitle: "Über Titel und Autor gefunden.",
+    chooseAnother: "Anderes wählen",
+    unsure: "Die Kataloge finden das Buch nicht eindeutig.",
+    choose: "Buch wählen",
+    which: "Welches Buch ist es?",
+    pending_one:
+      "{{count}} neues Buch hat noch keine Angaben aus den Katalogen.",
+    pending_other:
+      "{{count}} neue Bücher haben noch keine Angaben aus den Katalogen.",
+    start: "Angaben holen",
+    running:
+      "Angaben werden aus den Katalogen geholt ({{done}} von {{total}}) …",
+    stop: "Anhalten",
   },
   problems: {
     duplicate_file: "Schon in der Bibliothek",

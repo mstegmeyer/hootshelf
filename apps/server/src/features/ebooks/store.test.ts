@@ -1021,6 +1021,7 @@ describe("replacing a file", () => {
             cover: await image("png"),
             isProtected: false,
             characters: null,
+            printedIsbns: [],
           },
         },
         true,

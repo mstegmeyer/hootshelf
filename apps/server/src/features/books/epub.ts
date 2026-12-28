@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 import {
   type EpubPlace,
+  extractIsbns,
   fileMarks,
   findQuote,
   isSamePassage,
@@ -48,6 +49,11 @@ export type EpubMetadata = {
   isProtected: boolean;
   /** Characters of text in the reading order; null when copy-protected. */
   characters: number | null;
+  /**
+   * ISBNs printed in the text after the word ISBN, in reading order. Often the
+   * book's own, but also those of others it advertises.
+   */
+  printedIsbns: string[];
 };
 
 type Entry = { data: Uint8Array; stored: boolean };
@@ -214,11 +220,24 @@ const withoutTags = (markup: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/** How far behind the word ISBN one is looked for: "ISBN (Paperback): 978…". */
+const isbnReach = 60;
+
+function isbnsPrintedIn(text: string) {
+  const plain = text
+    .replace(/&(?:nbsp|#160|#xa0);/gi, " ")
+    .replace(/&(?:ndash|#82(?:08|09|11)|#x201[013]);|[\u2010-\u2015]/gi, "-");
+  return plain
+    .split(/isbn/i)
+    .slice(1)
+    .flatMap((after) => extractIsbns(after.slice(0, isbnReach)));
+}
+
 /**
- * Counts with text operations rather than the XML parser, so chapters that
+ * Reads with text operations rather than the XML parser, so chapters that
  * are not well-formed still count.
  */
-function countCharacters(epub: Epub) {
+function readText(epub: Epub) {
   const manifest = new Map(
     elements(epub.opf, ns.opf, "item").map((item) => [
       item.getAttribute("id"),
@@ -226,6 +245,7 @@ function countCharacters(epub: Epub) {
     ]),
   );
   let characters = 0;
+  const printedIsbns = new Set<string>();
   for (const itemref of elements(epub.opf, ns.opf, "itemref")) {
     const href = manifest.get(itemref.getAttribute("idref"));
     let entry: Entry | undefined;
@@ -235,11 +255,13 @@ function countCharacters(epub: Epub) {
       continue;
     }
     if (!entry) continue;
-    characters += withoutTags(
+    const text = withoutTags(
       strFromU8(entry.data).replace(hiddenElements, " "),
-    ).length;
+    );
+    characters += text.length;
+    for (const isbn of isbnsPrintedIn(text)) printedIsbns.add(isbn);
   }
-  return characters;
+  return { characters, printedIsbns: [...printedIsbns] };
 }
 
 /** Elements an XPointer may lead into. */
@@ -481,7 +503,7 @@ export function countPlaces(
 /** What a package document says about the book, apart from the cover. */
 export type PackageMetadata = Omit<
   EpubMetadata,
-  "cover" | "isProtected" | "characters"
+  "cover" | "isProtected" | "characters" | "printedIsbns"
 >;
 
 /** A series position as written, when it is one the library takes. */
@@ -597,7 +619,9 @@ export function readEpub(bytes: Uint8Array): EpubMetadata {
     ...packageMetadata(epub.opf),
     cover,
     isProtected: epub.isProtected,
-    characters: epub.isProtected ? null : countCharacters(epub),
+    ...(epub.isProtected
+      ? { characters: null, printedIsbns: [] }
+      : readText(epub)),
   };
 }
 

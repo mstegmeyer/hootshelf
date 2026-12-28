@@ -23,8 +23,22 @@ export default {
     action: "Chercher {{title}} dans les catalogues",
     revert: "Revenir aux informations d’origine ({{source}})",
     files: "fichier",
-    notFound: "Aucun catalogue ne connaît cet ISBN",
+    notFound: "Aucun catalogue ne connaît ce livre.",
     unavailable: "Les catalogues sont injoignables. Réessayez plus tard.",
+    byIsbn: "Trouvé par ISBN.",
+    otherBook: "L’ISBN du fichier est celui de « {{title}} ».",
+    byTitle: "Trouvé par titre et auteur.",
+    chooseAnother: "En choisir un autre",
+    unsure: "Les catalogues ne savent pas exactement de quel livre il s’agit.",
+    choose: "Choisir le livre",
+    which: "De quel livre s’agit-il ?",
+    pending_one:
+      "{{count}} nouveau livre n’a pas encore d’informations des catalogues.",
+    pending_other:
+      "{{count}} nouveaux livres n’ont pas encore d’informations des catalogues.",
+    start: "Chercher les informations",
+    running: "Recherche dans les catalogues ({{done}} sur {{total}})…",
+    stop: "Arrêter la recherche",
   },
   problems: {
     duplicate_file: "Déjà dans la bibliothèque",

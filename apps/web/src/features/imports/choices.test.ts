@@ -40,6 +40,7 @@ describe("fetched details", () => {
   const files = {
     title: "Two Towers",
     authors: ["Tolkien"],
+    isbns: [],
     description: "From Calibre.",
     publishedYear: 1954,
     language: "en",

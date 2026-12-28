@@ -26,17 +26,47 @@ The page lists one row per book:
   described by the EPUB's own metadata, or named after the file.
 
 Each row proposes what to do: add it to a book of the library with the same
-ISBN, or with the same title and first author; otherwise add a new book, whose
-missing details and cover are looked up by its ISBN in the catalogues. Files
-the library has already, and matches that have a file of that format, are
-skipped. Change any row before starting the import. The rows of a large folder
-appear bit by bit, and the import can start once all of them are there.
+ISBN, unless both its title and its authors differ, or with the same title and
+first author; otherwise add a new book, whose missing details and cover are
+looked up in the catalogues. Files the library
+has already, and matches that have a file of that format, are skipped. Change
+any row before starting the import. The rows of a large folder appear bit by
+bit, and the import can start once all of them are there.
 
-A new book with an ISBN has a refresh button: it fetches the catalogues'
-details on the spot and shows them in the row, with their cover, marked
-"Catalogues". What the catalogues have nothing for keeps the file's value, and
-the arrow back returns to Calibre's (or the file's) details. The import takes
-what the row shows.
+### Details from the catalogues
+
+A new book has a refresh button, and "Fetch details" above the list does the
+same for all new books that name an ISBN or an author, one after another. The
+catalogues are asked for:
+
+1. the ISBN in the book's metadata;
+2. an ISBN printed in the text of an EPUB, if the catalogue's title fits, since
+   books also name the ISBNs of others. It is saved with the book;
+3. the title and the first author. Additions such as "(German Edition)" or
+   "Off Campus 02 -" and the order of "Kennedy, Elle" do not matter.
+
+What an ISBN leads to is shown in the row, marked "Catalogues"; what the
+catalogues have nothing for keeps the file's value. A book found by title and
+author may be another edition, so it only adds what the file leaves out, and
+neither its ISBN nor its page count is saved.
+
+An ISBN whose book has both another title and another author than the file is
+taken for a wrong one: the row names that book, and the search by title and
+author decides. When it finds the book, the wrong ISBN is not saved.
+
+"Choose another" is there for every book that was fetched; "Choose the book"
+stands there when no result is certain or none was found. Both search for the
+title and the author, and you can enter other words or the right ISBN. The
+edition you pick replaces the file's details, its ISBN included.
+
+The pencil on a fetched book's cover lists the covers of all its editions that
+the catalogues have. The arrow back returns to Calibre's (or the file's)
+details.
+
+The import takes what the row shows. It looks up the rows you did not fetch in
+the same way, but only fills in what their files leave out, and only when it is
+sure of the book. A book with neither ISBN nor author, such as a PDF known by its
+file name, is only looked up when you press its refresh button.
 
 Calibre's own files leave the import folder with the last file of their book.
 

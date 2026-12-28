@@ -23,8 +23,22 @@ export default {
     action: "Buscar los detalles de {{title}} en los catálogos",
     revert: "Volver a los detalles que da {{source}}",
     files: "el archivo",
-    notFound: "Este ISBN no aparece en ningún catálogo",
+    notFound: "Este libro no aparece en ningún catálogo.",
     unavailable: "No se puede acceder a los catálogos. Inténtalo más tarde.",
+    byIsbn: "Encontrado por ISBN.",
+    otherBook: "El ISBN del archivo es de “{{title}}”.",
+    byTitle: "Encontrado por título y autor.",
+    chooseAnother: "Elegir otro",
+    unsure: "Los catálogos no saben con seguridad qué libro es.",
+    choose: "Elegir el libro",
+    which: "¿Qué libro es?",
+    pending_one:
+      "{{count}} libro nuevo aún no tiene detalles de los catálogos.",
+    pending_other:
+      "{{count}} libros nuevos aún no tienen detalles de los catálogos.",
+    start: "Buscar detalles",
+    running: "Buscando detalles en los catálogos ({{done}} de {{total}})…",
+    stop: "Detener búsqueda",
   },
   problems: {
     duplicate_file: "Ya está en la biblioteca",

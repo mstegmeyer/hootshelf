@@ -16,6 +16,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { CoverButton } from "../books/cover-picker";
 import {
   type Choice,
   choicesOf,
@@ -67,6 +68,8 @@ export function BatchPage<T extends BatchItem>({
   send,
   onCheckAgain,
   problemText,
+  tools,
+  isBusy = false,
   renderItem,
 }: {
   title: string;
@@ -82,6 +85,10 @@ export function BatchPage<T extends BatchItem>({
   send: (choice: Choice, item: T) => Promise<Result | undefined>;
   onCheckAgain: () => void;
   problemText: (code: string) => string;
+  /** What stands above the list, given the items that become new books. */
+  tools?: (newBooks: T[]) => ReactNode;
+  /** Whether the import has to wait for something the page does. */
+  isBusy?: boolean;
   renderItem: (
     item: T,
     option: Option,
@@ -108,6 +115,7 @@ export function BatchPage<T extends BatchItem>({
 
   const list = items.data?.pages.flatMap((page) => page.items) ?? [];
   const choices = choicesOf(list, chosen, details);
+  const canStart = choices.length > 0 && !hasNextPage && !isBusy;
 
   const checkAgain = () => {
     setChosen(new Map());
@@ -177,10 +185,7 @@ export function BatchPage<T extends BatchItem>({
         actions={
           run.state === "choosing" ? (
             list.length > 0 && (
-              <Button
-                disabled={choices.length === 0 || hasNextPage}
-                onClick={() => void start(choices)}
-              >
+              <Button disabled={!canStart} onClick={() => void start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             )
@@ -221,6 +226,10 @@ export function BatchPage<T extends BatchItem>({
                 <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
               ))}
             {note && <p className="mb-3 text-ink-muted text-sm">{note}</p>}
+            {!hasNextPage &&
+              tools?.(
+                list.filter((item) => chosenOption(item, chosen) === "new"),
+              )}
             <ul className="overflow-hidden rounded-xl border border-border bg-surface">
               {list.map((item) => (
                 <Fragment key={item.key}>
@@ -238,10 +247,7 @@ export function BatchPage<T extends BatchItem>({
                   {t("nothingChosen")}
                 </span>
               )}
-              <Button
-                disabled={choices.length === 0 || hasNextPage}
-                onClick={() => void start(choices)}
-              >
+              <Button disabled={!canStart} onClick={() => void start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             </div>
@@ -266,6 +272,7 @@ export function BatchRow({
   item,
   icon: Icon,
   coverUrl = item.coverUrl,
+  onCover,
   title,
   badge,
   lines,
@@ -278,6 +285,8 @@ export function BatchRow({
   item: BatchItem;
   icon: LucideIcon;
   coverUrl?: string | null;
+  /** Makes the cover a button to choose another. */
+  onCover?: () => void;
   title: string;
   badge?: string;
   lines: string[];
@@ -290,20 +299,33 @@ export function BatchRow({
   onChange: (option: Option) => void;
 }) {
   const { t } = useTranslation("imports");
+  const cover = (
+    <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
+      {coverUrl ? (
+        <img
+          src={coverUrl}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <Icon aria-hidden size={18} className="text-ink-muted" />
+      )}
+    </div>
+  );
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-4 py-3 first:border-t-0">
-      <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
-        {coverUrl ? (
-          <img
-            src={coverUrl}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Icon aria-hidden size={18} className="text-ink-muted" />
-        )}
-      </div>
+      {onCover ? (
+        <CoverButton
+          label={item.book.title}
+          onClick={onCover}
+          badgeClassName="-right-1.5 -bottom-1.5 size-5"
+        >
+          {cover}
+        </CoverButton>
+      ) : (
+        cover
+      )}
       <div className="min-w-0 flex-1 basis-48">
         <div className="flex items-center gap-2">
           <span className="truncate font-semibold text-sm">{title}</span>

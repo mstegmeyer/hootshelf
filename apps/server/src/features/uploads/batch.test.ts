@@ -6,6 +6,7 @@ import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { bareBook } from "../../test/books.ts";
 import { buildEpub, image } from "../../test/epub.ts";
+import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 
 vi.mock("node:fs/promises", { spy: true });
 
@@ -95,7 +96,9 @@ async function setup() {
       pageCount: number | null;
       sources: string[];
       language: string | null;
+      description: string | null;
       publishedYear: number | null;
+      isbns: string[];
       coverUrl: string | null;
       series: { name: string; books: { id: string; position: number }[] };
       files: { format: string }[];
@@ -163,6 +166,11 @@ describe("the e-book batch of the import folder", () => {
       token: token ?? "",
     });
     expect(res.status).toBe(403);
+    const lookup = await app.request(
+      "/api/v1/uploads/import-batch/lookup?key=x.epub",
+      { token: token ?? "" },
+    );
+    expect(lookup.status).toBe(403);
     const post = await app.request("/api/v1/uploads/import-batch", {
       method: "POST",
       token: token ?? "",
@@ -543,6 +551,253 @@ describe("the e-book batch of the import folder", () => {
     });
     expect(book.coverUrl).not.toBeNull();
     expect(existsSync(join(app.importDir, "Calibre"))).toBe(false);
+  });
+
+  describe("books without an ISBN of their own", () => {
+    const isbn = "9783257229530";
+    const vorleser = {
+      title: "Der Vorleser (German Edition)",
+      authors: ["Schlink, Bernhard"],
+      language: "de",
+      date: "2009-01-01",
+    };
+
+    /** The catalogues answer as recorded; gives the addresses they were asked at. */
+    function answerAsRecorded() {
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", async (input: string | URL) => {
+        const url = new URL(input);
+        asked.push(url.pathname);
+        const { status, body, contentType } = recordedResponse(url);
+        return new Response(body, {
+          status,
+          headers: { "content-type": contentType },
+        });
+      });
+      return asked;
+    }
+
+    const lookUp = async (
+      app: Awaited<ReturnType<typeof setup>>,
+      key: string,
+    ) =>
+      app.request(
+        `/api/v1/uploads/import-batch/lookup?key=${encodeURIComponent(key)}`,
+        { token: app.token },
+      );
+
+    it("take the ISBN printed in the text, and what the file leaves out", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put(
+        "book.epub",
+        buildEpub({ ...vorleser, text: `<p>ISBN ${isbn}</p>` }),
+      );
+      expect((await app.propose())[0]?.book.isbns).toEqual([]);
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      expect(await app.getBook(result?.bookId ?? "")).toMatchObject({
+        title: vorleser.title,
+        publishedYear: 2009,
+        pageCount: 206,
+        isbns: [isbn],
+      });
+    });
+
+    it("take what a sure match by title and author adds, but nothing of its edition", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      const { date: _, ...undated } = vorleser;
+      app.put(
+        "book.epub",
+        buildEpub({ ...undated, text: `<p>${"Wort ".repeat(6000)}</p>` }),
+      );
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      expect(await app.getBook(result?.bookId ?? "")).toMatchObject({
+        title: vorleser.title,
+        publishedYear: 1997,
+        pageCount: 20,
+        isbns: [],
+      });
+    });
+
+    it("stay as the file has them when no match is sure", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put("book.epub", buildEpub({ ...vorleser, authors: ["Another"] }));
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      expect(await app.getBook(result?.bookId ?? "")).toMatchObject({
+        title: vorleser.title,
+        isbns: [],
+        sources: [],
+      });
+    });
+
+    it("are not looked for by a file name alone", async () => {
+      const app = await setup();
+      const asked = answerAsRecorded();
+      app.put("Tax return.pdf", pdf);
+      const [result] = await app.apply([
+        { key: "Tax return.pdf", action: "new" },
+      ]);
+      expect(result?.error).toBeNull();
+      expect(asked).toEqual([]);
+    });
+
+    it("can be looked up, to show a match or what to choose from", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put("sure.epub", buildEpub(vorleser));
+      app.put("unsure.epub", buildEpub({ ...vorleser, authors: ["Another"] }));
+      app.put(
+        "printed.epub",
+        buildEpub({ ...vorleser, text: `<p>ISBN ${isbn}</p>` }),
+      );
+
+      const sure = await (await lookUp(app, "sure.epub")).json();
+      expect(sure).toMatchObject({
+        foundBy: "title_author",
+        match: { title: "Der Vorleser", pageCount: null, matches: [] },
+      });
+      expect(sure.candidates.length).toBeGreaterThan(3);
+      const unsure = await (await lookUp(app, "unsure.epub")).json();
+      expect(unsure).toMatchObject({ foundBy: null, match: null });
+      expect(unsure.candidates.length).toBeGreaterThan(3);
+      expect(await (await lookUp(app, "printed.epub")).json()).toMatchObject({
+        foundBy: "printed_isbn",
+        match: { isbn13: isbn },
+        candidates: [],
+      });
+      expect((await lookUp(app, "gone.epub")).status).toBe(404);
+    });
+
+    it("cannot be looked up while the catalogues are away", async () => {
+      const app = await setup();
+      app.put("book.epub", buildEpub(vorleser));
+      const res = await lookUp(app, "book.epub");
+      expect(res.status).toBe(502);
+      expect(await res.json()).toMatchObject({
+        error: { code: "metadata_unavailable" },
+      });
+    });
+
+    it("leave out an ISBN of another book when title and author lead to theirs", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put("book.epub", buildEpub({ ...vorleser, isbn: "9780140328721" }));
+      expect(await (await lookUp(app, "book.epub")).json()).toMatchObject({
+        foundBy: "title_author",
+        doubtfulIsbns: [{ isbn: "9780140328721", title: "Fantastic Mr. Fox" }],
+      });
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      const book = await app.getBook(result?.bookId ?? "");
+      expect(book.isbns).toEqual([]);
+      expect(book.sources).toEqual(
+        expect.arrayContaining(["openlibrary", "dnb"]),
+      );
+    });
+
+    it("keep a doubtful ISBN when nothing better is found", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put(
+        "book.epub",
+        buildEpub({
+          title: "Der Vorleser",
+          authors: ["Someone Else"],
+          isbn: "9780140328721",
+        }),
+      );
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      const book = await app.getBook(result?.bookId ?? "");
+      expect(book.isbns).toEqual(["9780140328721"]);
+      expect(book.description).toBeNull();
+    });
+
+    it("take the ISBN of the edition the user picked in place of a wrong one", async () => {
+      const app = await setup();
+      app.put("book.epub", buildEpub({ ...vorleser, isbn: "9780140328721" }));
+      const [result] = await app.apply([
+        {
+          key: "book.epub",
+          action: "new",
+          details: { title: "Der Vorleser", isbns: ["3-257-22953-4"] },
+        },
+      ]);
+      expect((await app.getBook(result?.bookId ?? "")).isbns).toEqual([isbn]);
+    });
+
+    it("stay apart from the library's book that a wrong ISBN leads to", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      bareBook(app.db, {
+        title: "Fantastic Mr. Fox",
+        authors: ["Roald Dahl"],
+        isbns: ["9780140328721"],
+      });
+      const wrong = { ...vorleser, isbn: "9780140328721" };
+      app.put("looked-up.epub", buildEpub(wrong));
+      app.put("described.epub", buildEpub({ ...wrong, date: "2010-01-01" }));
+      const items = await app.propose();
+      expect(items).toHaveLength(2);
+      for (const item of items) {
+        expect(item).toMatchObject({
+          proposal: "new",
+          matches: [],
+          book: { isbns: [] },
+        });
+      }
+      const results = await app.apply([
+        { key: "looked-up.epub", action: "new" },
+        {
+          key: "described.epub",
+          action: "new",
+          details: { title: "Der Vorleser" },
+        },
+      ]);
+      expect(results).toHaveLength(2);
+      for (const { bookId, error } of results) {
+        expect(error).toBeNull();
+        expect((await app.getBook(bookId ?? "")).isbns).toEqual([]);
+      }
+    });
+
+    it("go to the library's book with their ISBN when only the author fits", async () => {
+      const app = await setup();
+      const owned = bareBook(app.db, {
+        title: "The Reader",
+        authors: ["Bernhard Schlink"],
+        isbns: [isbn],
+      });
+      app.put("book.epub", buildEpub({ ...vorleser, isbn }));
+      const [item] = await app.propose();
+      expect(item).toMatchObject({
+        proposal: "attach",
+        bookId: owned,
+        book: { isbns: [isbn] },
+      });
+    });
+
+    it("go to the library's book with a printed ISBN, if its title fits", async () => {
+      const app = await setup();
+      const owned = bareBook(app.db, {
+        title: "Der Vorleser: Roman",
+        isbns: [isbn],
+      });
+      bareBook(app.db, {
+        title: "Fantastic Mr. Fox",
+        isbns: ["9780140328721"],
+      });
+      app.put(
+        "book.epub",
+        buildEpub({
+          ...vorleser,
+          text: `<p>ISBN 9780140328721</p><p>ISBN ${isbn}</p>`,
+        }),
+      );
+      const [item] = await app.propose();
+      expect(item).toMatchObject({ proposal: "attach", bookId: owned });
+      expect(item?.matches).toHaveLength(1);
+    });
   });
 
   it("refuses details without a title", async () => {

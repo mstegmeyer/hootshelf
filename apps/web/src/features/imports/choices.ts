@@ -1,6 +1,8 @@
 /** A new book's details, as the import sends them in place of the files'. */
 export type Details = {
   title: string;
+  /** In place of the files' own, which stay without them. */
+  isbns?: string[];
   subtitle: string | null;
   authors: string[];
   description: string | null;
@@ -19,9 +21,10 @@ export type Choice =
   | { key: string; action: "attach"; bookId: string };
 
 /** What the files say about the book, as the server proposes it. */
-type FileBook = {
+export type FileBook = {
   title: string;
   authors: string[];
+  isbns: string[];
   description: string | null;
   publishedYear: number | null;
   language: string | null;

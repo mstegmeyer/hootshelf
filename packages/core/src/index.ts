@@ -260,6 +260,12 @@ export {
   trackAt,
 } from "./timeline.ts";
 export {
+  isSureMatch,
+  mayBeSameBook,
+  searchQuery,
+  sharesMainTitle,
+} from "./title-match.ts";
+export {
   readTranscript,
   type Transcript,
   type TranscriptFile,
