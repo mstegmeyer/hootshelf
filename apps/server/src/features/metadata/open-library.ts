@@ -173,6 +173,8 @@ export function parseSearch(
 }
 
 const searchFields = [
+  // Without it, every work comes with an empty list of editions.
+  "key",
   "title",
   "subtitle",
   "author_name",

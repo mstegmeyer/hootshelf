@@ -39,6 +39,16 @@ export const dnbCoverIsbns = [
   "9783442492114",
 ];
 
+/** Open Library lists a work's editions only when the work's key is asked for. */
+function withoutEditions(search: string) {
+  const { docs, ...rest } = JSON.parse(search);
+  const works = docs.map((work: object) => ({
+    ...work,
+    editions: { numFound: 0, docs: [] },
+  }));
+  return JSON.stringify({ ...rest, docs: works });
+}
+
 /**
  * The recorded answer to a request to one of the sources, chosen by path and
  * query. Unknown ISBNs get the service's empty answer. Shared by the unit tests
@@ -129,5 +139,13 @@ export function recordedResponse(url: URL) {
           "application/json",
         ];
   const body = read(file) ?? read(fallback) ?? "";
-  return { source, status: 200, body, contentType };
+  const hidesEditions =
+    file === "openlibrary-search.json" &&
+    !params.get("fields")?.split(",").includes("key");
+  return {
+    source,
+    status: 200,
+    body: hidesEditions ? withoutEditions(body) : body,
+    contentType,
+  };
 }
