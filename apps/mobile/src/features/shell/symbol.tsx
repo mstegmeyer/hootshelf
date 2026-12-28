@@ -65,6 +65,7 @@ const androidSymbols = {
   "person.crop.circle": "account_circle",
   heart: "favorite",
   shippingbox: "package_2",
+  "hand.raised": "privacy_tip",
   "rectangle.portrait.and.arrow.right": "logout",
 } as const satisfies Record<string, AndroidSymbol>;
 

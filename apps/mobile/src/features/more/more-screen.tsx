@@ -1,6 +1,7 @@
 import { type Href, router, Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -29,6 +30,8 @@ type Entry = {
   subtitle?: string;
   detail?: string;
   href?: Href;
+  /** A page that opens in the browser. */
+  url?: string;
   onPress?: () => void;
   destructive?: boolean;
 };
@@ -49,6 +52,7 @@ export function MoreScreen() {
     "support",
     "notifications",
     "server",
+    "more",
   ]);
   const { user, server } = useSession();
   const { lines } = useStatus();
@@ -168,6 +172,12 @@ export function MoreScreen() {
           title: t("settings:pages.openSource.title"),
           href: "/open-source",
         },
+        {
+          key: "privacyPolicy",
+          icon: "hand.raised",
+          title: t("more:privacyPolicy.title"),
+          url: t("more:privacyPolicy.url"),
+        },
       ],
     },
     {
@@ -224,6 +234,7 @@ function EntryRow({
   subtitle,
   detail,
   href,
+  url,
   onPress,
   destructive,
   first,
@@ -231,7 +242,11 @@ function EntryRow({
   const rowStyles = useThemed(rowStylesThemed);
   const styles = useThemed(themedStyles);
   const colors = useColors();
-  const press = href ? () => router.push(href) : onPress;
+  const press = href
+    ? () => router.push(href)
+    : url
+      ? () => Linking.openURL(url)
+      : onPress;
   // Otherwise iOS reads out the symbol's own name in between.
   const label = [title, subtitle, detail].filter(Boolean).join(", ");
   const rowStyle = [rowStyles.row, styles.row, !first && rowStyles.rowLine];
@@ -255,6 +270,13 @@ function EntryRow({
         </Text>
       )}
       {href && <Chevron direction="right" />}
+      {url && (
+        <PlatformSymbol
+          name="arrow.up.right"
+          size={14}
+          color={colors.inkMuted}
+        />
+      )}
     </>
   );
   if (!press) {
@@ -266,7 +288,7 @@ function EntryRow({
   }
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={url ? "link" : "button"}
       accessibilityLabel={label}
       onPress={press}
       style={({ pressed }) => [rowStyle, pressed && styles.pressed]}

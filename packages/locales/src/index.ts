@@ -1,5 +1,6 @@
 import deConnect from "./de/connect.ts";
 import deDownloads from "./de/downloads.ts";
+import deMore from "./de/more.ts";
 import deNotifications from "./de/notifications.ts";
 import deReader from "./de/reader.ts";
 import deScan from "./de/scan.ts";
@@ -11,6 +12,7 @@ import deSync from "./de/sync.ts";
 import deWidget from "./de/widget.ts";
 import connect from "./en/connect.ts";
 import downloads from "./en/downloads.ts";
+import more from "./en/more.ts";
 import notifications from "./en/notifications.ts";
 import reader from "./en/reader.ts";
 import scan from "./en/scan.ts";
@@ -22,6 +24,7 @@ import sync from "./en/sync.ts";
 import widget from "./en/widget.ts";
 import esConnect from "./es/connect.ts";
 import esDownloads from "./es/downloads.ts";
+import esMore from "./es/more.ts";
 import esNotifications from "./es/notifications.ts";
 import esReader from "./es/reader.ts";
 import esScan from "./es/scan.ts";
@@ -33,6 +36,7 @@ import esSync from "./es/sync.ts";
 import esWidget from "./es/widget.ts";
 import frConnect from "./fr/connect.ts";
 import frDownloads from "./fr/downloads.ts";
+import frMore from "./fr/more.ts";
 import frNotifications from "./fr/notifications.ts";
 import frReader from "./fr/reader.ts";
 import frScan from "./fr/scan.ts";
@@ -44,6 +48,7 @@ import frSync from "./fr/sync.ts";
 import frWidget from "./fr/widget.ts";
 import itConnect from "./it/connect.ts";
 import itDownloads from "./it/downloads.ts";
+import itMore from "./it/more.ts";
 import itNotifications from "./it/notifications.ts";
 import itReader from "./it/reader.ts";
 import itScan from "./it/scan.ts";
@@ -55,6 +60,7 @@ import itSync from "./it/sync.ts";
 import itWidget from "./it/widget.ts";
 import nlConnect from "./nl/connect.ts";
 import nlDownloads from "./nl/downloads.ts";
+import nlMore from "./nl/more.ts";
 import nlNotifications from "./nl/notifications.ts";
 import nlReader from "./nl/reader.ts";
 import nlScan from "./nl/scan.ts";
@@ -74,6 +80,7 @@ export const resources = {
     ...webResources.en,
     connect,
     downloads,
+    more,
     notifications,
     reader,
     scan,
@@ -88,6 +95,7 @@ export const resources = {
     ...webResources.de,
     connect: deConnect,
     downloads: deDownloads,
+    more: deMore,
     notifications: deNotifications,
     reader: deReader,
     scan: deScan,
@@ -102,6 +110,7 @@ export const resources = {
     ...webResources.fr,
     connect: frConnect,
     downloads: frDownloads,
+    more: frMore,
     notifications: frNotifications,
     reader: frReader,
     scan: frScan,
@@ -116,6 +125,7 @@ export const resources = {
     ...webResources.es,
     connect: esConnect,
     downloads: esDownloads,
+    more: esMore,
     notifications: esNotifications,
     reader: esReader,
     scan: esScan,
@@ -130,6 +140,7 @@ export const resources = {
     ...webResources.it,
     connect: itConnect,
     downloads: itDownloads,
+    more: itMore,
     notifications: itNotifications,
     reader: itReader,
     scan: itScan,
@@ -144,6 +155,7 @@ export const resources = {
     ...webResources.nl,
     connect: nlConnect,
     downloads: nlDownloads,
+    more: nlMore,
     notifications: nlNotifications,
     reader: nlReader,
     scan: nlScan,
