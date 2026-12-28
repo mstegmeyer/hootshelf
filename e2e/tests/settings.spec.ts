@@ -246,7 +246,7 @@ test("the list opens Account when the window becomes wide", async ({
   );
 });
 
-test("no settings page scrolls sideways", async ({ page, audiobookDir }) => {
+test("no settings page scrolls sideways", async ({ page, ebookDir }) => {
   await page.addInitScript(() => localStorage.setItem("language", "de"));
   await setupAdmin(page);
   await createMember(page, {
@@ -255,7 +255,7 @@ test("no settings page scrolls sideways", async ({ page, audiobookDir }) => {
     password: "password123",
   });
   await createBook(page, { title: "Die Vermessung der Welt", copy: {} });
-  const importDir = join(audiobookDir, "_import");
+  const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   for (const title of [
     "Die Vermessung der Welt",

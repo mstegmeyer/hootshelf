@@ -134,9 +134,10 @@ export const isSameFolder = (a: string, b: string) =>
 
 /**
  * The place `pattern` gives the e-book, with " (2)", " (3)" … on the file's
- * name when it is taken. When e-books and audiobooks share a folder, one on
- * the way that is an audiobook's own is numbered too, as whatever lies in it
- * moves and goes with the audiobook, and so are those for uploads and imports.
+ * name when it is taken. The folder for imports on the way is numbered too.
+ * When e-books and audiobooks share a folder, so are the one for uploads and
+ * one that is an audiobook's own, as whatever lies in it moves and goes with
+ * the audiobook.
  */
 export function freeEbookPath(
   db: Db,
@@ -148,7 +149,7 @@ export function freeEbookPath(
 ) {
   const taken = isSameFolder(ebookDir, audiobookDir)
     ? [...audiobookPaths(db, audiobookDir), ...reservedFolders]
-    : [];
+    : [importFolder];
   return numberedPath(
     fileParts(pattern, names),
     `.${format}`,

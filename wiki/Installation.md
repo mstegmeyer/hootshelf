@@ -49,9 +49,9 @@ folder `<author>/<title>/` with tracks such as `01 - Chapter 1.mp3`. These are
 the default names; an admin can choose others, see
 [Files and folders](Files-and-Folders.md).
 
-To add audiobooks and e-books you have already, copy them into
-`/audiobook/_import`, the
-[import folder](Import-and-Export.md#the-import-folder). `_import`, `_uploads`
+To add e-books and audiobooks you have already, copy them into
+`/ebook/_import` and `/audiobook/_import`, the
+[import folders](Import-and-Export.md#the-import-folder). `_import`, `_uploads`
 and temporary `.replaced-*` and `.moving-*` folders belong to the server; a
 replacement or move that a stop interrupted is undone at the next start, which
 also removes empty folders.
@@ -75,8 +75,9 @@ If you sync `/audiobook` (`AUDIOBOOK_DIR`), exclude `_uploads`, `_import`,
 .moving-*
 ```
 
-The e-book folder holds hidden `.*.tmp` files while a file is written or
-replaced; exclude `.*.tmp` there if your sync tool would pick them up.
+If you sync `/ebook` (`EBOOK_DIR`), exclude `_import` there. It also holds
+hidden `.*.tmp` files while a file is written or replaced; exclude `.*.tmp` too
+if your sync tool would pick them up.
 
 ### Permissions
 

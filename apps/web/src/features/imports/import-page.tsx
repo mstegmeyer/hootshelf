@@ -42,11 +42,15 @@ export function ImportPage() {
   const items = useInfiniteQuery(batchQuery);
   const [fetched, setFetched] = useState(new Map<string, Fetched>());
   const problemText = useProblemText();
+  const hasSomeInAudiobookFolder = items.data?.pages.some((page) =>
+    page.items.some((item) => item.importFolder === "audiobook"),
+  );
   return (
     <BatchPage
       title={t("title")}
       subtitle={t("subtitle")}
       empty={t("empty")}
+      note={hasSomeInAudiobookFolder ? t("inAudiobookFolder") : undefined}
       items={items}
       details={
         new Map([...fetched].map(([key, { details }]) => [key, details]))

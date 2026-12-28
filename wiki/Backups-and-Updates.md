@@ -149,6 +149,13 @@ If audiobooks or e-books show as missing after that, `/ebook` or `/audiobook` is
 not the copy from before the update. Do not remove or replace them before the
 folders are back: the older version can delete other books' files with them.
 
+### From 1.0.0 or earlier
+
+E-books to import have a folder of their own, `/ebook/_import`. "Import e-books"
+still lists those in `/audiobook/_import` too, but that is deprecated and ends
+with version 2.0; see
+[Upgrading to 2.0](https://github.com/mstegmeyer/hootshelf/blob/main/UPGRADE-2.0.md).
+
 ### From 0.3 or earlier
 
 The e-book folder moved. Change the mount `/library` to `/ebook` (and

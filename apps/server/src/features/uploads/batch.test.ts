@@ -39,6 +39,7 @@ type Item = {
     series: { name: string; position: number | null } | null;
   };
   fromCalibre: boolean;
+  importFolder: "ebook" | "audiobook";
   coverUrl: string | null;
   duplicateOf: string | null;
   matches: { book: { id: string }; reason: string }[];
@@ -64,7 +65,7 @@ afterEach(() => {
 async function setup() {
   const app = createTestApp();
   const token = await app.setupAdmin();
-  const importDir = app.paths.importDir;
+  const importDir = app.paths.ebookImportDir;
   const put = (path: string, bytes: Uint8Array | string) => {
     const full = join(importDir, path);
     mkdirSync(dirname(full), { recursive: true });
@@ -297,6 +298,82 @@ describe("the e-book batch of the import folder", () => {
     );
   });
 
+  describe("with e-books in the audiobooks' import folder", () => {
+    const old = "/audiobook/";
+
+    async function setupBoth() {
+      const app = await setup();
+      const oldDir = app.paths.importDir;
+      mkdirSync(join(oldDir, "Shelf"), { recursive: true });
+      app.put("Dune.epub", buildEpub({ title: "New Dune" }));
+      writeFileSync(
+        join(oldDir, "Dune.epub"),
+        buildEpub({
+          title: "Old Dune",
+          cover: { data: await image("jpeg"), type: "image/jpeg" },
+        }),
+      );
+      writeFileSync(join(oldDir, "Shelf/Emma.pdf"), pdf);
+      return { ...app, oldDir };
+    }
+
+    it("lists them after its own and says where they are", async () => {
+      const app = await setupBoth();
+      const items = await app.propose();
+      expect(
+        items.map((item) => [item.key, item.importFolder, item.book.title]),
+      ).toEqual([
+        ["Dune.epub", "ebook", "New Dune"],
+        [`${old}Dune.epub`, "audiobook", "Old Dune"],
+        [`${old}Shelf/Emma.pdf`, "audiobook", "Emma"],
+      ]);
+
+      const paged: string[] = [];
+      let cursor: string | null = "";
+      while (cursor !== null) {
+        const query = new URLSearchParams({ limit: "1" });
+        if (cursor) query.set("cursor", cursor);
+        const res = await app.request(`/api/v1/uploads/import-batch?${query}`, {
+          token: app.token,
+        });
+        const page = (await res.json()) as {
+          items: Item[];
+          nextCursor: string | null;
+        };
+        paged.push(...page.items.map((item) => item.key));
+        cursor = page.nextCursor;
+      }
+      expect(paged).toEqual(items.map((item) => item.key));
+    });
+
+    it("imports the file of the folder that the key names", async () => {
+      const app = await setupBoth();
+      const cover = await app.request(
+        `/api/v1/uploads/import-batch/cover?key=${encodeURIComponent(`${old}Dune.epub`)}`,
+        { token: app.token },
+      );
+      expect(cover.status).toBe(200);
+
+      const [dune, emma] = await app.apply([
+        { key: `${old}Dune.epub`, action: "new" },
+        { key: `${old}Shelf/Emma.pdf`, action: "new" },
+      ]);
+      expect((await app.getBook(dune?.bookId ?? "")).title).toBe("Old Dune");
+      expect(emma?.error).toBeNull();
+      expect(await readdir(app.oldDir)).toEqual([]);
+      expect(existsSync(join(app.importDir, "Dune.epub"))).toBe(true);
+    });
+
+    it("lists them once when both are one folder", async () => {
+      const app = await setup();
+      app.put("Dune.epub", buildEpub({ title: "Dune" }));
+      symlinkSync(app.importDir, app.paths.importDir);
+      expect(
+        (await app.propose()).map((item) => [item.key, item.importFolder]),
+      ).toEqual([["Dune.epub", "ebook"]]);
+    });
+  });
+
   it("takes only what it proposes: nothing of an audiobook, hidden or outside", async () => {
     const app = await setup();
     copyFixture("01 one.mp3", join(app.importDir, "Talking/01 one.mp3"));
@@ -305,10 +382,7 @@ describe("the e-book batch of the import folder", () => {
     app.put(".hidden/secret.pdf", pdf);
     app.put("Loose/Dune.pdf", pdf);
     app.put("../Someone/Outside.pdf", pdf);
-    symlinkSync(
-      join(app.audiobookDir, "Someone"),
-      join(app.importDir, "Linked"),
-    );
+    symlinkSync(join(app.ebookDir, "Someone"), join(app.importDir, "Linked"));
     const keys = [
       "Talking/booklet.pdf",
       "Talking/Extras/map.pdf",
@@ -319,9 +393,12 @@ describe("the e-book batch of the import folder", () => {
       "./Loose/Dune.pdf",
       "/Loose/Dune.pdf",
       "Loose//Dune.pdf",
-      join(app.audiobookDir, "Someone/Outside.pdf"),
+      join(app.ebookDir, "Someone/Outside.pdf"),
       "Linked/Outside.pdf",
       "Loose\0/Dune.pdf",
+      "/audiobook/../Someone/Outside.pdf",
+      "/audiobook//Loose/Dune.pdf",
+      "/audiobook/",
       "Loose/Dune.pdf/x.pdf",
       "Loose",
     ];
@@ -339,9 +416,7 @@ describe("the e-book batch of the import folder", () => {
       );
       expect(cover.status).toBe(404);
     }
-    expect(existsSync(join(app.audiobookDir, "Someone/Outside.pdf"))).toBe(
-      true,
-    );
+    expect(existsSync(join(app.ebookDir, "Someone/Outside.pdf"))).toBe(true);
   });
 
   it("proposes to attach files to the book they match", async () => {

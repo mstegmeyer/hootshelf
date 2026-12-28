@@ -7,7 +7,7 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 - Run one test file: `pnpm --filter @hootshelf/server exec vitest run src/features/users`
 - After editing `src/db/schema.ts`, run `pnpm db:generate` and commit the SQL in `drizzle/`; migrations run on server start. `src/db/schema.test.ts` checks that they build what `schema.ts` describes.
 - A migration on main never changes, since databases that ran it skip it: fix it with a new one. CI checks this.
-- After changing an `/api/v1` route or schema, run `pnpm openapi:snapshot` and commit `openapi.json`; `src/api/openapi.test.ts` compares it with the app. CI fails pull requests with incompatible changes, unless a deliberate break (such as a 2.0) has the label `breaking-api`.
+- After changing an `/api/v1` route or schema, run `pnpm openapi:snapshot` and commit `openapi.json`; `src/api/openapi.test.ts` compares it with the app. CI fails pull requests with incompatible changes, unless a deliberate break (such as a 2.0) has the label `breaking-api`. What 2.0 will break is listed in `UPGRADE-2.0.md`: add what you deprecate.
 
 ## What the phone app follows
 
@@ -54,7 +54,7 @@ Paths are relative to this folder unless they start with `apps/` or `packages/`.
 - Changes to one book's e-books take turns with `inTurn` (`src/features/files/turns.ts`). Changes to its audiobook, and sending a track, take turns under `audiobookTurn(bookId)`; ask for no other turn in one, as a turn that waits for itself never ends.
 - A new place for an audiobook comes from `placeAudiobook` and is taken with `holdName` before the next `await`, until the change is committed or undone: no other book gets the name, and `removeEmptyParents` leaves the folders on the way to it.
 - Every change of a stored file is recorded with `recordPending` before its first file operation and forgotten in the transaction that commits it (`src/features/files/replacements.ts`), so that the next start undoes what a stop interrupted. A change of a file that is stored already begins with `undoPending`, for what an earlier one could not undo.
-- Files come in as an upload (`src/features/uploads/`), kept under `<audiobookDir>/_uploads` and sent in pieces, or named from `<audiobookDir>/_import`; `POST /books` and `POST /books/{id}/files` take its id as `upload` and delete it. Only an admin's batch imports of e-books (`batch.ts`) and audiobooks (`audiobook-batch.ts`) add files without one.
+- Files come in as an upload (`src/features/uploads/`), kept under `<audiobookDir>/_uploads` and sent in pieces, or named from `<audiobookDir>/_import`; `POST /books` and `POST /books/{id}/files` take its id as `upload` and delete it. Only an admin's batch imports of e-books (`batch.ts`, from `<ebookDir>/_import` and, deprecated, the audiobooks' one) and audiobooks (`audiobook-batch.ts`) add files without one.
 - A stored file is a resource under `/files/{fileId}` (`src/features/files/`): an e-book downloads there, an audiobook lists its tracks at `/files/{fileId}/tracks`. A book's detail gives each file's `url`.
 
 ## Reading progress

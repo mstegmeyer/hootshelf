@@ -11,10 +11,10 @@ import {
 
 test("e-books in the import folder go into the library at once", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  const importDir = join(audiobookDir, "_import");
+  const importDir = join(ebookDir, "_import");
   mkdirSync(join(importDir, "Shelf"), { recursive: true });
   writeFileSync(
     join(importDir, "Shelf", "first.epub"),
@@ -67,9 +67,43 @@ test("e-books in the import folder go into the library at once", async ({
   ).toHaveValue("new");
 });
 
+test("e-books in the audiobooks' import folder are listed until version 2", async ({
+  page,
+  ebookDir,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  for (const [folder, title] of [
+    [ebookDir, "New Place"],
+    [audiobookDir, "Old Place"],
+  ] as const) {
+    mkdirSync(join(folder, "_import"), { recursive: true });
+    writeFileSync(
+      join(folder, "_import", "book.epub"),
+      buildEpub({ title, authors: ["Ada Author"] }),
+    );
+  }
+  const note = page.getByText(/Version 2 will no longer look there/);
+
+  await page.goto("/settings/import-ebooks");
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 books" }).first().click();
+  await expect(page.getByText("2 books imported.")).toBeVisible();
+
+  writeFileSync(
+    join(ebookDir, "_import", "next.epub"),
+    buildEpub({ title: "Next One", authors: ["Ada Author"] }),
+  );
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "What to do with Next One" }),
+  ).toHaveValue("new");
+  await expect(note).toBeHidden();
+});
+
 /** 45 books, "Book 10" to "Book 54": the page loads them in three parts. */
-function fillImportFolder(audiobookDir: string) {
-  const importDir = join(audiobookDir, "_import");
+function fillImportFolder(ebookDir: string) {
+  const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   for (let i = 10; i < 55; i++) {
     writeFileSync(
@@ -81,10 +115,10 @@ function fillImportFolder(audiobookDir: string) {
 
 test("a large import folder is offered as a whole", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  fillImportFolder(audiobookDir);
+  fillImportFolder(ebookDir);
   // A busy browser runs timers late, so an answer can come before the page
   // has drawn that it asked.
   await page.addInitScript(() => {
@@ -104,10 +138,10 @@ test("a large import folder is offered as a whole", async ({
 
 test("a part of the import folder that fails to load leaves the list and the choices", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  fillImportFolder(audiobookDir);
+  fillImportFolder(ebookDir);
   const nextParts = "**/api/v1/uploads/import-batch?*cursor=*";
   await page.route(nextParts, (route) => route.fulfill({ status: 429 }));
 
@@ -128,10 +162,10 @@ test("a part of the import folder that fails to load leaves the list and the cho
 
 test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  const importDir = join(audiobookDir, "_import");
+  const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   writeFileSync(
     join(importDir, "fox.epub"),

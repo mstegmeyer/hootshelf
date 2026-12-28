@@ -16,7 +16,7 @@ export const version = existsSync(versionFile)
   ? readFileSync(versionFile, "utf8").trim()
   : "dev";
 
-/** The folders inside the audiobook folder that hold no audiobook. */
+/** The folders inside the e-book and audiobook folders that hold no book. */
 export const importFolder = "_import";
 export const uploadsFolder = "_uploads";
 /** The demo's cache inside the data folder, kept across its resets. */
@@ -39,8 +39,10 @@ export type Paths = {
   coversDir: string;
   /** Uploads in progress, `<audiobookDir>/_uploads`. */
   uploadsDir: string;
-  /** Entries to import, `<audiobookDir>/_import`. */
+  /** Audiobooks to import, `<audiobookDir>/_import`. */
   importDir: string;
+  /** E-books to import, `<ebookDir>/_import`. */
+  ebookImportDir: string;
   /** The demo's cover cache, which its resets keep. */
   demoCacheDir: string;
   /** Reading history import previews in progress, `<dataDir>/reading-imports`. */
@@ -145,6 +147,7 @@ export function pathsIn({
     coversDir: join(dataDir, "covers"),
     uploadsDir: join(audiobookDir, uploadsFolder),
     importDir: join(audiobookDir, importFolder),
+    ebookImportDir: join(ebookDir, importFolder),
     demoCacheDir: join(dataDir, demoCacheFolder),
     readingImportsDir: join(dataDir, readingImportsFolder),
     backupDir,
