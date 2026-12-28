@@ -75,6 +75,22 @@ const account = {
   appPasswordUnknownBook: "{{date}}: sent an unknown book",
   appPasswordRevoke: "Revoke",
   appPasswordRevoked: "App password revoked",
+  assistantsTitle: "Assistants and scripts",
+  assistantsIntro:
+    "Let an AI assistant or a script use your library. It acts as you.",
+  apiKeysHeading: "API keys",
+  apiKeyName: "Name",
+  apiKeyPlaceholder: "e.g. Claude",
+  apiKeyAccess: "Access",
+  apiKeyWrite: "Read and write",
+  apiKeyRead: "Read only",
+  apiKeyCreatedTitle: "New API key",
+  apiKeyShownOnce: "Shown only once.",
+  apiKeyCopy: "Copy key",
+  apiKeyCopied: "API key copied",
+  apiKeyCopyFailed: "Copying failed. The key is selected, copy it yourself.",
+  apiKeyEmpty: "No API keys yet.",
+  apiKeyRevoked: "API key revoked",
 };
 
 export default account;

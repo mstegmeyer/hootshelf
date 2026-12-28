@@ -83,4 +83,21 @@ export default {
   appPasswordUnknownBook: "{{date}} : livre inconnu reçu",
   appPasswordRevoke: "Révoquer",
   appPasswordRevoked: "Mot de passe d’application révoqué",
+  assistantsTitle: "Assistants et scripts",
+  assistantsIntro:
+    "Laissez un assistant IA ou un script utiliser votre bibliothèque. Il agit en votre nom.",
+  apiKeysHeading: "Clés API",
+  apiKeyName: "Nom",
+  apiKeyPlaceholder: "p. ex. Claude",
+  apiKeyAccess: "Accès",
+  apiKeyWrite: "Lecture et écriture",
+  apiKeyRead: "Lecture seule",
+  apiKeyCreatedTitle: "Nouvelle clé API",
+  apiKeyShownOnce: "Affichée une seule fois.",
+  apiKeyCopy: "Copier la clé",
+  apiKeyCopied: "Clé API copiée",
+  apiKeyCopyFailed:
+    "La copie a échoué. La clé est sélectionnée : copiez-la vous-même.",
+  apiKeyEmpty: "Aucune clé API pour l’instant.",
+  apiKeyRevoked: "Clé API révoquée",
 } satisfies Translation<"account">;

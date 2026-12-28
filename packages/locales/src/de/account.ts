@@ -80,4 +80,21 @@ export default {
   appPasswordUnknownBook: "{{date}}: unbekanntes Buch gesendet",
   appPasswordRevoke: "Widerrufen",
   appPasswordRevoked: "App-Passwort widerrufen",
+  assistantsTitle: "Assistenten und Skripte",
+  assistantsIntro:
+    "Lass einen KI-Assistenten oder ein Skript deine Bibliothek nutzen, in deinem Namen.",
+  apiKeysHeading: "API-Schlüssel",
+  apiKeyName: "Name",
+  apiKeyPlaceholder: "z. B. Claude",
+  apiKeyAccess: "Zugriff",
+  apiKeyWrite: "Lesen und schreiben",
+  apiKeyRead: "Nur lesen",
+  apiKeyCreatedTitle: "Neuer API-Schlüssel",
+  apiKeyShownOnce: "Wird nur einmal angezeigt.",
+  apiKeyCopy: "Schlüssel kopieren",
+  apiKeyCopied: "API-Schlüssel kopiert",
+  apiKeyCopyFailed:
+    "Das Kopieren ist fehlgeschlagen. Der Schlüssel ist markiert, kopiere ihn selbst.",
+  apiKeyEmpty: "Noch keine API-Schlüssel.",
+  apiKeyRevoked: "API-Schlüssel widerrufen",
 } satisfies Translation<"account">;
