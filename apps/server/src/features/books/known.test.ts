@@ -72,15 +72,25 @@ describe("known books", () => {
     expect((await call("/books?q=dune")).body.items).toEqual([]);
   });
 
-  it("puts the library's books first in a search by text", async () => {
+  it("puts the books the library does not own first", async () => {
     const { add, borrow, known } = await setup();
-    const borrowed = await borrow({ title: "Dune" });
-    const owned = await add({ title: "Dune Messiah", copy: {} });
+    const borrowed = await borrow({ title: "Dune Messiah" });
+    const owned = await add({ title: "Dune", copy: {} });
 
     expect(found(await known({ q: "dune" }))).toEqual([
-      [owned, "text", true],
       [borrowed, "text", false],
+      [owned, "text", true],
     ]);
+  });
+
+  it("keeps a borrowed book when the library has twenty matches", async () => {
+    const { add, borrow, known } = await setup();
+    for (let n = 10; n < 30; n++) await add({ title: `Dune ${n}`, copy: {} });
+    const borrowed = await borrow({ title: "Dune 99" });
+
+    const items = await known({ q: "dune" });
+    expect(items).toHaveLength(20);
+    expect(found(items)[0]).toEqual([borrowed, "text", false]);
   });
 
   it("does not find by text a book only another member wants", async () => {

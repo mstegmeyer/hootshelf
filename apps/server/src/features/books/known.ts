@@ -1,15 +1,5 @@
 import { ownedBook } from "@hootshelf/queries";
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  inArray,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import { book, loan, reading } from "../../db/schema.ts";
 import { librarySource, searchCondition } from "./library.ts";
@@ -46,7 +36,7 @@ function findByText(db: Db, userId: string, q: string) {
       ),
     )
     .orderBy(
-      desc(sql`${ownedBook(librarySource)}`),
+      asc(sql`${ownedBook(librarySource)}`),
       asc(book.foldedTitle),
       asc(book.id),
     )
