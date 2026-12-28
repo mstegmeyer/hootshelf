@@ -21,6 +21,11 @@ describe("the search for a book by title and author", () => {
     ],
     [file("The Goal: A Novel", "By Elle Kennedy"), "The Goal Elle Kennedy"],
     [
+      file("004 - Der Thron der Finsternis", "Peter V. Brett"),
+      "Der Thron der Finsternis Peter Brett",
+    ],
+    [file("1984 - Roman", "George Orwell"), "1984 George Orwell"],
+    [
       file("Fahrenheit 451 - Roman", "Ray Bradbury"),
       "Fahrenheit 451 Ray Bradbury",
     ],

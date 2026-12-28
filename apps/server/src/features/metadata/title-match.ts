@@ -6,8 +6,8 @@ import { fold } from "@hootshelf/core";
 type Named = { title: string; subtitle?: string | null; authors: string[] };
 
 const bracketsAtEnd = /\s*[([][^()[\]]*[)\]][\s*]*$/;
-/** At most two digits, which keeps "Fahrenheit 451 - Roman" a title. */
-const seriesPrefix = /^\D*\D\s?\d{1,2}\s+[-–—]\s+(?=\S)/;
+/** At most two digits after zeros, which keeps "Fahrenheit 451 - Roman" a title. */
+const seriesPrefix = /^(?:\D*\D\s?)?0*\d{1,2}\s+[-–—]\s+(?=\S)/;
 const subtitleStart = /:\s+|\s[-–—]\s+/;
 
 const wordsOf = (text: string): string[] =>
