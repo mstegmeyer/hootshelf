@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchEach, lookedUp, picked, withMatches } from "./lookups";
+import { detailsOf, fetchEach, lookedUp, picked, withMatches } from "./lookups";
 
 const files = {
   title: "The Legacy (Off-Campus Book 5)",
@@ -88,14 +88,36 @@ describe("what a lookup gives a row", () => {
 
   it("is a choice without a sure match, and nothing without results", () => {
     const answer = { foundBy: null, match: null };
-    expect(lookedUp(item, { ...answer, candidates: [found] })).toEqual({
+    expect(lookedUp(item, { ...answer, candidates: [found] })).toMatchObject({
       state: "unsure",
       candidates: [found],
     });
-    expect(lookedUp(item, { ...answer, candidates: [] })).toEqual({
+    expect(lookedUp(item, { ...answer, candidates: [] })).toMatchObject({
       state: "failed",
       reason: "notFound",
     });
+  });
+
+  it("keeps the file's details, which spares the import a second lookup", () => {
+    const answer = { foundBy: null, match: null };
+    const details = {
+      title: "The Legacy (Off-Campus Book 5)",
+      subtitle: null,
+      authors: ["Kennedy, Elle"],
+      description: null,
+      pageCount: null,
+      publishedYear: 2021,
+      language: null,
+      coverUrl: null,
+      sources: [],
+    };
+    for (const candidates of [[found], []]) {
+      const row = lookedUp(item, { ...answer, candidates });
+      expect(row).toMatchObject({ details });
+      expect(detailsOf(row)).toEqual(details);
+    }
+    expect(detailsOf({ state: "failed", reason: "unavailable" })).toBeNull();
+    expect(detailsOf({ state: "fetching" })).toBeNull();
   });
 });
 

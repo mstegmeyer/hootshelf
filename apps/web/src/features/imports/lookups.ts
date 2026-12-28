@@ -12,8 +12,13 @@ export type RowLookup<C = Candidate> =
       /** The search's results when the edition is not certain, to pick another. */
       candidates: C[];
     }
-  | { state: "unsure"; candidates: C[] }
-  | { state: "failed"; reason: "notFound" | "unavailable" };
+  | { state: "unsure"; details: Details; candidates: C[] }
+  | { state: "failed"; reason: "notFound"; details: Details }
+  | { state: "failed"; reason: "unavailable" };
+
+/** What the import is sent for the row; null leaves the lookup to the server. */
+export const detailsOf = (lookup: RowLookup<unknown>) =>
+  "details" in lookup ? lookup.details : null;
 
 type Found = Parameters<typeof fetchedDetails>[1] & {
   isbn13: string | null;
@@ -43,29 +48,31 @@ const editionOf = <C extends Found>(
   candidates,
 });
 
-/** The file's details, completed by what a catalogue adds to them. */
-function filledDetails({ book, coverUrl }: Item, found: Found): Details {
-  const series = book.series ?? found.series;
+/** The file's details, completed by what a catalogue adds to them, if any. */
+function filledDetails(
+  { book, coverUrl }: Item,
+  found: Found | null = null,
+): Details {
+  const series = book.series ?? found?.series;
   return {
     title: book.title,
     subtitle: null,
     authors: book.authors,
-    description: book.description ?? found.description,
-    pageCount: found.pageCount,
-    publishedYear: book.publishedYear ?? found.publishedYear,
-    language: book.language ?? found.language,
+    description: book.description ?? found?.description ?? null,
+    pageCount: found?.pageCount ?? null,
+    publishedYear: book.publishedYear ?? found?.publishedYear ?? null,
+    language: book.language ?? found?.language ?? null,
     ...(series
       ? { seriesName: series.name, seriesPosition: series.position }
       : {}),
-    coverUrl: coverUrl ? null : found.coverUrl,
-    sources: found.sources,
+    coverUrl: coverUrl ? null : (found?.coverUrl ?? null),
+    sources: found?.sources ?? [],
   };
 }
 
 /**
  * What the server's lookup means for a row. A match by title and author is the
- * book but maybe another edition, so it only completes the file's details, as
- * the import would by itself.
+ * book but maybe another edition, so it only completes the file's details.
  */
 export function lookedUp<C extends Found>(
   item: Item,
@@ -80,9 +87,10 @@ export function lookedUp<C extends Found>(
       candidates,
     };
   }
+  const details = filledDetails(item);
   return candidates.length > 0
-    ? { state: "unsure", candidates }
-    : { state: "failed", reason: "notFound" };
+    ? { state: "unsure", details, candidates }
+    : { state: "failed", reason: "notFound", details };
 }
 
 /**

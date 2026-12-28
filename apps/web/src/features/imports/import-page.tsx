@@ -10,6 +10,7 @@ import { BatchPage, BatchRow, useBookLine } from "./batch-page";
 import type { Option } from "./choices";
 import { EditionDialog } from "./edition-dialog";
 import {
+  detailsOf,
   fetchEach,
   lookedUp,
   picked,
@@ -159,9 +160,10 @@ export function ImportPage() {
         items={items}
         details={
           new Map(
-            [...lookups].flatMap(([key, lookup]) =>
-              lookup.state === "found" ? [[key, lookup.details]] : [],
-            ),
+            [...lookups].flatMap(([key, lookup]) => {
+              const details = detailsOf(lookup);
+              return details ? [[key, details]] : [];
+            }),
           )
         }
         send={async (choice) => (await importItems([choice]))[0]}

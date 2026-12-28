@@ -358,9 +358,10 @@ function proposalOf(
 /**
  * What the import folder's e-books would become: for each group, the book
  * the files describe, the books of the library it matches (by ISBN, also one
- * printed in the text, else by title and first author), and a proposal: attach the files to the first
- * match, add a new book, or skip it, when the files are in the library
- * already, the match has a file of their format, or they cannot be read.
+ * printed in the text, else by title and first author), and a proposal: attach
+ * the files to the first match, add a new book, or skip it, when the files are
+ * in the library already, the match has a file of their format, or they cannot
+ * be read.
  * Without a `limit`, all of them.
  */
 export async function proposeBatch(
@@ -570,8 +571,9 @@ async function storeCoverFile(
 /**
  * Adds one group of the import folder: as a new book, described by the
  * details the client sends, else by its files completed by a catalogue
- * lookup, or to a book of the library. Each file goes in on its own and leaves the import folder once it
- * is stored; a file that fails stays there. Returns the book's id.
+ * lookup, or to a book of the library. Each file goes in on its own and leaves
+ * the import folder once it is stored; a file that fails stays there. Returns
+ * the book's id.
  */
 export async function importGroup(
   deps: Pick<Deps, "db" | "paths" | "clock" | "config">,
