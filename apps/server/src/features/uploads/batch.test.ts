@@ -680,9 +680,9 @@ describe("the e-book batch of the import folder", () => {
       });
     });
 
-    it("keep the ISBN of the edition the user picked", async () => {
+    it("take the ISBN of the edition the user picked in place of a wrong one", async () => {
       const app = await setup();
-      app.put("book.epub", buildEpub(vorleser));
+      app.put("book.epub", buildEpub({ ...vorleser, isbn: "9780140328721" }));
       const [result] = await app.apply([
         {
           key: "book.epub",

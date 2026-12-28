@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useFormat } from "../../lib/format";
+import { CoverPicker } from "../books/cover-picker";
 import { type Candidate, lookupIsbn } from "../books/queries";
 import { BatchPage, BatchRow, useBookLine } from "./batch-page";
 import type { Option } from "./choices";
@@ -15,6 +16,7 @@ import {
   lookedUp,
   picked,
   type RowLookup,
+  withCover,
   withMatches,
 } from "./lookups";
 import { type BatchItem, batchQuery, importItems, lookUpItem } from "./queries";
@@ -39,6 +41,14 @@ function useProblemText() {
           : "other"
       }`,
     );
+}
+
+type FoundLookup = Extract<RowLookup, { state: "found" }>;
+
+/** The cover the row has unless the user chooses another. */
+function currentCoverOf(item: BatchItem, lookup: FoundLookup) {
+  const previewUrl = lookup.coverPreviewUrl ?? item.coverUrl;
+  return previewUrl ? { previewUrl, url: lookup.details.coverUrl } : null;
 }
 
 /** The rows' lookups in the catalogues, and what they change in the list. */
@@ -101,6 +111,7 @@ function useLookups() {
     lookups,
     lookUp,
     pick,
+    keep: set,
     forget: (key: string) => set(key, null),
     clear: () => setLookups(new Map()),
   };
@@ -111,10 +122,14 @@ export function ImportPage() {
   const queryClient = useQueryClient();
   const bookLine = useBookLine();
   const items = useInfiniteQuery(batchQuery);
-  const { lookups, lookUp, pick, forget, clear } = useLookups();
+  const { lookups, lookUp, pick, keep, forget, clear } = useLookups();
   const [choosing, setChoosing] = useState<{
     item: BatchItem;
     candidates: Candidate[];
+  } | null>(null);
+  const [coverOf, setCoverOf] = useState<{
+    item: BatchItem;
+    lookup: FoundLookup;
   } | null>(null);
   const [fetching, setFetching] = useState<{
     done: number;
@@ -203,11 +218,13 @@ export function ImportPage() {
             }}
             onRevert={() => forget(item.key)}
             onChoose={(candidates) => setChoosing({ item, candidates })}
+            onCover={(lookup) => setCoverOf({ item, lookup })}
           />
         )}
       />
       {choosing && (
         <EditionDialog
+          item={choosing.item}
           description={[choosing.item.book.title, bookLine(choosing.item.book)]
             .filter(Boolean)
             .join(" · ")}
@@ -217,6 +234,27 @@ export function ImportPage() {
             setChoosing(null);
           }}
           onClose={() => setChoosing(null)}
+        />
+      )}
+      {coverOf && (
+        <CoverPicker
+          open
+          onOpenChange={() => setCoverOf(null)}
+          isbns={coverOf.lookup.coverIsbn ? [coverOf.lookup.coverIsbn] : []}
+          language={coverOf.lookup.details.language}
+          currentCover={currentCoverOf(coverOf.item, coverOf.lookup)}
+          picked={coverOf.lookup.cover}
+          canUpload={false}
+          onUse={(cover) => {
+            keep(
+              coverOf.item.key,
+              withCover(
+                coverOf.lookup,
+                cover && "url" in cover ? cover : undefined,
+              ),
+            );
+            setCoverOf(null);
+          }}
         />
       )}
     </>
@@ -269,6 +307,44 @@ function FetchAll({
   );
 }
 
+/**
+ * What a row says about its lookup, always with a way to another book: also an
+ * ISBN may be wrong.
+ */
+function statusOf(lookup: RowLookup | null) {
+  switch (lookup?.state) {
+    case "found":
+      return {
+        text: foundText[lookup.by],
+        isError: false,
+        action: "fetch.chooseAnother",
+        candidates: lookup.candidates,
+      } as const;
+    case "unsure":
+      return {
+        text: "fetch.unsure",
+        isError: false,
+        action: "fetch.choose",
+        candidates: lookup.candidates,
+      } as const;
+    case "failed":
+      return {
+        text: `fetch.${lookup.reason}`,
+        isError: true,
+        action: "fetch.choose",
+        candidates: [] as Candidate[],
+      } as const;
+    default:
+      return null;
+  }
+}
+
+const foundText = {
+  isbn: "fetch.byIsbn",
+  title: "fetch.byTitle",
+  user: null,
+} as const;
+
 function ItemRow({
   item,
   option,
@@ -278,6 +354,7 @@ function ItemRow({
   onFetch,
   onRevert,
   onChoose,
+  onCover,
 }: {
   item: BatchItem;
   option: Option;
@@ -288,6 +365,7 @@ function ItemRow({
   onFetch: () => void;
   onRevert: () => void;
   onChoose: (candidates: Candidate[]) => void;
+  onCover: (lookup: FoundLookup) => void;
 }) {
   const { t } = useTranslation("imports");
   const format = useFormat();
@@ -298,10 +376,7 @@ function ItemRow({
   const fetching = lookup?.state === "fetching";
   // Fetched details only go with a new book; a book of the library keeps its own.
   const shown = isNew && lookup?.state === "found" ? lookup : null;
-  const candidates =
-    isNew && (lookup?.state === "found" || lookup?.state === "unsure")
-      ? lookup.candidates
-      : [];
+  const status = isNew ? statusOf(lookup) : null;
   const book = shown
     ? {
         title: shown.details.title,
@@ -328,7 +403,10 @@ function ItemRow({
     <BatchRow
       item={item}
       icon={BookOpen}
-      coverUrl={shown?.coverPreviewUrl ?? item.coverUrl}
+      coverUrl={
+        shown?.cover?.previewUrl ?? shown?.coverPreviewUrl ?? item.coverUrl
+      }
+      onCover={shown?.coverIsbn ? () => onCover(shown) : undefined}
       title={book.subtitle ? `${book.title}: ${book.subtitle}` : book.title}
       badge={
         shown ? t("catalogues") : item.fromCalibre ? t("calibre") : undefined
@@ -336,21 +414,20 @@ function ItemRow({
       lines={details ? [details, files] : [files]}
       problem={
         <>
-          {isNew && lookup?.state === "failed" && (
-            <p className="text-[13px] text-danger leading-[18px]">
-              {t(`fetch.${lookup.reason}`)}
-            </p>
-          )}
-          {candidates.length > 0 && (
+          {status && (
             <p className="text-[13px] leading-[18px]">
-              {t(shown ? "fetch.byTitle" : "fetch.unsure")}{" "}
+              {status.text && (
+                <span className={status.isError ? "text-danger" : undefined}>
+                  {t(status.text)}
+                </span>
+              )}{" "}
               <button
                 type="button"
-                aria-label={`${t(shown ? "fetch.chooseAnother" : "fetch.choose")}: ${item.book.title}`}
-                onClick={() => onChoose(candidates)}
+                aria-label={`${t(status.action)}: ${item.book.title}`}
+                onClick={() => onChoose(status.candidates)}
                 className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
               >
-                {t(shown ? "fetch.chooseAnother" : "fetch.choose")}
+                {t(status.action)}
               </button>
             </p>
           )}

@@ -16,6 +16,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { CoverButton } from "../books/cover-picker";
 import {
   type Choice,
   choicesOf,
@@ -271,6 +272,7 @@ export function BatchRow({
   item,
   icon: Icon,
   coverUrl = item.coverUrl,
+  onCover,
   title,
   badge,
   lines,
@@ -283,6 +285,8 @@ export function BatchRow({
   item: BatchItem;
   icon: LucideIcon;
   coverUrl?: string | null;
+  /** Makes the cover a button to choose another. */
+  onCover?: () => void;
   title: string;
   badge?: string;
   lines: string[];
@@ -295,20 +299,33 @@ export function BatchRow({
   onChange: (option: Option) => void;
 }) {
   const { t } = useTranslation("imports");
+  const cover = (
+    <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
+      {coverUrl ? (
+        <img
+          src={coverUrl}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <Icon aria-hidden size={18} className="text-ink-muted" />
+      )}
+    </div>
+  );
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-4 py-3 first:border-t-0">
-      <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
-        {coverUrl ? (
-          <img
-            src={coverUrl}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <Icon aria-hidden size={18} className="text-ink-muted" />
-        )}
-      </div>
+      {onCover ? (
+        <CoverButton
+          label={item.book.title}
+          onClick={onCover}
+          badgeClassName="-right-1.5 -bottom-1.5 size-5"
+        >
+          {cover}
+        </CoverButton>
+      ) : (
+        cover
+      )}
       <div className="min-w-0 flex-1 basis-48">
         <div className="flex items-center gap-2">
           <span className="truncate font-semibold text-sm">{title}</span>

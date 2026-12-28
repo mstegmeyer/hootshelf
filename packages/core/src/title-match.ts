@@ -1,4 +1,4 @@
-import { fold } from "@hootshelf/core";
+import { fold } from "./fold.ts";
 
 // Files name books less tidily than catalogues do: "The Legacy (Off-Campus
 // Book 5)", "Off Campus 02 - The Mistake", "Kennedy, Elle".

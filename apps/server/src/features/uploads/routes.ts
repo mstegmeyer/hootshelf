@@ -182,11 +182,9 @@ const BatchLookup = z
   .object({
     foundBy: z.enum(foundBy).nullable().openapi({
       description:
-        "`isbn`: the files name the ISBN; `printed_isbn`: it is printed in the text, and the catalogue's title fits; `title_author`: title and first author fit, but the edition is a guess, so its ISBN is not the book's and its page count is left out; null without a match",
+        "How `match`, the book when the lookup is sure of it, was found. `isbn`: the files name the ISBN; `printed_isbn`: it is printed in the text, and the catalogue's title fits; `title_author`: title and first author fit, but the edition is a guess, so its ISBN is not the book's and its page count is left out; null without a match",
     }),
-    match: Candidate.nullable().openapi({
-      description: "The book, when the lookup is sure of it",
-    }),
+    match: Candidate.nullable(),
     candidates: z.array(Candidate).openapi({
       description:
         "What a search by title and author found, for the user to choose from; empty when an ISBN led to the match",
@@ -223,7 +221,7 @@ const BatchChoice = z
       action: z.literal("new"),
       details: BatchDetails.optional().openapi({
         description:
-          "The book's details as the client showed them, such as a lookup's (`GET /uploads/import-batch/lookup`), in place of what the files say; `isbns` are added to the files' own. Without them the files describe the book.",
+          "The book's details as the client showed them, such as a lookup's (`GET /uploads/import-batch/lookup`), in place of what the files say; without `isbns`, the book keeps the files'. Without details the files describe the book.",
       }),
     }),
     z.object({
@@ -376,29 +374,6 @@ export const uploadsRoutes = createRouter()
         "cache-control": "private, no-cache",
       });
     },
-  )
-  .openapi(
-    createRoute({
-      method: "get",
-      path: "/import-batch/lookup",
-      tags: ["Uploads"],
-      summary: "Look up an item of the import folder in the catalogues",
-      middleware: [requireAdmin] as const,
-      description:
-        "Admins only. Looks for the files' ISBNs, then for those printed in the text, then by title and first author. Send what the user takes of it as `details` to `POST /uploads/import-batch`.",
-      request: { query: z.object({ key: z.string().min(1) }) },
-      responses: {
-        200: json(BatchLookup, "What the catalogues know"),
-        ...errors,
-        ...fileErrors,
-        ...catalogueErrors,
-      },
-    }),
-    async (c) =>
-      c.json(
-        await lookUpGroup(c.var, c.var.user.id, c.req.valid("query").key),
-        200,
-      ),
   )
   .openapi(
     createRoute({
@@ -693,4 +668,29 @@ export const uploadsRoutes = createRouter()
       await discardUpload(c.var.paths, c.req.valid("param").id);
       return c.body(null, 204);
     },
+  )
+  // Last, since the schema of a candidate takes over the description of the
+  // first route that has one, and older clients are held to that one.
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-batch/lookup",
+      tags: ["Uploads"],
+      summary: "Look up an item of the import folder in the catalogues",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. Looks for the files' ISBNs, then for those printed in the text, then by title and first author. Send what the user takes of it as `details` to `POST /uploads/import-batch`.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: json(BatchLookup, "What the catalogues know"),
+        ...errors,
+        ...fileErrors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await lookUpGroup(c.var, c.var.user.id, c.req.valid("query").key),
+        200,
+      ),
   );

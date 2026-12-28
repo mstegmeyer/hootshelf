@@ -22,19 +22,17 @@ export type CandidateCover = {
 type SearchProps = {
   /** Fills the field with this and looks it up or searches for it. */
   initialQuery?: string;
-  /** The book to confirm; the results show while there is none. */
-  chosen: Candidate | undefined;
+  /** What was found for `initialQuery` before, which is not asked for again. */
+  initialResults?: Candidate[];
+  autoFocus?: boolean;
   /** A book was found or picked. */
   onChoose: (candidate: Candidate) => void;
-  /** "Not the right book?": back to the results. */
-  onNotRight: (candidate: Candidate) => void;
   /** Something else is being looked for. */
-  onNewSearch: () => void;
-  /** Manual entry, with the ISBN when there is one. */
-  onManual: (isbn?: string) => void;
-  coverOf: (candidate: Candidate) => CandidateCover;
-  /** The ownership and the add buttons for the chosen book. */
-  children: (candidate: Candidate) => ReactNode;
+  onNewSearch?: () => void;
+  /** Manual entry, with the ISBN when there is one; not offered without it. */
+  onManual?: (isbn?: string) => void;
+  /** The book to confirm; the results show while there is none. */
+  children?: ReactNode;
 };
 
 /** Runs `run` once when the search opens with a value, as if it was entered. */
@@ -63,12 +61,11 @@ const lookupCodes = ["metadata_not_found", "metadata_unavailable"];
  */
 export function BookSearch({
   initialQuery,
-  chosen,
+  initialResults,
+  autoFocus = true,
   onChoose,
-  onNotRight,
   onNewSearch,
   onManual,
-  coverOf,
   children,
 }: SearchProps) {
   const { t } = useTranslation("books");
@@ -83,29 +80,22 @@ export function BookSearch({
     if (!asked) return;
     lookup.reset();
     search.reset();
-    onNewSearch();
+    onNewSearch?.();
     if (asked.kind === "isbn") lookup.mutate(asked.isbn13);
     else search.mutate(asked.text);
   };
-  useInitialRun(initialQuery, run);
+  useInitialRun(initialResults ? undefined : initialQuery, run);
 
-  if (chosen) {
-    return (
-      <div className="flex flex-col gap-5">
-        <CandidateCard
-          candidate={chosen}
-          cover={coverOf(chosen)}
-          onNotRight={onNotRight}
-        />
-        {children(chosen)}
-      </div>
-    );
-  }
+  if (children) return <div className="flex flex-col gap-5">{children}</div>;
 
   const error = lookup.error ?? search.error;
   const code = errorCode(error);
-  const results = lookup.data ? [lookup.data] : search.data;
-  const manual = (
+  const results = lookup.data
+    ? [lookup.data]
+    : lookup.isIdle && search.isIdle
+      ? initialResults
+      : search.data;
+  const manual = onManual && (
     <Button variant="secondary" onClick={() => onManual(isbn)}>
       {t("lookup.enterManually")}
     </Button>
@@ -136,7 +126,7 @@ export function BookSearch({
             autoComplete="off"
             // Opening the dialog and "Add and enter next" start typing here.
             // biome-ignore lint/a11y/noAutofocus: the field is the dialog's purpose
-            autoFocus
+            autoFocus={autoFocus}
             className="h-10 min-w-0 flex-1 rounded-lg border border-control bg-surface px-3 text-ink text-sm"
           />
           <Button
@@ -182,16 +172,18 @@ export function BookSearch({
               </li>
             ))}
           </ul>
-          <p className="border-border border-t pt-3 text-ink-muted text-sm">
-            {t("lookup.notInList")}{" "}
-            <button
-              type="button"
-              onClick={() => onManual(isbn)}
-              className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
-            >
-              {t("lookup.enterByHand")}
-            </button>
-          </p>
+          {onManual && (
+            <p className="border-border border-t pt-3 text-ink-muted text-sm">
+              {t("lookup.notInList")}{" "}
+              <button
+                type="button"
+                onClick={() => onManual(isbn)}
+                className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
+              >
+                {t("lookup.enterByHand")}
+              </button>
+            </p>
+          )}
         </>
       )}
     </div>
@@ -199,7 +191,7 @@ export function BookSearch({
 }
 
 /** A search result, told apart from others by what its edition states. */
-export function SearchResult({
+function SearchResult({
   candidate,
   onPick,
 }: {

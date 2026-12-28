@@ -23,9 +23,10 @@ export default {
     action: "Angaben zu {{title}} aus den Katalogen holen",
     revert: "Zurück zu den Angaben aus {{source}}",
     files: "der Datei",
-    notFound: "Kein Katalog kennt dieses Buch",
+    notFound: "Kein Katalog kennt dieses Buch.",
     unavailable:
       "Die Kataloge sind nicht erreichbar. Versuche es später noch einmal.",
+    byIsbn: "Über die ISBN gefunden.",
     byTitle: "Über Titel und Autor gefunden.",
     chooseAnother: "Anderes wählen",
     unsure: "Die Kataloge finden das Buch nicht eindeutig.",

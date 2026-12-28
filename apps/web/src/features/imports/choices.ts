@@ -1,7 +1,7 @@
 /** A new book's details, as the import sends them in place of the files'. */
 export type Details = {
   title: string;
-  /** The ISBN of the edition found, saved beside the files' own. */
+  /** In place of the files' own, which stay without them. */
   isbns?: string[];
   subtitle: string | null;
   authors: string[];
@@ -24,6 +24,7 @@ export type Choice =
 export type FileBook = {
   title: string;
   authors: string[];
+  isbns: string[];
   description: string | null;
   publishedYear: number | null;
   language: string | null;

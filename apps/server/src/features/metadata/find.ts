@@ -1,7 +1,7 @@
+import { isSureMatch, searchQuery, sharesMainTitle } from "@hootshelf/core";
 import type { Catalogues } from "../../config.ts";
 import { lookupIsbn, merge, searchBooks } from "./service.ts";
 import type { Candidate } from "./source.ts";
-import { isSureMatch, searchQuery, sharesMainTitle } from "./title-match.ts";
 
 /** A book as its file describes it. */
 export type WantedDetails = {

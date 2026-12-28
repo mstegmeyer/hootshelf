@@ -1,18 +1,26 @@
+import { searchQuery } from "@hootshelf/core";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
-import { SearchResult } from "../books/add-book-lookup";
+import { BookSearch } from "../books/add-book-lookup";
 import type { Candidate } from "../books/queries";
+import type { BatchItem } from "./queries";
 
-/** What the catalogues found for a book of the import folder, to pick from. */
+/**
+ * Which book of the catalogues a file of the import folder is: from what a
+ * search for its title and author finds, or by anything else the user enters.
+ */
 export function EditionDialog({
+  item,
   description,
   candidates,
   onPick,
   onClose,
 }: {
+  item: BatchItem;
   /** The book as its file describes it. */
   description: string;
+  /** What that search found, if it ran before. */
   candidates: Candidate[];
   onPick: (candidate: Candidate) => void;
   onClose: () => void;
@@ -29,16 +37,12 @@ export function EditionDialog({
         <p id={descriptionId} className="text-ink-muted text-sm">
           {description}
         </p>
-        <ul className="flex flex-col">
-          {candidates.map((candidate, index) => (
-            // The list never changes, and results without an ISBN have
-            // nothing else unique.
-            // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            <li key={index} className="border-border border-t">
-              <SearchResult candidate={candidate} onPick={onPick} />
-            </li>
-          ))}
-        </ul>
+        <BookSearch
+          initialQuery={searchQuery(item.book)}
+          initialResults={candidates.length > 0 ? candidates : undefined}
+          autoFocus={false}
+          onChoose={onPick}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -1,15 +1,24 @@
+import { isSureMatch } from "@hootshelf/core";
 import type { Candidate } from "../books/queries";
 import { type Details, type FileBook, fetchedDetails } from "./choices";
+
+/** A catalogue's cover, chosen in place of the one the row has. */
+type ChosenCover = { url: string; previewUrl: string };
 
 /** What the catalogues made of a row, while the page is open. */
 export type RowLookup<C = Candidate> =
   | { state: "fetching" }
   | {
       state: "found";
+      /** What led to it; the user picked it from a search. */
+      by: "isbn" | "title" | "user";
       details: Details;
       /** Null keeps the file's cover. */
       coverPreviewUrl: string | null;
-      /** The search's results when the edition is not certain, to pick another. */
+      cover?: ChosenCover;
+      /** The edition whose work's covers there are to choose from. */
+      coverIsbn: string | null;
+      /** What a search found, to pick another; empty before there was one. */
       candidates: C[];
     }
   | { state: "unsure"; details: Details; candidates: C[] }
@@ -17,8 +26,18 @@ export type RowLookup<C = Candidate> =
   | { state: "failed"; reason: "unavailable" };
 
 /** What the import is sent for the row; null leaves the lookup to the server. */
-export const detailsOf = (lookup: RowLookup<unknown>) =>
-  "details" in lookup ? lookup.details : null;
+export function detailsOf(lookup: RowLookup<unknown>): Details | null {
+  if (!("details" in lookup)) return null;
+  return lookup.state === "found" && lookup.cover
+    ? { ...lookup.details, coverUrl: lookup.cover.url }
+    : lookup.details;
+}
+
+/** The row with the cover the user chose; without one, back to its own. */
+export const withCover = <C>(
+  lookup: RowLookup<C>,
+  cover: ChosenCover | undefined,
+): RowLookup<C> => (lookup.state === "found" ? { ...lookup, cover } : lookup);
 
 type Found = Parameters<typeof fetchedDetails>[1] & {
   isbn13: string | null;
@@ -33,18 +52,40 @@ type Answer<C> = {
   candidates: C[];
 };
 
-/** The details of an edition that is certainly the book's, with its ISBN. */
+/**
+ * An edition of the book by which to look for its covers: only Open Library
+ * knows those of a work's other editions, so one that it has comes first.
+ */
+function coverIsbnOf<C extends Found>(found: C, candidates: C[]) {
+  const editions = [
+    found,
+    ...candidates.filter((other) => isSureMatch(found, other)),
+  ].filter(({ isbn13 }) => isbn13);
+  const known = editions.find(({ sources }) => sources.includes("openlibrary"));
+  return (known ?? editions[0])?.isbn13 ?? null;
+}
+
+/** An edition that is certainly the book's, whose details replace the file's. */
 const editionOf = <C extends Found>(
   { book }: Item,
+  by: "isbn" | "user",
   found: C,
   candidates: C[],
 ): RowLookup<C> => ({
   state: "found",
+  by,
   details: {
     ...fetchedDetails(book, found),
-    isbns: found.isbn13 ? [found.isbn13] : [],
+    isbns: [
+      ...new Set([
+        // What the user picks may be there to put a wrong ISBN right.
+        ...(by === "isbn" ? book.isbns : []),
+        ...(found.isbn13 ? [found.isbn13] : []),
+      ]),
+    ],
   },
   coverPreviewUrl: found.coverPreviewUrl,
+  coverIsbn: coverIsbnOf(found, candidates),
   candidates,
 });
 
@@ -78,12 +119,16 @@ export function lookedUp<C extends Found>(
   item: Item,
   { foundBy, match, candidates }: Answer<C>,
 ): RowLookup<C> {
-  if (match && foundBy !== "title_author") return editionOf(item, match, []);
+  if (match && foundBy !== "title_author") {
+    return editionOf(item, "isbn", match, []);
+  }
   if (match) {
     return {
       state: "found",
+      by: "title",
       details: filledDetails(item, match),
       coverPreviewUrl: item.coverUrl ? null : match.coverPreviewUrl,
+      coverIsbn: coverIsbnOf(match, candidates),
       candidates,
     };
   }
@@ -103,10 +148,11 @@ export function picked<C extends Found>(
   full: C | null,
   candidates: C[],
 ): RowLookup<C> {
-  if (!full) return editionOf(item, candidate, candidates);
+  if (!full) return editionOf(item, "user", candidate, candidates);
   const cover = full.coverUrl ? full : candidate;
   return editionOf(
     item,
+    "user",
     {
       ...full,
       description: full.description ?? candidate.description,

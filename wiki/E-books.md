@@ -47,9 +47,16 @@ catalogues are asked for:
 What an ISBN leads to is shown in the row, marked "Catalogues"; what the
 catalogues have nothing for keeps the file's value. A book found by title and
 author may be another edition, so it only adds what the file leaves out, and
-neither its ISBN nor its page count is saved. "Choose another" lists what else was found. When no result is
-certain, "Choose the book" does; the edition you pick there replaces the file's
-details and brings its ISBN. The arrow back returns to Calibre's (or the file's)
+neither its ISBN nor its page count is saved.
+
+"Choose another" is there for every book that was fetched, since the ISBN in a
+file can be wrong too; "Choose the book" stands there when no result is certain
+or none was found. Both search for the title and the author, and you can enter
+other words or the right ISBN. The edition you pick replaces the file's details,
+its ISBN included.
+
+The pencil on a fetched book's cover lists the covers of all its editions that
+the catalogues have. The arrow back returns to Calibre's (or the file's)
 details.
 
 The import takes what the row shows. It looks up the rows you did not fetch in

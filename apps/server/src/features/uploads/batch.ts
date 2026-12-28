@@ -1,6 +1,7 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
+import { sharesMainTitle } from "@hootshelf/core";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
@@ -32,7 +33,6 @@ import { isSameFolder } from "../files/names.ts";
 import { findDetails, type WantedDetails } from "../metadata/find.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
-import { sharesMainTitle } from "../metadata/title-match.ts";
 import { imageTypeOf } from "./image-type.ts";
 
 // E-books in the import folder, added many at once. A folder with a
@@ -515,7 +515,7 @@ async function removeImported(
  */
 export type BatchDetails = {
   title: string;
-  /** Of the edition a lookup found, beside those the files name. */
+  /** In place of the files', which may be wrong. */
   isbns?: string[];
   subtitle?: string | null;
   authors?: string[];
@@ -597,13 +597,13 @@ export async function importGroup(
       assertFormatFree(db, bookId, staged.format);
     }
   } else if (choice.details) {
-    const { coverUrl, sources, isbns = [], ...details } = choice.details;
+    const { coverUrl, sources, isbns, ...details } = choice.details;
     bookId = createBook(
       db,
       userId,
       {
         ...details,
-        isbns: unique([...bookOf(group, read).isbns, ...isbns]),
+        isbns: isbns ?? bookOf(group, read).isbns,
         sources: sources ?? [],
       },
       clock,
