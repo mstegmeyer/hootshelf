@@ -181,11 +181,18 @@ describe("/mcp", () => {
         (await createKey(access)).secret,
       );
       const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name)).toEqual(["list_locations"]);
-      expect(tools[0]?.annotations).toEqual({
-        readOnlyHint: true,
-        destructiveHint: false,
-      });
+      expect(tools.map((tool) => tool.name)).toEqual([
+        "get_book",
+        "list_locations",
+        "look_up_book",
+        "search_library",
+      ]);
+      for (const tool of tools) {
+        expect(tool.annotations).toEqual({
+          readOnlyHint: true,
+          destructiveHint: false,
+        });
+      }
     }
   });
 
