@@ -32,6 +32,30 @@ function failure(error: unknown) {
   };
 }
 
+/**
+ * `input` as the library is to see it: described for `tools/list`, not checked.
+ * It would answer a failed check itself, in plain text and past our log.
+ */
+const describedOnly = <S extends z.ZodObject>(input: S) => ({
+  "~standard": {
+    ...input["~standard"],
+    validate: (value: unknown) => ({ value }),
+  },
+});
+
+async function parse<S extends z.ZodObject>(input: S, args: unknown) {
+  const parsed = await input.safeParseAsync(args);
+  if (parsed.success) return parsed.data;
+  throw new Refusal(
+    "validation_failed",
+    parsed.error.issues
+      .map((i) =>
+        i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message,
+      )
+      .join("; "),
+  );
+}
+
 export function defineTool<S extends z.ZodObject>({
   name,
   description,
@@ -53,13 +77,12 @@ export function defineTool<S extends z.ZodObject>({
         name,
         {
           description,
-          // The library cannot infer the callback from a generic schema.
-          inputSchema: input as z.ZodObject,
+          inputSchema: describedOnly(input),
           annotations: { readOnlyHint: !writes, destructiveHint: false },
         },
         async (args) => {
           try {
-            return answer(await run(caller, args as z.infer<S>));
+            return answer(await run(caller, await parse(input, args)));
           } catch (error) {
             return failure(error);
           }

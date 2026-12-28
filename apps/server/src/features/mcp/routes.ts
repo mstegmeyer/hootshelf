@@ -17,12 +17,14 @@ export function createMcpRoutes(fetchApp: FetchApp): Hono<PublicEnv> {
     }
     // Checks neither Host nor Origin: a home server is reached under any name,
     // and only a key, which no browser sends by itself, gets this far.
-    return createMcpHandler(() =>
-      createMcpServer({
-        api: apiFor(fetchApp, secret),
-        access: caller.apiKey.access,
-        address: c.var.config.baseUrl ?? new URL(c.req.url).origin,
-      }),
+    return createMcpHandler(
+      () =>
+        createMcpServer({
+          api: apiFor(fetchApp, secret),
+          access: caller.apiKey.access,
+          address: c.var.config.baseUrl ?? new URL(c.req.url).origin,
+        }),
+      { onerror: (error) => console.error(error) },
     ).fetch(c.req.raw);
   });
 }

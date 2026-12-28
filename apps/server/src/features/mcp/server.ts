@@ -11,7 +11,12 @@ export const tools: Tool[] = [listLocations];
 export function createMcpServer(caller: Caller, offered: Tool[] = tools) {
   const server = new McpServer(
     { name: "hootshelf", version },
-    { instructions },
+    {
+      instructions,
+      // The list never changes. Announced as changing, `subscriptions/listen`
+      // would hold a stream open that the key's revocation does not end.
+      capabilities: { tools: { listChanged: false } },
+    },
   );
   for (const tool of offered) {
     if (caller.access === "write" || !tool.writes) {

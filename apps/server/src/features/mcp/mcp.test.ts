@@ -1,13 +1,18 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createMcpHandler } from "@modelcontextprotocol/server";
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  createMcpHandler,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createTestApp } from "../../test/app.ts";
 import { connectMcp } from "../../test/mcp.ts";
 import { apiFor, Refusal, unwrap } from "./api.ts";
-import { createMcpServer } from "./server.ts";
+import { createMcpServer, tools } from "./server.ts";
 import { type Caller, defineTool, type Tool } from "./tool.ts";
 
 type Run = (caller: Caller) => Promise<object>;
@@ -53,6 +58,121 @@ const rpc = (secret: string, method: string, params: object) => ({
 });
 
 describe("/mcp", () => {
+  const titled = defineTool({
+    name: "titled",
+    description: "titled",
+    input: z.object({ title: z.string().describe("The book's title") }),
+    writes: false,
+    run: async (_, input) => input,
+  });
+
+  async function connectAlone(tool: Tool) {
+    const { app } = await setup();
+    const api = apiFor(app.request, "unused");
+    return connectTools([tool], { api, access: "read", address: "" });
+  }
+
+  it("shows a tool's fields", async () => {
+    const { client } = await connectAlone(titled);
+    const [tool] = (await client.listTools()).tools;
+    expect(tool?.inputSchema).toMatchObject({
+      type: "object",
+      properties: {
+        title: { type: "string", description: "The book's title" },
+      },
+      required: ["title"],
+    });
+  });
+
+  it("answers wrong arguments with what to change", async () => {
+    const { call } = await connectAlone(titled);
+    expect(await call("titled", { title: 5 })).toEqual({
+      isError: true,
+      data: {
+        error: {
+          code: "validation_failed",
+          message: "title: Invalid input: expected string, received number",
+        },
+      },
+    });
+    expect(await call("titled", { title: "Emma" })).toEqual({
+      isError: false,
+      data: { title: "Emma" },
+    });
+  });
+
+  it("hides and logs what a check of the arguments throws", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = new Error("/secret/path is broken");
+    const { call } = await connectAlone(
+      defineTool({
+        name: "checked",
+        description: "checked",
+        input: z.object({
+          title: z.string().refine(() => {
+            throw error;
+          }),
+        }),
+        writes: false,
+        run: async () => ({}),
+      }),
+    );
+    expect(await call("checked", { title: "Emma" })).toEqual({
+      isError: true,
+      data: {
+        error: { code: "internal", message: "Internal server error" },
+      },
+    });
+    expect(log).toHaveBeenCalledWith(error);
+    log.mockRestore();
+  });
+
+  // Such a stream would stay open after the key is revoked.
+  it("ends a subscriptions/listen at once", async () => {
+    const { app, createKey } = await setup();
+    const { secret } = await createKey();
+    const init = rpc(secret, "subscriptions/listen", {
+      notifications: { toolsListChanged: true },
+      _meta: {
+        [PROTOCOL_VERSION_META_KEY]: "2026-07-28",
+        [CLIENT_INFO_META_KEY]: { name: "test", version: "1.0.0" },
+        [CLIENT_CAPABILITIES_META_KEY]: {},
+      },
+    });
+    const res = await app.request("/mcp", {
+      ...init,
+      headers: {
+        ...init.headers,
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "subscriptions/listen",
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('"resultType":"complete"');
+  });
+
+  it("logs why a server could not be built", async () => {
+    const { app, createKey } = await setup();
+    const { secret } = await createKey();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = new Error("no such tool");
+    tools.push({
+      name: "broken",
+      writes: false,
+      register: () => {
+        throw error;
+      },
+    });
+    try {
+      const res = await app.request("/mcp", rpc(secret, "tools/list", {}));
+      expect(res.status).toBe(500);
+      expect(log).toHaveBeenCalledWith(error);
+    } finally {
+      tools.pop();
+      log.mockRestore();
+    }
+  });
+
   it("lists the tools a key may use", async () => {
     const { app, createKey } = await setup();
     for (const access of ["read", "write"]) {
