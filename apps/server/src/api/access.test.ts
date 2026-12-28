@@ -69,3 +69,294 @@ describe("access to /api/v1", () => {
     expect(res.status, `${route} is no longer public`).not.toBe(401);
   });
 });
+
+const closedToKeys = [
+  "DELETE /api/v1/session",
+  "PATCH /api/v1/account",
+  "PUT /api/v1/account/language",
+  "PUT /api/v1/account/password",
+  "GET /api/v1/account/app-passwords",
+  "POST /api/v1/account/app-passwords",
+  "DELETE /api/v1/account/app-passwords/:id",
+  "GET /api/v1/account/api-keys",
+  "POST /api/v1/account/api-keys",
+  "DELETE /api/v1/account/api-keys/:id",
+  "GET /api/v1/account/player-settings",
+  "PATCH /api/v1/account/player-settings",
+  "GET /api/v1/users",
+  "POST /api/v1/users",
+  "GET /api/v1/users/default-language",
+  "PUT /api/v1/users/default-language",
+  "PUT /api/v1/users/:id/password",
+  "PUT /api/v1/users/:id/role",
+  "DELETE /api/v1/users/:id",
+  "DELETE /api/v1/locations/:id",
+  "DELETE /api/v1/genres/:id",
+  "DELETE /api/v1/series/:id",
+  "POST /api/v1/books/remove",
+  "DELETE /api/v1/books/:id/cover",
+  "DELETE /api/v1/books/:id/copies/:copyId",
+  "DELETE /api/v1/marks/:id",
+  "GET /api/v1/uploads/import-batch",
+  "GET /api/v1/uploads/import-batch/cover",
+  "POST /api/v1/uploads/import-batch",
+  "GET /api/v1/uploads/import-audiobooks",
+  "GET /api/v1/uploads/import-audiobooks/cover",
+  "POST /api/v1/uploads/import-audiobooks",
+  "DELETE /api/v1/uploads/:id",
+  "DELETE /api/v1/files/:fileId",
+  "PUT /api/v1/files/:fileId/transcript",
+  "POST /api/v1/files/:fileId/transcript/lines",
+  "DELETE /api/v1/files/:fileId/transcript",
+  "GET /api/v1/file-patterns",
+  "PUT /api/v1/file-patterns",
+  "POST /api/v1/file-patterns/moves",
+  "GET /api/v1/catalogues",
+  "PATCH /api/v1/catalogues",
+  "POST /api/v1/catalogues/test",
+  "DELETE /api/v1/contacts/:id",
+  "DELETE /api/v1/loans/:id",
+  "DELETE /api/v1/reading/books/:bookId",
+  "GET /api/v1/reading/wishlist-link",
+  "POST /api/v1/reading/wishlist-link",
+  "PUT /api/v1/reading/wishlist-link/setting",
+  "DELETE /api/v1/reading/wishlist-link",
+  "DELETE /api/v1/reading/wishes/:id/mark",
+  "DELETE /api/v1/imports/reading/:id",
+  "DELETE /api/v1/statistics/goals/:year",
+];
+
+const openToWriteKeys = [
+  "POST /api/v1/locations",
+  "PATCH /api/v1/locations/:id",
+  "POST /api/v1/locations/:id/move-books",
+  "POST /api/v1/genres",
+  "PATCH /api/v1/genres/:id",
+  "POST /api/v1/series",
+  "PATCH /api/v1/series/:id",
+  "POST /api/v1/books",
+  "POST /api/v1/books/move-copies",
+  "POST /api/v1/books/genre",
+  "PATCH /api/v1/books/:id",
+  "PUT /api/v1/books/:id/cover",
+  "POST /api/v1/books/:id/cover/lookup",
+  "POST /api/v1/books/:id/cover/choose",
+  "POST /api/v1/books/:id/lookup",
+  "POST /api/v1/books/:id/copies",
+  "PATCH /api/v1/books/:id/copies/:copyId",
+  "POST /api/v1/books/:id/files",
+  "PUT /api/v1/marks/:id",
+  "POST /api/v1/uploads",
+  "PUT /api/v1/uploads/:id/files",
+  "POST /api/v1/contacts",
+  "PATCH /api/v1/contacts/:id",
+  "POST /api/v1/loans/lent",
+  "POST /api/v1/loans/borrowed",
+  "POST /api/v1/loans/:id/return",
+  "PATCH /api/v1/loans/:id",
+  "PUT /api/v1/reading/books/:bookId",
+  "POST /api/v1/reading/books/:bookId/progress",
+  "DELETE /api/v1/reading/books/:bookId/progress/:id",
+  "POST /api/v1/reading/books/:bookId/finish",
+  "POST /api/v1/reading/books/:bookId/reopen",
+  "PUT /api/v1/reading/books/:bookId/review",
+  "PUT /api/v1/reading/books/:bookId/start-date",
+  "PUT /api/v1/reading/positions/:fileId",
+  "PUT /api/v1/reading/wishes/:id/mark",
+  "POST /api/v1/imports/reading",
+  "POST /api/v1/imports/reading/:id/lookup",
+  "POST /api/v1/imports/reading/:id/apply",
+  "PUT /api/v1/statistics/goals/:year",
+  "POST /api/v1/sync/pull",
+];
+
+async function setupKeys() {
+  const app = createTestApp();
+  const session = await app.setupAdmin();
+  const createKey = async (access: "read" | "write", token = session) => {
+    const res = await app.request("/api/v1/account/api-keys", {
+      method: "POST",
+      token,
+      body: { name: "Agent", access },
+    });
+    expect(res.status).toBe(201);
+    return (await res.json()) as { apiKey: { id: string }; secret: string };
+  };
+  const call = async (route: string, token: string) => {
+    const [method = "", path = ""] = route.split(" ");
+    const takesBody = !["GET", "HEAD"].includes(method);
+    const res = await app.request(withParams(path), {
+      method,
+      token,
+      body: takesBody ? {} : undefined,
+    });
+    const text = await res.text();
+    const code = res.ok
+      ? undefined
+      : (JSON.parse(text) as { error: { code: string } }).error.code;
+    return { status: res.status, code };
+  };
+  return { ...app, session, createKey, call };
+}
+
+describe("what an API key may do", () => {
+  const routes = apiRoutes().filter((route) => !publicRoutes.includes(route));
+  const changing = routes.filter((route) => !route.startsWith("GET "));
+
+  it("decides every route that changes something", () => {
+    for (const route of changing) {
+      const lists = [closedToKeys, openToWriteKeys].filter((list) =>
+        list.includes(route),
+      );
+      expect(lists, route).toHaveLength(1);
+    }
+    for (const route of [...closedToKeys, ...openToWriteKeys]) {
+      expect(routes).toContain(route);
+    }
+  });
+
+  it("refuses a write key of an admin exactly the closed routes", async () => {
+    const { createKey, call } = await setupKeys();
+    const { secret } = await createKey("write");
+    const refused: string[] = [];
+    for (const route of routes) {
+      const { status, code } = await call(route, secret);
+      expect(status, route).not.toBe(401);
+      if (code === "key_not_allowed") {
+        expect(status, route).toBe(403);
+        refused.push(route);
+      }
+    }
+    expect(refused.sort()).toEqual([...closedToKeys].sort());
+  });
+
+  it("refuses a read key of an admin every change too", async () => {
+    const { createKey, call } = await setupKeys();
+    const { secret } = await createKey("read");
+    const refused: string[] = [];
+    for (const route of routes) {
+      const { code } = await call(route, secret);
+      if (code === "key_not_allowed") refused.push(route);
+    }
+    expect(refused.sort()).toEqual(
+      [...new Set([...closedToKeys, ...changing])].sort(),
+    );
+  });
+
+  it("tells a member's key the same about admin routes", async () => {
+    const { request, session, signIn, createKey, call } = await setupKeys();
+    await request("/api/v1/users", {
+      method: "POST",
+      token: session,
+      body: {
+        name: "Member",
+        email: "member@example.com",
+        password: "password123",
+        role: "member",
+      },
+    });
+    const { token } = await signIn("member@example.com", "password123");
+    const { secret } = await createKey("write", token ?? "");
+
+    expect(await call("GET /api/v1/users", secret)).toEqual({
+      status: 403,
+      code: "key_not_allowed",
+    });
+  });
+
+  it("refuses to replace a file with a key", async () => {
+    const { request, createKey } = await setupKeys();
+    const { secret } = await createKey("write");
+    const attach = (body: object) =>
+      request(`/api/v1/books/${randomUUID()}/files`, {
+        method: "POST",
+        token: secret,
+        body,
+      });
+
+    const replacing = await attach({ upload: randomUUID(), replace: true });
+    expect(replacing.status).toBe(403);
+    expect(await replacing.json()).toMatchObject({
+      error: { code: "key_not_allowed" },
+    });
+    expect((await attach({ upload: randomUUID() })).status).toBe(404);
+  });
+
+  it("takes a key with spaces around it and any case of Bearer", async () => {
+    const { request, createKey } = await setupKeys();
+    const { secret } = await createKey("read");
+    const res = await request("/api/v1/session", {
+      headers: { authorization: `bearer   ${secret}  ` },
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it("judges a request with a key by the key alone", async () => {
+    const { request, createKey } = await setupKeys();
+    const { secret } = await createKey("read");
+    const signedIn = await request("/api/v1/session", {
+      method: "POST",
+      body: { email: "admin@example.com", password: "password123" },
+    });
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    const post = (authorization: string) =>
+      request("/api/v1/series", {
+        method: "POST",
+        headers: { cookie, authorization, origin: "http://localhost" },
+        body: { name: "Dune" },
+      });
+
+    expect(
+      (await request("/api/v1/session", { headers: { cookie } })).status,
+    ).toBe(200);
+    expect((await post(`Bearer ${secret}`)).status).toBe(403);
+    expect((await post("Bearer hoot_unknown")).status).toBe(401);
+  });
+
+  it("is not fooled by an encoded path", async () => {
+    const { request, createKey } = await setupKeys();
+    const { secret } = await createKey("write");
+    for (const path of [
+      "/api/v1/%61ccount/api-keys",
+      "/api/v1/account%2Fapi-keys",
+      "/api/v1/reading/%77ishlist-link",
+      "/api/v1/%75sers",
+    ]) {
+      const res = await request(path, { token: secret });
+      expect([403, 404], path).toContain(res.status);
+    }
+  });
+
+  it("forgets a revoked key at once", async () => {
+    const { request, session, createKey, call } = await setupKeys();
+    const { apiKey, secret } = await createKey("read");
+    expect((await call("GET /api/v1/session", secret)).status).toBe(200);
+
+    await request(`/api/v1/account/api-keys/${apiKey.id}`, {
+      method: "DELETE",
+      token: session,
+    });
+
+    expect(await call("GET /api/v1/session", secret)).toEqual({
+      status: 401,
+      code: "unauthorized",
+    });
+  });
+
+  it("keeps a key through a password change", async () => {
+    const { request, session, createKey, call } = await setupKeys();
+    const { secret } = await createKey("read");
+
+    const changed = await request("/api/v1/account/password", {
+      method: "PUT",
+      token: session,
+      body: { currentPassword: "password123", newPassword: "password456" },
+    });
+    expect(changed.status).toBe(200);
+
+    expect((await call("GET /api/v1/session", secret)).status).toBe(200);
+  });
+});

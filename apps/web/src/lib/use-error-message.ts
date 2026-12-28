@@ -16,6 +16,7 @@ export const errorHandling = {
   validation_failed: "screen",
   unauthorized: "generic",
   forbidden: "generic",
+  key_not_allowed: "generic",
   not_found: "generic",
   conflict: "generic",
   internal: "generic",

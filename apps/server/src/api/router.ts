@@ -1,18 +1,21 @@
 import { OpenAPIHono, type z } from "@hono/zod-openapi";
 import type { Auth } from "../auth.ts";
 import type { Deps } from "../deps.ts";
+import type { KeyCaller } from "../features/api-keys/service.ts";
 import { type ErrorCode, errorBody, errorCodes } from "./errors.ts";
 
 type Session = Auth["$Infer"]["Session"];
 export type SessionUser = Session["user"];
 
+type ApiKey = KeyCaller["apiKey"];
+
 export type PublicEnv = {
-  Variables: Deps & { user: SessionUser | null };
+  Variables: Deps & { user: SessionUser | null; apiKey?: ApiKey };
 };
 
 /** Routes behind the session guard: `c.var.user` is always set. */
 export type AppEnv = {
-  Variables: Deps & { user: SessionUser };
+  Variables: Deps & { user: SessionUser; apiKey?: ApiKey };
 };
 
 /**

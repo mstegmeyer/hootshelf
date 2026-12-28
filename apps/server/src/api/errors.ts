@@ -10,6 +10,7 @@ export const errorCodes = [
   "validation_failed",
   "unauthorized",
   "forbidden",
+  "key_not_allowed",
   "not_found",
   "conflict",
   "internal",
