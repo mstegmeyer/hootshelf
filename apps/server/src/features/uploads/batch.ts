@@ -304,7 +304,7 @@ export async function proposeBatch(
 ) {
   const [after] = cursor ? decodeCursor(cursor, ["string"]) : [""];
   const groups: BatchGroup[] = [];
-  for await (const group of groupsAfter(paths.importDir, after)) {
+  for await (const group of groupsAfter(paths.ebookImportDir, after)) {
     groups.push(group);
     if (groups.length > limit) break;
   }
@@ -319,7 +319,7 @@ export async function proposeBatch(
     }));
     let read: Read;
     try {
-      read = await readGroup(paths.importDir, group);
+      read = await readGroup(paths.ebookImportDir, group);
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.code === "not_found") continue;
@@ -479,8 +479,8 @@ export async function importGroup(
 ) {
   const { db, paths, clock } = deps;
   const catalogues = resolveCatalogues(db, deps.config.catalogues);
-  const group = await findGroup(paths.importDir, choice.key);
-  const read = await readGroup(paths.importDir, group);
+  const group = await findGroup(paths.ebookImportDir, choice.key);
+  const read = await readGroup(paths.ebookImportDir, group);
   for (const { staged } of read.files) {
     assertNotInLibrary(db, "ebook", [staged.sha256]);
   }
@@ -504,7 +504,11 @@ export async function importGroup(
       await storeCoverFromUrl(db, paths, catalogues, bookId, coverUrl);
     }
     if (group.cover && !findBook(db, bookId).coverPath) {
-      await storeCoverFile(deps, bookId, join(paths.importDir, group.cover));
+      await storeCoverFile(
+        deps,
+        bookId,
+        join(paths.ebookImportDir, group.cover),
+      );
     }
   } else {
     const book = bookOf(group, read);
@@ -531,7 +535,11 @@ export async function importGroup(
       clock,
     );
     if (group.cover) {
-      await storeCoverFile(deps, bookId, join(paths.importDir, group.cover));
+      await storeCoverFile(
+        deps,
+        bookId,
+        join(paths.ebookImportDir, group.cover),
+      );
     }
   }
 
@@ -547,13 +555,13 @@ export async function importGroup(
       // A book created only to hold the files must not stay behind without them.
       await deleteBookIfUnreferenced(db, paths, bookId);
     }
-    await removeImported(paths.importDir, group, stored);
+    await removeImported(paths.ebookImportDir, group, stored);
     throw error;
   }
   if (lookup?.coverUrl && !findBook(db, bookId).coverPath) {
     await storeCoverFromUrl(db, paths, catalogues, bookId, lookup.coverUrl);
   }
-  await removeImported(paths.importDir, group, stored);
+  await removeImported(paths.ebookImportDir, group, stored);
   return bookId;
 }
 

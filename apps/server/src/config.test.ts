@@ -48,14 +48,19 @@ test("EBOOK_DIR and AUDIOBOOK_DIR set the folders", () => {
   expect(set.audiobookDir).toBe("/tmp/a");
 });
 
-test("the other folders lie in the data and audiobook folders", () => {
+test("the other folders lie in the data, e-book and audiobook folders", () => {
   expect(
-    loadPaths({ DATA_DIR: "/tmp/d", AUDIOBOOK_DIR: "/tmp/a" }),
+    loadPaths({
+      DATA_DIR: "/tmp/d",
+      EBOOK_DIR: "/tmp/e",
+      AUDIOBOOK_DIR: "/tmp/a",
+    }),
   ).toMatchObject({
     coversDir: join("/tmp/d", "covers"),
     demoCacheDir: join("/tmp/d", "demo-cache"),
     uploadsDir: join("/tmp/a", "_uploads"),
     importDir: join("/tmp/a", "_import"),
+    ebookImportDir: join("/tmp/e", "_import"),
   });
 });
 

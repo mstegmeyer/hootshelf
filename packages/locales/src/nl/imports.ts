@@ -5,7 +5,7 @@ export default {
   subtitle:
     "Epub- en pdf-bestanden die naar de importmap op de server zijn gekopieerd, ook een Calibre-bibliotheek",
   empty:
-    "Er staan geen e-books in de importmap. Kopieer epub- of pdf-bestanden of een Calibre-bibliotheek naar _import in de luisterboekenmap en controleer het opnieuw.",
+    "Er staan geen e-books in de importmap. Kopieer epub- of pdf-bestanden of een Calibre-bibliotheek naar _import in de e-bookmap en controleer het opnieuw.",
   checkAgain: "Opnieuw controleren",
   reading: "De importmap wordt gelezen…",
   actionLabel: "Wat moet er met {{title}} gebeuren",

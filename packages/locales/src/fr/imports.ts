@@ -5,7 +5,7 @@ export default {
   subtitle:
     "Les fichiers EPUB et PDF copiés dans le dossier d’import du serveur, y compris une bibliothèque Calibre",
   empty:
-    "Le dossier d’import ne contient aucun e-book. Copiez des fichiers EPUB ou PDF, ou une bibliothèque Calibre, dans le dossier _import du dossier des livres audio, puis vérifiez à nouveau.",
+    "Le dossier d’import ne contient aucun e-book. Copiez des fichiers EPUB ou PDF, ou une bibliothèque Calibre, dans le dossier _import du dossier des e-books, puis vérifiez à nouveau.",
   checkAgain: "Vérifier à nouveau",
   reading: "Analyse du dossier d’import…",
   actionLabel: "Action pour {{title}}",

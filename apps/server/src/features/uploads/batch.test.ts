@@ -64,7 +64,7 @@ afterEach(() => {
 async function setup() {
   const app = createTestApp();
   const token = await app.setupAdmin();
-  const importDir = app.paths.importDir;
+  const importDir = app.paths.ebookImportDir;
   const put = (path: string, bytes: Uint8Array | string) => {
     const full = join(importDir, path);
     mkdirSync(dirname(full), { recursive: true });
@@ -297,6 +297,18 @@ describe("the e-book batch of the import folder", () => {
     );
   });
 
+  it("leaves the e-books in the audiobooks' import folder alone", async () => {
+    const app = await setup();
+    const path = join(app.paths.importDir, "Dune.pdf");
+    mkdirSync(app.paths.importDir, { recursive: true });
+    writeFileSync(path, pdf);
+
+    expect(await app.propose()).toEqual([]);
+    const [result] = await app.apply([{ key: "Dune.pdf", action: "new" }]);
+    expect(result?.error?.code).toBe("not_found");
+    expect(existsSync(path)).toBe(true);
+  });
+
   it("takes only what it proposes: nothing of an audiobook, hidden or outside", async () => {
     const app = await setup();
     copyFixture("01 one.mp3", join(app.importDir, "Talking/01 one.mp3"));
@@ -305,10 +317,7 @@ describe("the e-book batch of the import folder", () => {
     app.put(".hidden/secret.pdf", pdf);
     app.put("Loose/Dune.pdf", pdf);
     app.put("../Someone/Outside.pdf", pdf);
-    symlinkSync(
-      join(app.audiobookDir, "Someone"),
-      join(app.importDir, "Linked"),
-    );
+    symlinkSync(join(app.ebookDir, "Someone"), join(app.importDir, "Linked"));
     const keys = [
       "Talking/booklet.pdf",
       "Talking/Extras/map.pdf",
@@ -319,7 +328,7 @@ describe("the e-book batch of the import folder", () => {
       "./Loose/Dune.pdf",
       "/Loose/Dune.pdf",
       "Loose//Dune.pdf",
-      join(app.audiobookDir, "Someone/Outside.pdf"),
+      join(app.ebookDir, "Someone/Outside.pdf"),
       "Linked/Outside.pdf",
       "Loose\0/Dune.pdf",
       "Loose/Dune.pdf/x.pdf",
@@ -339,9 +348,7 @@ describe("the e-book batch of the import folder", () => {
       );
       expect(cover.status).toBe(404);
     }
-    expect(existsSync(join(app.audiobookDir, "Someone/Outside.pdf"))).toBe(
-      true,
-    );
+    expect(existsSync(join(app.ebookDir, "Someone/Outside.pdf"))).toBe(true);
   });
 
   it("proposes to attach files to the book they match", async () => {

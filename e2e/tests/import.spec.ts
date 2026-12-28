@@ -11,10 +11,10 @@ import {
 
 test("e-books in the import folder go into the library at once", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  const importDir = join(audiobookDir, "_import");
+  const importDir = join(ebookDir, "_import");
   mkdirSync(join(importDir, "Shelf"), { recursive: true });
   writeFileSync(
     join(importDir, "Shelf", "first.epub"),
@@ -68,8 +68,8 @@ test("e-books in the import folder go into the library at once", async ({
 });
 
 /** 45 books, "Book 10" to "Book 54": the page loads them in three parts. */
-function fillImportFolder(audiobookDir: string) {
-  const importDir = join(audiobookDir, "_import");
+function fillImportFolder(ebookDir: string) {
+  const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   for (let i = 10; i < 55; i++) {
     writeFileSync(
@@ -81,10 +81,10 @@ function fillImportFolder(audiobookDir: string) {
 
 test("a large import folder is offered as a whole", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  fillImportFolder(audiobookDir);
+  fillImportFolder(ebookDir);
   // A busy browser runs timers late, so an answer can come before the page
   // has drawn that it asked.
   await page.addInitScript(() => {
@@ -104,10 +104,10 @@ test("a large import folder is offered as a whole", async ({
 
 test("a part of the import folder that fails to load leaves the list and the choices", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  fillImportFolder(audiobookDir);
+  fillImportFolder(ebookDir);
   const nextParts = "**/api/v1/uploads/import-batch?*cursor=*";
   await page.route(nextParts, (route) => route.fulfill({ status: 429 }));
 
@@ -128,10 +128,10 @@ test("a part of the import folder that fails to load leaves the list and the cho
 
 test("a book of the import folder takes the catalogues' details, or goes back to its own", async ({
   page,
-  audiobookDir,
+  ebookDir,
 }) => {
   await setupAdmin(page);
-  const importDir = join(audiobookDir, "_import");
+  const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   writeFileSync(
     join(importDir, "fox.epub"),
