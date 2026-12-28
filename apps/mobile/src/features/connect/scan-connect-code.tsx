@@ -23,21 +23,23 @@ export function ScanConnectCode({
   onCancel: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("connect");
+  const { t } = useTranslation(["connect", "scan"]);
   const { step, request, openSettings } = useCameraAccess();
   const [invalid, setInvalid] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const done = useRef(false);
 
   const denied = step === "denied-retry" || step === "denied-settings";
 
   return (
     <View style={styles.box}>
-      {step === "granted" && (
+      {step === "granted" && !unavailable && (
         <View style={styles.camera}>
           <CameraView
             style={StyleSheet.absoluteFill}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onMountError={() => setUnavailable(true)}
             onBarcodeScanned={({ data }) => {
               if (done.current) return;
               const details = parseConnectLink(data);
@@ -69,6 +71,8 @@ export function ScanConnectCode({
             />
           )}
         </>
+      ) : unavailable ? (
+        <AlertText style={styles.problem}>{t("scan:unavailable")}</AlertText>
       ) : invalid ? (
         <AlertText style={styles.problem}>{t("invalidLink")}</AlertText>
       ) : (
