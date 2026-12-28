@@ -32,6 +32,7 @@ export function EditionDialog({
       <DialogContent
         title={t("fetch.which")}
         layout="sheet"
+        className="max-w-[800px]"
         describedBy={descriptionId}
       >
         <p id={descriptionId} className="text-ink-muted text-sm">
