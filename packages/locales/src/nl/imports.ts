@@ -21,8 +21,21 @@ export default {
     action: "Gegevens van {{title}} uit de catalogi ophalen",
     revert: "Terug naar de gegevens uit {{source}}",
     files: "het bestand",
-    notFound: "Geen catalogus kent dit ISBN",
+    notFound: "Geen catalogus kent dit boek",
     unavailable: "De catalogi zijn niet bereikbaar. Probeer het later opnieuw.",
+    byTitle: "Gevonden op titel en auteur.",
+    chooseAnother: "Kies een ander",
+    unsure: "De catalogi weten niet zeker welk boek dit is.",
+    choose: "Kies het boek",
+    which: "Welk boek is het?",
+    pending_one:
+      "{{count}} nieuw boek heeft nog geen gegevens uit de catalogi.",
+    pending_other:
+      "{{count}} nieuwe boeken hebben nog geen gegevens uit de catalogi.",
+    start: "Gegevens ophalen",
+    running:
+      "Gegevens worden uit de catalogi opgehaald ({{done}} van {{total}})…",
+    stop: "Stoppen met ophalen",
   },
   problems: {
     duplicate_file: "Al in de bibliotheek",

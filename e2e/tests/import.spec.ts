@@ -175,3 +175,92 @@ test("a book of the import folder takes the catalogues' details, or goes back to
   expect(book?.title).toBe("Fantastic Mr. Fox");
   expect(book?.authors).not.toEqual(["R. Dahl"]);
 });
+
+/** Der Vorleser, the book that the stub's search finds, without an ISBN. */
+const vorleser = {
+  title: "Der Vorleser (German Edition)",
+  authors: ["Schlink, Bernhard"],
+};
+
+test("a book without an ISBN is chosen from what the catalogues find", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "book.epub"),
+    buildEpub({ ...vorleser, authors: ["Unknown"] }),
+  );
+
+  await page.goto("/settings/import-ebooks");
+  const row = page.getByRole("listitem").filter({ hasText: "EPUB" });
+  const fetchDetails = page.getByRole("button", {
+    name: `Fetch the details of ${vorleser.title} from the catalogues`,
+  });
+  await fetchDetails.click();
+  const dialog = page.getByRole("dialog", { name: "Which book is it?" });
+  await expect(dialog).toContainText("Unknown");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(row).toContainText("The catalogues are not sure");
+
+  await row.getByRole("button", { name: /^Choose the book/ }).click();
+  await dialog.getByRole("button", { name: /9783257229530/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText("Bernhard Schlink");
+  await expect(row).toContainText("Catalogues");
+  await expect(
+    row.getByRole("button", { name: /^Choose another/ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+  const res = await page.request.get("/api/v1/books?q=9783257229530");
+  const { items } = (await res.json()) as { items: { title: string }[] };
+  expect(items.map((book) => book.title)).toEqual(["Der Vorleser"]);
+});
+
+test("the details of all new books are fetched at once", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(audiobookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(join(importDir, "a.epub"), buildEpub(vorleser));
+  writeFileSync(
+    join(importDir, "b.epub"),
+    buildEpub({
+      title: "Fantastic Mr. Fox (Puffin)",
+      authors: ["R. Dahl"],
+      text: "<p>ISBN 978-0-14-032872-1</p>",
+    }),
+  );
+  // Nothing but a file name, which is not sent to the catalogues unasked.
+  writeFileSync(join(importDir, "Letter.pdf"), "%PDF-1.4\n% c\n%%EOF\n");
+
+  await page.goto("/settings/import-ebooks");
+  await expect(
+    page.getByText("2 new books have no details from the catalogues yet."),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Fetch details", exact: true })
+    .click();
+
+  const byTitle = page.getByRole("listitem").filter({ hasText: "Vorleser" });
+  await expect(byTitle).toContainText("Found by title and author.");
+  await expect(byTitle).toContainText(vorleser.title);
+  const byIsbn = page.getByRole("listitem").filter({ hasText: "Fox" });
+  await expect(byIsbn).toContainText("Catalogues");
+  await expect(byIsbn).not.toContainText("Puffin");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Letter" }),
+  ).not.toContainText("Catalogues");
+  await expect(
+    page.getByRole("button", { name: "Fetch details", exact: true }),
+  ).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Import 3 books" }).first(),
+  ).toBeEnabled();
+});

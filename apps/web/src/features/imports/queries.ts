@@ -20,6 +20,10 @@ export const batchQuery = infiniteQueryOptions({
   staleTime: 0,
 });
 
+/** Looks an item up in the catalogues: by its ISBNs, else by title and author. */
+export const lookUpItem = (key: string) =>
+  unwrap(api.uploads["import-batch"].lookup.$get({ query: { key } }));
+
 /** Adds the chosen items; each result says what became of one. */
 export const importItems = async (items: Choice[]) =>
   (await unwrap(api.uploads["import-batch"].$post({ json: { items } })))

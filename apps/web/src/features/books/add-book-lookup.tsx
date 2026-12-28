@@ -178,7 +178,7 @@ export function BookSearch({
               // results without an ISBN have nothing else unique.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               <li key={index} className="border-border border-t">
-                <Result candidate={candidate} onPick={onChoose} />
+                <SearchResult candidate={candidate} onPick={onChoose} />
               </li>
             ))}
           </ul>
@@ -199,7 +199,7 @@ export function BookSearch({
 }
 
 /** A search result, told apart from others by what its edition states. */
-function Result({
+export function SearchResult({
   candidate,
   onPick,
 }: {

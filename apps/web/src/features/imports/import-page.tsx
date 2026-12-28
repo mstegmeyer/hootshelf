@@ -1,18 +1,22 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, LoaderCircle, RefreshCw, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { ApiError } from "../../lib/api";
 import { useFormat } from "../../lib/format";
-import { lookupIsbn } from "../books/queries";
+import { type Candidate, lookupIsbn } from "../books/queries";
 import { BatchPage, BatchRow, useBookLine } from "./batch-page";
-import { type Details, fetchedDetails, type Option } from "./choices";
-import { type BatchItem, batchQuery, importItems } from "./queries";
-
-/** Details fetched for a row, with the cover a browser can show. */
-type Fetched = { details: Details; coverPreviewUrl: string | null };
+import type { Option } from "./choices";
+import { EditionDialog } from "./edition-dialog";
+import {
+  fetchEach,
+  lookedUp,
+  picked,
+  type RowLookup,
+  withMatches,
+} from "./lookups";
+import { type BatchItem, batchQuery, importItems, lookUpItem } from "./queries";
 
 const knownProblems = [
   "duplicate_file",
@@ -36,44 +40,225 @@ function useProblemText() {
     );
 }
 
+/** The rows' lookups in the catalogues, and what they change in the list. */
+function useLookups() {
+  const queryClient = useQueryClient();
+  const [lookups, setLookups] = useState(new Map<string, RowLookup>());
+
+  const set = (key: string, lookup: RowLookup | null) =>
+    setLookups((current) => {
+      const next = new Map(current);
+      if (lookup) next.set(key, lookup);
+      else next.delete(key);
+      return next;
+    });
+  const offer = (key: string, matches: Candidate["matches"]) =>
+    queryClient.setQueryData(
+      batchQuery.queryKey,
+      (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.key === key ? withMatches(item, matches) : item,
+            ),
+          })),
+        },
+    );
+
+  /** Looks the row up; an error of the catalogues becomes its result. */
+  const lookUp = async (item: BatchItem): Promise<RowLookup> => {
+    set(item.key, { state: "fetching" });
+    let lookup: RowLookup;
+    try {
+      const answer = await lookUpItem(item.key);
+      lookup = lookedUp(item, answer);
+      if (answer.match) offer(item.key, answer.match.matches);
+    } catch {
+      lookup = { state: "failed", reason: "unavailable" };
+    }
+    set(item.key, lookup);
+    return lookup;
+  };
+
+  const pick = async (
+    item: BatchItem,
+    candidate: Candidate,
+    candidates: Candidate[],
+  ) => {
+    set(item.key, { state: "fetching" });
+    // Without its lookup, the edition has what the search says.
+    const full = candidate.isbn13
+      ? await lookupIsbn(candidate.isbn13).catch(() => null)
+      : null;
+    set(item.key, picked(item, candidate, full, candidates));
+    offer(item.key, candidate.matches);
+  };
+
+  return {
+    lookups,
+    lookUp,
+    pick,
+    forget: (key: string) => set(key, null),
+    clear: () => setLookups(new Map()),
+  };
+}
+
 export function ImportPage() {
   const { t } = useTranslation("imports");
   const queryClient = useQueryClient();
+  const bookLine = useBookLine();
   const items = useInfiniteQuery(batchQuery);
-  const [fetched, setFetched] = useState(new Map<string, Fetched>());
+  const { lookups, lookUp, pick, forget, clear } = useLookups();
+  const [choosing, setChoosing] = useState<{
+    item: BatchItem;
+    candidates: Candidate[];
+  } | null>(null);
+  const [fetching, setFetching] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const stop = useRef(false);
+  useEffect(
+    () => () => {
+      stop.current = true;
+    },
+    [],
+  );
   const problemText = useProblemText();
+
+  const fetchAll = async (missing: BatchItem[]) => {
+    stop.current = false;
+    let done = 0;
+    setFetching({ done, total: missing.length });
+    await fetchEach(
+      missing,
+      async (item) => {
+        const lookup = await lookUp(item);
+        done += 1;
+        setFetching({ done, total: missing.length });
+        return !(lookup.state === "failed" && lookup.reason === "unavailable");
+      },
+      () => stop.current,
+    );
+    setFetching(null);
+  };
+
   return (
-    <BatchPage
-      title={t("title")}
-      subtitle={t("subtitle")}
-      empty={t("empty")}
-      items={items}
-      details={
-        new Map([...fetched].map(([key, { details }]) => [key, details]))
-      }
-      send={async (choice) => (await importItems([choice]))[0]}
-      onCheckAgain={() => {
-        setFetched(new Map());
-        void queryClient.resetQueries({ queryKey: batchQuery.queryKey });
-      }}
-      problemText={problemText}
-      renderItem={(item, option, onChange) => (
-        <ItemRow
-          item={item}
-          option={option}
-          onChange={onChange}
-          fetched={fetched.get(item.key) ?? null}
-          onFetched={(found) =>
-            setFetched((current) => {
-              const next = new Map(current);
-              if (found) next.set(item.key, found);
-              else next.delete(item.key);
-              return next;
-            })
-          }
+    <>
+      <BatchPage
+        title={t("title")}
+        subtitle={t("subtitle")}
+        empty={t("empty")}
+        items={items}
+        details={
+          new Map(
+            [...lookups].flatMap(([key, lookup]) =>
+              lookup.state === "found" ? [[key, lookup.details]] : [],
+            ),
+          )
+        }
+        send={async (choice) => (await importItems([choice]))[0]}
+        onCheckAgain={() => {
+          clear();
+          void queryClient.resetQueries({ queryKey: batchQuery.queryKey });
+        }}
+        problemText={problemText}
+        isBusy={fetching !== null}
+        tools={(newBooks) => (
+          <FetchAll
+            missing={newBooks.filter((item) => {
+              const lookup = lookups.get(item.key);
+              return lookup
+                ? lookup.state === "failed" && lookup.reason === "unavailable"
+                : canFetchUnasked(item);
+            })}
+            progress={fetching}
+            onStart={(missing) => void fetchAll(missing)}
+            onStop={() => {
+              stop.current = true;
+            }}
+          />
+        )}
+        renderItem={(item, option, onChange) => (
+          <ItemRow
+            item={item}
+            option={option}
+            onChange={onChange}
+            lookup={lookups.get(item.key) ?? null}
+            isWaiting={fetching !== null}
+            onFetch={async () => {
+              const lookup = await lookUp(item);
+              if (lookup.state === "unsure") {
+                setChoosing({ item, candidates: lookup.candidates });
+              }
+            }}
+            onRevert={() => forget(item.key)}
+            onChoose={(candidates) => setChoosing({ item, candidates })}
+          />
+        )}
+      />
+      {choosing && (
+        <EditionDialog
+          description={[choosing.item.book.title, bookLine(choosing.item.book)]
+            .filter(Boolean)
+            .join(" · ")}
+          candidates={choosing.candidates}
+          onPick={(candidate) => {
+            void pick(choosing.item, candidate, choosing.candidates);
+            setChoosing(null);
+          }}
+          onClose={() => setChoosing(null)}
         />
       )}
-    />
+    </>
+  );
+}
+
+/**
+ * Whether the button for all rows takes the book: a title alone may be the
+ * name of a file that is no catalogue's business.
+ */
+const canFetchUnasked = ({ book }: BatchItem) =>
+  book.isbns.length > 0 || book.authors.length > 0;
+
+/** Fetches the details of all new books that have none yet, with a stop. */
+function FetchAll({
+  missing,
+  progress,
+  onStart,
+  onStop,
+}: {
+  missing: BatchItem[];
+  progress: { done: number; total: number } | null;
+  onStart: (missing: BatchItem[]) => void;
+  onStop: () => void;
+}) {
+  const { t } = useTranslation("imports");
+  const format = useFormat();
+  if (!progress && missing.length === 0) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+      <p className="text-sm">
+        {progress
+          ? t("fetch.running", {
+              done: format.number(progress.done),
+              total: format.number(progress.total),
+            })
+          : t("fetch.pending", { count: missing.length })}
+      </p>
+      {progress ? (
+        <Button variant="secondary" onClick={onStop}>
+          {t("fetch.stop")}
+        </Button>
+      ) : (
+        <Button variant="secondary" onClick={() => onStart(missing)}>
+          <RefreshCw aria-hidden size={16} />
+          {t("fetch.start")}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -81,25 +266,35 @@ function ItemRow({
   item,
   option,
   onChange,
-  fetched,
-  onFetched,
+  lookup,
+  isWaiting,
+  onFetch,
+  onRevert,
+  onChoose,
 }: {
   item: BatchItem;
   option: Option;
   onChange: (option: Option) => void;
-  fetched: Fetched | null;
-  onFetched: (found: Fetched | null) => void;
+  lookup: RowLookup | null;
+  /** Whether all rows are being fetched, one after another. */
+  isWaiting: boolean;
+  onFetch: () => void;
+  onRevert: () => void;
+  onChoose: (candidates: Candidate[]) => void;
 }) {
   const { t } = useTranslation("imports");
   const format = useFormat();
   const bookLine = useBookLine();
   const problemText = useProblemText();
-  const [fetching, setFetching] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const readable = item.files.every((file) => file.format !== null);
-  const [isbn] = item.book.isbns;
+  const isNew = option === "new";
+  const fetching = lookup?.state === "fetching";
   // Fetched details only go with a new book; a book of the library keeps its own.
-  const shown = option === "new" ? fetched : null;
+  const shown = isNew && lookup?.state === "found" ? lookup : null;
+  const candidates =
+    isNew && (lookup?.state === "found" || lookup?.state === "unsure")
+      ? lookup.candidates
+      : [];
   const book = shown
     ? {
         title: shown.details.title,
@@ -122,27 +317,6 @@ function ItemRow({
     )
     .join(", ");
 
-  const fetchDetails = async () => {
-    if (!isbn) return;
-    setFetching(true);
-    setFetchError(null);
-    try {
-      const found = await lookupIsbn(isbn);
-      onFetched({
-        details: fetchedDetails(item.book, found),
-        coverPreviewUrl: found.coverPreviewUrl,
-      });
-    } catch (error) {
-      setFetchError(
-        error instanceof ApiError && error.code === "metadata_not_found"
-          ? t("fetch.notFound")
-          : t("fetch.unavailable"),
-      );
-    } finally {
-      setFetching(false);
-    }
-  };
-
   return (
     <BatchRow
       item={item}
@@ -155,9 +329,22 @@ function ItemRow({
       lines={details ? [details, files] : [files]}
       problem={
         <>
-          {fetchError && option === "new" && (
+          {isNew && lookup?.state === "failed" && (
             <p className="text-[13px] text-danger leading-[18px]">
-              {fetchError}
+              {t(`fetch.${lookup.reason}`)}
+            </p>
+          )}
+          {candidates.length > 0 && (
+            <p className="text-[13px] leading-[18px]">
+              {t(shown ? "fetch.byTitle" : "fetch.unsure")}{" "}
+              <button
+                type="button"
+                aria-label={`${t(shown ? "fetch.chooseAnother" : "fetch.choose")}: ${item.book.title}`}
+                onClick={() => onChoose(candidates)}
+                className="cursor-pointer font-semibold text-accent underline hover:text-accent-hover"
+              >
+                {t(shown ? "fetch.chooseAnother" : "fetch.choose")}
+              </button>
             </p>
           )}
           {item.problem && (
@@ -179,8 +366,8 @@ function ItemRow({
         </>
       }
       action={
-        isbn &&
-        option === "new" && (
+        readable &&
+        isNew && (
           <Button
             variant="ghost"
             className="size-10 shrink-0 p-0 text-accent hover:text-accent-hover"
@@ -192,13 +379,8 @@ function ItemRow({
               title: item.book.title,
               source: item.fromCalibre ? "Calibre" : t("fetch.files"),
             })}
-            disabled={fetching}
-            onClick={() => {
-              if (shown) {
-                onFetched(null);
-                setFetchError(null);
-              } else void fetchDetails();
-            }}
+            disabled={fetching || isWaiting}
+            onClick={shown ? onRevert : onFetch}
           >
             {fetching ? (
               <LoaderCircle aria-hidden size={18} className="animate-spin" />

@@ -66,6 +66,8 @@ export function BatchPage<T extends BatchItem>({
   send,
   onCheckAgain,
   problemText,
+  tools,
+  isBusy = false,
   renderItem,
 }: {
   title: string;
@@ -79,6 +81,10 @@ export function BatchPage<T extends BatchItem>({
   send: (choice: Choice, item: T) => Promise<Result | undefined>;
   onCheckAgain: () => void;
   problemText: (code: string) => string;
+  /** What stands above the list, given the items that become new books. */
+  tools?: (newBooks: T[]) => ReactNode;
+  /** Whether the import has to wait for something the page does. */
+  isBusy?: boolean;
   renderItem: (
     item: T,
     option: Option,
@@ -105,6 +111,7 @@ export function BatchPage<T extends BatchItem>({
 
   const list = items.data?.pages.flatMap((page) => page.items) ?? [];
   const choices = choicesOf(list, chosen, details);
+  const canStart = choices.length > 0 && !hasNextPage && !isBusy;
 
   const checkAgain = () => {
     setChosen(new Map());
@@ -174,10 +181,7 @@ export function BatchPage<T extends BatchItem>({
         actions={
           run.state === "choosing" ? (
             list.length > 0 && (
-              <Button
-                disabled={choices.length === 0 || hasNextPage}
-                onClick={() => void start(choices)}
-              >
+              <Button disabled={!canStart} onClick={() => void start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             )
@@ -217,6 +221,10 @@ export function BatchPage<T extends BatchItem>({
               ) : (
                 <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
               ))}
+            {!hasNextPage &&
+              tools?.(
+                list.filter((item) => chosenOption(item, chosen) === "new"),
+              )}
             <ul className="overflow-hidden rounded-xl border border-border bg-surface">
               {list.map((item) => (
                 <Fragment key={item.key}>
@@ -234,10 +242,7 @@ export function BatchPage<T extends BatchItem>({
                   {t("nothingChosen")}
                 </span>
               )}
-              <Button
-                disabled={choices.length === 0 || hasNextPage}
-                onClick={() => void start(choices)}
-              >
+              <Button disabled={!canStart} onClick={() => void start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             </div>
