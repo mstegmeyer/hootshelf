@@ -39,7 +39,11 @@ export function ScanConnectCode({
             style={StyleSheet.absoluteFill}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onMountError={() => setUnavailable(true)}
+            onMountError={() => {
+              // An iPhone always has a camera; it reports a restart here,
+              // after which the picture comes back.
+              if (process.env.EXPO_OS === "android") setUnavailable(true);
+            }}
             onBarcodeScanned={({ data }) => {
               if (done.current) return;
               const details = parseConnectLink(data);
