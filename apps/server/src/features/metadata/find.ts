@@ -57,7 +57,13 @@ async function findByTitle(
   const match = editions
     .filter((found) => found !== best)
     .reduce(merge, typeof looked === "string" ? best : merge(looked, best));
-  return { foundBy: "title_author", match, candidates };
+  // Another edition's pages would put the reading progress off; an EPUB's own
+  // text tells them better.
+  return {
+    foundBy: "title_author",
+    match: { ...match, pageCount: null },
+    candidates,
+  };
 }
 
 /**

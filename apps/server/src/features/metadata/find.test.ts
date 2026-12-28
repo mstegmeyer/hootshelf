@@ -80,7 +80,7 @@ describe("the details of a book from its file", () => {
     expect(found.match).toMatchObject({
       title: "Der Vorleser",
       language: "de",
-      pageCount: 206,
+      pageCount: null,
       description: expect.stringContaining("Ein Junge"),
     });
     expect(found.candidates.length).toBeGreaterThan(3);

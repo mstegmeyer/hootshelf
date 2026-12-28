@@ -603,15 +603,19 @@ describe("the e-book batch of the import folder", () => {
       });
     });
 
-    it("take what a sure match by title and author adds, but not its ISBN", async () => {
+    it("take what a sure match by title and author adds, but nothing of its edition", async () => {
       const app = await setup();
       answerAsRecorded();
-      app.put("book.epub", buildEpub(vorleser));
+      const { date: _, ...undated } = vorleser;
+      app.put(
+        "book.epub",
+        buildEpub({ ...undated, text: `<p>${"Wort ".repeat(6000)}</p>` }),
+      );
       const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
       expect(await app.getBook(result?.bookId ?? "")).toMatchObject({
         title: vorleser.title,
-        publishedYear: 2009,
-        pageCount: 206,
+        publishedYear: 1997,
+        pageCount: 20,
         isbns: [],
       });
     });
@@ -652,7 +656,7 @@ describe("the e-book batch of the import folder", () => {
       const sure = await (await lookUp(app, "sure.epub")).json();
       expect(sure).toMatchObject({
         foundBy: "title_author",
-        match: { title: "Der Vorleser", pageCount: 206, matches: [] },
+        match: { title: "Der Vorleser", pageCount: null, matches: [] },
       });
       expect(sure.candidates.length).toBeGreaterThan(3);
       const unsure = await (await lookUp(app, "unsure.epub")).json();

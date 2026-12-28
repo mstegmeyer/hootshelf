@@ -46,8 +46,8 @@ catalogues are asked for:
 
 What an ISBN leads to is shown in the row, marked "Catalogues"; what the
 catalogues have nothing for keeps the file's value. A book found by title and
-author may be another edition, so it only adds what the file leaves out, and its
-ISBN is not saved. "Choose another" lists what else was found. When no result is
+author may be another edition, so it only adds what the file leaves out, and
+neither its ISBN nor its page count is saved. "Choose another" lists what else was found. When no result is
 certain, "Choose the book" does; the edition you pick there replaces the file's
 details and brings its ISBN. The arrow back returns to Calibre's (or the file's)
 details.
