@@ -17,6 +17,7 @@ import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { KoreaderSetup, koreaderSetupId } from "./koreader-setup";
+import { NewSecret } from "./new-secret";
 import { Section } from "./section";
 
 const helpUrl =
@@ -75,71 +76,14 @@ function Address({
   );
 }
 
-/**
- * The one time a password is shown: in groups of four that only the layout
- * makes, so copying it takes no spaces.
- */
-function NewPassword({
-  name,
-  secret,
-  onSetUp,
-}: {
-  name: string;
-  secret: string;
-  onSetUp: () => void;
-}) {
-  const { t } = useTranslation("account");
-  const toast = useToast();
-  const shown = useRef<HTMLElement>(null);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(secret);
-      toast({ message: t("appPasswordCopied") });
-    } catch {
-      if (shown.current) {
-        window.getSelection()?.selectAllChildren(shown.current);
-      }
-      toast({ message: t("appPasswordCopyFailed") });
-    }
-  };
-
-  return (
-    <div
-      role="status"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-ground p-3"
-    >
-      <p className="font-semibold text-sm">
-        {t("appPasswordCreatedTitle")}: {name}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <code
-          ref={shown}
-          className="min-w-0 flex-[1_1_20rem] select-all rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-[19px] text-ink leading-7"
-        >
-          {secret.match(/.{1,4}/g)?.map((group, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the groups never move
-            <span key={index} className="mr-2.5 inline-block">
-              {group}
-            </span>
-          ))}
-        </code>
-        <Button variant="secondary" onClick={copy} className="shrink-0">
-          <Copy aria-hidden size={16} />
-          {t("appPasswordCopy")}
-        </Button>
-      </div>
-      <p className="text-ink-muted text-sm">{t("appPasswordShownOnce")}</p>
-      <button
-        type="button"
-        onClick={onSetUp}
-        className="self-start font-medium text-accent text-sm underline-offset-2 hover:underline"
-      >
-        {t("syncSetup")}
-      </button>
-    </div>
-  );
-}
+/** In groups of four that only the layout makes, so copying takes no spaces. */
+const inGroups = (password: string) =>
+  password.match(/.{1,4}/g)?.map((group, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the groups never move
+    <span key={index} className="mr-2.5 inline-block">
+      {group}
+    </span>
+  ));
 
 export function EReaders() {
   const { t } = useTranslation("account");
@@ -241,7 +185,25 @@ export function EReaders() {
             </FormError>
           </form>
 
-          {created && <NewPassword {...created} onSetUp={openSetup} />}
+          {created && (
+            <NewSecret
+              title={`${t("appPasswordCreatedTitle")}: ${created.name}`}
+              secret={created.secret}
+              shown={inGroups(created.secret)}
+              copyLabel={t("appPasswordCopy")}
+              copiedMessage={t("appPasswordCopied")}
+              copyFailedMessage={t("appPasswordCopyFailed")}
+              hint={t("appPasswordShownOnce")}
+            >
+              <button
+                type="button"
+                onClick={openSetup}
+                className="self-start font-medium text-accent text-sm underline-offset-2 hover:underline"
+              >
+                {t("syncSetup")}
+              </button>
+            </NewSecret>
+          )}
 
           <FormError>
             {revoke.error ? errorMessage(revoke.error) : undefined}

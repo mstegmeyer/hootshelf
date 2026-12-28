@@ -11,6 +11,8 @@ import { createPublicRouter, type PublicEnv } from "./api/router.ts";
 import { extractClientAddress } from "./auth.ts";
 import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
+import { keyMay, keyNotAllowed } from "./features/api-keys/limits.ts";
+import { keyPrefix, verifyApiKey } from "./features/api-keys/service.ts";
 import {
   type BasicAuthRateLimiter,
   createBasicAuthRateLimiter,
@@ -30,6 +32,12 @@ const isOpdsLinkedAsset = (method: string, path: string) =>
   (method === "GET" || method === "HEAD") &&
   (/^\/api\/v1\/files\/[^/]+$/.test(path) ||
     /^\/api\/v1\/books\/[^/]+\/cover$/.test(path));
+
+/** The API key a request carries, if its bearer value is one. */
+function sentKey(authHeader: string | undefined) {
+  const value = authHeader?.match(/^Bearer\s+(.*)$/i)?.[1]?.trim();
+  return value?.startsWith(keyPrefix) ? value : null;
+}
 
 function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
   return createMiddleware<PublicEnv>(async (c, next) => {
@@ -68,6 +76,19 @@ function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
         throw new ApiError(401, "unauthorized", "Not signed in");
       }
       c.set("user", verified);
+      await next();
+      return;
+    }
+
+    const secret = sentKey(authHeader);
+    if (secret) {
+      const caller = verifyApiKey(c.var.db, c.var.clock, secret);
+      if (!caller) throw new ApiError(401, "unauthorized", "Not signed in");
+      if (!keyMay(caller.apiKey.access, c.req.method, c.req.path)) {
+        throw keyNotAllowed();
+      }
+      c.set("user", caller.user);
+      c.set("apiKey", caller.apiKey);
       await next();
       return;
     }

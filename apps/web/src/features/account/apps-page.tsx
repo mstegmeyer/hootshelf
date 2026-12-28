@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
 import { useDocumentTitle } from "../../lib/document-title";
 import { sessionQuery } from "../../lib/session";
+import { Assistants } from "./assistants";
 import { EReaders } from "./e-readers";
 import {
   appStoreUrl,
@@ -125,6 +126,7 @@ export function AppsPage() {
       <div className="flex flex-col gap-5">
         <PhoneApp />
         <EReaders />
+        <Assistants />
       </div>
     </>
   );

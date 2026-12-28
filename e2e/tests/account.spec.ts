@@ -180,6 +180,56 @@ test("creating and revoking an app password", async ({
   await expect(card).toContainText("No app passwords yet.");
 });
 
+test("creating and revoking an API key", async ({
+  page,
+  context,
+  baseURL,
+}, testInfo) => {
+  await setupAdmin(page);
+  await page.goto("/settings/apps");
+
+  const card = page.getByRole("region", { name: "Assistants and scripts" });
+  await expect(card).toContainText("No API keys yet.");
+  const access = card.getByRole("group", { name: "Access" });
+  await expect(
+    access.getByRole("radio", { name: "Read and write" }),
+  ).toBeChecked();
+
+  await access.getByRole("radio", { name: "Read only" }).check();
+  await card.getByLabel("Name").fill("Backup");
+  await card.getByRole("button", { name: "Create" }).click();
+
+  const shown = card.locator("code");
+  await expect(shown).toBeVisible();
+  const secret = (await shown.textContent()) ?? "";
+  expect(secret).toMatch(/^hoot_[a-z2-9]{32}$/);
+  await expect(card.getByRole("status")).toContainText("Shown only once.");
+  const item = card.getByRole("listitem");
+  await expect(item).toContainText("Backup");
+  await expect(item).toContainText("Read only");
+  await expect(item).toContainText("Never used");
+
+  if (testInfo.project.name === "desktop") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: new URL(baseURL ?? "").origin,
+    });
+    await card.getByRole("button", { name: "Copy key" }).click();
+    await expect(toasts(page)).toContainText("API key copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      secret,
+    );
+  }
+
+  await page.reload();
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText("Backup");
+  await expect(card.locator("code")).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Revoke" }).click();
+  await expect(toasts(page)).toContainText("API key revoked");
+  await expect(card).toContainText("No API keys yet.");
+});
+
 test("setting up KOReader", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/settings/apps");

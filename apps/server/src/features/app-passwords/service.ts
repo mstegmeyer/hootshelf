@@ -1,7 +1,8 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { SessionUser as AuthSessionUser } from "../../api/router.ts";
+import { hashSecret, randomSecret } from "../../api/secret.ts";
 import { createSlidingWindow } from "../../api/sliding-window.ts";
 import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
@@ -19,9 +20,6 @@ export type AppPasswordSummary = {
   unknownBookAt: number | null;
 };
 
-const hashSecret = (secret: string) =>
-  createHash("sha256").update(secret).digest("hex");
-
 function matchesHash(secret: string, storedHex: string): boolean {
   const actual = Buffer.from(hashSecret(secret), "hex");
   const expected = Buffer.from(storedHex, "hex");
@@ -29,15 +27,7 @@ function matchesHash(secret: string, storedHex: string): boolean {
   return timingSafeEqual(actual, expected);
 }
 
-// Without the look-alikes l, o, 0 and 1; 32 of them, so a byte masks to one
-// without bias: 100 bits.
-const secretAlphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 const secretLength = 20;
-
-const newSecret = () =>
-  [...randomBytes(secretLength)]
-    .map((byte) => secretAlphabet[byte & 31])
-    .join("");
 
 const md5 = (text: string) => createHash("md5").update(text).digest("hex");
 
@@ -87,7 +77,7 @@ export function createAppPassword(
   name: string,
 ): { appPassword: AppPasswordSummary; secret: string } {
   assertChangeable(demo, accountUser.email);
-  const secret = newSecret();
+  const secret = randomSecret(secretLength);
   const created = db
     .insert(appPassword)
     .values({

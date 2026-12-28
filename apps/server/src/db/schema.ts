@@ -686,6 +686,28 @@ export const appPassword = sqliteTable(
   (t) => [index("app_password_user_id_idx").on(t.userId)],
 );
 
+export const keyAccesses = ["read", "write"] as const;
+
+/** Personal keys for agents and scripts; phones never get them. */
+export const apiKey = sqliteTable(
+  "api_key",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    hash: text("hash").notNull().unique(),
+    access: text("access", { enum: keyAccesses }).notNull(),
+    createdAt: timestamp("created_at"),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [
+    index("api_key_user_id_idx").on(t.userId),
+    check("api_key_access_check", sql`${t.access} in ('read', 'write')`),
+  ],
+);
+
 // What KOReader calls an e-book: the partial MD5 of its bytes, or the MD5 of
 // its file name. Rows are only added, so that an older download still matches.
 export const bookFileDigest = sqliteTable(

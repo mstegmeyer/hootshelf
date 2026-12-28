@@ -5,6 +5,7 @@ import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import {
   account,
+  apiKey,
   appPassword,
   audioChapter,
   audioTrack,
@@ -313,6 +314,8 @@ export const neverExported = [
   hidden(kosyncPlace, "all"),
   // Secrets for OPDS Basic auth; phones use Better Auth sessions instead.
   hidden(appPassword, "all"),
+  // Secrets for agents and scripts; phones use Better Auth sessions.
+  hidden(apiKey, "all"),
   hidden(transcript, "all"),
   hidden(transcriptLine, "all"),
   hidden(transcriptWord, "all"),

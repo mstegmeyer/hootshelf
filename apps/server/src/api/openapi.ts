@@ -78,6 +78,10 @@ export const apiDescription = `## Errors
 
 Every error is \`{ "error": { "code": …, "message": … } }\`. \`code\` is one of the values of the \`Error\` schema and is what a client acts on; \`message\` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 \`validation_failed\`, or the code of the rule it breaks where the route names one (such as \`invalid_isbn\`). Some errors carry more: \`bookId\` names the book a request ran into, \`size\` how much of a file the server holds, \`page\` the highest page logged when a page count would fall below it. A request body may have up to ${maxBodyBytes / 1024 / 1024} MB, 413 \`body_too_large\` beyond; the routes that take files name their own limits.
 
+## Keys
+
+Scripts and agents sign in with a personal API key, sent as \`Authorization: Bearer hoot_…\`, and act as its person. A read-only key may only send \`GET\` and \`HEAD\`; a read and write key may also add and change, but may delete only its person's own progress entries. No key may use \`/account\`, \`/reading/wishlist-link\` or what only admins can do, remove several books or replace a file. Such a request answers 403 \`key_not_allowed\`.
+
 ## Days
 
 Timestamps are integer milliseconds. A day is \`YYYY-MM-DD\` in the calendar of the person making the change. The server keeps no "today" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's \`today\`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA \`timeZone\`; without it the day is UTC's.

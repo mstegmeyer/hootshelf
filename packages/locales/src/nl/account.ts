@@ -79,4 +79,21 @@ export default {
   appPasswordUnknownBook: "{{date}}: onbekend boek verzonden",
   appPasswordRevoke: "Intrekken",
   appPasswordRevoked: "App-wachtwoord ingetrokken",
+  assistantsTitle: "Assistenten en scripts",
+  assistantsIntro:
+    "Laat een AI-assistent of een script je bibliotheek gebruiken. Die handelt namens jou.",
+  apiKeysHeading: "API-sleutels",
+  apiKeyName: "Naam",
+  apiKeyPlaceholder: "bijv. Claude",
+  apiKeyAccess: "Toegang",
+  apiKeyWrite: "Lezen en schrijven",
+  apiKeyRead: "Alleen lezen",
+  apiKeyCreatedTitle: "Nieuwe API-sleutel: {{name}}",
+  apiKeyShownOnce: "Wordt maar één keer getoond.",
+  apiKeyCopy: "Sleutel kopiëren",
+  apiKeyCopied: "API-sleutel gekopieerd",
+  apiKeyCopyFailed:
+    "Kopiëren is mislukt. De sleutel is geselecteerd, dus je kunt hem zelf kopiëren.",
+  apiKeyEmpty: "Nog geen API-sleutels.",
+  apiKeyRevoked: "API-sleutel ingetrokken",
 } satisfies Translation<"account">;

@@ -2,6 +2,29 @@
   "components": {
     "parameters": {},
     "schemas": {
+      "ApiKey": {
+        "properties": {
+          "access": {
+            "enum": ["read", "write"],
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "access", "createdAt", "lastUsedAt"],
+        "type": "object"
+      },
       "AppPassword": {
         "properties": {
           "createdAt": {
@@ -1379,6 +1402,7 @@
                   "validation_failed",
                   "unauthorized",
                   "forbidden",
+                  "key_not_allowed",
                   "not_found",
                   "conflict",
                   "internal",
@@ -3931,7 +3955,7 @@
     }
   },
   "info": {
-    "description": "## Errors\n\nEvery error is `{ \"error\": { \"code\": …, \"message\": … } }`. `code` is one of the values of the `Error` schema and is what a client acts on; `message` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 `validation_failed`, or the code of the rule it breaks where the route names one (such as `invalid_isbn`). Some errors carry more: `bookId` names the book a request ran into, `size` how much of a file the server holds, `page` the highest page logged when a page count would fall below it. A request body may have up to 2 MB, 413 `body_too_large` beyond; the routes that take files name their own limits.\n\n## Days\n\nTimestamps are integer milliseconds. A day is `YYYY-MM-DD` in the calendar of the person making the change. The server keeps no \"today\" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's `today`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA `timeZone`; without it the day is UTC's.\n\n## Adding books\n\nA client learns what the library has before it adds: the ISBN lookup, the catalogue search and an upload's contents give each result's `matches`, the books it may be with what the household has of each. It then sends the one request that does what the user chose: `POST /books` always creates a new book, and adding a copy, a file, a borrowed loan, a reading status or an ISBN to a known book goes through that book's own routes. A 409 there means that the library changed since the lookup.\n\n## Sending a change again\n\nApps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Six requests are made for this: setting the reading status, recording progress, deleting a progress entry, finishing a book, lending a copy and marking a loan returned. They follow the same rules:\n\n- `id`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 `id_taken`.\n- `ifCurrent`: the user's current read-through of the book as the client saw it when the change was made (`{ id, status }`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 `reading_changed`. Progress names its read-through with `readingId` instead, because an entry may arrive after the read-through it belongs to was finished.\n- Marking a loan returned again changes nothing.\n- Deleting a progress entry again answers 404 `not_found` and changes nothing; a client takes that as done.",
+    "description": "## Errors\n\nEvery error is `{ \"error\": { \"code\": …, \"message\": … } }`. `code` is one of the values of the `Error` schema and is what a client acts on; `message` is English text for people and may change. Each rule a client may need to tell apart has a code of its own, which the routes' descriptions name. A request that does not match a route's schema gives 400 `validation_failed`, or the code of the rule it breaks where the route names one (such as `invalid_isbn`). Some errors carry more: `bookId` names the book a request ran into, `size` how much of a file the server holds, `page` the highest page logged when a page count would fall below it. A request body may have up to 2 MB, 413 `body_too_large` beyond; the routes that take files name their own limits.\n\n## Keys\n\nScripts and agents sign in with a personal API key, sent as `Authorization: Bearer hoot_…`, and act as its person. A read-only key may only send `GET` and `HEAD`; a read and write key may also add and change, but may delete only its person's own progress entries. No key may use `/account`, `/reading/wishlist-link` or what only admins can do, remove several books or replace a file. Such a request answers 403 `key_not_allowed`.\n\n## Days\n\nTimestamps are integer milliseconds. A day is `YYYY-MM-DD` in the calendar of the person making the change. The server keeps no \"today\" of its own, since it may run in another time zone than the household: a request that records a day sends it, and the statistics take the client's `today`. Where the server dates a timestamp itself (books added in the household activity, the CSV export), the client sends its IANA `timeZone`; without it the day is UTC's.\n\n## Adding books\n\nA client learns what the library has before it adds: the ISBN lookup, the catalogue search and an upload's contents give each result's `matches`, the books it may be with what the household has of each. It then sends the one request that does what the user chose: `POST /books` always creates a new book, and adding a copy, a file, a borrowed loan, a reading status or an ISBN to a known book goes through that book's own routes. A 409 there means that the library changed since the lookup.\n\n## Sending a change again\n\nApps that work offline keep changes in a queue and send them once they reach the server, which can mean sending one twice. Six requests are made for this: setting the reading status, recording progress, deleting a progress entry, finishing a book, lending a copy and marking a loan returned. They follow the same rules:\n\n- `id`: a request that creates a row (a read-through, a progress entry, a loan) may name it with a UUID the client made. When the user already has that row where the request would put it, the request changes nothing and answers with the current state. An id that anything else has is refused with 409 `id_taken`.\n- `ifCurrent`: the user's current read-through of the book as the client saw it when the change was made (`{ id, status }`, or null for none). When the change is already applied the request changes nothing; otherwise, when that read-through is no longer current or its status differs, it is refused with 409 `reading_changed`. Progress names its read-through with `readingId` instead, because an entry may arrive after the read-through it belongs to was finished.\n- Marking a loan returned again changes nothing.\n- Deleting a progress entry again answers 404 `not_found` and changes nothing; a client takes that as done.",
     "title": "Hootshelf API",
     "version": "1.0"
   },
@@ -4048,6 +4072,253 @@
           }
         },
         "summary": "Update the signed-in user's name",
+        "tags": ["Account"]
+      }
+    },
+    "/api/v1/account/api-keys": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ApiKey"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user's API keys"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "List the signed-in user's API keys",
+        "tags": ["Account"]
+      },
+      "post": {
+        "description": "Returns the secret once; it cannot be retrieved again. Answers 403 `demo_locked` for demo accounts.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "access": {
+                    "enum": ["read", "write"],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["name", "access"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "apiKey": {
+                      "$ref": "#/components/schemas/ApiKey"
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["apiKey", "secret"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "API key created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Create an API key for agents and scripts",
+        "tags": ["Account"]
+      }
+    },
+    "/api/v1/account/api-keys/{id}": {
+      "delete": {
+        "description": "Answers 403 `demo_locked` for demo accounts.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "API key revoked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Revoke an API key",
         "tags": ["Account"]
       }
     },
@@ -7098,7 +7369,7 @@
     },
     "/api/v1/books/{id}/files": {
       "post": {
-        "description": "Gives the book the e-book or audiobook of the upload `upload` (`POST /uploads`) and deletes the upload. An EPUB gets the book's title, authors and cover written into it; a book without a cover takes the one the upload brings, and an audiobook sets the book's length, and one shorter than listening time already logged (or without a readable length, when time is logged) is refused with 400 `beyond_end`. A format the book already has is refused with 409 `format_exists` unless `replace` is true. A file already in the library is refused with 409 `duplicate_file` and that book's id as `error.bookId`; an upload that is not complete with 409 `upload_incomplete`.",
+        "description": "Gives the book the e-book or audiobook of the upload `upload` (`POST /uploads`) and deletes the upload. An EPUB gets the book's title, authors and cover written into it; a book without a cover takes the one the upload brings, and an audiobook sets the book's length, and one shorter than listening time already logged (or without a readable length, when time is logged) is refused with 400 `beyond_end`. A format the book already has is refused with 409 `format_exists` unless `replace` is true. A file already in the library is refused with 409 `duplicate_file` and that book's id as `error.bookId`; an upload that is not complete with 409 `upload_incomplete`. An API key that sends `replace: true` is refused with 403 `key_not_allowed`.",
         "parameters": [
           {
             "in": "path",
