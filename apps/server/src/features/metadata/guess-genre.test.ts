@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRecords } from "./dnb.ts";
+import { answerOf } from "./fixtures/recorded.ts";
 import { type GenreKey, guessGenre } from "./guess-genre.ts";
 import { parseBook } from "./open-library.ts";
 
@@ -15,7 +16,7 @@ function recorded(isbn: string) {
   const dnbXml = fixture(`dnb-isbn-${isbn}.xml`);
   const olJson = fixture(`openlibrary-isbn-${isbn}.json`);
   const dnb = dnbXml ? parseRecords(dnbXml)[0] : undefined;
-  const ol = olJson ? parseBook(JSON.parse(olJson), isbn) : null;
+  const ol = olJson ? parseBook(answerOf(JSON.parse(olJson)), isbn) : null;
   return {
     categories: [...(dnb?.categories ?? []), ...(ol?.categories ?? [])],
     subtitle: dnb?.subtitle ?? ol?.subtitle ?? null,

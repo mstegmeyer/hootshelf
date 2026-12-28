@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRecords } from "./dnb.ts";
+import { answerOf } from "./fixtures/recorded.ts";
 import { type Binding, guessBinding } from "./guess-binding.ts";
 import { parseBook } from "./open-library.ts";
 
@@ -16,7 +17,9 @@ function recorded(isbn: string) {
   const olJson = fixture(`openlibrary-isbn-${isbn}.json`);
   return [
     ...(dnbXml ? (parseRecords(dnbXml)[0]?.bindings ?? []) : []),
-    ...(olJson ? (parseBook(JSON.parse(olJson), isbn)?.bindings ?? []) : []),
+    ...(olJson
+      ? (parseBook(answerOf(JSON.parse(olJson)), isbn)?.bindings ?? [])
+      : []),
   ];
 }
 

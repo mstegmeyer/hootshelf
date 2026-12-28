@@ -463,28 +463,19 @@ describe("POST /api/v1/imports/reading & apply", () => {
       "fetch",
       vi.fn(async (input: URL | string) => {
         const url = String(input);
-        if (url.includes("/api/volumes/brief/isbn/9781635575637.json")) {
-          return new Response(
-            JSON.stringify({
-              records: {
-                "/books/OL1M": {
-                  data: {
+        if (url.includes("/api/books")) {
+          return Response.json(
+            url.includes("9781635575637")
+              ? {
+                  "ISBN:9781635575637": {
                     title: "Piranesi",
                     authors: [{ name: "Susanna Clarke" }],
                     number_of_pages: 272,
                     publish_date: "2020",
                   },
-                },
-              },
-            }),
-            { status: 200, headers: { "content-type": "application/json" } },
+                }
+              : {},
           );
-        }
-        if (url.includes("/api/volumes/brief/isbn/")) {
-          return new Response(JSON.stringify([]), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          });
         }
         if (url.includes("operation=searchRetrieve")) {
           return new Response(
@@ -563,11 +554,14 @@ describe("the covers of an import", () => {
     let most = 0;
     vi.stubGlobal("fetch", async (input: URL | string) => {
       const url = String(input);
-      const isbn = url.match(/isbn\/(\d+)\.json/)?.[1];
+      const isbn = new URL(url).searchParams
+        .get("bibkeys")
+        ?.replace("ISBN:", "");
       if (isbn) {
         const cover = { large: `http://127.0.0.1:1/b/id/${isbn}-L.jpg` };
-        const data = { title: `Book ${isbn}`, cover };
-        return Response.json({ records: { "/books/1": { data } } });
+        return Response.json({
+          [`ISBN:${isbn}`]: { title: `Book ${isbn}`, cover },
+        });
       }
       if (!url.includes("/b/id/")) return new Response(null, { status: 404 });
       running++;
