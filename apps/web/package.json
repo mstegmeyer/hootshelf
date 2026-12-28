@@ -32,15 +32,15 @@
   "devDependencies": {
     "@hootshelf/server": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/router-cli": "1.168.2",
-    "@tanstack/router-plugin": "1.170.1",
+    "@tanstack/router-cli": "1.168.4",
+    "@tanstack/router-plugin": "1.170.3",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "qrcode-generator": "2.0.4",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
