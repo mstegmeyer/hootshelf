@@ -61,6 +61,7 @@ export function LibraryPage() {
   const isDesktop = useDesktop();
 
   const summary = useQuery(summaryQuery);
+  const counts = summary.data ?? { books: 0, locations: 0, lentOut: 0 };
   const { data: locations = [] } = useQuery(locationsQuery);
   const books = useInfiniteQuery(libraryQuery(filters));
   const items = books.data?.pages.flatMap((page) => page.items) ?? [];
@@ -96,24 +97,23 @@ export function LibraryPage() {
       <PageHeader
         title={t("title")}
         subtitle={
-          summary.data && (
-            <>
-              {summaryText(
-                t,
-                summary.data,
-                books.isSuccess && isNarrowed(filters) ? total : undefined,
-              )}
-              {summary.data.lentOut > 0 && (
-                <>
-                  {" · "}
-                  <Link to="/loans" className="underline underline-offset-2">
-                    {t("lentOut", { count: summary.data.lentOut })}
-                  </Link>
-                </>
-              )}
-            </>
-          )
+          <>
+            {summaryText(
+              t,
+              counts,
+              books.isSuccess && isNarrowed(filters) ? total : undefined,
+            )}
+            {counts.lentOut > 0 && (
+              <>
+                {" · "}
+                <Link to="/loans" className="underline underline-offset-2">
+                  {t("lentOut", { count: counts.lentOut })}
+                </Link>
+              </>
+            )}
+          </>
         }
+        subtitlePending={!summary.data}
         actions={
           <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             <SearchBox

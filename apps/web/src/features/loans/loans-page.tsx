@@ -46,19 +46,17 @@ export function LoansPage() {
   const returned = useLoans("returned");
   const [showReturned, setShowReturned] = useState(false);
 
-  const summary =
-    lent.isSuccess && borrowed.isSuccess
-      ? [
-          t("summary.lent", { count: totalOf(lent) }),
-          t("summary.borrowed", { count: totalOf(borrowed) }),
-        ].join(" · ")
-      : undefined;
+  const summary = [
+    t("summary.lent", { count: totalOf(lent) }),
+    t("summary.borrowed", { count: totalOf(borrowed) }),
+  ].join(" · ");
 
   return (
     <>
       <PageHeader
         title={t("title")}
         subtitle={summary}
+        subtitlePending={!lent.isSuccess || !borrowed.isSuccess}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
