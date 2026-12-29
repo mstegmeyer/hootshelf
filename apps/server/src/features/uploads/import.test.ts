@@ -2,7 +2,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../test/app.ts";
-import { copyFixture, copyWithPicture } from "../../test/audio.ts";
+import {
+  copyFixture,
+  copyWithPicture,
+  copyWithToneTags,
+} from "../../test/audio.ts";
 import { image } from "../../test/epub.ts";
 
 async function setup() {
@@ -71,6 +75,22 @@ describe("the import folder", () => {
         tracks: 2,
         chapters: 2,
         coverUrl: null,
+      },
+    });
+  });
+
+  it("cuts the texts of an entry's tags to what a book takes", async () => {
+    const { audiobookDir, get, startImport } = await setup();
+    copyWithToneTags(
+      "book.m4b",
+      join(audiobookDir, "_import", "Long.m4b"),
+      {},
+      { "©alb": "a".repeat(5000), "©ART": "n".repeat(5000) },
+    );
+    const id = await startImport("Long.m4b");
+    expect(await (await get(`/uploads/${id}`)).json()).toMatchObject({
+      contents: {
+        candidate: { title: "a".repeat(500), authors: ["n".repeat(200)] },
       },
     });
   });

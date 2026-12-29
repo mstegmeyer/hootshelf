@@ -1,6 +1,7 @@
 import { commonLanguages } from "@hootshelf/core";
 import { type IAudioMetadata, parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
+import { authorsOf, bookLimits, cut, namesOf } from "../books/limits.ts";
 import { languageOf } from "../metadata/source.ts";
 
 export type Tags = {
@@ -40,16 +41,6 @@ const toneIds = {
   asin: "----:com.pilabor.tone:AUDIBLE_ASIN",
 };
 
-/** What a book takes, checked here too because tags get to it unchecked. */
-export const narratorLimits = { length: 200, count: 100 };
-
-/** Libation joins several names with commas; in other files a comma is part of one. */
-const namesOf = (values: string[], isList: boolean) =>
-  values
-    .flatMap((value) => (isList ? value.split(",") : [value]))
-    .map((name) => name.trim())
-    .filter((name) => name !== "");
-
 /**
  * Whom a file names as its narrators: an M4B in `©nrt`, else in `©wrt`, an MP3
  * as its composer. `common.composer` of music-metadata comes back empty.
@@ -60,22 +51,14 @@ export function narratorsOf(native: IAudioMetadata["native"]) {
     all.flatMap(({ id, value }) =>
       ids.includes(id) && typeof value === "string" ? [value] : [],
     );
+  // Libation joins several names with commas.
   const isFromLibation = all.some(({ id }) =>
     id.startsWith("----:com.pilabor.tone:"),
   );
   for (const ids of [["©nrt"], ["©wrt"], ["TCOM", "TCM"]]) {
-    const names = valuesOf(...ids)
-      // A value too long to be one name is a list, whoever wrote it.
-      .flatMap((value) =>
-        namesOf(
-          [value],
-          isFromLibation || value.trim().length > narratorLimits.length,
-        ),
-      )
-      .map((name) => name.slice(0, narratorLimits.length).trim());
-    if (names.length > 0) {
-      return [...new Set(names)].slice(0, narratorLimits.count);
-    }
+    const { length, count } = bookLimits.narrators;
+    const names = namesOf(valuesOf(...ids), length, isFromLibation);
+    if (names.length > 0) return [...new Set(names)].slice(0, count);
   }
   return [];
 }
@@ -98,8 +81,8 @@ export async function readTags(file: string): Promise<Tags> {
     }
   }
   return {
-    title: common.title?.trim() || null,
-    album: common.album?.trim() || null,
+    title: cut(common.title, bookLimits.title) ?? null,
+    album: cut(common.album, bookLimits.title) ?? null,
     artists: common.artists ?? (common.artist ? [common.artist] : []),
     narrators: narratorsOf(native),
     year: common.year ?? null,
@@ -177,6 +160,7 @@ export function describeAudiobook(
 ): AudiobookDetails {
   const { tone } = first;
   const isFromLibation = Object.keys(tone).length > 0;
+  const series = cut(tone.series, bookLimits.seriesName);
   // Libation cleans the title and leaves the album as Audible wrote it, but
   // the title of a file of several is a chapter's.
   const tagged =
@@ -190,13 +174,11 @@ export function describeAudiobook(
       withoutUnabridged(tagged ?? "") ||
       withoutUnabridged(withoutAudibleId(fallbackName)) ||
       fallbackName,
-    subtitle: tone.subtitle ?? null,
-    authors: namesOf(first.artists, isFromLibation),
+    subtitle: cut(tone.subtitle, bookLimits.subtitle) ?? null,
+    authors: authorsOf(first.artists, isFromLibation),
     narrators: first.narrators,
     publishedYear: first.year,
     language: languageCode(tone.language),
-    series: tone.series
-      ? { name: tone.series, position: positionOf(tone.part) }
-      : null,
+    series: series ? { name: series, position: positionOf(tone.part) } : null,
   };
 }

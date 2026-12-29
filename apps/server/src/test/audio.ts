@@ -21,6 +21,13 @@ const syncsafe = (bytes: Uint8Array, at: number) =>
   ((bytes[at + 2] ?? 0) << 7) |
   (bytes[at + 3] ?? 0);
 
+function frameOf(id: string, body: Buffer) {
+  const head = Buffer.alloc(10);
+  head.write(id, 0, "latin1");
+  head.writeUInt32BE(body.length, 4);
+  return Buffer.concat([head, body]);
+}
+
 /** Copies an MP3 fixture to `to` with `body` as the only frame of its tag. */
 function copyWithFrame(name: string, to: string, id: string, body: Buffer) {
   const mp3 = readFileSync(join(fixtures, name));
@@ -28,10 +35,8 @@ function copyWithFrame(name: string, to: string, id: string, body: Buffer) {
     mp3.toString("latin1", 0, 3) === "ID3"
       ? mp3.subarray(10 + syncsafe(mp3, 6))
       : mp3;
-  const frame = Buffer.alloc(10);
-  frame.write(id, 0, "latin1");
-  frame.writeUInt32BE(body.length, 4);
-  const size = frame.length + body.length;
+  const frame = frameOf(id, body);
+  const size = frame.length;
   const header = Buffer.from([
     0x49,
     0x44,
@@ -45,7 +50,7 @@ function copyWithFrame(name: string, to: string, id: string, body: Buffer) {
     size & 0x7f,
   ]);
   mkdirSync(dirname(to), { recursive: true });
-  writeFileSync(to, Buffer.concat([header, frame, body, audio]));
+  writeFileSync(to, Buffer.concat([header, frame, audio]));
 }
 
 /**
@@ -70,6 +75,18 @@ export function copyWithPicture(
 /** Copies an MP3 fixture to `to` with `composer` as its composer. */
 export function copyWithComposer(name: string, to: string, composer: string) {
   copyWithFrame(name, to, "TCOM", Buffer.from(`\0${composer}`, "latin1"));
+}
+
+/** Copies an MP3 fixture to `to` with one chapter, which has the title `title`. */
+export function copyWithChapter(name: string, to: string, title: string) {
+  // ID3v2 CHAP: element id, start and end in milliseconds and in bytes (all
+  // ones for none), then frames of the chapter's own.
+  const times = Buffer.alloc(16, 0xff);
+  times.writeUInt32BE(0, 0);
+  times.writeUInt32BE(1000, 4);
+  const titled = frameOf("TIT2", Buffer.from(`\0${title}`, "latin1"));
+  const id = Buffer.from("one\0", "latin1");
+  copyWithFrame(name, to, "CHAP", Buffer.concat([id, times, titled]));
 }
 
 /** Copies an MP3 or M4B fixture to `to` with `album` as its album. */

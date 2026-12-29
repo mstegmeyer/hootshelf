@@ -2,6 +2,7 @@ import { clock, fold } from "@hootshelf/core";
 import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
+import { cut } from "../../books/limits.ts";
 import { libraryFilters } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
 import { bookId, isbn13Of, paging, uploadId } from "../inputs.ts";
@@ -9,7 +10,6 @@ import {
   bookLine,
   borrowedFrom,
   copyLine,
-  cut,
   cutWords,
   genreName,
   isOwned,

@@ -12,7 +12,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Clock } from "../../clock.ts";
 import { createTestApp } from "../../test/app.ts";
-import { copyWithComposer } from "../../test/audio.ts";
+import {
+  copyWithChapter,
+  copyWithComposer,
+  copyWithToneTags,
+} from "../../test/audio.ts";
 import { testClock } from "../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../test/epub.ts";
 import {
@@ -586,6 +590,69 @@ describe("an audiobook's narrators", () => {
       expect((await json(`/${owned.id}`, "GET")).narrators).toEqual(expected);
     },
   );
+});
+
+describe("the long texts of an audiobook's tags", () => {
+  async function send(name: string, copy: (to: string) => void) {
+    const app = await setup();
+    const file = join(app.audiobookDir, name);
+    copy(file);
+    const bytes = new Uint8Array(readFileSync(file));
+    const id = await app.create();
+    await app.put(id, name, 0, bytes.length, bytes);
+    return { ...app, id };
+  }
+
+  it("are offered for the form as a book takes them", async () => {
+    const authors = Array.from({ length: 30 }, (_, i) => `Author Number ${i}`);
+    const { state, id } = await send("book.m4b", (to) =>
+      copyWithToneTags(
+        "book.m4b",
+        to,
+        {},
+        { "©alb": "a".repeat(5000), "©ART": authors.join(", ") },
+      ),
+    );
+    expect((await state(id)).body.contents).toMatchObject({
+      candidate: { title: "a".repeat(500), authors: authors.slice(0, 20) },
+    });
+  });
+
+  it.each([
+    {
+      name: "one.mp3",
+      copy: (to: string) => copyWithChapter("01 one.mp3", to, "t".repeat(5000)),
+      titles: { tracks: ["one"], chapters: ["t".repeat(500)] },
+    },
+    {
+      name: "book.m4b",
+      copy: (to: string) =>
+        copyWithToneTags("book.m4b", to, {}, { "©nam": "t".repeat(5000) }),
+      titles: {
+        tracks: ["t".repeat(500)],
+        chapters: ["Opening", "Middle Part", "Ende"],
+      },
+    },
+  ])("are cut in the titles inside $name", async ({ name, copy, titles }) => {
+    const { request, token, id } = await send(name, copy);
+    const added = await request("/api/v1/books", {
+      method: "POST",
+      token,
+      body: { title: "New", upload: id },
+    });
+    const { files } = (await added.json()) as { files: { id: string }[] };
+    const res = await request(`/api/v1/files/${files[0]?.id}/tracks`, {
+      token,
+    });
+    const { tracks, chapters } = (await res.json()) as Record<
+      "tracks" | "chapters",
+      { title: string }[]
+    >;
+    expect({
+      tracks: tracks.map(({ title }) => title),
+      chapters: chapters.map(({ title }) => title),
+    }).toEqual(titles);
+  });
 });
 
 describe("what an upload holds", () => {

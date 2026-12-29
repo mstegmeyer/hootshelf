@@ -18,7 +18,6 @@ import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
 import { keyNotAllowed } from "../api-keys/limits.ts";
-import { narratorLimits } from "../audiobooks/tags.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import { ContactInput } from "../contacts/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
@@ -40,6 +39,7 @@ import {
   maxSuggestions,
   suggestBooks,
 } from "./library.ts";
+import { bookLimits } from "./limits.ts";
 import { chooseCover, lookUpCover, refreshFromCatalogue } from "./refresh.ts";
 import { removeBooks } from "./remove.ts";
 import { setGenre } from "./service.ts";
@@ -80,15 +80,17 @@ const Text = (max: number) =>
     .optional();
 
 export const BookFields = z.object({
-  title: z.string().trim().min(1).max(500),
-  subtitle: Text(500),
-  authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
-  // A full cast has far more names than a book has authors.
-  narrators: z
-    .array(z.string().trim().min(1).max(narratorLimits.length))
-    .max(narratorLimits.count)
+  title: z.string().trim().min(1).max(bookLimits.title),
+  subtitle: Text(bookLimits.subtitle),
+  authors: z
+    .array(z.string().trim().min(1).max(bookLimits.authors.length))
+    .max(bookLimits.authors.count)
     .optional(),
-  description: Text(10_000),
+  narrators: z
+    .array(z.string().trim().min(1).max(bookLimits.narrators.length))
+    .max(bookLimits.narrators.count)
+    .optional(),
+  description: Text(bookLimits.description),
   pageCount: z.number().int().min(1).max(maxPages).nullable().optional(),
   duration: z
     .number()
@@ -99,13 +101,19 @@ export const BookFields = z.object({
     .optional()
     .openapi({ description: "Length of the audiobook in milliseconds" }),
   publishedYear: z.number().int().min(0).max(9999).nullable().optional(),
-  language: Text(50),
+  language: Text(bookLimits.language),
   genreId: z.string().nullable().optional(),
   seriesId: z.string().nullable().optional(),
-  seriesName: z.string().trim().min(1).max(200).optional().openapi({
-    description:
-      "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
-  }),
+  seriesName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(bookLimits.seriesName)
+    .optional()
+    .openapi({
+      description:
+        "Alternative to `seriesId`: finds a series with the same name (ignoring case and accents) or creates it",
+    }),
   seriesPosition: z.number().min(0).max(10_000).nullable().optional().openapi({
     description:
       "Position in the series (decimals such as `1.5` allowed); cleared when `seriesId` is null",

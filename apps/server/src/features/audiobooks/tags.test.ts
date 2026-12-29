@@ -44,6 +44,20 @@ describe("readTags", () => {
     expect(tags.duration).toBeGreaterThan(0);
   });
 
+  it("cuts titles to what a book takes", async () => {
+    const file = join(folder, "book.m4b");
+    copyWithToneTags(
+      "book.m4b",
+      file,
+      {},
+      { "©nam": "t".repeat(5000), "©alb": `${"a".repeat(499)} tail` },
+    );
+    await expect(readTags(file)).resolves.toMatchObject({
+      title: "t".repeat(500),
+      album: "a".repeat(499),
+    });
+  });
+
   it("refuses a file that is no audio", async () => {
     const file = join(folder, "book.m4b");
     writeFileSync(file, "not audio");
@@ -152,6 +166,27 @@ describe("a long cast in one tag", () => {
       "ID3v2.3": [{ id: "TCOM", value: cast.join(", ") }],
     });
     expect(got).toEqual(cast);
+  });
+});
+
+describe("authors", () => {
+  const names = Array.from({ length: 30 }, (_, i) => `Author Number ${i + 1}`);
+
+  it("are split at the commas of a list too long for one name", () => {
+    expect(about({ artists: [names.join(", ")] }).authors).toEqual(
+      names.slice(0, 20),
+    );
+  });
+
+  it("are cut to what a book takes", () => {
+    const { authors } = about({ artists: ["x".repeat(5000), ...names] });
+    expect(authors).toEqual(["x".repeat(200), ...names.slice(0, 19)]);
+  });
+
+  it("are not split at a comma that is part of a name", () => {
+    expect(about({ artists: ["Davis, Sammy"] }).authors).toEqual([
+      "Davis, Sammy",
+    ]);
   });
 });
 
