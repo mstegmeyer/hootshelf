@@ -6,8 +6,9 @@ Books, pages and listening per year, for each person and the whole household.
 
 Every bar opens the books behind it: a month, a year, a format or a genre. For
 pages and listening, the list also shows how much of each book you read or heard
-that month, including books you have not finished. An icon at the end of each row
-shows whether it was read in print, as an e-book or as an audiobook.
+that month, including books you have not finished. An icon at the end of a row
+shows whether the book was read in print, as an e-book or as an audiobook, where
+that is known.
 
 "By format" counts the finished books of the year in the same way. It appears
 once at least one of them has a format. Books you finished before version 1.1
