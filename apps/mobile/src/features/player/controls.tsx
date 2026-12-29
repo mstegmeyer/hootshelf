@@ -47,10 +47,11 @@ export function IconButton({
   );
 }
 
-/** SF Symbols has a number for every length, Material only for these: Android writes the others on the arrow. */
-const numberedOnAndroid = [10, 30];
-
-/** Skips the seconds that the person chose for its direction. */
+/**
+ * Skips the seconds that the person chose for its direction. SF Symbols has a
+ * number for every length, Material only for 10 and 30: Android writes them all
+ * on the arrow, so that the two buttons look alike.
+ */
 export function SkipButton({
   direction,
   seconds,
@@ -62,13 +63,11 @@ export function SkipButton({
 }) {
   const { t } = useTranslation("audiobooks");
   const arrow = direction === "back" ? "gobackward" : "goforward";
-  const badged =
-    process.env.EXPO_OS === "android" && !numberedOnAndroid.includes(seconds);
   return (
     <IconButton
       symbol={`${arrow}.${seconds}` as SymbolName}
       label={t(`player.${direction}`, { count: seconds })}
-      badge={badged ? String(seconds) : undefined}
+      badge={process.env.EXPO_OS === "android" ? String(seconds) : undefined}
       size={36}
       onPress={onPress}
     />
@@ -132,8 +131,15 @@ const themedStyles = themed((colors) =>
       ...StyleSheet.absoluteFill,
       justifyContent: "center",
       alignItems: "center",
+      // The arrow's circle is centred below the middle of its icon.
+      paddingTop: 4,
     },
-    badgeText: { fontSize: 9, fontWeight: "700", color: colors.ink },
+    badgeText: {
+      fontSize: 12,
+      fontWeight: "700",
+      includeFontPadding: false,
+      color: colors.ink,
+    },
     pill: {
       flexDirection: "row",
       alignItems: "center",

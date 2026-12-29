@@ -25,6 +25,7 @@ Older versions are described on the
 - Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 - Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
 - Android app: icons are no longer cut off when the system's text is set large.
+- Android app: the player's two skip buttons now match, with the number centred.
 
 ### Good to know
 
@@ -32,7 +33,7 @@ Older versions are described on the
 
 ### App stores: English
 
-Icons stay whole when your phone's text is set large.
+Icons stay whole when your phone's text is set large, and the player's skip buttons match.
 
 With your server updated to 1.1:
 
@@ -43,7 +44,7 @@ With your server updated to 1.1:
 
 ### App stores: Deutsch
 
-Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist.
+Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist, und die Tasten zum Springen im Player sehen gleich aus.
 
 Wenn dein Server auf 1.1 aktualisiert ist:
 
