@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { version } from "../../config.ts";
 import type { Caller, Tool } from "./tool.ts";
 import { addBook, addToBook } from "./tools/adding.ts";
-import { getCovers } from "./tools/covers.ts";
+import { getCovers, lookUpCovers } from "./tools/covers.ts";
 import { editBook, setCover } from "./tools/editing.ts";
 import { getDownload, startUpload } from "./tools/files.ts";
 import { getBook, lookUpBook, searchLibrary } from "./tools/library.ts";
@@ -29,6 +29,7 @@ export const tools: Tool[] = [
   listSeries,
   logProgress,
   lookUpBook,
+  lookUpCovers,
   returnBook,
   searchLibrary,
   setCover,

@@ -33,12 +33,18 @@ async function setup(env: Record<string, string> = {}) {
 }
 
 /** A client of a server that offers only `offered`. */
-function connectTools(offered: Tool[], caller: Omit<Caller, "issuePass">) {
-  const issuePass = () => {
-    throw new Error("no passes here");
+function connectTools(
+  offered: Tool[],
+  caller: Omit<Caller, "issuePass" | "loadCover">,
+) {
+  const unused = () => {
+    throw new Error("not used here");
   };
   const handler = createMcpHandler(() =>
-    createMcpServer({ ...caller, issuePass }, offered),
+    createMcpServer(
+      { ...caller, issuePass: unused, loadCover: unused },
+      offered,
+    ),
   );
   return connectMcp(
     { request: (path, init) => handler.fetch(new Request(path, init)) },
@@ -201,7 +207,7 @@ describe("/mcp", () => {
               "start_upload",
             ]
           : [];
-      expect(tools).toHaveLength(access === "write" ? 19 : 10);
+      expect(tools).toHaveLength(access === "write" ? 20 : 11);
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           "get_book",
@@ -213,6 +219,7 @@ describe("/mcp", () => {
           "list_reading",
           "list_series",
           "look_up_book",
+          "look_up_covers",
           "search_library",
           ...writing,
         ].sort(),

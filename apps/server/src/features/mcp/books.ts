@@ -45,6 +45,12 @@ export const dayNeeded = () =>
     "Nothing was changed: give day, YYYY-MM-DD in the person's own calendar. Ask them; never guess it",
   );
 
+export const noIsbn = () =>
+  new Refusal(
+    "cover_not_found",
+    "Nothing was changed: the book has no ISBN to look a cover up by. Add it with edit_book first, or send an image with set_cover and from: file",
+  );
+
 /** The book that has this ISBN, if one does. */
 export async function withIsbn(api: Api, isbn: string) {
   const { items } = await unwrap(api.books.known.$get({ query: { isbn } }));

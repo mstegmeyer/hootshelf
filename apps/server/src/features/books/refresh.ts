@@ -121,7 +121,7 @@ export async function lookUpCover(
       "No catalogue has a cover for this book",
       notAsked && `Not asked: ${notAsked}`,
       canSearchTitles &&
-        'The person may find one by title under "Choose cover" in the app',
+        'A search by title may find one: look_up_covers, or "Choose cover" in the app',
     ]
       .filter(Boolean)
       .join(". "),

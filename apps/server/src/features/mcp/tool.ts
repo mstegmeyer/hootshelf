@@ -13,6 +13,8 @@ export type Caller = {
   address: string;
   /** A pass of the caller's key, for one upload, file or cover. */
   issuePass(target: PassTarget): ReturnType<Passes["issue"]>;
+  /** The picture at a catalogue's address; any other address throws. */
+  loadCover(url: string): Promise<Uint8Array>;
 };
 
 export type Tool = {

@@ -342,6 +342,7 @@ describe("return_book", () => {
         access: "write",
         address: "",
         issuePass: () => ({ secret: "", expiresAt: 0 }),
+        loadCover: async () => new Uint8Array(),
       }),
     );
     const { call } = await connectMcp(
