@@ -404,10 +404,9 @@ const latestOfReadThrough = (tx: Tx, id: string) =>
  * Marks the book as read on `date` (null: the user does not remember). On a
  * book already read this changes the finish date and keeps the format;
  * otherwise a read-through without one gets `format`, or what `formatOnFinish`
- * finds. With a date and a known
- * total the read-through ends with a progress entry at the end of the book, in
- * the unit of its latest entry. `pageCount` and `duration` are saved on a book
- * that has none yet.
+ * finds. With a date and a known total the read-through ends with a progress
+ * entry at the end of the book, in the unit of its latest entry. `pageCount`
+ * and `duration` are saved on a book that has none yet.
  */
 export function finish(
   db: Db,

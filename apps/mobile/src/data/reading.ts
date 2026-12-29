@@ -304,9 +304,9 @@ export function getMyReading(
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
   const lender =
-    db.get<{ name: string | null }>(
+    db.all<{ name: string | null }>(
       sql`select ${borrowedFrom(bookId)} as "name"`,
-    )?.name ?? null;
+    )[0]?.name ?? null;
   if (!current) {
     return {
       current: null,

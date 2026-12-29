@@ -16,7 +16,7 @@ Older versions are described on the
 - **Uploaded audiobooks** get better details from their files.
 - **More covers** to choose from, now also searched by title.
 - **Fewer duplicates** when you add or import books.
-- The reading history export says how you read each book: in print, as an e-book or as an audiobook.
+- **Reading history export:** says how you read each book, in print, as an e-book or as an audiobook.
 
 ### Fixed
 
