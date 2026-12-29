@@ -1,7 +1,6 @@
 import { readFile, rmdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import { isCertainMatch } from "@hootshelf/core";
-import { eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Db } from "../../db/client.ts";
@@ -210,12 +209,13 @@ async function removeEmptyFoldersAbove(importDir: string, key: string) {
   }
 }
 
-const isTaken = (db: Db, isbn13: string) =>
+/** Leaves an ISBN that a book has already with that book. */
+const giveIsbn = (db: Db, bookId: string, isbn13: string) =>
   db
-    .select({ bookId: bookIdentifier.bookId })
-    .from(bookIdentifier)
-    .where(eq(bookIdentifier.isbn13, isbn13))
-    .get() !== undefined;
+    .insert(bookIdentifier)
+    .values({ bookId, isbn13 })
+    .onConflictDoNothing()
+    .run();
 
 async function importAudiobook(
   { db, paths, clock }: Pick<Deps, "db" | "paths" | "clock">,
@@ -233,19 +233,18 @@ async function importAudiobook(
   if (hasChanged(await findAudioGroup(paths.importDir, group.key), choice)) {
     return changed;
   }
+  const details = bookOf(group);
   let bookId: string;
   if (choice.action === "attach") {
     bookId = findBook(db, choice.bookId).id;
     assertFormatFree(db, bookId, "audio");
   } else {
-    const { series, isbn13, ...book } = bookOf(group);
-    const isFree = isbn13 !== null && !isTaken(db, isbn13);
+    const { series, isbn13: _, ...book } = details;
     bookId = createBook(
       db,
       userId,
       {
         ...book,
-        isbns: isFree ? [isbn13] : [],
         ...(series && {
           seriesName: series.name,
           seriesPosition: series.position,
@@ -258,6 +257,7 @@ async function importAudiobook(
   try {
     await storeAudiobook(db, paths, clock, userId, bookId, staged);
     fillNarrators(db, bookId, staged.candidate.narrators);
+    if (details.isbn13) giveIsbn(db, bookId, details.isbn13);
   } catch (error) {
     if (choice.action === "new") {
       // A book created only to hold the files must not stay behind without them.

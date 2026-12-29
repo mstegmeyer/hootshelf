@@ -143,6 +143,11 @@ describe("createMatcher", () => {
       },
       named("Stay Away from Gretchen - Eine unmögliche Liebe", "Abel, Susanne"),
     ],
+    [
+      "a subtitle that is both in the title and beside it",
+      { ...named("Emma: A Novel", "Jane Austen"), subtitle: "A Novel" },
+      { ...named("Emma", "Jane Austen"), subtitle: "A novel" },
+    ],
   ])("matches %s", async (_, untidy, tidy) => {
     expect(await matchesOf(tidy, untidy)).toEqual([
       [tidy.title, "title_author"],

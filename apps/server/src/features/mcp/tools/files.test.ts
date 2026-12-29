@@ -416,7 +416,10 @@ describe("add_book with an upload", () => {
         subtitle: "Eine unmögliche Liebe",
         authors: ["Susanne Abel"],
         language: "de",
+        series: { name: "Gretchen", position: 1 },
+        newSeries: true,
       });
+      expect(seen.data.notes[0]).toContain("add_book creates it");
       const { data } = await call("add_book", { uploadId });
       expect(data).toMatchObject({
         done: true,
@@ -471,6 +474,17 @@ describe("add_book with an upload", () => {
       });
       expect(count("book")).toBe(1);
       expect(count("series")).toBe(0);
+    });
+
+    it("does not store a subtitle that the given title has", async () => {
+      const { call, uploaded, get } = await setup();
+      const uploadId = await uploaded(["one.m4b", gretchen()]);
+      const title = "Stay Away from Gretchen: Eine unmögliche Liebe";
+      const { data } = await call("add_book", { uploadId, title });
+      expect(await get(`/books/${data.book.id}`)).toMatchObject({
+        title,
+        subtitle: null,
+      });
     });
 
     it("stores the ISBN with a known book too", async () => {

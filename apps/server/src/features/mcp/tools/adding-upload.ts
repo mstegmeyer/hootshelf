@@ -1,5 +1,6 @@
 import { clock, extraIsbns, normalizeIsbn, plainText } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
+import { holdsSubtitle } from "../../books/matches.ts";
 import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
 import {
@@ -137,6 +138,9 @@ export function addUpload(api: Api, input: Input) {
       ...stated(fromFile ?? {}),
       ...stated(fromCatalogue ?? {}),
     };
+    if (found.subtitle && holdsSubtitle(title, found.subtitle)) {
+      delete found.subtitle;
+    }
     // A position belongs to its series.
     if (fromCatalogue?.seriesId) {
       found.seriesPosition = fromCatalogue.seriesPosition;

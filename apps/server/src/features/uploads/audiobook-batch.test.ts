@@ -248,6 +248,19 @@ describe("the bulk import of audiobooks", () => {
     expect((await app.getBook(other?.bookId)).isbns).toEqual([]);
   });
 
+  it("gives a book of the library the ISBN too", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Gretchen", ["Susanne Abel"]);
+    copyWithToneTags(
+      "book.m4b",
+      app.at("Gretchen.m4b"),
+      { AUDIBLE_ASIN: "3844926364" },
+      { "©nam": "Gretchen", "©ART": "Susanne Abel" },
+    );
+    await app.apply({ key: "Gretchen.m4b", action: "attach", bookId });
+    expect((await app.getBook(bookId)).isbns).toEqual(["9783844926361"]);
+  });
+
   it("only offers a book whose title has the subtitle in it", async () => {
     const app = await setup();
     const bookId = await app.addBook("Gretchen - Eine unmögliche Liebe", [

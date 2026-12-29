@@ -113,6 +113,21 @@ describe("known books", () => {
     expect(await known({ q: "momo" })).toEqual([]);
   });
 
+  it("finds a book with the subtitle in its title, however it sorts", async () => {
+    const { add, known } = await setup();
+    const id = await add({
+      title: "Emma: A Novel",
+      authors: ["Jane Austen"],
+      sortAs: "Jane",
+      copy: {},
+    });
+    const query = { title: "Emma", author: "Jane Austen" };
+    expect(found(await known({ ...query, subtitle: "A novel" }))).toEqual([
+      [id, "title_author", true],
+    ]);
+    expect(await known(query)).toEqual([]);
+  });
+
   it("finds another edition by title and author", async () => {
     const { add, known } = await setup();
     const id = await add({

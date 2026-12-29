@@ -54,11 +54,18 @@ export const sameTitleAndAuthor = (a: Named, b: Named) => {
 const sameButForBrackets = (a: Named, b: Named) =>
   areSameButForBrackets(a.title, b.title) && sameFirstAuthor(a, b);
 
+/** Whether the subtitle is the end of the title already: "Emma: A Novel". */
+export const holdsSubtitle = (title: string, subtitle: string) =>
+  plainText(title).endsWith(` ${plainText(subtitle)}`);
+
+const fullTitle = ({ title, subtitle }: Named) =>
+  !subtitle || holdsSubtitle(title, subtitle) ? title : `${title} ${subtitle}`;
+
 /** Whether one book has the subtitle in its title that the other has beside it. */
 const sameWithSubtitle = (a: Named, b: Named) =>
   sameTitleAndAuthor(
-    { ...a, title: `${a.title} ${a.subtitle ?? ""}` },
-    { ...b, title: `${b.title} ${b.subtitle ?? ""}` },
+    { ...a, title: fullTitle(a) },
+    { ...b, title: fullTitle(b) },
   );
 
 /**
@@ -109,6 +116,8 @@ export function createMatcher(db: Db, userId: string) {
           inArray(book.foldedTitle, [foldedTitle, bareTitle]),
           // The title with brackets after it, as a range that the index serves.
           between(book.foldedTitle, `${bareTitle} (`, `${bareTitle} [\uffff`),
+          // The title with a subtitle after it.
+          between(book.foldedTitle, `${bareTitle}: `, `${bareTitle}: \uffff`),
           eq(book.foldedSortKey, foldedSortKey),
         ),
       )

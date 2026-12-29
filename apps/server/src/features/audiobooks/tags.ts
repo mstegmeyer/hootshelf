@@ -156,6 +156,16 @@ export const setTitle = (album: string, areDiscs: boolean) =>
 const withoutUnabridged = (title: string) =>
   title.normalize("NFC").replace(unabridged, "");
 
+/** A title without the subtitle at its end, which albums have there. */
+function withoutSubtitle(title: string, subtitle: string | undefined) {
+  if (!subtitle || !title.toLowerCase().endsWith(subtitle.toLowerCase())) {
+    return title;
+  }
+  const [, main] =
+    /^(.*\S)\s*(?::|\s[-–—])\s+$/u.exec(title.slice(0, -subtitle.length)) ?? [];
+  return main ?? title;
+}
+
 const withoutAudibleId = (name: string) =>
   name.replace(/\s*\[[A-Z0-9]{10}\]$/i, "") || name;
 
@@ -196,6 +206,7 @@ export function describeAudiobook(
   const { tone } = first;
   const isFromLibation = Object.keys(tone).length > 0;
   const series = cut(tone.series, bookLimits.seriesName);
+  const subtitle = cut(tone.subtitle?.normalize("NFC"), bookLimits.subtitle);
   // Libation cleans the title and leaves the album as Audible wrote it, but
   // the title of a file of several is a chapter's.
   const tagged =
@@ -206,10 +217,10 @@ export function describeAudiobook(
         : (first.album ?? first.title);
   return {
     title:
-      withoutUnabridged(tagged ?? "") ||
+      withoutSubtitle(withoutUnabridged(tagged ?? ""), subtitle) ||
       withoutUnabridged(withoutAudibleId(fallbackName)) ||
       fallbackName,
-    subtitle: cut(tone.subtitle, bookLimits.subtitle) ?? null,
+    subtitle: subtitle ?? null,
     authors: withoutIntroducers(authorsOf(first.artists, isFromLibation)),
     narrators: first.narrators,
     publishedYear: first.year,

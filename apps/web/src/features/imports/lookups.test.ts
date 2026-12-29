@@ -293,6 +293,23 @@ describe("books of the library that a lookup finds", () => {
     });
   });
 
+  it("come before those that the file's title only offered", () => {
+    const offered = {
+      ...row,
+      book: { title: "One Piece - Romance Dawn" },
+      matches: [match("a"), match("b")],
+    };
+    const known = { ...match("a"), reason: "isbn" };
+    expect(withMatches(offered, lookup(known))).toMatchObject({
+      matches: [
+        { book: { id: "a" }, reason: "isbn" },
+        { book: { id: "b" }, reason: "title_author" },
+      ],
+      proposal: "attach",
+      bookId: "a",
+    });
+  });
+
   it("leave a row alone that has them already", () => {
     const attached = {
       ...row,

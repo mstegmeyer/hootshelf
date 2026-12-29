@@ -1061,7 +1061,7 @@
             "type": "object"
           },
           "reason": {
-            "description": "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles",
+            "description": "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles; a title that differs otherwise has the subtitle in it",
             "enum": ["isbn", "title_author"],
             "type": "string"
           }

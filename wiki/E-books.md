@@ -30,10 +30,11 @@ ISBN, unless both its title and its authors differ, or with the same title and
 first author; otherwise add a new book, whose missing details and cover are
 looked up in the catalogues. "The Mistake (Off-Campus Book 2)" goes to "The
 Mistake", but "One Piece (Band 2)" may be another volume of "One Piece": the row
-proposes a new book and has the other one to choose. Files the library
-has already, and matches that have a file of that format, are skipped. Change
-any row before starting the import. The rows of a large folder appear bit by
-bit, and the import can start once all of them are there.
+proposes a new book and has the other one to choose, as it does for a book that
+has the subtitle in its title ("Emma - A Novel"). Files the library has already,
+and matches that have a file of that format, are skipped. Change any row before
+starting the import. The rows of a large folder appear bit by bit, and the import
+can start once all of them are there.
 
 ### Details from the catalogues
 

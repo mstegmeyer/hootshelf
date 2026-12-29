@@ -230,6 +230,24 @@ describe("describeAudiobook", () => {
     expect(about(dune, "Name", 3).title).toBe("Dune: A Novel");
   });
 
+  it.each(["Dune: A Novel (Unabridged)", "Dune - a novel", "Dune"])(
+    "leaves the subtitle out of the title %s",
+    (album) => {
+      const tone = { asin, subtitle: "A Novel" };
+      expect(about({ album, tone }, "Name", 3)).toMatchObject({
+        title: "Dune",
+        subtitle: "A Novel",
+      });
+    },
+  );
+
+  it("keeps a title that ends as its subtitle does", () => {
+    const tone = { asin, subtitle: "Novel" };
+    expect(about({ album: "The Novel", tone }, "Name", 3).title).toBe(
+      "The Novel",
+    );
+  });
+
   it.each([
     "Emma (Ungekürzt)",
     "Emma [unabridged]",

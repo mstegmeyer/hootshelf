@@ -227,8 +227,18 @@ async function lookAtUpload(api: Api, id: string) {
   if (contents.kind === "ebook" && contents.isProtected) {
     notes.push(protectedNote);
   }
+  if (contents.kind === "audiobook" && candidate?.series?.id === null) {
+    notes.push(
+      "The library does not have the series, so add_book creates it. If list_series has it under another name, give add_book that one.",
+    );
+  }
   const narrators =
     contents.kind === "audiobook" ? contents.candidate.narrators : [];
+  // An e-book's series that the library lacks is not created with the book.
+  const series =
+    contents.kind === "audiobook" || candidate?.series?.id
+      ? candidate?.series
+      : undefined;
   return {
     upload: uploadShape(contents),
     results: candidate?.title
@@ -236,6 +246,8 @@ async function lookAtUpload(api: Api, id: string) {
           {
             ...resultLine({ ...candidate, matches }),
             narrators: narrators.length ? narrators : undefined,
+            series: series ? seriesLine(series) : undefined,
+            newSeries: (series && !series.id) || undefined,
           },
         ]
       : [],

@@ -222,7 +222,7 @@ export const BookMatch = z
     }),
     reason: z.enum(["isbn", "title_author"]).openapi({
       description:
-        "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles",
+        "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles; a title that differs otherwise has the subtitle in it",
     }),
     copies: z.array(Copy).openapi({ description: "The household's copies" }),
     files: z
