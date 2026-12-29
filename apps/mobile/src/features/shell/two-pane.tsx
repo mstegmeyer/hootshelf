@@ -1,7 +1,8 @@
 import { router, useNavigation, usePathname, useRoute } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useThemed } from "../../use-colors.ts";
 import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
@@ -11,7 +12,12 @@ import {
   setPaneShown,
   useChosenBook,
 } from "./chosen-book.ts";
-import { listPaneWidth, twoPaneMinWidth } from "./layout.ts";
+import {
+  besideMargin,
+  listPaneWidth,
+  pageMargin,
+  twoPaneMinWidth,
+} from "./layout.ts";
 import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 
 const rootPath: Record<BookTab, string> = {
@@ -41,7 +47,10 @@ export function TwoPane({
   const styles = useThemed(themedStyles);
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
-  const listWidth = listPaneWidth(width);
+  const listWidth = listPaneWidth(
+    useWindowDimensions().width,
+    besideMargin(useSafeAreaInsets().left, pageMargin),
+  );
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
 

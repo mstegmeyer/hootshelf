@@ -50,9 +50,13 @@ export function besideColumn(inset: number, windowWidth: number): number {
   return Math.max(0, inset - Math.max(0, windowWidth - readableWidth) / 2);
 }
 
-/** The width of the list beside a book. */
-export function listPaneWidth(windowWidth: number): number {
-  return Math.round(Math.min(Math.max(windowWidth * 0.4, 320), 440));
+/**
+ * The width of the list beside a book. It ends in the middle of the window,
+ * where an unfolded phone has its crease, and not in the middle of the space
+ * that the system leaves: iOS tells the hinge's angle, but not its place.
+ */
+export function listPaneWidth(windowWidth: number, leftSpace: number): number {
+  return windowWidth / 2 - leftSpace;
 }
 
 const phoneCoverWidth = 112;

@@ -70,13 +70,16 @@ describe("coverColumns", () => {
 });
 
 describe("listPaneWidth", () => {
-  it("takes two fifths of the window", () => {
-    expect(listPaneWidth(900)).toBe(360);
+  it("takes half of the window", () => {
+    expect(listPaneWidth(834, 0)).toBe(417);
+    expect(listPaneWidth(1376, 0)).toBe(688);
   });
 
-  it("is clamped to 320 and 440", () => {
-    expect(listPaneWidth(500)).toBe(320);
-    expect(listPaneWidth(1366)).toBe(440);
+  it("ends in the iPhone Duo's crease, whichever side its bar is on", () => {
+    const crease = 951 / 2;
+    const bar = besideMargin(84, pageMargin);
+    expect(listPaneWidth(951, 0)).toBe(crease);
+    expect(bar + listPaneWidth(951, bar)).toBe(crease);
   });
 });
 
