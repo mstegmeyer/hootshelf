@@ -27,6 +27,9 @@ jobs:
         run: node scripts/release-gate.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Check that the changelog has this version
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME"
 
   image:
     needs: gate
@@ -59,6 +62,22 @@ jobs:
       APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+
+  # Nothing waits for it. While an earlier version is in Apple's review, it only
+  # warns: run this job again once that version is out.
+  whats-new:
+    needs: testflight
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Enter What's New in App Store Connect
+        run: node scripts/app-store-whats-new.mjs "$GITHUB_REF_NAME"
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
 
   wiki:
     needs: [android, testflight]

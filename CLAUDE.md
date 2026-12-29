@@ -27,6 +27,10 @@ Everything runs through pnpm, which also provides the pinned Node runtime (`pnpm
 
 User docs are in `wiki/`, published to the GitHub wiki when a version is tagged. Link pages as `Page-Name.md` and images as `images/<name>.webp`.
 
+## Releases
+
+Never publish a release with only the generated list of pull requests. Its important changes go into `CHANGELOG.md` first, in a pull request of its own; the GitHub release and both app stores take their texts from there. See "Releases" in `CONTRIBUTING.md`.
+
 ## Commits
 
 Small logical commits with imperative subject lines. No AI attribution of any kind (no `Co-Authored-By`, no "Generated with" line).
