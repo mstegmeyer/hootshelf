@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hitChapter, pageAt, percentAt } from "../../data/pages.ts";
 import { useFormat } from "../../format.ts";
+import { useSheetSides } from "../shell/side-space.tsx";
 import type { Hit } from "./engine-types.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -37,6 +38,7 @@ export function SearchSheet() {
   const { number } = useFormat();
   const { palette, theme } = useReaderLook();
   const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides();
   const session = useReaderSession();
   const pending = session?.search;
   useEffect(() => {
@@ -63,7 +65,7 @@ export function SearchSheet() {
   return (
     <View
       collapsable={false}
-      style={[styles.sheet, { backgroundColor: palette.sheet }]}
+      style={[styles.sheet, sides, { backgroundColor: palette.sheet }]}
     >
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}

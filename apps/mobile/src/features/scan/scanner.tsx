@@ -3,6 +3,7 @@ import { router, useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { AlertText } from "../shell/announce.tsx";
@@ -105,8 +106,17 @@ export function ScannerHeader({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("scan");
   const { camera, torch, setTorch } = scanner;
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.header}>
+    <View
+      style={[
+        styles.header,
+        {
+          paddingLeft: Math.max(insets.left, 8),
+          paddingRight: Math.max(insets.right, 8),
+        },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("close")}
@@ -174,7 +184,6 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     header: {
       height: 44,
-      paddingHorizontal: 8,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",

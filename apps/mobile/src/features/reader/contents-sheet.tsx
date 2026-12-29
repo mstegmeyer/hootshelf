@@ -19,6 +19,7 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useReaderLook } from "./look.ts";
 import {
@@ -34,6 +35,7 @@ export function ContentsSheet() {
   const { number } = useFormat();
   const { palette } = useReaderLook();
   const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides();
   const session = useReaderSession();
   const offered = useSyncState().marks;
   const all = useMarks(session?.bookId ?? "");
@@ -76,7 +78,7 @@ export function ContentsSheet() {
   return (
     <View
       collapsable={false}
-      style={[styles.sheet, { backgroundColor: palette.sheet }]}
+      style={[styles.sheet, sides, { backgroundColor: palette.sheet }]}
     >
       <Stack.Screen
         options={{ contentStyle: { backgroundColor: palette.sheet } }}
