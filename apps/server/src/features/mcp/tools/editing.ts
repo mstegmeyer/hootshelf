@@ -7,7 +7,7 @@ import { BookFields } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
 import { genreId, withIsbn } from "../books.ts";
 import { bookId, isbn13Of } from "../inputs.ts";
-import { genreName, knownLine, outside, seriesLine } from "../shapes.ts";
+import { genreName, knownLine, outside } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 import {
   assertReadable,
@@ -24,6 +24,7 @@ const readBook = (api: Api, id: string) =>
 
 const nameOf = ({ id, title }: Book) => ({ id, title });
 
+/** The details as `edit_book` takes them, so that an old one can be sent back. */
 const detailsOf = (book: Book) => ({
   title: book.title,
   subtitle: book.subtitle,
@@ -34,21 +35,26 @@ const detailsOf = (book: Book) => ({
   pageCount: book.pageCount,
   language: book.language,
   genre: book.genre ? genreName(book.genre) : null,
-  series: book.series ? seriesLine(book.series) : null,
+  series: book.series && {
+    name: book.series.name,
+    position: book.series.position,
+  },
   isbns: book.isbns,
 });
 
-/** What an edit changed, also beyond what was asked, so that it can be undone. */
-function changesOf(before: Book, after: Book) {
+/** What an edit of the `sent` fields changed. */
+function changesOf(before: Book, after: Book, sent: Set<string>) {
   const now = detailsOf(after);
   const changed: Record<string, { before: unknown; after: unknown }> = {};
   for (const [field, old] of Object.entries(detailsOf(before))) {
     const value = now[field as keyof typeof now];
-    if (!isDeepStrictEqual(old, value)) {
+    if (sent.has(field) && !isDeepStrictEqual(old, value)) {
       changed[field] = { before: old, after: value };
     }
   }
-  if (before.description === after.description) return { changed };
+  if (!sent.has("description") || before.description === after.description) {
+    return { changed };
+  }
   changed.description = {
     before: before.description && "in outsideText",
     after: after.description && "as given",
@@ -56,30 +62,32 @@ function changesOf(before: Book, after: Book) {
   return { changed, outsideText: outside(before.description) };
 }
 
-/** The book's ISBNs after the edit; undefined when they stay as they are. */
-async function editedIsbns(
+/**
+ * The book after `change`. The API stores a change before it writes it into the
+ * EPUB: when only that fails, the change `stands` and has to be told of.
+ */
+async function changedBook(
   api: Api,
-  { id, isbns }: Book,
-  added: string[],
-  removed: string[],
+  id: string,
+  change: Promise<Book>,
+  stands: (now: Book) => boolean,
 ) {
-  const adding = added.map(isbn13Of);
-  const removing = removed.map(isbn13Of);
-  if (adding.some((isbn) => removing.includes(isbn))) {
-    throw new Refusal(
-      "validation_failed",
-      "Nothing was changed: the same ISBN is in addIsbns and in removeIsbns",
-    );
+  try {
+    return { book: await change };
+  } catch (error) {
+    const book = await readBook(api, id);
+    if (!stands(book)) throw error;
+    return {
+      book,
+      problem:
+        "The change is stored, but the server could not write it into the book's EPUB. Tell the person; the server's log says why",
+    };
   }
-  if (removing.some((isbn) => !isbns.includes(isbn))) {
-    throw new Refusal(
-      "unknown_isbn",
-      "Nothing was changed: the book does not have an ISBN of removeIsbns. isbns names the ones it has",
-      { isbns },
-    );
-  }
-  const missing = adding.filter((isbn) => !isbns.includes(isbn));
-  for (const isbn of missing) {
+}
+
+/** Refuses an ISBN that is another book's, and names that book. */
+async function assertFree(api: Api, id: string, isbns: string[]) {
+  for (const isbn of isbns) {
     const other = await withIsbn(api, isbn);
     if (other && other.book.id !== id) {
       throw new Refusal(
@@ -89,6 +97,18 @@ async function editedIsbns(
       );
     }
   }
+}
+
+/** The book's ISBNs after the edit; undefined when they stay as they are. */
+function editedIsbns({ isbns }: Book, adding: string[], removing: string[]) {
+  if (removing.some((isbn) => !isbns.includes(isbn))) {
+    throw new Refusal(
+      "unknown_isbn",
+      "Nothing was changed: the book does not have an ISBN of removeIsbns. isbns names the ones it has",
+      { isbns },
+    );
+  }
+  const missing = adding.filter((isbn) => !isbns.includes(isbn));
   if (!missing.length && !removing.length) return undefined;
   return [...isbns.filter((isbn) => !removing.includes(isbn)), ...missing];
 }
@@ -151,13 +171,13 @@ export const editBook = defineTool({
         .strictObject({
           name: shape.seriesName.unwrap(),
           position: shape.seriesPosition.describe(
-            "The book's number in it, such as 2 or 1.5",
+            "The book's number in it, such as 2 or 1.5; null takes it away. Left out, a book that stays in its series keeps its number",
           ),
         })
         .nullable()
         .optional()
         .describe(
-          "The series it belongs to, matched ignoring case and accents. One the library lacks is created: check the spelling against the books you know first",
+          "The series it belongs to, matched ignoring case and accents. One the library lacks is created, and only the person can delete it, in the web app: check the spelling first",
         ),
       addIsbns: z
         .array(z.string())
@@ -181,32 +201,55 @@ export const editBook = defineTool({
   destructive: true,
   async run({ api }, { bookId, ...input }) {
     const { genre, series, addIsbns = [], removeIsbns = [], ...plain } = input;
-    const before = await readBook(api, bookId);
-    const isbns = await editedIsbns(api, before, addIsbns, removeIsbns);
+    const adding = addIsbns.map(isbn13Of);
+    const removing = removeIsbns.map(isbn13Of);
+    if (adding.some((isbn) => removing.includes(isbn))) {
+      throw new Refusal(
+        "validation_failed",
+        "Nothing was changed: the same ISBN is in addIsbns and in removeIsbns",
+      );
+    }
+    await assertFree(api, bookId, adding);
     const genreField =
       genre === undefined
         ? {}
         : { genreId: genre === null ? null : await genreId(api, genre) };
     const newSeries = series ? await isNewSeries(api, series.name) : false;
-    const after = await unwrap(
-      api.books[":id"].$patch({
-        param: { id: bookId },
-        json: {
-          ...plain,
-          ...genreField,
-          ...(series === undefined ? {} : seriesFields(series, before.series)),
-          isbns,
-        },
-      }),
+    const sent = new Set(Object.keys(input));
+    if (sent.has("authors")) sent.add("sortAs");
+    if (adding.length || removing.length) sent.add("isbns");
+
+    // Read last: the list of ISBNs is stored as a whole, and one added since
+    // the reading would be lost.
+    const before = await readBook(api, bookId);
+    const { book, problem } = await changedBook(
+      api,
+      bookId,
+      unwrap(
+        api.books[":id"].$patch({
+          param: { id: bookId },
+          json: {
+            ...plain,
+            ...genreField,
+            ...(series === undefined
+              ? {}
+              : seriesFields(series, before.series)),
+            isbns: editedIsbns(before, adding, removing),
+          },
+        }),
+      ),
+      (now) => Object.keys(changesOf(before, now, sent).changed).length > 0,
     );
-    const changes = changesOf(before, after);
+    const changes = changesOf(before, book, sent);
     return {
-      book: nameOf(after),
+      book: nameOf(book),
       ...changes,
       newSeries: newSeries || undefined,
-      message: Object.keys(changes.changed).length
-        ? undefined
-        : "The book has these details already, so nothing changed",
+      message:
+        problem ??
+        (Object.keys(changes.changed).length
+          ? undefined
+          : "The book has these details already, so nothing changed"),
     };
   },
 });
@@ -219,22 +262,27 @@ answer=$(curl -sS --fail-with-body ${noRedirect} -X PUT -H "Authorization: Beare
 echo "The cover is set"`;
 
 const coverNext = [
-  "Run script with sh; it needs curl 7.76 or newer.",
+  "Run script with sh, once and right away: it replaces whatever cover the book has by then. It needs curl 7.76 or newer.",
   pathNote,
   "The file is one image of up to 10 MB, such as a JPEG or PNG.",
   redirectNote,
-  "If curl reports 401, call set_cover again for a new pass.",
+  "If curl reports 401, call set_cover again for a new pass. After error 500 the cover may be stored all the same: ask the person to look at the book.",
 ].join(" ");
 
-async function takeCatalogueCover(api: Api, book: Book) {
-  if (!book.isbns.length) {
-    throw new Refusal(
-      "cover_not_found",
-      "Nothing was changed: the book has no ISBN to look a cover up by. Add it with edit_book first, or send an image with from: file",
-    );
-  }
-  await unwrap(api.books[":id"].cover.lookup.$post({ param: { id: book.id } }));
-  return { done: true, book: nameOf(book) };
+const noIsbn = () =>
+  new Refusal(
+    "cover_not_found",
+    "Nothing was changed: the book has no ISBN to look a cover up by. Add it with edit_book first, or send an image with from: file",
+  );
+
+async function takeCatalogueCover(api: Api, before: Book) {
+  const { problem } = await changedBook(
+    api,
+    before.id,
+    unwrap(api.books[":id"].cover.lookup.$post({ param: { id: before.id } })),
+    (now) => now.coverUrl !== before.coverUrl,
+  );
+  return { done: true, book: nameOf(before), message: problem };
 }
 
 export const setCover = defineTool({
@@ -256,6 +304,7 @@ export const setCover = defineTool({
   destructive: true,
   async run({ api, address, issuePass }, { bookId, from, replace }) {
     const book = await readBook(api, bookId);
+    if (from === "catalogue" && !book.isbns.length) throw noIsbn();
     if (book.coverUrl && !replace) {
       return asks(
         "has_cover",

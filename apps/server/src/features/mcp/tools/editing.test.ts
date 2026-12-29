@@ -1,6 +1,9 @@
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
+import { buildEpub } from "../../../test/epub.ts";
 import { connectMcp } from "../../../test/mcp.ts";
 import { recordedResponse } from "../../metadata/fixtures/recorded.ts";
 
@@ -37,7 +40,13 @@ async function setup(env: Record<string, string> = {}) {
   const { call } = await connectMcp(app.app, secret);
   const add = async (input: object): Promise<string> =>
     (await send("/books", { copy: {}, ...input })).id;
-  return { ...app, token, call, send, get, add };
+  const uploadEpub = async (bookId: string) => {
+    const upload = await app.upload(token, [
+      { name: "a.epub", bytes: await buildEpub({}) },
+    ]);
+    await send(`/books/${bookId}/files`, { upload });
+  };
+  return { ...app, token, call, send, get, add, uploadEpub };
 }
 
 describe("edit_book", () => {
@@ -184,12 +193,80 @@ describe("edit_book", () => {
     );
     expect((await edit({ name: "Briar U" })).changed.series.after).toEqual({
       name: "Briar U",
+      position: null,
     });
     expect((await edit(null)).changed.series).toEqual({
-      before: { name: "Briar U" },
+      before: { name: "Briar U", position: null },
       after: null,
     });
   });
+
+  it("takes every old value back as it named it", async () => {
+    const { call, get, send, add } = await setup();
+    await send("/series", { name: "Dune" });
+    const bookId = await add({
+      title: "Dune",
+      authors: ["Frank Herbert"],
+      sortAs: "Herbert (Dune)",
+      seriesName: "Dune",
+    });
+    const before = await get(`/books/${bookId}`);
+    const { data } = await call("edit_book", {
+      bookId,
+      title: "Dune Messiah",
+      subtitle: "Book two",
+      authors: ["Brian Herbert"],
+      narrators: ["Scott Brick"],
+      publishedYear: 1969,
+      pageCount: 256,
+      language: "en",
+      genre: "Science fiction",
+      series: { name: "Dune", position: 2 },
+    });
+    const old = Object.fromEntries(
+      Object.entries<{ before: unknown }>(data.changed).map(
+        ([field, value]) => [field, value.before],
+      ),
+    );
+    expect(Object.keys(old)).toHaveLength(10);
+    await call("edit_book", { bookId, ...old });
+    expect(await get(`/books/${bookId}`)).toEqual(before);
+  });
+
+  it("names only its own changes, not those of someone else meanwhile", async () => {
+    const { db, call, add } = await setup();
+    const bookId = await add({ title: "Momo", publishedYear: 1970 });
+    db.$client.exec(
+      "create trigger meanwhile after update of title on book begin update book set published_year = 1973 where id = new.id; end",
+    );
+    const { data } = await call("edit_book", { bookId, title: "Momo!" });
+    expect(data.changed).toEqual({ title: { before: "Momo", after: "Momo!" } });
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "tells of a change that is stored although its EPUB cannot be written",
+    async () => {
+      const { call, get, add, uploadEpub, ebookDir } = await setup();
+      const bookId = await add({ title: "Emma", authors: ["Jane Austen"] });
+      await uploadEpub(bookId);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const folder = join(ebookDir, "Austen, Jane");
+      chmodSync(folder, 0o555);
+      try {
+        expect(await call("edit_book", { bookId, title: "Emma!" })).toEqual({
+          isError: false,
+          data: {
+            book: { id: bookId, title: "Emma!" },
+            changed: { title: { before: "Emma", after: "Emma!" } },
+            message: expect.stringContaining("EPUB"),
+          },
+        });
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect((await get(`/books/${bookId}`)).title).toBe("Emma!");
+    },
+  );
 
   it("adds and removes single ISBNs and keeps the others", async () => {
     const { call, get, add } = await setup();
@@ -242,7 +319,7 @@ describe("edit_book", () => {
   });
 
   it("refuses a page count below what was read, and a call without a change", async () => {
-    const { call, send, add } = await setup();
+    const { call, get, send, add } = await setup();
     const bookId = await add({
       title: "Momo",
       pageCount: 300,
@@ -252,9 +329,19 @@ describe("edit_book", () => {
       page: 200,
       date: "2026-01-03",
     });
+    const before = await get(`/books/${bookId}`);
     expect(
-      (await call("edit_book", { bookId, pageCount: 150 })).data.error,
+      (
+        await call("edit_book", {
+          bookId,
+          title: "Momo!",
+          series: { name: "New" },
+          pageCount: 150,
+        })
+      ).data.error,
     ).toMatchObject({ code: "beyond_last_page", page: 200 });
+    expect(await get(`/books/${bookId}`)).toEqual(before);
+    expect((await get("/series")).items).toEqual([]);
     expect((await call("edit_book", { bookId })).data.error).toMatchObject({
       code: "validation_failed",
     });
@@ -303,9 +390,11 @@ describe("set_cover", () => {
     const { data } = await call("set_cover", { bookId, from: "file" });
     expect(data.pass).toMatch(/^hootpass_/);
     expect(data.address).toBe(`http://localhost/api/v1/books/${bookId}/cover`);
-    expect(data.script).toContain(data.address);
-    expect(data.script).toContain(data.pass);
-    expect(data.script).not.toContain("Krieg");
+    expect(data.script).toBe(`f='PATH_TO_FILE'
+[ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "not a readable file, or empty: $f" >&2; exit 1; }
+answer=$(curl -sS --fail-with-body -L --max-redirs 0 -X PUT -H "Authorization: Bearer ${data.pass}" \\
+  -F "file=@-;filename=cover" "${data.address}" < "$f") || { echo "$answer" >&2; exit 1; }
+echo "The cover is set"`);
     expect((await put(data, await picture("red"))).status).toBe(200);
     expect(await hasCover(bookId)).toBe(true);
   });
@@ -364,8 +453,11 @@ describe("set_cover", () => {
   });
 
   it("says why no catalogue gave a cover", async () => {
-    const { call, add } = await withCover();
+    const { call, add, put } = await withCover();
     const bare = await add({ title: "Momo" });
+    const { data } = await call("set_cover", { bookId: bare, from: "file" });
+    // Nothing to agree to where no other cover can come.
+    await put(data, await picture("red"));
     const known = await add({ title: "Emma", isbns: [isbn] });
     const refusal = async (bookId: string) =>
       (await call("set_cover", { bookId, from: "catalogue" })).data.error;

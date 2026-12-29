@@ -116,6 +116,8 @@ Check what an assistant did, and correct it in the web app:
   **Remove this copy** and **Move to another place**.
 - **A wrong ISBN or other detail:** **Edit details** on the book's page. The
   assistant's answer names the old values.
+- **A series added by mistake:** once no book is left in it, filter the library by
+  it and delete it beside its name.
 - **A wrong cover:** the pencil on the cover. The picture that was there before is
   gone.
 - **A loan:** on the Loans page, the "…" menu of the loan has **Edit loan** and
