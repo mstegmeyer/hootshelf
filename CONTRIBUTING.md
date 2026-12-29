@@ -159,6 +159,8 @@ the people who use Hootshelf:
 
 - Use the headings that apply: "Before you update", "Highlights", "Fixed" and
   "Good to know". Leave out dependency updates and internal changes.
+- Keep each change to one short line, and put related ones together. How it
+  works belongs in the wiki.
 - "App stores: English" and "App stores: Deutsch" say what is new for people
   with the phone apps, in plain text of at most 500 characters each. Leave both
   out if they notice nothing.
