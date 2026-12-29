@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { FormatQuestionProvider } from "../../features/reading/format-question";
 import { ReviewProvider } from "../../features/reading/review";
 import { useStartOffer } from "../../features/reading/start-bar";
 import { TranscriberLine } from "../../features/transcripts/transcriber-line";
@@ -25,7 +26,9 @@ export function AppShell() {
       <ToastProvider>
         <TranscriberProvider>
           <ReviewProvider>
-            <Shell />
+            <FormatQuestionProvider>
+              <Shell />
+            </FormatQuestionProvider>
           </ReviewProvider>
         </TranscriberProvider>
       </ToastProvider>

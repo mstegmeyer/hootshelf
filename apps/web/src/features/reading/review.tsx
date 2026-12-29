@@ -3,6 +3,7 @@ import {
   endsBeforeStart,
   fromIsoDate,
   maxReviewNote,
+  type ReadFormat,
   type ReadingDates,
   todayIso,
 } from "@hootshelf/core";
@@ -40,6 +41,7 @@ export type ReviewTarget = Review &
   ReadingDates & {
     bookId: string;
     readingId: string;
+    format: ReadFormat | null;
   };
 
 /**
@@ -342,7 +344,7 @@ export function YourReview({
   bookId: string;
   current: CurrentReading;
 }) {
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "library"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -354,6 +356,7 @@ export function YourReview({
     note: current.note,
     startedOn: current.startedOn,
     endedOn: current.endedOn,
+    format: current.format,
   };
   const day = (value: string) => format.date(fromIsoDate(value));
   const dates = () => {
@@ -393,7 +396,10 @@ export function YourReview({
           {current.note}
         </p>
       )}
-      <p className="text-[13px] text-ink-muted leading-5">{dates()}</p>
+      <p className="text-[13px] text-ink-muted leading-5">
+        {current.format && `${t(`library:format.${current.format}`)} · `}
+        {dates()}
+      </p>
       <p className="text-[13px] text-ink-muted leading-5">
         {t("review.visible")}
       </p>

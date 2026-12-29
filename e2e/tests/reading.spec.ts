@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { addFile, createBook, createLocation } from "../catalogue.ts";
 import {
   addToBook,
   createMember,
@@ -841,4 +842,100 @@ test("another member’s rating and first note line show in the household panel"
   ).toBeVisible();
   await expect(household).toContainText("Loved it.");
   await expect(household).not.toContainText("Second line.");
+});
+
+const formatQuestion = (page: Page) =>
+  page.getByRole("dialog", { name: "How did you read it?" });
+
+/** A book owned as a paperback and as an EPUB, open while being read. */
+async function openBookInTwoForms(page: Page) {
+  await setupAdmin(page);
+  const room = await createLocation(page, "Living room");
+  const shelf = await createLocation(page, "Big shelf", room.id);
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { format: "paperback", locationId: shelf.id },
+  });
+  await addFile(page, book.id, {
+    name: "dune.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(buildEpub({ title: "Dune" })),
+  });
+  await setStatus(page.request, book.id, "reading");
+  await page.goto(`/books/${book.id}`);
+  return book;
+}
+
+const clickFinished = (page: Page) =>
+  yourReading(page)
+    .getByRole("button", { name: "Finished", exact: true })
+    .click();
+
+const undoButton = (page: Page) =>
+  toasts(page).getByRole("button", { name: "Undo" });
+
+test("finishing a book you have in two forms asks how you read it", async ({
+  page,
+}) => {
+  const book = await openBookInTwoForms(page);
+  await clickFinished(page);
+
+  const question = formatQuestion(page);
+  await expect(question.getByRole("button", { name: /^Print/ })).toContainText(
+    "Paperback, Living room › Big shelf",
+  );
+  await expect(question.getByRole("button", { name: /^E-book/ })).toContainText(
+    "EPUB",
+  );
+  const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+  expect((await res.json()).current.status).toBe("read");
+
+  await question.getByRole("button", { name: /^E-book/ }).click();
+  await expect(question).toBeHidden();
+  await expect(yourReading(page)).toContainText("E-book · ");
+  await expect(undoButton(page)).toBeVisible();
+});
+
+test("skipping leaves the format open", async ({ page }) => {
+  await openBookInTwoForms(page);
+  await clickFinished(page);
+
+  await formatQuestion(page).getByRole("button", { name: "Skip" }).click();
+  await expect(formatQuestion(page)).toBeHidden();
+  await expect(undoButton(page)).toBeVisible();
+  await expect(yourReading(page).getByText(/^Finished on /)).toBeVisible();
+});
+
+test("a book in one form is not asked about", async ({ page }) => {
+  await openBook(page);
+  await statusButton(page, "Read").click();
+
+  await expect(undoButton(page)).toBeVisible();
+  await expect(yourReading(page)).toContainText("Print · ");
+  await expect(formatQuestion(page)).toHaveCount(0);
+});
+
+test("changing the finish date does not ask", async ({ page }) => {
+  const book = await openBookInTwoForms(page);
+  await finishBook(page.request, book.id, today());
+  await page.reload();
+
+  const dialog = await openReviewDialog(page);
+  await dialog.getByLabel("Started on", { exact: true }).fill("2026-01-01");
+  await dialog.getByLabel("Finished on", { exact: true }).fill("2026-01-20");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(yourReading(page)).toContainText("Jan 1, 2026 – Jan 20, 2026");
+  await expect(formatQuestion(page)).toHaveCount(0);
+});
+
+test("without the book's details there is no question", async ({ page }) => {
+  const book = await openBookInTwoForms(page);
+  await expect(yourReading(page)).toBeVisible();
+  await page.route(`**/api/v1/books/${book.id}`, (route) => route.abort());
+  await clickFinished(page);
+
+  await expect(undoButton(page)).toBeVisible();
+  await expect(formatQuestion(page)).toHaveCount(0);
 });

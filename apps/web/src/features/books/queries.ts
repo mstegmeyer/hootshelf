@@ -2,7 +2,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
-const fetchBook = (id: string) =>
+export const fetchBook = (id: string) =>
   unwrap(api.books[":id"].$get({ param: { id } }));
 
 export type BookDetail = Awaited<ReturnType<typeof fetchBook>>;

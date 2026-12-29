@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "Has abandonado “{{title}}”",
   },
+  format: {
+    question: "¿Cómo lo has leído?",
+    skip: "Omitir",
+    readAs: "Formato de lectura",
+  },
   review: {
     title: "Valoración, nota y fechas",
     rating: "Tu valoración",

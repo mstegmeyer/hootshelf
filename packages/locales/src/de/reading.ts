@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "„{{title}}“ abgebrochen",
   },
+  format: {
+    question: "Wie hast du es gelesen?",
+    skip: "Überspringen",
+    readAs: "Gelesen als",
+  },
   review: {
     title: "Bewertung, Notiz und Daten",
     rating: "Deine Bewertung",

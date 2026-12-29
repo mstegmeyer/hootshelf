@@ -61,7 +61,7 @@ export function DateDialog({
       await refreshReading(queryClient);
       setOpen(false);
       if (confirm && kind === "finish") {
-        confirmFinished({ ...confirm, finished: state.current });
+        void confirmFinished({ ...confirm, state });
       }
     },
   });

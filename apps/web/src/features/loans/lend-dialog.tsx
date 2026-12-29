@@ -24,7 +24,7 @@ import { householdQuery, myReadingQuery } from "../reading/queries";
 import { useLoanErrorMessage } from "./loan-dialogs";
 import { refreshLoans } from "./queries";
 
-function useCopyName() {
+export function useCopyName() {
   const { t } = useTranslation("books");
   return (copy: CopyDetail) =>
     copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy");
