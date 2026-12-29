@@ -1,4 +1,4 @@
-import { isOverdue, maxLoanNote } from "@hootshelf/core";
+import { fold, isOverdue, maxLoanNote } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { ContactName } from "../../contacts/routes.ts";
@@ -209,74 +209,103 @@ async function finishedLoans(api: Api, bookId: string) {
   return (await unwrap(api.loans.returned.$get({ query }))).items;
 }
 
-async function notOnLoan(api: Api, bookId: string) {
-  // The loan lists are empty for a book that does not exist, too.
-  await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
-  const [last] = await finishedLoans(api, bookId);
-  if (!last) {
-    return new Refusal(
+const alreadyReturned = (loan: Loan) =>
+  `Nothing was changed: that loan was already returned on ${loan.endedOn}. The person can correct the day in the app.`;
+
+/** The answer when no open loan `fits`, naming a finished one that does. */
+function noLoanFits(
+  open: Loan[],
+  finished: Loan[],
+  fits: (loan: Loan) => boolean,
+) {
+  const fitting = finished.find(fits);
+  const last = fitting ?? (open.length ? undefined : finished[0]);
+  const lastLoan = last && { ...shortLine(last), returnedOn: last.endedOn };
+  const told = last
+    ? ` The last loan${fitting ? " that fits" : ""}, ${last.direction === "lent" ? "lent to" : "borrowed from"} ${JSON.stringify(last.contact.name)} since ${last.startedOn}, was returned on ${last.endedOn}.`
+    : "";
+  if (!open.length) {
+    throw new Refusal(
       "not_on_loan",
-      "Nothing was changed: this book is not on loan.",
+      `Nothing was changed: this book is not on loan.${told}`,
+      { lastLoan },
     );
   }
-  const lastLoan = { ...shortLine(last), returnedOn: last.endedOn };
-  const way = last.direction === "lent" ? "lent to" : "borrowed from";
-  return new Refusal(
-    "not_on_loan",
-    `Nothing was changed: this book is not on loan. The last loan, ${way} ${lastLoan.person} since ${lastLoan.since}, was returned on ${lastLoan.returnedOn}.`,
-    { lastLoan },
+  return asks(
+    "no_loan_fits",
+    `No open loan of this book fits the arguments given. Nothing was changed.${told}${fitting ? " If that is the one meant, nothing is to be done." : ""} The open loans are in loans. Only if the person says that one of them ended, call again with its direction, person and id as loanId.`,
+    { loans: open.map(shortLine), lastLoan },
   );
 }
 
 export const returnBook = defineTool({
   name: "return_book",
   description:
-    "Records that a loan of a book has ended: a book the household lent is back, or one it borrowed was given back. When the answer is done: false, ask the person which loan ended.",
+    "Records that a loan of a book has ended: a book the household lent is back (direction lent), or one it borrowed was given back (direction borrowed). Only an open loan that fits the direction, and the person and loanId if given, is ended. When the answer is done: false, nothing was changed; do what it says.",
   input: z.object({
     bookId: BookId,
+    direction: z
+      .enum(["lent", "borrowed"])
+      .describe(
+        'lent: a book of ours came back ("Anna gave it back"); borrowed: we gave back a book of someone else\'s ("I gave it back to Anna")',
+      ),
+    person: ContactName.optional().describe(
+      "Who had the book, or whose it is. Always give it when the person named someone. A name is matched ignoring case and accents",
+    ),
     day: day("the day it came back or was given back"),
     loanId: z
       .uuid()
       .optional()
       .describe(
-        "Which loan, from list_loans or an earlier answer; needed when the book has several open ones",
+        "Which loan, from list_loans or an earlier answer; needed when several open ones fit",
       ),
   }),
   writes: true,
-  async run({ api }, { bookId, day, loanId }) {
+  async run({ api }, { bookId, direction, person, day, loanId }) {
+    const fits = (loan: Loan) =>
+      loan.direction === direction &&
+      (person === undefined || fold(loan.contact.name) === fold(person)) &&
+      (loanId === undefined || loan.id === loanId);
     const open = await openLoans(api, bookId);
-    let id = loanId;
-    if (id === undefined) {
-      const [only] = open;
-      if (!only) throw await notOnLoan(api, bookId);
-      if (open.length > 1) {
-        return asks(
-          "which_loan",
-          "Several loans of this book are open. Nothing was changed. Ask which one ended and call again with its loanId.",
-          { loans: open.map(shortLine) },
-        );
-      }
-      id = only.id;
-    } else if (!open.some((loan) => loan.id === id)) {
-      const ended = (await finishedLoans(api, bookId)).find((l) => l.id === id);
-      if (!ended) {
+    const fitting = open.filter(fits);
+    if (fitting.length > 1) {
+      return asks(
+        "which_loan",
+        "Several open loans of this book fit. Nothing was changed. Ask which one ended and call again with its loanId.",
+        { loans: fitting.map(shortLine) },
+      );
+    }
+    const [loan] = fitting;
+    if (!loan) {
+      // The loan lists are empty for a book that does not exist, too.
+      await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
+      const finished = await finishedLoans(api, bookId);
+      const byId = [...open, ...finished].find((l) => l.id === loanId);
+      if (loanId !== undefined && !byId) {
         throw new Refusal(
           "unknown_loan",
           "Nothing was changed: this book has no loan with that id. Its open loans are listed in loans.",
           { loans: open.map(shortLine) },
         );
       }
+      if (!byId || !fits(byId)) return noLoanFits(open, finished, fits);
       return {
         done: true,
-        loan: loanLine(ended),
-        notes: [
-          `Nothing was changed: that loan was already returned on ${ended.endedOn}. The person can correct the day in the app.`,
-        ],
+        loan: loanLine(byId),
+        notes: [alreadyReturned(byId)],
       };
     }
-    const loan = await unwrap(
-      api.loans[":id"].return.$post({ param: { id }, json: { endedOn: day } }),
+    const ended = await unwrap(
+      api.loans[":id"].return.$post({
+        param: { id: loan.id },
+        json: { endedOn: day },
+      }),
     );
-    return { done: true, loan: loanLine(loan), notes: [] };
+    return {
+      done: true,
+      loan: loanLine(ended),
+      // The app may have returned it since it was found open.
+      notes: ended.endedOn === day ? [] : [alreadyReturned(ended)],
+    };
   },
 });

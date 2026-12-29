@@ -1,6 +1,9 @@
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
 import { connectMcp } from "../../../test/mcp.ts";
+import { apiFor } from "../api.ts";
+import { createMcpServer } from "../server.ts";
 
 async function setup() {
   const app = createTestApp();
@@ -42,12 +45,19 @@ async function setup() {
       ...rest,
     });
   const giveBack = (bookId: string, rest: object = {}) =>
-    call("return_book", { bookId, day: "2026-03-01", ...rest });
+    call("return_book", {
+      bookId,
+      day: "2026-03-01",
+      direction: "lent",
+      ...rest,
+    });
   const people = async () =>
     (await get("/contacts")).items.map((c: { name: string }) => c.name);
   const open = async (list: "lent" | "borrowed" = "lent") =>
     (await get(`/loans/${list}`)).items;
   return {
+    app: app.app,
+    secret,
     call,
     client,
     send,
@@ -225,7 +235,10 @@ describe("return_book", () => {
     const { add, borrow, giveBack, open } = await setup();
     const { id } = await add({ wantToRead: true });
     await borrow(id);
-    const { data } = await giveBack(id);
+    const { data } = await giveBack(id, {
+      direction: "borrowed",
+      person: " sophie",
+    });
     expect(data.loan).toMatchObject({
       direction: "borrowed",
       person: "Sophie",
@@ -244,34 +257,118 @@ describe("return_book", () => {
     expect(unknown.data.error.code).toBe("not_found");
   });
 
-  it("asks which of several loans ended, and keeps the day of one returned already", async () => {
+  it("ends only a loan with the direction and person named", async () => {
     const { add, borrow, lend, giveBack, open } = await setup();
     const { id } = await add();
-    await lend(id);
-    const borrowed = await borrow(id);
-    const { data } = await giveBack(id);
-    expect(data).toMatchObject({ done: false, reason: "which_loan" });
+    await lend(id, { person: "Ben" });
     const [lent] = await open();
-    expect(data.loans).toEqual([
+    const loans = [
       {
         id: lent.id,
         direction: "lent",
-        person: "Anna",
+        person: "Ben",
         since: "2026-02-01",
       },
-      {
-        id: borrowed.id,
-        direction: "borrowed",
-        person: "Sophie",
-        since: "2026-01-05",
-      },
-    ]);
+    ];
+    for (const wrong of [
+      { person: "Sophie" },
+      { direction: "borrowed" },
+      { person: "Sophie", loanId: lent.id },
+      { direction: "borrowed", loanId: lent.id },
+    ]) {
+      const { data } = await giveBack(id, wrong);
+      expect(data, JSON.stringify(wrong)).toMatchObject({
+        done: false,
+        reason: "no_loan_fits",
+        loans,
+      });
+      expect(data).not.toHaveProperty("lastLoan");
+    }
+    expect(await open()).toHaveLength(1);
 
-    await giveBack(id, { loanId: borrowed.id });
-    const again = await giveBack(id, {
-      loanId: borrowed.id,
-      day: "2026-03-02",
+    await borrow(id);
+    const { data } = await giveBack(id, { person: "ben" });
+    expect(data.loan).toMatchObject({ person: "Ben", direction: "lent" });
+    expect(await open()).toEqual([]);
+    expect(await open("borrowed")).toHaveLength(1);
+  });
+
+  it("needs a direction", async () => {
+    const { add, lend, giveBack, open } = await setup();
+    const { id } = await add();
+    await lend(id);
+    const { data } = await giveBack(id, { direction: undefined });
+    expect(data.error.code).toBe("validation_failed");
+    expect(await open()).toHaveLength(1);
+  });
+
+  it("names the loan returned already when called twice while another is open", async () => {
+    const { add, borrow, lend, giveBack, open } = await setup();
+    const { id } = await add();
+    await lend(id);
+    await borrow(id);
+    await giveBack(id, { person: "Anna" });
+    const { data } = await giveBack(id, { person: "Anna" });
+    expect(data).toMatchObject({
+      done: false,
+      reason: "no_loan_fits",
+      loans: [{ direction: "borrowed", person: "Sophie" }],
+      lastLoan: { person: "Anna", returnedOn: "2026-03-01" },
     });
+    expect(data.message).toContain("nothing is to be done");
+    expect(await open("borrowed")).toHaveLength(1);
+  });
+
+  it("says that the day was not saved when the app returns it at the same moment", async () => {
+    const { app, secret, add, lend, send } = await setup();
+    const { id } = await add();
+    await lend(id);
+    const api = apiFor(async (path, init) => {
+      const url = String(path);
+      if (url.endsWith("/return")) {
+        await send(url.replace("/api/v1", ""), { endedOn: "2026-02-20" });
+      }
+      return app.request(url, init);
+    }, secret);
+    const handler = createMcpHandler(() =>
+      createMcpServer({ api, access: "write", address: "" }),
+    );
+    const { call } = await connectMcp(
+      { request: (path, init) => handler.fetch(new Request(path, init)) },
+      "unused",
+    );
+    const { data } = await call("return_book", {
+      bookId: id,
+      direction: "lent",
+      day: "2026-03-01",
+    });
+    expect(data).toMatchObject({
+      done: true,
+      loan: { returnedOn: "2026-02-20" },
+      notes: [
+        "Nothing was changed: that loan was already returned on 2026-02-20. The person can correct the day in the app.",
+      ],
+    });
+  });
+
+  it("asks which of several loans ended, and keeps the day of one returned already", async () => {
+    const { add, addCopy, borrow, lend, giveBack, open } = await setup();
+    const { id, copyIds } = await add();
+    await addCopy(id, {});
+    await borrow(id);
+    await lend(id, { copyId: copyIds[0] });
+    await lend(id, { person: "Ben" });
+    const { data } = await giveBack(id);
+    expect(data).toMatchObject({ done: false, reason: "which_loan" });
+    expect(
+      data.loans.map((loan: { person: string }) => loan.person).sort(),
+    ).toEqual(["Anna", "Ben"]);
+    const loanId = data.loans.find(
+      (loan: { person: string }) => loan.person === "Anna",
+    ).id;
+
+    await giveBack(id, { loanId });
+    const again = await giveBack(id, { loanId, day: "2026-03-02" });
     expect(again.data).toMatchObject({
       done: true,
       loan: { returnedOn: "2026-03-01" },
@@ -279,7 +376,7 @@ describe("return_book", () => {
         "Nothing was changed: that loan was already returned on 2026-03-01. The person can correct the day in the app.",
       ],
     });
-    expect(await open("borrowed")).toEqual([]);
+    expect(await open("borrowed")).toHaveLength(1);
     expect(await open()).toHaveLength(1);
   });
 
@@ -341,7 +438,7 @@ describe("list_loans", () => {
     expect(seen(plain)).toEqual(["Dune", "Momo", "Emma"]);
     expect(plain.loans[2].overdue).toBeUndefined();
 
-    await giveBack(ids[1] ?? "");
+    await giveBack(ids[1] ?? "", { direction: "borrowed" });
     expect(await list({ list: "lent" })).toEqual({
       loans: [],
       total: 0,

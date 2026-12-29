@@ -519,7 +519,7 @@ export const addToBook = defineTool({
       if (theirs) {
         throw new Refusal(
           "already_borrowed",
-          `Nothing was changed: this book is recorded as borrowed from ${theirs.contact.name} since ${theirs.startedOn} already, perhaps by an earlier call of yours. If it was given back in between, record that with return_book first and then call again`,
+          `Nothing was changed: this book is recorded as borrowed from ${theirs.contact.name} since ${theirs.startedOn} already, perhaps by an earlier call of yours. If it was given back in between, record that with return_book (direction borrowed) first and then call again`,
           { since: theirs.startedOn },
         );
       }
