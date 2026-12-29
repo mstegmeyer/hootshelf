@@ -21,6 +21,18 @@ export const genreName = (genre: { key: string | null; name: string | null }) =>
 
 export const placeName = (path: string[]) => path.join(" > ") || undefined;
 
+export type Copy = InferResponseType<
+  Api["books"][":id"]["$get"],
+  200
+>["copies"][number];
+
+export const copyLine = (copy: Copy) => ({
+  id: copy.id,
+  format: copy.format ?? undefined,
+  place: copy.location ? placeName(copy.location.path) : undefined,
+  note: copy.note ?? undefined,
+});
+
 /** A book of the library in a list. What it does not have is left out. */
 export function bookLine(item: LibraryItem) {
   const { series, reading } = item;

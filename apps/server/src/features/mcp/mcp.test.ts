@@ -184,7 +184,15 @@ describe("/mcp", () => {
       const destructive =
         access === "write" ? ["log_progress", "set_reading_status"] : [];
       const writing =
-        access === "write" ? [...destructive, "lend_book", "return_book"] : [];
+        access === "write"
+          ? [
+              ...destructive,
+              "add_book",
+              "add_to_book",
+              "lend_book",
+              "return_book",
+            ]
+          : [];
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           "get_book",

@@ -4,17 +4,13 @@ import { z } from "zod";
 import { ContactName } from "../../contacts/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
 import { findPerson } from "../people.ts";
-import { placeName } from "../shapes.ts";
+import { type Copy, copyLine, placeName } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
 type Loan = InferResponseType<
   Api["loans"]["returned"]["$get"],
   200
 >["items"][number];
-type Copy = InferResponseType<
-  Api["books"][":id"]["$get"],
-  200
->["copies"][number];
 
 const BookId = z
   .uuid()
@@ -56,13 +52,6 @@ const shortLine = (loan: Loan) => ({
   direction: loan.direction,
   person: loan.contact.name,
   since: loan.startedOn,
-});
-
-const copyLine = (copy: Copy) => ({
-  id: copy.id,
-  format: copy.format ?? undefined,
-  place: copy.location ? placeName(copy.location.path) : undefined,
-  note: copy.note ?? undefined,
 });
 
 export const listLoans = defineTool({

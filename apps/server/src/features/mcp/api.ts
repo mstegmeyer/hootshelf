@@ -58,3 +58,13 @@ export async function unwrap<
   if (res.status === 204) return undefined as Success<Res>;
   return (await res.json()) as Success<Res>;
 }
+
+/** For the second change of a tool: a refusal then still tells of the first. */
+export async function after<T>(done: string, second: Promise<T>) {
+  try {
+    return await second;
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    throw new Refusal(error.code, `${done}: ${error.message}`, error.details);
+  }
+}

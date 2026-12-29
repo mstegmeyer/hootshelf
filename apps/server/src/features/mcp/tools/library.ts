@@ -6,10 +6,10 @@ import { libraryFilters } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
 import {
   bookLine,
+  copyLine,
   genreName,
   knownLine,
   outside,
-  placeName,
   readingShape,
 } from "../shapes.ts";
 import { defineTool } from "../tool.ts";
@@ -163,10 +163,7 @@ export const getBook = defineTool({
       isbns: book.isbns.length ? book.isbns : undefined,
       inLibrary: book.copies.length + book.files.length > 0,
       copies: book.copies.map((copy) => ({
-        id: copy.id,
-        format: copy.format ?? undefined,
-        place: copy.location ? placeName(copy.location.path) : undefined,
-        note: copy.note ?? undefined,
+        ...copyLine(copy),
         lentTo: copy.loan?.contactName,
         lentSince: copy.loan?.startedOn,
       })),

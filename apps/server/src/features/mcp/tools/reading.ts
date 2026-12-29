@@ -8,7 +8,7 @@ import {
 } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
-import { type Api, Refusal, unwrap } from "../api.ts";
+import { type Api, after, Refusal, unwrap } from "../api.ts";
 import { type MyReading, parseTime, readingShape } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
@@ -165,16 +165,6 @@ const reviewOf = ({ rating, note }: Current): Loss => ({
   rating: rating ?? undefined,
   note: note ?? undefined,
 });
-
-/** For the second change of a tool: a refusal then still tells of the first. */
-async function after<T>(done: string, second: Promise<T>) {
-  try {
-    return await second;
-  } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
-    throw new Refusal(error.code, `${done}: ${error.message}`, error.details);
-  }
-}
 
 type Status = "want" | "reading" | "read" | "abandoned";
 
