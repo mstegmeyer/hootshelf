@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
@@ -178,6 +179,41 @@ describe("the e-book batch of the import folder", () => {
     });
     expect(post.status).toBe(403);
   });
+
+  it.each(["an EPUB", "Calibre"])(
+    "cuts the texts of %s to what a book takes",
+    async (source) => {
+      const app = await setup();
+      const authors = Array.from({ length: 30 }, (_, i) => `Author ${i}`);
+      const long = {
+        title: "t".repeat(5000),
+        authors: ["n".repeat(5000), ...authors],
+        description: "d".repeat(50_000),
+        series: { name: "s".repeat(5000), position: "1" },
+      };
+      if (source === "Calibre") {
+        app.put("Long/book.pdf", pdf);
+        const opf = unzipSync(buildEpub({ ...long, version: 2 }));
+        app.put(
+          "Long/metadata.opf",
+          opf["OEBPS/content.opf"] ?? new Uint8Array(),
+        );
+      } else {
+        app.put("Long/book.epub", buildEpub(long));
+      }
+      const texts = {
+        title: "t".repeat(500),
+        authors: ["n".repeat(200), ...authors.slice(0, 19)],
+        description: "d".repeat(10_000),
+        series: { name: "s".repeat(200) },
+      };
+      const [item] = await app.propose();
+      expect(item?.book).toMatchObject(texts);
+
+      const [result] = await app.apply([{ key: item?.key, action: "new" }]);
+      expect(await app.getBook(result?.bookId ?? "")).toMatchObject(texts);
+    },
+  );
 
   it("proposes a book for each group of e-books", async () => {
     const app = await setup();

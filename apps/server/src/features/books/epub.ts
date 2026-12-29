@@ -17,6 +17,7 @@ import {
 } from "@xmldom/xmldom";
 import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from "fflate";
 import { languageOf, yearOf } from "../metadata/source.ts";
+import { authorsOf, bookLimits, cut } from "./limits.ts";
 
 // EPUB 3.3 (https://www.w3.org/TR/epub-33/), which also covers EPUB 2 files
 // for everything read and written here.
@@ -524,7 +525,7 @@ function seriesOf(metas: Element[]): PackageMetadata["series"] {
       ?.getAttribute("content")
       ?.replace(/\s+/g, " ")
       .trim();
-  const calibre = named("calibre:series");
+  const calibre = cut(named("calibre:series"), bookLimits.seriesName);
   if (calibre) {
     return {
       name: calibre,
@@ -543,7 +544,7 @@ function seriesOf(metas: Element[]): PackageMetadata["series"] {
   )) {
     const id = collection.getAttribute("id");
     const type = refining(id, "collection-type")?.trim();
-    const name = textOf(collection);
+    const name = cut(textOf(collection), bookLimits.seriesName);
     if (!name || (type && type !== "series")) continue;
     return { name, position: positionOf(refining(id, "group-position")) };
   }
@@ -568,15 +569,21 @@ function packageMetadata(opf: Document): PackageMetadata {
     .filter((isbn) => isbn !== null);
 
   return {
-    title: textOf(dc("title")[0]),
-    authors: dc("creator")
-      .filter((creator) => isAuthor(creator, metas))
-      .map((creator) => textOf(creator))
-      .filter((name) => name !== null),
+    title: cut(textOf(dc("title")[0]), bookLimits.title) ?? null,
+    authors: authorsOf(
+      dc("creator")
+        .filter((creator) => isAuthor(creator, metas))
+        .map((creator) => textOf(creator))
+        .filter((name) => name !== null),
+    ),
     language: languageOf(textOf(dc("language")[0]) ?? undefined),
     isbns: [...new Set(isbns)],
     // Shops often put HTML into the description.
-    description: withoutTags(textOf(dc("description")[0]) ?? "") || null,
+    description:
+      cut(
+        withoutTags(textOf(dc("description")[0]) ?? ""),
+        bookLimits.description,
+      ) ?? null,
     publishedYear: plausibleYear(yearOf(textOf(dc("date")[0]) ?? undefined)),
     series: seriesOf(metas),
   };
