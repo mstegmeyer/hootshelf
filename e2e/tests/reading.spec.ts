@@ -941,6 +941,28 @@ test("skipping leaves the format open", async ({ page }) => {
   await expect(yourReading(page).getByText(/^Finished on /)).toBeVisible();
 });
 
+test("closing the question while the answer saves keeps it for the rating", async ({
+  page,
+}) => {
+  await openBookInTwoForms(page);
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/books/*/review", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await clickFinished(page);
+  const question = formatQuestion(page);
+  await question.getByRole("button", { name: /^E-book/ }).click();
+  await question.getByRole("button", { name: "Close" }).click();
+  await toasts(page).getByRole("button", { name: "Rate" }).click();
+
+  await expect(readAs(reviewDialog(page), "E-book")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  held.resolve();
+});
+
 test("a book in one form is not asked about", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();

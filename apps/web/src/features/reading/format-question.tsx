@@ -3,8 +3,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,9 +44,11 @@ export const formatsOf = (book: BookDetail, borrowedFrom: string | null) =>
 
 function FormatChoices({
   question,
+  pending,
   onClose,
 }: {
   question: Question;
+  pending: RefObject<ReadFormat | null>;
   onClose: Question["onClose"];
 }) {
   const { t } = useTranslation(["reading", "library"]);
@@ -62,6 +66,12 @@ function FormatChoices({
           json: { format: chosen, readingId },
         }),
       ),
+    onMutate: (chosen) => {
+      pending.current = chosen;
+    },
+    onError: () => {
+      pending.current = null;
+    },
     onSettled: () => refreshReading(queryClient),
   });
 
@@ -138,10 +148,15 @@ export function useFormatQuestion() {
 export function FormatQuestionProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation("reading");
   const [question, setQuestion] = useState<Question | null>(null);
-  const ask = useCallback((next: Question) => setQuestion(next), []);
+  // The answer on its way: closing then is not skipping.
+  const pending = useRef<ReadFormat | null>(null);
+  const ask = useCallback((next: Question) => {
+    pending.current = null;
+    setQuestion(next);
+  }, []);
   const close = (format: ReadFormat | null) => {
     setQuestion(null);
-    question?.onClose(format);
+    question?.onClose(format ?? pending.current);
   };
 
   return (
@@ -153,6 +168,7 @@ export function FormatQuestionProvider({ children }: { children: ReactNode }) {
             <FormatChoices
               key={question.readingId}
               question={question}
+              pending={pending}
               onClose={close}
             />
           </DialogContent>
