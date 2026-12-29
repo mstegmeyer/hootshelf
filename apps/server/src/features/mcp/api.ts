@@ -59,7 +59,7 @@ export async function unwrap<
   return (await res.json()) as Success<Res>;
 }
 
-/** For the second change of a tool: a refusal then still tells of the first. */
+/** For what follows a change of a tool: a refusal then still tells of it. */
 export async function after<T>(done: string, second: Promise<T>) {
   try {
     return await second;

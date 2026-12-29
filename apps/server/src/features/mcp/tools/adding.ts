@@ -5,7 +5,7 @@ import { bookFormats } from "../../../db/schema.ts";
 import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
-import { findPerson } from "../people.ts";
+import { findPerson, knownAlready } from "../people.ts";
 import { copyLine, genreName, type KnownBook, knownLine } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
@@ -41,7 +41,7 @@ const differentFrom = (what: string) =>
     .array(z.uuid())
     .default([])
     .describe(
-      `Only after a question: the ids of the ${what} it named, once the person says that this one is a different one`,
+      `Only after a question: the ids of the ${what} it named, once the person says that this one is a different one. Keep the ids already listed`,
     );
 
 type Owned = { locationId?: string; format?: string };
@@ -108,9 +108,15 @@ async function withIsbn(api: Api, isbn: string) {
   return items.find((item) => item.match === "isbn");
 }
 
+/** What the household has of the book: printed copies and files. */
+const holdings = ({ copies, files }: KnownBook) => ({
+  copies: copies.length ? copies.map(copyLine) : undefined,
+  files: files.length ? files.map((file) => file.format) : undefined,
+});
+
 const bookWith = (item: KnownBook) => ({
   ...knownLine(item),
-  copies: item.copies.length ? item.copies.map(copyLine) : undefined,
+  ...holdings(item),
 });
 
 type Kind = "owned" | "borrowed" | "wanted";
@@ -128,7 +134,7 @@ function insteadOf(as: Kind, startReading: boolean | undefined) {
   if (as === "borrowed") {
     return `If it is borrowed from that person already (borrowedFrom), it is recorded and nothing is to be done; otherwise call add_to_book with that bookId and as: borrowed.${read}`;
   }
-  return `If it is in the library already (inLibrary), it may be the one you have just added: nothing is to be done then. For one more printed copy, or the first one, call add_to_book with that bookId and as: copy.${read}`;
+  return `If it has a printed copy (copies), that may be the one you have just added: nothing is to be done then, and for one more call add_to_book with that bookId and as: copy. Without copies the household has no printed copy, even when inLibrary (files names its e-book or audiobook): call add_to_book with that bookId and as: copy to record theirs.${read}`;
 }
 
 function knownIsbn(
@@ -138,28 +144,25 @@ function knownIsbn(
 ) {
   return asks(
     "known_isbn",
-    `Hootshelf already has a book with this ISBN, "${item.book.title}" (id in book). Nothing was changed. ${insteadOf(as, startReading)}`,
-    {
-      book: knownLine(item),
-      copies: item.copies.length ? item.copies.map(copyLine) : undefined,
-    },
+    `Hootshelf already has a book with this ISBN, ${JSON.stringify(item.book.title)} (id in book). Nothing was changed. ${insteadOf(as, startReading)}`,
+    { book: knownLine(item), ...holdings(item) },
   );
 }
 
 /** Books that may be this one: the same title and first author. */
 async function sameBooks(api: Api, title: string, authors: string[]) {
-  const query = { title, author: authors };
-  const { items } = await unwrap(api.books.known.$get({ query }));
-  if (authors.length) return items;
-  // The first author is part of the match above, so without one the title alone
-  // has to do.
-  const search = { query: { q: title } };
-  const found = (await unwrap(api.books.known.$get(search))).items.filter(
-    (item) =>
-      fold(item.book.title) === fold(title) &&
-      !items.some((other) => other.book.id === item.book.id),
-  );
-  return [...items, ...found];
+  const known = async (query: { q: string } | { title: string }) =>
+    (await unwrap(api.books.known.$get({ query }))).items;
+  const matched = await known({ title, author: authors } as { title: string });
+  // The first author is part of that match, so a book typed in without one, or
+  // a call without one, needs the title alone.
+  const byTitle = authors.length
+    ? await known({ title })
+    : (await known({ q: title })).filter(
+        (item) => fold(item.book.title) === fold(title),
+      );
+  const ids = new Set(matched.map((item) => item.book.id));
+  return [...matched, ...byTitle.filter((item) => !ids.has(item.book.id))];
 }
 
 async function lookUp(api: Api, isbn: string): Promise<Candidate> {
@@ -178,24 +181,46 @@ async function lookUp(api: Api, isbn: string): Promise<Candidate> {
   }
 }
 
-/** A catalogue's result as a book, as the web app's `fromCandidate` takes it. */
+/** A catalogue's text, cut to what a book takes. */
+const cut = (text: string | null | undefined, max: number) =>
+  text?.trim().slice(0, max).trim() || undefined;
+
+/** A catalogue's value, left out when a book does not take it. */
+const within = <T>(field: z.ZodType, value: T | null | undefined) =>
+  value != null && field.safeParse(value).success ? value : undefined;
+
+/**
+ * A catalogue's result as a book, as the web app's `fromCandidate` takes it,
+ * within the limits of `POST /books`: what is beyond them was never sent by
+ * the person, who could not change it.
+ */
 function fromCandidate(candidate: Candidate) {
   const { series } = candidate;
   return {
-    title: candidate.title,
-    subtitle: candidate.subtitle,
-    authors: candidate.authors,
-    // The most the API takes; a catalogue's may be longer.
-    description: candidate.description?.slice(0, 10_000),
-    pageCount: candidate.pageCount,
-    publishedYear: candidate.publishedYear,
-    language: candidate.language,
+    title: cut(candidate.title, 500),
+    subtitle: cut(candidate.subtitle, 500),
+    authors: candidate.authors
+      .flatMap((author) => cut(author, 200) ?? [])
+      .slice(0, 20),
+    description: cut(candidate.description, 10_000),
+    pageCount: within(BookFields.shape.pageCount, candidate.pageCount),
+    publishedYear: within(
+      BookFields.shape.publishedYear,
+      candidate.publishedYear,
+    ),
+    language: cut(candidate.language, 50),
     genreId: candidate.genreId,
     // A series the library lacks would be created, so it is left out.
     ...(series?.id
-      ? { seriesId: series.id, seriesPosition: series.position }
+      ? {
+          seriesId: series.id,
+          seriesPosition: within(
+            BookFields.shape.seriesPosition,
+            series.position,
+          ),
+        }
       : {}),
-    coverUrl: candidate.coverUrl ?? undefined,
+    coverUrl: within(z.url().max(2000), candidate.coverUrl),
     sources: candidate.sources,
   };
 }
@@ -204,36 +229,49 @@ type Given = {
   authors?: string[];
   pageCount?: number;
   publishedYear?: number;
+  language?: string;
   format?: string;
 };
 
-/** What the person did not give and so came from the catalogue. */
-async function takenFrom(
-  api: Api,
-  candidate: Candidate,
+/** What was saved that the person did not give and so came from the catalogue. */
+function takenFrom(
+  created: InferResponseType<Api["books"]["$post"], 201>,
   given: Given,
+  candidate: Candidate,
   as: Kind,
-  hasCover: boolean,
 ) {
-  const genres = candidate.genreId
-    ? (await unwrap(api.genres.$get())).items
-    : [];
-  const genre = genres.find((g) => g.id === candidate.genreId);
+  const { series } = created;
   return {
-    title: candidate.title,
-    authors: given.authors ? undefined : candidate.authors,
+    title: created.title,
+    authors: given.authors ? undefined : created.authors,
+    subtitle: created.subtitle ?? undefined,
     publishedYear: given.publishedYear
       ? undefined
-      : (candidate.publishedYear ?? undefined),
-    pages: given.pageCount ? undefined : (candidate.pageCount ?? undefined),
-    genre: genre ? genreName(genre) : undefined,
+      : (created.publishedYear ?? undefined),
+    pages: given.pageCount ? undefined : (created.pageCount ?? undefined),
+    language: given.language ? undefined : (created.language ?? undefined),
+    genre: created.genre ? genreName(created.genre) : undefined,
+    series: series
+      ? { name: series.name, position: series.position ?? undefined }
+      : undefined,
     binding:
       as === "owned" && !given.format
         ? (candidate.format ?? undefined)
         : undefined,
-    cover: hasCover,
+    cover: created.coverUrl !== null,
+    description: created.description !== null,
   };
 }
+
+const loanedBy = (loan: {
+  contact: { name: string };
+  startedOn: string;
+  dueOn: string | null;
+}) => ({
+  name: loan.contact.name,
+  since: loan.startedOn,
+  dueOn: loan.dueOn ?? undefined,
+});
 
 export const addBook = defineTool({
   name: "add_book",
@@ -270,7 +308,7 @@ export const addBook = defineTool({
         .date()
         .optional()
         .describe(
-          "YYYY-MM-DD in the person's own calendar, needed with borrowed (the day it was borrowed) and with startReading (the day they start); with both, it is the day of both. Never guess it; ask",
+          "YYYY-MM-DD in the person's own calendar, needed with borrowed (the day it was borrowed) and with startReading (the day they start); with both, it is the day of both. If it was borrowed on one day and started on another, leave startReading out and then call set_reading_status with reading and that day. Never guess it; ask",
         ),
       differentFrom: differentFrom("books"),
     })
@@ -326,7 +364,7 @@ export const addBook = defineTool({
     if (same.length) {
       return asks(
         "maybe_known",
-        `Hootshelf already has ${same.length > 1 ? "books" : "a book"} that may be this one (in books). Nothing was changed. If one of them is the book meant, or the one you have just added, do not add it again. ${insteadOf(as, startReading)}${isbn && as !== "wanted" ? " add_to_book takes the isbn too, so that this edition is remembered." : ""} Only if the person says it is a different book, call add_book again with differentFrom listing the ids of all books named here.`,
+        `Hootshelf already has ${same.length > 1 ? "books" : "a book"} that may be this one (in books). Nothing was changed. If one of them is the book meant, or the one you have just added, do not add it again. ${insteadOf(as, startReading)}${isbn && as !== "wanted" ? " add_to_book takes the isbn too, so that this edition is remembered." : ""} Only if the person says it is a different book, call add_book again with differentFrom listing the ids of all books named here as well as those already in differentFrom.`,
         { books: same.map(bookWith) },
       );
     }
@@ -373,27 +411,23 @@ export const addBook = defineTool({
     let borrowedFrom: object | undefined;
     if (as === "borrowed") {
       const [loan] = (
-        await unwrap(api.loans.borrowed.$get({ query: { bookId: created.id } }))
+        await after(
+          "The book was added, but its loan could not be read",
+          unwrap(api.loans.borrowed.$get({ query: { bookId: created.id } })),
+        )
       ).items;
       if (loan) {
-        borrowedFrom = {
-          name: loan.contact.name,
-          since: loan.startedOn,
-          dueOn: loan.dueOn ?? undefined,
-        };
+        borrowedFrom = loanedBy(loan);
         if (newPerson && contact && "id" in contact) {
-          notes.push(
-            `${loan.contact.name} was known already; nobody was added.`,
-          );
+          notes.push(knownAlready(loan.contact.name));
         }
       }
     }
     const series = candidate?.series;
-    if (series && !series.id) {
-      const position =
-        series.position === null ? "" : ` (position ${series.position})`;
+    const unknownSeries = series && !series.id ? series : undefined;
+    if (unknownSeries) {
       notes.push(
-        `The catalogue puts it in the series ${JSON.stringify(series.name)}${position}, which the library does not have, so no series was set.`,
+        "The catalogue names a series that the library does not have (in outsideText), so no series was set.",
       );
     }
     if (as === "wanted" && startReading) {
@@ -412,9 +446,13 @@ export const addBook = defineTool({
         : as === "wanted"
           ? { status: "want" }
           : undefined,
-      fromCatalogue:
-        candidate &&
-        (await takenFrom(api, candidate, input, as, created.coverUrl !== null)),
+      fromCatalogue: candidate && takenFrom(created, input, candidate, as),
+      outsideText: unknownSeries && {
+        series: {
+          name: cut(unknownSeries.name, 200),
+          position: unknownSeries.position ?? undefined,
+        },
+      },
       notes,
     };
   },
@@ -474,7 +512,7 @@ export const addToBook = defineTool({
       if (other) {
         throw new Refusal(
           "isbn_taken",
-          `Nothing was changed: that ISBN is the one of another book, "${other.book.title}" (id in book). Ask which book is meant, or leave isbn out`,
+          `Nothing was changed: that ISBN is the one of another book, ${JSON.stringify(other.book.title)} (id in book). Ask which book is meant, or leave isbn out`,
           { book: knownLine(other) },
         );
       }
@@ -491,7 +529,7 @@ export const addToBook = defineTool({
       if (theirs) {
         throw new Refusal(
           "already_borrowed",
-          `Nothing was changed: this book is recorded as borrowed from ${theirs.contact.name} since ${theirs.startedOn} already, perhaps by an earlier call of yours`,
+          `Nothing was changed: this book is recorded as borrowed from ${theirs.contact.name} since ${theirs.startedOn} already, perhaps by an earlier call of yours. If it was given back in between, record that with return_book first and then call again`,
           { since: theirs.startedOn },
         );
       }
@@ -502,14 +540,14 @@ export const addToBook = defineTool({
       await assertPlace(api, locationId);
       const alike = book.copies.filter(
         (copy) =>
-          (copy.format ?? undefined) === format &&
+          (format === undefined || copy.format === format) &&
           copy.location?.id === locationId &&
           !input.differentFrom.includes(copy.id),
       );
       if (alike.length) {
         return asks(
           "maybe_known_copy",
-          "The book already has a printed copy of this format in this place (in copies). Nothing was changed. It may be the one you have just added. Only if the person says they have one more, call add_to_book again with differentFrom listing the ids of all copies named here.",
+          "The book already has a printed copy in this place that may be of this format (in copies). Nothing was changed. It may be the one you have just added. Only if the person says they have one more, call add_to_book again with differentFrom listing the ids of all copies named here as well as those already in differentFrom.",
           { copies: alike.map(copyLine) },
         );
       }
@@ -534,13 +572,9 @@ export const addToBook = defineTool({
           }),
         ),
       );
-      added.borrowedFrom = {
-        name: loan.contact.name,
-        since: loan.startedOn,
-        dueOn: loan.dueOn ?? undefined,
-      };
+      added.borrowedFrom = loanedBy(loan);
       if (newPerson && "id" in contact) {
-        notes.push(`${loan.contact.name} was known already; nobody was added.`);
+        notes.push(knownAlready(loan.contact.name));
       }
     } else {
       const changed = await then(

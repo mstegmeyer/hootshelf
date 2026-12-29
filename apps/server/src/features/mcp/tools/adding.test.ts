@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bookFile } from "../../../db/schema.ts";
 import { createTestApp } from "../../../test/app.ts";
 import { connectMcp } from "../../../test/mcp.ts";
 import { recordedResponse } from "../../metadata/fixtures/recorded.ts";
@@ -41,9 +42,10 @@ const jpeg = async () =>
       .toBuffer(),
   );
 
-async function setup() {
+async function setup(env: Record<string, string> = {}) {
   const app = createTestApp({
     DNB_COVERS_URL: "https://portal.dnb.de/opac/mvb/cover",
+    ...env,
   });
   const token = await app.setupAdmin();
   const send = async (path: string, body?: unknown, method = "POST") => {
@@ -108,6 +110,9 @@ describe("add_book", () => {
         genre: expect.any(String),
         binding: "paperback",
         cover: true,
+        subtitle: "Roman",
+        language: "de",
+        description: false,
       },
       notes: [],
     });
@@ -172,8 +177,11 @@ describe("add_book", () => {
       as: "owned",
     });
     expect(first.data.notes).toEqual([
-      'The catalogue puts it in the series "harry potter" (position 2), which the library does not have, so no series was set.',
+      "The catalogue names a series that the library does not have (in outsideText), so no series was set.",
     ]);
+    expect(first.data.outsideText).toEqual({
+      series: { name: "harry potter", position: 2 },
+    });
     expect((await bookOf(first.data.book.id)).series).toBeNull();
     expect((await send("/series", undefined, "GET")).items).toEqual([]);
 
@@ -185,9 +193,156 @@ describe("add_book", () => {
       differentFrom: [first.data.book.id],
     });
     expect(second.data.notes).toEqual([]);
-    expect((await bookOf(second.data.book.id)).series).toMatchObject({
+    expect(second.data).not.toHaveProperty("outsideText");
+    expect(second.data.fromCatalogue.series).toEqual({
       name: "Harry Potter",
+      position: 2,
     });
+  });
+
+  /** Google Books alone answers, with `info` about the ISBN. */
+  function stubVolume(info: object) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        const url = new URL(input);
+        if (url.hostname === "www.googleapis.com") {
+          return Response.json({ items: [{ volumeInfo: info }] });
+        }
+        const { status, body } = recordedResponse(
+          new URL(url.href.replace(isbn, "9780000000002")),
+        );
+        return new Response(body, { status });
+      }),
+    );
+  }
+
+  it("brings a catalogue's values within what a book takes", async () => {
+    const { call, bookOf } = await setup({ GOOGLE_BOOKS_API_KEY: "key" });
+    stubVolume({
+      title: `${"t".repeat(499)} and more`,
+      subtitle: "s".repeat(600),
+      authors: Array.from({ length: 21 }, (_, i) =>
+        i ? `Author ${i}` : "a".repeat(201),
+      ),
+      description: "d".repeat(10_001),
+      publishedDate: "1997",
+      pageCount: 10_000_000,
+    });
+    const { data } = await call("add_book", { isbn, as: "owned" });
+    const stored = await bookOf(data.book.id);
+    expect(stored.title).toBe("t".repeat(499));
+    expect(stored.subtitle).toBe("s".repeat(500));
+    expect(stored.authors).toHaveLength(20);
+    expect(stored.authors[0]).toBe("a".repeat(200));
+    expect(stored.description).toBe("d".repeat(10_000));
+    expect(data.fromCatalogue.description).toBe(true);
+    expect(stored.pageCount).toBeNull();
+    expect(data.fromCatalogue).not.toHaveProperty("pages");
+  });
+
+  it("leaves out a series position that a book does not take", async () => {
+    const { call, send, bookOf } = await setup();
+    await send("/series", { name: "Harry Potter" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        const url = new URL(input);
+        if (!url.hostname.includes("openlibrary")) {
+          const { status, body } = recordedResponse(url);
+          return new Response(body, { status });
+        }
+        return Response.json(
+          url.pathname.startsWith("/isbn/")
+            ? { series: ["harry potter #22334"] }
+            : { "ISBN:9780747538493": { title: "Chamber of Secrets" } },
+        );
+      }),
+    );
+    const { data } = await call("add_book", {
+      isbn: "9780747538493",
+      as: "owned",
+    });
+    expect(data.fromCatalogue.series).toEqual({ name: "Harry Potter" });
+    expect((await bookOf(data.book.id)).series.name).toBe("Harry Potter");
+  });
+
+  it("says that the book was added when its loan cannot be read", async () => {
+    const { call, books, db } = await setup();
+    const prepare = db.$client.prepare.bind(db.$client);
+    vi.spyOn(db.$client, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes('"loan"."note"')) throw new Error("broken");
+      return prepare(sql);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { data } = await call("add_book", {
+      title: "Emma",
+      as: "borrowed",
+      person: "Sophie",
+      newPerson: true,
+      day: "2026-01-05",
+    });
+    expect(data.error.message).toMatch(/^The book was added, but /);
+    vi.restoreAllMocks();
+    expect(await books()).toBe(1);
+  });
+
+  it.each(["known_isbn", "maybe_known"])(
+    "does not take a file for the printed copy, %s",
+    async (reason) => {
+      const { call, send, db } = await setup();
+      const book = await send("/books", {
+        ...byHand,
+        as: undefined,
+        isbns: reason === "known_isbn" ? [isbn] : [],
+        wantToRead: true,
+      });
+      db.insert(bookFile)
+        .values({
+          bookId: book.id,
+          format: "epub",
+          path: "emma.epub",
+          size: 1,
+          sha256: "a",
+          uploadSha256: "a",
+        })
+        .run();
+      const { data } = await call("add_book", {
+        ...byHand,
+        ...(reason === "known_isbn" ? { isbn } : {}),
+      });
+      expect(data.reason).toBe(reason);
+      const found = data.books?.[0] ?? data;
+      expect(found.files).toEqual(["epub"]);
+      expect(found).not.toHaveProperty("copies");
+      expect(data.message).toContain("Without copies");
+      expect(data.message).not.toContain("(inLibrary), it may be");
+    },
+  );
+
+  it("asks too about a book of this title that has no author", async () => {
+    const { call, send, books } = await setup();
+    const typed = await send("/books", { title: "Momo", copy: {} });
+    const args = { title: "Momo", authors: ["Michael Ende"], as: "owned" };
+    const { data } = await call("add_book", args);
+    expect(data.reason).toBe("maybe_known");
+    expect(data.books.map((book: { id: string }) => book.id)).toEqual([
+      typed.id,
+    ]);
+    expect(await books()).toBe(1);
+  });
+
+  it("goes on to a third book when the ids are added up", async () => {
+    const { call, send, books } = await setup();
+    const a = await send("/books", { ...byHand, as: undefined, copy: {} });
+    const args = { ...byHand, differentFrom: [a.id] };
+    const b = (await call("add_book", args)).data.book.id;
+    const question = await call("add_book", args);
+    expect(question.data.message).toContain("already in differentFrom");
+    expect(question.data.books.map((x: { id: string }) => x.id)).toEqual([b]);
+    const c = await call("add_book", { ...args, differentFrom: [a.id, b] });
+    expect(c.data.done).toBe(true);
+    expect(await books()).toBe(3);
   });
 
   it("adds borrowed and wanted books", async () => {
@@ -506,6 +661,7 @@ describe("add_to_book", () => {
     const added = await call("add_to_book", {
       bookId: book.id,
       as: "copy",
+      format: "hardcover",
       isbn: otherIsbn,
     });
     expect(added.data.isbnStored).toBe(otherIsbn);
@@ -572,6 +728,38 @@ describe("add_to_book", () => {
     }
   });
 
+  it("asks about every copy there when the format is not said", async () => {
+    const { call, book, bookOf } = await withBook();
+    const { data } = await call("add_to_book", { bookId: book.id, as: "copy" });
+    expect(data.reason).toBe("maybe_known_copy");
+    expect(data.copies).toEqual([
+      { id: book.copies[0].id, format: "paperback" },
+    ]);
+    expect((await bookOf(book.id)).copies).toHaveLength(1);
+  });
+
+  it("goes on to a third copy when the ids are added up", async () => {
+    const { call, book, bookOf } = await withBook();
+    const args = {
+      bookId: book.id,
+      as: "copy",
+      format: "paperback",
+      differentFrom: [book.copies[0].id],
+    };
+    const second = (await call("add_to_book", args)).data.copy.id;
+    const question = await call("add_to_book", args);
+    expect(question.data.message).toContain("already in differentFrom");
+    expect(question.data.copies.map((x: { id: string }) => x.id)).toEqual([
+      second,
+    ]);
+    const third = await call("add_to_book", {
+      ...args,
+      differentFrom: [book.copies[0].id, second],
+    });
+    expect(third.data.done).toBe(true);
+    expect((await bookOf(book.id)).copies).toHaveLength(3);
+  });
+
   it("records a borrowed one, once for a person", async () => {
     const { call, book, borrowedOf } = await withBook();
     const args = {
@@ -595,6 +783,7 @@ describe("add_to_book", () => {
       code: "already_borrowed",
       since: "2026-01-05",
     });
+    expect(again.data.error.message).toContain("return_book");
     expect(await borrowedOf(book.id)).toHaveLength(1);
     const other = await call("add_to_book", { ...args, person: "Anna" });
     expect(other.data.done).toBe(true);
@@ -638,6 +827,7 @@ describe("add_to_book", () => {
     const { data } = await call("add_to_book", {
       bookId: book.id,
       as: "copy",
+      format: "hardcover",
       isbn,
     });
     expect(data.error.message).toMatch(/^The ISBN was stored, but /);
