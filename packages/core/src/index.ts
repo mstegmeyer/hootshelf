@@ -207,6 +207,14 @@ export {
   spokenLineAt,
   spokenLinePlace,
 } from "./read-along.ts";
+export {
+  finishedFormat,
+  type LatestEntry,
+  loggedFormat,
+  ownedFormats,
+  type ReadFormat,
+  readFormats,
+} from "./read-format.ts";
 export { startsNewReadThrough } from "./read-through.ts";
 export {
   dateSteps,
