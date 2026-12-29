@@ -1,6 +1,6 @@
-import { fold, mayBeSameBook } from "@hootshelf/core";
+import { fold, mayBeSameBook, withoutBrackets } from "@hootshelf/core";
 import { copyDetails } from "@hootshelf/queries";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
   book,
@@ -21,6 +21,8 @@ export type Wanted = {
   authors: string[];
 };
 
+type Named = Pick<Wanted, "title" | "authors">;
+
 export type MatchReason = "isbn" | "title_author";
 
 /** A title or name as `sameTitleAndAuthor` compares it. */
@@ -36,10 +38,7 @@ const comparableName = (name?: string) =>
  * titles and first authors match, ignoring case, accents, punctuation,
  * spacing and the order of the author's names.
  */
-export const sameTitleAndAuthor = (
-  a: { title: string; authors: string[] },
-  b: { title: string; authors: string[] },
-) => {
+export const sameTitleAndAuthor = (a: Named, b: Named) => {
   const title = comparable(a.title);
   return (
     title.length > 0 &&
@@ -47,6 +46,15 @@ export const sameTitleAndAuthor = (
     comparableName(a.authors[0]) === comparableName(b.authors[0])
   );
 };
+
+/**
+ * Whether two books are the same but for brackets after one of the titles,
+ * which name a series, volume or edition. Brackets after both that differ may
+ * be two volumes'.
+ */
+const sameButForBrackets = (a: Named, b: Named) =>
+  sameTitleAndAuthor({ ...a, title: withoutBrackets(a.title) }, b) ||
+  sameTitleAndAuthor(a, { ...b, title: withoutBrackets(b.title) });
 
 /**
  * The wanted book's ISBNs, except those that a book of the library has whose
@@ -71,7 +79,8 @@ export function ownIsbns(db: Db, wanted: Wanted) {
 
 /**
  * Finds the books of the library a lookup's results may be: the book that has
- * one of their ISBNs, then the books with the same title and first author. A
+ * one of their ISBNs, then the books with the same title and first author, last
+ * those whose title differs in brackets at its end (see `isCertainMatch`). A
  * match tells what the household has of the book and the user's reading of
  * it, so that a client can choose between adding to it and adding a new book.
  * Queries indexed folded title / sort key columns instead of scanning every book.
@@ -80,21 +89,24 @@ export function createMatcher(db: Db, userId: string) {
   const byTitle = (wanted: Wanted) => {
     if (comparable(wanted.title).length === 0) return [];
     const foldedTitle = fold(wanted.title);
+    const bareTitle = fold(withoutBrackets(wanted.title));
     const foldedSortKey = fold(guessSortKey(wanted.authors));
     const candidates = db
       .select({ id: book.id, title: book.title, authors: book.authors })
       .from(book)
       .where(
         or(
-          eq(book.foldedTitle, foldedTitle),
+          inArray(book.foldedTitle, [foldedTitle, bareTitle]),
+          // The title with brackets after it, as a range that the index serves.
+          between(book.foldedTitle, `${bareTitle} (`, `${bareTitle} [\uffff`),
           eq(book.foldedSortKey, foldedSortKey),
         ),
       )
       .orderBy(asc(book.createdAt), asc(book.id))
       .all();
-    return candidates
-      .filter((b) => sameTitleAndAuthor(b, wanted))
-      .map((b) => b.id);
+    return [sameTitleAndAuthor, sameButForBrackets].flatMap((isSame) =>
+      candidates.filter((b) => isSame(b, wanted)).map((b) => b.id),
+    );
   };
 
   return (wanted: Wanted) => {

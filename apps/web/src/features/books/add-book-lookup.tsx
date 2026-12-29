@@ -235,7 +235,7 @@ function SearchResult({
           </span>
         )}
       </span>
-      {isInLibrary(candidate.matches) && (
+      {isInLibrary(candidate) && (
         <span className="shrink-0 rounded-full bg-sidebar px-2.5 py-0.5 font-medium text-accent text-xs">
           {t("add.inYourLibrary")}
         </span>

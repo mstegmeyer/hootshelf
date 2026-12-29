@@ -9,18 +9,47 @@ const bracketsAtEnd = /[([][^()[\]]*[)\]][\s*]*$/;
 /** At most two digits after zeros, which keeps "Fahrenheit 451 - Roman" a title. */
 const seriesPrefix = /^(?:\D*\D\s?)?0*\d{1,2}\s+[-–—]\s+(?=\S)/;
 const subtitleStart = /:\s+|\s[-–—]\s+/;
+/** What names a volume in the languages of the app; four digits are a year. */
+const volumeWord =
+  /^(?:\d{1,3}|[ivx]+|of|von|sur|de|di|van|book|volume|vol|part|no|band|bd|buch|teil|nr|tome|livre|partie|libro|tomo|volumen|parte|boek|deel)$/;
 
 const wordsOf = (text: string): string[] =>
   fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
-function partsOf({ title, subtitle }: Named) {
+/** The title without brackets at its end, which name a series, volume or edition. */
+export function withoutBrackets(title: string) {
   let tidy = "";
   let shorter = title.trim();
   while (shorter && shorter !== tidy) {
     tidy = shorter;
     shorter = tidy.replace(bracketsAtEnd, "").trimEnd();
   }
-  tidy = tidy.replace(seriesPrefix, "");
+  return tidy;
+}
+
+/** Whether brackets at the title's end name a volume but not of what: "(Band 2)". */
+const namesBareVolume = (title: string) =>
+  title
+    .trim()
+    .slice(withoutBrackets(title).length)
+    .split(/[()[\]]/)
+    .map(wordsOf)
+    .some(
+      (words) =>
+        words.length > 0 && words.every((word) => volumeWord.test(word)),
+    );
+
+/**
+ * Whether two titles that are the same without their brackets may be two
+ * volumes' all the same: "One Piece" is a series, so "One Piece (Band 2)" may
+ * be another book, while "The Mistake (Off-Campus Book 2)" is "The Mistake".
+ */
+export const mayBeOtherVolume = (a: string, b: string) =>
+  namesBareVolume(a) !== namesBareVolume(b) &&
+  wordsOf(a).join(" ") !== wordsOf(b).join(" ");
+
+function partsOf({ title, subtitle }: Named) {
+  const tidy = withoutBrackets(title).replace(seriesPrefix, "");
   const [main = tidy] = tidy.split(subtitleStart, 1);
   return { main, rest: `${tidy.slice(main.length)} ${subtitle ?? ""}` };
 }

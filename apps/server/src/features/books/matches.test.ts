@@ -94,7 +94,7 @@ describe("createMatcher", () => {
   type Named = { title: string; authors: string[] };
   const named = (title: string, ...authors: string[]) => ({ title, authors });
 
-  async function matchesOf(stored: Named, wanted: Named) {
+  async function matchesOf(stored: Named | Named[], wanted: Named) {
     const { db, clock, auth } = createTestApp();
     const user = await createUser(auth, {
       name: "Ada",
@@ -102,7 +102,7 @@ describe("createMatcher", () => {
       password: "password123",
       role: "admin",
     });
-    createBook(db, user.id, stored, clock);
+    for (const book of [stored].flat()) createBook(db, user.id, book, clock);
     return createMatcher(
       db,
       user.id,
@@ -120,6 +120,21 @@ describe("createMatcher", () => {
       named("Der Herbst des Patriarchen", "García Márquez, Gabriel"),
       named("Der Herbst des Patriarchen", "Gabriel García Márquez"),
     ],
+    [
+      "a series and volume in brackets, the author's surname first",
+      named("The Mistake (Off-Campus Book 2)", "Kennedy, Elle"),
+      named("The Mistake", "Elle Kennedy"),
+    ],
+    [
+      "a series in brackets, a surname of two words first",
+      named("Der Herbst des Patriarchen [Werke]", "García Márquez, Gabriel"),
+      named("Der Herbst des Patriarchen", "Gabriel García Márquez"),
+    ],
+    [
+      "a volume in brackets, which may be another one",
+      named("One Piece (Band 2)", "Eiichiro Oda"),
+      named("One Piece", "Eiichiro Oda"),
+    ],
   ])("matches %s", async (_, untidy, tidy) => {
     expect(await matchesOf(tidy, untidy)).toEqual([
       [tidy.title, "title_author"],
@@ -129,7 +144,23 @@ describe("createMatcher", () => {
     ]);
   });
 
+  it("lists the book of the very same title first", async () => {
+    const [volume, whole] = [
+      named("One Piece (Band 2)", "Eiichiro Oda"),
+      named("One Piece", "Eiichiro Oda"),
+    ];
+    expect(await matchesOf([volume, whole], whole)).toEqual([
+      [whole.title, "title_author"],
+      [volume.title, "title_author"],
+    ]);
+  });
+
   it.each([
+    [
+      "different volumes in brackets",
+      named("One Piece (Band 1)", "Eiichiro Oda"),
+      named("One Piece (Band 2)", "Eiichiro Oda"),
+    ],
     [
       "different volumes after the title",
       named("One Piece 1", "Eiichiro Oda"),
@@ -142,12 +173,12 @@ describe("createMatcher", () => {
     ],
     [
       "the same title by another author",
-      named("The Goal", "Kennedy, Elle"),
+      named("The Goal (Off-Campus Book 4)", "Kennedy, Elle"),
       named("The Goal", "Eliyahu Goldratt"),
     ],
     [
       "the same title by an author of the same surname",
-      named("Emma", "Austen, Jane"),
+      named("Emma (Classics)", "Austen, Jane"),
       named("Emma", "Mary Austen"),
     ],
   ])("does not match %s", async (_, stored, wanted) => {

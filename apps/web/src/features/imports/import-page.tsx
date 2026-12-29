@@ -63,7 +63,7 @@ function useLookups() {
       else next.delete(key);
       return next;
     });
-  const offer = (key: string, matches: Candidate["matches"]) =>
+  const offer = (key: string, found: Candidate) =>
     queryClient.setQueryData(
       batchQuery.queryKey,
       (data) =>
@@ -72,7 +72,7 @@ function useLookups() {
           pages: data.pages.map((page) => ({
             ...page,
             items: page.items.map((item) =>
-              item.key === key ? withMatches(item, matches) : item,
+              item.key === key ? withMatches(item, found) : item,
             ),
           })),
         },
@@ -85,7 +85,7 @@ function useLookups() {
     try {
       const answer = await lookUpItem(item.key);
       lookup = lookedUp(item, answer);
-      if (answer.match) offer(item.key, answer.match.matches);
+      if (answer.match) offer(item.key, answer.match);
     } catch {
       lookup = { state: "failed", reason: "unavailable" };
     }
@@ -104,7 +104,7 @@ function useLookups() {
       ? await lookupIsbn(candidate.isbn13).catch(() => null)
       : null;
     set(item.key, picked(item, candidate, full, candidates));
-    offer(item.key, candidate.matches);
+    offer(item.key, candidate);
   };
 
   return {

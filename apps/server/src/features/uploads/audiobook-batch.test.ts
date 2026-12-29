@@ -378,6 +378,22 @@ describe("the bulk import of audiobooks", () => {
     expect(stored.some((path) => path.endsWith("Emma (2).mp3"))).toBe(true);
   });
 
+  it("proposes a new book beside one that may be another volume", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Dune", []);
+    copyWithAlbum("01 one.mp3", app.at("1.mp3"), "Dune");
+    await app.apply({ key: "1.mp3", action: "attach", bookId });
+    copyWithAlbum("02 two.mp3", app.at("2.mp3"), "Dune (Band 2)");
+    expect(await app.propose()).toMatchObject([
+      {
+        proposal: "new",
+        bookId: null,
+        problem: null,
+        matches: [{ book: { id: bookId } }],
+      },
+    ]);
+  });
+
   it("names a set of discs without the disc and finds its book", async () => {
     const app = await setup();
     const bookId = await app.addBook("Dune", []);

@@ -3,6 +3,7 @@ import {
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
+  isCertainMatch,
   isInLibrary,
   matchesToChoose,
   type PlanMatch,
@@ -197,22 +198,70 @@ describe("planAddToMatch", () => {
 });
 
 describe("isInLibrary", () => {
-  const match = { reason: "isbn", copies: [], files: [], borrowed: null };
+  const match = {
+    book: { title: "One Piece" },
+    reason: "isbn",
+    copies: [] as unknown[],
+    files: [] as unknown[],
+    borrowed: null as unknown,
+  };
   const sameTitle = { ...match, reason: "title_author" };
+  const isHeld = (matches: (typeof match)[], title = "One Piece") =>
+    isInLibrary({ title, matches });
 
   it("is true for a copy, a file or a borrowed book with the ISBN", () => {
-    expect(isInLibrary([{ ...match, copies: [{}] }])).toBe(true);
-    expect(isInLibrary([{ ...match, files: [{}] }])).toBe(true);
-    expect(isInLibrary([{ ...match, borrowed: {} }])).toBe(true);
+    expect(isHeld([{ ...match, copies: [{}] }])).toBe(true);
+    expect(isHeld([{ ...match, files: [{}] }])).toBe(true);
+    expect(isHeld([{ ...match, borrowed: {} }])).toBe(true);
   });
 
   it("is true for a held book with the same title and author", () => {
-    expect(isInLibrary([match, { ...sameTitle, copies: [{}] }])).toBe(true);
+    expect(isHeld([match, { ...sameTitle, copies: [{}] }])).toBe(true);
   });
 
   it("is false for a book only known", () => {
-    expect(isInLibrary([match])).toBe(false);
-    expect(isInLibrary([sameTitle])).toBe(false);
-    expect(isInLibrary([])).toBe(false);
+    expect(isHeld([match])).toBe(false);
+    expect(isHeld([sameTitle])).toBe(false);
+    expect(isHeld([])).toBe(false);
+  });
+
+  it("is false when the held book may be another volume", () => {
+    expect(isHeld([{ ...sameTitle, copies: [{}] }], "One Piece (Band 2)")).toBe(
+      false,
+    );
+  });
+});
+
+describe("a match by title and author", () => {
+  const isCertain = (a: string, b: string, reason = "title_author") => {
+    const certain = isCertainMatch(a, { reason, book: { title: b } });
+    expect(isCertainMatch(b, { reason, book: { title: a } })).toBe(certain);
+    return certain;
+  };
+
+  it.each([
+    ["The Mistake", "The Mistake"],
+    ["The Mistake (Off-Campus Book 2)", "The Mistake"],
+    ["Dune (Dune #1)", "Dune"],
+    ["Dune (1965)", "Dune"],
+    ["Der Vorleser [Roman]", "Der Vorleser"],
+    ["One Piece (Band 2)", "One Piece (Band 2)"],
+    ["Faust (2)", "Faust 2"],
+  ])("is certain for %s and %s", (a, b) => {
+    expect(isCertain(a, b)).toBe(true);
+  });
+
+  it.each([
+    "One Piece (Band 2)",
+    "One Piece (Book 2 of 3)",
+    "One Piece [Vol. II]",
+    "One Piece (#2)",
+    "One Piece (Tome 2) (French Edition)",
+  ])("may be another volume for One Piece and %s", (title) => {
+    expect(isCertain(title, "One Piece")).toBe(false);
+  });
+
+  it("is certain whatever the titles when the ISBN is the same", () => {
+    expect(isCertain("One Piece (Band 2)", "One Piece", "isbn")).toBe(true);
   });
 });

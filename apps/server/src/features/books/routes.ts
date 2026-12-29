@@ -212,7 +212,7 @@ export const BookMatch = z
     }),
     reason: z.enum(["isbn", "title_author"]).openapi({
       description:
-        "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition",
+        "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles",
     }),
     copies: z.array(Copy).openapi({ description: "The household's copies" }),
     files: z
@@ -537,7 +537,7 @@ export const booksRoutes = createRouter()
       tags: ["Books"],
       summary: "Find the books the household knows",
       description:
-        "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation and spacing; `title` without `author` only finds books without an author. At most 20.",
+        "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation, spacing, the order of the author's names and brackets after one of the titles; `title` without `author` only finds books without an author. At most 20.",
       request: { query: KnownQuery },
       responses: {
         200: json(z.object({ items: z.array(KnownBook) }), "The books found"),

@@ -213,6 +213,19 @@ function hasReadingEntry(
   );
 }
 
+/**
+ * The match that a row may be joined to unasked. A title that is only the same
+ * without its brackets, such as "(Band 2)", is none: the preview would choose
+ * it, and a book the user wants to add would not be created.
+ */
+const sureMatch = (
+  matches: Match[],
+  wanted: { title: string; authors: string[] },
+) =>
+  matches.find(
+    ({ reason, book }) => reason === "isbn" || sameTitleAndAuthor(book, wanted),
+  );
+
 function toImportMatch(
   db: Db,
   userId: string,
@@ -246,11 +259,7 @@ function buildInitialRows(
 ): ReadingImportRow[] {
   const match = createMatcher(db, userId);
   return parsedRows.map((row, index) => {
-    const [best] = match({
-      isbns: row.isbns,
-      title: row.title,
-      authors: row.authors,
-    });
+    const best = sureMatch(match(row), row);
     const matched = toImportMatch(db, userId, best, row.status, row.endedOn);
     return {
       ...row,
@@ -368,7 +377,7 @@ function attachCandidateToRow(
   const bestMatch = toImportMatch(
     db,
     userId,
-    enriched.matches[0],
+    sureMatch(enriched.matches, found),
     row.status,
     row.endedOn,
   );
@@ -626,7 +635,10 @@ function applyInTransaction(
         const fromLibrary =
           allIsbns.length > 0
             ? findExistingBookByIsbns(db, allIsbns)
-            : matchLibrary({ isbns: [], title, authors })[0]?.book.id;
+            : sureMatch(matchLibrary({ isbns: [], title, authors }), {
+                title,
+                authors,
+              })?.book.id;
 
         if (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) {
           bookId = (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) as string;
