@@ -21,6 +21,7 @@ Older versions are described on the
 ### Fixed
 
 - Open Library lookups are faster, fail less often and show ISBNs again.
+- Web app: a click in the header of the Library and Loans pages is no longer lost while the page loads.
 
 ### Good to know
 
