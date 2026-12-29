@@ -89,9 +89,19 @@ describe("loans", () => {
     expect(
       (await call(`/loans/returned?bookId=${momo.id}`)).body,
     ).toMatchObject({ total: 0, items: [] });
+    const borrow = async (bookId: string) =>
+      (
+        await call("/loans/borrowed", "POST", {
+          bookId,
+          contact: { name: "Sophie" },
+          startedOn: "2026-10-02",
+        })
+      ).body;
+    await borrow(momo.id);
+    const borrowed = await borrow(dune.id);
     expect(
-      (await call(`/loans/borrowed?bookId=${momo.id}`)).body,
-    ).toMatchObject({ total: 0, items: [] });
+      (await call(`/loans/borrowed?bookId=${dune.id}`)).body,
+    ).toMatchObject({ total: 1, items: [{ id: borrowed.id }] });
   });
 
   it("allows one active loan per copy", async () => {
