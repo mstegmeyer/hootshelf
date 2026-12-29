@@ -27,9 +27,10 @@ Everything runs through pnpm, which also provides the pinned Node runtime (`pnpm
 
 User docs are in `wiki/`, published to the GitHub wiki when a version is tagged. Link pages as `Page-Name.md` and images as `images/<name>.webp`.
 
-## Releases
+## Changelog and releases
 
-Never publish a release with only the generated list of pull requests. Its important changes go into `CHANGELOG.md` first, in a pull request of its own; the GitHub release and both app stores take their texts from there. See "Releases" in `CONTRIBUTING.md`.
+- A pull request that changes something for the people who use Hootshelf adds one short line to the top version in `CHANGELOG.md`, and to both "App stores" parts if they notice it in the phone apps. If that version is already released (`gh release list`), start a section for the next minor version.
+- Never publish a release with only the generated list of pull requests: the GitHub release and both app stores take their texts from the changelog. See "Releases" in `CONTRIBUTING.md`.
 
 ## Commits
 

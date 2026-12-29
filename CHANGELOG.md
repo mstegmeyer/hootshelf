@@ -1,6 +1,6 @@
 # Changelog
 
-What changed for the people who use Hootshelf, written once per release. The
+What changed for the people who use Hootshelf, in one short line each. The
 parts under "App stores" go to Google Play and the App Store, the others start
 the release notes on GitHub. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
 Older versions are described on the
