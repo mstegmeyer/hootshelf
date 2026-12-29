@@ -21,8 +21,8 @@ Older versions are described on the
 ### Fixed
 
 - Open Library lookups are faster, fail less often and show ISBNs again.
-- Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 - Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
+- Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 
 ### Good to know
 
