@@ -1015,3 +1015,16 @@ test("an answer closes the question before the reloads are done", async ({
   await expect(undoButton(page)).toBeVisible();
   held.resolve();
 });
+
+test("details that never arrive do not hold back the undo", async ({
+  page,
+}) => {
+  const book = await openBookInTwoForms(page);
+  await expect(yourReading(page)).toBeVisible();
+  await page.route(`**/api/v1/books/${book.id}`, () => {});
+  await clickFinished(page);
+
+  // The app gives the details a few seconds.
+  await expect(undoButton(page)).toBeVisible({ timeout: 10_000 });
+  await expect(formatQuestion(page)).toHaveCount(0);
+});

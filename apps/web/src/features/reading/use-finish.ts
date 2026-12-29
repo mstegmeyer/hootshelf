@@ -125,8 +125,11 @@ export function useConfirmFinished() {
     const { current, borrowedFrom } = state;
     if (current && current.format === null) {
       // Not through the query cache: the refresh that follows a finish would
-      // restart the request with retries, and offline it would wait.
-      const details = await fetchBook(book.id).catch(() => null);
+      // restart the request with retries, and offline it would wait. The time
+      // limit keeps a hanging request from holding back the toast.
+      const details = await fetchBook(book.id, AbortSignal.timeout(4000)).catch(
+        () => null,
+      );
       if (details && formatsOf(details, borrowedFrom).length > 1) {
         askFormat({
           book: details,
