@@ -1,6 +1,5 @@
-import { clock, extraIsbns, normalizeIsbn } from "@hootshelf/core";
+import { clock, extraIsbns, normalizeIsbn, plainText } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
-import { comparable } from "../../books/matches.ts";
 import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
 import {
@@ -147,7 +146,7 @@ export function addUpload(api: Api, input: Input) {
     };
 
     // As without an upload, so that two ways to the same book take turns.
-    return inTurn(`mcp:add:${comparable(title)}`, async () => {
+    return inTurn(`mcp:add:${plainText(title)}`, async () => {
       const same = (await sameBooks(api, title, book.authors ?? [])).filter(
         (item) => !differentFrom.includes(item.book.id),
       );

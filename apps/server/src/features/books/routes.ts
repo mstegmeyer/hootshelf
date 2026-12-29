@@ -275,13 +275,17 @@ const KnownQuery = z
         items: { type: "string" },
         description: "The authors that go with `title`, the first one first",
       }),
+    subtitle: z.string().trim().min(1).optional().openapi({
+      description:
+        "Goes with `title`: also finds a book whose title has this subtitle in it",
+    }),
     isbn: Isbn.optional(),
   })
   .refine(
-    ({ q, title, author, isbn }) =>
+    ({ q, title, author, subtitle, isbn }) =>
       q === undefined
         ? title !== undefined || isbn !== undefined
-        : title === undefined && author === undefined && isbn === undefined,
+        : [title, author, subtitle, isbn].every((it) => it === undefined),
     { message: "Give either q, or title and/or isbn" },
   );
 
@@ -550,7 +554,7 @@ export const booksRoutes = createRouter()
       tags: ["Books"],
       summary: "Find the books the household knows",
       description:
-        "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation, spacing, the order of the author's names and brackets after one of the titles; `title` without `author` only finds books without an author. At most 20.",
+        "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` and `subtitle` go with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation, spacing, the order of the author's names, brackets after one of the titles and a subtitle that only one of the titles has in it; `title` without `author` only finds books without an author. At most 20.",
       request: { query: KnownQuery },
       responses: {
         200: json(z.object({ items: z.array(KnownBook) }), "The books found"),
@@ -558,10 +562,21 @@ export const booksRoutes = createRouter()
       },
     }),
     (c) => {
-      const { q, title = "", author = [], isbn } = c.req.valid("query");
+      const {
+        q,
+        title = "",
+        subtitle,
+        author = [],
+        isbn,
+      } = c.req.valid("query");
       const wanted =
         q === undefined
-          ? { title, authors: [author].flat(), isbns: isbn ? [isbn] : [] }
+          ? {
+              title,
+              subtitle,
+              authors: [author].flat(),
+              isbns: isbn ? [isbn] : [],
+            }
           : { q };
       return c.json({ items: findKnown(c.var.db, c.var.user.id, wanted) }, 200);
     },

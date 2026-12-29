@@ -1,7 +1,7 @@
 // The plan for adding to a book that is already in the library, shared by the
 // web and the phone. Inputs are plain types: the fields the rule reads.
 
-import { mayBeOtherVolume } from "./title-match.ts";
+import { areSameButForBrackets, mayBeOtherVolume } from "./title-match.ts";
 
 export type MatchFormat = "paperback" | "hardcover" | "other";
 export type MatchFileFormat = "epub" | "pdf" | "audio";
@@ -61,10 +61,13 @@ type NamedMatch = { reason: string; book: { title: string } };
 
 /**
  * Whether a match of the book called `title` is that book beyond doubt. One
- * that may be another volume is only offered: nothing is added to it unasked.
+ * that may be another volume, or whose title has the subtitle in it, is only
+ * offered: nothing is added to it unasked.
  */
 export const isCertainMatch = (title: string, match: NamedMatch) =>
-  match.reason === "isbn" || !mayBeOtherVolume(title, match.book.title);
+  match.reason === "isbn" ||
+  (areSameButForBrackets(title, match.book.title) &&
+    !mayBeOtherVolume(title, match.book.title));
 
 /**
  * Whether the household holds a book that a catalogue result matches, by its

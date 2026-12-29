@@ -135,6 +135,14 @@ describe("createMatcher", () => {
       named("One Piece (Band 2)", "Eiichiro Oda"),
       named("One Piece", "Eiichiro Oda"),
     ],
+    [
+      "a subtitle that is part of the other title",
+      {
+        ...named("Stay Away from Gretchen", "Susanne Abel"),
+        subtitle: "Eine unmögliche Liebe",
+      },
+      named("Stay Away from Gretchen - Eine unmögliche Liebe", "Abel, Susanne"),
+    ],
   ])("matches %s", async (_, untidy, tidy) => {
     expect(await matchesOf(tidy, untidy)).toEqual([
       [tidy.title, "title_author"],
@@ -169,6 +177,14 @@ describe("createMatcher", () => {
     [
       "volumes that only their subtitles tell apart",
       named("Star Wars", "Timothy Zahn"),
+      named("Star Wars: Dark Force Rising", "Timothy Zahn"),
+    ],
+    [
+      "a subtitle that is another one than in the other title",
+      {
+        ...named("Star Wars", "Timothy Zahn"),
+        subtitle: "Heir to the Empire",
+      },
       named("Star Wars: Dark Force Rising", "Timothy Zahn"),
     ],
     [

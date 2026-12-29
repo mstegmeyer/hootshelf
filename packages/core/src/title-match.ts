@@ -13,6 +13,10 @@ const subtitleStart = /:\s+|\s[-–—]\s+/;
 const volumeWord =
   /^(?:\d{1,3}|[ivx]+|of|von|sur|de|di|van|book|volume|vol|part|no|band|bd|buch|teil|nr|tome|livre|partie|libro|tomo|volumen|parte|boek|deel)$/;
 
+/** A title or name without its case, accents, punctuation and extra spaces. */
+export const plainText = (text: string) =>
+  fold(text).replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
+
 const wordsOf = (text: string): string[] =>
   fold(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -25,6 +29,21 @@ export function withoutBrackets(title: string) {
     shorter = tidy.replace(bracketsAtEnd, "").trimEnd();
   }
   return tidy;
+}
+
+/**
+ * Whether two titles are the same but for brackets after one of them, which
+ * name a series, volume or edition. Brackets after both that differ may be two
+ * volumes'.
+ */
+export function areSameButForBrackets(a: string, b: string) {
+  const areSame = (x: string, y: string) =>
+    plainText(x) !== "" && plainText(x) === plainText(y);
+  return (
+    areSame(a, b) ||
+    areSame(withoutBrackets(a), b) ||
+    areSame(a, withoutBrackets(b))
+  );
 }
 
 /** Whether brackets at the title's end name a volume but not of what: "(Band 2)". */

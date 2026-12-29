@@ -1,7 +1,6 @@
-import { extraIsbns, fold, maxPages } from "@hootshelf/core";
+import { extraIsbns, fold, maxPages, plainText } from "@hootshelf/core";
 import { z } from "zod";
 import { bookFormats } from "../../../db/schema.ts";
-import { comparable } from "../../books/matches.ts";
 import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
 import { inTurn } from "../../files/turns.ts";
@@ -245,7 +244,7 @@ export const addBook = defineTool({
     };
 
     // Two ISBNs of one book may be added side by side.
-    const turn = `mcp:add:${comparable(book.title)}`;
+    const turn = `mcp:add:${plainText(book.title)}`;
     const added = await inTurn(turn, async () => {
       const same = (
         await sameBooks(api, book.title, book.authors ?? [])

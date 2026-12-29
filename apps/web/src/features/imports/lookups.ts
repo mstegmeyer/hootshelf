@@ -1,4 +1,4 @@
-import { isCertainMatch, isSureMatch } from "@hootshelf/core";
+import { isCertainMatch, isSureMatch, mayBeOtherVolume } from "@hootshelf/core";
 import type { Candidate } from "../books/queries";
 import { type Details, type FileBook, fetchedDetails } from "./choices";
 
@@ -200,8 +200,11 @@ export function withMatches<M extends Match, T extends Proposed<M>>(
   { title, matches }: { title: string; matches: M[] },
 ): T {
   if (matches.length === 0 || item.matches.length > 0) return item;
-  const best = matches.find((match) =>
-    [title, item.book.title].every((name) => isCertainMatch(name, match)),
+  const best = matches.find(
+    (match) =>
+      isCertainMatch(title, match) &&
+      (match.reason === "isbn" ||
+        !mayBeOtherVolume(item.book.title, match.book.title)),
   );
   if (!best) return { ...item, matches };
   const isTaken = best.files.some(({ format }) =>

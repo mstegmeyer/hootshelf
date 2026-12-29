@@ -261,8 +261,11 @@ export {
   trackAt,
 } from "./timeline.ts";
 export {
+  areSameButForBrackets,
   isSureMatch,
+  mayBeOtherVolume,
   mayBeSameBook,
+  plainText,
   searchQuery,
   sharesMainTitle,
   withoutBrackets,
