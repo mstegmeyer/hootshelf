@@ -4,9 +4,16 @@ Books, pages and listening per year, for each person and the whole household.
 
 ![Statistics: books and pages per month, books per year and by genre](images/statistics.webp)
 
-Every bar opens the books behind it: a month, a year or a genre. For pages and
-listening, the list also shows how much of each book you read or heard that
-month, including books you have not finished.
+Every bar opens the books behind it: a month, a year, a format or a genre. For
+pages and listening, the list also shows how much of each book you read or heard
+that month, including books you have not finished. An icon at the end of each row
+shows whether it was read in print, as an e-book or as an audiobook.
+
+"By format" counts the finished books of the year in the same way. It appears
+once at least one of them has a format. Books you finished before version 1.1
+got theirs if you listened to them in Hootshelf or had them in only one form. The
+others are "Not specified" until you set theirs with the pencil on the book's
+page, see [Reading and progress](Reading-and-Progress.md).
 
 ## Reading goals
 

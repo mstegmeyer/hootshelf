@@ -26,9 +26,16 @@ current read-through under "Logged so far". To correct a wrong one, remove it
 there and log the right one. Removing the last page of a finished book makes it a book you are
 reading again.
 
-When you have finished a book, you can rate it with one to five stars and add a
-note. Everyone in the household sees both. The pencil next to the stars opens
-your note and the days you started and finished; either day can be unknown.
+When you finish a book that you have in more than one form, for example on paper
+and as an EPUB file, Hootshelf asks **How did you read it?** Your answer counts in
+the [statistics](Statistics.md). You can skip the question. If there is only one
+form, or if you read or listened in Hootshelf itself, it is filled in without
+asking.
+
+You can rate a finished book with one to five stars and add a note. Everyone in
+the household sees both. The pencil next to the stars opens your note, how you
+read the book (**Read as**) and the days you started and finished. Either day can
+be unknown, and a tap on the chosen form clears it.
 
 Finished too early? **Not finished yet** puts the book back to Reading. In the
 web app it is in the "···" menu of the Reading card, in the phone apps below the
