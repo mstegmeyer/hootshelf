@@ -123,7 +123,8 @@ export function useConfirmFinished() {
     state: MyReading;
   }) => {
     const { current, borrowedFrom } = state;
-    if (current && current.format === null) {
+    // A book that was read already only had its date changed.
+    if (current && current.format === null && before?.status !== "read") {
       // Not through the query cache: the refresh that follows a finish would
       // restart the request with retries, and offline it would wait. The time
       // limit keeps a hanging request from holding back the toast.
