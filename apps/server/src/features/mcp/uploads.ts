@@ -1,7 +1,8 @@
 import type { InferResponseType } from "hono/client";
 import { uploadEntry } from "../audiobooks/staged.ts";
 import { type Api, Refusal, unwrap } from "./api.ts";
-import { bookWith, type Candidate, sameBooks } from "./books.ts";
+import type { Candidate } from "./books.ts";
+import { copyLine, isOwned } from "./shapes.ts";
 
 export type Upload = InferResponseType<Api["uploads"][":id"]["$get"], 200>;
 export type Contents = NonNullable<Upload["contents"]>;
@@ -74,16 +75,19 @@ export async function withHolder(api: Api, error: unknown) {
   }
   const param = { id: String(error.details.bookId) };
   const book = await unwrap(api.books[":id"].$get({ param }));
-  const item = (await sameBooks(api, book.title, book.authors)).find(
-    (same) => same.book.id === book.id,
-  );
+  const { id, title, authors, copies, files } = book;
   return new Refusal(
     error.code,
     "This file is in the library already: the book in book has it. Nothing was changed, and there is no need to add it again",
     {
-      book: item
-        ? bookWith(item)
-        : { id: book.id, title: book.title, authors: book.authors },
+      book: {
+        id,
+        title,
+        authors,
+        inLibrary: isOwned(book),
+        copies: copies.length ? copies.map(copyLine) : undefined,
+        files: files.length ? files.map((file) => file.format) : undefined,
+      },
     },
   );
 }

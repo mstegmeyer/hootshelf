@@ -606,9 +606,14 @@ describe("add_to_book with a file", () => {
       as: "file",
       uploadId: same,
     });
-    expect(duplicate.data.error).toMatchObject({
-      code: "duplicate_file",
-      book: { id: known.id, title: "Emma" },
+    expect(duplicate.data.error.code).toBe("duplicate_file");
+    expect(duplicate.data.error.book).toEqual({
+      id: known.id,
+      title: "Emma",
+      authors: [],
+      inLibrary: true,
+      copies: [expect.objectContaining({ id: expect.any(String) })],
+      files: ["epub"],
     });
     expect(count("book_file")).toBe(1);
   });
