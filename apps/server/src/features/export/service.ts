@@ -47,6 +47,7 @@ const readingHeader = [
   "Pages",
   "Last page",
   "Last time",
+  "Format",
 ] as const;
 
 /** Format names as the app shows them; the export has no language, so English. */
@@ -57,6 +58,12 @@ const formatNames: Record<string, string> = {
   epub: "EPUB",
   pdf: "PDF",
   audio: "Audiobook",
+};
+
+const readFormatNames: Record<string, string> = {
+  print: "Print",
+  ebook: "E-book",
+  audiobook: "Audiobook",
 };
 
 const statusNames: Record<string, string> = {
@@ -253,6 +260,7 @@ export function exportReadingCsv(db: Db, userId: string): string {
       status: reading.status,
       startedOn: reading.startedOn,
       endedOn: reading.endedOn,
+      format: reading.format,
       pageCount: book.pageCount,
       latestPage: latestEntry.page,
       latestTime: latestEntry.time,
@@ -272,6 +280,7 @@ export function exportReadingCsv(db: Db, userId: string): string {
     entry.pageCount != null ? String(entry.pageCount) : "",
     entry.latestPage != null ? String(entry.latestPage) : "",
     entry.latestTime != null ? formatClock(entry.latestTime) : "",
+    entry.format ? (readFormatNames[entry.format] ?? entry.format) : "",
   ]);
 
   return toCsv(readingHeader, rows);

@@ -387,6 +387,7 @@ describe("log_progress", () => {
       status: "reading",
       startedOn: "2020-01-02",
       page: 212,
+      format: "print",
     });
     expect(data.notes).toContain(
       "The book is being read again, no longer finished on 2020-02-02.",
@@ -434,7 +435,11 @@ describe("log_progress", () => {
       correct: true,
       confirmLoss: true,
     });
-    expect(data.reading).toEqual({ status: "reading", page: 212 });
+    expect(data.reading).toEqual({
+      status: "reading",
+      page: 212,
+      format: "print",
+    });
     expect(data.notes).toContain(
       'Removed: your rating (4), your note ("Good") and the finish day (2020-03-01).',
     );
@@ -481,7 +486,7 @@ describe("set_reading_status", () => {
     });
     expect(data).toEqual({
       done: true,
-      reading: { status: "read", rating: 4, note: "Good" },
+      reading: { status: "read", rating: 4, note: "Good", format: "print" },
       notes: [],
     });
   });
@@ -537,11 +542,30 @@ describe("set_reading_status", () => {
     expect(data.reading).toEqual({
       status: "reading",
       startedOn: "2020-04-01",
-      earlier: [{ status: "read", endedOn: "2020-03-01", rating: 4 }],
+      earlier: [
+        { status: "read", endedOn: "2020-03-01", rating: 4, format: "print" },
+      ],
     });
     expect(data.notes).toEqual([
       "A new read-through began; the earlier one stays.",
     ]);
+  });
+
+  it("says how each finished read was read, where that is known", async () => {
+    const { add, set } = await setup();
+    const owned = await add();
+    expect((await set(owned, "read")).data.reading.format).toBe("print");
+    const { data } = await set(owned, "reading", { day: "2020-04-01" });
+    expect(data.reading).not.toHaveProperty("format");
+    expect(data.reading.earlier[0].format).toBe("print");
+    const elsewhere = await add({
+      title: "Elsewhere",
+      copy: undefined,
+      wantToRead: true,
+    });
+    expect((await set(elsewhere, "read")).data.reading).not.toHaveProperty(
+      "format",
+    );
   });
 
   it("refuses to abandon a finished book", async () => {
