@@ -187,6 +187,7 @@ export default {
     title: "Choisir la couverture",
     yourEdition: "Votre édition",
     otherEditions: "Autres éditions",
+    possiblyOtherEdition: "Peut-être une autre édition",
     current: "Actuelle",
     inLibrary: "Dans votre bibliothèque",
     suggested: "Suggestion",

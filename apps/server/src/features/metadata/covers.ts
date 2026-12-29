@@ -1,3 +1,4 @@
+import { searchQuery } from "@hootshelf/core";
 import type { Catalogues } from "../../config.ts";
 import { type EditionCover, openLibrary } from "./open-library.ts";
 import { askAll, isOn, previewOf, sourcesForIsbn } from "./service.ts";
@@ -19,14 +20,18 @@ const smallerPreview = (url: string) => url.replace(/-L\.jpg$/, "-M.jpg");
 
 /**
  * Every cover the catalogues have for the ISBNs, then those of the works'
- * other editions: the ones in `language` first, the newest first.
+ * other editions: the ones in `language` first, the newest first. When every
+ * catalogue answered and there is none, those that Open Library finds for
+ * `wanted`, marked with `byTitle`: a title search also finds other books, so
+ * they are only ever offered.
  * `incomplete` when a catalogue did not answer.
  */
 export async function findCovers(
   catalogues: Catalogues,
   isbns: string[],
   language: string | null,
-): Promise<{ items: CoverChoice[]; incomplete: boolean }> {
+  wanted?: { title: string; authors: string[] },
+): Promise<{ items: CoverChoice[]; incomplete: boolean; byTitle: boolean }> {
   const ol = openLibrary(catalogues.openLibrary, catalogues.openLibraryCovers);
   const perIsbn = await Promise.all(
     isbns.map(async (isbn13) => {
@@ -83,12 +88,31 @@ export async function findCovers(
     add(edition.coverUrl, "openlibrary", false, edition);
   }
 
+  let incomplete = perIsbn.some(
+    (p) => p.stated.anyFailed || p.editions.anyFailed,
+  );
+  let byTitle = false;
+  // A catalogue that did not answer may have the cover: no stand-ins then.
+  const nothing = !choices.size && !incomplete;
+  if (nothing && wanted && isOn("openlibrary", catalogues)) {
+    const { anyFailed, answers } = await askAll(
+      [ol],
+      async () => (await ol.search?.(searchQuery(wanted))) ?? [],
+    );
+    for (const found of answers.flat()) {
+      if (found.coverUrl) add(found.coverUrl, "openlibrary", false, found);
+    }
+    incomplete = anyFailed;
+    byTitle = choices.size > 0;
+  }
+
   const items = [...choices.values()];
   return {
     items: [
       ...items.filter((item) => item.sameEdition),
       ...items.filter((item) => !item.sameEdition).slice(0, maxOtherEditions),
     ],
-    incomplete: perIsbn.some((p) => p.stated.anyFailed || p.editions.anyFailed),
+    incomplete,
+    byTitle,
   };
 }

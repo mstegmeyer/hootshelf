@@ -186,6 +186,7 @@ export default {
     title: "Elegir portada",
     yourEdition: "Tu edición",
     otherEditions: "Otras ediciones",
+    possiblyOtherEdition: "Quizá otra edición",
     current: "Actual",
     inLibrary: "En tu biblioteca",
     suggested: "Sugerencia",

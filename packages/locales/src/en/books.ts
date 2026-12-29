@@ -183,6 +183,7 @@ const books = {
     title: "Choose cover",
     yourEdition: "Your edition",
     otherEditions: "Other editions",
+    possiblyOtherEdition: "Possibly another edition",
     current: "Current",
     inLibrary: "In your library",
     suggested: "Suggested",

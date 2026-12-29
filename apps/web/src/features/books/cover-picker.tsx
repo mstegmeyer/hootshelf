@@ -65,6 +65,9 @@ export function CoverButton({
 type PickerProps = {
   isbns: string[];
   language: string | null;
+  /** The book's, to search by when the ISBNs give no cover. */
+  title: string;
+  authors: string[];
   /**
    * The saved book's cover, or what a lookup suggests; `url` is the catalogue
    * address of the latter.
@@ -108,6 +111,8 @@ export function CoverPicker({
 function Picker({
   isbns,
   language,
+  title,
+  authors,
   currentCover,
   saved = false,
   picked,
@@ -121,7 +126,7 @@ function Picker({
   const errorMessage = useErrorMessage();
   const saveErrorMessage = useBookErrorMessage();
   const covers = useQuery({
-    ...coversQuery(isbns, language),
+    ...coversQuery(isbns, language, title, authors[0]),
     enabled: isbns.length > 0,
   });
   const initial = !picked ? current : "url" in picked ? picked.url : ownImage;
@@ -258,7 +263,9 @@ function Picker({
         {otherEditions.length > 0 && (
           <section aria-labelledby={othersId}>
             <h3 id={othersId} className={heading}>
-              {t("covers.otherEditions")}
+              {covers.data?.byTitle
+                ? t("covers.possiblyOtherEdition")
+                : t("covers.otherEditions")}
             </h3>
             <ul className={grid}>{otherEditions.map(catalogueCover)}</ul>
           </section>

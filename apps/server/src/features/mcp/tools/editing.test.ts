@@ -470,6 +470,42 @@ echo "The cover is set"`);
     expect(data.error.code).toBe("metadata_unavailable");
   });
 
+  it("names the catalogues it did not ask when none has a cover", async () => {
+    const { call, add, send } = await withCover();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        const { status, body, contentType } = recordedResponse(new URL(input));
+        return new Response(body, {
+          status,
+          headers: { "content-type": contentType },
+        });
+      }),
+    );
+    // Open Library's title search would find covers for this one.
+    const bookId = await add({
+      title: "Der Vorleser",
+      authors: ["Bernhard Schlink"],
+      isbns: ["9780000000002"],
+    });
+    const message = async () => {
+      const { data } = await call("set_cover", { bookId, from: "catalogue" });
+      expect(data.error.code).toBe("cover_not_found");
+      return data.error.message;
+    };
+    expect(await message()).toBe(
+      'No catalogue has a cover for this book. Not asked: Google Books (no API key), DNB covers (turned off). The person may find one by title under "Choose cover" in the app',
+    );
+    await send(
+      "/catalogues",
+      { enabled: { openlibrary: false, dnb: false } },
+      "PATCH",
+    );
+    expect(await message()).toBe(
+      "No catalogue has a cover for this book. Not asked: Open Library (turned off), Google Books (no API key), DNB (turned off)",
+    );
+  });
+
   it("says why no catalogue gave a cover", async () => {
     const { call, add, put } = await withCover();
     const bare = await add({ title: "Momo" });

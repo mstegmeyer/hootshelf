@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCatalogues } from "../../config.ts";
 import { createTestApp } from "../../test/app.ts";
+import { findCovers } from "./covers.ts";
 import { recordedResponse } from "./fixtures/recorded.ts";
 import { downloadCover } from "./service.ts";
 import type { SourceName } from "./source.ts";
@@ -918,7 +919,75 @@ describe("covers to choose from", () => {
     stubSources(["openlibrary", "googlebooks", "dnb"]);
     const res = await get("/covers?isbns=9781409150541");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ items: [], incomplete: true });
+    expect(await res.json()).toEqual({
+      items: [],
+      incomplete: true,
+      byTitle: false,
+    });
+  });
+
+  // No catalogue knows this ISBN.
+  const unknownIsbn = "9780000000002";
+
+  it("offers covers found by title and author when the ISBN has none", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get(
+      `/covers?isbns=${unknownIsbn}&title=Der+Vorleser+(Band+1)&author=B.+Bernhard+Schlink`,
+    );
+    const { items, byTitle } = await res.json();
+    expect(byTitle).toBe(true);
+    expect(items).toEqual([
+      expect.objectContaining({ url: coverUrl(8782586), sameEdition: false }),
+      expect.objectContaining({ url: coverUrl(12660660), sameEdition: false }),
+    ]);
+    expect(
+      requestedUrls().map((url) => new URL(url).searchParams.get("q")),
+    ).toContain("Der Vorleser Bernhard Schlink");
+  });
+
+  it("does not search by title when the ISBN has a cover", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get("/covers?isbns=9783257229530&title=Der+Vorleser");
+    expect((await res.json()).byTitle).toBe(false);
+    expect(requestedUrls()).not.toContainEqual(
+      expect.stringContaining("q=Der"),
+    );
+  });
+
+  it("does not search by title while a catalogue does not answer", async () => {
+    const get = await signedIn();
+    stubSources(["dnb"]);
+    const res = await get(
+      `/covers?isbns=${unknownIsbn}&title=Der+Vorleser&author=Bernhard+Schlink`,
+    );
+    expect(await res.json()).toEqual({
+      items: [],
+      incomplete: true,
+      byTitle: false,
+    });
+  });
+
+  it("does not search by title in a turned-off Open Library", async () => {
+    stubSources();
+    const off = {
+      ...catalogues,
+      enabled: {
+        openlibrary: false,
+        googlebooks: true,
+        dnb: true,
+        bnf: true,
+        bne: true,
+      },
+    };
+    await findCovers(off, [unknownIsbn], null, {
+      title: "Der Vorleser",
+      authors: [],
+    });
+    expect(requestedUrls()).not.toContainEqual(
+      expect.stringContaining("openlibrary"),
+    );
   });
 
   it.each(["", "123", "9781409150541,nope"])(

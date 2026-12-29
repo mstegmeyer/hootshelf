@@ -44,6 +44,18 @@ of the same work on Open Library is taken. The pencil on a cover opens "Choose
 cover", which lists the covers of all sources for the book's ISBNs, and up to 30
 of other editions from Open Library.
 
+When the catalogues have answered and that list would be empty, "Choose cover"
+searches Open Library by the book's title and first author instead and lists
+what it finds under "Possibly another edition". Check the picture before you take it: a title search also
+finds other books. For that reason such a cover is never taken by itself, neither
+when a book is added nor when an assistant or a script asks for the catalogues'
+cover.
+
+When an assistant or a script asks for that cover and no catalogue has one, the
+answer names the catalogues that the settings kept from being asked: a catalogue
+that is turned off, the DNB covers, or Google Books without a key. While Open
+Library is on, it also points to "Choose cover" for a search by title.
+
 The DNB has covers for most German books, but the server does not ask for them
 unless you turn on DNB covers on the **Book catalogues** page or set
 `DNB_COVERS_URL` to `https://portal.dnb.de/opac/mvb/cover`.

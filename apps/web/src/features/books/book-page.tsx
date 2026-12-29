@@ -373,6 +373,8 @@ function BookCoverPicker({
       }}
       isbns={book.isbns}
       language={book.language}
+      title={book.title}
+      authors={book.authors}
       currentCover={
         book.thumbnailUrl ? { previewUrl: book.thumbnailUrl } : null
       }

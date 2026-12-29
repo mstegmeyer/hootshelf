@@ -1380,6 +1380,10 @@
       },
       "CoverChoices": {
         "properties": {
+          "byTitle": {
+            "description": "True when the ISBNs gave no cover and `items` were found by title and author: they may be of another edition, or of another book",
+            "type": "boolean"
+          },
           "incomplete": {
             "type": "boolean"
           },
@@ -1390,7 +1394,7 @@
             "type": "array"
           }
         },
-        "required": ["items", "incomplete"],
+        "required": ["items", "incomplete", "byTitle"],
         "type": "object"
       },
       "EbookContents": {
@@ -12782,7 +12786,7 @@
     },
     "/api/v1/metadata/covers": {
       "get": {
-        "description": "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
+        "description": "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. When every catalogue answered, none has one and `title` is given, Open Library is searched by title and author; `byTitle` marks such covers. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
         "parameters": [
           {
             "description": "Up to 10 ISBNs, separated by commas",
@@ -12802,6 +12806,26 @@
             "schema": {
               "description": "The book's language, BCP 47",
               "maxLength": 35,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The book's title, to search by when the ISBNs give no cover",
+            "in": "query",
+            "name": "title",
+            "required": false,
+            "schema": {
+              "description": "The book's title, to search by when the ISBNs give no cover",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The book's first author, for the same search",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "description": "The book's first author, for the same search",
               "type": "string"
             }
           }

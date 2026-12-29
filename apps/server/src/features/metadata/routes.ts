@@ -187,7 +187,7 @@ export const metadataRoutes = createRouter()
       tags: ["Metadata"],
       summary: "List the covers to choose from",
       description:
-        "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
+        "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. When every catalogue answered, none has one and `title` is given, Open Library is searched by title and author; `byTitle` marks such covers. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
       request: {
         query: z.object({
           isbns: Isbns.openapi({
@@ -197,12 +197,26 @@ export const metadataRoutes = createRouter()
           language: z.string().max(35).optional().openapi({
             description: "The book's language, BCP 47",
           }),
+          title: z.string().optional().openapi({
+            description:
+              "The book's title, to search by when the ISBNs give no cover",
+          }),
+          author: z.string().optional().openapi({
+            description: "The book's first author, for the same search",
+          }),
         }),
       },
       responses: {
         200: json(
           z
-            .object({ items: z.array(CoverChoice), incomplete: z.boolean() })
+            .object({
+              items: z.array(CoverChoice),
+              incomplete: z.boolean(),
+              byTitle: z.boolean().openapi({
+                description:
+                  "True when the ISBNs gave no cover and `items` were found by title and author: they may be of another edition, or of another book",
+              }),
+            })
             .openapi("CoverChoices"),
           "The covers",
         ),
@@ -210,9 +224,15 @@ export const metadataRoutes = createRouter()
       },
     }),
     async (c) => {
-      const { isbns, language } = c.req.valid("query");
+      const { isbns, language, title, author } = c.req.valid("query");
       const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
-      return c.json(await findCovers(catalogues, isbns, language ?? null), 200);
+      const wanted = title
+        ? { title, authors: author ? [author] : [] }
+        : undefined;
+      return c.json(
+        await findCovers(catalogues, isbns, language ?? null, wanted),
+        200,
+      );
     },
   )
   .openapi(

@@ -190,6 +190,7 @@ export default {
     title: "Scegli copertina",
     yourEdition: "La tua edizione",
     otherEditions: "Altre edizioni",
+    possiblyOtherEdition: "Forse un’altra edizione",
     current: "Attuale",
     inLibrary: "Nella tua biblioteca",
     suggested: "Suggerita",

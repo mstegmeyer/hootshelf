@@ -294,7 +294,13 @@ describe("looking up a cover", () => {
     const fetch = await stubCatalogues();
     const res = await call(`/books/${book.id}/cover/lookup`, "POST");
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ error: { code: "cover_not_found" } });
+    expect(res.body).toMatchObject({
+      error: {
+        code: "cover_not_found",
+        // Without an ISBN, "Choose cover" asks no catalogue either.
+        message: expect.not.stringContaining("Choose cover"),
+      },
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
