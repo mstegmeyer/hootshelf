@@ -25,6 +25,7 @@ Older versions are described on the
 - Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 - Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
 - Android app: icons are no longer cut off when the system's text is set large.
+- Android app: the player's two skip buttons now match, with the number centred.
 - **iPhone Duo:** pages no longer run under the tab bar and the clock.
 - Android app: the chapter lists of audiobooks and e-books show every chapter and can be scrolled back up.
 
@@ -36,6 +37,7 @@ Older versions are described on the
 
 Icons stay whole when your phone's text is set large.
 On iPhone Duo, pages no longer run under the tab bar and the clock.
+On Android, the player's skip buttons now match.
 Audiobooks and e-books always list all their chapters.
 
 With your server updated to 1.1:
@@ -49,6 +51,7 @@ With your server updated to 1.1:
 
 Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist.
 Auf dem iPhone Duo liegen Seiten nicht mehr unter Tableiste und Uhr.
+Auf Android sehen die Tasten zum Springen im Player jetzt gleich aus.
 Hörbücher und E-Books listen immer alle Kapitel auf.
 
 Wenn dein Server auf 1.1 aktualisiert ist:
