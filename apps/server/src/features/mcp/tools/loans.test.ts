@@ -109,34 +109,21 @@ describe("lend_book", () => {
     expect(await people()).toEqual(["Anna"]);
   });
 
-  it("asks before adding a person, naming all while they are few", async () => {
+  it("asks before adding a person, naming everyone known", async () => {
     const { add, send, lend, people, open } = await setup();
-    await send("/contacts", { name: "Anna" });
-    await send("/contacts", { name: "Ben" });
+    const known = ["Anna"];
+    for (let i = 10; i < 30; i++) known.push(`Person ${i}`);
+    for (const name of known) await send("/contacts", { name });
     const { id } = await add();
     const { data } = await lend(id, { person: "Ana", newPerson: undefined });
     expect(data).toMatchObject({
       done: false,
       reason: "unknown_person",
-      knownPeople: ["Anna", "Ben"],
+      knownPeople: known,
     });
     expect(data.message).toContain("newPerson: true");
-    expect(await people()).toEqual(["Anna", "Ben"]);
+    expect(await people()).toEqual(known);
     expect(await open()).toEqual([]);
-  });
-
-  it("names only the close ones of many people", async () => {
-    const { add, send, lend } = await setup();
-    await send("/contacts", { name: "Katharina" });
-    for (let i = 0; i < 20; i++) {
-      await send("/contacts", { name: `Person ${i}` });
-    }
-    const { id } = await add();
-    const { data } = await lend(id, {
-      person: "Katarina",
-      newPerson: undefined,
-    });
-    expect(data.knownPeople).toEqual(["Katharina"]);
   });
 
   it("lends once when called twice", async () => {
