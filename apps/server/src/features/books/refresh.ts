@@ -17,6 +17,7 @@ import { guessGenre } from "../metadata/guess-genre.ts";
 import {
   downloadCover,
   isAllowedCoverUrl,
+  isOn,
   lookupIsbn,
   merge,
 } from "../metadata/service.ts";
@@ -46,6 +47,19 @@ async function lookUp(catalogues: Catalogues, isbns: string[]) {
     );
   }
   throw new ApiError(404, "metadata_not_found", "No source knows this book");
+}
+
+/** What the settings keep a cover lookup from asking. */
+function notAskedForCovers(catalogues: Catalogues) {
+  return [
+    !isOn("openlibrary", catalogues) && "Open Library (turned off)",
+    !isOn("googlebooks", catalogues)
+      ? "Google Books (turned off)"
+      : !catalogues.googleBooksApiKey && "Google Books (no API key)",
+    !isOn("dnb", catalogues)
+      ? "DNB (turned off)"
+      : !catalogues.dnbCovers && "DNB covers (turned off)",
+  ].filter(Boolean);
 }
 
 /**
@@ -97,10 +111,11 @@ export async function lookUpCover(
       "No metadata source could be reached",
     );
   }
+  const notAsked = notAskedForCovers(catalogues).join(", ");
   throw new ApiError(
     404,
     "cover_not_found",
-    "No catalogue has a cover for this book",
+    `No catalogue has a cover for this book${notAsked && `. Not asked: ${notAsked}`}`,
   );
 }
 

@@ -51,6 +51,10 @@ finds other books. For that reason such a cover is never taken by itself, neithe
 when a book is added nor when an assistant or a script asks for the catalogues'
 cover.
 
+When an assistant or a script asks for that cover and no catalogue has one, the
+answer names the catalogues that the settings kept from being asked: a catalogue
+that is turned off, the DNB covers, or Google Books without a key.
+
 The DNB has covers for most German books, but the server does not ask for them
 unless you turn on DNB covers on the **Book catalogues** page or set
 `DNB_COVERS_URL` to `https://portal.dnb.de/opac/mvb/cover`.
