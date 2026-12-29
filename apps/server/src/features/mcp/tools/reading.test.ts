@@ -771,6 +771,11 @@ describe("list_reading", () => {
     await log(current, { time: "1:00" });
     const owned = await add({ title: "Owned" });
     await set(owned, "want");
+    await send("/loans/borrowed", {
+      bookId: owned,
+      contact: { name: "Lena" },
+      startedOn: "2020-01-02",
+    });
     const wished = await add({ title: "Wished", copy: {} });
     await set(wished, "want");
     const { copies } = await send(`/books/${wished}`, undefined, "GET");
@@ -797,7 +802,7 @@ describe("list_reading", () => {
           authors: [],
           startedOn: "2020-01-02",
           time: "1:00:00",
-          pages: 412,
+          pageCount: 412,
           length: "3:25:00",
           inLibrary: true,
         },
@@ -805,7 +810,12 @@ describe("list_reading", () => {
       total: 1,
       nextCursor: null,
     });
-    expect(await titles({ list: "want_at_hand" })).toEqual(["Owned"]);
+    expect((await list({ list: "want_at_hand" })).books).toEqual([
+      expect.objectContaining({
+        title: "Owned",
+        borrowedFrom: { name: "Lena" },
+      }),
+    ]);
     expect(await titles({ list: "wishlist" })).toEqual(["Wished"]);
     expect(await titles({ list: "abandoned" })).toEqual(["Left"]);
     expect(await titles({ list: "finished", year: "undated" })).toEqual([

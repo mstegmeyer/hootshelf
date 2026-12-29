@@ -71,7 +71,7 @@ describe("search_library", () => {
             series: { name: "Classics", position: 2 },
             formats: ["print"],
             place: "Home > Shelf",
-            pages: 400,
+            pageCount: 400,
           },
         ],
         total: 2,
@@ -183,8 +183,13 @@ describe("search_library", () => {
   });
 
   it("marks a borrowed book as not in the library", async () => {
-    const { call, borrow } = await setup();
+    const { call, send, borrow } = await setup();
     const dune = await borrow({ title: "Dune" });
+    await send(
+      `/reading/books/${dune.id}`,
+      { status: "want", date: "2020-01-02" },
+      "PUT",
+    );
     const { data } = await call("search_library", { text: "dune" });
     expect(data).toEqual({
       books: [],
@@ -197,7 +202,8 @@ describe("search_library", () => {
           authors: [],
           match: "text",
           inLibrary: false,
-          borrowedFrom: "Lena",
+          borrowedFrom: { name: "Lena", since: "2020-01-02" },
+          reading: { status: "want" },
         },
       ],
     });
@@ -233,6 +239,7 @@ describe("get_book", () => {
       authors: ["Jane Austen"],
       description: "A matchmaker.",
       isbns: ["9783257229530"],
+      pageCount: 400,
       duration: 12_300_000,
       copy: { locationId: home.id, format: "hardcover", note: "signed" },
     });
@@ -258,6 +265,7 @@ describe("get_book", () => {
         id: emma.id,
         title: "Emma",
         authors: ["Jane Austen"],
+        pageCount: 400,
         length: "3:25:00",
         isbns: ["9783257229530"],
         inLibrary: true,
@@ -390,7 +398,7 @@ describe("look_up_book", () => {
         authors: ["Bernhard Schlink"],
         match: "title_author",
         inLibrary: false,
-        borrowedFrom: "Lena",
+        borrowedFrom: { name: "Lena", since: "2020-01-02" },
       },
     ]);
   });

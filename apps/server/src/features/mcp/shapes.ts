@@ -58,21 +58,24 @@ export function bookLine(item: LibraryItem) {
           percent: reading.progress ?? undefined,
         }
       : undefined,
-    pages: item.pageCount ?? undefined,
+    pageCount: item.pageCount ?? undefined,
     length: item.duration ? clock(item.duration) : undefined,
   };
 }
 
 /** A book the household knows of, in the library or not. */
 export function knownLine(item: KnownBook) {
+  const { borrowed, reading } = item;
   return {
     id: item.book.id,
     title: item.book.title,
     authors: item.book.authors,
     match: item.match,
     inLibrary: item.inLibrary,
-    borrowedFrom: item.borrowed?.contactName,
-    reading: item.reading?.status,
+    borrowedFrom: borrowed
+      ? { name: borrowed.contactName, since: borrowed.startedOn }
+      : undefined,
+    reading: reading ? { status: reading.status } : undefined,
   };
 }
 

@@ -129,7 +129,7 @@ function insteadOf(as: Kind, startReading: boolean | undefined) {
   if (as === "wanted") {
     return startReading
       ? "To record that they are reading it, call set_reading_status with reading and that bookId."
-      : "To put it on their want list, call set_reading_status with want and that bookId; if its reading is want already, nothing is to be done, and if it is another status, tell them before you change it.";
+      : "To put it on their want list, call set_reading_status with want and that bookId; if the status in its reading is want already, nothing is to be done, and if it is another one, tell them before you change it.";
   }
   if (as === "borrowed") {
     return `If it is borrowed from that person already (borrowedFrom), it is recorded and nothing is to be done; otherwise call add_to_book with that bookId and as: borrowed.${read}`;
@@ -248,7 +248,7 @@ function takenFrom(
     publishedYear: given.publishedYear
       ? undefined
       : (created.publishedYear ?? undefined),
-    pages: given.pageCount ? undefined : (created.pageCount ?? undefined),
+    pageCount: given.pageCount ? undefined : (created.pageCount ?? undefined),
     language: given.language ? undefined : (created.language ?? undefined),
     genre: created.genre ? genreName(created.genre) : undefined,
     series: series

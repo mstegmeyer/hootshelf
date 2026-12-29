@@ -158,7 +158,7 @@ export const getBook = defineTool({
       genre: book.genre ? genreName(book.genre) : undefined,
       publishedYear: book.publishedYear ?? undefined,
       language: book.language ?? undefined,
-      pages: book.pageCount ?? undefined,
+      pageCount: book.pageCount ?? undefined,
       length: book.duration ? clock(book.duration) : undefined,
       isbns: book.isbns.length ? book.isbns : undefined,
       inLibrary: book.copies.length + book.files.length > 0,

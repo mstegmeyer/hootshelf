@@ -34,10 +34,10 @@ function listedBook({ book, page, time, ...read }: ReadingItem) {
     note: read.note ?? undefined,
     page: page ?? undefined,
     time: time === null ? undefined : clock(time),
-    pages: book.pageCount ?? undefined,
+    pageCount: book.pageCount ?? undefined,
     length: book.duration ? clock(book.duration) : undefined,
     inLibrary: read.inLibrary,
-    borrowedFrom: read.borrowedFrom ?? undefined,
+    borrowedFrom: read.borrowedFrom ? { name: read.borrowedFrom } : undefined,
   };
 }
 

@@ -106,7 +106,7 @@ describe("add_book", () => {
         title: "Der Vorleser",
         authors: ["Bernhard Schlink"],
         publishedYear: 1997,
-        pages: 206,
+        pageCount: 206,
         genre: expect.any(String),
         binding: "paperback",
         cover: true,
@@ -135,7 +135,7 @@ describe("add_book", () => {
       pageCount: 300,
       format: "hardcover",
     });
-    expect(data.fromCatalogue).not.toHaveProperty("pages");
+    expect(data.fromCatalogue).not.toHaveProperty("pageCount");
     expect(data.fromCatalogue).not.toHaveProperty("binding");
     expect(await bookOf(data.book.id)).toMatchObject({
       pageCount: 300,
@@ -238,7 +238,7 @@ describe("add_book", () => {
     expect(stored.description).toBe("d".repeat(10_000));
     expect(data.fromCatalogue.description).toBe(true);
     expect(stored.pageCount).toBeNull();
-    expect(data.fromCatalogue).not.toHaveProperty("pages");
+    expect(data.fromCatalogue).not.toHaveProperty("pageCount");
   });
 
   it("leaves out a series position that a book does not take", async () => {
