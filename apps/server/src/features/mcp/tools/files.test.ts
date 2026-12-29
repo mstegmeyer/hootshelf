@@ -178,6 +178,8 @@ done`);
       "BASE_URL",
       "before any VTT files",
       "compare tracks",
+      "If curl reports 401",
+      "can take minutes",
     ]) {
       expect(data.next).toContain(part);
     }
@@ -781,6 +783,13 @@ describe("get_download", () => {
     const fileId = await added(app, [["Emma.epub", bytes]]);
     const { data } = await app.call("get_download", { fileId });
     const address = `http://localhost/api/v1/files/${fileId}`;
+    // A client that cuts a long answer's end keeps the pass.
+    expect(Object.keys(data)).toEqual([
+      "pass",
+      "expiresAt",
+      "example",
+      "files",
+    ]);
     expect(data).toEqual({
       files: [{ name: "Emma.epub", address, size: expect.any(Number) }],
       pass: expect.stringMatching(/^hootpass_/),

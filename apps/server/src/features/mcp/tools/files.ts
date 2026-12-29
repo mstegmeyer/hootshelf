@@ -34,8 +34,9 @@ const next = [
   `A file is sent under its own name. For an audiobook in several folders with the same file names, replace "name=$(basename "$f")" by the folder and name in single quotes, as in 'name=CD 1/01.mp3', with every ' written as '\\''.`,
   "If curl reports a redirect (error 47), the server's BASE_URL is not set to the address it is reached under, which the person has to change.",
   "files names what the upload holds: leave out what is complete, and to go on with a file that is not, set o to its size.",
-  "The pass ends at expiresAt; call start_upload with this uploadId for a new one.",
+  "If curl reports 401, call start_upload with this uploadId for a new pass.",
   "When all is sent, call look_up_book with this uploadId.",
+  "Reading a large audiobook can take minutes, so if a call times out, wait and call again.",
   "With an audiobook, compare tracks there with the number of audio files you sent before you add it: a partly sent audiobook counts as complete and can only be replaced in the app.",
 ].join(" ");
 
@@ -145,12 +146,13 @@ export const getDownload = defineTool({
       address: `${address}${path}`,
       size,
     }));
+    // The list comes last: a client that cuts a long answer keeps the pass.
     return {
-      files,
       pass: secret,
       expiresAt: isoTime(expiresAt),
       // A neutral name: a title has no place in a command that a shell runs.
       example: `curl -f -sS ${noRedirect} -o "${found.neutral}" -H "Authorization: Bearer ${secret}" "${files[0]?.address}"`,
+      files,
     };
   },
 });
