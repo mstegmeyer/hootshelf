@@ -165,6 +165,7 @@ jobs:
     env:
       HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT != '' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: bundle
@@ -190,6 +191,9 @@ jobs:
           name: play-bundle
           path: Hootshelf-*.aab
           if-no-files-found: error
+      - name: Take the release notes from the changelog
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" whatsnew
       # Skipped until the secret is set. A prerelease has the version code of
       # the release after it, and Google Play takes each code only once.
       - name: Upload to Google Play's internal testers
@@ -200,3 +204,4 @@ jobs:
           packageName: dev.stegmeyer.hootshelf
           releaseFiles: Hootshelf-*.aab
           tracks: internal
+          whatsNewDirectory: whatsnew
