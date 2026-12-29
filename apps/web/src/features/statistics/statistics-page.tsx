@@ -1,4 +1,8 @@
-import { listeningChart, perDayDisplay } from "@hootshelf/core";
+import {
+  listeningChart,
+  perDayDisplay,
+  type ReadFormat,
+} from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -10,6 +14,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
+import { FormatIcon } from "../books/format-icon";
 import { type GenreRef, useGenreName } from "../genres/queries";
 import { BooksDialog } from "./books-dialog";
 import { Card } from "./card";
@@ -19,6 +24,8 @@ import { MonthChart } from "./month-chart";
 import { type Bar, membersQuery, statisticsQuery } from "./queries";
 
 const household = "household";
+
+const wideLabel = "w-[40%] max-w-44 break-words";
 
 /** One minute in milliseconds, the unit of a listening tile. */
 const minuteMs = 60_000;
@@ -304,6 +311,21 @@ export function StatisticsPage() {
                     })}`}
                 </p>
               </Card>
+              {stats.byFormat.some((row) => row.format !== null) && (
+                <Card title={t("byFormat.title")}>
+                  <ByFormat
+                    rows={stats.byFormat}
+                    onSelect={(chosenFormat, name) =>
+                      setBar({
+                        kind: "format",
+                        year,
+                        format: chosenFormat,
+                        name,
+                      })
+                    }
+                  />
+                </Card>
+              )}
               <Card title={t("byGenre.title")}>
                 <ByGenre
                   rows={stats.byGenre}
@@ -399,6 +421,40 @@ function Tile({
   );
 }
 
+function ByFormat({
+  rows,
+  onSelect,
+}: {
+  rows: { format: ReadFormat | null; books: number }[];
+  onSelect: (format: ReadFormat | "none", name: string) => void;
+}) {
+  const { t } = useTranslation(["statistics", "library"]);
+  return (
+    <PerYear
+      labelClassName={wideLabel}
+      rows={rows.map(({ format, books }) => {
+        const label = format
+          ? t(`library:format.${format}`)
+          : t("byFormat.none");
+        return {
+          id: format ?? "none",
+          label,
+          books,
+          muted: format === null,
+          icon: (
+            <span className="flex w-[18px] shrink-0">
+              {format && (
+                <FormatIcon format={format} size={17} strokeWidth={1.8} />
+              )}
+            </span>
+          ),
+          onSelect: () => onSelect(format ?? "none", label),
+        };
+      })}
+    />
+  );
+}
+
 function ByGenre({
   rows,
   year,
@@ -420,7 +476,7 @@ function ByGenre({
   }
   return (
     <PerYear
-      labelClassName="w-[40%] max-w-44 break-words"
+      labelClassName={wideLabel}
       // The server's order (most first, no genre last); ties alphabetically
       // by the names this language shows.
       rows={rows
@@ -452,6 +508,8 @@ function PerYear({
     id?: string;
     label: string;
     books: number;
+    icon?: ReactNode;
+    muted?: boolean;
     onSelect: () => void;
   }[];
   labelClassName?: string;
@@ -479,15 +537,24 @@ function PerYear({
                 count: row.books,
               })}
               onClick={row.onSelect}
-              className="cursor-pointer text-left after:absolute after:inset-x-0 after:-inset-y-[5px]"
+              className={cn(
+                "cursor-pointer text-left after:absolute after:inset-x-0 after:-inset-y-[5px]",
+                row.icon && "flex items-center gap-2",
+              )}
             >
+              {row.icon}
               {row.label}
             </button>
           </dt>
           <dd className="flex min-w-0 flex-1 items-center gap-2">
             <span
               aria-hidden
-              className="h-5 rounded-r bg-accent group-hover:bg-accent-hover"
+              className={cn(
+                "h-5 rounded-r",
+                row.muted
+                  ? "bg-control group-hover:bg-ink-muted"
+                  : "bg-accent group-hover:bg-accent-hover",
+              )}
               style={{ width: `${(row.books / max) * 88}%` }}
             />
             <span className="font-semibold text-[13px] tabular-nums leading-5">

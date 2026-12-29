@@ -25,8 +25,13 @@ const reading = {
   abandonedToast: {
     marked: "Gave up “{{title}}”",
   },
+  format: {
+    question: "How did you read it?",
+    skip: "Skip",
+    readAs: "Read as",
+  },
   review: {
-    title: "Rating, note and dates",
+    title: "Rating, note, format and dates",
     rating: "Your rating",
     stars: "{{rating}} of 5 stars",
     clearRating: "Clear rating",

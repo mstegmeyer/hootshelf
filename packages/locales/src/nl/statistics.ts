@@ -49,6 +49,7 @@ export default {
     readBy: "Gelezen door {{name}}",
     inYear: "Uitgelezen in {{year}}",
     inGenre: "{{genre}}, uitgelezen in {{year}}",
+    inFormat: "{{format}}, uitgelezen in {{year}}",
     undated: "Uitgelezen zonder datum",
     empty: "Geen boeken.",
   },
@@ -64,6 +65,10 @@ export default {
     allTime_one: "In totaal {{count}} boek.",
     allTime_other: "In totaal {{count}} boeken.",
     untilToday: "{{year}} telt tot en met vandaag, {{date}}.",
+  },
+  byFormat: {
+    title: "Per uitvoering",
+    none: "Niet opgegeven",
   },
   byGenre: {
     title: "Per genre",

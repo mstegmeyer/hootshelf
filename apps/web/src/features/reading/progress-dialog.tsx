@@ -121,10 +121,10 @@ export function ProgressDialog({
       setOpen(false);
       // "I finished the book", or the last page, which finishes it too.
       if (state.current?.status === "read") {
-        confirmFinished({
+        void confirmFinished({
           book,
           before: { status: "reading" },
-          finished: state.current,
+          state,
         });
       }
     },

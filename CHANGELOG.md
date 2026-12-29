@@ -16,7 +16,7 @@ Older versions are described on the
 - **Uploaded audiobooks** get better details from their files.
 - **More covers** to choose from, now also searched by title.
 - **Fewer duplicates** when you add or import books.
-- **Reading history export:** says how you read each book, in print, as an e-book or as an audiobook.
+- **Print, e-book or audiobook:** Hootshelf keeps how you read each book, and the statistics show it.
 
 ### Fixed
 

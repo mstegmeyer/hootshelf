@@ -27,8 +27,13 @@ export default {
   abandonedToast: {
     marked: "Gestopt met “{{title}}”",
   },
+  format: {
+    question: "Hoe heb je het gelezen?",
+    skip: "Overslaan",
+    readAs: "Gelezen als",
+  },
   review: {
-    title: "Beoordeling, notitie en datums",
+    title: "Beoordeling, notitie, uitvoering en datums",
     rating: "Jouw beoordeling",
     stars: "{{rating}} van 5 sterren",
     clearRating: "Beoordeling wissen",

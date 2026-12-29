@@ -49,6 +49,7 @@ export default {
     readBy: "Letto da {{name}}",
     inYear: "Libri finiti nel {{year}}",
     inGenre: "{{genre}}, finiti nel {{year}}",
+    inFormat: "{{format}}, finiti nel {{year}}",
     undated: "Libri finiti senza data",
     empty: "Nessun libro.",
   },
@@ -64,6 +65,10 @@ export default {
     allTime_one: "In totale: {{count}} libro.",
     allTime_other: "In totale: {{count}} libri.",
     untilToday: "Il {{year}} conta fino a oggi, {{date}}.",
+  },
+  byFormat: {
+    title: "Per formato",
+    none: "Non specificato",
   },
   byGenre: {
     title: "Per genere",

@@ -6,6 +6,7 @@ import { QueryError } from "../../components/shell/error-states";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
+import { FormatIcon } from "../books/format-icon";
 import { type Bar, barBooksQuery } from "./queries";
 
 /**
@@ -21,7 +22,7 @@ export function BooksDialog({
   bar: Bar;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(["statistics", "common"]);
+  const { t } = useTranslation(["statistics", "common", "library"]);
   const format = useFormat();
   const list = useRef<HTMLDivElement>(null);
   const query = useQuery(barBooksQuery(userId, bar));
@@ -35,6 +36,8 @@ export function BooksDialog({
           : t("finished.title", { month: monthName(bar.year, bar.month) });
       case "genre":
         return t("finished.inGenre", { genre: bar.genre, year: bar.year });
+      case "format":
+        return t("finished.inFormat", { format: bar.name, year: bar.year });
       case "undated":
         return t("finished.undated");
       case "pages":
@@ -78,7 +81,7 @@ export function BooksDialog({
                       size="spine"
                       className="h-12 w-8"
                     />
-                    <span className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 flex-1 flex-col">
                       <span className="title truncate font-semibold text-sm leading-5">
                         {item.book.title}
                       </span>
@@ -94,8 +97,22 @@ export function BooksDialog({
                       )}
                     </span>
                     {item.amount !== undefined && (
-                      <span className="ml-auto shrink-0 font-semibold text-[13px] tabular-nums leading-[18px]">
+                      <span className="shrink-0 font-semibold text-[13px] tabular-nums leading-[18px]">
                         {amountText(item.amount)}
+                      </span>
+                    )}
+                    {bar.kind !== "format" && (
+                      // As wide without an icon, so that the columns line up.
+                      <span className="flex w-5 shrink-0 justify-end">
+                        {item.format && (
+                          <FormatIcon
+                            format={item.format}
+                            label={t(`library:format.${item.format}`)}
+                            size={19}
+                            strokeWidth={1.8}
+                            className="text-ink-muted"
+                          />
+                        )}
                       </span>
                     )}
                   </Link>
