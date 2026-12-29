@@ -2,9 +2,8 @@ import { createHash } from "node:crypto";
 import { extname } from "node:path";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
-import { authorsOf, bookLimits, cut } from "../books/limits.ts";
+import { bookLimits, cut } from "../books/limits.ts";
 import { hashFile } from "../files/common.ts";
-import { narratorsOf } from "./tags.ts";
 
 const mediaTypes: Record<string, string> = {
   ".mp3": "audio/mpeg",
@@ -32,10 +31,6 @@ export type TrackInfo = {
   disc: number | null;
   number: number | null;
   chapters: { title: string; start: number }[];
-  album: string | null;
-  artists: string[];
-  narrators: string[];
-  year: number | null;
 };
 
 export type Layout = {
@@ -75,16 +70,11 @@ export async function readTrack(
     );
   }
   const { size, sha256 } = await hashFile(file);
-  const { common, format, native } = metadata;
+  const { common, format } = metadata;
   const duration =
     format.duration !== undefined && Number.isFinite(format.duration)
       ? Math.max(0, milliseconds(format.duration))
       : 0;
-  const artists = common.artists?.length
-    ? common.artists
-    : common.artist
-      ? [common.artist]
-      : [];
   return {
     path,
     size,
@@ -97,10 +87,6 @@ export async function readTrack(
       title: cut(chapter.title, maxTrackTitle) ?? "",
       start: milliseconds(chapter.start / (chapter.timeScale ?? 1)),
     })),
-    album: cut(common.album, bookLimits.title) ?? null,
-    artists: authorsOf(artists),
-    narrators: narratorsOf(native),
-    year: common.year ?? null,
   };
 }
 

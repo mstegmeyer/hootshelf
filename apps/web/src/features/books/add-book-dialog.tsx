@@ -305,17 +305,22 @@ function AddBook({
   });
   const fromAudiobook = ({ candidate }: StagedAudiobook): BookPayload => ({
     title: candidate.title,
-    subtitle: null,
+    subtitle: candidate.subtitle,
     authors: candidate.authors,
     narrators: candidate.narrators,
     description: null,
     pageCount: null,
     publishedYear: candidate.publishedYear,
-    language: null,
+    language: candidate.language,
     genreId: null,
-    series: null,
-    seriesPosition: null,
-    isbns: [],
+    // As the import folder's audiobooks, it may bring a new series.
+    series:
+      candidate.series &&
+      (candidate.series.id
+        ? { id: candidate.series.id }
+        : { name: candidate.series.name }),
+    seriesPosition: candidate.series?.position ?? null,
+    isbns: candidate.isbn13 ? [candidate.isbn13] : [],
   });
 
   const renderCandidateActions = (
@@ -544,7 +549,7 @@ function AddBook({
               />
               {renderCandidateActions(
                 file.candidate.matches,
-                null,
+                file.candidate.isbn13,
                 null,
                 fromAudiobook(file),
               )}

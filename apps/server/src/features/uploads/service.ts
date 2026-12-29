@@ -31,7 +31,7 @@ import {
   uploadEntry,
 } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
-import { createMatcher } from "../books/matches.ts";
+import { createMatcher, ownIsbns } from "../books/matches.ts";
 import { fillNarrators } from "../books/service.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import { demoMaxFileBytes } from "../demo/limits.ts";
@@ -43,7 +43,7 @@ import {
 } from "../ebooks/store.ts";
 import { assertNotInLibrary } from "../files/common.ts";
 import { inTurn } from "../files/turns.ts";
-import { withGuesses } from "../metadata/guesses.ts";
+import { inLibrary, withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
 import { maxTranscriptBytes } from "../transcripts/store.ts";
@@ -630,6 +630,8 @@ export async function getUpload(
     };
   }
   const { staged } = opened;
+  const { isbn13, series, ...about } = staged.candidate;
+  const isbns = ownIsbns(db, { ...about, isbns: isbn13 ? [isbn13] : [] });
   return {
     id,
     files,
@@ -641,8 +643,10 @@ export async function getUpload(
       tracks: staged.layout.tracks.length,
       chapters: staged.layout.chapters.length,
       candidate: {
-        ...staged.candidate,
-        matches: match({ isbns: [], ...staged.candidate }),
+        ...about,
+        isbn13: isbns[0] ?? null,
+        series: series && inLibrary(db, series),
+        matches: match({ ...about, isbns }),
       },
       coverUrl: staged.coverFile ? coverUrlOf(id) : null,
     },

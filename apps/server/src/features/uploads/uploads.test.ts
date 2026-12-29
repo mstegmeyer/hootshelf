@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "../../clock.ts";
 import { createTestApp } from "../../test/app.ts";
 import {
+  copyWithAlbum,
   copyWithChapter,
   copyWithComposer,
   copyWithToneTags,
@@ -676,6 +677,95 @@ describe("what an upload holds", () => {
       name: "Audiobook",
       tracks: 2,
       candidate: { title: "Two Files", authors: ["Ada Author"] },
+    });
+  });
+
+  it("describes Libation's audiobook as the import folder does", async () => {
+    const { create, state, put, request, token, audiobookDir } = await setup();
+    const file = join(audiobookDir, "gretchen.m4b");
+    copyWithToneTags(
+      "book.m4b",
+      file,
+      {
+        SUBTITLE: "Eine unmögliche Liebe",
+        SERIES: "Die Gretchen-Reihe",
+        PART: "1",
+        LANGUAGE: "German",
+        AUDIBLE_ASIN: "3844926364",
+      },
+      {
+        "©nam": "Stay Away from Gretchen",
+        "©alb": "Stay Away from Gretchen: Eine unmögliche Liebe (Ungekürzt)",
+        "©ART": "Susanne Abel, Bob Writer - Vorwort",
+      },
+    );
+    const bytes = new Uint8Array(readFileSync(file));
+    const id = await create();
+    await put(id, "Gretchen.m4b", 0, bytes.length, bytes);
+    const candidate = async () => {
+      const { contents } = (await state(id)).body;
+      const { matches, ...about } = (
+        contents as { candidate: { matches: { reason: string }[] } }
+      ).candidate;
+      return { ...about, known: matches.map(({ reason }) => reason) };
+    };
+    const about = {
+      title: "Stay Away from Gretchen",
+      subtitle: "Eine unmögliche Liebe",
+      authors: ["Susanne Abel"],
+      narrators: [],
+      publishedYear: null,
+      language: "de",
+      isbn13: "9783844926361",
+      series: { id: null, name: "Die Gretchen-Reihe", position: 1 },
+      known: [],
+    };
+    expect(await candidate()).toEqual(about);
+
+    const add = async (body: object) => {
+      const res = await request("/api/v1/books", {
+        method: "POST",
+        token,
+        body: { copy: {}, ...body },
+      });
+      return (await res.json()) as { id: string; series: { id: string } };
+    };
+    // An ISBN of a book that shares neither title nor author is most likely
+    // wrong in one of the two.
+    const other = await add({
+      title: "Emma",
+      authors: ["Jane Austen"],
+      isbns: ["9783844926361"],
+      seriesName: "die gretchen-reihe",
+    });
+    expect(await candidate()).toEqual({
+      ...about,
+      isbn13: null,
+      series: { id: other.series.id, name: "die gretchen-reihe", position: 1 },
+    });
+    await request(`/api/v1/books/${other.id}`, {
+      method: "PATCH",
+      token,
+      body: { title: "Gretchen", authors: ["Susanne Abel"] },
+    });
+    expect(await candidate()).toMatchObject({
+      isbn13: "9783844926361",
+      known: ["isbn"],
+    });
+  });
+
+  it("names a set of discs without the disc", async () => {
+    const { create, state, put, audiobookDir } = await setup();
+    const id = await create();
+    for (const [i, name] of ["01 one.mp3", "02 two.mp3"].entries()) {
+      const file = join(audiobookDir, name);
+      copyWithAlbum(name, file, `Emma Part ${i + 1}`);
+      const bytes = new Uint8Array(readFileSync(file));
+      await put(id, `Part ${i + 1}/${name}`, 0, bytes.length, bytes);
+    }
+    expect((await state(id)).body.contents).toMatchObject({
+      tracks: 2,
+      candidate: { title: "Emma" },
     });
   });
 

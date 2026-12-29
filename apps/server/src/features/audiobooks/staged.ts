@@ -17,6 +17,12 @@ import {
   readTrack,
   withoutAudioEnding,
 } from "./read.ts";
+import {
+  type AudiobookDetails,
+  areDiscFolders,
+  describeAudiobook,
+  readTags,
+} from "./tags.ts";
 
 /** An audiobook that waits to be added: an import entry, or the files of an upload. */
 export type Entry = { name: string; path: string; single: boolean };
@@ -26,12 +32,7 @@ export type Staged = {
   root: string;
   single: boolean;
   layout: Layout;
-  candidate: {
-    title: string;
-    authors: string[];
-    narrators: string[];
-    publishedYear: number | null;
-  };
+  candidate: AudiobookDetails;
   coverFile: string | null;
   /** From VTT files beside the tracks, as paths below `root`, as they were read. */
   transcript: {
@@ -258,7 +259,10 @@ export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
     layout.tracks.map((track) => track.sha256),
   );
 
-  const first = tracks.find((track) => track.path === layout.tracks[0]?.path);
+  const [first = ""] = layout.tracks.map(({ path }) => path);
+  const discs = files
+    .map((file) => posix.dirname(file))
+    .filter((folder) => folder !== ".");
   const withPicture = await firstWithPicture(root, layout);
   const entryTitle = entry.single
     ? entry.name.slice(0, entry.name.length - extname(entry.name).length)
@@ -268,12 +272,12 @@ export async function readStaged(db: Db, entry: Entry): Promise<Staged> {
     root,
     single: entry.single,
     layout,
-    candidate: {
-      title: first?.album || (entry.single ? first?.title : "") || entryTitle,
-      authors: first?.artists ?? [],
-      narrators: first?.narrators ?? [],
-      publishedYear: first?.year ?? null,
-    },
+    candidate: describeAudiobook(
+      await readTags(join(root, first)),
+      entryTitle,
+      files.length,
+      areDiscFolders(discs.map((folder) => posix.basename(folder))),
+    ),
     coverFile: withPicture ?? (entry.single ? null : await coverImageIn(root)),
     transcript: await transcriptBeside(root, layout),
   };

@@ -32,7 +32,7 @@ type Item = {
     series: { name: string; position: number | null } | null;
   };
   coverUrl: string | null;
-  matches: { book: { id: string } }[];
+  matches: { book: { id: string }; reason: string }[];
   proposal: "new" | "attach" | "skip";
   bookId: string | null;
   problem: { code: string } | null;
@@ -88,6 +88,7 @@ async function setup() {
       subtitle: string | null;
       authors: string[];
       narrators: string[];
+      isbns: string[];
       language: string | null;
       duration: number | null;
       coverUrl: string | null;
@@ -215,6 +216,52 @@ describe("the bulk import of audiobooks", () => {
     expect(book.duration).toBeGreaterThan(0);
     expect(book.coverUrl).not.toBeNull();
     expect(readdirSync(app.paths.importDir)).toEqual([]);
+  });
+
+  it("stores an Audible number that is an ISBN, unless a book has it", async () => {
+    const app = await setup();
+    const key = "Gretchen.m4b";
+    const place = (fixture: string) =>
+      copyWithToneTags(
+        fixture,
+        app.at(key),
+        { AUDIBLE_ASIN: "3844926364" },
+        { "©nam": "Gretchen", "©ART": "Susanne Abel" },
+      );
+    place("book.m4b");
+    const [item] = await app.propose();
+    expect(item).toMatchObject({
+      book: { isbn13: "9783844926361" },
+      proposal: "new",
+    });
+    const [added] = await app.apply({ key, action: "new" });
+    const { isbns } = await app.getBook(added?.bookId);
+    expect(isbns).toEqual(["9783844926361"]);
+
+    place("cover.m4b");
+    const [again] = await app.propose();
+    expect(again?.matches).toMatchObject([
+      { book: { id: added?.bookId }, reason: "isbn" },
+    ]);
+    const [other] = await app.apply({ key, action: "new" });
+    expect(other?.error).toBeNull();
+    expect((await app.getBook(other?.bookId)).isbns).toEqual([]);
+  });
+
+  it("only offers a book whose title has the subtitle in it", async () => {
+    const app = await setup();
+    const bookId = await app.addBook("Gretchen - Eine unmögliche Liebe", [
+      "Susanne Abel",
+    ]);
+    copyWithToneTags(
+      "book.m4b",
+      app.at("Gretchen.m4b"),
+      { SUBTITLE: "Eine unmögliche Liebe" },
+      { "©nam": "Gretchen", "©ART": "Susanne Abel" },
+    );
+    expect(await app.propose()).toMatchObject([
+      { proposal: "new", bookId: null, matches: [{ book: { id: bookId } }] },
+    ]);
   });
 
   it("cuts the texts of the tags to what a book takes", async () => {

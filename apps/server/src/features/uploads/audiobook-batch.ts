@@ -1,8 +1,11 @@
 import { readFile, rmdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
 import { isCertainMatch } from "@hootshelf/core";
+import { eq } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Db } from "../../db/client.ts";
+import { bookIdentifier } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import {
   type AudioGroup,
@@ -17,7 +20,7 @@ import {
   describeAudiobook,
 } from "../audiobooks/tags.ts";
 import { findBook } from "../books/find.ts";
-import { createMatcher, type Match } from "../books/matches.ts";
+import { createMatcher, type Match, ownIsbns } from "../books/matches.ts";
 import {
   createBook,
   deleteBookIfUnreferenced,
@@ -103,6 +106,7 @@ function bookOf({ key, kind, areDiscs, files }: AudioGroup): AudiobookDetails {
     narrators: [],
     publishedYear: null,
     language: null,
+    isbn13: null,
     series: null,
   };
 }
@@ -153,7 +157,11 @@ export async function proposeAudiobooks(
   for (const group of page.items) {
     const { key, files } = group;
     const book = bookOf(group);
-    const matches = group.kind === "mixed" ? [] : match({ ...book, isbns: [] });
+    const isbns = ownIsbns(db, {
+      ...book,
+      isbns: book.isbn13 ? [book.isbn13] : [],
+    });
+    const matches = group.kind === "mixed" ? [] : match({ ...book, isbns });
     items.push({
       key,
       files: files.length,
@@ -202,6 +210,13 @@ async function removeEmptyFoldersAbove(importDir: string, key: string) {
   }
 }
 
+const isTaken = (db: Db, isbn13: string) =>
+  db
+    .select({ bookId: bookIdentifier.bookId })
+    .from(bookIdentifier)
+    .where(eq(bookIdentifier.isbn13, isbn13))
+    .get() !== undefined;
+
 async function importAudiobook(
   { db, paths, clock }: Pick<Deps, "db" | "paths" | "clock">,
   userId: string,
@@ -223,12 +238,14 @@ async function importAudiobook(
     bookId = findBook(db, choice.bookId).id;
     assertFormatFree(db, bookId, "audio");
   } else {
-    const { series, ...book } = bookOf(group);
+    const { series, isbn13, ...book } = bookOf(group);
+    const isFree = isbn13 !== null && !isTaken(db, isbn13);
     bookId = createBook(
       db,
       userId,
       {
         ...book,
+        isbns: isFree ? [isbn13] : [],
         ...(series && {
           seriesName: series.name,
           seriesPosition: series.position,

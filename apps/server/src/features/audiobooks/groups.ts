@@ -6,7 +6,7 @@ import { ApiError } from "../../api/errors.ts";
 import { isSystemFile } from "../files/common.ts";
 import { isAudioFile } from "./read.ts";
 import { filesIn } from "./staged.ts";
-import { readTags, setTitle, type Tags } from "./tags.ts";
+import { areDiscFolders, readTags, setTitle, type Tags } from "./tags.ts";
 
 // The audiobooks in the import folder, told apart by folder and by album.
 
@@ -32,7 +32,6 @@ export type AudioGroup = {
   files: AudioGroupFile[];
 };
 
-const discFolder = /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i;
 /** What may lie beside an audiobook's tracks and move along with them. */
 const companion =
   /\.(jpe?g|png|webp|gif|pdf|txt|md|nfo|cue|json|opf|xml|html?|url|log|m3u8?|lrc|csv|vtt)$/i;
@@ -126,9 +125,7 @@ async function* groupsIn(
     const withAudio = folders.filter(({ name }) =>
       below.some((path) => path.startsWith(`${folder}${name}/`)),
     );
-    const areDiscs =
-      withAudio.length > 0 &&
-      withAudio.every(({ name }) => discFolder.test(name));
+    const areDiscs = areDiscFolders(withAudio.map(({ name }) => name));
     const isCrowded = all.some(
       (path) =>
         !companion.test(path) &&
