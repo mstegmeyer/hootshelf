@@ -159,6 +159,50 @@ test("abandoning a book and picking it up again", async ({
   ).toContainText("Page 148 of 732");
 });
 
+// What comes in above the tabs and the lists would push them away from under a
+// finger, and the browser drops a tap whose press and release miss each other.
+for (const { late, early } of [
+  { late: "statistics", early: /^Mara · 0 books finished/ },
+  { late: "reading/finished", early: /^Set a \d+ reading goal$/ },
+]) {
+  test(`the Reading page offers no tap until ${late} is there`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const answer = Promise.withResolvers<void>();
+    await page.route(`**/api/v1/${late}?*`, async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.goto("/reading");
+    // Found by its text, which unlike a role also finds what is not shown.
+    const list = page.getByText("You are not reading anything");
+    const goal = page.getByText(/^Set a \d+ reading goal$/);
+    await expect(page.getByText(early)).toBeAttached();
+    await expect(list).toBeAttached();
+    await expect(goal).toBeHidden();
+    await expect(list).toBeHidden();
+
+    answer.resolve();
+    await expect(goal).toBeVisible();
+    await expect(list).toBeVisible();
+  });
+}
+
+test("the Reading page does not wait for statistics that fail", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.route("**/api/v1/statistics?*", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  await page.goto("/reading");
+  // Well before the last of the retries.
+  await expect(addTo(page, "Currently reading")).toBeVisible({
+    timeout: 3000,
+  });
+});
+
 test("finishing a book from its card can be undone", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {

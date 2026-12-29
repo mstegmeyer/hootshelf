@@ -81,6 +81,13 @@ export function ReadingPage() {
     ...statisticsQuery(session?.user.id, year),
     enabled: Boolean(session?.user.id),
   });
+  // The subtitle and the goal come in above everything else and push it down.
+  // A tap at that moment would be lost, so nothing shows until both are there,
+  // or until one has failed for the first time.
+  const settling = [finishedThisYear, stats].some(
+    (query) => query.isLoading && query.failureCount === 0,
+  );
+  const untilSettled = settling && "invisible";
   const goal = stats.data?.goal ?? null;
   const goalItems = goal
     ? [
@@ -104,7 +111,12 @@ export function ReadingPage() {
         }
       />
       {stats.data && (
-        <div className="-mt-3 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ink-muted text-sm leading-5">
+        <div
+          className={cn(
+            "-mt-3 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ink-muted text-sm leading-5",
+            untilSettled,
+          )}
+        >
           {goalItems.length > 0 ? (
             <>
               {goalItems.map(({ kind, item }) => {
@@ -162,13 +174,13 @@ export function ReadingPage() {
       <Segmented
         kind="switch"
         label={t("tabs.label")}
-        className="-mt-2 mb-4 grid grid-cols-4 md:hidden"
+        className={cn("-mt-2 mb-4 grid grid-cols-4 md:hidden", untilSettled)}
         itemClassName="h-11 px-1 text-[13px] leading-4"
         items={tabs.map((key) => ({ value: key, label: t(`tabs.${key}`) }))}
         value={tab}
         onChange={setTab}
       />
-      <div className="flex flex-col gap-7">
+      <div className={cn("flex flex-col gap-7", untilSettled)}>
         {shows("reading") && <CurrentlyReading />}
         {!isDesktop && tab === "reading" && (
           <WantSection reach="within" upNext />
