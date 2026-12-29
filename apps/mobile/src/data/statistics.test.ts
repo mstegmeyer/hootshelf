@@ -32,7 +32,9 @@ import {
  * of 2026, a page going back between entries, a dated read without entries
  * whose book got its page count later, progress in a year without finished
  * reads, a finished book the household does not own, genres finished equally
- * often, and a member without reads who has the same name as another.
+ * often, a member without reads who has the same name as another, finished
+ * reads in every format and without one, and a read the app logged but did not
+ * finish.
  */
 async function addStatisticsCases({ admin, member, books }: Library) {
   const { api } = admin;
@@ -82,6 +84,12 @@ async function addStatisticsCases({ admin, member, books }: Library) {
   await progress(member.api, books.letters, "2024-12-30", 50);
   await finish(member.api, books.borrowed, "2026-11-20");
   await finish(member.api, books.earthsea, null);
+  await ok(
+    member.api.reading.books[":bookId"].progress.$post({
+      param: { bookId: books.emma },
+      json: { date: "2026-11-06", page: 90, automatic: true },
+    }),
+  );
   const rate = (by: Api, bookId: string, rating: number) =>
     ok(
       by.reading.books[":bookId"].review.$put({
@@ -92,6 +100,21 @@ async function addStatisticsCases({ admin, member, books }: Library) {
   await rate(api, books.quiz, 5);
   await rate(api, books.messiah, 4);
   await rate(member.api, books.borrowed, 2);
+  const readAs = (
+    by: Api,
+    bookId: string,
+    format: "ebook" | "audiobook" | null,
+  ) =>
+    ok(
+      by.reading.books[":bookId"].review.$put({
+        param: { bookId },
+        json: { format },
+      }),
+    );
+  await readAs(api, books.quiz, "audiobook");
+  await readAs(api, books.messiah, "ebook");
+  await readAs(api, books.letters, null);
+  await readAs(member.api, books.earthsea, "ebook");
 
   await ok(
     api.statistics.goals[":year"].$put({
@@ -167,6 +190,22 @@ describe("statistics parity", () => {
     expect(mine2026?.pagesPerMonth.slice(9, 11)).toEqual([250, 420]);
     expect(mine2026?.byGenre.map((g) => g.books)).toEqual([1, 1, 1, 1]);
     expect(mine2026?.byGenre.at(-1)?.genre).toBeNull();
+    expect(mine2026?.byFormat).toEqual([
+      { format: "print", books: 1 },
+      { format: "ebook", books: 1 },
+      { format: "audiobook", books: 1 },
+      { format: null, books: 1 },
+    ]);
+    // Emma is still being read, and the app logged its last pages.
+    const november = readInMonth(db, {
+      userId: member.id,
+      year: 2026,
+      month: 11,
+      unit: "pages",
+    });
+    expect(november?.items).toContainEqual(
+      expect.objectContaining({ amount: 90, format: "ebook" }),
+    );
 
     const household = statistics(db, undefined, 2026, today);
     expect(household?.byGenre[0]).toMatchObject({
@@ -317,6 +356,16 @@ describe("the books behind the other bars", () => {
             ),
           );
           expect(inGenre?.items.length).toBe(books);
+        }
+        for (const { format, books } of stats?.byFormat ?? []) {
+          const query = { userId, year, format: format ?? ("none" as const) };
+          const inFormat = finishedIn(db, query);
+          expect(inFormat).toEqual(
+            await ok(
+              api.finished.$get({ query: { ...query, year: String(year) } }),
+            ),
+          );
+          expect(inFormat?.items.length).toBe(books);
         }
         for (let month = 1; month <= 12; month++) {
           for (const unit of ["pages", "time"] as const) {

@@ -1759,6 +1759,12 @@
             "format": "date",
             "type": "string"
           },
+          "format": {
+            "description": "How the book was read; null when not specified",
+            "enum": ["print", "ebook", "audiobook", null],
+            "nullable": true,
+            "type": "string"
+          },
           "readingId": {
             "type": "string"
           },
@@ -1775,7 +1781,7 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book", "endedOn"],
+        "required": ["readingId", "user", "book", "endedOn", "format"],
         "type": "object"
       },
       "Genre": {
@@ -2827,6 +2833,12 @@
             "required": ["id", "title", "authors", "thumbnailUrl"],
             "type": "object"
           },
+          "format": {
+            "description": "How the book was read: what is stored on a finished read, else what its latest progress entry shows; null when not specified or when the month's reads differ",
+            "enum": ["print", "ebook", "audiobook", null],
+            "nullable": true,
+            "type": "string"
+          },
           "user": {
             "properties": {
               "id": {
@@ -2840,7 +2852,7 @@
             "type": "object"
           }
         },
-        "required": ["user", "book", "amount"],
+        "required": ["user", "book", "format", "amount"],
         "type": "object"
       },
       "MyReading": {
@@ -3751,6 +3763,24 @@
             },
             "type": "array"
           },
+          "byFormat": {
+            "description": "Books finished this year by how they were read: print, e-book, audiobook, then not specified (null); without empty ones",
+            "items": {
+              "properties": {
+                "books": {
+                  "type": "integer"
+                },
+                "format": {
+                  "enum": ["print", "ebook", "audiobook", null],
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": ["format", "books"],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "byGenre": {
             "description": "Books finished this year by genre, most first; those without a genre last",
             "items": {
@@ -3845,6 +3875,7 @@
           "pagesPerMonth",
           "timePerMonth",
           "byGenre",
+          "byFormat",
           "booksPerYear",
           "undated",
           "allTime",
@@ -4093,6 +4124,12 @@
             "required": ["id", "title", "authors", "thumbnailUrl"],
             "type": "object"
           },
+          "format": {
+            "description": "How the book was read; null when not specified",
+            "enum": ["print", "ebook", "audiobook", null],
+            "nullable": true,
+            "type": "string"
+          },
           "readingId": {
             "type": "string"
           },
@@ -4109,7 +4146,7 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book"],
+        "required": ["readingId", "user", "book", "format"],
         "type": "object"
       },
       "Upload": {
@@ -16615,7 +16652,7 @@
     },
     "/api/v1/statistics/finished": {
       "get": {
-        "description": "The finished reads behind one bar of `booksPerMonth`, `booksPerYear` or `byGenre`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
+        "description": "The finished reads behind one bar of `booksPerMonth`, `booksPerYear`, `byGenre` or `byFormat`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
         "parameters": [
           {
             "in": "query",
@@ -16655,6 +16692,17 @@
             "required": false,
             "schema": {
               "description": "Only books of this genre; `none` for those without one",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only reads in this format; `none` for those without one",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "description": "Only reads in this format; `none` for those without one",
+              "enum": ["print", "ebook", "audiobook", "none"],
               "type": "string"
             }
           }
