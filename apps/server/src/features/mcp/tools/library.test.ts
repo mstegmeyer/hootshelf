@@ -6,6 +6,7 @@ import { parseTime } from "../shapes.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 async function setup(env: Record<string, string> = {}) {
@@ -428,7 +429,39 @@ describe("look_up_book", () => {
       (r: { title: string }) => r.title === "Long",
     );
     expect(long.outsideText.description).toBe(`${"x".repeat(499)}…`);
-    vi.restoreAllMocks();
+  });
+
+  it("cuts a catalogue's texts to what a book takes", async () => {
+    const { call } = await setup({ GOOGLE_BOOKS_API_KEY: "test-key" });
+    const volumeInfo = {
+      title: "t".repeat(5_064),
+      subtitle: "s".repeat(600),
+      authors: Array.from({ length: 21 }, () => "a".repeat(201)),
+      publisher: "p".repeat(300),
+      language: "de",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) =>
+        Response.json(
+          new URL(input).hostname === "www.googleapis.com"
+            ? { items: [{ volumeInfo }] }
+            : {},
+        ),
+      ),
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { data } = await call("look_up_book", { text: "long" });
+    expect(data.results).toEqual([
+      {
+        title: "t".repeat(500),
+        subtitle: "s".repeat(500),
+        authors: Array.from({ length: 20 }, () => "a".repeat(200)),
+        publisher: "p".repeat(200),
+        language: "de",
+        known: [],
+      },
+    ]);
   });
 
   it("takes an ISBN or a text, and only a real ISBN", async () => {

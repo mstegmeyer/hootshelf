@@ -98,7 +98,9 @@ async function copyToLend(
         ? [{ copyId: id, person: loan.contactName, since: loan.startedOn }]
         : [],
     );
-    const who = lent.map((l) => `${l.person} since ${l.since}`).join(", ");
+    const who = lent
+      .map((l) => `${JSON.stringify(l.person)} since ${l.since}`)
+      .join(", ");
     return new Refusal(
       "no_free_copy",
       `Nothing was changed: ${copies.length > 1 ? "every printed copy" : "the copy"} is lent out, to ${who}.`,
@@ -122,7 +124,7 @@ async function copyToLend(
       await unwrap(api.loans.borrowed.$get({ query: { bookId } }))
     ).items;
     const whose = borrowed
-      ? ` The book is borrowed from ${borrowed.contact.name}, so it is not ours to lend.`
+      ? ` The book is borrowed from ${JSON.stringify(borrowed.contact.name)}, so it is not ours to lend.`
       : "";
     throw new Refusal(
       "no_free_copy",

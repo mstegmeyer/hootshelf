@@ -12,6 +12,8 @@ import { findPerson, knownAlready } from "../people.ts";
 import {
   borrowedFrom,
   copyLine,
+  cut,
+  cutWords,
   genreName,
   type KnownBook,
   knownLine,
@@ -148,7 +150,7 @@ function knownIsbn(
 ) {
   return asks(
     "known_isbn",
-    `Hootshelf already has a book with this ISBN, ${JSON.stringify(item.book.title)} (id in book). Nothing was changed. ${insteadOf(as, startReading)}`,
+    `Hootshelf already has a book with this ISBN (in book). Nothing was changed. ${insteadOf(as, startReading)}`,
     { book: knownLine(item), ...holdings(item) },
   );
 }
@@ -185,10 +187,6 @@ async function lookUp(api: Api, isbn: string): Promise<Candidate> {
   }
 }
 
-/** A catalogue's text, cut to what a book takes. */
-const cut = (text: string | null | undefined, max: number) =>
-  text?.trim().slice(0, max).trim() || undefined;
-
 /** A catalogue's value, left out when a book does not take it. */
 const within = <T>(field: z.ZodType, value: T | null | undefined) =>
   value != null && field.safeParse(value).success ? value : undefined;
@@ -201,18 +199,13 @@ const within = <T>(field: z.ZodType, value: T | null | undefined) =>
 function fromCandidate(candidate: Candidate) {
   const { series } = candidate;
   return {
-    title: cut(candidate.title, 500),
-    subtitle: cut(candidate.subtitle, 500),
-    authors: candidate.authors
-      .flatMap((author) => cut(author, 200) ?? [])
-      .slice(0, 20),
+    ...cutWords(candidate),
     description: cut(candidate.description, 10_000),
     pageCount: within(BookFields.shape.pageCount, candidate.pageCount),
     publishedYear: within(
       BookFields.shape.publishedYear,
       candidate.publishedYear,
     ),
-    language: cut(candidate.language, 50),
     genreId: candidate.genreId,
     // A series the library lacks would be created, so it is left out.
     ...(series?.id
@@ -513,7 +506,7 @@ export const addToBook = defineTool({
       if (other) {
         throw new Refusal(
           "isbn_taken",
-          `Nothing was changed: that ISBN is the one of another book, ${JSON.stringify(other.book.title)} (id in book). Ask which book is meant, or leave isbn out`,
+          `Nothing was changed: that ISBN is the one of another book (in book). Ask which book is meant, or leave isbn out`,
           { book: knownLine(other) },
         );
       }
@@ -530,7 +523,7 @@ export const addToBook = defineTool({
       if (theirs) {
         throw new Refusal(
           "already_borrowed",
-          `Nothing was changed: this book is recorded as borrowed from ${theirs.contact.name} since ${theirs.startedOn} already, perhaps by an earlier call of yours. If it was given back in between, record that with return_book (direction borrowed) first and then call again`,
+          `Nothing was changed: this book is recorded as borrowed from ${JSON.stringify(theirs.contact.name)} since ${theirs.startedOn} already, perhaps by an earlier call of yours. If it was given back in between, record that with return_book (direction borrowed) first and then call again`,
           { since: theirs.startedOn },
         );
       }

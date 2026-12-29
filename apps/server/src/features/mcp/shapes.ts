@@ -125,6 +125,25 @@ export function outside(text: string | null, max = Number.POSITIVE_INFINITY) {
   };
 }
 
+/** A catalogue's text, cut to `max` characters. */
+export const cut = (text: string | null | undefined, max: number) =>
+  text?.trim().slice(0, max).trim() || undefined;
+
+/** A catalogue's words about a book, within the limits of `POST /books`. */
+export const cutWords = (found: {
+  title: string;
+  subtitle: string | null;
+  authors: string[];
+  language: string | null;
+}) => ({
+  title: cut(found.title, 500),
+  subtitle: cut(found.subtitle, 500),
+  authors: found.authors
+    .flatMap((author) => cut(author, 200) ?? [])
+    .slice(0, 20),
+  language: cut(found.language, 50),
+});
+
 /** `h:mm` or `h:mm:ss` in milliseconds; null for anything else. */
 export function parseTime(text: string) {
   const parts = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());

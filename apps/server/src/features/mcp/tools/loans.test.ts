@@ -115,7 +115,7 @@ describe("lend_book", () => {
     await send("/contacts", { name: "Anna" });
     const { id } = await add();
     const { data } = await lend(id, { person: "anna" });
-    expect(data.notes).toEqual(["Anna was known already; nobody was added."]);
+    expect(data.notes).toEqual(['"Anna" was known already; nobody was added.']);
     expect(await people()).toEqual(["Anna"]);
   });
 
@@ -146,7 +146,7 @@ describe("lend_book", () => {
       code: "no_free_copy",
       lent: [{ person: "Anna", since: "2026-02-01" }],
     });
-    expect(data.error.message).toContain("Anna since 2026-02-01");
+    expect(data.error.message).toContain('"Anna" since 2026-02-01');
     expect(await open()).toHaveLength(1);
     expect(await people()).toEqual(["Anna"]);
   });
@@ -159,7 +159,7 @@ describe("lend_book", () => {
     expect(none.message).toContain("no printed copy");
     await borrow(wanted.id);
     const borrowed = (await lend(wanted.id)).data.error;
-    expect(borrowed.message).toContain("borrowed from Sophie");
+    expect(borrowed.message).toContain('borrowed from "Sophie"');
     expect(await people()).toEqual(["Sophie"]);
   });
 
@@ -179,7 +179,7 @@ describe("lend_book", () => {
     expect((await lend(id, { copyId: second })).data.loan.copy.id).toBe(second);
     const again = (await lend(id, { copyId: second })).data.error;
     expect(again.code).toBe("no_free_copy");
-    expect(again.message).toContain("Anna since 2026-02-01");
+    expect(again.message).toContain('"Anna" since 2026-02-01');
     expect(await open()).toHaveLength(1);
   });
 

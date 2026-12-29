@@ -413,7 +413,7 @@ describe("add_book", () => {
       newPerson: true,
     });
     expect(known.data.notes).toEqual([
-      "Sophie was known already; nobody was added.",
+      '"Sophie" was known already; nobody was added.',
     ]);
   });
 
@@ -473,6 +473,7 @@ describe("add_book", () => {
         reason: "known_isbn",
         book: { id: loan.id, title: "Der Vorleser", inLibrary: false },
       });
+      expect(data.message).not.toContain("Der Vorleser");
       expect(data.message).toContain(
         as === "owned" ? "add_to_book" : "set_reading_status",
       );
@@ -712,7 +713,7 @@ describe("add_to_book", () => {
       code: "isbn_taken",
       book: { id: other.id, title: "Momo" },
     });
-    expect(data.error.message).toContain("Momo");
+    expect(data.error.message).not.toContain("Momo");
     const stored = await bookOf(book.id);
     expect(stored.copies).toHaveLength(1);
     expect(stored.isbns).toEqual([]);
@@ -800,6 +801,7 @@ describe("add_to_book", () => {
       code: "already_borrowed",
       since: "2026-01-05",
     });
+    expect(again.data.error.message).toContain('from "Sophie" since');
     expect(again.data.error.message).toContain("return_book");
     expect(await borrowedOf(book.id)).toHaveLength(1);
     const other = await call("add_to_book", { ...args, person: "Anna" });

@@ -4,7 +4,7 @@ import { asks } from "./tool.ts";
 
 /** For a note: `newPerson` was sent for someone who is known. */
 export const knownAlready = (name: string) =>
-  `${name} was known already; nobody was added.`;
+  `${JSON.stringify(name)} was known already; nobody was added.`;
 
 /**
  * The person of this name, ignoring case and accents. An unknown name is asked
@@ -22,7 +22,7 @@ export async function findPerson(
   return {
     ask: asks(
       "unknown_person",
-      `Nobody is known as "${name}". Nothing was changed. If the person meant is in knownPeople, call again with that name; to add a new person, call again with newPerson: true.`,
+      `Nobody is known as ${JSON.stringify(name)}. Nothing was changed. If the person meant is in knownPeople, call again with that name; to add a new person, call again with newPerson: true.`,
       { knownPeople: items.map((person) => person.name) },
     ),
   };

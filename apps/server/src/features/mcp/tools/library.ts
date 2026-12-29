@@ -9,6 +9,8 @@ import {
   bookLine,
   borrowedFrom,
   copyLine,
+  cut,
+  cutWords,
   genreName,
   isOwned,
   knownLine,
@@ -27,9 +29,13 @@ async function genreId(api: Api, name: string) {
       .some((known) => fold(known) === wanted),
   );
   if (found) return found.id;
-  throw new Refusal("unknown_genre", `No genre is named "${name}"`, {
-    genres: items.map(genreName),
-  });
+  throw new Refusal(
+    "unknown_genre",
+    `No genre is named ${JSON.stringify(name)}`,
+    {
+      genres: items.map(genreName),
+    },
+  );
 }
 
 export const searchLibrary = defineTool({
@@ -204,13 +210,10 @@ export const lookUpBook = defineTool({
     return {
       results: found.map((result) => ({
         isbn: result.isbn13 ?? undefined,
-        title: result.title,
-        subtitle: result.subtitle ?? undefined,
-        authors: result.authors,
+        ...cutWords(result),
         publishedYear: result.publishedYear ?? undefined,
-        publisher: result.publisher ?? undefined,
+        publisher: cut(result.publisher, 200),
         pageCount: result.pageCount ?? undefined,
-        language: result.language ?? undefined,
         known: result.matches.map((match) =>
           knownLine({
             ...match,
