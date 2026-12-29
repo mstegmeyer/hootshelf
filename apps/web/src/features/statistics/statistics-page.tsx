@@ -37,7 +37,8 @@ export function StatisticsPage() {
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const { data: session } = useQuery(sessionQuery);
-  const { data: members = [] } = useQuery(membersQuery);
+  const { data: members = [], isPending: membersPending } =
+    useQuery(membersQuery);
   const [chosen, setChosen] = useState<string>();
   const [bar, setBar] = useState<Bar | null>(null);
   const [editingGoal, setEditingGoal] = useState(false);
@@ -85,7 +86,12 @@ export function StatisticsPage() {
             <Segmented
               kind="switch"
               label={t("whose")}
-              className="flex overflow-x-auto [scrollbar-width:none] md:rounded-[9px]"
+              // The members push "Household" aside when they come in, and a tap
+              // at that moment would be lost.
+              className={cn(
+                "flex overflow-x-auto [scrollbar-width:none] md:rounded-[9px]",
+                membersPending && "invisible",
+              )}
               itemClassName="h-11 flex-1 whitespace-nowrap px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]"
               items={choices.map((choice) => ({
                 value: choice.id,

@@ -93,6 +93,62 @@ test("statistics for a member and the household", async ({
   ).toContainText("All time: 3 books.");
 });
 
+// The members come in before "Household" and push it aside, and the browser
+// drops a tap whose press and release miss each other.
+test("the member switch offers no tap until the members are there", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createMember(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/statistics/members", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/statistics");
+  const household = page.getByRole("button", {
+    name: "Household",
+    includeHidden: true,
+  });
+  const beside = page.getByRole("button", { name: "Next year" });
+  const below = page.getByRole("region", {
+    name: "Books finished",
+    exact: true,
+  });
+  await expect(below).toBeVisible();
+  await expect(household).toBeAttached();
+  await expect(household).toBeHidden();
+  const before = [await beside.boundingBox(), await below.boundingBox()];
+
+  answer.resolve();
+  await expect(household).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Whose reading" }).getByRole("button"),
+  ).toHaveText(["Mara", "Ben", "Household"]);
+  expect([await beside.boundingBox(), await below.boundingBox()]).toEqual(
+    before,
+  );
+});
+
+test("the household and the year work without the members", async ({
+  page,
+}) => {
+  const year = (await stopClock(page)).getFullYear();
+  await setupAdmin(page);
+  // Unlike a 5xx, this is not retried.
+  await page.route("**/api/v1/statistics/members", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.goto("/statistics");
+  const household = page.getByRole("button", { name: "Household" });
+  await household.click();
+  await expect(household).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Next year" }).click();
+  await expect(
+    page.getByText(`What the household read in ${year + 1}`),
+  ).toBeVisible();
+});
+
 test("time listened shows once there is some", async ({ page }) => {
   const now = await stopClock(page);
   await setupAdmin(page);
