@@ -195,23 +195,37 @@ test("creating and revoking an API key", async ({
     access.getByRole("radio", { name: "Read and write" }),
   ).toBeChecked();
 
-  await access.getByRole("radio", { name: "Read only" }).check();
-  await card.getByLabel("Name").fill("Backup");
-  await card.getByRole("button", { name: "Create" }).click();
+  const origin = new URL(baseURL ?? "").origin;
+  await expect(card.getByRole("textbox", { name: "MCP address" })).toHaveValue(
+    `${origin}/mcp`,
+  );
+  const command = card.getByRole("textbox", {
+    name: "Command for Claude Code",
+  });
+  const commandWith = (key: string) =>
+    `claude mcp add --transport http hootshelf ${origin}/mcp --header "Authorization: Bearer ${key}"`;
+  await expect(command).toHaveValue(commandWith("<your key>"));
 
   const shown = card.locator("code");
-  await expect(shown).toBeVisible();
-  const secret = (await shown.textContent()) ?? "";
+  const create = async () => {
+    await card.getByLabel("Name").fill("Claude");
+    await card.getByRole("button", { name: "Create" }).click();
+    await expect(card.getByLabel("Name")).toHaveValue("");
+    await expect(shown).toBeVisible();
+    return (await shown.textContent()) ?? "";
+  };
+
+  const secret = await create();
   expect(secret).toMatch(/^hoot_[a-z2-9]{32}$/);
+  await expect(command).toHaveValue(commandWith(secret));
   await expect(card.getByRole("status")).toContainText("Shown only once.");
-  const item = card.getByRole("listitem");
-  await expect(item).toContainText("Backup");
-  await expect(item).toContainText("Read only");
-  await expect(item).toContainText("Never used");
+  const items = card.getByRole("listitem");
+  await expect(items).toContainText("Read and write");
+  await expect(items).toContainText("Never used");
 
   if (testInfo.project.name === "desktop") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-      origin: new URL(baseURL ?? "").origin,
+      origin,
     });
     await card.getByRole("button", { name: "Copy key" }).click();
     await expect(toasts(page)).toContainText("API key copied");
@@ -221,13 +235,31 @@ test("creating and revoking an API key", async ({
   }
 
   await page.reload();
-  await expect(item).toHaveCount(1);
-  await expect(item).toContainText("Backup");
-  await expect(card.locator("code")).toHaveCount(0);
+  await expect(items).toHaveCount(1);
+  await expect(shown).toHaveCount(0);
+  await expect(command).toHaveValue(commandWith("<your key>"));
 
-  await card.getByRole("button", { name: "Revoke" }).click();
+  // A second key of the same name: revoking the other one leaves it shown.
+  await access.getByRole("radio", { name: "Read only" }).check();
+  const second = await create();
+  await expect(items).toHaveCount(2);
+  const revoke = (access: string) =>
+    items
+      .filter({ hasText: access })
+      .getByRole("button", { name: "Revoke" })
+      .click();
+
+  await revoke("Read and write");
   await expect(toasts(page)).toContainText("API key revoked");
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("Read only");
+  await expect(shown).toHaveText(second);
+  await expect(command).toHaveValue(commandWith(second));
+
+  await revoke("Read only");
   await expect(card).toContainText("No API keys yet.");
+  await expect(shown).toHaveCount(0);
+  await expect(command).toHaveValue(commandWith("<your key>"));
 });
 
 test("setting up KOReader", async ({ page }) => {

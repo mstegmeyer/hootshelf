@@ -4,8 +4,8 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Copy, Trash2 } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -16,6 +16,7 @@ import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { Address } from "./address";
 import { KoreaderSetup, koreaderSetupId } from "./koreader-setup";
 import { NewSecret } from "./new-secret";
 import { Section } from "./section";
@@ -24,57 +25,6 @@ const helpUrl =
   "https://github.com/mstegmeyer/hootshelf/wiki/E-readers-and-OPDS";
 
 const headingClass = "font-semibold text-base text-ink";
-
-/** An address of this server to type into an e-reader. */
-function Address({
-  name,
-  value,
-  copied,
-}: {
-  /** What the address is, for screen readers: the label only says "Address". */
-  name: string;
-  value: string;
-  copied: string;
-}) {
-  const { t } = useTranslation("account");
-  const toast = useToast();
-  const id = useId();
-  const input = useRef<HTMLTextAreaElement>(null);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast({ message: copied });
-    } catch {
-      input.current?.select();
-      toast({ message: t("phoneCopyFailed") });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold text-[13px] leading-[18px]">
-        {t("addressLabel")}
-      </label>
-      <div className="flex gap-2">
-        <textarea
-          ref={input}
-          id={id}
-          aria-label={name}
-          rows={1}
-          readOnly
-          value={value}
-          onFocus={(event) => event.currentTarget.select()}
-          className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
-        />
-        <Button variant="secondary" onClick={copy} className="shrink-0">
-          <Copy aria-hidden size={16} />
-          {t("phoneCopy")}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 /** In groups of four that only the layout makes, so copying takes no spaces. */
 const inGroups = (password: string) =>

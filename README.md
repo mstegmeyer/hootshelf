@@ -71,7 +71,9 @@ household read this year.
 
 Also: phone apps for iPhone and Android that work offline, a light and a dark
 appearance, CSV export, and everything in English, German, French, Spanish,
-Italian and Dutch.
+Italian and Dutch. An
+[AI assistant or a script](https://github.com/mstegmeyer/hootshelf/wiki/Assistants-and-Scripts)
+can use the library with a key of your own.
 
 **Get the apps:**
 [iPhone and iPad](https://testflight.apple.com/join/jmqJgxcK), a public beta on

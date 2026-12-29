@@ -96,4 +96,16 @@ export default {
     "Kopiëren is mislukt. De sleutel is geselecteerd, dus je kunt hem zelf kopiëren.",
   apiKeyEmpty: "Nog geen API-sleutels.",
   apiKeyRevoked: "API-sleutel ingetrokken",
+  assistantsHelp: "Hulp",
+  connectHeading: "Een assistent verbinden",
+  mcpAddress: "MCP-adres",
+  mcpCopied: "MCP-adres gekopieerd",
+  claudeCodeCommand: "Opdracht voor Claude Code",
+  claudeCodeCopied: "Opdracht gekopieerd",
+  claudeCodeCopyFailed:
+    "De opdracht kon niet worden gekopieerd. Hij is geselecteerd, dus je kunt hem zelf kopiëren.",
+  claudeCodeKey: "je sleutel",
+  mcpPublicHint:
+    "Chat-apps bereiken dit adres alleen als het openbaar is en HTTPS gebruikt.",
+  mcpPrivacyHint: "Wat een assistent leest, gaat naar het bedrijf erachter.",
 } satisfies Translation<"account">;
