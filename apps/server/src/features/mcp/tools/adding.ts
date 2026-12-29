@@ -2,8 +2,10 @@ import { extraIsbns, fold, maxPages } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { bookFormats } from "../../../db/schema.ts";
+import { comparable } from "../../books/matches.ts";
 import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
+import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
 import { bookId, isbn13Of } from "../inputs.ts";
 import { findPerson, knownAlready } from "../people.ts";
@@ -348,54 +350,62 @@ export const addBook = defineTool({
       isbns: isbn ? [isbn] : [],
     };
 
-    const same = (await sameBooks(api, book.title, book.authors ?? [])).filter(
-      (item) => !input.differentFrom.includes(item.book.id),
-    );
-    if (same.length) {
-      return asks(
-        "maybe_known",
-        `Hootshelf already has ${same.length > 1 ? "books" : "a book"} that may be this one (in books). Nothing was changed. If one of them is the book meant, or the one you have just added, do not add it again. ${insteadOf(as, startReading)}${isbn && as !== "wanted" ? " add_to_book takes the isbn too, so that this edition is remembered." : ""} Only if the person says it is a different book, call add_book again with differentFrom listing the ids of all books named here as well as those already in differentFrom.`,
-        { books: same.map(bookWith) },
-      );
-    }
-
-    let contact: { id: string } | { name: string } | undefined;
-    if (person !== undefined) {
-      const found = await findPerson(api, person, newPerson);
-      if ("ask" in found) return found.ask;
-      contact = found.contact;
-    }
-
-    const format = input.format ?? candidate?.format ?? undefined;
-    const first = {
-      owned: { copy: { locationId: input.locationId, format } },
-      borrowed: {
-        borrowedFrom: contact,
-        borrowedOn: day,
-        borrowedDueOn: dueOn,
-      },
-      wanted: { wantToRead: true },
-    }[as];
-    let created: InferResponseType<Api["books"]["$post"], 201>;
-    try {
-      created = await unwrap(
-        api.books.$post({
-          json: {
-            ...book,
-            ...first,
-            startedOn: startReading ? day : undefined,
-          },
-        }),
-      );
-    } catch (error) {
-      if (!(error instanceof Refusal) || error.code !== "isbn_taken") {
-        throw error;
+    // Two ISBNs of one book may be added side by side.
+    const turn = `mcp:add:${comparable(book.title)}`;
+    const added = await inTurn(turn, async () => {
+      const same = (
+        await sameBooks(api, book.title, book.authors ?? [])
+      ).filter((item) => !input.differentFrom.includes(item.book.id));
+      if (same.length) {
+        return {
+          ask: asks(
+            "maybe_known",
+            `Hootshelf already has ${same.length > 1 ? "books" : "a book"} that may be this one (in books). Nothing was changed. If one of them is the book meant, or the one you have just added, do not add it again. ${insteadOf(as, startReading)}${isbn && as !== "wanted" ? " add_to_book takes the isbn too, so that this edition is remembered." : ""} Only if the person says it is a different book, call add_book again with differentFrom listing the ids of all books named here as well as those already in differentFrom.`,
+            { books: same.map(bookWith) },
+          ),
+        };
       }
-      // Added since the question above.
-      const item = isbn && (await withIsbn(api, isbn));
-      if (!item) throw error;
-      return knownIsbn(item, as, startReading);
-    }
+
+      let contact: { id: string } | { name: string } | undefined;
+      if (person !== undefined) {
+        const found = await findPerson(api, person, newPerson);
+        if ("ask" in found) return found;
+        contact = found.contact;
+      }
+
+      const format = input.format ?? candidate?.format ?? undefined;
+      const first = {
+        owned: { copy: { locationId: input.locationId, format } },
+        borrowed: {
+          borrowedFrom: contact,
+          borrowedOn: day,
+          borrowedDueOn: dueOn,
+        },
+        wanted: { wantToRead: true },
+      }[as];
+      try {
+        const created = await unwrap(
+          api.books.$post({
+            json: {
+              ...book,
+              ...first,
+              startedOn: startReading ? day : undefined,
+            },
+          }),
+        );
+        return { created, contact };
+      } catch (error) {
+        if (!(error instanceof Refusal) || error.code !== "isbn_taken") {
+          throw error;
+        }
+        // Added since the question above.
+        const item = isbn && (await withIsbn(api, isbn));
+        if (!item) throw error;
+        return { ask: knownIsbn(item, as, startReading) };
+      }
+    });
+    if ("ask" in added) return added.ask;
+    const { created, contact } = added;
 
     const notes: string[] = [];
     let lender: object | undefined;

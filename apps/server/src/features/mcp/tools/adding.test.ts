@@ -201,13 +201,14 @@ describe("add_book", () => {
   });
 
   /** Google Books alone answers, with `info` about the ISBN. */
-  function stubVolume(info: object) {
+  function stubVolume(info: object | ((url: URL) => object)) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: URL) => {
         const url = new URL(input);
         if (url.hostname === "www.googleapis.com") {
-          return Response.json({ items: [{ volumeInfo: info }] });
+          const volumeInfo = typeof info === "function" ? info(url) : info;
+          return Response.json({ items: [{ volumeInfo }] });
         }
         const { status, body } = recordedResponse(
           new URL(url.href.replace(isbn, "9780000000002")),
@@ -239,6 +240,22 @@ describe("add_book", () => {
     expect(data.fromCatalogue.description).toBe(true);
     expect(stored.pageCount).toBeNull();
     expect(data.fromCatalogue).not.toHaveProperty("pageCount");
+  });
+
+  it("adds one book when two of its ISBNs are sent at the same time", async () => {
+    const { call, books } = await setup({ GOOGLE_BOOKS_API_KEY: "key" });
+    stubVolume((url) => ({
+      title: url.href.includes(isbn) ? "Emma" : "Emma.",
+      authors: ["Jane Austen"],
+    }));
+    const answers = await Promise.all(
+      [isbn, otherIsbn].map((isbn) => call("add_book", { isbn, as: "owned" })),
+    );
+    expect(answers.map(({ data }) => data.reason ?? "done").sort()).toEqual([
+      "done",
+      "maybe_known",
+    ]);
+    expect(await books()).toBe(1);
   });
 
   it("leaves out a series position that a book does not take", async () => {
@@ -788,6 +805,50 @@ describe("add_to_book", () => {
     const other = await call("add_to_book", { ...args, person: "Anna" });
     expect(other.data.done).toBe(true);
     expect(await borrowedOf(book.id)).toHaveLength(2);
+  });
+
+  it("records a loan sent twice at the same time once", async () => {
+    const { call, book, borrowedOf } = await withBook();
+    const args = {
+      bookId: book.id,
+      as: "borrowed",
+      person: "Sophie",
+      newPerson: true,
+      day: "2026-01-05",
+    };
+    const answers = await Promise.all([
+      call("add_to_book", args),
+      call("add_to_book", args),
+    ]);
+    expect(
+      answers.map(({ data }) => data.error?.code ?? "done").sort(),
+    ).toEqual(["already_borrowed", "done"]);
+    expect(await borrowedOf(book.id)).toHaveLength(1);
+  });
+
+  it("keeps both ISBNs that are sent at the same time", async () => {
+    const { call, book, bookOf } = await withBook();
+    const answers = await Promise.all([
+      call("add_to_book", {
+        bookId: book.id,
+        as: "copy",
+        format: "hardcover",
+        isbn,
+      }),
+      call("add_to_book", {
+        bookId: book.id,
+        as: "copy",
+        format: "other",
+        isbn: otherIsbn,
+      }),
+    ]);
+    expect(answers.map(({ data }) => data.isbnStored)).toEqual([
+      isbn,
+      otherIsbn,
+    ]);
+    expect((await bookOf(book.id)).isbns.sort()).toEqual(
+      [isbn, otherIsbn].sort(),
+    );
   });
 
   it("checks everything before it stores an ISBN", async () => {

@@ -23,7 +23,8 @@ export type Wanted = {
 
 export type MatchReason = "isbn" | "title_author";
 
-const comparable = (text = "") =>
+/** A title or name as `sameTitleAndAuthor` compares it. */
+export const comparable = (text = "") =>
   fold(text).replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
 
 /**

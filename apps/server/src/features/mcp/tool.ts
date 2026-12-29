@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { errorBody } from "../../api/errors.ts";
 import type { KeyAccess } from "../api-keys/service.ts";
+import { inTurn } from "../files/turns.ts";
 import { type Api, Refusal } from "./api.ts";
 
 /** Whom a tool acts for, and the address the server is reached under. */
@@ -85,7 +86,14 @@ export function defineTool<S extends z.ZodObject>({
         },
         async (args) => {
           try {
-            return answer(await run(caller, await parse(input, args)));
+            const parsed = await parse(input, args);
+            const work = () => run(caller, parsed);
+            const { bookId } = parsed;
+            // Clients call tools side by side, and a check made before a write
+            // must still hold for it. The API takes turns under the bare id.
+            return answer(
+              await (writes && bookId ? inTurn(`mcp:${bookId}`, work) : work()),
+            );
           } catch (error) {
             return failure(error);
           }

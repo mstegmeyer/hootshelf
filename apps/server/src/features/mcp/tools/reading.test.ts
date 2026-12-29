@@ -254,6 +254,18 @@ describe("log_progress", () => {
     expect((await state(id)).current.entries).toHaveLength(2);
   });
 
+  it("logs an entry sent twice at the same time once", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    const answers = await Promise.all([
+      log(id, { page: 100 }),
+      log(id, { page: 100 }),
+    ]);
+    expect(answers.map(({ data }) => data.done)).toEqual([true, true]);
+    expect((await state(id)).current.entries).toHaveLength(1);
+  });
+
   it("only deletes when the corrected entry is logged already", async () => {
     const { add, set, log, state } = await setup();
     const id = await add();
