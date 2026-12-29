@@ -39,7 +39,7 @@ import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
@@ -246,8 +246,9 @@ function StatusBody({
   reachable: boolean;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("reading");
+  const { t } = useTranslation(["reading", "library"]);
   const format = useFormat();
+  const { readFormat } = useSyncState();
   const readDates = ({ startedOn, endedOn }: CurrentReading) => {
     if (startedOn && endedOn && !isSameDay(startedOn, endedOn)) {
       return `${format.day(startedOn)} – ${format.day(endedOn)}`;
@@ -291,7 +292,12 @@ function StatusBody({
       return (
         <>
           <Review book={book} current={current} />
-          <Text style={styles.info}>{readDates(current)}</Text>
+          <Text style={styles.info}>
+            {readFormat &&
+              current.format &&
+              `${t(`library:format.${current.format}`)} · `}
+            {readDates(current)}
+          </Text>
         </>
       );
     case "abandoned":
@@ -310,7 +316,7 @@ function StatusBody({
 
 /**
  * The rating of a finished book, chosen with a tap, and its note; the pencil
- * opens the `/edit-reading` sheet for the note and the dates.
+ * opens the `/edit-reading` sheet for the note, the format and the dates.
  */
 function Review({
   book,

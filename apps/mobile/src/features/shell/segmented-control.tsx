@@ -30,6 +30,8 @@ const glass = isLiquidGlassAvailable();
 
 const inset = 3;
 const gap = 2;
+/** A touch that moves less than this is a tap, not a drag. */
+const tapSlop = 8;
 /** The share of the row a segment takes: a chosen one with an icon is wider. */
 const spelledOut = 3;
 
@@ -57,6 +59,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  onClear,
   lines = 1,
   fitted = false,
   dark,
@@ -72,6 +75,8 @@ export function SegmentedControl<T extends string>({
   }[];
   value: T | undefined;
   onChange: (value: T) => void;
+  /** For a choice that may be left open: a tap on the chosen option. */
+  onClear?: () => void;
   lines?: number;
   fitted?: boolean;
   /** For a surface whose appearance is not the device's, such as the reader's. */
@@ -84,8 +89,8 @@ export function SegmentedControl<T extends string>({
   const [tapped, setTapped] = useState<T | null>(null);
   const [holding, setHolding] = useState(false);
   const shown = tapped ?? value;
-  const latest = useRef({ shown, options, onChange });
-  latest.current = { shown, options, onChange };
+  const latest = useRef({ shown, options, onChange, onClear });
+  latest.current = { shown, options, onChange, onClear };
   const grabbedAt = useRef(0);
   const dragged = useRef<T | null>(null);
   const trackWidth = useRef(0);
@@ -248,7 +253,13 @@ export function SegmentedControl<T extends string>({
         dragged.current = option;
         setTapped(option);
       },
-      onPanResponderRelease: () => endDrag(true),
+      onPanResponderRelease: (_event, gesture) => {
+        const { onClear } = latest.current;
+        const tap = Math.hypot(gesture.dx, gesture.dy) < tapSlop;
+        if (!tap || !onClear) return endDrag(true);
+        endDrag(false);
+        onClear();
+      },
       // The system took the touch: go back to the chosen option.
       onPanResponderTerminate: () => endDrag(false),
     }),
@@ -280,7 +291,9 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
-            onPress={() => press(option.value)}
+            onPress={() =>
+              selected && onClear ? onClear() : press(option.value)
+            }
             onLayout={
               fitted
                 ? (event) => measureSegment(option.value, event)
