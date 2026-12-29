@@ -147,6 +147,8 @@ export type LibraryFilters = {
   series?: string;
   /** A narrator's name, as written. */
   narrator?: string;
+  /** What the books do not have. */
+  missing?: "cover" | "isbn";
 };
 
 const hasCopy = ({ book, copy }: LibrarySource) =>
@@ -225,7 +227,7 @@ function filterConditions(
   userId: string,
   filters: LibraryFilters,
 ) {
-  const { book, copy, loan } = source;
+  const { book, bookIdentifier, copy, loan } = source;
   const conditions: { [Filter in keyof LibraryFilters]: SQL } = {};
 
   const q = filters.q?.trim();
@@ -283,6 +285,14 @@ function filterConditions(
   if (filters.narrator) {
     conditions.narrator = exists(
       sql`(select 1 from json_each(${book.narrators}) where value = ${filters.narrator})`,
+    );
+  }
+  if (filters.missing === "cover") conditions.missing = isNull(book.coverPath);
+  else if (filters.missing === "isbn") {
+    conditions.missing = not(
+      exists(
+        sql`(select 1 from ${bookIdentifier} where ${bookIdentifier.bookId} = ${book.id})`,
+      ),
     );
   }
   return conditions;
@@ -473,6 +483,7 @@ export const libraryColumns = (source: LibrarySource) => {
     id: book.id,
     title: book.title,
     authors: book.authors,
+    language: book.language,
     pageCount: book.pageCount,
     duration: book.duration,
     coverPath: book.coverPath,
@@ -489,6 +500,7 @@ type LibraryRow = {
   id: string;
   title: string;
   authors: string[];
+  language: string | null;
   pageCount: number | null;
   duration: number | null;
   coverPath: string | null;
@@ -523,11 +535,23 @@ export function libraryItems(
   { wholeTables = false } = {},
 ) {
   if (rows.length === 0) return [];
-  const { bookFile, reading, readingProgress } = source;
+  const { bookFile, bookIdentifier, reading, readingProgress } = source;
   const ids = wholeTables ? undefined : rows.map((row) => row.id);
   const ofRows = (bookId: SQLiteColumn) => ids && inArray(bookId, ids);
 
   const copies = groupBy(copiesWithLoans(db, source, ids), (c) => c.bookId);
+  const identifiers = groupBy(
+    db
+      .select({
+        bookId: bookIdentifier.bookId,
+        isbn13: bookIdentifier.isbn13,
+      })
+      .from(bookIdentifier)
+      .where(ofRows(bookIdentifier.bookId))
+      .orderBy(asc(bookIdentifier.isbn13))
+      .all(),
+    (row) => row.bookId,
+  );
   const files = groupBy(
     db
       .select({
@@ -581,6 +605,8 @@ export function libraryItems(
       id: row.id,
       title: row.title,
       authors: row.authors,
+      language: row.language,
+      isbns: (identifiers.get(row.id) ?? []).map(({ isbn13 }) => isbn13),
       pageCount: row.pageCount,
       duration: row.duration,
       ...coverUrls(row.id, row.coverPath),

@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { bookFile, readingProgress } from "../../db/schema.ts";
+import { book, bookFile, readingProgress } from "../../db/schema.ts";
 import { bareBook } from "../../test/books.ts";
 import { setup } from "./test-setup.ts";
 
@@ -92,6 +93,28 @@ describe("books", () => {
       { code: "de", bookCount: 2 },
       { code: "en", bookCount: 1 },
     ]);
+  });
+
+  it("answers each book's language and ISBNs, and filters those that miss a cover or an ISBN", async () => {
+    const { db, call, addBook, titles } = await setup();
+    const giveCover = (id: string) =>
+      db.update(book).set({ coverPath: "a.jpg" }).where(eq(book.id, id)).run();
+    const isbns = ["9783257229530", "9783257073690"];
+    const emma = await addBook({ title: "Emma", language: "en", isbns });
+    await addBook({ title: "Momo" });
+    giveCover(emma.id);
+
+    const { items } = (await call("/books?sort=title")).body;
+    expect(items).toMatchObject([
+      { title: "Emma", language: "en", isbns: [...isbns].sort() },
+      { title: "Momo", language: null, isbns: [] },
+    ]);
+    const dune = await addBook({ title: "Dune", isbns: ["9780441172719"] });
+    expect(await titles("missing=cover&sort=title")).toEqual(["Dune", "Momo"]);
+    expect(await titles("missing=isbn")).toEqual(["Momo"]);
+    giveCover(dune.id);
+    expect(await titles("missing=cover")).toEqual(["Momo"]);
+    expect((await call("/books?missing=title")).status).toBe(400);
   });
 
   it("filters by location including the locations inside", async () => {

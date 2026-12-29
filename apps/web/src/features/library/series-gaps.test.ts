@@ -6,6 +6,8 @@ const book = (id: string, position: number | null): LibraryItem => ({
   id,
   title: `Book ${id}`,
   authors: [],
+  language: null,
+  isbns: [],
   pageCount: null,
   duration: null,
   coverUrl: null,

@@ -18,12 +18,13 @@ export async function connectMcp(app: { request: FetchApp }, secret: string) {
       name,
       arguments: args as Record<string, unknown>,
     });
-    const [part] = result.content;
+    const [part, ...pictures] = result.content;
     if (part?.type !== "text") throw new Error("not a text answer");
     return {
       isError: result.isError === true,
       // biome-ignore lint/suspicious/noExplicitAny: each tool answers its own shape
       data: JSON.parse(part.text) as any,
+      pictures: pictures.length ? pictures : undefined,
     };
   };
   return { client, call };

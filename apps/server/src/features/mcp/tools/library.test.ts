@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
 import { connectMcp } from "../../../test/mcp.ts";
@@ -8,6 +9,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+const jpeg = async () =>
+  new Uint8Array(
+    await sharp({
+      create: { width: 30, height: 40, channels: 3, background: "red" },
+    })
+      .jpeg()
+      .toBuffer(),
+  );
 
 async function setup(env: Record<string, string> = {}) {
   const app = createTestApp(env);
@@ -34,7 +44,7 @@ async function setup(env: Record<string, string> = {}) {
       borrowedFrom: { name: "Lena" },
       borrowedOn: "2020-01-02",
     });
-  return { app, call, send, add, borrow };
+  return { app, token, call, send, add, borrow };
 }
 
 describe("search_library", () => {
@@ -122,6 +132,43 @@ describe("search_library", () => {
     expect(
       (await call("search_library", { availability: "lent" })).data.total,
     ).toBe(0);
+  });
+
+  it("names language, ISBNs and cover, and finds the books that miss one", async () => {
+    const { app, token, call, add } = await setup();
+    const emma = await add({
+      title: "Emma",
+      language: "en",
+      isbns: ["9783257229530"],
+    });
+    const momo = await add({ title: "Momo" });
+    const body = new FormData();
+    body.set("file", new File([await jpeg()], "cover"));
+    const res = await app.app.request(`/api/v1/books/${emma.id}/cover`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${token}` },
+      body,
+    });
+    expect(res.status).toBe(200);
+
+    const { data } = await call("search_library", { sort: "title" });
+    expect(data.books).toEqual([
+      {
+        id: emma.id,
+        title: "Emma",
+        authors: [],
+        language: "en",
+        isbns: ["9783257229530"],
+        formats: ["print"],
+        cover: true,
+      },
+      { id: momo.id, title: "Momo", authors: [], formats: ["print"] },
+    ]);
+    for (const missing of ["cover", "isbn"]) {
+      const { data } = await call("search_library", { missing, text: "m" });
+      expect(data.books).toMatchObject([{ title: "Momo" }]);
+      expect(data.total).toBe(1);
+    }
   });
 
   it("finds a built-in genre by any of its names and its key", async () => {

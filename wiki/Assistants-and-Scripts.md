@@ -52,10 +52,12 @@ For example, ask it:
 - "Save our e-book of Momo to my desktop."
 - "The year of Momo is wrong, it came out in 1973."
 - "Use the picture on my desktop as the cover of Momo."
+- "Which of our books have no cover, and which covers are tiny or wrong?"
 
 It searches the library and the book catalogues, adds books you own, borrow or
 want, records loans and returns, and keeps your own reading: status, progress,
-rating and note.
+rating and note. It can look at the covers, list the series and genres you have,
+and find the books that miss a cover or an ISBN.
 
 It can also correct a book's details for the whole household: title, subtitle,
 authors, narrators, description, year, pages, language, genre, series, ISBNs and
@@ -136,8 +138,8 @@ Check what an assistant did, and correct it in the web app:
 
 ## What the assistant's company sees
 
-What an assistant reads goes to the company that runs it: titles and notes,
-loans with people's names, and the reading of the person whose key it is.
+What an assistant reads goes to the company that runs it: titles, notes and
+covers, loans with people's names, and the reading of the person whose key it is.
 
 Descriptions and other texts from book catalogues are written by strangers and
 could mislead an assistant into doing something you did not ask for. A **Read

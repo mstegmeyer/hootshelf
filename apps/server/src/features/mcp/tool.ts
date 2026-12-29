@@ -21,9 +21,31 @@ export type Tool = {
   register(server: McpServer, caller: Caller): void;
 };
 
-const answer = (data: object) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(data) }],
-});
+/** The answer of a tool that shows pictures, each a JPEG, after its data. */
+export class Illustrated {
+  readonly data: object;
+  readonly pictures: Uint8Array[];
+
+  constructor(data: object, pictures: Uint8Array[]) {
+    this.data = data;
+    this.pictures = pictures;
+  }
+}
+
+function answer(result: object) {
+  const { data, pictures } =
+    result instanceof Illustrated ? result : { data: result, pictures: [] };
+  return {
+    content: [
+      { type: "text" as const, text: JSON.stringify(data) },
+      ...pictures.map((picture) => ({
+        type: "image" as const,
+        mimeType: "image/jpeg",
+        data: Buffer.from(picture).toString("base64"),
+      })),
+    ],
+  };
+}
 
 function failure(error: unknown) {
   if (error instanceof Refusal) {

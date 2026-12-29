@@ -161,14 +161,16 @@ export const editBook = defineTool({
       pageCount: shape.pageCount.describe(
         "Not below a page that someone has logged",
       ),
-      language: shape.language.describe("A code such as en or de"),
+      language: shape.language.describe(
+        "A code such as en or de. The stored one may come from the book's file: do not change it by a guess from the title",
+      ),
       genre: z
         .string()
         .trim()
         .min(1)
         .nullable()
         .optional()
-        .describe("A genre's name; an unknown one is refused with the known"),
+        .describe("A genre's name, from list_genres"),
       series: z
         .strictObject({
           name: shape.seriesName.unwrap(),
@@ -179,7 +181,7 @@ export const editBook = defineTool({
         .nullable()
         .optional()
         .describe(
-          "The series it belongs to, matched ignoring case and accents. One the library lacks is created, and only the person can delete it, in the web app: check the spelling first",
+          "The series it belongs to, matched ignoring case and accents. One the library lacks is created, and only the person can delete it, in the web app: check list_series first",
         ),
       addIsbns: z
         .array(z.string())

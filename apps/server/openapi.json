@@ -2404,6 +2404,16 @@
           "id": {
             "type": "string"
           },
+          "isbns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "nullable": true,
+            "type": "string"
+          },
           "lentTo": {
             "description": "Who has the first copy when every copy is lent out",
             "nullable": true,
@@ -2451,6 +2461,8 @@
           "id",
           "title",
           "authors",
+          "language",
+          "isbns",
           "pageCount",
           "duration",
           "coverUrl",
@@ -5294,6 +5306,17 @@
             }
           },
           {
+            "description": "`cover`: without a cover; `isbn`: without an ISBN",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "`cover`: without a cover; `isbn`: without an ISBN",
+              "enum": ["cover", "isbn"],
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "required": false,
@@ -5701,6 +5724,17 @@
             "required": false,
             "schema": {
               "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`cover`: without a cover; `isbn`: without an ISBN",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "`cover`: without a cover; `isbn`: without an ISBN",
+              "enum": ["cover", "isbn"],
               "type": "string"
             }
           }
@@ -17364,6 +17398,17 @@
             "required": false,
             "schema": {
               "description": "A series's id; books sort by their position in the series unless `sort` is given",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`cover`: without a cover; `isbn`: without an ISBN",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "`cover`: without a cover; `isbn`: without an ISBN",
+              "enum": ["cover", "isbn"],
               "type": "string"
             }
           },

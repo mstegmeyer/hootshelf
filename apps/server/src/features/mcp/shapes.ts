@@ -65,6 +65,9 @@ export function bookLine(item: LibraryItem) {
     authors: item.authors,
     series: series ? seriesLine(series) : undefined,
     genre: item.genre ? genreName(item.genre) : undefined,
+    language: item.language ?? undefined,
+    isbns: item.isbns.length ? item.isbns : undefined,
+    cover: item.coverUrl !== null || undefined,
     formats: [
       item.copyCount > 0 && "print",
       item.ebook && "ebook",
