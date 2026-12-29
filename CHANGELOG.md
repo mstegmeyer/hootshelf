@@ -10,7 +10,7 @@ Older versions are described on the
 
 ### Highlights
 
-- **Connect an AI assistant.** Claude and other assistants can find books, log your reading, lend and take back, and add books and their files over MCP. They cannot delete books or files. The wiki shows [how to connect one](https://github.com/mstegmeyer/hootshelf/wiki/Assistants-and-Scripts).
+- **Connect an AI assistant.** Claude and other assistants can find books, log your reading, lend and take back, add books and their files, and correct a book's details and cover over MCP. They cannot delete books or files. The wiki shows [how to connect one](https://github.com/mstegmeyer/hootshelf/wiki/Assistants-and-Scripts).
 - **API keys for your own scripts.** Each member can create keys in the web app under Settings → Apps & e-readers, read only or read and write, and revoke them at any time.
 - **Details for e-books without an ISBN.** The import now also looks for an ISBN printed in the book, then searches by title and author. When nothing is certain, you choose. It also notices when a file carries the ISBN of another book.
 - **Fewer duplicates.** "The Mistake (Off-Campus Book 2)" by "Kennedy, Elle" is recognised as "The Mistake" by Elle Kennedy. Volumes such as "One Piece (Band 2)" stay books of their own.
