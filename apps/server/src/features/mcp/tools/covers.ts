@@ -1,10 +1,13 @@
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
+import type { Catalogues } from "../../../config.ts";
+import { notAskedForCovers } from "../../books/refresh.ts";
 import { maxIsbns } from "../../metadata/routes.ts";
+import { downloadCover } from "../../metadata/service.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
 import { noIsbn } from "../books.ts";
 import { bookId } from "../inputs.ts";
-import { type Caller, defineTool, Illustrated } from "../tool.ts";
+import { defineTool, Illustrated } from "../tool.ts";
 
 /** claude.ai takes about 150,000 characters as a tool's answer. */
 const maxCharacters = 140_000;
@@ -22,8 +25,8 @@ async function coverImage(api: Api, id: string) {
 
 async function preview(image: Uint8Array) {
   const { default: sharp } = await import("sharp");
-  const source = sharp(image);
-  const { width, height } = await source.metadata();
+  const source = sharp(image).rotate();
+  const { width, height } = (await source.metadata()).autoOrient;
   const picture = await source
     .resize({
       width: 240,
@@ -101,7 +104,7 @@ export const getCovers = defineTool({
 type Choices = InferResponseType<Api["metadata"]["covers"]["$get"], 200>;
 
 async function lookAtChoice(
-  loadCover: Caller["loadCover"],
+  catalogues: Catalogues,
   {
     url,
     source,
@@ -118,23 +121,38 @@ async function lookAtChoice(
     language: language ?? undefined,
   };
   try {
-    return { line, shown: await preview(await loadCover(url)) };
+    const { bytes } = await downloadCover(catalogues, url);
+    return { line, shown: await preview(bytes) };
   } catch (error) {
     console.warn(`Cover ${url} not shown: ${error}`);
-    return { line: { ...line, problem: "The catalogue sent no picture" } };
+    return {
+      line: {
+        ...line,
+        problem: "The picture could not be loaded. Trying again may help",
+      },
+    };
   }
 }
 
-function noteOn({ items, incomplete, byTitle }: Choices) {
-  if (byTitle) {
-    return "The ISBNs gave no cover. These were found by title and author and may be of another edition or another book: compare title and author on the picture, and set one only if the person agrees";
-  }
-  if (incomplete) {
-    return "A catalogue did not answer, so there may be more: try again later";
-  }
-  return items.length
-    ? undefined
-    : "The catalogues have no cover for this book. set_cover with from: file takes an image from the computer";
+function noteOn(
+  { items, incomplete, byTitle }: Choices,
+  catalogues: Catalogues,
+  isbnCount: number,
+) {
+  const notAsked = notAskedForCovers(catalogues).join(", ");
+  const notes = [
+    byTitle &&
+      "The ISBNs gave no cover. These were found by title and author and may be of another edition or another book: compare title and author on the picture, and set one only if the person agrees",
+    incomplete &&
+      "A catalogue did not answer, so there may be more: try again later",
+    !items.length &&
+      !incomplete &&
+      "No catalogue has a cover for this book. set_cover with from: file takes an image from the computer",
+    (byTitle || !items.length) && notAsked && `Not asked: ${notAsked}`,
+    isbnCount > maxIsbns &&
+      `Only the book's first ${maxIsbns} ISBNs were looked up`,
+  ].filter(Boolean);
+  return notes.length ? notes.join(". ") : undefined;
 }
 
 export const lookUpCovers = defineTool({
@@ -151,7 +169,7 @@ export const lookUpCovers = defineTool({
       .describe("nextSkip of the previous answer, for the covers after it"),
   }),
   writes: false,
-  async run({ api, loadCover }, { bookId, skip }) {
+  async run({ api, ...caller }, { bookId, skip }) {
     const book = await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
     if (!book.isbns.length) throw noIsbn();
     const choices = await unwrap(
@@ -164,12 +182,13 @@ export const lookUpCovers = defineTool({
         },
       }),
     );
+    const catalogues = caller.catalogues();
     const total = choices.items.length;
     const { covers, pictures } = fitting(
       await Promise.all(
         choices.items
           .slice(skip, skip + maxChoices)
-          .map((choice) => lookAtChoice(loadCover, choice)),
+          .map((choice) => lookAtChoice(catalogues, choice)),
       ),
     );
     const seen = skip + covers.length;
@@ -178,7 +197,7 @@ export const lookUpCovers = defineTool({
         covers,
         total,
         nextSkip: seen < total ? seen : undefined,
-        message: noteOn(choices),
+        message: noteOn(choices, catalogues, book.isbns.length),
       },
       pictures,
     );

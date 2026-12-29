@@ -50,7 +50,7 @@ async function lookUp(catalogues: Catalogues, isbns: string[]) {
 }
 
 /** What the settings keep a cover lookup from asking. */
-function notAskedForCovers(catalogues: Catalogues) {
+export function notAskedForCovers(catalogues: Catalogues) {
   return [
     !isOn("openlibrary", catalogues) && "Open Library (turned off)",
     !isOn("googlebooks", catalogues)
@@ -121,7 +121,7 @@ export async function lookUpCover(
       "No catalogue has a cover for this book",
       notAsked && `Not asked: ${notAsked}`,
       canSearchTitles &&
-        'A search by title may find one: look_up_covers, or "Choose cover" in the app',
+        'A search by title may find one: "Choose cover" in the app, or look_up_covers for an assistant',
     ]
       .filter(Boolean)
       .join(". "),

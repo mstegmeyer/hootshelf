@@ -35,14 +35,14 @@ async function setup(env: Record<string, string> = {}) {
 /** A client of a server that offers only `offered`. */
 function connectTools(
   offered: Tool[],
-  caller: Omit<Caller, "issuePass" | "loadCover">,
+  caller: Omit<Caller, "issuePass" | "catalogues">,
 ) {
   const unused = () => {
     throw new Error("not used here");
   };
   const handler = createMcpHandler(() =>
     createMcpServer(
-      { ...caller, issuePass: unused, loadCover: unused },
+      { ...caller, issuePass: unused, catalogues: unused },
       offered,
     ),
   );

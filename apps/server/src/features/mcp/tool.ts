@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { errorBody } from "../../api/errors.ts";
+import type { Catalogues } from "../../config.ts";
 import type { Passes, PassTarget } from "../api-keys/passes.ts";
 import type { KeyAccess } from "../api-keys/service.ts";
 import { inTurn } from "../files/turns.ts";
@@ -13,8 +14,8 @@ export type Caller = {
   address: string;
   /** A pass of the caller's key, for one upload, file or cover. */
   issuePass(target: PassTarget): ReturnType<Passes["issue"]>;
-  /** The picture at a catalogue's address; any other address throws. */
-  loadCover(url: string): Promise<Uint8Array>;
+  /** The book catalogues as the settings have them. */
+  catalogues(): Catalogues;
 };
 
 export type Tool = {

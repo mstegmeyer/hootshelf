@@ -223,7 +223,7 @@ describe("look_up_covers", () => {
       sameEdition: false,
       publishedYear: 2002,
       language: "de",
-      problem: "The catalogue sent no picture",
+      problem: "The picture could not be loaded. Trying again may help",
     });
     expect(data.covers[1]).toEqual({
       url: expect.stringContaining("https://covers.openlibrary.org/b/id/"),
@@ -270,6 +270,64 @@ describe("look_up_covers", () => {
     expect(new Set(urls).size).toBe(5);
   });
 
+  it("loads eight pictures for one answer", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const recorded = fetch;
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const res = await recorded(input);
+      if (!input.pathname.endsWith("/editions.json")) return res;
+      const { entries } = (await res.json()) as {
+        entries: { covers?: number[] }[];
+      };
+      const twice = entries.map(({ covers, ...entry }) => ({
+        ...entry,
+        covers: covers?.flatMap((id) => [id, id + 1]),
+      }));
+      return Response.json({ entries: twice });
+    });
+    const bookId = await add("Emma", { isbns });
+    const first = await call("look_up_covers", { bookId });
+    expect(first.data).toMatchObject({ total: 10, nextSkip: 8 });
+    expect(first.pictures).toHaveLength(8);
+    const rest = await call("look_up_covers", { bookId, skip: 8 });
+    expect(rest.data).not.toHaveProperty("nextSkip");
+    expect(rest.pictures).toHaveLength(2);
+  });
+
+  it("shows a picture the way up it is stored", async () => {
+    const { call, add } = await setup();
+    const lying = await sharp(await image(450, 300))
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    stubCatalogues(async () => lying);
+    const bookId = await add("Emma", { isbns });
+    const { data, pictures } = await call("look_up_covers", { bookId });
+    expect(data.covers[0]).toMatchObject({ width: 300, height: 450 });
+    const [first] = pictures as unknown as { data: string }[];
+    const shown = sharp(Buffer.from(first?.data ?? "", "base64"));
+    expect(await shown.metadata()).toMatchObject({
+      width: 240,
+      height: 360,
+    });
+  });
+
+  it("says when a book has more ISBNs than are looked up", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const more = Array.from({ length: 10 }, (_, i) => {
+      const digits = `97800000001${i}`;
+      const sum = [...digits].reduce(
+        (total, digit, at) => total + Number(digit) * (at % 2 ? 3 : 1),
+        0,
+      );
+      return `${digits}${(10 - (sum % 10)) % 10}`;
+    });
+    const bookId = await add("Emma", { isbns: [...isbns, ...more] });
+    const { data } = await call("look_up_covers", { bookId });
+    expect(data.message).toContain("first 10 ISBNs");
+  });
+
   it("warns of covers that were found by title only", async () => {
     const { call, add } = await setup();
     stubCatalogues();
@@ -280,6 +338,10 @@ describe("look_up_covers", () => {
     const { data } = await call("look_up_covers", { bookId });
     expect(data.covers).toHaveLength(2);
     expect(data.message).toContain("another book");
+    expect(data.message).toContain("Google Books (no API key)");
+    expect(
+      vi.mocked(fetch).mock.calls.map(([url]) => String(url)),
+    ).toContainEqual(expect.stringContaining("Schlink"));
   });
 
   it("says why there is nothing to choose from", async () => {
@@ -291,7 +353,8 @@ describe("look_up_covers", () => {
     expect((await call("look_up_covers", { bookId: unknown })).data).toEqual({
       covers: [],
       total: 0,
-      message: expect.stringContaining("no cover for this book"),
+      message:
+        "No catalogue has a cover for this book. set_cover with from: file takes an image from the computer. Not asked: Open Library (turned off), Google Books (no API key), DNB covers (turned off)",
     });
     const bare = await add("Momo");
     expect(

@@ -5,7 +5,6 @@ import type { PublicEnv } from "../../api/router.ts";
 import type { Passes } from "../api-keys/passes.ts";
 import { sentKey, verifyApiKey } from "../api-keys/service.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
-import { downloadCover } from "../metadata/service.ts";
 import { apiFor, type FetchApp } from "./api.ts";
 import { createMcpServer } from "./server.ts";
 
@@ -30,11 +29,8 @@ export function createMcpRoutes(
           access: caller.apiKey.access,
           address: c.var.config.baseUrl ?? new URL(c.req.url).origin,
           issuePass: (target) => passes.issue(caller.apiKey.id, target),
-          loadCover: async (url) => {
-            const { db, config } = c.var;
-            const catalogues = resolveCatalogues(db, config.catalogues);
-            return (await downloadCover(catalogues, url)).bytes;
-          },
+          catalogues: () =>
+            resolveCatalogues(c.var.db, c.var.config.catalogues),
         }),
       { onerror: (error) => console.error(error) },
     ).fetch(c.req.raw);
