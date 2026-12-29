@@ -67,8 +67,8 @@ loans could be meant, when no open loan of the book fits what you said, and when
 a change would remove a rating or a note. Correcting a last page logged by
 mistake takes the finishing back, and the assistant tells you so.
 
-With a **Read only** key it can look things up and save files to your computer,
-and change nothing.
+With a **Read only** key it changes nothing: it can look things up and save
+files to your computer.
 
 ## E-books and audiobooks
 
@@ -77,16 +77,17 @@ send e-books and audiobooks to the library, as a new book or to one you have, an
 save them to your computer again. A chat app such as claude.ai cannot do that;
 use the web app there.
 
-- It needs curl 7.87 or newer on that computer. Current macOS and Debian 12 or
-  newer have it; Ubuntu 22.04 has an older one.
-- Behind HTTPS, `BASE_URL` has to be set to your server's public address, or
-  sending and saving files fails (see [Reverse proxy](Reverse-Proxy.md)).
+- To send files, it needs the program curl, 7.87 or newer, on that computer.
+  Current macOS and Debian 12 or newer have it; Ubuntu 22.04 has an older one.
+- If your server is reached over HTTPS, `BASE_URL` has to be set to its public
+  address, or sending and saving files fails (see
+  [Reverse proxy](Reverse-Proxy.md)).
 - A book that has an EPUB, a PDF or an audiobook keeps it. You can replace it in
   the web app.
 - An audiobook of which only some files arrived counts as complete. Check its
   number of tracks and its length when the assistant is done.
 - To send or save a file, the assistant gets a pass instead of your key. It works
-  for one hour, and only for that one upload or stored file.
+  for one hour, and only for that one file or audiobook.
 - The file goes straight between your computer and your server, not to the
   assistant's company, unless the assistant opens it itself.
 
