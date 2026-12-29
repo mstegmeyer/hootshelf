@@ -24,12 +24,15 @@ Older versions are described on the
 - Web app: a click in the header of the Library and Loans pages is no longer lost while the page loads.
 - Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 - Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
+- Android app: icons are no longer cut off when the system's text is set large.
 
 ### Good to know
 
 - E-books to import now go into `/ebook/_import`. The old folder works until 2.0 ([details](https://github.com/mstegmeyer/hootshelf/blob/main/UPGRADE-2.0.md)).
 
 ### App stores: English
+
+Icons stay whole when your phone's text is set large.
 
 With your server updated to 1.1:
 
@@ -39,6 +42,8 @@ With your server updated to 1.1:
 - See whether you read in print, as an e-book or as an audiobook
 
 ### App stores: Deutsch
+
+Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist.
 
 Wenn dein Server auf 1.1 aktualisiert ist:
 
