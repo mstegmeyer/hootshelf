@@ -2,6 +2,10 @@ import { fold } from "@hootshelf/core";
 import { type Api, unwrap } from "./api.ts";
 import { asks } from "./tool.ts";
 
+/** For a note: `newPerson` was sent for someone who is known. */
+export const knownAlready = (name: string) =>
+  `${name} was known already; nobody was added.`;
+
 /**
  * The person of this name, ignoring case and accents. An unknown name is asked
  * about first, so that a slip of the pen adds nobody.

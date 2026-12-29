@@ -3,7 +3,7 @@ import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { ContactName } from "../../contacts/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
-import { findPerson } from "../people.ts";
+import { findPerson, knownAlready } from "../people.ts";
 import { type Copy, copyLine, placeName } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
@@ -201,7 +201,7 @@ export const lendBook = defineTool({
     );
     const notes =
       newPerson && "id" in found.contact
-        ? [`${loan.contact.name} was known already; nobody was added.`]
+        ? [knownAlready(loan.contact.name)]
         : [];
     return { done: true, loan: loanLine(loan), notes };
   },
