@@ -32,6 +32,50 @@ test("the tab bar replaces the sidebar at phone size", async ({
   await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
 });
 
+// The browser drops a click whose press and release miss each other because
+// the control moved in between.
+for (const { path, late, role, name, subtitle } of [
+  {
+    path: "/library",
+    late: "**/api/v1/books/summary",
+    role: "searchbox",
+    name: "Bibliothek durchsuchen",
+    subtitle: "1 Buch · 1 verliehen",
+  },
+  {
+    path: "/loans",
+    late: "**/api/v1/loans/*",
+    role: "button",
+    name: "Buch verleihen",
+    // Two lines on the phone.
+    subtitle: "1 Buch verliehen · 0 von anderen geliehen",
+  },
+] as const) {
+  test(`the subtitle of ${path} does not move the header's controls when it comes in`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    await setLanguage(page, "de");
+    const book = await createBook(page, { title: "Dune", copy: {} });
+    await lendCopy(page, book.copies[0]?.id ?? "", { name: "Sophie" });
+    const answer = Promise.withResolvers<void>();
+    await page.route(late, async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+
+    await page.goto(path);
+    const control = page.getByRole(role, { name });
+    await expect(control).toBeVisible();
+    await expect(page.getByText(subtitle)).toBeHidden();
+    const before = await control.boundingBox();
+
+    answer.resolve();
+    await expect(page.getByText(subtitle)).toBeVisible();
+    expect(await control.boundingBox()).toEqual(before);
+  });
+}
+
 /** The phone page must fit its width: nothing may push it sideways. */
 async function expectNoSidewaysScroll(page: Page) {
   const fits = await page.evaluate(

@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
+import { cn } from "../../lib/cn";
 import { AccountMenu } from "./account-menu";
 
 export function PageHeader({
   title,
   subtitle,
+  subtitlePending = false,
   actions,
 }: {
   title: string;
   subtitle?: ReactNode;
+  /**
+   * `subtitle` is a stand-in, about as long as the real one, and stays unseen.
+   * It keeps the room free: controls that move during a click lose it.
+   */
+  subtitlePending?: boolean;
   actions?: ReactNode;
 }) {
   return (
@@ -18,7 +25,14 @@ export function PageHeader({
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1 text-ink-muted text-sm leading-5">{subtitle}</p>
+            <p
+              className={cn(
+                "mt-1 text-ink-muted text-sm leading-5",
+                subtitlePending && "invisible",
+              )}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
         <div className="md:hidden">
