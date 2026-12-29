@@ -162,8 +162,10 @@ starts that section, with the next minor version as its number:
 - Keep each change to one short line, and put related ones together. How it
   works belongs in the wiki.
 - "App stores: English" and "App stores: Deutsch" say what is new for people
-  with the phone apps, in plain text of at most 500 characters each. Leave both
-  out if they notice nothing.
+  with the phone apps, in plain text of at most 500 characters each. Both
+  stores get the same text, so name neither iPhone nor Android: Apple's review
+  guideline 2.3.10 forbids other platforms. Leave both out if they notice
+  nothing.
 
 Before a release, compare the section with the pull requests since the last one
 and add what is missing. Then pick a commit of `main` that has this section and
