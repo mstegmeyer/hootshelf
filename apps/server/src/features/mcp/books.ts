@@ -1,4 +1,5 @@
 import { fold } from "@hootshelf/core";
+import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { bookLimits, cut } from "../books/limits.ts";
@@ -13,12 +14,30 @@ import {
   seriesLine,
 } from "./shapes.ts";
 
-/** What the tools that add books and files share. */
+/** What the tools that find, add and edit books share. */
 
 export type Candidate = InferResponseType<
   Api["metadata"]["isbn"][":isbn"]["$get"],
   200
 >;
+
+export async function genreId(api: Api, name: string) {
+  const { items } = await unwrap(api.genres.$get());
+  const wanted = fold(name);
+  const found = items.find((genre) =>
+    [genre.name ?? builtInGenreNamesOf(genre.key ?? ""), genre.key ?? []]
+      .flat()
+      .some((known) => fold(known) === wanted),
+  );
+  if (found) return found.id;
+  throw new Refusal(
+    "unknown_genre",
+    `No genre is named ${JSON.stringify(name)}`,
+    {
+      genres: items.map(genreName),
+    },
+  );
+}
 
 export const dayNeeded = () =>
   new Refusal(

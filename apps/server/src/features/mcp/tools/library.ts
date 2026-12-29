@@ -1,10 +1,10 @@
-import { clock, fold } from "@hootshelf/core";
-import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
+import { clock } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { cut } from "../../books/limits.ts";
 import { libraryFilters } from "../../books/routes.ts";
-import { type Api, Refusal, unwrap } from "../api.ts";
+import { type Api, unwrap } from "../api.ts";
+import { genreId } from "../books.ts";
 import { bookId, isbn13Of, paging, uploadId } from "../inputs.ts";
 import {
   bookLine,
@@ -26,24 +26,6 @@ import {
   formatOf,
   protectedNote,
 } from "../uploads.ts";
-
-async function genreId(api: Api, name: string) {
-  const { items } = await unwrap(api.genres.$get());
-  const wanted = fold(name);
-  const found = items.find((genre) =>
-    [genre.name ?? builtInGenreNamesOf(genre.key ?? ""), genre.key ?? []]
-      .flat()
-      .some((known) => fold(known) === wanted),
-  );
-  if (found) return found.id;
-  throw new Refusal(
-    "unknown_genre",
-    `No genre is named ${JSON.stringify(name)}`,
-    {
-      genres: items.map(genreName),
-    },
-  );
-}
 
 export const searchLibrary = defineTool({
   name: "search_library",
@@ -178,6 +160,7 @@ export const getBook = defineTool({
       })),
       borrowedFrom: borrowed ? borrowedFrom(borrowed) : undefined,
       reading: readingShape(reading),
+      cover: book.coverUrl !== null || undefined,
       outsideText: outside(book.description),
     };
   },

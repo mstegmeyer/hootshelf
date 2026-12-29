@@ -2,8 +2,9 @@ import { hashSecret, randomSecret } from "../../api/secret.ts";
 import type { Clock } from "../../clock.ts";
 import { apiRoot } from "./limits.ts";
 
-/** The one upload or stored file that a pass opens. */
-export type PassTarget = { upload: string } | { file: string };
+/** The one upload, stored file or book's cover that a pass opens. */
+export type PassTarget =
+  { upload: string } | { file: string } | { cover: string };
 
 export const passPrefix = "hootpass_";
 export const passLifetimeMs = 60 * 60 * 1000;
@@ -44,6 +45,11 @@ export function passMay(
   if ("upload" in target) {
     return (
       method === "PUT" && path === `${apiRoot}/uploads/${target.upload}/files`
+    );
+  }
+  if ("cover" in target) {
+    return (
+      method === "PUT" && path === `${apiRoot}/books/${target.cover}/cover`
     );
   }
   const file = `${apiRoot}/files/${target.file}`;

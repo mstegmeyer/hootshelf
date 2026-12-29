@@ -24,7 +24,9 @@ async function setup() {
     const { data } =
       "upload" in target
         ? await call("start_upload", { uploadId: target.upload })
-        : await call("get_download", { fileId: target.file });
+        : "file" in target
+          ? await call("get_download", { fileId: target.file })
+          : await call("set_cover", { bookId: target.cover, from: "file" });
     return {
       secret: data.pass as string,
       expiresAt: Date.parse(data.expiresAt),
@@ -45,7 +47,7 @@ async function setup() {
 }
 
 const refused = { status: 403, code: "key_not_allowed" };
-const notItsOwn = "This pass opens only its own upload or file";
+const notItsOwn = "This pass opens only its own upload, file or cover";
 const unknown = { status: 401, code: "unauthorized" };
 const piece = (id: string) =>
   `/uploads/${id}/files?name=a.epub&offset=0&total=1`;
@@ -122,6 +124,30 @@ describe("passes", () => {
       ["GET", `/books/${ebookBook}`],
     ] as const) {
       expect([method, path, await send(forEbook, method, path)]).toEqual([
+        method,
+        path,
+        { ...refused, message: notItsOwn },
+      ]);
+    }
+  });
+
+  it("opens the cover of its book, to set it only", async () => {
+    const { db, clock, passFor, send } = await setup();
+    const id = bareBook(db, { title: "Bare" }, clock);
+    const other = bareBook(db, { title: "Other" }, clock);
+    const { secret } = await passFor({ cover: id });
+
+    // Past the pass: the route itself refuses what is no form.
+    expect((await send(secret, "PUT", `/books/${id}/cover`)).status).toBe(415);
+    for (const [method, path] of [
+      ["GET", `/books/${id}/cover`],
+      ["DELETE", `/books/${id}/cover`],
+      ["PUT", `/books/${other}/cover`],
+      ["POST", `/books/${id}/cover/lookup`],
+      ["PATCH", `/books/${id}`],
+      ["GET", `/books/${id}`],
+    ] as const) {
+      expect([method, path, await send(secret, method, path)]).toEqual([
         method,
         path,
         { ...refused, message: notItsOwn },

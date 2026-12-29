@@ -50,21 +50,28 @@ For example, ask it:
 - "I finished it yesterday, four stars."
 - "Add the audiobook in my Downloads folder to Momo."
 - "Save our e-book of Momo to my desktop."
+- "The year of Momo is wrong, it came out in 1973."
+- "Use the picture on my desktop as the cover of Momo."
 
 It searches the library and the book catalogues, adds books you own, borrow or
 want, records loans and returns, and keeps your own reading: status, progress,
 rating and note.
 
-It cannot remove books or files, replace a file, move a copy to another place or
-create places. Of the details of a book you have, it only adds an ISBN, a missing
-page count, and a cover or narrators that come with a file. An audiobook it adds
+It can also correct a book's details for the whole household: title, subtitle,
+authors, narrators, description, year, pages, language, genre, series, ISBNs and
+how the book is sorted. It changes them at once and tells you the old values, so
+that it can put them back. As cover it takes the one the book catalogues have for
+the ISBN, or a picture from your computer.
+
+It cannot remove books, files or covers, replace a file, change the length of an
+audiobook, move a copy to another place or create places. An audiobook it adds
 replaces the book's length with its own. It never reaches accounts, the admin
 settings or the links to shared wishlists.
 
 It comes back to you with a question when Hootshelf already has the book or a
 copy like it, when nobody is known by the name you gave, when several copies or
-loans could be meant, when no open loan of the book fits what you said, and when
-a change would remove a rating or a note. Correcting a last page logged by
+loans could be meant, when no open loan of the book fits what you said, when a
+new cover would replace one, and when a change would remove a rating or a note. Correcting a last page logged by
 mistake takes the finishing back, and the assistant tells you so.
 
 With a **Read only** key it changes nothing: it can look things up and save
@@ -87,7 +94,8 @@ use the web app there.
 - An audiobook of which only some files arrived counts as complete. Check its
   number of tracks and its length when the assistant is done.
 - To send or save a file, the assistant gets a pass instead of your key. It works
-  for one hour, and only for that one file or audiobook.
+  for one hour, and only for that one file or audiobook. A picture for a cover is
+  sent the same way.
 - The file goes straight between your computer and your server, not to the
   assistant's company, unless the assistant opens it itself.
 
@@ -106,7 +114,12 @@ Check what an assistant did, and correct it in the web app:
   pages and length under **Edit details**.
 - **A copy too many, or in the wrong place:** the "…" menu of the copy has
   **Remove this copy** and **Move to another place**.
-- **A wrong ISBN or other detail:** **Edit details** on the book's page.
+- **A wrong ISBN or other detail:** **Edit details** on the book's page. The
+  assistant's answer names the old values.
+- **A series added by mistake:** once no book is left in it, filter the library by
+  it and delete it beside its name.
+- **A wrong cover:** the pencil on the cover. The picture that was there before is
+  gone.
 - **A loan:** on the Loans page, the "…" menu of the loan has **Edit loan** and
   **Delete loan**. For a return recorded by mistake, delete it under **Returned
   loans** and record the loan again. A borrowed book may leave Hootshelf with

@@ -11,7 +11,7 @@ export type Caller = {
   api: Api;
   access: KeyAccess;
   address: string;
-  /** A pass of the caller's key, for one upload or file. */
+  /** A pass of the caller's key, for one upload, file or cover. */
   issuePass(target: PassTarget): ReturnType<Passes["issue"]>;
 };
 
