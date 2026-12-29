@@ -1,4 +1,8 @@
-import { highlightColours, type StampedSettings } from "@hootshelf/core";
+import {
+  highlightColours,
+  readFormats,
+  type StampedSettings,
+} from "@hootshelf/core";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -449,6 +453,7 @@ export const reading = sqliteTable(
       .notNull()
       .references(() => book.id, { onDelete: "restrict" }),
     status: text("status", { enum: readingStatuses }).notNull(),
+    format: text("format", { enum: readFormats }),
     startedOn: text("started_on"),
     endedOn: text("ended_on"),
     // The reader's verdict on a finished or abandoned read-through, visible to
@@ -464,6 +469,10 @@ export const reading = sqliteTable(
     check(
       "reading_status_check",
       sql`${t.status} in ('want', 'reading', 'read', 'abandoned')`,
+    ),
+    check(
+      "reading_format_check",
+      sql`${t.format} is null or ${t.format} in ('print', 'ebook', 'audiobook')`,
     ),
     check(
       "reading_rating_check",
@@ -482,6 +491,9 @@ export const readingProgress = sqliteTable(
     date: text("date").notNull(),
     page: integer("page"),
     time: integer("time"),
+    automatic: integer("automatic", { mode: "boolean" })
+      .notNull()
+      .default(false),
   },
   (t) => [
     index("reading_progress_reading_id_idx").on(t.readingId, t.date),

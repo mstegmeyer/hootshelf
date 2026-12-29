@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { maxGoalBooks, maxGoalPages } from "@hootshelf/core";
+import { maxGoalBooks, maxGoalPages, readFormats } from "@hootshelf/core";
 import { errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { GenreRef } from "../genres/routes.ts";
@@ -69,6 +69,10 @@ const Months = z.array(z.number().int()).length(12).openapi({
   description: "January to December",
 });
 
+const Format = z.enum(readFormats).nullable().openapi({
+  description: "How the book was read; null when not specified",
+});
+
 const Statistics = z
   .object({
     year: z.number().int(),
@@ -100,6 +104,17 @@ const Statistics = z
       .openapi({
         description:
           "Books finished this year by genre, most first; those without a genre last",
+      }),
+    byFormat: z
+      .array(
+        z.object({
+          format: z.enum(readFormats).nullable(),
+          books: z.number().int(),
+        }),
+      )
+      .openapi({
+        description:
+          "Books finished this year by how they were read: print, e-book, audiobook, then not specified (null); without empty ones",
       }),
     booksPerYear: z.array(
       z.object({ year: z.number().int(), books: z.number().int() }),
@@ -133,6 +148,7 @@ const FinishedRead = z
       thumbnailUrl: z.string().nullable(),
     }),
     endedOn: z.iso.date(),
+    format: Format,
   })
   .openapi("FinishedRead");
 
@@ -140,6 +156,10 @@ const UndatedRead = FinishedRead.omit({ endedOn: true }).openapi("UndatedRead");
 
 const MonthlyRead = FinishedRead.pick({ user: true, book: true })
   .extend({
+    format: z.enum(readFormats).nullable().openapi({
+      description:
+        "How the book was read: what is stored on a finished read, else what its latest progress entry shows; null when not specified or when the month's reads differ",
+    }),
     amount: z.number().int().min(1).openapi({
       description: "Pages, or milliseconds listened, in the month",
     }),
@@ -186,7 +206,7 @@ export const statisticsRoutes = createRouter()
       tags: ["Statistics"],
       summary: "Books finished in a year or month",
       description:
-        "The finished reads behind one bar of `booksPerMonth`, `booksPerYear` or `byGenre`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
+        "The finished reads behind one bar of `booksPerMonth`, `booksPerYear`, `byGenre` or `byFormat`, newest `endedOn` first. Of one user, or of the whole household when `userId` is missing; there a book read by two people is listed once per reader.",
       request: {
         query: z.object({
           userId: z.string().optional(),
@@ -199,6 +219,13 @@ export const statisticsRoutes = createRouter()
             description:
               "Only books of this genre; `none` for those without one",
           }),
+          format: z
+            .enum([...readFormats, "none"])
+            .optional()
+            .openapi({
+              description:
+                "Only reads in this format; `none` for those without one",
+            }),
         }),
       },
       responses: {

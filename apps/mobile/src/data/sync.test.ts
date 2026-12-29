@@ -7,6 +7,7 @@ import { listLoans } from "./loans.ts";
 import { savePosition } from "./positions.ts";
 import {
   hasLoaded,
+  narratorsFormat,
   oldestSyncFormat,
   pullRequest,
   syncFormat,
@@ -42,6 +43,7 @@ import {
   meta,
   prepareLocalDb,
   queuedChange,
+  reading,
   readingPosition,
 } from "./schema.ts";
 import {
@@ -1518,6 +1520,46 @@ describe("sync formats", () => {
     }
   });
 
+  test("syncs a server that knows no read formats, and loads them once it does", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const app = createTestApp();
+      const h = await queueHousehold(app);
+      let formats = [oldestSyncFormat, narratorsFormat];
+      const server = {
+        ...h.server,
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          return pathOf(request) === "/api/v1/instance"
+            ? Response.json({
+                setupRequired: false,
+                version: "1.1.0",
+                syncFormats: formats,
+                capabilities: {},
+              })
+            : h.net.fetch(request);
+        },
+      };
+      app.db.$client.prepare("update reading set format = 'print'").run();
+      const formatOfDune = () =>
+        h.db
+          .select({ format: reading.format })
+          .from(reading)
+          .where(eq(reading.bookId, h.books.dune))
+          .get()?.format;
+
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(syncState(h.db).format).toBe(narratorsFormat);
+      expect(formatOfDune()).toBeNull();
+      formats = [narratorsFormat, syncFormat];
+      vi.setSystemTime(Date.now() + instanceCacheTtlMs);
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(formatOfDune()).toBe("print");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("keeps the library readable after an app update the server does not speak yet", async () => {
     const h = await setup();
     const titles = () =>
@@ -1646,6 +1688,7 @@ describe("what the runs found", () => {
       highlights: false,
       playerSettings: false,
       transcripts: false,
+      readFormat: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1665,6 +1708,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
 
     h.net.fault = () => "fail";
@@ -1681,6 +1725,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1695,6 +1740,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
 
     const offeringNewerFormat = {
@@ -1723,6 +1769,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1737,6 +1784,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
 
     h.net.fault = (request) =>
@@ -1754,6 +1802,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1775,6 +1824,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
 
     await expectSynced(h);
@@ -1790,6 +1840,7 @@ describe("what the runs found", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

@@ -17,6 +17,7 @@ import {
   readingGoal,
   readingProgress,
 } from "./schema.ts";
+import { latestEntry, latestIsAutomatic } from "./share.ts";
 
 type StatisticsApi = ReturnType<typeof createApi>["statistics"];
 export type Statistics = InferResponseType<StatisticsApi["$get"], 200>;
@@ -40,6 +41,7 @@ const source: queries.StatisticsSource = {
   readingGoal,
   owned,
   audiobookOnly,
+  latestEntry: { ...latestEntry, automatic: latestIsAutomatic },
   thumbnailUrl: (bookId, coverPath) =>
     coverUrls(bookId, coverPath).thumbnailUrl,
 };

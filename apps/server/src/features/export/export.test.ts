@@ -527,6 +527,7 @@ describe("export", () => {
       "10",
       "",
       "",
+      "",
     ]);
   });
 
@@ -674,8 +675,19 @@ describe("export", () => {
         "Pages",
         "Last page",
         "Last time",
+        "Format",
       ],
-      ["Hörbuch", "Sprecher", "reading", "2026-03-01", "", "", "", "1:23:45"],
+      [
+        "Hörbuch",
+        "Sprecher",
+        "reading",
+        "2026-03-01",
+        "",
+        "",
+        "",
+        "1:23:45",
+        "",
+      ],
       [
         'Member\'s, "Quoted"\nBook',
         "Author B; Author C",
@@ -685,7 +697,42 @@ describe("export", () => {
         "400",
         "142",
         "",
+        "",
       ],
+    ]);
+  });
+
+  it("names how each book was read in the reading export", async () => {
+    const { db, request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    const { user } = (await (
+      await request("/api/v1/session", { token })
+    ).json()) as { user: { id: string } };
+    const row = db
+      .insert(book)
+      .values({ title: "Emma", authors: [], foldedTitle: "emma" })
+      .returning()
+      .get();
+    db.insert(reading)
+      .values(
+        (["print", "ebook", "audiobook", null] as const).map((format, i) => ({
+          userId: user.id,
+          bookId: row.id,
+          status: "read" as const,
+          format,
+          createdAt: Date.UTC(2026, 0, i + 1),
+        })),
+      )
+      .run();
+
+    const res = await request("/api/v1/export/reading.csv", { token });
+    const rows = parseCsv((await readCsvResponse(res)).text);
+    expect(rows.map((cells) => cells.at(-1))).toEqual([
+      "Format",
+      "",
+      "Audiobook",
+      "E-book",
+      "Print",
     ]);
   });
 });

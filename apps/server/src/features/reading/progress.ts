@@ -11,6 +11,7 @@ import {
   belongsTo,
   completeDuration,
   completePageCount,
+  formatOnFinish,
   isReplay,
   noReview,
   owner,
@@ -121,8 +122,16 @@ export function addProgress(
       })
       .run();
     if (finishes) {
+      // The entry just typed is the latest, and a page typed by hand.
+      const format =
+        current.format ??
+        formatOnFinish(tx, bookId, {
+          page: input.page ?? null,
+          time: null,
+          automatic: false,
+        });
       tx.update(reading)
-        .set({ status: "read", endedOn: input.date })
+        .set({ status: "read", endedOn: input.date, format })
         .where(eq(reading.id, readingId))
         .run();
     }
@@ -197,12 +206,12 @@ function raiseAutomaticProgress(
   completeDuration(db, found, input.duration);
   if (existing && input.id) {
     tx.update(readingProgress)
-      .set(own)
+      .set({ ...own, automatic: true })
       .where(eq(readingProgress.id, input.id))
       .run();
   } else {
     tx.insert(readingProgress)
-      .values({ id: input.id, readingId, date, ...own })
+      .values({ id: input.id, readingId, date, ...own, automatic: true })
       .run();
   }
 }

@@ -2,6 +2,9 @@ import {
   averageRating,
   daysPassed,
   goalProgress,
+  loggedFormat,
+  type ReadFormat,
+  readFormats,
   shareOf,
 } from "@hootshelf/core";
 import {
@@ -45,6 +48,7 @@ export type StatisticsSource = {
       status: string;
       endedOn: string | null;
       rating: number | null;
+      format: ReadFormat | null;
     }
   >;
   readingProgress: TableWith<
@@ -69,6 +73,12 @@ export type StatisticsSource = {
   owned: SQL;
   /** Whether an audiobook is the only form of the book of the `reading` row. */
   audiobookOnly: SQL;
+  /** The latest progress entry of the `reading` row, all null without one. */
+  latestEntry: {
+    page: SQL<number | null>;
+    time: SQL<number | null>;
+    automatic: SQL<boolean>;
+  };
   thumbnailUrl: (bookId: string, coverPath: string | null) => string | null;
 };
 
@@ -203,6 +213,16 @@ function perGenre(reads: { genre: GenreRef | null }[]) {
   );
 }
 
+/** Books per format in the order of `readFormats`, those without one last. */
+function perFormat(reads: { format: ReadFormat | null }[]) {
+  return [...readFormats, null]
+    .map((format) => ({
+      format,
+      books: reads.filter((read) => read.format === format).length,
+    }))
+    .filter((entry) => entry.books > 0);
+}
+
 function isMember(db: Database, { person }: StatisticsSource, userId: string) {
   return db
     .select({ id: person.id })
@@ -224,6 +244,7 @@ function finishedBooks(
       userId: reading.userId,
       endedOn: reading.endedOn,
       rating: reading.rating,
+      format: reading.format,
       pageCount: book.pageCount,
       duration: book.duration,
       audiobookOnly: source.audiobookOnly.mapWith(Boolean),
@@ -283,6 +304,7 @@ function finishedReads(
       authors: book.authors,
       coverPath: book.coverPath,
       endedOn: reading.endedOn,
+      format: reading.format,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
@@ -295,6 +317,7 @@ function finishedReads(
       user: { id: row.userId, name: row.userName },
       book: listedBook(source, row),
       endedOn: row.endedOn,
+      format: row.format,
     }));
 }
 
@@ -316,12 +339,16 @@ const listedBook = (
 /** What `finishedIn` takes as `genreId` for the books without a genre. */
 export const noGenre = "none";
 
+/** What `finishedIn` takes as `format` for the reads without one. */
+export const noFormat = "none";
+
 /**
- * The read-throughs behind one bar of `booksPerMonth`, `booksPerYear` or
- * `byGenre`: finished, with `endedOn` in `year`, and in `month` (1 to 12) and
- * of a book of `genreId` where these are given, of one user or of the whole
- * household when `userId` is missing (a book read by two people is there once
- * per reader); null for an unknown user. Newest `endedOn` first.
+ * The read-throughs behind one bar of `booksPerMonth`, `booksPerYear`,
+ * `byGenre` or `byFormat`: finished, with `endedOn` in `year`, and in `month`
+ * (1 to 12), of a book of `genreId` and in `format` where these are given, of
+ * one user or of the whole household when `userId` is missing (a book read by
+ * two people is there once per reader); null for an unknown user. Newest
+ * `endedOn` first.
  */
 export function finishedIn(
   db: Database,
@@ -331,7 +358,14 @@ export function finishedIn(
     year,
     month,
     genreId,
-  }: { userId?: string; year: number; month?: number; genreId?: string },
+    format,
+  }: {
+    userId?: string;
+    year: number;
+    month?: number;
+    genreId?: string;
+    format?: ReadFormat | typeof noFormat;
+  },
 ) {
   if (userId && !isMember(db, source, userId)) return null;
   const { book, reading } = source;
@@ -345,6 +379,11 @@ export function finishedIn(
       : genreId === noGenre
         ? isNull(book.genreId)
         : eq(book.genreId, genreId),
+    format === undefined
+      ? undefined
+      : format === noFormat
+        ? isNull(reading.format)
+        : eq(reading.format, format),
   ).map((read) => ({ ...read, endedOn: read.endedOn ?? "" }));
 }
 
@@ -361,13 +400,20 @@ export function finishedUndated(
     source,
     userId ? eq(reading.userId, userId) : undefined,
     isNull(reading.endedOn),
-  ).map(({ readingId, user, book }) => ({ readingId, user, book }));
+  ).map(({ readingId, user, book, format }) => ({
+    readingId,
+    user,
+    book,
+    format,
+  }));
 }
 
 /**
  * The books behind one bar of `pagesPerMonth` or `timePerMonth`, finished or
  * not, each with its part of the bar in pages or milliseconds, most first; in
- * the household once per reader. Null for an unknown user.
+ * the household once per reader. Null for an unknown user. A read that is not
+ * finished has no stored format yet, so it shows what its latest entry proves;
+ * reads that differ leave their item without one.
  */
 export function readInMonth(
   db: Database,
@@ -390,6 +436,7 @@ export function readInMonth(
     if (day.unit !== unit || !day.date.startsWith(prefix)) continue;
     amounts.set(day.readingId, (amounts.get(day.readingId) ?? 0) + day.n);
   }
+  const counted = [...amounts].filter(([, n]) => n > 0).map(([id]) => id);
   const rows = db
     .select({
       readingId: reading.id,
@@ -399,11 +446,14 @@ export function readInMonth(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      status: reading.status,
+      format: reading.format,
+      ...source.latestEntry,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
     .innerJoin(person, eq(person.id, reading.userId))
-    .where(inArray(reading.id, [...amounts.keys()]))
+    .where(inArray(reading.id, counted))
     .orderBy(asc(book.title), asc(book.id), asc(person.id))
     .all();
   const items = new Map<
@@ -411,22 +461,24 @@ export function readInMonth(
     {
       user: { id: string; name: string };
       book: ReturnType<typeof listedBook>;
+      format: ReadFormat | null;
       amount: number;
     }
   >();
   for (const row of rows) {
     const key = `${row.userId} ${row.bookId}`;
+    const format = row.status === "read" ? row.format : loggedFormat(row);
     const item = items.get(key) ?? {
       user: { id: row.userId, name: row.userName },
       book: listedBook(source, row),
+      format,
       amount: 0,
     };
+    if (item.format !== format) item.format = null;
     item.amount += amounts.get(row.readingId) ?? 0;
     items.set(key, item);
   }
-  return [...items.values()]
-    .filter((item) => item.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
+  return [...items.values()].sort((a, b) => b.amount - a.amount);
 }
 
 /**
@@ -533,6 +585,7 @@ export function statistics(
     pagesPerMonth,
     timePerMonth,
     byGenre: perGenre(finished),
+    byFormat: perFormat(finished),
     booksPerYear: [...perYear]
       .map(([y, books]) => ({ year: y, books }))
       .sort((a, b) => a.year - b.year),

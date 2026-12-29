@@ -76,8 +76,9 @@ why. "Check again" lists what is left.
 - **Library CSV**: the books of the household, one row for each copy and each
   e-book or audiobook file, with title, authors, narrators, series, ISBNs,
   genre, place, who has borrowed it and your own reading status.
-- **Reading history CSV**: your own reading, with status, start and end date
-  and the last page or time you logged. Ratings and notes are not in it.
+- **Reading history CSV**: your own reading, with status, start and end date,
+  the last page or time you logged and whether you read it in print, as an
+  e-book or as an audiobook. Ratings and notes are not in it.
 
 The column names and the values are in English.
 

@@ -7,14 +7,17 @@ import type { BookInput } from "../books/service.ts";
 
 export type State = {
   current: {
+    id: string;
     status: string;
+    format: string | null;
     startedOn: string | null;
     endedOn: string | null;
     page: number | null;
     time?: number | null;
   } | null;
-  earlier: { status: string; endedOn: string | null }[];
+  earlier: { status: string; endedOn: string | null; format: string | null }[];
   onWishlist: boolean;
+  borrowedFrom: string | null;
 };
 
 export async function setup(clock?: Clock, env: Record<string, string> = {}) {

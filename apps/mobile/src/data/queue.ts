@@ -21,7 +21,9 @@ import {
   maxPages,
   maxReviewNote,
   parseEpubPlace,
+  type ReadFormat,
   raisesProgress,
+  readFormats,
   startsNewReadThrough,
   type UndoFinish,
 } from "@hootshelf/core";
@@ -412,11 +414,17 @@ function prepareProgress(
       title: found.title,
       readingId: current.id,
       progressId: id,
-      ...(finishes ? { finishes: true as const } : {}),
+      ...(finishes
+        ? { finishes: true as const, ...keptFormatOf(current) }
+        : {}),
     },
     dependsOn: progressParent(tx, actor.userId, found.id),
   };
 }
+
+/** The format a finish has to give back when it is taken back before it is sent. */
+const keptFormatOf = (current: { format: ReadFormat | null } | undefined) =>
+  current?.format ? { keptFormat: current.format } : {};
 
 /** The tables a change writes to, with `book` when it saves a total on it. */
 const tablesWith = (
@@ -681,7 +689,16 @@ export function removeProgress(
           ),
         )
         .run();
+      const finishing = made.find((c) => c.refs.finishes);
+      const takesFinishBack =
+        finishing && reopensWithout(tx, actor.userId, found, entry);
       deleteEntry(tx, actor.userId, found, entry);
+      if (takesFinishBack) {
+        tx.update(reading)
+          .set({ format: finishing.refs.keptFormat ?? null })
+          .where(eq(reading.id, entry.readingId))
+          .run();
+      }
       // A total the entry saved on the book goes with it.
       for (const { intent } of made) {
         if (intent.pageCount !== undefined) {
@@ -782,6 +799,7 @@ export function finishBook(
         title: found.title,
         readingId: current?.id ?? id,
         progressId: actor.newId(),
+        ...keptFormatOf(current),
       },
       dependsOn: readingParent(tx, actor.userId, found.id),
     };
@@ -911,7 +929,12 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
     db.delete(reading).where(eq(reading.id, intent.id)).run();
   } else {
     db.update(reading)
-      .set({ status: intent.ifCurrent.status, endedOn: null, ...noReview })
+      .set({
+        status: intent.ifCurrent.status,
+        endedOn: null,
+        format: refs.keptFormat ?? null,
+        ...noReview,
+      })
       .where(eq(reading.id, refs.readingId))
       .run();
     db.delete(readingProgress)
@@ -976,8 +999,8 @@ export function undoFinishBook(
 }
 
 /**
- * Sets, changes or clears (null) the rating, the note or both of one of the
- * user's finished or abandoned read-throughs, as the server's `setReview`. A
+ * Sets, changes or clears (null) the rating, the note and the format of one of
+ * the user's finished or abandoned read-throughs, as the server's `setReview`. A
  * field left out stays as it is, so a change never carries an outdated copy
  * of the other one. The note is trimmed, and a blank one is none.
  */
@@ -989,6 +1012,7 @@ export function setReview(
     readingId: string;
     rating?: number | null;
     note?: string | null;
+    format?: ReadFormat | null;
   },
 ) {
   const note =
@@ -998,7 +1022,8 @@ export function setReview(
       (Number.isInteger(input.rating) &&
         input.rating >= 1 &&
         input.rating <= 5)) &&
-      (note == null || note.length <= maxReviewNote),
+      (note == null || note.length <= maxReviewNote) &&
+      (input.format == null || readFormats.includes(input.format)),
   );
   enqueue(db, actor, (tx) => {
     const found = requireBook(tx, input.bookId);
@@ -1016,6 +1041,7 @@ export function setReview(
         readingId: input.readingId,
         ...(input.rating !== undefined && { rating: input.rating }),
         ...(note !== undefined && { note }),
+        ...(input.format !== undefined && { format: input.format }),
       },
       tables: ["reading"],
       refs: {

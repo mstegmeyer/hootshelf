@@ -47,6 +47,7 @@ import {
   type Member,
   owned,
   type Place,
+  readAs,
   reading,
   reviews,
   wanted,
@@ -253,10 +254,12 @@ export async function seedDemo(
     for (const [key, day] of finished[member]) {
       finish(db, clock, people[member], idOf(key), { date: date(day) });
       const review = reviews[member][key];
-      if (review) {
+      const format = readAs[member]?.[key];
+      if (review || format) {
         setReview(db, people[member], idOf(key), {
-          rating: review.rating,
-          note: review.note ?? null,
+          rating: review?.rating,
+          note: review?.note,
+          format,
         });
       }
     }

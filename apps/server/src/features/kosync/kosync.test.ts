@@ -442,6 +442,17 @@ describe("what a push does to the reading", () => {
     expect((await admin.state(book.id)).current.page).toBe(151);
   });
 
+  it("finishes a book as read as an e-book", async () => {
+    const { admin } = await setup();
+    const book = await admin.addBook("Emma", { pageCount: null });
+    await admin.call(`/books/${book.id}/copies`, "POST", {});
+    await admin.push(book.digest, 1);
+    expect((await admin.state(book.id)).current).toMatchObject({
+      status: "read",
+      format: "ebook",
+    });
+  });
+
   it("logs no page for a book without a page count", async () => {
     const { admin } = await setup();
     const book = await admin.addBook("Emma", { pageCount: null });

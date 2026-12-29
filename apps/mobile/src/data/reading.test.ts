@@ -262,6 +262,12 @@ describe("reading parity", () => {
     }
     expect(getMyReading(db, member.id, books.wanted)?.onWishlist).toBe(true);
     expect(getMyReading(db, admin.id, books.earthsea)?.onWishlist).toBe(false);
+    expect(getMyReading(db, admin.id, books.borrowed)?.borrowedFrom).toBe(
+      "Nora",
+    );
+    expect(
+      getMyReading(db, admin.id, books.frankenstein)?.current?.format,
+    ).toBe("print");
     const hobbit = getMyReading(db, admin.id, books.hobbit);
     expect(hobbit?.current).toMatchObject({ status: "reading", page: 300 });
     expect(hobbit?.earlier).toEqual([

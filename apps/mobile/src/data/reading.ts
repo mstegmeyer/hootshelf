@@ -65,17 +65,20 @@ export type HouseholdCurrent = InferResponseType<
 // out the table names.
 /** Whether the household owns the read book as a copy or an e-book file. */
 export const owned = sql`(exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}) or exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}))`;
-const activeBorrow = and(
-  eq(loan.bookId, reading.bookId),
-  eq(loan.direction, "borrowed"),
-  isNull(loan.endedOn),
-);
+const activeBorrowOf = (bookId: typeof reading.bookId | string) =>
+  and(
+    eq(loan.bookId, bookId),
+    eq(loan.direction, "borrowed"),
+    isNull(loan.endedOn),
+  );
 /** The server's `audiobookOnly`, for the read book. */
 export const audiobookOnly = sql<number>`(exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId}) and not exists (select 1 from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} <> 'audio') and not exists (select 1 from ${copy} where ${copy.bookId} = ${reading.bookId}))`;
-const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrow})`;
-const borrowedFrom = sql<
-  string | null
->`(select ${contact.name} from ${loan} join ${contact} on ${contact.id} = ${loan.contactId} where ${activeBorrow} order by ${loan.startedOn} desc, ${loan.id} limit 1)`;
+const borrowed = sql`exists (select 1 from ${loan} where ${activeBorrowOf(reading.bookId)})`;
+/** Who the household has a book on a borrowed loan from now. */
+const borrowedFrom = (bookId: typeof reading.bookId | string) =>
+  sql<
+    string | null
+  >`(select ${contact.name} from ${loan} join ${contact} on ${contact.id} = ${loan.contactId} where ${activeBorrowOf(bookId)} order by ${loan.startedOn} desc, ${loan.id} limit 1)`;
 /** The read book's audiobook file, if it has one (at most one per book). */
 const audiobookFileId = sql<
   string | null
@@ -94,7 +97,7 @@ const listColumns = {
   note: reading.note,
   ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
-  borrowedFrom,
+  borrowedFrom: borrowedFrom(reading.bookId),
   bookId: book.id,
   title: book.title,
   authors: book.authors,
@@ -293,13 +296,25 @@ export function getMyReading(
       endedOn: reading.endedOn,
       rating: reading.rating,
       note: reading.note,
+      format: reading.format,
       createdAt: reading.createdAt,
     })
     .from(reading)
     .where(and(eq(reading.userId, userId), eq(reading.bookId, bookId)))
     .orderBy(desc(reading.createdAt), desc(reading.id))
     .all();
-  if (!current) return { current: null, earlier: [], onWishlist: false };
+  const lender =
+    db.all<{ name: string | null }>(
+      sql`select ${borrowedFrom(bookId)} as "name"`,
+    )[0]?.name ?? null;
+  if (!current) {
+    return {
+      current: null,
+      earlier: [],
+      onWishlist: false,
+      borrowedFrom: lender,
+    };
+  }
   const entries = db
     .select({
       id: readingProgress.id,
@@ -336,6 +351,7 @@ export function getMyReading(
     },
     earlier: earlier.map(({ createdAt: _, ...readThrough }) => readThrough),
     onWishlist,
+    borrowedFrom: lender,
   };
 }
 

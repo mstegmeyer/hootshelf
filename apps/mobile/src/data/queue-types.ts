@@ -1,7 +1,7 @@
 // The types of a queued change, shared by queue.ts (which makes changes) and
 // apply.ts (which applies them to the local copy).
 
-import type { UndoFinish } from "@hootshelf/core";
+import type { ReadFormat, UndoFinish } from "@hootshelf/core";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import type { ChangeKind, queuedChange, reading } from "./schema.ts";
@@ -83,6 +83,7 @@ export type Intents = {
     bookId: string;
     rating?: number | null;
     note?: string | null;
+    format?: ReadFormat | null;
     readingId: string;
   } & ApiBodies["review"];
   lend: {
@@ -147,7 +148,7 @@ export type Refs = {
    * `creates`: an automatic entry that did not exist before it, so that the
    * server has it only once this is sent (missing in entries queued before
    * entries could be removed). `finishes`: the entry is on the last page and
-   * marks the book as read.
+   * marks the book as read. `keptFormat` as for `finish`.
    */
   progress: About & {
     readingId: string;
@@ -155,12 +156,18 @@ export type Refs = {
     automatic?: true;
     creates?: true;
     finishes?: true;
+    keptFormat?: ReadFormat;
   };
   /**
    * `progressId` names the final entry on the phone only: the server makes
-   * its own id for it.
+   * its own id for it. `keptFormat`: the format the read-through had before,
+   * for taking the finish back.
    */
-  finish: About & { readingId: string; progressId: string };
+  finish: About & {
+    readingId: string;
+    progressId: string;
+    keptFormat?: ReadFormat;
+  };
   /** `readingId`: the read-through that gets its status from before back. */
   reopen: About & { readingId: string };
   /** `readingId`: the finished or abandoned read-through that is reviewed. */

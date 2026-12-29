@@ -1,10 +1,18 @@
-import { latestDay, startsNewReadThrough } from "@hootshelf/core";
+import {
+  finishedFormat,
+  type LatestEntry,
+  latestDay,
+  ownedFormats,
+  type ReadFormat,
+  startsNewReadThrough,
+} from "@hootshelf/core";
 import {
   and,
   type Column,
   desc,
   eq,
   gte,
+  isNull,
   not,
   or,
   type SQL,
@@ -14,7 +22,14 @@ import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
-import { book, reading, readingProgress } from "../../db/schema.ts";
+import {
+  book,
+  bookFile,
+  copy,
+  loan,
+  reading,
+  readingProgress,
+} from "../../db/schema.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { findBook } from "../books/find.ts";
 import {
@@ -22,7 +37,7 @@ import {
   isOwned,
   updateBook,
 } from "../books/service.ts";
-import { latestEntry, latestFirst } from "./share.ts";
+import { latestEntry, latestFirst, latestIsAutomatic } from "./share.ts";
 
 /** The statuses a user picks directly; "read" is set by finishing. */
 export type ActiveStatus = "want" | "reading" | "abandoned";
@@ -108,6 +123,47 @@ export const audiobookOnly = (bookId: SQL | string | Column) =>
 
 export const borrowed = sql`exists (select 1 from "loan" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null)`;
 
+/** Who the household has a book on a borrowed loan from now. */
+export const borrowedFrom = (bookId: SQL | string) =>
+  sql<
+    string | null
+  >`(select "contact"."name" from "loan" join "contact" on "contact"."id" = "loan"."contact_id" where "loan"."book_id" = ${bookId} and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null order by "loan"."started_on" desc, "loan"."id" limit 1)`;
+
+/** The format a read-through of the book gets when it is finished. */
+export function formatOnFinish(
+  tx: Tx,
+  bookId: string,
+  latest: LatestEntry | null,
+): ReadFormat | null {
+  return finishedFormat(
+    latest,
+    ownedFormats({
+      copies: tx
+        .select({ id: copy.id })
+        .from(copy)
+        .where(eq(copy.bookId, bookId))
+        .all(),
+      files: tx
+        .select({ format: bookFile.format })
+        .from(bookFile)
+        .where(eq(bookFile.bookId, bookId))
+        .all(),
+      borrowed:
+        tx
+          .select({ id: loan.id })
+          .from(loan)
+          .where(
+            and(
+              eq(loan.bookId, bookId),
+              eq(loan.direction, "borrowed"),
+              isNull(loan.endedOn),
+            ),
+          )
+          .get() !== undefined,
+    }),
+  );
+}
+
 /** A read-through's progress entries, latest first. */
 function entriesOf(db: Db | Tx, readingId: string) {
   return db
@@ -152,6 +208,7 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           endedOn: current.endedOn,
           rating: current.rating,
           note: current.note,
+          format: current.format,
           createdAt: current.createdAt,
           page: latest?.page ?? null,
           time: latest?.time ?? null,
@@ -165,8 +222,15 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
       endedOn: r.endedOn,
       rating: r.rating,
       note: r.note,
+      format: r.format,
     })),
     onWishlist,
+    borrowedFrom:
+      db
+        .select({ name: borrowedFrom(bookId) })
+        .from(book)
+        .where(eq(book.id, bookId))
+        .get()?.name ?? null,
   };
 }
 
@@ -329,12 +393,20 @@ function deleteFinalEntry(
     .run();
 }
 
+const latestOfReadThrough = (tx: Tx, id: string) =>
+  tx
+    .select({ ...latestEntry, automatic: latestIsAutomatic })
+    .from(reading)
+    .where(eq(reading.id, id))
+    .get() ?? null;
+
 /**
  * Marks the book as read on `date` (null: the user does not remember). On a
- * book already read this changes the finish date. With a date and a known
- * total the read-through ends with a progress entry at the end of the book, in
- * the unit of its latest entry. `pageCount` and `duration` are saved on a book
- * that has none yet.
+ * book already read this changes the finish date and keeps the format;
+ * otherwise a read-through without one gets `format`, or what `formatOnFinish`
+ * finds. With a date and a known total the read-through ends with a progress
+ * entry at the end of the book, in the unit of its latest entry. `pageCount`
+ * and `duration` are saved on a book that has none yet.
  */
 export function finish(
   db: Db,
@@ -345,6 +417,8 @@ export function finish(
     date: string | null;
     pageCount?: number;
     duration?: number;
+    /** What the caller knows; only KOReader does. */
+    format?: ReadFormat;
   } & Replay,
 ) {
   assertNotInFuture(clock, input.date);
@@ -378,6 +452,7 @@ export function finish(
           bookId,
           status: "read",
           endedOn: input.date,
+          format: input.format ?? formatOnFinish(tx, bookId, null),
           createdAt: clock.now(),
           updatedAt: clock.now(),
         })
@@ -390,16 +465,21 @@ export function finish(
         deleteFinalEntry(tx, current, { pageCount, duration });
       }
       tx.update(reading)
-        .set({ status: "read", endedOn: input.date })
+        .set({
+          status: "read",
+          endedOn: input.date,
+          ...(current.status !== "read" && {
+            format:
+              current.format ??
+              input.format ??
+              formatOnFinish(tx, bookId, latestOfReadThrough(tx, id)),
+          }),
+        })
         .where(eq(reading.id, id))
         .run();
     }
     if (!input.date) return;
-    const latest = tx
-      .select(latestEntry)
-      .from(reading)
-      .where(eq(reading.id, id))
-      .get();
+    const latest = latestOfReadThrough(tx, id);
     const listenedOnly = tx
       .select({ only: audiobookOnly(bookId).mapWith(Boolean) })
       .from(book)
@@ -424,6 +504,7 @@ export function finish(
 /**
  * Undoes finishing: the current read-through, which must be read, gets
  * `status` again, loses its finish date and the final entry finishing added.
+ * On `want` it loses its format too, or the next finish would keep that guess.
  */
 export function reopen(
   db: Db,
@@ -449,14 +530,19 @@ export function reopen(
     }
     deleteFinalEntry(tx, current, found);
     tx.update(reading)
-      .set({ status, endedOn: null, ...noReview })
+      .set({
+        status,
+        endedOn: null,
+        ...noReview,
+        ...(status === "want" && { format: null }),
+      })
       .where(eq(reading.id, current.id))
       .run();
   });
 }
 
 /**
- * Sets, changes or clears (null) the rating, the note or both of a
+ * Sets, changes or clears (null) the rating, the note and the format of a
  * read-through: the one `readingId` names, or else the current one, which
  * `ifCurrent` must match. A field left out (undefined) stays as it is. Only a
  * finished or abandoned read-through has a review. The note is trimmed, and a
@@ -469,6 +555,7 @@ export function setReview(
   input: {
     rating?: number | null;
     note?: string | null;
+    format?: ReadFormat | null;
     readingId?: string;
   } & Pick<Replay, "ifCurrent">,
 ) {
@@ -499,6 +586,7 @@ export function setReview(
     const changes = {
       ...(input.rating !== undefined && { rating: input.rating }),
       ...(input.note !== undefined && { note: input.note?.trim() || null }),
+      ...(input.format !== undefined && { format: input.format }),
     };
     if (Object.keys(changes).length === 0) return;
     tx.update(reading).set(changes).where(eq(reading.id, target.id)).run();

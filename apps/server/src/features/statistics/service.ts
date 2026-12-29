@@ -11,6 +11,7 @@ import {
   user,
 } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
+import { latestEntry, latestIsAutomatic } from "../reading/share.ts";
 import { audiobookOnly, owned } from "../reading/status.ts";
 
 const source: queries.StatisticsSource = {
@@ -22,6 +23,7 @@ const source: queries.StatisticsSource = {
   readingGoal,
   owned,
   audiobookOnly: audiobookOnly(book.id),
+  latestEntry: { ...latestEntry, automatic: latestIsAutomatic },
   thumbnailUrl: (bookId, coverPath) =>
     coverUrls(bookId, coverPath).thumbnailUrl,
 };

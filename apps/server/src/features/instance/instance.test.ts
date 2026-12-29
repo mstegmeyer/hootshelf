@@ -32,7 +32,7 @@ describe("instance", () => {
   it("reports the sync formats before anyone signs in", async () => {
     const { request } = createTestApp();
     expect(await (await request("/api/v1/instance")).json()).toMatchObject({
-      syncFormats: [3, 4, 5, 6, 7, 8, 9],
+      syncFormats: [3, 4, 5, 6, 7, 8, 9, 10],
     });
   });
 
@@ -82,6 +82,7 @@ describe("instance", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
   });
 

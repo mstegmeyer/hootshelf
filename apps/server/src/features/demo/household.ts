@@ -889,6 +889,18 @@ export const reviews: Record<
   },
 };
 
+/** For reads that would otherwise all get the format of the only copy. */
+export const readAs: Partial<
+  Record<Member, Record<string, "ebook" | "audiobook">>
+> = {
+  mara: {
+    "1984": "ebook",
+    sapiens: "ebook",
+    martian: "audiobook",
+    thrones: "audiobook",
+  },
+};
+
 /**
  * Where a progress entry stands: a page, or for an audiobook how far through
  * its length (taken from the imported tracks), saved as a time.

@@ -111,6 +111,7 @@ export function readingShape({ current, earlier, onWishlist }: MyReading) {
     endedOn: r.endedOn ?? undefined,
     rating: r.rating ?? undefined,
     note: r.note ?? undefined,
+    format: r.format ?? undefined,
   });
   return {
     ...(current ? readThrough(current) : { status: "none" }),

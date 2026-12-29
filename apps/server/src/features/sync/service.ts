@@ -246,6 +246,30 @@ const format9: Projection = {
   ]),
 };
 
+const format10: Projection = {
+  ...format9,
+  reading: exported(reading, [
+    "id",
+    "userId",
+    "bookId",
+    "status",
+    "format",
+    "startedOn",
+    "endedOn",
+    "rating",
+    "note",
+    "createdAt",
+  ]),
+  readingProgress: exported(readingProgress, [
+    "id",
+    "readingId",
+    "date",
+    "page",
+    "time",
+    "automatic",
+  ]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -263,6 +287,8 @@ export const formats: Record<number, Projection> = {
   8: format7,
   // Adds the book's narrators.
   9: format9,
+  // Adds how a book was read and which progress entries the app logged.
+  10: format10,
 };
 
 const hidden = <T extends SQLiteTable>(

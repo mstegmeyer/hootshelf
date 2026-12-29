@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { readingProgress } from "../../db/schema.ts";
+import { bookFile, readingProgress } from "../../db/schema.ts";
 import { type State, setup } from "./test-setup.ts";
 
 describe("reading status", () => {
@@ -93,6 +93,62 @@ describe("reading status", () => {
       status: "read",
       endedOn: "2026-11-05",
     });
+  });
+
+  it("fills in the format when the last page finishes the book", async () => {
+    const { addBook, setStatus, progress, call, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    const id = crypto.randomUUID();
+    const log = (page: number) =>
+      call(`/reading/books/${book}/progress`, "POST", {
+        date: "2026-11-01",
+        page,
+        id,
+        automatic: true,
+      });
+    await log(120);
+    await progress(book, "2026-11-10", 600);
+    expect((await state(book)).current?.format).toBe("print");
+  });
+
+  it("leaves the format open when the last of two forms' pages is typed", async () => {
+    const { addBook, setStatus, progress, call, state, db } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    db.insert(bookFile)
+      .values({
+        bookId: book,
+        format: "epub",
+        path: "Dune.epub",
+        size: 1,
+        sha256: "dune",
+        uploadSha256: "dune",
+      })
+      .run();
+    await setStatus(book, "reading", "2026-11-01");
+    await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-01",
+      page: 120,
+      automatic: true,
+    });
+    await progress(book, "2026-11-10", 600);
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      format: null,
+    });
+  });
+
+  it("counts a typed entry that the app raised as logged by the app", async () => {
+    const { addBook, setStatus, call, finish, state } = await setup();
+    const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+    await setStatus(book, "reading", "2026-11-01");
+    const entry = { date: "2026-11-01", id: crypto.randomUUID() };
+    const log = (input: Record<string, unknown>) =>
+      call(`/reading/books/${book}/progress`, "POST", { ...entry, ...input });
+    await log({ page: 100 });
+    await log({ page: 120, automatic: true });
+    await finish(book, "2026-11-02");
+    expect((await state(book)).current?.format).toBe("ebook");
   });
 
   it("refuses the last page dated before the start", async () => {

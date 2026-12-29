@@ -1,3 +1,4 @@
+import type { ReadFormat } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import { bookFile, reading, readingProgress, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
@@ -44,12 +45,16 @@ async function setup() {
     bookId: string,
     status: "reading" | "read" | "abandoned",
     endedOn: string | null,
-    entries: [string, number | { time: number }][] = [],
+    entries: [
+      string,
+      number | { time: number } | { page: number; automatic: boolean },
+    ][] = [],
     rating: number | null = null,
+    format: ReadFormat | null = null,
   ) => {
     const row = app.db
       .insert(reading)
-      .values({ userId, bookId, status, endedOn, rating })
+      .values({ userId, bookId, status, endedOn, rating, format })
       .returning()
       .get();
     for (const [date, reached] of entries) {
@@ -425,6 +430,7 @@ describe("books finished in a month", () => {
           thumbnailUrl: null,
         },
         endedOn: "2025-02-14",
+        format: null,
       },
       expect.objectContaining({
         user: { id: mara, name: "Admin" },
@@ -496,6 +502,142 @@ describe("books read in a month", () => {
     ]) {
       expect((await call(`/statistics/${path}`)).status).toBe(404);
     }
+  });
+});
+
+describe("by format", () => {
+  type Finished = { readingId: string; format: ReadFormat | null };
+
+  it("counts the year's finished books by format, in a fixed order", async () => {
+    const { mara, ben, addBook, readThrough, stats } = await setup();
+    const book = await addBook(100);
+    const finish = (userId: string, date: string, format: ReadFormat | null) =>
+      readThrough(userId, book, "read", date, [], null, format);
+    finish(mara, "2025-01-01", null);
+    finish(mara, "2025-02-01", "audiobook");
+    finish(mara, "2025-03-01", "print");
+    finish(mara, "2025-04-01", "print");
+    finish(ben, "2025-05-01", "ebook");
+    finish(ben, "2025-06-01", "print");
+    finish(mara, "2024-01-01", "ebook");
+    readThrough(mara, book, "reading", null, [], null, "ebook");
+
+    expect((await stats(2025, mara)).byFormat).toEqual([
+      { format: "print", books: 2 },
+      { format: "audiobook", books: 1 },
+      { format: null, books: 1 },
+    ]);
+    expect((await stats(2025)).byFormat).toEqual([
+      { format: "print", books: 3 },
+      { format: "ebook", books: 1 },
+      { format: "audiobook", books: 1 },
+      { format: null, books: 1 },
+    ]);
+    expect((await stats(2023, mara)).byFormat).toEqual([]);
+  });
+
+  it("lists exactly the reads behind each bar, also with a genre", async () => {
+    const { call, mara, ben, addBook, readThrough, stats } = await setup();
+    const book = await addBook(100);
+    readThrough(mara, book, "read", "2025-01-01", [], null, "print");
+    readThrough(mara, book, "read", "2025-02-01");
+    readThrough(mara, book, "read", "2025-03-01");
+    readThrough(ben, book, "read", "2025-04-01", [], null, "ebook");
+    readThrough(ben, book, "read", null, [], null, "audiobook");
+
+    for (const userId of [mara, ben, undefined]) {
+      const user = userId ? `&userId=${userId}` : "";
+      for (const { format, books } of (await stats(2025, userId)).byFormat) {
+        for (const genre of ["", "&genreId=none"]) {
+          const res = await call(
+            `/statistics/finished?year=2025&format=${format ?? "none"}${genre}${user}`,
+          );
+          expect(res.body.items).toHaveLength(books);
+          expect(res.body.items.map((item: Finished) => item.format)).toEqual(
+            Array(books).fill(format),
+          );
+        }
+      }
+    }
+    expect(
+      (await call("/statistics/finished?year=2025&month=2&format=print")).body
+        .items,
+    ).toEqual([]);
+    expect(
+      (await call("/statistics/finished/undated")).body.items,
+    ).toMatchObject([{ format: "audiobook" }]);
+    const unknown = await call("/statistics/finished?year=2025&format=scroll");
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error.code).toBe("validation_failed");
+  });
+
+  it("keeps the format when the only copy is removed", async () => {
+    const { call, mara, addBook, stats } = await setup();
+    const book = await addBook(100);
+    await call(`/reading/books/${book}/finish`, "POST", { date: "2025-03-01" });
+    const before = (await stats(2025, mara)).byFormat;
+    expect(before).toEqual([{ format: "print", books: 1 }]);
+
+    const [copy] = (await call(`/books/${book}`)).body.copies;
+    expect(
+      (await call(`/books/${book}/copies/${copy.id}`, "DELETE")).status,
+    ).toBeLessThan(300);
+    expect((await stats(2025, mara)).byFormat).toEqual(before);
+  });
+
+  it("shows the format of what was read in a month", async () => {
+    const { call, mara, addBook, readThrough } = await setup();
+    const book = () => addBook(400, true, 36_000_000);
+    const formats = new Map<string, ReadFormat | null>();
+    const expected = async (format: ReadFormat | null) => {
+      const id = await book();
+      formats.set(id, format);
+      return id;
+    };
+    const page = (n: number) => ({ page: n, automatic: true });
+    readThrough(mara, await expected("ebook"), "reading", null, [
+      ["2025-03-01", page(100)],
+    ]);
+    readThrough(mara, await expected("audiobook"), "abandoned", null, [
+      ["2025-03-01", page(100)],
+      ["2025-04-01", { time: 18_000_000 }],
+    ]);
+    readThrough(mara, await expected(null), "reading", null, [
+      ["2025-03-01", 100],
+    ]);
+    // A finished read shows what is stored, not what was logged.
+    readThrough(mara, await expected(null), "read", "2025-03-02", [
+      ["2025-03-01", page(100)],
+    ]);
+    const twice = async (
+      shown: ReadFormat | null,
+      first: ReadFormat | null,
+      second: ReadFormat | null,
+    ) => {
+      const id = await expected(shown);
+      readThrough(mara, id, "read", "2025-03-02", [], null, first);
+      readThrough(mara, id, "read", "2025-03-03", [], null, second);
+    };
+    await twice("print", "print", "print");
+    await twice(null, "print", "ebook");
+    await twice(null, "print", null);
+    await twice(null, null, "print");
+    // A read that adds nothing to the month has no say.
+    const nothing = await expected("print");
+    readThrough(mara, nothing, "read", "2025-03-02", [], null, "print");
+    readThrough(mara, nothing, "reading", null, [["2025-03-03", page(0)]]);
+
+    const res = await call("/statistics/read?year=2025&month=3&unit=pages");
+    expect(
+      new Map(
+        res.body.items.map(
+          (item: { book: { id: string }; format: ReadFormat | null }) => [
+            item.book.id,
+            item.format,
+          ],
+        ),
+      ),
+    ).toEqual(formats);
   });
 });
 

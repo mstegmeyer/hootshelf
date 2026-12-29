@@ -42,6 +42,6 @@ test("exporting the library and reading history as CSV from the settings", async
   expect([...readingBytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const readingLines = readingBytes.subarray(3).toString("utf8").split("\r\n");
   expect(readingLines[0]).toBe(
-    "Title,Authors,Status,Started,Finished,Pages,Last page,Last time",
+    "Title,Authors,Status,Started,Finished,Pages,Last page,Last time,Format",
   );
 });
