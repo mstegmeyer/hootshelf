@@ -1,10 +1,14 @@
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
+import { copyWithComposer } from "../../../test/audio.ts";
 import { testClock } from "../../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../../test/epub.ts";
 import { connectMcp } from "../../../test/mcp.ts";
+import { recordedResponse } from "../../metadata/fixtures/recorded.ts";
 
 // No catalogue knows anything here.
 beforeEach(() => {
@@ -81,8 +85,67 @@ async function setup(env: Record<string, string> = {}) {
     app.app.request(address, {
       headers: { authorization: `Bearer ${pass}` },
     });
-  return { ...app, clock, call, send, get, count, put, uploaded, fetchFile };
+  return {
+    ...app,
+    token,
+    clock,
+    call,
+    send,
+    get,
+    count,
+    put,
+    uploaded,
+    fetchFile,
+  };
 }
+
+/** An ID3 tag and nothing else: no album, and no length to read. */
+const silent = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]);
+
+/** The fixture's sound with a composer as its only tag. */
+function composed(composer: string) {
+  const folder = mkdtempSync(join(tmpdir(), "hootshelf-track-"));
+  const path = join(folder, "track.mp3");
+  copyWithComposer("01 one.mp3", path, composer);
+  const bytes = readFileSync(path);
+  rmSync(folder, { recursive: true });
+  return bytes;
+}
+
+const solid = async (color: string) =>
+  new Uint8Array(
+    await sharp({
+      create: { width: 40, height: 60, channels: 3, background: color },
+    })
+      .jpeg()
+      .toBuffer(),
+  );
+
+/** Catalogues that know `isbn`, with a blue cover for it. */
+function stubCatalogues() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: URL) => {
+      const url = new URL(input);
+      const { status, body, contentType } = recordedResponse(url);
+      return new Response(
+        url.pathname.endsWith("/cover") ? await solid("#0000ff") : body,
+        { status, headers: { "content-type": contentType } },
+      );
+    }),
+  );
+}
+
+/** `count` valid ISBN-13s that no book here has. */
+const isbnsOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const digits = `97910${String(i).padStart(7, "0")}`;
+    const sum = [...digits].reduce(
+      (total, digit, at) => total + Number(digit) * (at % 2 ? 3 : 1),
+      0,
+    );
+    return `${digits}${(10 - (sum % 10)) % 10}`;
+  });
 
 const emma = (more: Parameters<typeof buildEpub>[0] = {}) =>
   buildEpub({ title: "Emma", authors: ["Jane Austen"], ...more });
@@ -245,7 +308,7 @@ describe("add_book with an upload", () => {
       done: true,
       book: { title: "Emma", authors: ["Jane Austen"] },
       file: { format: "epub" },
-      fromFile: {
+      fromFileOrCatalogue: {
         title: "Emma",
         authors: ["Jane Austen"],
         language: "en",
@@ -273,9 +336,9 @@ describe("add_book with an upload", () => {
       startReading: true,
       day: "2026-12-29",
     });
-    expect(data.fromFile.title).toBeUndefined();
-    expect(data.fromFile.publishedYear).toBeUndefined();
-    expect(data.fromFile.authors).toEqual(["Jane Austen"]);
+    expect(data.fromFileOrCatalogue.title).toBeUndefined();
+    expect(data.fromFileOrCatalogue.publishedYear).toBeUndefined();
+    expect(data.fromFileOrCatalogue.authors).toEqual(["Jane Austen"]);
     expect(data.reading).toEqual({
       status: "reading",
       startedOn: "2026-12-29",
@@ -369,6 +432,111 @@ describe("add_book with an upload", () => {
     expect(count("book")).toBe(1);
   });
 
+  it("takes the placeholder of an audiobook without an album for no title", async () => {
+    const { call, uploaded, get } = await setup();
+    const uploadId = await uploaded(["01.mp3", composed("Ann Reader")]);
+    const seen = await call("look_up_book", { uploadId });
+    expect(seen.data.results).toEqual([]);
+    expect(seen.data.notes[0]).toContain("add_book needs a title");
+    const without = await call("add_book", { uploadId });
+    expect(without.data.error.code).toBe("title_needed");
+    const { data } = await call("add_book", { uploadId, title: "Emma" });
+    expect((await get(`/books/${data.book.id}`)).narrators).toEqual([
+      "Ann Reader",
+    ]);
+  });
+
+  it("goes on with the file when the catalogues do not know the isbn", async () => {
+    const { call, uploaded, get } = await setup();
+    const uploadId = await uploaded(["Emma.epub", await emma()]);
+    const { data } = await call("add_book", { uploadId, isbn: otherIsbn });
+    expect(data.done).toBe(true);
+    expect(data.notes[0]).toContain("described by the file alone");
+    expect((await get(`/books/${data.book.id}`)).isbns).toEqual([otherIsbn]);
+  });
+
+  it("goes on with the file when the catalogues do not answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 500 })),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { call, uploaded } = await setup();
+    const uploadId = await uploaded(["Emma.epub", await emma()]);
+    const { data } = await call("add_book", { uploadId, isbn: otherIsbn });
+    expect(data.done).toBe(true);
+    expect(data.notes[0]).toContain("The catalogues did not answer");
+  });
+
+  it("takes the catalogue's details for an isbn alone", async () => {
+    stubCatalogues();
+    const { call, uploaded } = await setup();
+    const uploadId = await uploaded(["Scan.pdf", buildPdf("scan")]);
+    const unknown = await call("add_book", { uploadId, isbn: otherIsbn });
+    expect(unknown.data.error.code).toBe("metadata_not_found");
+    const { data } = await call("add_book", { uploadId, isbn });
+    expect(data.book.title).toBe("Der Vorleser");
+  });
+
+  it("stores the given ISBN and not the file's own", async () => {
+    const { call, uploaded, get } = await setup();
+    const uploadId = await uploaded(["Emma.epub", await emma({ isbn })]);
+    const { data } = await call("add_book", {
+      uploadId,
+      isbn: otherIsbn,
+      title: "Emma",
+    });
+    expect(data.notes).toEqual([
+      `The file names another ISBN, ${isbn}, which was not stored.`,
+    ]);
+    expect((await get(`/books/${data.book.id}`)).isbns).toEqual([otherIsbn]);
+  });
+
+  it("sets a series that the library has, and names one that it lacks", async () => {
+    const { call, send, uploaded } = await setup();
+    await send("/books", { title: "One", seriesName: "Novels", copy: {} });
+    const series = { name: "Novels", position: "2" };
+    const had = await uploaded(["a.epub", await emma({ series })]);
+    const first = await call("add_book", { uploadId: had });
+    expect(first.data.fromFileOrCatalogue.series).toEqual({
+      name: "Novels",
+      position: 2,
+    });
+    const lacked = await uploaded([
+      "b.epub",
+      await emma({ title: "Sand", series: { name: "Dunes", position: "1" } }),
+    ]);
+    const second = await call("add_book", { uploadId: lacked });
+    expect(second.data.fromFileOrCatalogue.series).toBeUndefined();
+    expect(second.data.outsideText).toEqual({
+      series: { name: "Dunes", position: 1 },
+    });
+    expect(second.data.notes[0]).toContain("does not have");
+  });
+
+  it("keeps the file's own cover, and takes a catalogue's without one", async () => {
+    stubCatalogues();
+    const own = {
+      data: await image("png", "#00ff00"),
+      type: "image/png",
+    } as const;
+    for (const [cover, channel] of [
+      [own, 1],
+      [undefined, 2],
+    ] as const) {
+      const app = await setup({
+        DNB_COVERS_URL: "https://portal.dnb.de/opac/mvb/cover",
+      });
+      const uploadId = await app.uploaded(["a.epub", await emma({ cover })]);
+      const { data } = await app.call("add_book", { uploadId, isbn });
+      const res = await app.request(`/api/v1/books/${data.book.id}/cover`, {
+        token: app.token,
+      });
+      const { channels } = await sharp(await res.arrayBuffer()).stats();
+      expect(channels[channel]?.mean).toBeGreaterThan(200);
+    }
+  });
+
   it("takes either as or uploadId, and no copy or loan with an upload", async () => {
     const { call } = await setup();
     const uploadId = "00000000-0000-4000-8000-000000000000";
@@ -439,8 +607,81 @@ describe("add_to_book with a file", () => {
       isbn: otherIsbn,
     });
     expect(data.isbnStored).toBe(otherIsbn);
-    expect(data.notes[0]).toContain("another book");
+    expect(data.notes).toEqual([
+      `The file names another ISBN, ${isbn}, which was not stored.`,
+    ]);
     expect((await get(`/books/${known.id}`)).isbns).toEqual([otherIsbn]);
+  });
+
+  it("leaves out the file's ISBN that another book has, given none", async () => {
+    const { call, send, uploaded, get } = await setup();
+    await send("/books", { title: "The Reader", isbns: [isbn], copy: {} });
+    const known = await send("/books", { title: "Emma", copy: {} });
+    const uploadId = await uploaded(["Emma.epub", await emma({ isbn })]);
+    const { data } = await call("add_to_book", {
+      bookId: known.id,
+      as: "file",
+      uploadId,
+    });
+    expect(data.isbnStored).toBeUndefined();
+    expect(data.notes[0]).toContain("another book");
+    expect((await get(`/books/${known.id}`)).isbns).toEqual([]);
+  });
+
+  it("says that the file was added when its ISBN could not be stored", async () => {
+    const { call, send, uploaded, get } = await setup();
+    const isbns = isbnsOf(20);
+    const known = await send("/books", { title: "Emma", isbns, copy: {} });
+    const uploadId = await uploaded(["Emma.epub", await emma({ isbn })]);
+    const { data } = await call("add_to_book", {
+      bookId: known.id,
+      as: "file",
+      uploadId,
+    });
+    expect(data.error.message).toContain(
+      "The file was added, but its ISBN was not stored",
+    );
+    const book = await get(`/books/${known.id}`);
+    expect(book.files).toHaveLength(1);
+    expect(book.isbns).toEqual(isbns);
+  });
+
+  it("says what became of a typed length", async () => {
+    const { call, send, uploaded, get } = await setup();
+    const typed = { authors: ["Anon"], duration: 36_000_000, copy: {} };
+    const heard = await send("/books", { title: "Heard", ...typed });
+    const first = await call("add_to_book", {
+      bookId: heard.id,
+      as: "file",
+      uploadId: await uploaded(["01 one.mp3", track("01 one.mp3")]),
+    });
+    expect(first.data.notes[0]).toMatch(
+      /^The book's length is now the audiobook's, .+; it was 10:00:00\.$/,
+    );
+
+    const mute = await send("/books", { title: "Mute", ...typed });
+    const second = await call("add_to_book", {
+      bookId: mute.id,
+      as: "file",
+      uploadId: await uploaded(["silent.mp3", silent]),
+    });
+    expect(second.data.notes[0]).toBe(
+      "The book's length, 10:00:00, was removed: the audiobook's own could not be read.",
+    );
+    expect((await get(`/books/${mute.id}`)).duration).toBeNull();
+  });
+
+  it("names the kind of file the book has already", async () => {
+    const { call, uploaded } = await setup();
+    const first = await uploaded(["a.pdf", buildPdf("a")]);
+    const { data } = await call("add_book", { uploadId: first, title: "Scan" });
+    const second = await uploaded(["b.pdf", buildPdf("b")]);
+    const taken = await call("add_to_book", {
+      bookId: data.book.id,
+      as: "file",
+      uploadId: second,
+    });
+    expect(taken.data.error.message).toContain("has a PDF file already");
   });
 
   it("takes uploadId with file only, and nothing of a copy or a loan", async () => {

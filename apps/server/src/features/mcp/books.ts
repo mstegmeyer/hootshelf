@@ -120,7 +120,7 @@ type Given = {
 
 /**
  * What was saved that the person did not give and so came from the catalogue or
- * a file. A title that the person gave is left to the caller.
+ * a file.
  */
 export function takenFrom(
   created: InferResponseType<Api["books"]["$post"], 201>,
@@ -128,7 +128,7 @@ export function takenFrom(
 ) {
   const { series } = created;
   return {
-    title: created.title,
+    title: given.title ? undefined : created.title,
     authors: given.authors ? undefined : created.authors,
     subtitle: created.subtitle ?? undefined,
     publishedYear: given.publishedYear

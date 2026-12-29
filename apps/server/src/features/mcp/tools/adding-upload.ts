@@ -5,6 +5,7 @@ import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
 import {
   bookWith,
+  type Candidate,
   dayNeeded,
   fromCandidate,
   holdings,
@@ -41,6 +42,14 @@ const stated = <T extends object>(fields: T) =>
 const insteadOf = (format: string, startReading: boolean | undefined) =>
   `If its files (files) do not name ${format}, call add_to_book with that bookId, as: file and this uploadId. If they do, it has such a file already: nothing is to be done, and replacing it is done in the app.${startReading ? " To record that they are reading it, call set_reading_status with reading." : ""}`;
 
+const unhelpful: Record<string, string | undefined> = {
+  metadata_not_found: "The catalogues do not know this ISBN",
+  metadata_unavailable: "The catalogues did not answer",
+};
+
+const unstoredIsbn = (isbn: string) =>
+  `The file names another ISBN, ${isbn}, which was not stored.`;
+
 type Input = {
   uploadId: string;
   isbn?: string;
@@ -65,7 +74,6 @@ export function addUpload(api: Api, input: Input) {
     const format = formatOf(contents);
     const own = fileCandidate(contents);
 
-    const isbns: string[] = [];
     const notes: string[] = [];
     const isbnAsk = (item: KnownBook) =>
       asks(
@@ -74,21 +82,38 @@ export function addUpload(api: Api, input: Input) {
         { book: knownLine(item), ...holdings(item) },
       );
     const ownIsbn = normalizeIsbn(own?.isbn13 ?? "") ?? undefined;
+    // A given ISBN is the one that is stored; both may be of a book known.
+    const wanted = given ?? ownIsbn;
+    let isbns = wanted ? [wanted] : [];
     for (const isbn of new Set([given, ownIsbn])) {
       if (!isbn) continue;
       const item = await withIsbn(api, isbn);
-      if (!item) isbns.push(isbn);
-      else if (differentFrom.includes(item.book.id)) {
+      if (!item) continue;
+      if (!differentFrom.includes(item.book.id)) return isbnAsk(item);
+      if (isbn === wanted) {
+        isbns = [];
         notes.push(
           `The ISBN ${isbn} is another book's (${item.book.id}), so it was not stored.`,
         );
-      } else return isbnAsk(item);
+      }
+    }
+    if (given && ownIsbn && ownIsbn !== given) {
+      notes.push(unstoredIsbn(ownIsbn));
     }
 
-    const catalogued =
-      input.title === undefined && given ? await lookUp(api, given) : undefined;
-    const fromCatalogue = catalogued && fromCandidate(catalogued);
     const fromFile = own && fromCandidate(own);
+    let catalogued: Candidate | undefined;
+    if (input.title === undefined && given) {
+      try {
+        catalogued = await lookUp(api, given);
+      } catch (error) {
+        // The file says enough to go on without them.
+        const why = error instanceof Refusal && unhelpful[error.code];
+        if (!why || !fromFile?.title) throw error;
+        notes.push(`${why}, so the book is described by the file alone.`);
+      }
+    }
+    const fromCatalogue = catalogued && fromCandidate(catalogued);
     const title = input.title ?? fromCatalogue?.title ?? fromFile?.title;
     if (!title) {
       throw new Refusal(
@@ -96,14 +121,14 @@ export function addUpload(api: Api, input: Input) {
         "Nothing was changed: the file names no title. Ask the person for the title and authors and call again with them",
       );
     }
-    const {
-      uploadId: _,
-      isbn: __,
-      startReading: ___,
-      day: ____,
-      differentFrom: _____,
-      ...typed
-    } = input;
+    const { authors, pageCount, publishedYear, language } = input;
+    const typed = {
+      title: input.title,
+      authors,
+      pageCount,
+      publishedYear,
+      language,
+    };
     const found: Partial<ReturnType<typeof fromCandidate>> = {
       ...stated(fromFile ?? {}),
       ...stated(fromCatalogue ?? {}),
@@ -167,7 +192,6 @@ export function addUpload(api: Api, input: Input) {
         notes.push(protectedNote);
       }
       const [file] = created.files;
-      const saved = takenFrom(created, typed);
       const addedIsbns = created.isbns.filter((isbn) => isbn !== given);
       return {
         done: true,
@@ -180,9 +204,8 @@ export function addUpload(api: Api, input: Input) {
         reading: startReading
           ? { status: "reading", startedOn: day }
           : undefined,
-        fromFile: {
-          ...saved,
-          title: input.title === undefined ? saved.title : undefined,
+        fromFileOrCatalogue: {
+          ...takenFrom(created, typed),
           narrators: created.narrators.length ? created.narrators : undefined,
           isbns: addedIsbns.length ? addedIsbns : undefined,
           length: created.duration ? clock(created.duration) : undefined,
@@ -194,6 +217,12 @@ export function addUpload(api: Api, input: Input) {
   });
 }
 
+const kindNames = {
+  audio: "an audiobook",
+  epub: "an EPUB file",
+  pdf: "a PDF file",
+};
+
 type Book = InferResponseType<Api["books"][":id"]["$get"], 200>;
 
 /** add_to_book with as: file. All checks come first, then the two writes. */
@@ -204,19 +233,17 @@ export async function attachUpload(
   given: string | undefined,
 ) {
   const files = () => book.files.map((file) => file.format);
-  const contents = await contentsOf(api, uploadId, () => {
-    const gone = uploadGone();
-    return new Refusal(
-      gone.code,
-      "There is no upload with that id: it ends after a day unused, and once its file is added. Nothing was changed. If an earlier call added it, the book has it (files names the kinds of files it has): look there before you send the file again",
+  const contents = await contentsOf(api, uploadId, () =>
+    uploadGone(
+      "If an earlier call added it, the book has it (files names the kinds of files it has): look there before you send the file again",
       { files: files() },
-    );
-  });
+    ),
+  );
   const format = formatOf(contents);
   const taken = () =>
     new Refusal(
       "format_exists",
-      `Nothing was changed: the book has ${format === "audio" ? "an audiobook" : `an ${format.toUpperCase()} file`} already (files names its files). Replacing it is done in the app`,
+      `Nothing was changed: the book has ${kindNames[format]} already (files names its files). Replacing it is done in the app`,
       { files: files() },
     );
   if (files().includes(format)) throw taken();
@@ -227,7 +254,8 @@ export async function attachUpload(
   if (extraIsbns(has, given ?? null) && given) added.push(given);
   else if (given) notes.push("The book had that ISBN already.");
   const own = normalizeIsbn(fileCandidate(contents)?.isbn13 ?? "");
-  if (own && own !== given && extraIsbns(has, own)) {
+  if (given && own && own !== given) notes.push(unstoredIsbn(own));
+  else if (!given && own && extraIsbns(has, own)) {
     const other = await withIsbn(api, own);
     if (other) {
       notes.push(
@@ -259,9 +287,11 @@ export async function attachUpload(
       ),
     );
   }
-  if (book.duration && changed.duration !== book.duration && changed.duration) {
+  if (book.duration && changed.duration !== book.duration) {
     notes.push(
-      `The book's length is now the audiobook's, ${clock(changed.duration)}; it was ${clock(book.duration)}.`,
+      changed.duration
+        ? `The book's length is now the audiobook's, ${clock(changed.duration)}; it was ${clock(book.duration)}.`
+        : `The book's length, ${clock(book.duration)}, was removed: the audiobook's own could not be read.`,
     );
   }
   if (contents.kind === "ebook" && contents.isProtected) {
@@ -272,7 +302,7 @@ export async function attachUpload(
     done: true,
     book: { id: book.id, title: book.title, authors: book.authors },
     file: file && { id: file.id, format: file.format },
-    isbnStored: added.length > 1 ? added : added[0],
+    isbnStored: added[0],
     notes,
   };
 }

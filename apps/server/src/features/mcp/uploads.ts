@@ -1,7 +1,7 @@
 import type { InferResponseType } from "hono/client";
+import { uploadEntry } from "../audiobooks/staged.ts";
 import { type Api, Refusal, unwrap } from "./api.ts";
-import { type Candidate, holdings, sameBooks } from "./books.ts";
-import { knownLine } from "./shapes.ts";
+import { bookWith, type Candidate, sameBooks } from "./books.ts";
 
 export type Upload = InferResponseType<Api["uploads"][":id"]["$get"], 200>;
 export type Contents = NonNullable<Upload["contents"]>;
@@ -12,10 +12,19 @@ export const formatOf = (contents: Contents) =>
 
 export const protectedNote = "The e-book is copy-protected (DRM).";
 
-/** What the file says about its book, in the shape of a catalogue's result. */
+/** What an audiobook without an album tag is called, which names no book. */
+const placeholder = uploadEntry("").name;
+
+/**
+ * What the file says about its book, in the shape of a catalogue's result; its
+ * title is empty when the file names none.
+ */
 export function fileCandidate(contents: Contents): Candidate | undefined {
   if (contents.kind === "ebook") return contents.candidate ?? undefined;
-  const { title, authors, publishedYear } = contents.candidate;
+  const { authors, publishedYear } = contents.candidate;
+  const isPlaceholder =
+    contents.name === placeholder && contents.candidate.title === placeholder;
+  const title = isPlaceholder ? "" : contents.candidate.title;
   return {
     isbn13: null,
     title,
@@ -44,10 +53,15 @@ export const heldFiles = (files: Upload["files"]) =>
     complete,
   }));
 
-export const uploadGone = () =>
+/** `advice` says where to look for what an earlier call may have added. */
+export const uploadGone = (
+  advice = "If an earlier call added it, the book is in the library: look with search_library before you send the file again",
+  details: Record<string, unknown> = {},
+) =>
   new Refusal(
     "not_found",
-    "There is no upload with that id: it ends after a day unused, and once its file is added. Nothing was changed. If an earlier call added it, the book is in the library: look with search_library before you send the file again",
+    `There is no upload with that id: it ends after a day unused, and once its file is added. Nothing was changed. ${advice}`,
+    details,
   );
 
 /**
@@ -68,7 +82,7 @@ export async function withHolder(api: Api, error: unknown) {
     "This file is in the library already: the book in book has it. Nothing was changed, and there is no need to add it again",
     {
       book: item
-        ? { ...knownLine(item), ...holdings(item) }
+        ? bookWith(item)
         : { id: book.id, title: book.title, authors: book.authors },
     },
   );

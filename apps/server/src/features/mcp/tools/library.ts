@@ -231,7 +231,7 @@ async function lookAtUpload(api: Api, id: string) {
       ? (contents.candidate?.matches ?? [])
       : contents.candidate.matches;
   const notes: string[] = [];
-  if (!candidate) {
+  if (!candidate?.title) {
     notes.push("The file names no title, so add_book needs a title.");
   }
   if (contents.kind === "ebook" && contents.isProtected) {
@@ -243,7 +243,7 @@ async function lookAtUpload(api: Api, id: string) {
       : [];
   return {
     upload: uploadShape(contents),
-    results: candidate
+    results: candidate?.title
       ? [
           {
             ...resultLine({ ...candidate, matches }),
