@@ -1,12 +1,20 @@
-import { extraIsbns, fold, maxPages, normalizeIsbn } from "@hootshelf/core";
+import { extraIsbns, fold, maxPages } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { bookFormats } from "../../../db/schema.ts";
 import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
+import { bookId, isbn13Of } from "../inputs.ts";
 import { findPerson, knownAlready } from "../people.ts";
-import { copyLine, genreName, type KnownBook, knownLine } from "../shapes.ts";
+import {
+  borrowedFrom,
+  copyLine,
+  genreName,
+  type KnownBook,
+  knownLine,
+  seriesLine,
+} from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
 type Candidate = InferResponseType<
@@ -83,12 +91,6 @@ function assertDueAfter(day: string, dueOn: string | undefined) {
       "Nothing was changed: dueOn is before day",
     );
   }
-}
-
-function isbn13Of(isbn: string) {
-  const isbn13 = normalizeIsbn(isbn);
-  if (!isbn13) throw new Refusal("invalid_isbn", "Not a valid ISBN");
-  return isbn13;
 }
 
 async function assertPlace(api: Api, locationId: string | undefined) {
@@ -251,9 +253,7 @@ function takenFrom(
     pageCount: given.pageCount ? undefined : (created.pageCount ?? undefined),
     language: given.language ? undefined : (created.language ?? undefined),
     genre: created.genre ? genreName(created.genre) : undefined,
-    series: series
-      ? { name: series.name, position: series.position ?? undefined }
-      : undefined,
+    series: series ? seriesLine(series) : undefined,
     binding:
       as === "owned" && !given.format
         ? (candidate.format ?? undefined)
@@ -262,16 +262,6 @@ function takenFrom(
     description: created.description !== null,
   };
 }
-
-const loanedBy = (loan: {
-  contact: { name: string };
-  startedOn: string;
-  dueOn: string | null;
-}) => ({
-  name: loan.contact.name,
-  since: loan.startedOn,
-  dueOn: loan.dueOn ?? undefined,
-});
 
 export const addBook = defineTool({
   name: "add_book",
@@ -408,7 +398,7 @@ export const addBook = defineTool({
     }
 
     const notes: string[] = [];
-    let borrowedFrom: object | undefined;
+    let lender: object | undefined;
     if (as === "borrowed") {
       const [loan] = (
         await after(
@@ -417,7 +407,7 @@ export const addBook = defineTool({
         )
       ).items;
       if (loan) {
-        borrowedFrom = loanedBy(loan);
+        lender = borrowedFrom(loan);
         if (newPerson && contact && "id" in contact) {
           notes.push(knownAlready(loan.contact.name));
         }
@@ -440,7 +430,7 @@ export const addBook = defineTool({
       done: true,
       book: { id: created.id, title: created.title, authors: created.authors },
       copy: copy ? copyLine(copy) : undefined,
-      borrowedFrom,
+      borrowedFrom: lender,
       reading: startReading
         ? { status: "reading", startedOn: day }
         : as === "wanted"
@@ -464,7 +454,7 @@ export const addToBook = defineTool({
     "Adds to a book Hootshelf already has: one more printed copy of the household's, or a loan of it borrowed from someone. An isbn of the edition is stored with the book as well; one that another book has is refused. When the answer is done: false, nothing was changed; do what it says.",
   input: z
     .object({
-      bookId: z.uuid().describe("The book's id, from search_library"),
+      bookId,
       as: z
         .enum(["copy", "borrowed"])
         .describe(
@@ -572,7 +562,7 @@ export const addToBook = defineTool({
           }),
         ),
       );
-      added.borrowedFrom = loanedBy(loan);
+      added.borrowedFrom = borrowedFrom(loan);
       if (newPerson && "id" in contact) {
         notes.push(knownAlready(loan.contact.name));
       }

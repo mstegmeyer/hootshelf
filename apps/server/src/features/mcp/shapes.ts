@@ -33,6 +33,28 @@ export const copyLine = (copy: Copy) => ({
   note: copy.note ?? undefined,
 });
 
+type Series = { name: string; position: number | null };
+
+export const seriesLine = ({ name, position }: Series) => ({
+  name,
+  position: position ?? undefined,
+});
+
+/** Whom a book is borrowed from, by the open loan. */
+export const borrowedFrom = (loan: {
+  contact: { name: string };
+  startedOn: string;
+  dueOn: string | null;
+}) => ({
+  name: loan.contact.name,
+  since: loan.startedOn,
+  dueOn: loan.dueOn ?? undefined,
+});
+
+/** Whether the household owns the book, on paper or as a file. */
+export const isOwned = (book: { copies: unknown[]; files: unknown[] }) =>
+  book.copies.length + book.files.length > 0;
+
 /** A book of the library in a list. What it does not have is left out. */
 export function bookLine(item: LibraryItem) {
   const { series, reading } = item;
@@ -40,9 +62,7 @@ export function bookLine(item: LibraryItem) {
     id: item.id,
     title: item.title,
     authors: item.authors,
-    series: series
-      ? { name: series.name, position: series.position ?? undefined }
-      : undefined,
+    series: series ? seriesLine(series) : undefined,
     genre: item.genre ? genreName(item.genre) : undefined,
     formats: [
       item.copyCount > 0 && "print",

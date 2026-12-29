@@ -1,16 +1,20 @@
-import { clock, fold, normalizeIsbn } from "@hootshelf/core";
+import { clock, fold } from "@hootshelf/core";
 import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { libraryFilters } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
+import { bookId, isbn13Of, paging } from "../inputs.ts";
 import {
   bookLine,
+  borrowedFrom,
   copyLine,
   genreName,
+  isOwned,
   knownLine,
   outside,
   readingShape,
+  seriesLine,
 } from "../shapes.ts";
 import { defineTool } from "../tool.ts";
 
@@ -66,19 +70,7 @@ export const searchLibrary = defineTool({
       .enum(["added", "title", "author"])
       .optional()
       .describe("added (newest first, the default), title or author"),
-    cursor: z
-      .string()
-      .optional()
-      .describe(
-        "nextCursor of the previous answer, with the same other arguments, for the next page",
-      ),
-    limit: z
-      .number()
-      .int()
-      .min(1)
-      .max(50)
-      .default(20)
-      .describe("How many books a page holds"),
+    ...paging("books"),
   }),
   writes: false,
   async run({ api }, { text, genre, status, limit, ...rest }) {
@@ -133,7 +125,7 @@ export const getBook = defineTool({
   description:
     "Everything about one book: details, printed copies with their place and who has them, files, whom it is borrowed from, and the person's own reading. Also answers for a book the household does not own. What it does not have is left out.",
   input: z.object({
-    bookId: z.uuid().describe("The book's id, from search_library"),
+    bookId,
   }),
   writes: false,
   async run({ api }, { bookId }) {
@@ -152,16 +144,14 @@ export const getBook = defineTool({
       subtitle: book.subtitle ?? undefined,
       authors: book.authors,
       narrators: book.narrators.length ? book.narrators : undefined,
-      series: series
-        ? { name: series.name, position: series.position ?? undefined }
-        : undefined,
+      series: series ? seriesLine(series) : undefined,
       genre: book.genre ? genreName(book.genre) : undefined,
       publishedYear: book.publishedYear ?? undefined,
       language: book.language ?? undefined,
       pageCount: book.pageCount ?? undefined,
       length: book.duration ? clock(book.duration) : undefined,
       isbns: book.isbns.length ? book.isbns : undefined,
-      inLibrary: book.copies.length + book.files.length > 0,
+      inLibrary: isOwned(book),
       copies: book.copies.map((copy) => ({
         ...copyLine(copy),
         lentTo: copy.loan?.contactName,
@@ -172,13 +162,7 @@ export const getBook = defineTool({
         format: file.format,
         missing: file.missing || undefined,
       })),
-      borrowedFrom: borrowed
-        ? {
-            name: borrowed.contact.name,
-            since: borrowed.startedOn,
-            dueOn: borrowed.dueOn ?? undefined,
-          }
-        : undefined,
+      borrowedFrom: borrowed ? borrowedFrom(borrowed) : undefined,
       reading: readingShape(reading),
       outsideText: outside(book.description),
     };
@@ -214,9 +198,7 @@ export const lookUpBook = defineTool({
       found = (await unwrap(api.metadata.search.$get({ query }))).items;
     } else {
       // It goes into the path, so nothing but an ISBN may.
-      const isbn13 = normalizeIsbn(isbn);
-      if (!isbn13) throw new Refusal("invalid_isbn", "Not a valid ISBN");
-      const param = { isbn: isbn13 };
+      const param = { isbn: isbn13Of(isbn) };
       found = [await unwrap(api.metadata.isbn[":isbn"].$get({ param }))];
     }
     return {
@@ -233,7 +215,7 @@ export const lookUpBook = defineTool({
           knownLine({
             ...match,
             match: match.reason,
-            inLibrary: match.copies.length + match.files.length > 0,
+            inLibrary: isOwned(match),
           }),
         ),
         outsideText: outside(result.description, 500),

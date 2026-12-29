@@ -3,6 +3,7 @@ import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { ContactName } from "../../contacts/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
+import { paging } from "../inputs.ts";
 import { findPerson, knownAlready } from "../people.ts";
 import { type Copy, copyLine, placeName } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
@@ -66,19 +67,7 @@ export const listLoans = defineTool({
       .describe(
         "The person's own today, YYYY-MM-DD, to find overdue loans in lent and borrowed. Never guess it; leave it out if you do not know it",
       ),
-    cursor: z
-      .string()
-      .optional()
-      .describe(
-        "nextCursor of the previous answer, with the same other arguments, for the next page",
-      ),
-    limit: z
-      .number()
-      .int()
-      .min(1)
-      .max(50)
-      .default(20)
-      .describe("How many loans a page holds"),
+    ...paging("loans"),
   }),
   writes: false,
   async run({ api }, { list, today, cursor, limit }) {

@@ -9,6 +9,7 @@ import {
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
+import { bookId, paging } from "../inputs.ts";
 import { type MyReading, parseTime, readingShape } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
 
@@ -17,8 +18,6 @@ type ReadingItem = InferResponseType<
   200
 >["items"][number];
 type Current = NonNullable<MyReading["current"]>;
-
-const BookId = z.uuid().describe("The book's id, from search_library");
 
 const myReading = (api: Api, bookId: string) =>
   unwrap(api.reading.books[":bookId"].$get({ param: { bookId } }));
@@ -58,19 +57,7 @@ export const listReading = defineTool({
         .describe(
           "Needed for finished, and only used there: the year the books were finished in, or undated for those without a day",
         ),
-      cursor: z
-        .string()
-        .optional()
-        .describe(
-          "nextCursor of the previous answer, with the same other arguments, for the next page",
-        ),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(50)
-        .default(20)
-        .describe("How many books a page holds"),
+      ...paging("books"),
     })
     .refine((input) => input.list !== "finished" || input.year !== undefined, {
       message: "finished needs a year, or undated",
@@ -217,7 +204,7 @@ export const setReadingStatus = defineTool({
     "Sets whether the person wants to read a book, is reading it, has read it or gave up on it, with a rating and note for the last two. To record how far they are use log_progress, which also marks the book as read at the last page. On a finished book, read with another day changes the finish day; if they read it again, set reading first, then read. want or reading on a finished book starts a new read-through and keeps the finished one; with undoFinish: true it takes the finishing back instead, for a book that was marked read by mistake. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
   input: z
     .object({
-      bookId: BookId,
+      bookId,
       status: z.enum(["want", "reading", "read", "abandoned"]),
       day: z
         .union([z.iso.date(), z.literal("unknown")])
@@ -415,7 +402,7 @@ export const logProgress = defineTool({
     "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not reading yet. A book already marked as read takes no new entry, unless they are reading it again. The last page marks the book as read; the end of an audiobook does not, so use set_reading_status with read for that. With correct: true the entry replaces their latest one, for a page or time logged wrongly. The latest is the entry with the last day and, on that day, the one furthest into the book, not the one logged last; older entries are corrected in the app. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
   input: z
     .object({
-      bookId: BookId,
+      bookId,
       day: z.iso
         .date()
         .describe(
