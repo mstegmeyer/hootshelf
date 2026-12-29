@@ -23,7 +23,7 @@ import { keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { readableColumn } from "../shell/layout.ts";
+import { besideMargin, pageMargin, readableColumn } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -280,7 +280,17 @@ function CheckList({
         contentContainerStyle={styles.content}
       />
       <View
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}
+        style={[
+          styles.bar,
+          {
+            // The bar's background reaches the window's sides.
+            marginLeft: -besideMargin(insets.left, pageMargin),
+            marginRight: -besideMargin(insets.right, pageMargin),
+            paddingLeft: Math.max(insets.left, pageMargin),
+            paddingRight: Math.max(insets.right, pageMargin),
+            paddingBottom: Math.max(insets.bottom, 12),
+          },
+        ]}
       >
         <View style={styles.buttons}>
           {done && (
@@ -379,7 +389,6 @@ const themedStyles = themed((colors) =>
     },
     bar: {
       paddingTop: 12,
-      paddingHorizontal: 16,
       borderTopWidth: 1,
       borderTopColor: colors.border,
       backgroundColor: colors.surface,
