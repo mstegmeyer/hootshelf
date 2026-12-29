@@ -1,5 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { maxDuration, maxPages, maxReviewNote } from "@hootshelf/core";
+import {
+  maxDuration,
+  maxPages,
+  maxReviewNote,
+  readFormats,
+} from "@hootshelf/core";
 import { errors, json, TimeZone } from "../../api/openapi.ts";
 import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
@@ -70,6 +75,12 @@ const ReadThrough = z.object({
   note: Note,
 });
 
+const Format = z.enum(readFormats).nullable().openapi({
+  description: "How the book was read; null when not specified",
+});
+
+const MyReadThrough = ReadThrough.extend({ format: Format });
+
 const ProgressEntry = z
   .object({
     id: z.string(),
@@ -83,7 +94,7 @@ const ProgressEntry = z
 
 const MyReading = z
   .object({
-    current: ReadThrough.extend({
+    current: MyReadThrough.extend({
       createdAt: z.number().int(),
       page: z.number().int().nullable().openapi({
         description: "The page of the latest progress entry",
@@ -97,12 +108,16 @@ const MyReading = z
           "The read-through's progress entries, latest first, as `page` and `time` pick the latest",
       }),
     }).nullable(),
-    earlier: z.array(ReadThrough).openapi({
+    earlier: z.array(MyReadThrough).openapi({
       description: "Earlier (finished) read-throughs, newest first",
     }),
     onWishlist: z.boolean().openapi({
       description:
         "The user wants to read the book and the household has no copy or file (e-book or audiobook) of it and has not borrowed it",
+    }),
+    borrowedFrom: z.string().nullable().openapi({
+      description:
+        "Who the household has the book on a borrowed loan from now, if anyone",
     }),
   })
   .openapi("MyReading");
@@ -467,7 +482,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Mark the book as read",
       description:
-        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
+        "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. A read-through that was not read yet and has no `format` gets the one its latest progress entry shows, else the only form the household has; the last page sent to `progress` does the same. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -521,8 +536,8 @@ export const readingRoutes = createRouter()
       method: "put",
       path: "/books/{bookId}/review",
       tags: ["Reading"],
-      summary: "Rate a finished book and write a note",
-      description: `Sets \`rating\`, \`note\` or both of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that stops being finished or abandoned (reopened, started again) loses its review. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
+      summary: "Rate a finished book, write a note and set the format",
+      description: `Sets \`rating\`, \`note\`, \`format\` or several of them of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its \`format\`. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
       request: {
         params: BookParams,
         ...jsonBody(
@@ -538,6 +553,10 @@ export const readingRoutes = createRouter()
               .openapi({
                 description: `At most ${maxReviewNote} characters; null for none; left out to keep`,
               }),
+            format: Format.optional().openapi({
+              description:
+                "`print`, `ebook` or `audiobook`; null for none; left out to keep",
+            }),
             readingId: z.string().optional(),
             ifCurrent: CurrentSeen,
           }),

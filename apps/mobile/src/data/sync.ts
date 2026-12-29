@@ -93,6 +93,8 @@ export type SyncState = {
   playerSettings: boolean;
   /** The server keeps transcripts of audiobooks. */
   transcripts: boolean;
+  /** The server keeps the format of a read. */
+  readFormat: boolean;
 };
 
 const stateKey = "sync";
@@ -108,6 +110,7 @@ const unknownState: SyncState = {
   highlights: false,
   playerSettings: false,
   transcripts: false,
+  readFormat: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -467,6 +470,7 @@ async function checkInstance(
     highlights: info.capabilities.highlights ?? false,
     playerSettings: info.capabilities.playerSettings ?? false,
     transcripts: info.capabilities.transcripts ?? false,
+    readFormat: info.capabilities.readFormat ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

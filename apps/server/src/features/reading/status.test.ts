@@ -1,9 +1,14 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { bookFile, reading, readingProgress } from "../../db/schema.ts";
+import {
+  bookFile,
+  book as bookRow,
+  reading,
+  readingProgress,
+} from "../../db/schema.ts";
 import { testClock } from "../../test/clock.ts";
 import { clientToday as today } from "../../test/dates.ts";
-import { setup } from "./test-setup.ts";
+import { type State, setup } from "./test-setup.ts";
 
 describe("reading status", () => {
   it("creates a row for any status chosen from no status", async () => {
@@ -18,6 +23,7 @@ describe("reading status", () => {
       current: null,
       earlier: [],
       onWishlist: false,
+      borrowedFrom: null,
     });
     await setStatus(want as string, "want");
     await setStatus(reading as string, "reading");
@@ -354,6 +360,12 @@ describe("undoing a finish", () => {
     body: Record<string, unknown>,
   ) => call(`/reading/books/${bookId}/reopen`, "POST", body);
 
+  /** "Not finished yet" keeps the format the finish filled in. */
+  const withFormat = (before: State, format: string) => ({
+    ...before,
+    current: { ...before.current, format },
+  });
+
   it("puts the reading back as it was before the finish", async () => {
     const { addBook, setStatus, progress, finish, call, state, db } =
       await setup();
@@ -370,7 +382,7 @@ describe("undoing a finish", () => {
 
     const res = await reopen(call, book, { status: "reading" });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(before);
+    expect(res.body).toEqual(withFormat(before, "print"));
     expect(
       db
         .select({ date: readingProgress.date, page: readingProgress.page })
@@ -394,7 +406,9 @@ describe("undoing a finish", () => {
     const before = await state(book);
     await finish(book, "2026-11-10");
 
-    expect((await reopen(call, book, { status: "want" })).body).toEqual(before);
+    expect((await reopen(call, book, { status: "want" })).body).toEqual(
+      withFormat(before, "print"),
+    );
   });
 
   it("refuses a book that is not finished", async () => {
@@ -836,5 +850,135 @@ describe("edge cases", () => {
     refused(await finish(book, "2026-06-13"));
     expect((await finish(book, "2026-06-11")).status).toBe(200);
     expect((await finish(book, null)).status).toBe(200);
+  });
+});
+
+describe("the format of a read", () => {
+  async function formats() {
+    const app = await setup();
+    const addFile = (bookId: string, format: "epub" | "audio") =>
+      app.db
+        .insert(bookFile)
+        .values({
+          bookId,
+          format,
+          path: `${format} ${bookId}`,
+          size: 1,
+          sha256: `${format} ${bookId}`,
+          uploadSha256: `${format} ${bookId}`,
+        })
+        .run();
+    const addBook = async (
+      forms: ("copy" | "epub" | "audio")[],
+      pageCount = 300,
+    ) => {
+      const bookId = await app.addBook({
+        title: "Emma",
+        pageCount,
+        ...(forms.includes("copy") && { copy: {} }),
+      });
+      for (const form of forms) {
+        if (form !== "copy") addFile(bookId, form);
+      }
+      return bookId;
+    };
+    const log = (bookId: string, entry: Record<string, unknown>) =>
+      app.call(`/reading/books/${bookId}/progress`, "POST", {
+        date: "2026-11-01",
+        ...entry,
+      });
+    const review = (bookId: string, input: Record<string, unknown>) =>
+      app.call(`/reading/books/${bookId}/review`, "PUT", input);
+    const format = async (bookId: string) =>
+      (await app.state(bookId)).current?.format;
+    return { ...app, addBook, log, review, format };
+  }
+
+  it("is the only form the household has", async () => {
+    const { addBook, finish, format } = await formats();
+    const copy = await addBook(["copy"]);
+    const both = await addBook(["copy", "epub"]);
+    const nothing = await addBook([]);
+    for (const book of [copy, both, nothing]) await finish(book, "2026-11-02");
+
+    expect(await format(copy)).toBe("print");
+    expect(await format(both)).toBeNull();
+    expect(await format(nothing)).toBeNull();
+  });
+
+  it("counts a borrowed book as print", async () => {
+    const { addBook, borrow, finish, format, state } = await formats();
+    const borrowed = await addBook([]);
+    const alsoEpub = await addBook(["epub"]);
+    const returned = await addBook([]);
+    borrow(borrowed);
+    borrow(alsoEpub);
+    borrow(returned, "2026-10-15");
+    for (const book of [borrowed, alsoEpub, returned]) {
+      await finish(book, null);
+    }
+
+    expect(await format(borrowed)).toBe("print");
+    expect(await format(alsoEpub)).toBeNull();
+    expect(await format(returned)).toBeNull();
+    expect((await state(borrowed)).borrowedFrom).toBe("Lena");
+    expect((await state(returned)).borrowedFrom).toBeNull();
+  });
+
+  it("follows what was logged", async () => {
+    const { addBook, setStatus, log, finish, format, db } = await formats();
+    const read = await addBook(["copy", "epub"]);
+    const thenByHand = await addBook(["copy", "epub"]);
+    const listened = await addBook(["copy", "audio"]);
+    for (const book of [read, thenByHand, listened]) {
+      await setStatus(book, "reading", "2026-11-01");
+    }
+    await log(read, { page: 40, automatic: true });
+    await log(thenByHand, { page: 40, automatic: true });
+    await log(thenByHand, { date: "2026-11-02", page: 80 });
+    // An audiobook gives its book the length, which the test's file does not.
+    db.update(bookRow)
+      .set({ duration: 36_000_000 })
+      .where(eq(bookRow.id, listened))
+      .run();
+    await log(listened, { time: 1000 });
+    expect(await format(read)).toBeNull();
+    for (const book of [read, thenByHand, listened]) {
+      await finish(book, "2026-11-03");
+    }
+
+    expect(await format(read)).toBe("ebook");
+    expect(await format(thenByHand)).toBeNull();
+    expect(await format(listened)).toBe("audiobook");
+  });
+
+  it("is changed only by the review once the book is read", async () => {
+    const { addBook, finish, review, format } = await formats();
+    const book = await addBook(["copy"]);
+    await finish(book, "2026-11-02");
+
+    expect((await review(book, { format: "vinyl" })).status).toBe(400);
+    await review(book, { format: "ebook" });
+    await review(book, { rating: 4 });
+    expect(await format(book)).toBe("ebook");
+    await review(book, { format: null });
+    await finish(book, "2026-11-03");
+    expect(await format(book)).toBeNull();
+  });
+
+  it("stays when the book is not finished yet, not when it is read again", async () => {
+    const { addBook, setStatus, finish, review, call, state, format } =
+      await formats();
+    const book = await addBook(["copy"]);
+    await finish(book, "2026-11-02");
+    await review(book, { format: "ebook" });
+    await call(`/reading/books/${book}/reopen`, "POST", { status: "reading" });
+    expect(await format(book)).toBe("ebook");
+    await finish(book, "2026-11-03");
+    expect(await format(book)).toBe("ebook");
+
+    await setStatus(book, "reading", "2026-11-04");
+    expect(await format(book)).toBeNull();
+    expect((await state(book)).earlier[0]?.format).toBe("ebook");
   });
 });

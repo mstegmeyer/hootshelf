@@ -128,7 +128,7 @@ function updateReading(
     .sort()
     .at(-1) as string;
   if (percentage >= 1) {
-    finish(db, clock, userId, bookId, { date });
+    finish(db, clock, userId, bookId, { date, format: "ebook" });
     return;
   }
   const { pageCount } = findBook(db, bookId);

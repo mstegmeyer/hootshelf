@@ -36,6 +36,7 @@ import { copy, loan, queuedChange } from "./schema.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
+  addPdf,
   ok,
   pullInto,
   queueHousehold,
@@ -536,6 +537,7 @@ describe("chains made offline", () => {
         createdAt: expect.any(Number),
         rating: null,
         note: null,
+        format: "print",
         page: 300,
         time: null,
         // The final entry's id is the phone's until the pull brings the
@@ -550,6 +552,7 @@ describe("chains made offline", () => {
       },
       earlier: [],
       onWishlist: false,
+      borrowedFrom: null,
     };
     expect(getMyReading(db, h.admin.id, bookId)).toEqual(shown);
     expect(waitingCount(db)).toBe(4);
@@ -1470,6 +1473,7 @@ describe("listening time", () => {
       }),
       earlier: [],
       onWishlist: false,
+      borrowedFrom: null,
     };
     expect(getMyReading(db, h.admin.id, h.books.momo)).toEqual(shown);
 
@@ -2541,5 +2545,255 @@ describe("moving a copy", () => {
       );
     }
     expect(waitingCount(h.db)).toBe(0);
+  });
+});
+
+describe("how a book was read", () => {
+  async function formats() {
+    const server = createTestApp();
+    const h = await queueHousehold(server);
+    const { api } = h.admin;
+    const { only, withPdf } = await addAudiobooks(server, h);
+    const { dune, momo, hobbit, letters } = h.books;
+    await addPdf(api, momo);
+    await addPdf(api, hobbit);
+    await addPdf(api, letters);
+    const borrowedOn = "2026-11-01";
+    const borrowed = await ok(
+      api.books.$post({
+        json: {
+          title: "Borrowed",
+          authors: [],
+          borrowedFrom: { name: "Nora" },
+          borrowedOn,
+        },
+      }),
+    );
+    const borrowedToo = await ok(
+      api.books.$post({
+        json: {
+          title: "Borrowed And Scanned",
+          authors: [],
+          borrowedFrom: { name: "Nora" },
+          borrowedOn,
+        },
+      }),
+    );
+    await addPdf(api, borrowedToo.id);
+    const wanted = await ok(
+      api.books.$post({
+        json: { title: "Wanted", authors: [], wantToRead: true },
+      }),
+    );
+    await pullInto(h.db, api);
+
+    const date = "2026-11-20";
+    const start = (bookId: string) =>
+      setReadingStatus(h.db, h.actor, { bookId, status: "reading", date });
+    const finish = (bookId: string, day = date) =>
+      finishBook(h.db, h.actor, { bookId, date: day });
+    const current = (bookId: string) =>
+      getMyReading(h.db, h.admin.id, bookId)?.current;
+    const format = (bookId: string) => current(bookId)?.format;
+    return {
+      ...h,
+      start,
+      finish,
+      current,
+      format,
+      dune,
+      momo,
+      hobbit,
+      letters,
+      audioOnly: only,
+      audioAndPdf: withPdf,
+      borrowed: borrowed.id,
+      borrowedToo: borrowedToo.id,
+      wanted: wanted.id,
+    };
+  }
+
+  test("is filled in offline as the server fills it in", async () => {
+    const h = await formats();
+    const { db, actor } = h;
+    const date = "2026-11-20";
+
+    h.finish(h.dune);
+    h.finish(h.momo);
+    h.finish(h.wanted);
+    h.finish(h.borrowed);
+    h.finish(h.borrowedToo);
+    h.start(h.hobbit);
+    logPageReached(db, actor, { bookId: h.hobbit, date, page: 40 });
+    h.start(h.audioAndPdf);
+    logProgress(db, actor, { bookId: h.audioAndPdf, date, time: 1 });
+    h.start(h.letters);
+    logPageReached(db, actor, {
+      bookId: h.letters,
+      date,
+      page: 40,
+      pageCount: 100,
+    });
+    const whileReading = h.format(h.hobbit);
+    h.finish(h.hobbit);
+    h.finish(h.audioAndPdf);
+    logProgress(db, actor, { bookId: h.letters, date, page: 80 });
+    h.finish(h.letters);
+    await offline(h);
+
+    const books = [
+      h.dune,
+      h.momo,
+      h.wanted,
+      h.borrowed,
+      h.borrowedToo,
+      h.hobbit,
+      h.audioAndPdf,
+      h.letters,
+    ];
+    const expected = [
+      "print",
+      null,
+      null,
+      "print",
+      null,
+      "ebook",
+      "audiobook",
+      null,
+    ];
+    const logged = () =>
+      (
+        tablesOf(db).reading_progress as {
+          page: number | null;
+          time: number | null;
+          automatic: number | null;
+        }[]
+      )
+        .map(({ page, time, automatic }) => `${page} ${time} ${automatic}`)
+        .sort();
+    expect(whileReading).toBeNull();
+    expect(books.map(h.format)).toEqual(expected);
+    const offlineEntries = logged();
+
+    await expectSynced(h);
+    expect(books.map(h.format)).toEqual(expected);
+    expect(logged()).toEqual(offlineEntries);
+  });
+
+  test("is filled in when the last page finishes the book", async () => {
+    const h = await formats();
+    const { db, actor, dune } = h;
+    logProgress(db, actor, { bookId: dune, date: "2026-11-20", page: 600 });
+    await offline(h);
+    expect(h.format(dune)).toBe("print");
+    await expectSynced(h);
+    expect(h.format(dune)).toBe("print");
+  });
+
+  test("is changed only by the review once the book is read", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "ebook" });
+    setReview(db, actor, { bookId, readingId, rating: 4 });
+    expect(h.format(bookId)).toBe("ebook");
+    await expectSynced(h);
+    expect(h.format(bookId)).toBe("ebook");
+
+    setReview(db, actor, { bookId, readingId, format: null });
+    h.finish(bookId, "2026-11-21");
+    expect(h.format(bookId)).toBeNull();
+    await expectSynced(h);
+    expect(h.format(bookId)).toBeNull();
+  });
+
+  test("stays when the book is not finished yet, not when it is read again", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "ebook" });
+    reopenBook(db, actor, { bookId });
+    expect(h.format(bookId)).toBe("ebook");
+    h.finish(bookId);
+    expect(h.format(bookId)).toBe("ebook");
+    await expectSynced(h);
+    expect(h.format(bookId)).toBe("ebook");
+
+    h.start(bookId);
+    await expectSynced(h);
+    const mine = getMyReading(db, h.admin.id, bookId);
+    expect(mine?.current?.format).toBeNull();
+    expect(mine?.earlier[0]?.format).toBe("ebook");
+  });
+
+  test("a last page removed before it is sent gives the format from before again", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "ebook" });
+    reopenBook(db, actor, { bookId });
+    await expectSynced(h);
+    const before = tablesOf(db);
+
+    const progressId = logProgress(db, actor, {
+      bookId,
+      date: "2026-11-21",
+      page: 600,
+    });
+    expect(removeProgress(db, actor, { bookId, progressId })).toBe("dropped");
+    expect(tablesOf(db)).toEqual(before);
+    await expectSynced(h);
+  });
+
+  test("an answer taken back with Undo leaves nothing to send", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "ebook" });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(waitingCount(db)).toBe(0);
+    expect(h.current(bookId)).toMatchObject({
+      status: "reading",
+      format: null,
+    });
+    await expectSynced(h);
+  });
+
+  test("a finish taken back gives the read its format from before again", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "ebook" });
+    reopenBook(db, actor, { bookId });
+    await expectSynced(h);
+    const before = tablesOf(db);
+
+    h.finish(bookId);
+    setReview(db, actor, { bookId, readingId, format: "print" });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(h.format(bookId)).toBe("ebook");
+    expect(tablesOf(db)).toEqual(before);
+    await expectSynced(h);
+  });
+
+  test("refuses an unknown format", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    expect(() =>
+      setReview(db, actor, { bookId, readingId, format: "vinyl" as "print" }),
+    ).toThrow(LocalRefusal);
   });
 });

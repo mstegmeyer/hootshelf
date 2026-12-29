@@ -17,11 +17,7 @@ import type { Db } from "../../db/client.ts";
 import { book, reading } from "../../db/schema.ts";
 import { coverUrls } from "../books/covers.ts";
 import { latestEntry } from "./share.ts";
-import { audiobookOnly, borrowed, owned } from "./status.ts";
-
-const borrowedFrom = sql<
-  string | null
->`(select "contact"."name" from "loan" join "contact" on "contact"."id" = "loan"."contact_id" where "loan"."book_id" = "reading"."book_id" and "loan"."direction" = 'borrowed' and "loan"."ended_on" is null order by "loan"."started_on" desc, "loan"."id" limit 1)`;
+import { audiobookOnly, borrowed, borrowedFrom, owned } from "./status.ts";
 
 /** The read book's audiobook file, if it has one (at most one per book). */
 const audiobookFileId = sql<
@@ -43,7 +39,7 @@ const listColumns = {
   createdAt: reading.createdAt,
   ...latestEntry,
   inLibrary: owned.mapWith(Boolean),
-  borrowedFrom,
+  borrowedFrom: borrowedFrom(sql.raw('"reading"."book_id"')),
   bookId: book.id,
   title: book.title,
   authors: book.authors,

@@ -2845,6 +2845,11 @@
       },
       "MyReading": {
         "properties": {
+          "borrowedFrom": {
+            "description": "Who the household has the book on a borrowed loan from now, if anyone",
+            "nullable": true,
+            "type": "string"
+          },
           "current": {
             "nullable": true,
             "properties": {
@@ -2862,6 +2867,12 @@
                   "$ref": "#/components/schemas/ProgressEntry"
                 },
                 "type": "array"
+              },
+              "format": {
+                "description": "How the book was read; null when not specified",
+                "enum": ["print", "ebook", "audiobook", null],
+                "nullable": true,
+                "type": "string"
               },
               "id": {
                 "type": "string"
@@ -2904,6 +2915,7 @@
               "endedOn",
               "rating",
               "note",
+              "format",
               "createdAt",
               "page",
               "time",
@@ -2917,6 +2929,12 @@
               "properties": {
                 "endedOn": {
                   "description": "Finished or abandoned on; null when not known",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "format": {
+                  "description": "How the book was read; null when not specified",
+                  "enum": ["print", "ebook", "audiobook", null],
                   "nullable": true,
                   "type": "string"
                 },
@@ -2950,7 +2968,8 @@
                 "startedOn",
                 "endedOn",
                 "rating",
-                "note"
+                "note",
+                "format"
               ],
               "type": "object"
             },
@@ -2961,7 +2980,7 @@
             "type": "boolean"
           }
         },
-        "required": ["current", "earlier", "onWishlist"],
+        "required": ["current", "earlier", "onWishlist", "borrowedFrom"],
         "type": "object"
       },
       "PlayerSettings": {
@@ -10884,6 +10903,10 @@
                           "description": "Whether the server keeps the player's settings (`/account/player-settings`); absent on older servers",
                           "type": "boolean"
                         },
+                        "readFormat": {
+                          "description": "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
+                          "type": "boolean"
+                        },
                         "transcripts": {
                           "description": "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
                           "type": "boolean"
@@ -10904,7 +10927,8 @@
                         "marks",
                         "highlights",
                         "playerSettings",
-                        "transcripts"
+                        "transcripts",
+                        "readFormat"
                       ],
                       "type": "object"
                     },
@@ -13642,7 +13666,7 @@
     },
     "/api/v1/reading/books/{bookId}/finish": {
       "post": {
-        "description": "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
+        "description": "`date` null means the user does not remember. On a book already read this changes the finish date. With a date and a page count or a duration the read-through gets a final progress entry at the end of the book, on the last page or at the end of the audio, in the unit of its latest entry. A read-through that was not read yet and has no `format` gets the one its latest progress entry shows, else the only form the household has; the last page sent to `progress` does the same. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and read on `date`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`.",
         "parameters": [
           {
             "in": "path",
@@ -14185,7 +14209,7 @@
     },
     "/api/v1/reading/books/{bookId}/review": {
       "put": {
-        "description": "Sets `rating`, `note` or both of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that stops being finished or abandoned (reopened, started again) loses its review. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
+        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its `format`. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
         "parameters": [
           {
             "in": "path",
@@ -14201,6 +14225,12 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "format": {
+                    "description": "`print`, `ebook` or `audiobook`; null for none; left out to keep",
+                    "enum": ["print", "ebook", "audiobook", null],
+                    "nullable": true,
+                    "type": "string"
+                  },
                   "ifCurrent": {
                     "description": "The current read-through the client saw when the user made the change; null for none",
                     "nullable": true,
@@ -14301,7 +14331,7 @@
             "description": "Conflict"
           }
         },
-        "summary": "Rate a finished book and write a note",
+        "summary": "Rate a finished book, write a note and set the format",
         "tags": ["Reading"]
       }
     },

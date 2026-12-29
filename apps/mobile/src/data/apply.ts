@@ -4,12 +4,15 @@
 import {
   audiobookOnly,
   endsBeforeStart,
+  finishedFormat,
   finishesBook,
   fold,
+  type LatestEntry,
+  ownedFormats,
   raisesProgress,
   startsNewReadThrough,
 } from "@hootshelf/core";
-import { and, eq, gte, inArray, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
   activeLoan,
   completeDuration,
@@ -45,7 +48,7 @@ import {
   readingGoal,
   readingProgress,
 } from "./schema.ts";
-import { latestEntry } from "./share.ts";
+import { latestEntry, latestIsAutomatic } from "./share.ts";
 
 // The apply functions follow the server's rules step by step. Where the
 // server would refuse, or the change is already in the data, they change
@@ -136,11 +139,20 @@ function applyProgress(db: LocalDb, change: Of<"progress">) {
       date: intent.date,
       page: intent.page ?? null,
       time: intent.time ?? null,
+      automatic: false,
     })
     .run();
   if (finishes) {
+    // The entry just typed is the latest, and a page typed by hand.
+    const format =
+      current.format ??
+      formatOnFinish(db, refs.bookId, {
+        page: intent.page ?? null,
+        time: null,
+        automatic: false,
+      });
     db.update(reading)
-      .set({ status: "read", endedOn: intent.date })
+      .set({ status: "read", endedOn: intent.date, format })
       .where(eq(reading.id, intent.readingId))
       .run();
   }
@@ -183,17 +195,18 @@ function applyAutomaticProgress(
   completeDuration(db, found, intent.duration);
   if (recorded) {
     db.update(readingProgress)
-      .set(entry)
+      .set({ ...entry, automatic: true })
       .where(eq(readingProgress.id, intent.id))
       .run();
   } else {
     db.insert(readingProgress)
-      .values({ id: intent.id, readingId, date, ...entry })
+      .values({ id: intent.id, readingId, date, ...entry, automatic: true })
       .run();
   }
 }
 
-function isAudiobookOnly(db: LocalDb, bookId: string) {
+/** The copies and files the household has of a book. */
+function formsOf(db: LocalDb, bookId: string) {
   const copies = db
     .select({ id: copy.id })
     .from(copy)
@@ -204,7 +217,30 @@ function isAudiobookOnly(db: LocalDb, bookId: string) {
     .from(bookFile)
     .where(eq(bookFile.bookId, bookId))
     .all();
-  return audiobookOnly({ copies, files });
+  return { copies, files };
+}
+
+/** The format a read-through of the book gets when it is finished. */
+function formatOnFinish(
+  db: LocalDb,
+  bookId: string,
+  latest: LatestEntry | null,
+) {
+  const borrowed = db
+    .select({ id: loan.id })
+    .from(loan)
+    .where(
+      and(
+        eq(loan.bookId, bookId),
+        eq(loan.direction, "borrowed"),
+        isNull(loan.endedOn),
+      ),
+    )
+    .get();
+  return finishedFormat(
+    latest,
+    ownedFormats({ ...formsOf(db, bookId), borrowed: borrowed !== undefined }),
+  );
 }
 
 /**
@@ -256,6 +292,12 @@ function applyFinish(
   const pageCount = completePageCount(db, found, intent.pageCount);
   const { duration } = found;
   const readingId = current?.id ?? intent.id;
+  const latestSoFar = () =>
+    db
+      .select({ ...latestEntry, automatic: latestIsAutomatic })
+      .from(reading)
+      .where(eq(reading.id, readingId))
+      .get() ?? null;
   if (!current) {
     db.insert(reading)
       .values({
@@ -265,6 +307,7 @@ function applyFinish(
         status: "read",
         startedOn: null,
         endedOn: intent.date,
+        format: formatOnFinish(db, refs.bookId, null),
         createdAt: queuedAt,
       })
       .run();
@@ -274,19 +317,23 @@ function applyFinish(
       deleteFinalEntry(db, current, { pageCount, duration });
     }
     db.update(reading)
-      .set({ status: "read", endedOn: intent.date })
+      .set({
+        status: "read",
+        endedOn: intent.date,
+        ...(current.status !== "read" && {
+          format:
+            current.format ?? formatOnFinish(db, refs.bookId, latestSoFar()),
+        }),
+      })
       .where(eq(reading.id, readingId))
       .run();
   }
   if (!intent.date) return;
-  const latest = db
-    .select(latestEntry)
-    .from(reading)
-    .where(eq(reading.id, readingId))
-    .get();
+  const latest = latestSoFar();
   const unit =
     latest?.time != null ||
-    (latest?.page == null && (!pageCount || isAudiobookOnly(db, refs.bookId)))
+    (latest?.page == null &&
+      (!pageCount || audiobookOnly(formsOf(db, refs.bookId))))
       ? "time"
       : "page";
   const total = unit === "time" ? duration : pageCount;
@@ -299,6 +346,7 @@ function applyFinish(
         readingId,
         date: intent.date,
         [unit === "time" ? "time" : "page"]: total,
+        automatic: false,
       })
       .run();
   }
@@ -311,6 +359,7 @@ function applyReview(db: LocalDb, { intent, refs, userId }: Of<"review">) {
   const changes = {
     ...(intent.rating !== undefined && { rating: intent.rating }),
     ...(intent.note !== undefined && { note: intent.note?.trim() || null }),
+    ...(intent.format !== undefined && { format: intent.format }),
   };
   if (Object.keys(changes).length === 0) return;
   db.update(reading).set(changes).where(eq(reading.id, intent.readingId)).run();

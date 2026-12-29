@@ -92,6 +92,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
                   }),
+                  readFormat: z.boolean().openapi({
+                    description:
+                      "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -133,6 +137,7 @@ export function createInstanceRoutes() {
               highlights: true,
               playerSettings: true,
               transcripts: true,
+              readFormat: true,
             },
             ...(c.var.config.demo && {
               demo: {

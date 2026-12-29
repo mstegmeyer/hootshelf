@@ -82,6 +82,7 @@ describe("instance", () => {
       highlights: true,
       playerSettings: true,
       transcripts: true,
+      readFormat: true,
     });
   });
 

@@ -10,10 +10,13 @@ export const entryShare = sql<
 /** Orders a read-through's entries latest first, as `latestEntry` picks one. */
 export const latestFirst = sql`"reading_progress"."date" desc, ${entryShare} desc, "reading_progress"."page" desc, "reading_progress"."time" desc`;
 
-const latestColumn = (column: "page" | "time") =>
+const latestColumn = (
+  column: "page" | "time" | "automatic",
+  tieBreak = sql``,
+) =>
   sql<
     number | null
-  >`(select "reading_progress"."${sql.raw(column)}" from "reading_progress" join "book" on "book"."id" = "reading"."book_id" where "reading_progress"."reading_id" = "reading"."id" order by ${latestFirst} limit 1)`;
+  >`(select "reading_progress"."${sql.raw(column)}" from "reading_progress" join "book" on "book"."id" = "reading"."book_id" where "reading_progress"."reading_id" = "reading"."id" order by ${latestFirst}${tieBreak} limit 1)`;
 
 /**
  * The page and the time of a read-through's latest entry, for a query on
@@ -23,3 +26,12 @@ export const latestEntry = {
   page: latestColumn("page"),
   time: latestColumn("time"),
 };
+
+/**
+ * Whether the app logged a read-through's latest entry. An entry typed by hand
+ * that ties with a logged one counts, as it takes an automatic format back.
+ */
+export const latestIsAutomatic = latestColumn(
+  "automatic",
+  sql`, "reading_progress"."automatic"`,
+).mapWith(Boolean);
