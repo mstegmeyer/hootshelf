@@ -2,14 +2,7 @@ import { chapterAt, clock } from "@hootshelf/core";
 import { router, useIsFocused } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -17,12 +10,11 @@ import { MarkList, NoMarks } from "../marks/mark-list.tsx";
 import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
+import { ChapterList, chapterRowHeight } from "../shell/chapter-list.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { jumpToMark, seekTo, usePlayerSession } from "./player-session.ts";
-
-const rowHeight = 52;
 
 export function ChaptersSheet() {
   const styles = useThemed(themedStyles);
@@ -100,17 +92,10 @@ export function ChaptersSheet() {
           )}
         </ScrollView>
       ) : (
-        <FlatList
-          data={chapters}
-          contentContainerStyle={{ paddingBottom: bottom }}
-          keyExtractor={(chapter) => String(chapter.position)}
-          getItemLayout={(_, index) => ({
-            length: rowHeight,
-            offset: rowHeight * index,
-            index,
-          })}
-          initialScrollIndex={Math.max(0, current - 3)}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+        <ChapterList
+          chapters={chapters}
+          current={current}
+          separator={styles.separator}
           renderItem={({ item, index }) => {
             const isCurrent = index === current;
             return (
@@ -152,7 +137,7 @@ const themedStyles = themed((colors) =>
     },
     tabs: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
     row: {
-      height: rowHeight,
+      height: chapterRowHeight,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,

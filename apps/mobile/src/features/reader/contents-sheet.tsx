@@ -1,14 +1,7 @@
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Mark } from "../../data/marks.ts";
 import { chapterOnPage, pageAt } from "../../data/pages.ts";
@@ -18,6 +11,7 @@ import { MarkList, NoMarks } from "../marks/mark-list.tsx";
 import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
+import { ChapterList, chapterRowHeight } from "../shell/chapter-list.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
@@ -27,8 +21,6 @@ import {
   jumpInReader,
   useReaderSession,
 } from "./reader-session.ts";
-
-const rowHeight = 52;
 
 export function ContentsSheet() {
   const { t } = useTranslation(["reader", "marks"]);
@@ -129,21 +121,10 @@ export function ContentsSheet() {
           )}
         </ScrollView>
       ) : (
-        <FlatList
-          data={chapters}
-          contentContainerStyle={{ paddingBottom: bottom }}
-          keyExtractor={(_, index) => String(index)}
-          getItemLayout={(_, index) => ({
-            length: rowHeight,
-            offset: rowHeight * index,
-            index,
-          })}
-          initialScrollIndex={Math.max(0, (current ?? 0) - 3)}
-          ItemSeparatorComponent={() => (
-            <View
-              style={[styles.separator, { backgroundColor: palette.line }]}
-            />
-          )}
+        <ChapterList
+          chapters={chapters}
+          current={current ?? 0}
+          separator={{ ...styles.separator, backgroundColor: palette.line }}
           renderItem={({ item, index }) => {
             const isCurrent = index === current;
             return (
@@ -191,7 +172,7 @@ const styles = StyleSheet.create({
   },
   tabs: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
   row: {
-    height: rowHeight,
+    height: chapterRowHeight,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
