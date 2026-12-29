@@ -97,4 +97,17 @@ export default {
     "Das Kopieren ist fehlgeschlagen. Der Schlüssel ist markiert, kopiere ihn selbst.",
   apiKeyEmpty: "Noch keine API-Schlüssel.",
   apiKeyRevoked: "API-Schlüssel widerrufen",
+  assistantsHelp: "Hilfe",
+  connectHeading: "Assistenten verbinden",
+  mcpAddress: "MCP-Adresse",
+  mcpCopied: "MCP-Adresse kopiert",
+  claudeCodeCommand: "Befehl für Claude Code",
+  claudeCodeCopied: "Befehl kopiert",
+  claudeCodeCopyFailed:
+    "Der Befehl konnte nicht kopiert werden. Er ist markiert, kopiere ihn selbst.",
+  claudeCodeKey: "dein Schlüssel",
+  mcpPublicHint:
+    "Chat-Apps erreichen diese Adresse nur, wenn sie öffentlich ist und HTTPS verwendet.",
+  mcpPrivacyHint:
+    "Was ein Assistent liest, geht an das Unternehmen, das ihn betreibt.",
 } satisfies Translation<"account">;

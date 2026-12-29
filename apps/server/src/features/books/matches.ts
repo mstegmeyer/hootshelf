@@ -23,7 +23,8 @@ export type Wanted = {
 
 export type MatchReason = "isbn" | "title_author";
 
-const comparable = (text = "") =>
+/** A title or name as `sameTitleAndAuthor` compares it. */
+export const comparable = (text = "") =>
   fold(text).replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
 
 /**
@@ -112,10 +113,11 @@ export function createMatcher(db: Db, userId: string) {
   };
 }
 
-function describeMatches(
+/** What the household has of each of the `found` books, in their order. */
+export function describeMatches<Reason extends string>(
   db: Db,
   userId: string,
-  found: Map<string, MatchReason>,
+  found: Map<string, Reason>,
 ) {
   const ids = [...found.keys()];
   if (ids.length === 0) return [];

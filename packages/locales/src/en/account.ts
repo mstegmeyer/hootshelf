@@ -91,6 +91,18 @@ const account = {
   apiKeyCopyFailed: "Copying failed. The key is selected, copy it yourself.",
   apiKeyEmpty: "No API keys yet.",
   apiKeyRevoked: "API key revoked",
+  assistantsHelp: "Help",
+  connectHeading: "Connect an assistant",
+  mcpAddress: "MCP address",
+  mcpCopied: "MCP address copied",
+  claudeCodeCommand: "Command for Claude Code",
+  claudeCodeCopied: "Command copied",
+  claudeCodeCopyFailed:
+    "The command could not be copied. It is selected, so copy it yourself.",
+  claudeCodeKey: "your key",
+  mcpPublicHint:
+    "Chat apps reach this address only if it is public and uses HTTPS.",
+  mcpPrivacyHint: "What an assistant reads goes to the company that runs it.",
 };
 
 export default account;

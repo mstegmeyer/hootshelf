@@ -98,4 +98,17 @@ export default {
     "Impossibile copiare la chiave. È già selezionata: copiala a mano.",
   apiKeyEmpty: "Ancora nessuna chiave API.",
   apiKeyRevoked: "Chiave API revocata",
+  assistantsHelp: "Aiuto",
+  connectHeading: "Collega un assistente",
+  mcpAddress: "Indirizzo MCP",
+  mcpCopied: "Indirizzo MCP copiato",
+  claudeCodeCommand: "Comando per Claude Code",
+  claudeCodeCopied: "Comando copiato",
+  claudeCodeCopyFailed:
+    "Impossibile copiare il comando. È già selezionato: copialo a mano.",
+  claudeCodeKey: "la tua chiave",
+  mcpPublicHint:
+    "Le app di chat raggiungono questo indirizzo solo se è pubblico e usa HTTPS.",
+  mcpPrivacyHint:
+    "Ciò che un assistente legge arriva all’azienda che lo gestisce.",
 } satisfies Translation<"account">;

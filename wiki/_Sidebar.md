@@ -26,6 +26,7 @@
 - [E-books](E-books.md)
 - [Reading e-books](Reading-E-books.md)
 - [E-readers (OPDS)](E-readers-and-OPDS.md)
+- [Assistants and scripts](Assistants-and-Scripts.md)
 
 **Audiobooks**
 

@@ -14,6 +14,7 @@ export {
   libraryWhere,
   maxSuggestions,
   orderBy,
+  ownedBook,
   type Sort,
   type SortKey,
   searchCondition,

@@ -71,6 +71,39 @@ describe("loans", () => {
     });
   });
 
+  it("lists only the loans of one book", async () => {
+    const { addBook, lend, call } = await setup();
+    const dune = await addBook("Dune");
+    const momo = await addBook("Momo");
+    await lend(momo.copies[0]?.id ?? "");
+    const loan = (await lend(dune.copies[0]?.id ?? "")).body;
+
+    expect((await call(`/loans/lent?bookId=${dune.id}`)).body).toMatchObject({
+      total: 1,
+      items: [{ id: loan.id }],
+    });
+    await call(`/loans/${loan.id}/return`, "POST", { endedOn: "2026-10-03" });
+    expect(
+      (await call(`/loans/returned?bookId=${dune.id}`)).body,
+    ).toMatchObject({ total: 1, items: [{ id: loan.id }] });
+    expect(
+      (await call(`/loans/returned?bookId=${momo.id}`)).body,
+    ).toMatchObject({ total: 0, items: [] });
+    const borrow = async (bookId: string) =>
+      (
+        await call("/loans/borrowed", "POST", {
+          bookId,
+          contact: { name: "Sophie" },
+          startedOn: "2026-10-02",
+        })
+      ).body;
+    await borrow(momo.id);
+    const borrowed = await borrow(dune.id);
+    expect(
+      (await call(`/loans/borrowed?bookId=${dune.id}`)).body,
+    ).toMatchObject({ total: 1, items: [{ id: borrowed.id }] });
+  });
+
   it("allows one active loan per copy", async () => {
     const { addBook, lend, call } = await setup();
     const book = await addBook("Dune");

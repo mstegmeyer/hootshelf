@@ -12,7 +12,7 @@ const settings = {
     },
     apps: {
       title: "Apps & e-readers",
-      description: "Phone app, KOReader, OPDS",
+      description: "Phone app, KOReader, OPDS, assistants",
     },
     listening: {
       title: "Listening",

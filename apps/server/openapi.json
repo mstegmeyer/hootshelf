@@ -2175,6 +2175,125 @@
         "required": ["name", "files", "size", "duration"],
         "type": "object"
       },
+      "KnownBook": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "coverUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "isbns": {
+                "description": "Send them with a new one as `isbns` to `PATCH /books/{id}` to give the book another ISBN",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "isbns",
+              "coverUrl",
+              "thumbnailUrl"
+            ],
+            "type": "object"
+          },
+          "borrowed": {
+            "description": "The loan of the book borrowed from someone",
+            "nullable": true,
+            "properties": {
+              "contactName": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "startedOn": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "contactName", "startedOn"],
+            "type": "object"
+          },
+          "copies": {
+            "description": "The household's copies",
+            "items": {
+              "$ref": "#/components/schemas/Copy"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "The book's e-books and audiobook, one per format; `POST /books/{id}/files` replaces one only with `replace`",
+            "items": {
+              "properties": {
+                "format": {
+                  "enum": ["epub", "pdf", "audio"],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "format"],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "inLibrary": {
+            "description": "The household owns it, with at least one copy or file",
+            "type": "boolean"
+          },
+          "match": {
+            "description": "`isbn` and `title_author` as the `reason` of a `BookMatch`; `text`: found by `q`",
+            "enum": ["isbn", "title_author", "text"],
+            "type": "string"
+          },
+          "reading": {
+            "description": "The signed-in user's current read-through; send it as `ifCurrent` when setting the status",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "enum": ["want", "reading", "read", "abandoned"],
+                "type": "string"
+              }
+            },
+            "required": ["id", "status"],
+            "type": "object"
+          }
+        },
+        "required": [
+          "book",
+          "copies",
+          "files",
+          "borrowed",
+          "reading",
+          "match",
+          "inLibrary"
+        ],
+        "type": "object"
+      },
       "LibraryFacets": {
         "properties": {
           "format": {
@@ -5745,6 +5864,129 @@
           }
         },
         "summary": "Set the genre of several books",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/known": {
+      "get": {
+        "description": "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation and spacing; `title` without `author` only finds books without an author. At most 20.",
+        "parameters": [
+          {
+            "description": "A search, as `q` of `GET /books`",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "description": "A search, as `q` of `GET /books`",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "title",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The authors that go with `title`, the first one first",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "description": "The authors that go with `title`, the first one first",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "ISBN-10 or ISBN-13, hyphens allowed; stored as ISBN-13",
+            "in": "query",
+            "name": "isbn",
+            "required": false,
+            "schema": {
+              "description": "ISBN-10 or ISBN-13, hyphens allowed; stored as ISBN-13",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/KnownBook"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The books found"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Find the books the household knows",
         "tags": ["Books"]
       }
     },
@@ -10681,6 +10923,16 @@
             }
           },
           {
+            "description": "Only loans of this book",
+            "in": "query",
+            "name": "bookId",
+            "required": false,
+            "schema": {
+              "description": "Only loans of this book",
+              "type": "string"
+            }
+          },
+          {
             "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
             "in": "query",
             "name": "today",
@@ -10917,6 +11169,16 @@
             }
           },
           {
+            "description": "Only loans of this book",
+            "in": "query",
+            "name": "bookId",
+            "required": false,
+            "schema": {
+              "description": "Only loans of this book",
+              "type": "string"
+            }
+          },
+          {
             "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
             "in": "query",
             "name": "today",
@@ -11149,6 +11411,16 @@
             "required": false,
             "schema": {
               "description": "Only loans of this copy",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only loans of this book",
+            "in": "query",
+            "name": "bookId",
+            "required": false,
+            "schema": {
+              "description": "Only loans of this book",
               "type": "string"
             }
           }

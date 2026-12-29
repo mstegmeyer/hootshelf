@@ -100,4 +100,17 @@ export default {
     "La copie a échoué. La clé est sélectionnée : copiez-la vous-même.",
   apiKeyEmpty: "Aucune clé API pour l’instant.",
   apiKeyRevoked: "Clé API révoquée",
+  assistantsHelp: "Aide",
+  connectHeading: "Connecter un assistant",
+  mcpAddress: "Adresse MCP",
+  mcpCopied: "Adresse MCP copiée",
+  claudeCodeCommand: "Commande pour Claude Code",
+  claudeCodeCopied: "Commande copiée",
+  claudeCodeCopyFailed:
+    "La commande n’a pas pu être copiée. Elle est sélectionnée : copiez-la vous-même.",
+  claudeCodeKey: "votre clé",
+  mcpPublicHint:
+    "Les applications de discussion n’accèdent à cette adresse que si elle est publique et utilise HTTPS.",
+  mcpPrivacyHint:
+    "Ce qu’un assistant lit est transmis à l’entreprise qui le fait fonctionner.",
 } satisfies Translation<"account">;

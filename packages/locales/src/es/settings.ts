@@ -14,7 +14,7 @@ export default {
     },
     apps: {
       title: "Apps y e-readers",
-      description: "App para el teléfono, KOReader, OPDS",
+      description: "App para el teléfono, KOReader, OPDS, asistentes",
     },
     listening: {
       title: "Escucha",
