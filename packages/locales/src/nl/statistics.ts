@@ -67,7 +67,7 @@ export default {
     untilToday: "{{year}} telt tot en met vandaag, {{date}}.",
   },
   byFormat: {
-    title: "Per formaat",
+    title: "Per uitvoering",
     none: "Niet opgegeven",
   },
   byGenre: {
