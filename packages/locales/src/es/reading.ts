@@ -34,7 +34,7 @@ export default {
     readAs: "Formato de lectura",
   },
   review: {
-    title: "Valoración, nota y fechas",
+    title: "Valoración, nota, formato y fechas",
     rating: "Tu valoración",
     stars: "{{rating}} de 5 estrellas",
     clearRating: "Quitar valoración",

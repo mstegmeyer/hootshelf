@@ -33,7 +33,7 @@ export default {
     readAs: "Format de lecture",
   },
   review: {
-    title: "Note, commentaire et dates",
+    title: "Note, commentaire, format et dates",
     rating: "Votre note",
     stars: "Note : {{rating}} sur 5",
     clearRating: "Effacer la note",

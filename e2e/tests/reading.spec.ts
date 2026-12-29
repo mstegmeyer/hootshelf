@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook, createLocation } from "../catalogue.ts";
 import {
@@ -39,13 +39,18 @@ async function chooseInStatusMenu(page: Page, name: string) {
   await page.getByRole("menuitem", { name }).click();
 }
 const reviewDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Rating, note and dates" });
+  page.getByRole("dialog", { name: "Rating, note, format and dates" });
 async function openReviewDialog(page: Page) {
   await yourReading(page)
-    .getByRole("button", { name: "Rating, note and dates" })
+    .getByRole("button", { name: "Rating, note, format and dates" })
     .click();
   return reviewDialog(page);
 }
+
+const readAs = (dialog: Locator, name: string) =>
+  dialog
+    .getByRole("group", { name: "Read as" })
+    .getByRole("button", { name, exact: true });
 
 async function openBook(
   page: Page,
@@ -820,6 +825,36 @@ test("closing the rating unsaved still leaves the finish to undo", async ({
     "true",
   );
   await expect(card).not.toContainText("Finished on");
+});
+
+test("the pencil changes how a book was read", async ({ page }) => {
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, today());
+  await page.reload();
+  const card = yourReading(page);
+  await expect(card).toContainText("Print · ");
+  const save = async (dialog: Locator) => {
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  let dialog = await openReviewDialog(page);
+  await expect(readAs(dialog, "Print")).toHaveAttribute("aria-pressed", "true");
+  await readAs(dialog, "Audiobook").click();
+  await save(dialog);
+  await expect(card).toContainText("Audiobook · ");
+
+  dialog = await openReviewDialog(page);
+  await readAs(dialog, "Audiobook").click();
+  await expect(readAs(dialog, "Audiobook")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await save(dialog);
+  await expect(card.getByText(/^Finished on /)).toBeVisible();
+
+  await page.reload();
+  await expect(card.getByText(/^Finished on /)).toBeVisible();
 });
 
 test("another member’s rating and first note line show in the household panel", async ({

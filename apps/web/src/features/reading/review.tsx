@@ -5,6 +5,7 @@ import {
   maxReviewNote,
   type ReadFormat,
   type ReadingDates,
+  readFormats,
   todayIso,
 } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import {
   DialogFooter,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { Segmented } from "../../components/ui/segmented";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
@@ -34,15 +36,15 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { EditButton } from "./edit-button";
 import { type CurrentReading, refreshReading } from "./queries";
 
-type Review = { rating: number | null; note: string | null };
+type Review = {
+  rating: number | null;
+  note: string | null;
+  format: ReadFormat | null;
+};
 
 /** The read-through a review belongs to, with what it holds now. */
 export type ReviewTarget = Review &
-  ReadingDates & {
-    bookId: string;
-    readingId: string;
-    format: ReadFormat | null;
-  };
+  ReadingDates & { bookId: string; readingId: string };
 
 /**
  * Sends only the fields given: the server keeps one left out, so a change
@@ -179,8 +181,8 @@ function DateOrUnknown({
 
 /**
  * Sends only what differs from what is saved: the dates in the order the
- * server accepts, then the rating and the note. Saving again after an error
- * sends the rest.
+ * server accepts, then the rating, the note and the format. Saving again after
+ * an error sends the rest.
  */
 function ReviewForm({
   target,
@@ -189,11 +191,12 @@ function ReviewForm({
   target: ReviewTarget;
   onDone: () => void;
 }) {
-  const { t } = useTranslation(["reading", "common"]);
+  const { t } = useTranslation(["reading", "common", "library"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const [rating, setRating] = useState(target.rating);
   const [note, setNote] = useState(target.note ?? "");
+  const [readAs, setReadAs] = useState(target.format);
   const [startedOn, setStartedOn] = useState(target.startedOn);
   const [endedOn, setEndedOn] = useState(target.endedOn);
   const saved = useRef<ReadingDates>(target);
@@ -217,6 +220,7 @@ function ReviewForm({
       const review = {
         ...(rating !== target.rating && { rating }),
         ...(trimmed !== target.note && { note: trimmed }),
+        ...(readAs !== target.format && { format: readAs }),
       };
       if (Object.keys(review).length > 0) await saveReview(target, review);
     },
@@ -257,6 +261,23 @@ function ReviewForm({
         maxLength={maxReviewNote}
         onChange={(event) => setNote(event.target.value)}
       />
+      <div className="flex flex-col gap-1.5">
+        <span aria-hidden className="font-semibold text-[13px] leading-[18px]">
+          {t("format.readAs")}
+        </span>
+        <Segmented
+          kind="switch"
+          label={t("format.readAs")}
+          className="grid grid-cols-3 md:rounded-[9px]"
+          itemClassName="flex h-11 items-center justify-center text-[13px] leading-4 md:h-8 md:rounded-md"
+          items={readFormats.map((value) => ({
+            value,
+            label: t(`library:format.${value}`),
+          }))}
+          value={readAs}
+          onChange={(value) => setReadAs(value === readAs ? null : value)}
+        />
+      </div>
       <div className="flex flex-wrap gap-4">
         <DateOrUnknown
           label={t("startDate.date")}
@@ -291,9 +312,9 @@ type OpenReview = (target: ReviewTarget, onClose?: () => void) => void;
 const ReviewContext = createContext<OpenReview | null>(null);
 
 /**
- * Opens the dialog for the rating, note and dates of a finished book. Works from
- * anywhere inside `ReviewProvider`, also from a toast after the page that
- * finished the book has gone. `onClose` runs when the dialog closes, saved
+ * Opens the dialog for the rating, note, format and dates of a finished book.
+ * Works from anywhere inside `ReviewProvider`, also from a toast after the page
+ * that finished the book has gone. `onClose` runs when the dialog closes, saved
  * or not.
  */
 export function useReviewDialog() {
@@ -334,8 +355,8 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Your rating, note and dates on a finished book's page: the stars save as
- * they are chosen, the pencil opens the dialog for all of it.
+ * Your rating, note, format and dates on a finished book's page: the stars save
+ * as they are chosen, the pencil opens the dialog for all of it.
  */
 export function YourReview({
   bookId,
