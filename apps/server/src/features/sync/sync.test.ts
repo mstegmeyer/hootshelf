@@ -545,9 +545,33 @@ describe("sync", () => {
     }
   });
 
+  it("sends how a book was read from format 10 on", async () => {
+    const { call, addBook, pull } = await setup();
+    const book = await addBook({ ...dune, copy: {} });
+    await call(`/reading/books/${book.id}`, "PUT", {
+      status: "reading",
+      date: "2026-11-01",
+    });
+    await call(`/reading/books/${book.id}/progress`, "POST", {
+      date: "2026-11-02",
+      page: 50,
+    });
+
+    const { tables } = await pull(undefined, 10);
+    expect(records(tables.reading)).toMatchObject([{ format: null }]);
+    expect(records(tables.readingProgress)).toMatchObject([
+      { automatic: false },
+    ]);
+    for (const older of [3, 4, 5, 6, 7, 8, 9]) {
+      const pulled = await pull(undefined, older);
+      expect(pulled.tables.reading?.columns).not.toContain("format");
+      expect(pulled.tables.readingProgress?.columns).not.toContain("automatic");
+    }
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 10]) {
+    for (const format of [1, 2, 11]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

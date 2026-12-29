@@ -1,4 +1,4 @@
-import type { HighlightColour } from "@hootshelf/core";
+import type { HighlightColour, ReadFormat } from "@hootshelf/core";
 import { eq, ne, sql } from "drizzle-orm";
 import {
   type BaseSQLiteDatabase,
@@ -192,6 +192,7 @@ export const reading = sqliteTable(
     userId: text("user_id").notNull(),
     bookId: text("book_id").notNull(),
     status: text("status").$type<Reading["status"]>().notNull(),
+    format: text("format").$type<ReadFormat>(),
     startedOn: text("started_on"),
     endedOn: text("ended_on"),
     rating: integer("rating"),
@@ -212,6 +213,7 @@ export const readingProgress = sqliteTable(
     date: text("date").notNull(),
     page: integer("page"),
     time: integer("time"),
+    automatic: integer("automatic", { mode: "boolean" }),
   },
   (t) => [index("reading_progress_reading_id_idx").on(t.readingId, t.date)],
 );

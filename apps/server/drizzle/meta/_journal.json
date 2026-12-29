@@ -218,6 +218,13 @@
       "when": 1798498140519,
       "tag": "0030_bouncy_kingpin",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798550906668,
+      "tag": "0031_read_format",
+      "breakpoints": true
     }
   ]
 }

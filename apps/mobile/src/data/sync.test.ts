@@ -7,6 +7,7 @@ import { listLoans } from "./loans.ts";
 import { savePosition } from "./positions.ts";
 import {
   hasLoaded,
+  narratorsFormat,
   oldestSyncFormat,
   pullRequest,
   syncFormat,
@@ -42,6 +43,7 @@ import {
   meta,
   prepareLocalDb,
   queuedChange,
+  reading,
   readingPosition,
 } from "./schema.ts";
 import {
@@ -1513,6 +1515,46 @@ describe("sync formats", () => {
       vi.setSystemTime(Date.now() + instanceCacheTtlMs);
       expect(await sync(h.db, server)).toEqual({ status: "synced" });
       expect(narrators()).toEqual(["Anna Thalbach", "Jan Weiler"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("syncs a server that knows no read formats, and loads them once it does", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const app = createTestApp();
+      const h = await queueHousehold(app);
+      let formats = [oldestSyncFormat, narratorsFormat];
+      const server = {
+        ...h.server,
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          return pathOf(request) === "/api/v1/instance"
+            ? Response.json({
+                setupRequired: false,
+                version: "1.1.0",
+                syncFormats: formats,
+                capabilities: {},
+              })
+            : h.net.fetch(request);
+        },
+      };
+      app.db.$client.prepare("update reading set format = 'print'").run();
+      const formatOfDune = () =>
+        h.db
+          .select({ format: reading.format })
+          .from(reading)
+          .where(eq(reading.bookId, h.books.dune))
+          .get()?.format;
+
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(syncState(h.db).format).toBe(narratorsFormat);
+      expect(formatOfDune()).toBeNull();
+      formats = [narratorsFormat, syncFormat];
+      vi.setSystemTime(Date.now() + instanceCacheTtlMs);
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(formatOfDune()).toBe("print");
     } finally {
       vi.useRealTimers();
     }
