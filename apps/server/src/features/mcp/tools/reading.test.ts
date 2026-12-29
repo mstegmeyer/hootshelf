@@ -138,6 +138,59 @@ describe("log_progress", () => {
     }
   });
 
+  // Sent again, a correction whose entry is not the latest would delete another.
+  it.each([
+    {
+      name: "a later day",
+      other: { day: "2020-02-05", page: 100 },
+      named: "2020-02-05 (page 100)",
+    },
+    {
+      name: "further into the book on the same day",
+      other: { day: "2020-02-02", page: 100 },
+      named: "2020-02-02 (page 100)",
+    },
+    {
+      name: "further into the book by time on the same day",
+      other: { day: "2020-02-02", time: "1:00" },
+      named: "2020-02-02 (time 1:00:00)",
+    },
+  ])("refuses a correction behind $name", async ({ other, named }) => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, other);
+    await log(id, { day: other.day, page: 312 });
+    const before = await state(id);
+    const { data } = await log(id, { page: 50, correct: true });
+    expect(data.error.code).toBe("later_entry");
+    expect(data.error.message).toContain(named);
+    expect(data.error.message).toContain("in the app");
+    expect(await state(id)).toEqual(before);
+  });
+
+  it("leaves the same entries when a correction is sent twice", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { day: "2020-02-01", page: 300 });
+    await log(id, { page: 100 });
+    await log(id, { page: 312 });
+    const entries = async () =>
+      (await state(id)).current.entries.map(
+        (e: { date: string; page: number }) => [e.date, e.page],
+      );
+    await log(id, { page: 212, correct: true });
+    const once = await entries();
+    expect(once).toEqual([
+      ["2020-02-02", 212],
+      ["2020-02-02", 100],
+      ["2020-02-01", 300],
+    ]);
+    await log(id, { page: 212, correct: true });
+    expect(await entries()).toEqual(once);
+  });
+
   it("says that the last page finished the book", async () => {
     const { add, set, log } = await setup();
     const id = await add();
@@ -291,6 +344,31 @@ describe("set_reading_status", () => {
     ]);
   });
 
+  it("wants an abandoned book again without asking, its review kept", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    await set(id, "abandoned", { rating: 2, note: "Slow" });
+    const { data } = await set(id, "want");
+    expect(data).toMatchObject({
+      done: true,
+      reading: {
+        status: "want",
+        earlier: [{ status: "abandoned", rating: 2, note: "Slow" }],
+      },
+      notes: ["A new read-through began; the earlier one stays."],
+    });
+  });
+
+  it("names the rating that a new one replaces", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    expect((await set(id, "read", { rating: 4 })).data.notes).toEqual([]);
+    expect((await set(id, "read", { rating: 4 })).data.notes).toEqual([]);
+    const { data } = await set(id, "read", { rating: 2 });
+    expect(data.reading.rating).toBe(2);
+    expect(data.notes).toEqual(["The rating was 4 before."]);
+  });
+
   it("starts a second read-through and says so", async () => {
     const { add, set } = await setup();
     const id = await add();
@@ -338,13 +416,6 @@ describe("set_reading_status", () => {
 
   // Each would lose what the person cannot get back.
   it.each([
-    {
-      name: "an abandoned book becomes want",
-      before: abandoned,
-      change: ["want", {}],
-      named: "your rating (2) and your note",
-      after: { status: "want", rating: undefined },
-    },
     {
       name: "an abandoned book is read again",
       before: abandoned,

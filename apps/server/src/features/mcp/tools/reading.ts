@@ -1,4 +1,10 @@
-import { clock, isFinalEntry, maxReviewNote } from "@hootshelf/core";
+import {
+  clock,
+  isFinalEntry,
+  maxReviewNote,
+  outrankedBy,
+  type Reached,
+} from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { type Api, Refusal, unwrap } from "../api.ts";
@@ -151,11 +157,8 @@ function lossOfStatus(
     // The API refuses to abandon a finished book, so nothing is at stake.
     if (status === "abandoned") return {};
   }
-  if (
-    current.status === "abandoned" &&
-    !undoFinish &&
-    (status === "want" || status === "reading")
-  ) {
+  // Wanting it starts a new read-through and the abandoned one keeps its review.
+  if (current.status === "abandoned" && !undoFinish && status === "reading") {
     return reviewOf(current);
   }
   return {
@@ -287,6 +290,9 @@ export const setReadingStatus = defineTool({
     if (current && state.current?.id !== current.id) {
       notes.push("A new read-through began; the earlier one stays.");
     }
+    if (rating !== undefined && current?.rating && rating !== current.rating) {
+      notes.push(`The rating was ${current.rating} before.`);
+    }
     const endedOn = current?.endedOn;
     if (
       current?.status === "abandoned" &&
@@ -302,10 +308,13 @@ export const setReadingStatus = defineTool({
   },
 });
 
+const reachedBy = ({ page, time }: Reached) =>
+  page === null ? `time ${clock(time ?? 0)}` : `page ${page}`;
+
 export const logProgress = defineTool({
   name: "log_progress",
   description:
-    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not. The last page marks the book as read. With correct: true the entry replaces their latest one, for a page or time logged wrongly. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
+    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not. The last page marks the book as read. With correct: true the entry replaces their latest one, for a page or time logged wrongly; older entries are corrected in the app. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
   input: z
     .object({
       bookId: BookId,
@@ -377,38 +386,51 @@ export const logProgress = defineTool({
         );
       }
       replaced = { current, entry: latest };
-      if (current.status === "read") {
-        const book = await unwrap(
-          api.books[":id"].$get({ param: { id: bookId } }),
+      const book = await unwrap(
+        api.books[":id"].$get({ param: { id: bookId } }),
+      );
+      const totals = {
+        pageCount: book.pageCount ?? pageCount ?? null,
+        duration: book.duration,
+      };
+      const finishedBook = current.status === "read";
+      // A time is given in whole seconds, the length has more.
+      const atEnd =
+        (page !== undefined && page === totals.pageCount) ||
+        (time !== undefined &&
+          !!totals.duration &&
+          clock(time) === clock(totals.duration));
+      if (finishedBook && atEnd) {
+        throw new Refusal(
+          "already_finished",
+          "The book is already finished. To change the finish day use set_reading_status with status read and that day",
         );
-        const totals = {
-          pageCount: book.pageCount ?? pageCount ?? null,
-          duration: book.duration,
-        };
-        // A time is given in whole seconds, the length has more.
-        const atEnd =
-          (page !== undefined && page === totals.pageCount) ||
-          (time !== undefined &&
-            !!totals.duration &&
-            clock(time) === clock(totals.duration));
-        if (atEnd) {
-          throw new Refusal(
-            "already_finished",
-            "The book is already finished. To change the finish day use set_reading_status with status read and that day",
-          );
-        }
-        // Deleting the entry that finishing added reopens the book.
-        const review = reviewOf(current);
-        if (
-          !input.confirmLoss &&
-          (review.rating !== undefined || review.note !== undefined) &&
-          isFinalEntry(latest, current, totals)
-        ) {
-          return asksToLose({
-            ...review,
-            finishedOn: current.endedOn ?? undefined,
-          });
-        }
+      }
+      // The correction sent again replaces the latest entry again, so it has
+      // to be the latest one itself.
+      const later = outrankedBy(
+        current.entries.slice(1),
+        { date: day, page: page ?? null, time: time ?? null },
+        totals,
+      );
+      if (later) {
+        throw new Refusal(
+          "later_entry",
+          `Nothing was changed: the entry of ${later.date} (${reachedBy(later)}) would still come after this one. The person can correct older entries in the app`,
+        );
+      }
+      // Deleting the entry that finishing added reopens the book.
+      const review = reviewOf(current);
+      if (
+        finishedBook &&
+        !input.confirmLoss &&
+        (review.rating !== undefined || review.note !== undefined) &&
+        isFinalEntry(latest, current, totals)
+      ) {
+        return asksToLose({
+          ...review,
+          finishedOn: current.endedOn ?? undefined,
+        });
       }
     }
 
@@ -430,10 +452,7 @@ export const logProgress = defineTool({
     const notes: string[] = [];
     if (replaced) {
       const { entry } = replaced;
-      const reached =
-        entry.page === null
-          ? `time ${clock(entry.time ?? 0)}`
-          : `page ${entry.page}`;
+      const reached = reachedBy(entry);
       try {
         state = await after(
           `The new entry was logged, but the old one (${entry.date}, ${reached}) was not deleted`,
