@@ -33,8 +33,13 @@ async function setup(env: Record<string, string> = {}) {
 }
 
 /** A client of a server that offers only `offered`. */
-function connectTools(offered: Tool[], caller: Caller) {
-  const handler = createMcpHandler(() => createMcpServer(caller, offered));
+function connectTools(offered: Tool[], caller: Omit<Caller, "issuePass">) {
+  const issuePass = () => {
+    throw new Error("no passes here");
+  };
+  const handler = createMcpHandler(() =>
+    createMcpServer({ ...caller, issuePass }, offered),
+  );
   return connectMcp(
     { request: (path, init) => handler.fetch(new Request(path, init)) },
     "unused",

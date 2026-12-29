@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { SessionUser as AuthSessionUser } from "../../api/router.ts";
 import { hashSecret, randomSecret } from "../../api/secret.ts";
@@ -26,11 +26,15 @@ export type KeyCaller = {
 export const keyPrefix = "hoot_";
 const secretLength = 32;
 
-/** The API key a request carries, if its bearer value is one. */
-export function sentKey(authHeader: string | undefined) {
+/** The bearer value a request carries, if it begins with `prefix`. */
+export function sentBearer(authHeader: string | undefined, prefix: string) {
   const value = authHeader?.match(/^Bearer\s+(.*)$/i)?.[1]?.trim();
-  return value?.startsWith(keyPrefix) ? value : null;
+  return value?.startsWith(prefix) ? value : null;
 }
+
+/** The API key a request carries, if its bearer value is one. */
+export const sentKey = (authHeader: string | undefined) =>
+  sentBearer(authHeader, keyPrefix);
 
 const summary = {
   id: apiKey.id,
@@ -89,6 +93,31 @@ export function revokeApiKey(
   }
 }
 
+/** The key that `where` names with its user, unless that user is banned. */
+function findKey(db: Db, where: SQL) {
+  const found = db
+    .select({ key: apiKey, user })
+    .from(apiKey)
+    .innerJoin(user, eq(user.id, apiKey.userId))
+    .where(where)
+    .get();
+  return found && !found.user.banned ? found : null;
+}
+
+const callerOf = ({
+  key,
+  user,
+}: NonNullable<ReturnType<typeof findKey>>): KeyCaller => ({
+  user,
+  apiKey: { id: key.id, access: key.access },
+});
+
+/** The caller of the key `id`, or null when it is gone or its user is banned. */
+export function findApiKey(db: Db, id: string): KeyCaller | null {
+  const found = findKey(db, eq(apiKey.id, id));
+  return found && callerOf(found);
+}
+
 /** `lastUsedAt` is rewritten only when the stored time is this old. */
 const lastUsedGraceMs = 60_000;
 
@@ -101,17 +130,12 @@ export function verifyApiKey(
   clock: Clock,
   secret: string,
 ): KeyCaller | null {
-  const found = db
-    .select({ key: apiKey, user })
-    .from(apiKey)
-    .innerJoin(user, eq(user.id, apiKey.userId))
-    .where(eq(apiKey.hash, hashSecret(secret)))
-    .get();
-  if (!found || found.user.banned) return null;
-  const { id, access, lastUsedAt } = found.key;
+  const found = findKey(db, eq(apiKey.hash, hashSecret(secret)));
+  if (!found) return null;
+  const { id, lastUsedAt } = found.key;
   const now = clock.now();
   if (lastUsedAt === null || now - lastUsedAt >= lastUsedGraceMs) {
     db.update(apiKey).set({ lastUsedAt: now }).where(eq(apiKey.id, id)).run();
   }
-  return { user: found.user, apiKey: { id, access } };
+  return callerOf(found);
 }

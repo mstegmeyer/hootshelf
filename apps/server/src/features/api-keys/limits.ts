@@ -1,7 +1,7 @@
 import { ApiError } from "../../api/errors.ts";
 import type { KeyAccess } from "./service.ts";
 
-const apiRoot = "/api/v1";
+export const apiRoot = "/api/v1";
 
 /** Closed to every key, to read too: accounts, and the secret of a public page. */
 const closedAreas = ["/account", "/reading/wishlist-link"];
