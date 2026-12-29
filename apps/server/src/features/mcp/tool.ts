@@ -61,12 +61,15 @@ export function defineTool<S extends z.ZodObject>({
   description,
   input,
   writes,
+  destructive = false,
   run,
 }: {
   name: string;
   description: string;
   input: S;
   writes: boolean;
+  /** Whether it can delete something of the person's. */
+  destructive?: boolean;
   run(caller: Caller, input: z.infer<S>): Promise<object>;
 }): Tool {
   return {
@@ -78,7 +81,7 @@ export function defineTool<S extends z.ZodObject>({
         {
           description,
           inputSchema: describedOnly(input),
-          annotations: { readOnlyHint: !writes, destructiveHint: false },
+          annotations: { readOnlyHint: !writes, destructiveHint: destructive },
         },
         async (args) => {
           try {

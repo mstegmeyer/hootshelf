@@ -1,5 +1,6 @@
 import {
   clock,
+  finishesBook,
   isFinalEntry,
   maxReviewNote,
   outrankedBy,
@@ -108,20 +109,55 @@ export const listReading = defineTool({
   },
 });
 
-type Loss = { rating?: number; note?: string; finishedOn?: string };
+type Entry = Current["entries"][number];
+type Totals = { pageCount: number | null; duration: number | null };
 
-function asksToLose({ rating, note, finishedOn }: Loss) {
+async function totalsOf(api: Api, bookId: string): Promise<Totals> {
+  const book = await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
+  return { pageCount: book.pageCount, duration: book.duration };
+}
+
+const reachedBy = ({ page, time }: Reached) =>
+  page === null ? `time ${clock(time ?? 0)}` : `page ${page}`;
+
+type Loss = {
+  rating?: number;
+  note?: string;
+  finishedOn?: string;
+  gaveUpOn?: string;
+  /** What is reached in the entry that finishing added. */
+  finalEntry?: string;
+};
+
+function nameLoss(
+  { rating, note, finishedOn, gaveUpOn, finalEntry }: Loss,
+  noteName: string,
+) {
   const named = [
     rating !== undefined && `your rating (${rating})`,
-    note !== undefined && "your note",
+    note !== undefined && noteName,
     finishedOn !== undefined && `the finish day (${finishedOn})`,
+    gaveUpOn !== undefined && `the day it was given up (${gaveUpOn})`,
+    finalEntry !== undefined &&
+      `the entry at the end of the book (${finalEntry})`,
   ].filter((part) => part !== false);
   const last = named.pop();
-  const list = named.length ? `${named.join(", ")} and ${last}` : last;
+  return named.length ? `${named.join(", ")} and ${last}` : last;
+}
+
+/** Whether there is something to ask about; a day given up alone is not. */
+const needsSay = ({ rating, note, finishedOn }: Loss) =>
+  rating !== undefined || note !== undefined || finishedOn !== undefined;
+
+/** Names the note's text, so that it can be written again. */
+const removed = (loss: Loss) =>
+  `Removed: ${nameLoss(loss, `your note (${JSON.stringify(loss.note)})`)}.`;
+
+function asksToLose(loss: Loss) {
   return asks(
     "would_lose",
-    `This would remove from the current reading ${list}. Nothing was changed. Call again with confirmLoss: true to go ahead.`,
-    { lost: { rating, note, finishedOn } },
+    `This would remove from the current reading ${nameLoss(loss, "your note")}. Nothing was changed. Call again with confirmLoss: true to go ahead.`,
+    { lost: loss },
   );
 }
 
@@ -149,23 +185,32 @@ function lossOfStatus(
   day: string,
   note: string | undefined,
   undoFinish: boolean,
+  totals: Totals | null,
 ): Loss {
   if (!current) return {};
   const finishedOn = current.endedOn ?? undefined;
+  // Undoing the finish, or forgetting its day, deletes this entry too.
+  const finalEntry = () => {
+    const entry =
+      totals && current.entries.find((e) => isFinalEntry(e, current, totals));
+    return entry ? reachedBy(entry) : undefined;
+  };
   if (current.status === "read") {
-    if (undoFinish) return { ...reviewOf(current), finishedOn };
+    if (undoFinish) {
+      return { ...reviewOf(current), finishedOn, finalEntry: finalEntry() };
+    }
     // The API refuses to abandon a finished book, so nothing is at stake.
     if (status === "abandoned") return {};
   }
   // Wanting it starts a new read-through and the abandoned one keeps its review.
   if (current.status === "abandoned" && !undoFinish && status === "reading") {
-    return reviewOf(current);
+    return { ...reviewOf(current), gaveUpOn: finishedOn };
   }
+  const newDay =
+    current.status === "read" && status === "read" && day !== finishedOn;
   return {
-    finishedOn:
-      current.status === "read" && status === "read" && day !== finishedOn
-        ? finishedOn
-        : undefined,
+    finishedOn: newDay ? finishedOn : undefined,
+    finalEntry: newDay && day === "unknown" ? finalEntry() : undefined,
     note:
       current.note !== null &&
       note !== undefined &&
@@ -231,18 +276,16 @@ export const setReadingStatus = defineTool({
       }
     }),
   writes: true,
+  destructive: true,
   async run({ api }, input) {
     const { bookId, status, day, rating, note, undoFinish } = input;
     const param = { bookId };
     const before = await myReading(api, bookId);
     const { current } = before;
-    const loss = lossOfStatus(current, status, day, note, undoFinish);
-    if (
-      !input.confirmLoss &&
-      Object.values(loss).some((value) => value !== undefined)
-    ) {
-      return asksToLose(loss);
-    }
+    const totals =
+      current?.status === "read" ? await totalsOf(api, bookId) : null;
+    const loss = lossOfStatus(current, status, day, note, undoFinish, totals);
+    if (!input.confirmLoss && needsSay(loss)) return asksToLose(loss);
 
     const ifCurrent = current && { id: current.id, status: current.status };
     let state: MyReading;
@@ -275,8 +318,11 @@ export const setReadingStatus = defineTool({
         id: state.current.id,
         status: state.current.status,
       };
+      const before = loss.finishedOn
+        ? ` (the finish day was ${loss.finishedOn} before)`
+        : "";
       state = await after(
-        `The book was marked as ${status}, but the rating and note were not saved`,
+        `The book was marked as ${status}${before}, but the rating and note were not saved`,
         unwrap(
           api.reading.books[":bookId"].review.$put({
             param,
@@ -290,31 +336,96 @@ export const setReadingStatus = defineTool({
     if (current && state.current?.id !== current.id) {
       notes.push("A new read-through began; the earlier one stays.");
     }
+    if (needsSay(loss)) notes.push(removed(loss));
     if (rating !== undefined && current?.rating && rating !== current.rating) {
       notes.push(`The rating was ${current.rating} before.`);
     }
     const endedOn = current?.endedOn;
-    if (
-      current?.status === "abandoned" &&
-      status === "abandoned" &&
-      endedOn &&
-      endedOn !== day
-    ) {
+    if (current?.status === "abandoned" && endedOn) {
+      if (status === "abandoned" && endedOn !== day) {
+        notes.push(
+          `It was already abandoned on ${endedOn}; that day is unchanged.`,
+        );
+      }
+      const named = needsSay(loss) && loss.gaveUpOn !== undefined;
+      if ((status === "reading" || status === "read") && !named) {
+        notes.push(`It was given up on ${endedOn} before.`);
+      }
+    }
+    if (undoFinish && current?.status === "read") {
       notes.push(
-        `It was already abandoned on ${endedOn}; that day is unchanged.`,
+        `Taking the finishing back records no day; ${day} was not saved.`,
+      );
+    } else if (status === "reading" && state.current?.startedOn !== day) {
+      const startedOn = state.current?.startedOn;
+      notes.push(
+        startedOn
+          ? `It is recorded as started on ${startedOn}; ${day} was not saved.`
+          : `No start day is recorded; ${day} was not saved.`,
       );
     }
     return { done: true, reading: readingShape(state), notes };
   },
 });
 
-const reachedBy = ({ page, time }: Reached) =>
-  page === null ? `time ${clock(time ?? 0)}` : `page ${page}`;
+type NewEntry = Reached & { date: string };
+
+const sameEntry = (a: NewEntry, b: NewEntry) =>
+  a.date === b.date &&
+  a.page === b.page &&
+  (a.time === null || b.time === null
+    ? a.time === b.time
+    : clock(a.time) === clock(b.time));
+
+/**
+ * Whether `entry` may replace the latest one: throws where it may not, and
+ * answers the question to put first when that would lose something.
+ */
+function checkCorrection(
+  current: Current,
+  latest: Entry,
+  entry: NewEntry,
+  totals: Totals,
+  confirmed: boolean,
+) {
+  const finishedBook = current.status === "read";
+  // A time is given in whole seconds, the length has more.
+  const atEnd =
+    (entry.page !== null && entry.page === totals.pageCount) ||
+    (entry.time !== null &&
+      !!totals.duration &&
+      clock(entry.time) === clock(totals.duration));
+  if (finishedBook && atEnd) {
+    throw new Refusal(
+      "already_finished",
+      "The book is already finished. To change the finish day use set_reading_status with status read and that day",
+    );
+  }
+  // The correction sent again replaces the latest entry again, so it has to be
+  // the latest one itself.
+  const later = outrankedBy(current.entries.slice(1), entry, totals);
+  if (later) {
+    throw new Refusal(
+      "later_entry",
+      `Nothing was changed: the entry of ${later.date} (${reachedBy(later)}) would still come after this one. The person can correct older entries in the app`,
+    );
+  }
+  // Deleting the entry that finishing added reopens the book.
+  const review = reviewOf(current);
+  if (
+    finishedBook &&
+    !confirmed &&
+    needsSay(review) &&
+    isFinalEntry(latest, current, totals)
+  ) {
+    return asksToLose({ ...review, finishedOn: current.endedOn ?? undefined });
+  }
+}
 
 export const logProgress = defineTool({
   name: "log_progress",
   description:
-    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not. The last page marks the book as read. With correct: true the entry replaces their latest one, for a page or time logged wrongly; older entries are corrected in the app. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
+    "Records how far the person is in a book they are reading; set_reading_status with reading comes first for one they are not reading yet. A book already marked as read takes no new entry, unless they are reading it again. The last page marks the book as read; the end of an audiobook does not, so use set_reading_status with read for that. With correct: true the entry replaces their latest one, for a page or time logged wrongly. The latest is the entry with the last day and, on that day, the one furthest into the book, not the one logged last; older entries are corrected in the app. When the answer is done: false, repeat with confirmLoss: true only if the person agrees to the loss it names.",
   input: z
     .object({
       bookId: BookId,
@@ -347,7 +458,7 @@ export const logProgress = defineTool({
         .boolean()
         .default(false)
         .describe(
-          "Replace the latest entry of the current read-through with this one. It does not change the finish day of a finished book; set_reading_status does",
+          "Replace the latest entry of the current read-through (the last day, and on it the one furthest into the book) with this one. It does not change the finish day of a finished book; set_reading_status does",
         ),
       confirmLoss: z
         .boolean()
@@ -358,6 +469,7 @@ export const logProgress = defineTool({
       message: "Give either page or time",
     }),
   writes: true,
+  destructive: true,
   async run({ api }, input) {
     const { bookId, day, page, pageCount, correct } = input;
     const param = { bookId };
@@ -372,96 +484,90 @@ export const logProgress = defineTool({
       }
       time = parsed;
     }
-    const { current } = await myReading(api, bookId);
-    const [latest] = current?.entries ?? [];
-    let replaced: {
-      current: Current;
-      entry: Current["entries"][number];
-    } | null = null;
-    if (correct) {
-      if (!current || !latest) {
-        throw new Refusal(
-          "nothing_to_correct",
-          "Nothing is logged to correct in the current read-through",
-        );
-      }
-      replaced = { current, entry: latest };
-      const book = await unwrap(
-        api.books[":id"].$get({ param: { id: bookId } }),
+    const before = await myReading(api, bookId);
+    const { current } = before;
+    if (!correct && current?.status === "read") {
+      const finishedOn = current.endedOn
+        ? `, finished on ${current.endedOn}`
+        : ", with no finish day";
+      throw new Refusal(
+        "already_finished",
+        `Nothing was logged: the book is already marked as read${finishedOn}. Only if they are reading it again, use set_reading_status with status reading first`,
       );
-      const totals = {
-        pageCount: book.pageCount ?? pageCount ?? null,
-        duration: book.duration,
-      };
-      const finishedBook = current.status === "read";
-      // A time is given in whole seconds, the length has more.
-      const atEnd =
-        (page !== undefined && page === totals.pageCount) ||
-        (time !== undefined &&
-          !!totals.duration &&
-          clock(time) === clock(totals.duration));
-      if (finishedBook && atEnd) {
-        throw new Refusal(
-          "already_finished",
-          "The book is already finished. To change the finish day use set_reading_status with status read and that day",
-        );
-      }
-      // The correction sent again replaces the latest entry again, so it has
-      // to be the latest one itself.
-      const later = outrankedBy(
-        current.entries.slice(1),
-        { date: day, page: page ?? null, time: time ?? null },
+    }
+    const latest = current?.entries[0];
+    if (correct && !latest) {
+      throw new Refusal(
+        "nothing_to_correct",
+        "Nothing is logged to correct in the current read-through",
+      );
+    }
+    const stored = await totalsOf(api, bookId);
+    const totals = {
+      pageCount: stored.pageCount ?? pageCount ?? null,
+      duration: stored.duration,
+    };
+    const entry = { date: day, page: page ?? null, time: time ?? null };
+    // There is one whenever there is an entry to correct.
+    const replaced = correct && current && latest ? { current, latest } : null;
+    if (replaced) {
+      const question = checkCorrection(
+        replaced.current,
+        replaced.latest,
+        entry,
         totals,
+        input.confirmLoss,
       );
-      if (later) {
-        throw new Refusal(
-          "later_entry",
-          `Nothing was changed: the entry of ${later.date} (${reachedBy(later)}) would still come after this one. The person can correct older entries in the app`,
-        );
-      }
-      // Deleting the entry that finishing added reopens the book.
-      const review = reviewOf(current);
-      if (
-        finishedBook &&
-        !input.confirmLoss &&
-        (review.rating !== undefined || review.note !== undefined) &&
-        isFinalEntry(latest, current, totals)
-      ) {
-        return asksToLose({
-          ...review,
-          finishedOn: current.endedOn ?? undefined,
-        });
-      }
+      if (question) return question;
     }
 
-    let state: MyReading = await unwrap(
-      api.reading.books[":bookId"].progress.$post({
-        param,
-        json: {
-          date: day,
-          page,
-          time,
-          pageCount,
-          readingId: replaced?.current.id,
-        },
-      }),
-    );
+    const reading = current?.status === "reading";
+    const finishes = reading && finishesBook(page, totals.pageCount);
+    // Logged once is enough, but only logging the last page finishes the book.
+    const skip =
+      !finishes &&
+      (correct || reading) &&
+      !!current?.entries.some((logged) => sameEntry(logged, entry));
+    // Deleting the entry that says the same, or that counts as the one that
+    // finished the book, would undo what is being logged.
+    const old =
+      replaced &&
+      !sameEntry(replaced.latest, entry) &&
+      !(finishes && isFinalEntry(replaced.latest, { endedOn: day }, totals))
+        ? replaced.latest
+        : null;
+
+    let state: MyReading = skip
+      ? before
+      : await unwrap(
+          api.reading.books[":bookId"].progress.$post({
+            param,
+            json: {
+              date: day,
+              page,
+              time,
+              pageCount,
+              readingId: replaced?.current.id,
+            },
+          }),
+        );
     const finished = (read: MyReading) => read.current?.status === "read";
-    const justFinished = current?.status !== "read" && finished(state);
 
     const notes: string[] = [];
-    if (replaced) {
-      const { entry } = replaced;
-      const reached = reachedBy(entry);
+    if (old) {
+      const reached = reachedBy(old);
+      const deletion = unwrap(
+        api.reading.books[":bookId"].progress[":id"].$delete({
+          param: { bookId, id: old.id },
+        }),
+      );
       try {
-        state = await after(
-          `The new entry was logged, but the old one (${entry.date}, ${reached}) was not deleted`,
-          unwrap(
-            api.reading.books[":bookId"].progress[":id"].$delete({
-              param: { bookId, id: entry.id },
-            }),
-          ),
-        );
+        state = await (skip
+          ? deletion
+          : after(
+              `The new entry was logged, but the old one (${old.date}, ${reached}) was not deleted`,
+              deletion,
+            ));
       } catch (error) {
         // Gone already: the deletion is what was wanted.
         if (!(error instanceof Refusal) || error.code !== "not_found") {
@@ -469,17 +575,30 @@ export const logProgress = defineTool({
         }
         state = await myReading(api, bookId);
       }
-      notes.push(`The entry of ${entry.date} (${reached}) was replaced.`);
-      if (replaced.current.status === "read" && !finished(state)) {
-        const { endedOn } = replaced.current;
-        notes.push(
-          `The book is being read again, no longer finished on ${endedOn}.`,
-        );
+      notes.push(`The entry of ${old.date} (${reached}) was replaced.`);
+    } else if (skip) {
+      notes.push("That entry is already logged, so it was not logged again.");
+    }
+    if (replaced?.current.status === "read" && !finished(state)) {
+      const { endedOn } = replaced.current;
+      notes.push(
+        `The book is being read again, no longer finished on ${endedOn}.`,
+      );
+      const review = reviewOf(replaced.current);
+      if (needsSay(review)) {
+        notes.push(removed({ ...review, finishedOn: endedOn ?? undefined }));
       }
     }
-    if (justFinished && finished(state)) {
+    if (current?.status !== "read" && finished(state)) {
       notes.push(
         `That was the last page, so the book is now marked as read, finished on ${day}.`,
+      );
+    }
+    const later =
+      !correct && outrankedBy(current?.entries ?? [], entry, totals);
+    if (later && !sameEntry(later, entry)) {
+      notes.push(
+        `The latest entry is still ${later.date} (${reachedBy(later)}), and correct: true would replace that one.`,
       );
     }
     return { done: true, reading: readingShape(state), notes };

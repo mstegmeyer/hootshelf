@@ -196,7 +196,7 @@ describe("/mcp", () => {
       for (const tool of tools) {
         expect(tool.annotations).toEqual({
           readOnlyHint: !writing.includes(tool.name),
-          destructiveHint: false,
+          destructiveHint: writing.includes(tool.name),
         });
       }
     }

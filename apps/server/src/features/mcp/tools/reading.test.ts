@@ -20,7 +20,7 @@ async function setup() {
     name: "Agent",
     access: "write",
   });
-  const { call } = await connectMcp(app.app, secret);
+  const { call, client } = await connectMcp(app.app, secret);
   const add = async (input: object = {}): Promise<string> =>
     (
       await send("/books", {
@@ -50,7 +50,7 @@ async function setup() {
       ),
     );
   };
-  return { app, token, call, send, add, state, set, log, breakOn };
+  return { app, token, call, client, send, add, state, set, log, breakOn };
 }
 
 describe("log_progress", () => {
@@ -191,6 +191,118 @@ describe("log_progress", () => {
     expect(await entries()).toEqual(once);
   });
 
+  it("refuses the last page again on a finished book", async () => {
+    const { add, set, log, state, send } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { page: 412 });
+    const inApp = await add({ title: "In the app" });
+    await send(`/reading/books/${inApp}/finish`, { date: null });
+    for (const [book, day] of [
+      [id, "finished on 2020-02-02"],
+      [inApp, "no finish day"],
+    ] as const) {
+      const before = await state(book);
+      const { data } = await log(book, { page: 412 });
+      expect(data.error.code).toBe("already_finished");
+      expect(data.error.message).toContain(day);
+      expect(data.error.message).toContain("again");
+      expect(await state(book)).toEqual(before);
+    }
+  });
+
+  it("names the entry that still counts after an older one is logged", async () => {
+    const { add, set, log, client } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { day: "2020-02-05", page: 200 });
+    const { data } = await log(id, { page: 12 });
+    expect(data.notes).toEqual([
+      "The latest entry is still 2020-02-05 (page 200), and correct: true would replace that one.",
+    ]);
+    const tool = (await client.listTools()).tools.find(
+      (t) => t.name === "log_progress",
+    );
+    const fields = tool?.inputSchema.properties as Record<
+      string,
+      { description: string }
+    >;
+    for (const text of [tool?.description, fields.correct?.description]) {
+      expect(text).toContain("the last day");
+      expect(text).toContain("furthest");
+    }
+    expect(tool?.description).toContain("end of an audiobook does not");
+  });
+
+  it("logs the same entry only once, so it can still be corrected", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    await log(id, { page: 312 });
+    const again = await log(id, { page: 312 });
+    expect(again.data).toMatchObject({
+      done: true,
+      notes: ["That entry is already logged, so it was not logged again."],
+    });
+    await log(id, { time: "1:00" });
+    await log(id, { time: "1:00" });
+    expect((await state(id)).current.entries).toHaveLength(2);
+    await log(id, { page: 212, correct: true });
+    expect((await log(id, { page: 212, correct: true })).data.notes).toEqual([
+      "That entry is already logged, so it was not logged again.",
+    ]);
+    expect((await state(id)).current.entries).toHaveLength(2);
+  });
+
+  it("only deletes when the corrected entry is logged already", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    await log(id, { page: 212 });
+    await log(id, { page: 312 });
+    const { data } = await log(id, { page: 212, correct: true });
+    expect(data.notes).toEqual([
+      "The entry of 2020-02-02 (page 312) was replaced.",
+    ]);
+    expect((await state(id)).current.entries).toEqual([
+      expect.objectContaining({ page: 212 }),
+    ]);
+  });
+
+  // The phone's reader logs the last page without finishing the book.
+  it.each([false, true])(
+    "finishes a book whose last page the reader logged (correct: %s)",
+    async (correct) => {
+      const { add, set, log, state, send } = await setup();
+      const id = await add();
+      await set(id, "reading", { day: "2020-01-02" });
+      await send(`/reading/books/${id}/progress`, {
+        date: "2020-02-02",
+        page: 412,
+        automatic: true,
+      });
+      expect((await state(id)).current.status).toBe("reading");
+      const { data } = await log(id, { page: 412, correct });
+      expect(data.reading).toMatchObject({
+        status: "read",
+        endedOn: "2020-02-02",
+      });
+      expect(data.notes).toEqual([
+        "That was the last page, so the book is now marked as read, finished on 2020-02-02.",
+      ]);
+      expect((await state(id)).current.status).toBe("read");
+    },
+  );
+
+  it("keeps a book finished when the corrected entry was at the end of the audio", async () => {
+    const { add, set, log } = await setup();
+    const id = await add({ duration: 12_300_000 });
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { time: "3:25" });
+    const { data } = await log(id, { page: 412, correct: true });
+    expect(data.reading.status).toBe("read");
+  });
+
   it("says that the last page finished the book", async () => {
     const { add, set, log } = await setup();
     const id = await add();
@@ -278,6 +390,9 @@ describe("log_progress", () => {
       confirmLoss: true,
     });
     expect(data.reading).toEqual({ status: "reading", page: 212 });
+    expect(data.notes).toContain(
+      'Removed: your rating (4), your note ("Good") and the finish day (2020-03-01).',
+    );
   });
 
   it("does not ask when a correction keeps the book finished", async () => {
@@ -420,21 +535,30 @@ describe("set_reading_status", () => {
       name: "an abandoned book is read again",
       before: abandoned,
       change: ["reading", {}],
-      named: "your rating (2) and your note",
+      named:
+        "your rating (2), your note and the day it was given up (2020-03-01)",
+      removed:
+        'your rating (2), your note ("Slow") and the day it was given up (2020-03-01)',
       after: { status: "reading", rating: undefined },
     },
     {
       name: "a finish is undone to reading",
       before: read,
       change: ["reading", { undoFinish: true }],
-      named: "your rating (2), your note and the finish day (2020-03-01)",
+      named:
+        "your rating (2), your note, the finish day (2020-03-01) and the entry at the end of the book (page 412)",
+      removed:
+        'your rating (2), your note ("Slow"), the finish day (2020-03-01) and the entry at the end of the book (page 412)',
       after: { status: "reading", rating: undefined, endedOn: undefined },
     },
     {
       name: "a finish with only a day is undone",
       before: [["read", {}]],
       change: ["want", { undoFinish: true }],
-      named: "the finish day (2020-03-01)",
+      named:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
+      removed:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
       after: { status: "want", endedOn: undefined },
     },
     {
@@ -442,13 +566,17 @@ describe("set_reading_status", () => {
       before: read,
       change: ["read", { day: "2020-04-01" }],
       named: "the finish day (2020-03-01)",
+      removed: "the finish day (2020-03-01)",
       after: { status: "read", rating: 2, endedOn: "2020-04-01" },
     },
     {
       name: "a finished book loses its day",
       before: read,
       change: ["read", { day: "unknown" }],
-      named: "the finish day (2020-03-01)",
+      named:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
+      removed:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
       after: { status: "read", rating: 2, endedOn: undefined },
     },
     {
@@ -456,6 +584,7 @@ describe("set_reading_status", () => {
       before: read,
       change: ["read", { note: "Better" }],
       named: "your note",
+      removed: 'your note ("Slow")',
       after: { status: "read", note: "Better" },
     },
     {
@@ -463,6 +592,7 @@ describe("set_reading_status", () => {
       before: abandoned,
       change: ["abandoned", { note: " " }],
       named: "your note",
+      removed: 'your note ("Slow")',
       after: { status: "abandoned", note: undefined },
     },
     {
@@ -470,9 +600,11 @@ describe("set_reading_status", () => {
       before: abandoned,
       change: ["read", { note: "Better" }],
       named: "your note",
+      removed: 'your note ("Slow")',
       after: { status: "read", rating: 2, note: "Better" },
     },
-  ] as const)("asks when $name", async ({ before, change, named, after }) => {
+  ] as const)("asks when $name", async (row) => {
+    const { before, change, named, removed, after } = row;
     const { add, set, state } = await setup();
     const id = await add();
     for (const [status, rest] of before) await set(id, status, rest);
@@ -487,6 +619,7 @@ describe("set_reading_status", () => {
 
     const { data } = await set(id, status, { ...rest, confirmLoss: true });
     expect(data.done).toBe(true);
+    expect(data.notes).toContain(`Removed: ${removed}.`);
     for (const [key, value] of Object.entries(after)) {
       expect(data.reading[key], key).toEqual(value);
     }
@@ -508,6 +641,49 @@ describe("set_reading_status", () => {
     await set(id, "abandoned", { note: "Slow" });
     const { data } = await set(id, "want", { undoFinish: true });
     expect(data.error.code).toBe("not_finished");
+  });
+
+  it("removes what is there now, also when it changed after the question", async () => {
+    const { add, set, send } = await setup();
+    const id = await add();
+    await set(id, "abandoned", { rating: 2 });
+    await set(id, "reading");
+    await send(`/reading/books/${id}/review`, { note: "Written since" }, "PUT");
+    const { data } = await set(id, "reading", { confirmLoss: true });
+    expect(data.notes).toContain(
+      'Removed: your rating (2), your note ("Written since") and the day it was given up (2020-03-01).',
+    );
+  });
+
+  it.each(["reading", "read"])(
+    "names the day it was given up when it goes on to %s",
+    async (status) => {
+      const { add, set } = await setup();
+      const id = await add();
+      await set(id, "abandoned");
+      const { data } = await set(id, status, { day: "2020-04-01" });
+      expect(data.done).toBe(true);
+      expect(data.notes).toContain("It was given up on 2020-03-01 before.");
+    },
+  );
+
+  it("says when the day was not saved", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    expect((await set(id, "reading")).data.notes).toEqual([]);
+    expect((await set(id, "reading")).data.notes).toEqual([]);
+    const later = await set(id, "reading", { day: "2020-04-01" });
+    expect(later.data.notes).toEqual([
+      "It is recorded as started on 2020-03-01; 2020-04-01 was not saved.",
+    ]);
+    await set(id, "read", { day: "unknown" });
+    const undone = await set(id, "reading", {
+      day: "2020-05-01",
+      undoFinish: true,
+    });
+    expect(undone.data.notes).toContain(
+      "Taking the finishing back records no day; 2020-05-01 was not saved.",
+    );
   });
 
   it("says what was done when the review fails", async () => {
