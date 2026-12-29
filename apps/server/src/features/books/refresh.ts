@@ -112,10 +112,19 @@ export async function lookUpCover(
     );
   }
   const notAsked = notAskedForCovers(catalogues).join(", ");
+  const canSearchTitles =
+    identifiers.length > 0 && isOn("openlibrary", catalogues);
   throw new ApiError(
     404,
     "cover_not_found",
-    `No catalogue has a cover for this book${notAsked && `. Not asked: ${notAsked}`}`,
+    [
+      "No catalogue has a cover for this book",
+      notAsked && `Not asked: ${notAsked}`,
+      canSearchTitles &&
+        'The person may find one by title under "Choose cover" in the app',
+    ]
+      .filter(Boolean)
+      .join(". "),
   );
 }
 

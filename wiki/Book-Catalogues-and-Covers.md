@@ -53,7 +53,8 @@ cover.
 
 When an assistant or a script asks for that cover and no catalogue has one, the
 answer names the catalogues that the settings kept from being asked: a catalogue
-that is turned off, the DNB covers, or Google Books without a key.
+that is turned off, the DNB covers, or Google Books without a key. While Open
+Library is on, it also points to "Choose cover" for a search by title.
 
 The DNB has covers for most German books, but the server does not ask for them
 unless you turn on DNB covers on the **Book catalogues** page or set
