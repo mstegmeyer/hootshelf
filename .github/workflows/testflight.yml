@@ -58,11 +58,13 @@ jobs:
         run: node scripts/release-gate.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+      # For all later steps: app.config.ts is read by the prebuild and once more
+      # by the archive, for the config that the app reads its version from.
       - name: Work out the version
-        id: version
         run: |
-          echo "version=$(node scripts/app-version.mjs)" >> "$GITHUB_OUTPUT"
-          echo "build=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
+          version=$(node scripts/app-version.mjs)
+          echo "HOOTSHELF_VERSION=$version" >> "$GITHUB_ENV"
+          echo "IOS_BUILD_NUMBER=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_ENV"
       - name: Cache CocoaPods and React Native
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
@@ -73,9 +75,6 @@ jobs:
           restore-keys: |
             testflight-v1-${{ runner.os }}-
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform ios
-        env:
-          HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
-          IOS_BUILD_NUMBER: ${{ steps.version.outputs.build }}
       # Unsigned, so the runner needs no development certificate; the export
       # below signs for distribution.
       - name: Archive

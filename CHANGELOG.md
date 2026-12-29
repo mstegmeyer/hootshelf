@@ -6,6 +6,20 @@ the release notes on GitHub. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md
 Older versions are described on the
 [releases page](https://github.com/mstegmeyer/hootshelf/releases).
 
+## 1.2.0
+
+### Fixed
+
+- Phone apps: the Server page shows the app's version again instead of 0.0.0.
+
+### App stores: English
+
+The Server page shows the app's version again.
+
+### App stores: Deutsch
+
+Die Seite „Server“ zeigt wieder die Version der App.
+
 ## 1.1.0
 
 ### Highlights
