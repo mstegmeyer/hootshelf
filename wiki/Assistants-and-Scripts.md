@@ -138,8 +138,8 @@ Check what an assistant did, and correct it in the web app:
 
 ## What the assistant's company sees
 
-What an assistant reads goes to the company that runs it: titles and notes,
-loans with people's names, and the reading of the person whose key it is.
+What an assistant reads goes to the company that runs it: titles, notes and
+covers, loans with people's names, and the reading of the person whose key it is.
 
 Descriptions and other texts from book catalogues are written by strangers and
 could mislead an assistant into doing something you did not ask for. A **Read

@@ -1,4 +1,5 @@
-import { rmSync } from "node:fs";
+import { readdirSync, rmSync, truncateSync } from "node:fs";
+import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
@@ -121,22 +122,28 @@ describe("get_covers", () => {
     });
   });
 
-  it("answers the others when one book is unknown or its picture is gone", async () => {
+  it("answers the others when one book is unknown or its picture is gone or damaged", async () => {
     const { call, add, setCover, paths } = await setup();
     const emma = await add("Emma");
     await setCover(emma, "red", [60, 90]);
     rmSync(paths.coversDir, { recursive: true });
+    const dune = await add("Dune");
+    await setCover(dune, "noise", [60, 90]);
+    for (const name of readdirSync(paths.coversDir)) {
+      truncateSync(join(paths.coversDir, name), 900);
+    }
     const momo = await add("Momo");
     await setCover(momo, "red", [60, 90]);
     const unknown = "00000000-0000-4000-8000-000000000000";
 
     const { isError, data, pictures } = await call("get_covers", {
-      bookIds: [emma, unknown, momo],
+      bookIds: [emma, unknown, dune, momo],
     });
     expect(isError).toBe(false);
     expect(data.covers).toEqual([
       { bookId: emma, title: "Emma", problem: "The cover file is missing" },
       { bookId: unknown, problem: "Book not found" },
+      { bookId: dune, title: "Dune", problem: "The cover file is damaged" },
       { bookId: momo, title: "Momo", picture: 1, width: 60, height: 90 },
     ]);
     expect(pictures).toHaveLength(1);

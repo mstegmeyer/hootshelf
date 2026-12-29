@@ -40,7 +40,10 @@ async function lookAtCover(
     title = book.title;
     const line = { bookId, title };
     if (!book.coverUrl) return { line };
-    return { line, shown: await preview(await coverImage(api, bookId)) };
+    const shown = await preview(await coverImage(api, bookId)).catch(() => {
+      throw new Refusal("invalid_image", "The cover file is damaged");
+    });
+    return { line, shown };
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     return { line: { bookId, title, problem: error.message } };
