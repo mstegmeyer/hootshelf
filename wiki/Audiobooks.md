@@ -19,6 +19,20 @@ changes the speed, jumps between chapters and has a sleep timer. How far it
 skips and more can be [set under Listening](Listening.md#settings). In the
 browser, Space or K plays and pauses, and the arrow keys or J and L skip.
 
+## Details from the files
+
+However an audiobook comes in, its title, authors, year, cover and chapters come
+from the tags of its files; from files that Libation wrote also subtitle, series,
+number and language. A series the library does not have yet is created.
+
+- Narrators come from the narrator or composer tag, and only when the book has
+  none yet.
+- People named only for an introduction, foreword or afterword, as in "Jane Doe -
+  introduction", are left out.
+- Audible's number of the book is stored as its ISBN when it is one, unless
+  another book has it.
+- Audiobooks that were added before are not read again.
+
 ## Importing many audiobooks at once
 
 Coming from Audible or Audiobookshelf? See
@@ -42,16 +56,15 @@ The page lists one row per audiobook:
   audio file is taken out of the folder. An audiobook of several files has to be
   moved into a folder of its own first.
 
-Title, authors, year, cover and chapters come from the files' tags; from files
-that Libation wrote also subtitle, series, number and language. Narrators come
-from the narrator or composer tag, and only when the book has none yet.
-Audiobooks that were added before are not read again. Without tags, the book is
-named after its folder or file.
+The books are described by [the files' tags](#details-from-the-files). Without
+tags, a book is named after its folder or file.
 
 Each row proposes what to do: add the audiobook to a book of the library with
-the same title and first author, otherwise add a new book. A title that only
-adds a volume in brackets, such as "(Band 2)", may be another book, so its row
-proposes a new one and has the other to choose. A book that has an
+the same ISBN, or with the same title and first author, otherwise add a new
+book. Two kinds of books may be other ones, so their rows propose a new book and
+have the one of the library to choose: one whose title only adds a volume in
+brackets, such as "(Band 2)", and one that has the subtitle in its title, such
+as "Emma - A Novel" for "Emma" with the subtitle "A Novel". A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
 An audiobook leaves the import folder with the pictures, PDFs, notes and VTT
