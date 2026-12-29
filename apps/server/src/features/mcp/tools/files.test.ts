@@ -449,13 +449,24 @@ describe("add_book with an upload", () => {
     ]);
   });
 
+  it("names the file's ISBN when it is known, not the given one", async () => {
+    const { call, send, uploaded } = await setup();
+    await send("/books", { title: "The Reader", isbns: [isbn], copy: {} });
+    const uploadId = await uploaded(["Emma.epub", await emma({ isbn })]);
+    const { data } = await call("add_book", { uploadId, isbn: otherIsbn });
+    expect(data.reason).toBe("known_isbn");
+    expect(data.message).toContain(`a book with the ISBN ${isbn}`);
+    expect(data.message).not.toContain(otherIsbn);
+  });
+
   it("goes on with the file when the catalogues do not know the isbn", async () => {
+    stubCatalogues();
     const { call, uploaded, get } = await setup();
     const uploadId = await uploaded(["Emma.epub", await emma()]);
     const { data } = await call("add_book", { uploadId, isbn: otherIsbn });
     expect(data.done).toBe(true);
     expect(data.notes[0]).toBe(
-      `The catalogues did not answer about the given ISBN, ${otherIsbn}, so the details come from the file.`,
+      `The catalogues do not know the given ISBN, ${otherIsbn}, so the details come from the file.`,
     );
     expect((await get(`/books/${data.book.id}`)).isbns).toEqual([otherIsbn]);
   });
