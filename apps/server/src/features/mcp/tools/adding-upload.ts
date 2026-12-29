@@ -225,6 +225,26 @@ const kindNames = {
 
 type Book = InferResponseType<Api["books"][":id"]["$get"], 200>;
 
+/** What the file brought to the book besides itself. */
+function filledIn(before: Book, now: Book) {
+  const filled = {
+    cover: !before.coverUrl && now.coverUrl ? true : undefined,
+    narrators:
+      !before.narrators.length && now.narrators.length
+        ? now.narrators
+        : undefined,
+    pageCount:
+      now.pageCount !== before.pageCount
+        ? (now.pageCount ?? undefined)
+        : undefined,
+    length:
+      now.duration && now.duration !== before.duration
+        ? clock(now.duration)
+        : undefined,
+  };
+  return Object.values(filled).some(Boolean) ? filled : undefined;
+}
+
 /** add_to_book with as: file. All checks come first, then the two writes. */
 export async function attachUpload(
   api: Api,
@@ -303,6 +323,7 @@ export async function attachUpload(
     done: true,
     book: { id: book.id, title: book.title, authors: book.authors },
     file: file && { id: file.id, format: file.format },
+    fromFile: filledIn(book, changed),
     isbnStored: added[0],
     notes,
   };

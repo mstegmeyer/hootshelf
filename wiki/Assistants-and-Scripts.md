@@ -56,9 +56,10 @@ want, records loans and returns, and keeps your own reading: status, progress,
 rating and note.
 
 It cannot remove books or files, replace a file, move a copy to another place or
-create places. Of the details of a book you have, it only adds an ISBN or a
-missing page count, and an audiobook it adds sets the book's length. It never
-reaches accounts, the admin settings or the links to shared wishlists.
+create places. Of the details of a book you have, it only adds an ISBN, a missing
+page count, and a cover or narrators that come with a file. An audiobook it adds
+replaces the book's length with its own. It never reaches accounts, the admin
+settings or the links to shared wishlists.
 
 It comes back to you with a question when Hootshelf already has the book or a
 copy like it, when nobody is known by the name you gave, when several copies or
@@ -99,7 +100,9 @@ Check what an assistant did, and correct it in the web app:
   being read, **Clear status** too.
 - **A file added by mistake:** on the book's page, **Remove this file** (for an
   e-book) or **Remove this audiobook** in the "…" menu of the file. If it was the
-  book's only copy or file, the book leaves the library.
+  book's only copy or file, the book leaves the library. What the file filled in
+  at a book stays: replace a cover with the pencil on it, and correct narrators,
+  pages and length under **Edit details**.
 - **A copy too many, or in the wrong place:** the "…" menu of the copy has
   **Remove this copy** and **Move to another place**.
 - **A wrong ISBN or other detail:** **Edit details** on the book's page.

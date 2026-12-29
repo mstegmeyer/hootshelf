@@ -611,6 +611,35 @@ describe("add_to_book with a file", () => {
     expect(count("book_file")).toBe(1);
   });
 
+  it("names what the file filled in at the book", async () => {
+    const { call, send, uploaded } = await setup();
+    const { id } = await send("/books", { title: "Emma", copy: {} });
+    const add = async (name: string, bytes: Uint8Array) =>
+      (
+        await call("add_to_book", {
+          bookId: id,
+          as: "file",
+          uploadId: await uploaded([name, bytes]),
+        })
+      ).data;
+    const cover = { data: await solid("#ff0000"), type: "image/jpeg" as const };
+    const read = await add(
+      "Emma.epub",
+      await emma({ cover, text: `<p>${"word ".repeat(4000)}</p>` }),
+    );
+    expect(read.fromFile).toEqual({
+      cover: true,
+      pageCount: expect.any(Number),
+    });
+    const heard = await add("01.mp3", composed("Ann Reader"));
+    expect(heard.fromFile).toEqual({
+      narrators: ["Ann Reader"],
+      length: expect.stringMatching(/^\d+:\d\d:\d\d$/),
+    });
+    const scanned = await add("Emma.pdf", buildPdf("scan"));
+    expect(scanned.fromFile).toBeUndefined();
+  });
+
   it("says nothing of the file's ISBN that the book has", async () => {
     const { call, send, uploaded } = await setup();
     const known = await send("/books", {
