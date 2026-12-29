@@ -183,6 +183,13 @@ describe("search_library", () => {
     }
   });
 
+  it("refuses a text too long to search for", async () => {
+    const { call } = await setup();
+    const { data } = await call("search_library", { text: "x".repeat(201) });
+    expect(data.error.code).toBe("validation_failed");
+    expect(data.error.message).toContain("text: ");
+  });
+
   it("marks a borrowed book as not in the library", async () => {
     const { call, send, borrow } = await setup();
     const dune = await borrow({ title: "Dune" });

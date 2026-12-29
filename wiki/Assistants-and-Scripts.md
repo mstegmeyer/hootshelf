@@ -59,9 +59,9 @@ reaches accounts, the admin settings or the links to shared wishlists.
 
 It comes back to you with a question when Hootshelf already has the book or a
 copy like it, when nobody is known by the name you gave, when several copies or
-loans could be meant, and when a change would remove a rating or a note.
-Correcting a last page logged by mistake takes the finishing back, and the
-assistant tells you so.
+loans could be meant, when no open loan of the book fits what you said, and when
+a change would remove a rating or a note. Correcting a last page logged by
+mistake takes the finishing back, and the assistant tells you so.
 
 With a **Read only** key it can look things up and change nothing.
 

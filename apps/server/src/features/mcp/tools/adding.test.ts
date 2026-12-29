@@ -482,6 +482,23 @@ describe("add_book", () => {
     expect(await books()).toBe(1);
   });
 
+  it("adds a book whose ISBN sits on another one, without the ISBN", async () => {
+    const { call, send, books } = await setup();
+    await send("/books", { title: "Momo", isbns: [isbn], copy: {} });
+    const args = { isbn, as: "owned" };
+    const { data } = await call("add_book", args);
+    expect(data.reason).toBe("known_isbn");
+    expect(data.message).toContain("title and authors and without isbn");
+    const added = await call("add_book", {
+      ...args,
+      isbn: undefined,
+      title: "Der Vorleser",
+      authors: ["Bernhard Schlink"],
+    });
+    expect(added.data.done).toBe(true);
+    expect(await books()).toBe(2);
+  });
+
   it("answers known_isbn when the book was added during the lookup", async () => {
     const { call, send, books } = await setup();
     const answered = fetch;
@@ -753,6 +770,19 @@ describe("add_to_book", () => {
     expect(data.copies).toEqual([
       { id: book.copies[0].id, format: "paperback" },
     ]);
+    expect((await bookOf(book.id)).copies).toHaveLength(1);
+  });
+
+  it("asks about a copy there whose format is not known", async () => {
+    const { call, send, bookOf } = await setup();
+    const book = await send("/books", { title: "Emma", copy: {} });
+    const { data } = await call("add_to_book", {
+      bookId: book.id,
+      as: "copy",
+      format: "paperback",
+    });
+    expect(data.reason).toBe("maybe_known_copy");
+    expect(data.copies).toEqual([{ id: book.copies[0].id }]);
     expect((await bookOf(book.id)).copies).toHaveLength(1);
   });
 

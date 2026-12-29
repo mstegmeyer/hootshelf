@@ -369,6 +369,15 @@ describe("/mcp", () => {
     expect(await list.text()).toContain('"name":"list_locations"');
   });
 
+  it("answers 405 to GET and DELETE with a key", async () => {
+    const { request, createKey } = await setup();
+    const { secret } = await createKey();
+    for (const method of ["GET", "DELETE"]) {
+      const res = await request("/mcp", { method, token: secret });
+      expect(res.status, method).toBe(405);
+    }
+  });
+
   it("GET /mcp in production is not the web app", async () => {
     const webDir = mkdtempSync(join(tmpdir(), "hootshelf-web-"));
     writeFileSync(join(webDir, "index.html"), "<!doctype html>");

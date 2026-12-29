@@ -150,7 +150,7 @@ function knownIsbn(
 ) {
   return asks(
     "known_isbn",
-    `Hootshelf already has a book with this ISBN (in book). Nothing was changed. ${insteadOf(as, startReading)}`,
+    `Hootshelf already has a book with this ISBN (in book; its id is the bookId). Nothing was changed. ${insteadOf(as, startReading)} If the person says that it is not the book meant, call add_book again with title and authors and without isbn.`,
     { book: knownLine(item), ...holdings(item) },
   );
 }
@@ -506,7 +506,7 @@ export const addToBook = defineTool({
       if (other) {
         throw new Refusal(
           "isbn_taken",
-          `Nothing was changed: that ISBN is the one of another book (in book). Ask which book is meant, or leave isbn out`,
+          "Nothing was changed: that ISBN is the one of another book (in book). Ask which book is meant, or leave isbn out",
           { book: knownLine(other) },
         );
       }
@@ -534,7 +534,9 @@ export const addToBook = defineTool({
       await assertPlace(api, locationId);
       const alike = book.copies.filter(
         (copy) =>
-          (format === undefined || copy.format === format) &&
+          (format === undefined ||
+            copy.format === null ||
+            copy.format === format) &&
           copy.location?.id === locationId &&
           !input.differentFrom.includes(copy.id),
       );

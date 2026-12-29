@@ -92,7 +92,8 @@ async function copyToLend(
   copyId: string | undefined,
 ): Promise<{ copyId: string } | { ask: object }> {
   const book = await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
-  const noFreeCopy = (copies: Copy[]) => {
+  const free = book.copies.filter((copy) => !copy.loan);
+  const lentOut = (copies: Copy[]) => {
     const lent = copies.flatMap(({ id, loan }) =>
       loan
         ? [{ copyId: id, person: loan.contactName, since: loan.startedOn }]
@@ -101,10 +102,12 @@ async function copyToLend(
     const who = lent
       .map((l) => `${JSON.stringify(l.person)} since ${l.since}`)
       .join(", ");
+    const told = `Nothing was changed: ${copies.length > 1 ? "every printed copy" : "the copy"} is lent out, to ${who}.`;
+    if (!free.length) return new Refusal("no_free_copy", told, { lent });
     return new Refusal(
-      "no_free_copy",
-      `Nothing was changed: ${copies.length > 1 ? "every printed copy" : "the copy"} is lent out, to ${who}.`,
-      { lent },
+      "copy_lent",
+      `${told} If that is the loan you were to record, nothing is to be done. Otherwise one of the free copies (in copies) can go: ask the person which one, and call again with its id as copyId.`,
+      { lent, copies: free.map(copyLine) },
     );
   };
   if (copyId !== undefined) {
@@ -116,7 +119,7 @@ async function copyToLend(
         { copies: book.copies.map(copyLine) },
       );
     }
-    if (copy.loan) throw noFreeCopy([copy]);
+    if (copy.loan) throw lentOut([copy]);
     return { copyId };
   }
   if (!book.copies.length) {
@@ -131,9 +134,8 @@ async function copyToLend(
       `Nothing was changed: the household has no printed copy of this book.${whose}`,
     );
   }
-  const free = book.copies.filter((copy) => !copy.loan);
   const [first] = free;
-  if (!first) throw noFreeCopy(book.copies);
+  if (!first) throw lentOut(book.copies);
   if (free.length > 1) {
     return {
       ask: asks(

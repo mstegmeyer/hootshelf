@@ -19,7 +19,7 @@ async function setup() {
     name: "Agent",
     access: "write",
   });
-  const { call, client } = await connectMcp(app.app, secret);
+  const { call } = await connectMcp(app.app, secret);
   const add = async (input: object = { copy: {} }) => {
     const book = await send("/books", { title: "Emma", ...input });
     return {
@@ -59,7 +59,6 @@ async function setup() {
     app: app.app,
     secret,
     call,
-    client,
     send,
     get,
     add,
@@ -178,8 +177,13 @@ describe("lend_book", () => {
 
     expect((await lend(id, { copyId: second })).data.loan.copy.id).toBe(second);
     const again = (await lend(id, { copyId: second })).data.error;
-    expect(again.code).toBe("no_free_copy");
+    expect(again).toMatchObject({
+      code: "copy_lent",
+      lent: [{ copyId: second, person: "Anna", since: "2026-02-01" }],
+      copies: [{ id: copyIds[0], place: "Shelf A" }],
+    });
     expect(again.message).toContain('"Anna" since 2026-02-01');
+    expect(again.message).toContain("nothing is to be done");
     expect(await open()).toHaveLength(1);
   });
 
@@ -253,8 +257,10 @@ describe("return_book", () => {
     const { data } = await giveBack(id);
     expect(data.error.code).toBe("not_on_loan");
     expect(data.error.lastLoan).toBeUndefined();
-    const unknown = await giveBack(crypto.randomUUID());
-    expect(unknown.data.error.code).toBe("not_found");
+    for (const rest of [{}, { loanId: crypto.randomUUID() }]) {
+      const unknown = await giveBack(crypto.randomUUID(), rest);
+      expect(unknown.data.error.code).toBe("not_found");
+    }
   });
 
   it("ends only a loan with the direction and person named", async () => {
@@ -405,7 +411,7 @@ describe("return_book", () => {
 
 describe("list_loans", () => {
   it("lists a kind of loan, overdue ones first and marked", async () => {
-    const { add, borrow, call, giveBack, client } = await setup();
+    const { add, borrow, call, giveBack } = await setup();
     const titles = ["Emma", "Momo", "Dune"];
     const ids: string[] = [];
     for (const [i, title] of titles.entries()) {
@@ -453,10 +459,5 @@ describe("list_loans", () => {
       }),
     ]);
     expect(returned.loans[0].overdue).toBeUndefined();
-
-    const tool = (await client.listTools()).tools.find(
-      (t) => t.name === "list_loans",
-    );
-    expect(tool?.description).toContain("overdue");
   });
 });

@@ -47,6 +47,7 @@ export const searchLibrary = defineTool({
       .string()
       .trim()
       .min(1)
+      .max(200)
       .optional()
       .describe(
         "A piece of one title, one author's or narrator's name or one series name, as written, or an ISBN. Case and accents do not matter, subtitles are not searched. Words from different fields together find nothing: search by the title alone.",
