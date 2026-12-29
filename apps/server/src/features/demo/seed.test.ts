@@ -450,6 +450,26 @@ describe("demo seed", { timeout: 20_000 }, () => {
     expect(timeListened).toBeGreaterThan(0);
   });
 
+  it("has Mara read in all three formats this year", async () => {
+    const { db, request, signIn } = await seeded();
+    const token = (await signIn("mara@example.com", "hootshelf")).token ?? "";
+    const mara = db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, "mara@example.com"))
+      .get();
+    const res = await request(
+      `/api/v1/statistics?userId=${mara?.id}&year=2026&today=${today}`,
+      { token },
+    );
+    const { byFormat } = (await res.json()) as {
+      byFormat: { format: string | null }[];
+    };
+    expect(byFormat.map((f) => f.format)).toEqual(
+      expect.arrayContaining(["print", "ebook", "audiobook"]),
+    );
+  });
+
   it("rates the finished books it names, some with a note", async () => {
     const { db } = await seeded();
     const rated = db
