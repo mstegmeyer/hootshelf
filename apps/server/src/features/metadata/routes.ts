@@ -70,7 +70,8 @@ export const Candidate = z
   })
   .openapi("MetadataCandidate");
 
-const maxIsbns = 10;
+/** How many ISBNs `GET /metadata/covers` takes. */
+export const maxIsbns = 10;
 
 const Isbns = z.string().transform((value, ctx) => {
   const isbns = value.split(",").map(normalizeIsbn);

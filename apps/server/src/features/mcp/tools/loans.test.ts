@@ -1,5 +1,6 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
+import { loadCatalogues } from "../../../config.ts";
 import { createTestApp } from "../../../test/app.ts";
 import { connectMcp } from "../../../test/mcp.ts";
 import { apiFor } from "../api.ts";
@@ -342,6 +343,7 @@ describe("return_book", () => {
         access: "write",
         address: "",
         issuePass: () => ({ secret: "", expiresAt: 0 }),
+        catalogues: () => loadCatalogues({}),
       }),
     );
     const { call } = await connectMcp(

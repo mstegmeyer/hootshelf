@@ -5,7 +5,7 @@ import { z } from "zod";
 import { apiRoot } from "../../api-keys/limits.ts";
 import { BookFields } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
-import { genreId, withIsbn } from "../books.ts";
+import { genreId, noIsbn, withIsbn } from "../books.ts";
 import { bookId, isbn13Of } from "../inputs.ts";
 import { genreName, knownLine, outside } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
@@ -273,17 +273,15 @@ const coverNext = [
   "If curl reports 401, call set_cover again for a new pass. After error 500 the cover may be stored all the same: ask the person to look at the book.",
 ].join(" ");
 
-const noIsbn = () =>
-  new Refusal(
-    "cover_not_found",
-    "Nothing was changed: the book has no ISBN to look a cover up by. Add it with edit_book first, or send an image with from: file",
-  );
-
-async function takeCatalogueCover(api: Api, before: Book) {
+async function takeCatalogueCover(api: Api, before: Book, url?: string) {
+  const { cover } = api.books[":id"];
+  const param = { id: before.id };
   const { problem } = await changedBook(
     api,
     before.id,
-    unwrap(api.books[":id"].cover.lookup.$post({ param: { id: before.id } })),
+    url
+      ? unwrap(cover.choose.$post({ param, json: { url } }))
+      : unwrap(cover.lookup.$post({ param })),
     (now) => now.coverUrl !== before.coverUrl,
   );
   return { done: true, book: nameOf(before), message: problem };
@@ -291,38 +289,52 @@ async function takeCatalogueCover(api: Api, before: Book) {
 
 export const setCover = defineTool({
   name: "set_cover",
-  description: `Gives a book a cover, also in its EPUB. With from: catalogue it takes the one the book catalogues have for the book's ISBN. With from: file it answers a pass for one hour and a script for curl that sends an image; nothing changes until that has run. Sending needs a terminal that can run commands; in a chat app without one, tell the person to use the web app. When the answer is done: false, nothing was changed; do what it says.`,
-  input: z.strictObject({
-    bookId,
-    from: z
-      .enum(["file", "catalogue"])
-      .describe("file: an image on the computer; catalogue: by the ISBN"),
-    replace: z
-      .boolean()
-      .optional()
-      .describe(
-        "Only after a question: the person agrees to lose the present cover",
-      ),
-  }),
+  description: `Gives a book a cover, also in its EPUB. With from: catalogue it takes the cover at url, which look_up_covers shows, or without url the first one the book catalogues have for the book's ISBN. With from: file it answers a pass for one hour and a script for curl that sends an image; nothing changes until that has run. Sending needs a terminal that can run commands; in a chat app without one, tell the person to use the web app. When the answer is done: false, nothing was changed; do what it says.`,
+  input: z
+    .strictObject({
+      bookId,
+      from: z
+        .enum(["file", "catalogue"])
+        .describe(
+          "file: an image on the computer; catalogue: one of the book catalogues'",
+        ),
+      url: z
+        .url()
+        .max(2000)
+        .optional()
+        .describe(
+          "With from: catalogue, the url of the chosen cover as look_up_covers answers it",
+        ),
+      replace: z
+        .boolean()
+        .optional()
+        .describe(
+          "Only after a question: the person agrees to lose the present cover",
+        ),
+    })
+    .refine(
+      ({ from, url }) => from === "catalogue" || !url,
+      "url goes only with from: catalogue",
+    ),
   writes: true,
   destructive: true,
-  async run({ api, address, issuePass }, { bookId, from, replace }) {
+  async run({ api, address, issuePass }, { bookId, from, url, replace }) {
     const book = await readBook(api, bookId);
-    if (from === "catalogue" && !book.isbns.length) throw noIsbn();
+    if (from === "catalogue" && !url && !book.isbns.length) throw noIsbn();
     if (book.coverUrl && !replace) {
       return asks(
         "has_cover",
         "The book has a cover already. A new one replaces it for good, also in its EPUB, and the old picture cannot be brought back. Nothing was changed. Ask the person, and only if they agree call again with replace: true",
       );
     }
-    if (from === "catalogue") return takeCatalogueCover(api, book);
+    if (from === "catalogue") return takeCatalogueCover(api, book, url);
     const { secret, expiresAt } = issuePass({ cover: book.id });
-    const url = `${address}${apiRoot}/books/${book.id}/cover`;
+    const target = `${address}${apiRoot}/books/${book.id}/cover`;
     return {
-      address: url,
+      address: target,
       pass: secret,
       expiresAt: isoTime(expiresAt),
-      script: coverScript(secret, url),
+      script: coverScript(secret, target),
       next: coverNext,
     };
   },

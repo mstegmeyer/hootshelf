@@ -53,6 +53,7 @@ For example, ask it:
 - "The year of Momo is wrong, it came out in 1973."
 - "Use the picture on my desktop as the cover of Momo."
 - "Which of our books have no cover, and which covers are tiny or wrong?"
+- "Is there a better cover for Momo?"
 
 It searches the library and the book catalogues, adds books you own, borrow or
 want, records loans and returns, and keeps your own reading: status, progress,
@@ -62,8 +63,8 @@ and find the books that miss a cover or an ISBN.
 It can also correct a book's details for the whole household: title, subtitle,
 authors, narrators, description, year, pages, language, genre, series, ISBNs and
 how the book is sorted. It changes them at once and tells you the old values, so
-that it can put them back. As cover it takes the one the book catalogues have for
-the ISBN, or a picture from your computer.
+that it can put them back. As cover it takes one that the book catalogues have,
+which it can look at and compare first, or a picture from your computer.
 
 It cannot remove books, files or covers, replace a file, change the length of an
 audiobook, move a copy to another place or create places. An audiobook it adds

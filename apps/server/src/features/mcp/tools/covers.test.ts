@@ -1,19 +1,25 @@
 import { readdirSync, rmSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
 import { connectMcp } from "../../../test/mcp.ts";
+import { recordedResponse } from "../../metadata/fixtures/recorded.ts";
 
 // The hardest picture to compress.
 const noise = { type: "gaussian", mean: 128, sigma: 60 } as const;
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 async function setup() {
   const app = createTestApp();
   const token = await app.setupAdmin();
-  const send = async (path: string, body: unknown) => {
+  const send = async (path: string, body: unknown, method = "POST") => {
     const res = await app.request(`/api/v1${path}`, {
-      method: "POST",
+      method,
       token,
       body,
     });
@@ -23,11 +29,11 @@ async function setup() {
   };
   const { secret } = await send("/account/api-keys", {
     name: "Agent",
-    access: "read",
+    access: "write",
   });
   const { call } = await connectMcp(app.app, secret);
-  const add = async (title: string): Promise<string> =>
-    (await send("/books", { title, copy: {} })).id;
+  const add = async (title: string, more: object = {}): Promise<string> =>
+    (await send("/books", { title, copy: {}, ...more })).id;
   const setCover = async (
     bookId: string,
     background: string,
@@ -50,7 +56,7 @@ async function setup() {
     });
     expect(res.status).toBe(200);
   };
-  return { ...app, call, add, setCover };
+  return { ...app, call, send, add, setCover };
 }
 
 const look = async (picture: { data: string }) => {
@@ -147,5 +153,231 @@ describe("get_covers", () => {
       { bookId: momo, title: "Momo", picture: 1, width: 60, height: 90 },
     ]);
     expect(pictures).toHaveLength(1);
+  });
+});
+
+describe("look_up_covers", () => {
+  const coverUrl = (id: number) =>
+    `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
+  /** Open Library has no cover for it, but five for other editions. */
+  const isbns = ["9781409150541"];
+
+  /** Answers as recorded, with `pictureOf` for each cover's id. */
+  function stubCatalogues(
+    pictureOf: (id: number) => Promise<Buffer | null> = () => image(300, 450),
+  ) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: URL) => {
+        const url = new URL(input);
+        const id = /\/b\/id\/(\d+)-L/.exec(url.pathname)?.[1];
+        if (id) {
+          const picture = await pictureOf(Number(id));
+          return new Response(picture && new Uint8Array(picture), {
+            status: picture ? 200 : 404,
+            headers: { "content-type": "image/jpeg" },
+          });
+        }
+        const { status, body, contentType } = recordedResponse(url);
+        return new Response(body, {
+          status,
+          headers: { "content-type": contentType },
+        });
+      }),
+    );
+  }
+
+  const image = (width: number, height: number, hard = false) =>
+    sharp({
+      create: {
+        width,
+        height,
+        channels: 3,
+        background: "blue",
+        ...(hard && { noise }),
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  it("shows the catalogues' covers, and set_cover takes the chosen one", async () => {
+    const { call, add } = await setup();
+    stubCatalogues(async (id) =>
+      id === 3198415 ? null : image(id === 13446494 ? 300 : 90, 450),
+    );
+    const bookId = await add("Emma", { isbns, language: "de" });
+    const { isError, data, pictures } = await call("look_up_covers", {
+      bookId,
+    });
+    expect(isError).toBe(false);
+    expect(data.total).toBe(5);
+    expect(data).not.toHaveProperty("nextSkip");
+    expect(data).not.toHaveProperty("message");
+    expect(data.covers[0]).toEqual({
+      url: coverUrl(3198415),
+      source: "openlibrary",
+      sameEdition: false,
+      publishedYear: 2002,
+      language: "de",
+      problem: "The picture could not be loaded. Trying again may help",
+    });
+    expect(data.covers[1]).toEqual({
+      url: expect.stringContaining("https://covers.openlibrary.org/b/id/"),
+      source: "openlibrary",
+      sameEdition: false,
+      publishedYear: 2013,
+      language: expect.any(String),
+      picture: 1,
+      width: 300,
+      height: 450,
+    });
+    expect(pictures).toHaveLength(4);
+
+    const { url } = data.covers[1];
+    expect(
+      await call("set_cover", { bookId, from: "catalogue", url }),
+    ).toMatchObject({ isError: false, data: { done: true } });
+    const asked = await call("set_cover", { bookId, from: "catalogue", url });
+    expect(asked.data).toMatchObject({ done: false, reason: "has_cover" });
+    const seen = await call("get_covers", { bookIds: [bookId] });
+    expect(seen.data.covers).toEqual([
+      { bookId, title: "Emma", picture: 1, width: 300, height: 450 },
+    ]);
+  });
+
+  it("goes on where an answer was full", async () => {
+    const { call, add } = await setup();
+    stubCatalogues(() => image(240, 360, true));
+    const bookId = await add("Emma", { isbns });
+    const urls: string[] = [];
+    let skip: number | undefined = 0;
+    let calls = 0;
+    while (skip !== undefined) {
+      const { data }: Awaited<ReturnType<typeof call>> = await call(
+        "look_up_covers",
+        { bookId, skip },
+      );
+      urls.push(...data.covers.map((cover: { url: string }) => cover.url));
+      skip = data.nextSkip;
+      calls++;
+    }
+    expect(calls).toBeGreaterThan(1);
+    expect(urls).toHaveLength(5);
+    expect(new Set(urls).size).toBe(5);
+  });
+
+  it("loads eight pictures for one answer", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const recorded = fetch;
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const res = await recorded(input);
+      if (!input.pathname.endsWith("/editions.json")) return res;
+      const { entries } = (await res.json()) as {
+        entries: { covers?: number[] }[];
+      };
+      const twice = entries.map(({ covers, ...entry }) => ({
+        ...entry,
+        covers: covers?.flatMap((id) => [id, id + 1]),
+      }));
+      return Response.json({ entries: twice });
+    });
+    const bookId = await add("Emma", { isbns });
+    const first = await call("look_up_covers", { bookId });
+    expect(first.data).toMatchObject({ total: 10, nextSkip: 8 });
+    expect(first.pictures).toHaveLength(8);
+    const rest = await call("look_up_covers", { bookId, skip: 8 });
+    expect(rest.data).not.toHaveProperty("nextSkip");
+    expect(rest.pictures).toHaveLength(2);
+  });
+
+  it("shows a picture the way up it is stored", async () => {
+    const { call, add } = await setup();
+    const lying = await sharp(await image(450, 300))
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    stubCatalogues(async () => lying);
+    const bookId = await add("Emma", { isbns });
+    const { data, pictures } = await call("look_up_covers", { bookId });
+    expect(data.covers[0]).toMatchObject({ width: 300, height: 450 });
+    const [first] = pictures as unknown as { data: string }[];
+    const shown = sharp(Buffer.from(first?.data ?? "", "base64"));
+    expect(await shown.metadata()).toMatchObject({
+      width: 240,
+      height: 360,
+    });
+  });
+
+  it("says when a book has more ISBNs than are looked up", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const more = Array.from({ length: 10 }, (_, i) => {
+      const digits = `97800000001${i}`;
+      const sum = [...digits].reduce(
+        (total, digit, at) => total + Number(digit) * (at % 2 ? 3 : 1),
+        0,
+      );
+      return `${digits}${(10 - (sum % 10)) % 10}`;
+    });
+    const bookId = await add("Emma", { isbns: [...isbns, ...more] });
+    const { data } = await call("look_up_covers", { bookId });
+    expect(data.message).toContain("first 10 ISBNs");
+  });
+
+  it("warns of covers that were found by title only", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const bookId = await add("Der Vorleser", {
+      authors: ["Bernhard Schlink"],
+      isbns: ["9780000000002"],
+    });
+    const { data } = await call("look_up_covers", { bookId });
+    expect(data.covers).toHaveLength(2);
+    expect(data.message).toContain("another book");
+    expect(data.message).toContain("Google Books (no API key)");
+    expect(
+      vi.mocked(fetch).mock.calls.map(([url]) => String(url)),
+    ).toContainEqual(expect.stringContaining("Schlink"));
+  });
+
+  it("says why there is nothing to choose from", async () => {
+    const { call, send, add } = await setup();
+    stubCatalogues();
+    // Its title search finds the recorded books whatever the title.
+    await send("/catalogues", { enabled: { openlibrary: false } }, "PATCH");
+    const unknown = await add("Nobody knows", { isbns: ["9780000000002"] });
+    expect((await call("look_up_covers", { bookId: unknown })).data).toEqual({
+      covers: [],
+      total: 0,
+      message:
+        "No catalogue has a cover for this book. set_cover with from: file takes an image from the computer. Not asked: Open Library (turned off), Google Books (no API key), DNB covers (turned off)",
+    });
+    const bare = await add("Momo");
+    expect(
+      (await call("look_up_covers", { bookId: bare })).data.error,
+    ).toMatchObject({ code: "cover_not_found" });
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    expect(
+      (await call("look_up_covers", { bookId: unknown })).data.message,
+    ).toContain("did not answer");
+  });
+
+  it("takes no address but a catalogue's, and none for a file", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const bookId = await add("Emma", { isbns });
+    for (const input of [
+      { from: "catalogue", url: "http://127.0.0.1:1/cover.jpg" },
+      { from: "file", url: coverUrl(3198415) },
+    ]) {
+      const { data } = await call("set_cover", { bookId, ...input });
+      expect(data.error.code).toBe("validation_failed");
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await call("get_book", { bookId })).data.cover).toBeUndefined();
   });
 });

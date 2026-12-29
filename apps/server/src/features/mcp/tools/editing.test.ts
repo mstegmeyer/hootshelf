@@ -494,7 +494,7 @@ echo "The cover is set"`);
       return data.error.message;
     };
     expect(await message()).toBe(
-      'No catalogue has a cover for this book. Not asked: Google Books (no API key), DNB covers (turned off). The person may find one by title under "Choose cover" in the app',
+      'No catalogue has a cover for this book. Not asked: Google Books (no API key), DNB covers (turned off). A search by title may find one: "Choose cover" in the app, or look_up_covers for an assistant',
     );
     await send(
       "/catalogues",
