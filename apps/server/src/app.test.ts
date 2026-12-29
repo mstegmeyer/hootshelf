@@ -218,7 +218,14 @@ describe("the web app", () => {
 
   it("leaves unknown API paths to the API's 404", async () => {
     const { app } = production();
-    for (const path of ["/api/other", "/api/v2/books", "/api"]) {
+    for (const path of [
+      "/api/other",
+      "/api/v2/books",
+      "/api",
+      // Asked for by clients of `/mcp` that know OAuth.
+      "/.well-known/oauth-protected-resource/mcp",
+      "/.well-known/oauth-authorization-server",
+    ]) {
       const res = await app.request(path);
       expect(res.status, path).toBe(404);
       expect(await errorCode(res)).toBe("not_found");

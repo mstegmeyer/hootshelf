@@ -148,6 +148,8 @@ const isOpdsPath = (path: string) =>
 const isKosyncPath = (path: string) =>
   path === "/kosync" || path.startsWith("/kosync/");
 const isMcpPath = (path: string) => path === "/mcp" || path.startsWith("/mcp/");
+/** Where clients of `/mcp` look for a sign-in with OAuth, which there is not. */
+const isWellKnownPath = (path: string) => path.startsWith("/.well-known/");
 
 export function createApp(deps: Deps) {
   const { auth } = deps;
@@ -242,8 +244,8 @@ export function createApp(deps: Deps) {
     app.get("*", async (c, next) => {
       // Unknown paths of an API answer with 404, not the web app.
       if (
-        [isApiPath, isOpdsPath, isKosyncPath, isMcpPath].some((is) =>
-          is(c.req.path),
+        [isApiPath, isOpdsPath, isKosyncPath, isMcpPath, isWellKnownPath].some(
+          (is) => is(c.req.path),
         )
       ) {
         return c.notFound();
