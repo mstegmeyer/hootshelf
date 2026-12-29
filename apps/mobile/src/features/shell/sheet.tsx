@@ -17,7 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { AlertText } from "./announce.tsx";
-import { readableColumn } from "./layout.ts";
+import { readableColumn, sheetMargin } from "./layout.ts";
+import { useSheetSides } from "./side-space.tsx";
 import { titleFont } from "./title-font.ts";
 
 /**
@@ -52,6 +53,7 @@ export function SheetContent({
 }) {
   const styles = useThemed(themedStyles);
   const bottom = useSheetBottom();
+  const sides = useSheetSides(sheetMargin);
   const scroll = useRef<ScrollViewInstance>(null);
   const keyboardUp = useRef(false);
   // iOS raises the sheet with the keyboard only as far as the top of the
@@ -79,7 +81,11 @@ export function SheetContent({
     <ScrollView
       ref={scroll}
       style={styles.scroll}
-      contentContainerStyle={[styles.content, { paddingBottom: bottom + 16 }]}
+      contentContainerStyle={[
+        styles.content,
+        sides,
+        { paddingBottom: bottom + 16 },
+      ]}
       onContentSizeChange={showButtons}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"

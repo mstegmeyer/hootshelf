@@ -198,11 +198,13 @@ const themedStyles = themed((colors) =>
       gap: 8,
     },
     goalItem: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
     },
     goalLine: {
+      flexShrink: 1,
       fontSize: 13,
       lineHeight: 18,
       color: colors.inkMuted,

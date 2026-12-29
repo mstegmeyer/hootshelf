@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useThemed } from "../../use-colors.ts";
 import { readableColumn } from "./layout.ts";
 
@@ -58,6 +59,7 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
   const { t } = useTranslation("common");
   const [shown, setShown] = useState<Snack & { id: number }>();
   const screenReader = useScreenReader();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let id = 0;
@@ -86,7 +88,14 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.place, { bottom: bottom + 8 }]}
+      style={[
+        styles.place,
+        {
+          bottom: bottom + 8,
+          left: Math.max(insets.left, 12),
+          right: Math.max(insets.right, 12),
+        },
+      ]}
     >
       <View style={[styles.snackbar, readableColumn]}>
         <Text style={styles.message}>{shown.message}</Text>
@@ -132,7 +141,7 @@ function SnackButton({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    place: { position: "absolute", left: 12, right: 12 },
+    place: { position: "absolute" },
     snackbar: {
       flexDirection: "row",
       alignItems: "center",

@@ -25,6 +25,7 @@ Older versions are described on the
 - Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
 - Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
 - Android app: icons are no longer cut off when the system's text is set large.
+- **iPhone Duo:** pages no longer run under the tab bar and the clock.
 
 ### Good to know
 
@@ -33,6 +34,7 @@ Older versions are described on the
 ### App stores: English
 
 Icons stay whole when your phone's text is set large.
+On iPhone Duo, pages no longer run under the tab bar and the clock.
 
 With your server updated to 1.1:
 
@@ -44,6 +46,7 @@ With your server updated to 1.1:
 ### App stores: Deutsch
 
 Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist.
+Auf dem iPhone Duo liegen Seiten nicht mehr unter Tableiste und Uhr.
 
 Wenn dein Server auf 1.1 aktualisiert ist:
 

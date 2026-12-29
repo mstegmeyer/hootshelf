@@ -26,6 +26,7 @@ import {
 import { useSession } from "../session/session.ts";
 import { announceNow, useAnnounce } from "../shell/announce.tsx";
 import { largeTextScale, readableColumn } from "../shell/layout.ts";
+import { useCardSides } from "../shell/side-space.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { refresh } from "../sync/refresh.ts";
@@ -47,6 +48,7 @@ export function ShelfScanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation(["shelf-check", "scan"]);
   const insets = useSafeAreaInsets();
+  const cardSides = useCardSides(16);
   const { user } = useSession();
   const scanner = useScanner();
   const [check, setCheck] = useState(() => getCheck(localDb, id));
@@ -136,7 +138,11 @@ export function ShelfScanScreen() {
         )}
       </View>
       <View
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
+        style={[
+          styles.sheet,
+          { paddingBottom: Math.max(insets.bottom, 16) },
+          cardSides,
+        ]}
       >
         {camera === "denied" || camera === "unavailable" ? (
           <>
@@ -440,7 +446,6 @@ const themedStyles = themed((colors) =>
     sheet: {
       ...readableColumn,
       paddingTop: 16,
-      paddingHorizontal: 16,
       gap: 14,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,

@@ -1,5 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { coverColumns, listPaneWidth, readerColumns } from "./layout.ts";
+import {
+  besideColumn,
+  besideMargin,
+  coverColumns,
+  listPaneWidth,
+  pageMargin,
+  readerColumns,
+  twoPaneMinWidth,
+} from "./layout.ts";
+
+describe("besideMargin", () => {
+  it("adds nothing where the system leaves the side free", () => {
+    expect(besideMargin(0, 16)).toBe(0);
+  });
+
+  it("adds nothing for a strip that the margin already covers", () => {
+    expect(besideMargin(12, 16)).toBe(0);
+  });
+
+  it("ends contents where the side bar's space begins", () => {
+    expect(besideMargin(84, 16) + 16).toBe(84);
+  });
+
+  // The window's widths and side bar as the simulator reports them.
+  it("keeps the iPhone Duo's layouts beside its bar", () => {
+    const beside = (width: number) => width - besideMargin(84, pageMargin);
+    expect(coverColumns(beside(466), pageMargin, 12)).toBe(3);
+    expect(beside(466)).toBeLessThan(twoPaneMinWidth);
+    expect(beside(951)).toBeGreaterThan(twoPaneMinWidth);
+  });
+});
+
+describe("besideColumn", () => {
+  it("counts the whole side where the column fills the window", () => {
+    expect(besideColumn(84, 466)).toBe(84);
+  });
+
+  it("counts only what reaches the column in a wider window", () => {
+    expect(besideColumn(84, 740)).toBe(34);
+    expect(besideColumn(84, 951)).toBe(0);
+  });
+});
 
 describe("coverColumns", () => {
   it("gives phones three columns", () => {

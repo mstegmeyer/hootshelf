@@ -18,6 +18,7 @@ import { useNotice } from "../marks/notice.ts";
 import { RemovedLine } from "../marks/removed-line.tsx";
 import { draftOf, saveMark, useMarks } from "../marks/use-marks.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { jumpToMark, seekTo, usePlayerSession } from "./player-session.ts";
 
@@ -27,6 +28,7 @@ export function ChaptersSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks"]);
   const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides();
   const session = usePlayerSession();
   const offered = useSyncState().marks;
   const colors = useColors();
@@ -52,7 +54,7 @@ export function ChaptersSheet() {
   };
 
   return (
-    <View collapsable={false} style={styles.sheet}>
+    <View collapsable={false} style={[styles.sheet, sides]}>
       {!tabs && (
         <Text style={styles.heading}>
           {tab === "chapters" ? t("player.chapters") : t("marks:bookmarks")}

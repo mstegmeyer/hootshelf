@@ -16,6 +16,7 @@ React Native on Expo with Expo Router, for iPhone and Android. Every decided beh
 - A screen takes its width from `usePaneWidth()`, never from `useWindowDimensions` (which is fine for `fontScale`). The widths at which screens change shape are in `src/features/shell/layout.ts`.
 - A tab's first screen wraps its list in `TwoPane`, and a list opens a book with `openBook` from `src/features/shell/chosen-book.ts`, which shows it beside the list or pushes its page.
 - Other screens and sheets put `readableColumn` on their content.
+- The iPhone Duo has its tab bar and clock at the window's side. `sideSpace` in `src/features/shell/side-space.tsx` keeps pages clear of them; a `formSheet` that does not use `SheetContent` adds `useSheetSides()` to its padding, and a `fullScreenModal` heeds the safe area's sides itself (`useCardSides` for a card on it).
 
 ### Colours
 

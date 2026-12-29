@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
-import { readableColumn } from "../shell/layout.ts";
+import { readableColumn, sheetMargin } from "../shell/layout.ts";
 import { ListRow, NoneFound } from "../shell/list-row.tsx";
 import { SearchField } from "../shell/search-field.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import {
   chooseSort,
@@ -27,12 +28,14 @@ export function SortFilterSheet() {
   const query = useLibraryQuery();
   const shown = useFilters().find((filter) => filter.key === params.filter);
   const insets = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
   const sort = currentSort(query);
 
   return (
     <ScrollView
       contentContainerStyle={[
         styles.content,
+        sides,
         { paddingBottom: insets.bottom + 16 },
       ]}
       automaticallyAdjustKeyboardInsets
