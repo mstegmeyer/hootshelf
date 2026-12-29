@@ -145,6 +145,16 @@ describe("too many and too long narrators", () => {
   });
 });
 
+describe("a long cast in one tag", () => {
+  it("is split at its commas", () => {
+    const cast = Array.from({ length: 30 }, (_, i) => `Voice Actor ${i + 1}`);
+    const got = narratorsOf({
+      "ID3v2.3": [{ id: "TCOM", value: cast.join(", ") }],
+    });
+    expect(got).toEqual(cast);
+  });
+});
+
 describe("describeAudiobook", () => {
   const dune = {
     title: "Dune",
