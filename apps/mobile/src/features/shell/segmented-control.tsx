@@ -93,6 +93,7 @@ export function SegmentedControl<T extends string>({
   latest.current = { shown, options, onChange, onClear };
   const grabbedAt = useRef(0);
   const dragged = useRef<T | null>(null);
+  const moved = useRef(false);
   const trackWidth = useRef(0);
   const contentWidth = useRef(0);
   const frames = useRef(new Map<T, { x: number; width: number }>());
@@ -245,18 +246,19 @@ export function SegmentedControl<T extends string>({
         const { shown } = latest.current;
         const frame = frameOf(shown, shown);
         grabbedAt.current = (frame?.x ?? 0) + event.nativeEvent.locationX;
+        moved.current = false;
         hold(true);
       },
       onPanResponderMove: (_event, gesture) => {
+        moved.current ||= Math.hypot(gesture.dx, gesture.dy) >= tapSlop;
         const option = optionAt(grabbedAt.current + gesture.dx);
         if (option === null) return;
         dragged.current = option;
         setTapped(option);
       },
-      onPanResponderRelease: (_event, gesture) => {
+      onPanResponderRelease: () => {
         const { onClear } = latest.current;
-        const tap = Math.hypot(gesture.dx, gesture.dy) < tapSlop;
-        if (!tap || !onClear) return endDrag(true);
+        if (moved.current || !onClear) return endDrag(true);
         endDrag(false);
         onClear();
       },
