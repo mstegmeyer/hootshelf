@@ -49,7 +49,9 @@ Audiobooks that were added before are not read again. Without tags, the book is
 named after its folder or file.
 
 Each row proposes what to do: add the audiobook to a book of the library with
-the same title and first author, otherwise add a new book. A book that has an
+the same title and first author, otherwise add a new book. A title that only
+adds a volume in brackets, such as "(Band 2)", may be another book, so its row
+proposes a new one and has the other to choose. A book that has an
 audiobook already is skipped. Change any row before starting the import.
 
 An audiobook leaves the import folder with the pictures, PDFs, notes and VTT
