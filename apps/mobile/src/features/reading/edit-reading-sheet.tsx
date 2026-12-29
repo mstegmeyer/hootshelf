@@ -139,10 +139,7 @@ export function EditReadingSheet() {
       />
       {readFormat && (
         <View style={styles.readAs}>
-          {/* The control carries the label for screen readers. */}
-          <Text accessible={false} style={styles.readAsLabel}>
-            {t("format.readAs")}
-          </Text>
+          <Text style={styles.readAsLabel}>{t("format.readAs")}</Text>
           <SegmentedControl
             label={t("format.readAs")}
             options={readFormats.map((value) => ({
