@@ -153,19 +153,34 @@ add it to `third-party/known.mjs`.
 
 ## Releases
 
-Pick a commit of `main` that CI has passed on. This command tells you, and
-needs the GitHub CLI signed in:
+First add the version to [CHANGELOG.md](CHANGELOG.md), in a pull request of its
+own. Read the pull requests since the last release and write what changed for
+the people who use Hootshelf:
+
+- Use the headings that apply: "Before you update", "Highlights", "Fixed" and
+  "Good to know". Leave out dependency updates and internal changes.
+- "App stores: English" and "App stores: Deutsch" say what is new for people
+  with the phone apps, in plain text of at most 500 characters each. Leave both
+  out if they notice nothing.
+
+Then pick a commit of `main` that has this section and that CI has passed on.
+This command tells you, and needs the GitHub CLI signed in:
 
 ```sh
 pnpm exec node scripts/release-gate.mjs origin/main
 ```
 
-Then publish a release on GitHub with a new tag such as `v0.5.3` on that commit
-(Releases → Draft a new release, or
-`gh release create v0.5.3 --target <full commit SHA> --generate-notes`). The tag
-is the version; no file in the repository holds one. Its push starts
-`release.yml`, which asks for CI's result once more and then calls these, each
-only when the one before succeeded:
+Publish a release on GitHub with a new tag such as `v1.1.0` on that commit. This
+puts the changelog's part above the list of pull requests:
+
+```sh
+gh release create v1.1.0 --target <full commit SHA> --generate-notes \
+  --notes "$(pnpm --silent release-notes v1.1.0)"
+```
+
+The tag is the version, and the builds take theirs from it. Its push starts
+`release.yml`, which asks for CI's result once more, checks that the changelog
+has the version, and then calls these, each only when the one before succeeded:
 
 1. `docker.yml` publishes the server's image to the GitHub Container Registry
    and Docker Hub.
@@ -192,7 +207,8 @@ the same key.
 
 ### Google Play
 
-`android.yml` uploads the app as a bundle to the internal testers. From there,
+`android.yml` uploads the app as a bundle to the internal testers, with the
+changelog's texts as release notes. From there,
 promote it to the other testers or to everyone in the Play Console. The upload
 needs the repository secret `PLAY_SERVICE_ACCOUNT`, the JSON key of a Google
 Cloud service account that the Play Console lets release to testing tracks.
@@ -205,7 +221,15 @@ the signed bundle is in the run's artifact `play-bundle` either way.
 Store Connect API key. The build's number is the time of the build, because App
 Store Connect takes only a higher one than the last, so upload only through it.
 Started by hand on a branch, it uploads a build for TestFlight's internal
-testers only. It needs four repository secrets:
+testers only.
+
+After it, the job `whats-new` of `release.yml` opens the version's page in App
+Store Connect and enters the changelog's texts as "What's New", those of
+versions that were never submitted included. Choosing the build and submitting
+stay manual. While an earlier version is in review, the job only warns: run it
+again once that version is out.
+
+Both need four repository secrets:
 
 - `APP_STORE_CONNECT_KEY`: the contents of the key's `.p8` file. Create the
   key in App Store Connect under Users and Access → Integrations with the
