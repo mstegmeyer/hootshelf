@@ -22,24 +22,25 @@ const placeholder = uploadEntry("").name;
  */
 export function fileCandidate(contents: Contents): Candidate | undefined {
   if (contents.kind === "ebook") return contents.candidate ?? undefined;
-  const { authors, publishedYear } = contents.candidate;
+  const { authors, isbn13, language, publishedYear, series, subtitle } =
+    contents.candidate;
   const isPlaceholder =
     contents.name === placeholder && contents.candidate.title === placeholder;
   const title = isPlaceholder ? "" : contents.candidate.title;
   return {
-    isbn13: null,
+    isbn13,
     title,
-    subtitle: null,
+    subtitle,
     authors,
     description: null,
     pageCount: null,
     publishedYear,
-    language: null,
+    language,
     coverUrl: null,
     coverPreviewUrl: null,
     publisher: null,
     sources: [],
-    series: null,
+    series,
     genreId: null,
     format: null,
     matches: [],

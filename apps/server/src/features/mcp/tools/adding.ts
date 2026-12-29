@@ -1,6 +1,7 @@
 import { extraIsbns, fold, maxPages, plainText } from "@hootshelf/core";
 import { z } from "zod";
 import { bookFormats } from "../../../db/schema.ts";
+import { bookLimits } from "../../books/limits.ts";
 import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
 import { inTurn } from "../../files/turns.ts";
@@ -10,8 +11,11 @@ import {
   dayNeeded,
   fromCandidate,
   holdings,
+  isNewSeries,
   lookUp,
+  namedSeries,
   sameBooks,
+  seriesInput,
   takenFrom,
   unknownSeries,
   withIsbn,
@@ -136,11 +140,18 @@ function knownIsbn(
 export const addBook = defineTool({
   name: "add_book",
   description:
-    "Adds a book that Hootshelf does not have yet: as owned (a printed copy of the household's), borrowed (from someone) or wanted (on the person's want-to-read list). Give a title, or only an isbn to take the details from the book catalogues. With a title no catalogue is asked: the given details are saved, and the isbn with them. With only an isbn, authors, pageCount, publishedYear, language and format that are given too win over the catalogue's. A book that is in Hootshelf already gets a copy, a loan or a file with add_to_book instead. With uploadId in place of as, the e-book or audiobook sent with start_upload becomes a new book: the file describes it, and what you give wins; a PDF does not describe itself, so give its title. When the answer is done: false, nothing was added; do what it says.",
+    "Adds a book that Hootshelf does not have yet: as owned (a printed copy of the household's), borrowed (from someone) or wanted (on the person's want-to-read list). Give a title, or only an isbn to take the details from the book catalogues. With a title no catalogue is asked: the given details are saved, and the isbn with them. With only an isbn, the other details that are given too win over the catalogue's. A book that is in Hootshelf already gets a copy, a loan or a file with add_to_book instead. With uploadId in place of as, the e-book or audiobook sent with start_upload becomes a new book: the file describes it, and what you give wins; a PDF does not describe itself, so give its title. When the answer is done: false, nothing was added; do what it says.",
   input: z
     .strictObject({
       isbn: z.string().optional().describe("ISBN-10 or ISBN-13"),
       title: BookFields.shape.title.optional(),
+      subtitle: z
+        .string()
+        .trim()
+        .min(1)
+        .max(bookLimits.subtitle)
+        .optional()
+        .describe("Give it apart from the title"),
       authors: z
         .array(z.string().trim().min(1).max(200))
         .min(1)
@@ -156,6 +167,7 @@ export const addBook = defineTool({
         .max(50)
         .optional()
         .describe("A language code such as en or de"),
+      series: seriesInput.optional(),
       as: z.enum(["owned", "borrowed", "wanted"]).optional(),
       uploadId: uploadId
         .optional()
@@ -236,18 +248,22 @@ export const addBook = defineTool({
       ...found,
       // Without a lookup there is a title, or the input was refused.
       title: input.title ?? found?.title ?? "",
+      subtitle: input.subtitle ?? found?.subtitle,
       authors: input.authors ?? found?.authors,
       pageCount: input.pageCount ?? found?.pageCount,
       publishedYear: input.publishedYear ?? found?.publishedYear,
       language: input.language ?? found?.language,
       isbns: isbn ? [isbn] : [],
+      ...(input.series && namedSeries(input.series)),
     };
+    const newSeries =
+      input.series && (await isNewSeries(api, input.series.name));
 
     // Two ISBNs of one book may be added side by side.
     const turn = `mcp:add:${plainText(book.title)}`;
     const added = await inTurn(turn, async () => {
       const same = (
-        await sameBooks(api, book.title, book.authors ?? [])
+        await sameBooks(api, book.title, book.authors ?? [], book.subtitle)
       ).filter((item) => !input.differentFrom.includes(item.book.id));
       if (same.length) {
         return {
@@ -316,7 +332,7 @@ export const addBook = defineTool({
         }
       }
     }
-    const unknown = unknownSeries(candidate?.series);
+    const unknown = input.series ? undefined : unknownSeries(candidate?.series);
     if (unknown) {
       notes.push(
         "The catalogue names a series that the library does not have (in outsideText), so no series was set.",
@@ -345,6 +361,7 @@ export const addBook = defineTool({
             ? (candidate.format ?? undefined)
             : undefined,
       },
+      newSeries: newSeries || undefined,
       outsideText: unknown,
       notes,
     };

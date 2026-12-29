@@ -200,6 +200,29 @@ describe("add_book", () => {
     });
   });
 
+  it("saves a given subtitle and series, which it creates", async () => {
+    const { call, bookOf } = await setup();
+    const { data } = await call("add_book", {
+      ...byHand,
+      subtitle: "A Novel",
+      series: { name: "Classics", position: 1.5 },
+    });
+    expect(data.newSeries).toBe(true);
+    expect(await bookOf(data.book.id)).toMatchObject({
+      subtitle: "A Novel",
+      series: { name: "Classics", position: 1.5 },
+    });
+    const again = await call("add_book", {
+      ...byHand,
+      title: `${byHand.title}: A Novel`,
+      series: { name: "classics" },
+    });
+    expect(again.data).toMatchObject({
+      reason: "maybe_known",
+      books: [{ id: data.book.id }],
+    });
+  });
+
   /** Google Books alone answers, with `info` about the ISBN. */
   function stubVolume(info: object | ((url: URL) => object)) {
     vi.stubGlobal(
