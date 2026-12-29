@@ -303,6 +303,39 @@ describe("log_progress", () => {
     expect(data.reading.status).toBe("read");
   });
 
+  // A count that is not stored must not decide which entry is the latest.
+  it("deletes at most one entry when a correction with an unsaved page count is sent twice", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add({ pageCount: undefined });
+    await set(id, "reading");
+    for (const entry of [{ time: "1:10" }, { time: "1:00" }, { page: 212 }]) {
+      await log(id, entry);
+    }
+    const correction = { page: 212, pageCount: 400, correct: true };
+    await log(id, correction);
+    await log(id, correction);
+    expect((await state(id)).current.entries.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([false, true])(
+    "says that a page count was not saved with a logged entry (correct: %s)",
+    async (correct) => {
+      const { add, set, log, send } = await setup();
+      const id = await add({ pageCount: undefined });
+      await set(id, "reading");
+      await log(id, { page: 312 });
+      const { data } = await log(id, { page: 312, pageCount: 400, correct });
+      expect(data.notes).toContain(
+        "The page count was not saved; it can go with the next entry.",
+      );
+      expect(
+        (await send(`/books/${id}`, undefined, "GET")).pageCount,
+      ).toBeNull();
+      const next = await log(id, { page: 320, pageCount: 400 });
+      expect(next.data.notes).toEqual([]);
+    },
+  );
+
   it("says that the last page finished the book", async () => {
     const { add, set, log } = await setup();
     const id = await add();
@@ -676,14 +709,42 @@ describe("set_reading_status", () => {
     expect(later.data.notes).toEqual([
       "It is recorded as started on 2020-03-01; 2020-04-01 was not saved.",
     ]);
-    await set(id, "read", { day: "unknown" });
-    const undone = await set(id, "reading", {
+  });
+
+  it.each([
+    { status: "reading", day: "2020-01-02", notes: [] },
+    {
+      status: "reading",
       day: "2020-05-01",
-      undoFinish: true,
-    });
-    expect(undone.data.notes).toContain(
-      "Taking the finishing back records no day; 2020-05-01 was not saved.",
+      notes: [
+        "It is recorded as started on 2020-01-02; 2020-05-01 was not saved.",
+      ],
+    },
+    { status: "want", day: "2020-05-01", notes: [] },
+  ])(
+    "undoes a finish to $status on $day with the notes it needs",
+    async ({ status, day, notes }) => {
+      const { add, set } = await setup();
+      const id = await add();
+      await set(id, "reading", { day: "2020-01-02" });
+      await set(id, "read", { day: "unknown" });
+      const { data } = await set(id, status, { day, undoFinish: true });
+      expect(data.notes).toEqual(notes);
+    },
+  );
+
+  it("names every entry that undoing a finish deletes", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add({ duration: 12_300_000 });
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { day: "2020-03-01", time: "3:25" });
+    await log(id, { day: "2020-03-01", page: 412 });
+    const asked = await set(id, "reading", { undoFinish: true });
+    expect(asked.data.message).toContain(
+      "the entries at the end of the book (page 412, time 3:25:00)",
     );
+    await set(id, "reading", { undoFinish: true, confirmLoss: true });
+    expect((await state(id)).current.entries).toEqual([]);
   });
 
   it("says what was done when the review fails", async () => {

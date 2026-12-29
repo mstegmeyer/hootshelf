@@ -125,12 +125,12 @@ type Loss = {
   note?: string;
   finishedOn?: string;
   gaveUpOn?: string;
-  /** What is reached in the entry that finishing added. */
-  finalEntry?: string;
+  /** What is reached in the entries that go with the finish day. */
+  finalEntries?: string[];
 };
 
 function nameLoss(
-  { rating, note, finishedOn, gaveUpOn, finalEntry }: Loss,
+  { rating, note, finishedOn, gaveUpOn, finalEntries }: Loss,
   noteName: string,
 ) {
   const named = [
@@ -138,8 +138,8 @@ function nameLoss(
     note !== undefined && noteName,
     finishedOn !== undefined && `the finish day (${finishedOn})`,
     gaveUpOn !== undefined && `the day it was given up (${gaveUpOn})`,
-    finalEntry !== undefined &&
-      `the entry at the end of the book (${finalEntry})`,
+    finalEntries !== undefined &&
+      `the ${finalEntries.length > 1 ? "entries" : "entry"} at the end of the book (${finalEntries.join(", ")})`,
   ].filter((part) => part !== false);
   const last = named.pop();
   return named.length ? `${named.join(", ")} and ${last}` : last;
@@ -189,15 +189,16 @@ function lossOfStatus(
 ): Loss {
   if (!current) return {};
   const finishedOn = current.endedOn ?? undefined;
-  // Undoing the finish, or forgetting its day, deletes this entry too.
-  const finalEntry = () => {
-    const entry =
-      totals && current.entries.find((e) => isFinalEntry(e, current, totals));
-    return entry ? reachedBy(entry) : undefined;
+  // Undoing the finish, or forgetting its day, deletes these entries too.
+  const finalEntries = () => {
+    const entries = totals
+      ? current.entries.filter((e) => isFinalEntry(e, current, totals))
+      : [];
+    return entries.length ? entries.map(reachedBy) : undefined;
   };
   if (current.status === "read") {
     if (undoFinish) {
-      return { ...reviewOf(current), finishedOn, finalEntry: finalEntry() };
+      return { ...reviewOf(current), finishedOn, finalEntries: finalEntries() };
     }
     // The API refuses to abandon a finished book, so nothing is at stake.
     if (status === "abandoned") return {};
@@ -210,7 +211,7 @@ function lossOfStatus(
     current.status === "read" && status === "read" && day !== finishedOn;
   return {
     finishedOn: newDay ? finishedOn : undefined,
-    finalEntry: newDay && day === "unknown" ? finalEntry() : undefined,
+    finalEntries: newDay && day === "unknown" ? finalEntries() : undefined,
     note:
       current.note !== null &&
       note !== undefined &&
@@ -352,11 +353,7 @@ export const setReadingStatus = defineTool({
         notes.push(`It was given up on ${endedOn} before.`);
       }
     }
-    if (undoFinish && current?.status === "read") {
-      notes.push(
-        `Taking the finishing back records no day; ${day} was not saved.`,
-      );
-    } else if (status === "reading" && state.current?.startedOn !== day) {
+    if (status === "reading" && state.current?.startedOn !== day) {
       const startedOn = state.current?.startedOn;
       notes.push(
         startedOn
@@ -503,11 +500,21 @@ export const logProgress = defineTool({
       );
     }
     const stored = await totalsOf(api, bookId);
-    const totals = {
+    const withCount = {
       pageCount: stored.pageCount ?? pageCount ?? null,
       duration: stored.duration,
     };
     const entry = { date: day, page: page ?? null, time: time ?? null };
+    const reading = current?.status === "reading";
+    const finishes = reading && finishesBook(page, withCount.pageCount);
+    // Logged once is enough, but only logging the last page finishes the book.
+    const skip =
+      !finishes &&
+      (correct || reading) &&
+      !!current?.entries.some((logged) => sameEntry(logged, entry));
+    // Only a posted entry saves the count, and the API orders entries without
+    // one that is not saved.
+    const totals = skip ? stored : withCount;
     // There is one whenever there is an entry to correct.
     const replaced = correct && current && latest ? { current, latest } : null;
     if (replaced) {
@@ -521,13 +528,6 @@ export const logProgress = defineTool({
       if (question) return question;
     }
 
-    const reading = current?.status === "reading";
-    const finishes = reading && finishesBook(page, totals.pageCount);
-    // Logged once is enough, but only logging the last page finishes the book.
-    const skip =
-      !finishes &&
-      (correct || reading) &&
-      !!current?.entries.some((logged) => sameEntry(logged, entry));
     // Deleting the entry that says the same, or that counts as the one that
     // finished the book, would undo what is being logged.
     const old =
@@ -578,6 +578,11 @@ export const logProgress = defineTool({
       notes.push(`The entry of ${old.date} (${reached}) was replaced.`);
     } else if (skip) {
       notes.push("That entry is already logged, so it was not logged again.");
+    }
+    if (skip && pageCount !== undefined && stored.pageCount === null) {
+      notes.push(
+        "The page count was not saved; it can go with the next entry.",
+      );
     }
     if (replaced?.current.status === "read" && !finished(state)) {
       const { endedOn } = replaced.current;
