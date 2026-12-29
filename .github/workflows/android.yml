@@ -75,20 +75,17 @@ jobs:
           cache: true
       - run: pnpm install --frozen-lockfile
       # The version from the tag (scripts/app-version.mjs), and from it the
-      # version code: major*10000 + minor*100 + patch.
+      # version code: major*10000 + minor*100 + patch. A later build needs a
+      # higher one to install over an earlier build. Both are for all later
+      # steps: app.config.ts is read by the prebuild and once more by Gradle,
+      # for the config that the app reads its version from.
       - name: Work out the version
-        id: version
         run: |
           version=$(node scripts/app-version.mjs)
           IFS=. read -r major minor patch <<< "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "code=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_OUTPUT"
-      # app.config.ts reads both here. A later build needs a higher version
-      # code to install over an earlier build.
+          echo "HOOTSHELF_VERSION=$version" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$(( major * 10000 + minor * 100 + patch ))" >> "$GITHUB_ENV"
       - run: pnpm --filter @hootshelf/mobile exec expo prebuild --platform android --no-install
-        env:
-          HOOTSHELF_VERSION: ${{ steps.version.outputs.version }}
-          ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Test which background downloads go on
         working-directory: apps/mobile/android
