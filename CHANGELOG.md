@@ -8,17 +8,21 @@ Older versions are described on the
 
 ## 1.2.0
 
+### Highlights
+
+- **iPad, iPhone Duo and Android tablets:** the library and the chosen book now share the screen half and half.
+
 ### Fixed
 
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
 
 ### App stores: English
 
-The Server page shows the app's version again.
+On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again.
 
 ### App stores: Deutsch
 
-Die Seite „Server“ zeigt wieder die Version der App.
+Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App.
 
 ## 1.1.0
 
