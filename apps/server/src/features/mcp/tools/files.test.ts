@@ -557,6 +557,19 @@ describe("add_book with an upload", () => {
   });
 });
 
+describe("narrators from an audio file's tags", () => {
+  it("are cut to what a book takes", async () => {
+    const { call, uploaded, get } = await setup();
+    const uploadId = await uploaded(["01.mp3", composed("n".repeat(5000))]);
+    const { data } = await call("add_book", { uploadId, title: "Emma" });
+    const narrators = ["n".repeat(200)];
+    expect((await get(`/books/${data.book.id}`)).narrators).toEqual(narrators);
+    expect(
+      (await call("get_book", { bookId: data.book.id })).data,
+    ).toMatchObject({ narrators });
+  });
+});
+
 describe("add_to_book with a file", () => {
   it("adds a file to a known book and stores nothing twice", async () => {
     const { call, send, uploaded, get, count } = await setup();

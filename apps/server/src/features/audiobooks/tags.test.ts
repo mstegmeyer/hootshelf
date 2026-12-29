@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { copyWithComposer, copyWithToneTags } from "../../test/audio.ts";
 import { readTrack } from "./read.ts";
-import { describeAudiobook, readTags, type Tags } from "./tags.ts";
+import { describeAudiobook, narratorsOf, readTags, type Tags } from "./tags.ts";
 
 let folder: string;
 beforeEach(() => {
@@ -128,6 +128,20 @@ it("refuses an M4B that is not whole yet, though its tags are", async () => {
   await expect(readTags(whole)).resolves.toBeTruthy();
   await expect(readTags(cut)).rejects.toMatchObject({
     code: "unreadable_file",
+  });
+});
+
+describe("too many and too long narrators", () => {
+  it("are cut to what a book takes", () => {
+    const names = [
+      `${"x".repeat(199)} tail`,
+      ...Array.from({ length: 150 }, (_, i) => `Reader ${i}`),
+    ];
+    const got = narratorsOf({
+      "ID3v2.3": names.map((value) => ({ id: "TCOM", value })),
+    });
+    expect(got).toHaveLength(100);
+    expect(got[0]).toBe("x".repeat(199));
   });
 });
 

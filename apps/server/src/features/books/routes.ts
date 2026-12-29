@@ -18,6 +18,7 @@ import { PaginationQuery, page } from "../../api/pagination.ts";
 import { createRouter } from "../../api/router.ts";
 import { bookFormats, fileFormats, readingStatuses } from "../../db/schema.ts";
 import { keyNotAllowed } from "../api-keys/limits.ts";
+import { narratorLimits } from "../audiobooks/tags.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
 import { ContactInput } from "../contacts/routes.ts";
 import { requireRoom } from "../demo/limits.ts";
@@ -83,7 +84,10 @@ export const BookFields = z.object({
   subtitle: Text(500),
   authors: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   // A full cast has far more names than a book has authors.
-  narrators: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+  narrators: z
+    .array(z.string().trim().min(1).max(narratorLimits.length))
+    .max(narratorLimits.count)
+    .optional(),
   description: Text(10_000),
   pageCount: z.number().int().min(1).max(maxPages).nullable().optional(),
   duration: z

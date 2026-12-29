@@ -238,16 +238,14 @@ async function lookAtUpload(api: Api, id: string) {
     notes.push(protectedNote);
   }
   const narrators =
-    contents.kind === "audiobook"
-      ? contents.candidate.narrators.flatMap((name) => cut(name, 200) ?? [])
-      : [];
+    contents.kind === "audiobook" ? contents.candidate.narrators : [];
   return {
     upload: uploadShape(contents),
     results: candidate?.title
       ? [
           {
             ...resultLine({ ...candidate, matches }),
-            narrators: narrators.length ? narrators.slice(0, 100) : undefined,
+            narrators: narrators.length ? narrators : undefined,
           },
         ]
       : [],

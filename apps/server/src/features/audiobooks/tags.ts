@@ -40,6 +40,9 @@ const toneIds = {
   asin: "----:com.pilabor.tone:AUDIBLE_ASIN",
 };
 
+/** What a book takes, checked here too because tags get to it unchecked. */
+export const narratorLimits = { length: 200, count: 100 };
+
 /** Libation joins several names with commas; in other files a comma is part of one. */
 const namesOf = (values: string[], isFromLibation: boolean) =>
   values
@@ -61,8 +64,12 @@ export function narratorsOf(native: IAudioMetadata["native"]) {
     id.startsWith("----:com.pilabor.tone:"),
   );
   for (const ids of [["©nrt"], ["©wrt"], ["TCOM", "TCM"]]) {
-    const names = namesOf(valuesOf(...ids), isFromLibation);
-    if (names.length > 0) return [...new Set(names)];
+    const names = namesOf(valuesOf(...ids), isFromLibation).map((name) =>
+      name.slice(0, narratorLimits.length).trim(),
+    );
+    if (names.length > 0) {
+      return [...new Set(names)].slice(0, narratorLimits.count);
+    }
   }
   return [];
 }
