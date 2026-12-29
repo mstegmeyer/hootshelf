@@ -1,0 +1,524 @@
+import { sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTestApp } from "../../../test/app.ts";
+import { connectMcp } from "../../../test/mcp.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function setup() {
+  const app = createTestApp();
+  const token = await app.setupAdmin();
+  const send = async (path: string, body?: unknown, method = "POST") => {
+    const res = await app.request(`/api/v1${path}`, { method, token, body });
+    expect(res.ok).toBe(true);
+    // biome-ignore lint/suspicious/noExplicitAny: each route answers its own shape
+    return (await res.json()) as any;
+  };
+  const { secret } = await send("/account/api-keys", {
+    name: "Agent",
+    access: "write",
+  });
+  const { call } = await connectMcp(app.app, secret);
+  const add = async (input: object = {}): Promise<string> =>
+    (
+      await send("/books", {
+        title: "Emma",
+        pageCount: 412,
+        duration: 12_300_500,
+        copy: {},
+        ...input,
+      })
+    ).id;
+  const state = (id: string) => send(`/reading/books/${id}`, undefined, "GET");
+  const set = (bookId: string, status: string, rest: object = {}) =>
+    call("set_reading_status", {
+      bookId,
+      status,
+      day: "2020-03-01",
+      ...rest,
+    });
+  const log = (bookId: string, rest: object) =>
+    call("log_progress", { bookId, day: "2020-02-02", ...rest });
+  /** Makes the database refuse one kind of write, so a second change fails. */
+  const breakOn = (event: string) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    app.db.run(
+      sql.raw(
+        `create trigger broken before ${event} begin select raise(abort, 'broken'); end`,
+      ),
+    );
+  };
+  return { app, token, call, send, add, state, set, log, breakOn };
+}
+
+describe("log_progress", () => {
+  it("logs a page and a time", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    expect((await log(id, { page: 100 })).data).toEqual({
+      done: true,
+      reading: { status: "reading", startedOn: "2020-01-02", page: 100 },
+      notes: [],
+    });
+    const { data } = await log(id, { day: "2020-02-03", time: "1:02" });
+    expect(data.reading.time).toBe("1:02:00");
+    expect((await state(id)).current.entries).toHaveLength(2);
+  });
+
+  it("saves a page count on a book without one", async () => {
+    const { add, set, log, send } = await setup();
+    const id = await add({ pageCount: undefined });
+    await set(id, "reading");
+    await log(id, { page: 10, pageCount: 300 });
+    expect((await send(`/books/${id}`, undefined, "GET")).pageCount).toBe(300);
+  });
+
+  it("refuses progress on a book not being read", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "want");
+    const { isError, data } = await log(id, { page: 1 });
+    expect([isError, data.error.code]).toEqual([true, "not_reading"]);
+    expect((await state(id)).current).toMatchObject({
+      status: "want",
+      entries: [],
+    });
+  });
+
+  it("takes one of page and time, and only a real time", async () => {
+    const { add, set, log } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    for (const args of [{}, { page: 1, time: "0:01" }, { time: "90 min" }]) {
+      const { data } = await log(id, args);
+      expect(data.error.code).toBe("validation_failed");
+    }
+    expect((await log(id, { time: "90" })).data.error.message).toContain(
+      "h:mm",
+    );
+  });
+
+  it("corrects 312 to 212 on the same day", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { page: 312 });
+    const { data } = await log(id, { page: 212, correct: true });
+    expect(data.notes).toEqual([
+      "The entry of 2020-02-02 (page 312) was replaced.",
+    ]);
+    const { entries } = (await state(id)).current;
+    expect(entries).toEqual([
+      expect.objectContaining({ date: "2020-02-02", page: 212 }),
+    ]);
+  });
+
+  it("keeps the old entry when the correction is refused", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    await log(id, { page: 312 });
+    const { data } = await log(id, { page: 500, correct: true });
+    expect(data.error.code).toBe("beyond_last_page");
+    expect((await state(id)).current.entries).toEqual([
+      expect.objectContaining({ page: 312 }),
+    ]);
+  });
+
+  it("refuses to correct where nothing is logged", async () => {
+    const { add, set, log } = await setup();
+    const id = await add();
+    for (const status of [undefined, "reading"]) {
+      if (status) await set(id, status);
+      const { data } = await log(id, { page: 1, correct: true });
+      expect(data.error.code).toBe("nothing_to_correct");
+    }
+  });
+
+  it("says that the last page finished the book", async () => {
+    const { add, set, log } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    const { data } = await log(id, { page: 412 });
+    expect(data.reading).toMatchObject({
+      status: "read",
+      endedOn: "2020-02-02",
+    });
+    expect(data.notes).toEqual([
+      "That was the last page, so the book is now marked as read, finished on 2020-02-02.",
+    ]);
+  });
+
+  it("finishes the book when the corrected entry is the last page", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { page: 41 });
+    const { data } = await log(id, { page: 412, correct: true });
+    expect(data.reading.status).toBe("read");
+    expect(data.notes).toContain(
+      "That was the last page, so the book is now marked as read, finished on 2020-02-02.",
+    );
+    expect((await state(id)).current.entries).toEqual([
+      expect.objectContaining({ page: 412 }),
+    ]);
+  });
+
+  it("corrects a last page logged by mistake", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { page: 412 });
+    const { data } = await log(id, { page: 212, correct: true });
+    expect(data.reading).toEqual({
+      status: "reading",
+      startedOn: "2020-01-02",
+      page: 212,
+    });
+    expect(data.notes).toContain(
+      "The book is being read again, no longer finished on 2020-02-02.",
+    );
+    expect((await state(id)).current.entries).toHaveLength(1);
+  });
+
+  // Replacing the final entry by the same would reopen the book.
+  it("does not take the end of a finished book as a correction", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "read", { rating: 5 });
+    const before = await state(id);
+    for (const entry of [{ page: 412 }, { time: "3:25:00" }]) {
+      const { data } = await log(id, {
+        ...entry,
+        correct: true,
+        confirmLoss: true,
+      });
+      expect(data.error.code).toBe("already_finished");
+      expect(data.error.message).toContain("set_reading_status");
+    }
+    expect(await state(id)).toEqual(before);
+  });
+
+  it("asks before a correction that reopens a reviewed book", async () => {
+    const { add, set, log, state } = await setup();
+    const id = await add();
+    await set(id, "read", { rating: 4, note: "Good" });
+    const before = await state(id);
+    const asked = await log(id, { page: 212, correct: true });
+    expect(asked.data).toMatchObject({ done: false, reason: "would_lose" });
+    expect(asked.data.message).toContain(
+      "your rating (4), your note and the finish day (2020-03-01)",
+    );
+    expect(asked.data.message).toContain("confirmLoss: true");
+    expect(asked.data.lost).toEqual({
+      rating: 4,
+      note: "Good",
+      finishedOn: "2020-03-01",
+    });
+    expect(await state(id)).toEqual(before);
+    const { data } = await log(id, {
+      page: 212,
+      correct: true,
+      confirmLoss: true,
+    });
+    expect(data.reading).toEqual({ status: "reading", page: 212 });
+  });
+
+  it("does not ask when a correction keeps the book finished", async () => {
+    const { add, set, log, send } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    await log(id, { page: 312 });
+    await send(`/reading/books/${id}/finish`, { date: null });
+    await send(`/reading/books/${id}/review`, { rating: 4 }, "PUT");
+    const { data } = await log(id, { page: 212, correct: true });
+    expect(data.reading).toMatchObject({
+      status: "read",
+      rating: 4,
+      page: 212,
+    });
+  });
+
+  it("says that the new entry stays when the old one cannot be deleted", async () => {
+    const { add, set, log, state, breakOn } = await setup();
+    const id = await add();
+    await set(id, "reading");
+    await log(id, { page: 312 });
+    breakOn("delete on reading_progress");
+    const { isError, data } = await log(id, { page: 212, correct: true });
+    expect(isError).toBe(true);
+    expect(data.error.message).toContain(
+      "The new entry was logged, but the old one (2020-02-02, page 312) was not deleted",
+    );
+    expect((await state(id)).current.entries).toHaveLength(2);
+  });
+});
+
+describe("set_reading_status", () => {
+  it("marks as read without a known day, with rating and note", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    const { data } = await set(id, "read", {
+      day: "unknown",
+      rating: 4,
+      note: "Good",
+    });
+    expect(data).toEqual({
+      done: true,
+      reading: { status: "read", rating: 4, note: "Good" },
+      notes: [],
+    });
+  });
+
+  it("abandons with a rating", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    await set(id, "reading", { day: "2020-01-02" });
+    const { data } = await set(id, "abandoned", { rating: 1 });
+    expect(data.reading).toEqual({
+      status: "abandoned",
+      startedOn: "2020-01-02",
+      endedOn: "2020-03-01",
+      rating: 1,
+    });
+    const again = await set(id, "abandoned", { day: "2020-04-01" });
+    expect(again.data.reading.endedOn).toBe("2020-03-01");
+    expect(again.data.notes).toEqual([
+      "It was already abandoned on 2020-03-01; that day is unchanged.",
+    ]);
+  });
+
+  it("starts a second read-through and says so", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    await set(id, "read", { rating: 4 });
+    const { data } = await set(id, "reading", { day: "2020-04-01" });
+    expect(data.reading).toEqual({
+      status: "reading",
+      startedOn: "2020-04-01",
+      earlier: [{ status: "read", endedOn: "2020-03-01", rating: 4 }],
+    });
+    expect(data.notes).toEqual([
+      "A new read-through began; the earlier one stays.",
+    ]);
+  });
+
+  it("refuses to abandon a finished book", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    await set(id, "read", { note: "Good" });
+    const { data } = await set(id, "abandoned", { note: "Bad" });
+    expect(data.error.code).toBe("already_finished");
+  });
+
+  it("takes no unknown day for reading, and a review only for an end", async () => {
+    const { add, set, state } = await setup();
+    const id = await add();
+    for (const [status, rest] of [
+      ["reading", { day: "unknown" }],
+      ["abandoned", { day: "unknown" }],
+      ["want", { rating: 3 }],
+      ["reading", { note: "Good" }],
+      ["read", { undoFinish: true }],
+      ["read", { note: "x".repeat(2001) }],
+      ["read", { rating: 6 }],
+    ] as const) {
+      const { data } = await set(id, status, rest);
+      expect(data.error.code, status).toBe("validation_failed");
+    }
+    expect((await state(id)).current).toBeNull();
+  });
+
+  const reviewed = { rating: 2, note: "Slow" };
+  const read = [["read", reviewed]] as const;
+  const abandoned = [["abandoned", reviewed]] as const;
+
+  // Each would lose what the person cannot get back.
+  it.each([
+    {
+      name: "an abandoned book becomes want",
+      before: abandoned,
+      change: ["want", {}],
+      named: "your rating (2) and your note",
+      after: { status: "want", rating: undefined },
+    },
+    {
+      name: "an abandoned book is read again",
+      before: abandoned,
+      change: ["reading", {}],
+      named: "your rating (2) and your note",
+      after: { status: "reading", rating: undefined },
+    },
+    {
+      name: "a finish is undone to reading",
+      before: read,
+      change: ["reading", { undoFinish: true }],
+      named: "your rating (2), your note and the finish day (2020-03-01)",
+      after: { status: "reading", rating: undefined, endedOn: undefined },
+    },
+    {
+      name: "a finish with only a day is undone",
+      before: [["read", {}]],
+      change: ["want", { undoFinish: true }],
+      named: "the finish day (2020-03-01)",
+      after: { status: "want", endedOn: undefined },
+    },
+    {
+      name: "a finished book gets another day",
+      before: read,
+      change: ["read", { day: "2020-04-01" }],
+      named: "the finish day (2020-03-01)",
+      after: { status: "read", rating: 2, endedOn: "2020-04-01" },
+    },
+    {
+      name: "a finished book loses its day",
+      before: read,
+      change: ["read", { day: "unknown" }],
+      named: "the finish day (2020-03-01)",
+      after: { status: "read", rating: 2, endedOn: undefined },
+    },
+    {
+      name: "a note replaces another",
+      before: read,
+      change: ["read", { note: "Better" }],
+      named: "your note",
+      after: { status: "read", note: "Better" },
+    },
+    {
+      name: "a blank note clears one",
+      before: abandoned,
+      change: ["abandoned", { note: " " }],
+      named: "your note",
+      after: { status: "abandoned", note: undefined },
+    },
+    {
+      name: "finishing an abandoned book replaces its note",
+      before: abandoned,
+      change: ["read", { note: "Better" }],
+      named: "your note",
+      after: { status: "read", rating: 2, note: "Better" },
+    },
+  ] as const)("asks when $name", async ({ before, change, named, after }) => {
+    const { add, set, state } = await setup();
+    const id = await add();
+    for (const [status, rest] of before) await set(id, status, rest);
+    const kept = await state(id);
+    const [status, rest] = change;
+
+    const asked = await set(id, status, rest);
+    expect(asked.data).toMatchObject({ done: false, reason: "would_lose" });
+    expect(asked.data.message).toContain(`${named}.`);
+    expect(asked.data.message).toContain("confirmLoss: true");
+    expect(await state(id)).toEqual(kept);
+
+    const { data } = await set(id, status, { ...rest, confirmLoss: true });
+    expect(data.done).toBe(true);
+    for (const [key, value] of Object.entries(after)) {
+      expect(data.reading[key], key).toEqual(value);
+    }
+  });
+
+  it("does not ask when nothing would be lost", async () => {
+    const { add, set, send } = await setup();
+    const id = await add();
+    await set(id, "read", { day: "unknown", note: "Good" });
+    expect((await set(id, "read", { note: " Good " })).data.done).toBe(true);
+    await send(`/reading/books/${id}/review`, { note: null }, "PUT");
+    const { data } = await set(id, "read", { note: "New", day: "2020-03-01" });
+    expect(data.reading).toMatchObject({ note: "New", endedOn: "2020-03-01" });
+  });
+
+  it("refuses to undo a finish that is not there, without asking first", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    await set(id, "abandoned", { note: "Slow" });
+    const { data } = await set(id, "want", { undoFinish: true });
+    expect(data.error.code).toBe("not_finished");
+  });
+
+  it("says what was done when the review fails", async () => {
+    const { add, set, state, breakOn } = await setup();
+    const id = await add();
+    breakOn("update of rating on reading");
+    const { isError, data } = await set(id, "read", { rating: 4 });
+    expect(isError).toBe(true);
+    expect(data.error.message).toContain(
+      "The book was marked as read, but the rating and note were not saved",
+    );
+    expect((await state(id)).current).toMatchObject({
+      status: "read",
+      rating: null,
+    });
+  });
+});
+
+describe("list_reading", () => {
+  it("answers each list, a page at a time", async () => {
+    const { app, token, add, set, log, call, send } = await setup();
+    const current = await add({ title: "Current" });
+    await set(current, "reading", { day: "2020-01-02" });
+    await log(current, { time: "1:00" });
+    const owned = await add({ title: "Owned" });
+    await set(owned, "want");
+    const wished = await add({ title: "Wished", copy: {} });
+    await set(wished, "want");
+    const { copies } = await send(`/books/${wished}`, undefined, "GET");
+    await app.request(`/api/v1/books/${wished}/copies/${copies[0].id}`, {
+      method: "DELETE",
+      token,
+    });
+    for (const title of ["Dated 1", "Dated 2"]) {
+      await set(await add({ title }), "read", { rating: 5 });
+    }
+    await set(await add({ title: "Old" }), "read", { day: "unknown" });
+    await set(await add({ title: "Left" }), "abandoned");
+
+    const list = async (args: object) =>
+      (await call("list_reading", args)).data;
+    const titles = async (args: object) =>
+      (await list(args)).books.map((b: { title: string }) => b.title);
+
+    expect(await list({ list: "reading" })).toEqual({
+      books: [
+        {
+          id: current,
+          title: "Current",
+          authors: [],
+          startedOn: "2020-01-02",
+          time: "1:00:00",
+          pages: 412,
+          length: "3:25:00",
+          inLibrary: true,
+        },
+      ],
+      total: 1,
+      nextCursor: null,
+    });
+    expect(await titles({ list: "want_at_hand" })).toEqual(["Owned"]);
+    expect(await titles({ list: "wishlist" })).toEqual(["Wished"]);
+    expect(await titles({ list: "abandoned" })).toEqual(["Left"]);
+    expect(await titles({ list: "finished", year: "undated" })).toEqual([
+      "Old",
+    ]);
+    const first = await list({ list: "finished", year: 2020, limit: 1 });
+    expect(first.total).toBe(2);
+    expect(first.books[0].rating).toBe(5);
+    const next = await list({
+      list: "finished",
+      year: 2020,
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+    expect(next.books).toHaveLength(1);
+    expect(next.books[0].id).not.toBe(first.books[0].id);
+  });
+
+  it("needs a year for the finished books", async () => {
+    const { call } = await setup();
+    const { data } = await call("list_reading", { list: "finished" });
+    expect(data.error.code).toBe("validation_failed");
+  });
+});

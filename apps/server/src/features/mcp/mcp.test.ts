@@ -181,15 +181,21 @@ describe("/mcp", () => {
         (await createKey(access)).secret,
       );
       const { tools } = await client.listTools();
-      expect(tools.map((tool) => tool.name)).toEqual([
-        "get_book",
-        "list_locations",
-        "look_up_book",
-        "search_library",
-      ]);
+      const writing =
+        access === "write" ? ["log_progress", "set_reading_status"] : [];
+      expect(tools.map((tool) => tool.name).sort()).toEqual(
+        [
+          "get_book",
+          "list_locations",
+          "list_reading",
+          "look_up_book",
+          "search_library",
+          ...writing,
+        ].sort(),
+      );
       for (const tool of tools) {
         expect(tool.annotations).toEqual({
-          readOnlyHint: true,
+          readOnlyHint: !writing.includes(tool.name),
           destructiveHint: false,
         });
       }
