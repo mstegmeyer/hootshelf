@@ -21,13 +21,9 @@ Older versions are described on the
 ### Fixed
 
 - Open Library lookups are faster, fail less often and show ISBNs again.
-- Web app: a click in the header of the Library and Loans pages is no longer lost while the page loads.
-- Web app: a tap on the Reading page's tabs is no longer lost while the page loads.
-- Web app: a tap on the Statistics page's member switch is no longer lost while the page loads.
-- Android app: icons are no longer cut off when the system's text is set large.
-- Android app: the player's two skip buttons now match, with the number centred.
-- **iPhone Duo:** pages no longer run under the tab bar and the clock.
-- Android app: the chapter lists of audiobooks and e-books show every chapter and can be scrolled back up.
+- Web app: clicks are no longer lost while the Library, Loans, Reading and Statistics pages load.
+- iPhone Duo: pages no longer run under the tab bar and the clock.
+- Android app: chapter lists show every chapter, icons stay whole with large text, and the player's skip buttons match.
 
 ### Good to know
 
@@ -35,28 +31,22 @@ Older versions are described on the
 
 ### App stores: English
 
-Icons stay whole when your phone's text is set large.
-On iPhone Duo, pages no longer run under the tab bar and the clock.
-On Android, the player's skip buttons now match.
-Audiobooks and e-books always list all their chapters.
+Fixes for the layout, icons and chapter lists.
 
 With your server updated to 1.1:
 
+- Keep how you read each book: in print, as an e-book or as an audiobook
 - Faster and more reliable book lookup
 - More covers to choose from
 - Fewer duplicates when you add books
-- See whether you read in print, as an e-book or as an audiobook
 
 ### App stores: Deutsch
 
-Symbole bleiben vollständig, wenn die Schrift deines Handys groß eingestellt ist.
-Auf dem iPhone Duo liegen Seiten nicht mehr unter Tableiste und Uhr.
-Auf Android sehen die Tasten zum Springen im Player jetzt gleich aus.
-Hörbücher und E-Books listen immer alle Kapitel auf.
+Korrekturen an Layout, Symbolen und Kapitellisten.
 
 Wenn dein Server auf 1.1 aktualisiert ist:
 
+- Halte fest, wie du ein Buch gelesen hast: gedruckt, als E-Book oder als Hörbuch
 - Schnellere und zuverlässigere Büchersuche
 - Mehr Cover zur Auswahl
 - Weniger Duplikate beim Hinzufügen
-- Sieh, ob du gedruckt, als E-Book oder als Hörbuch gelesen hast
