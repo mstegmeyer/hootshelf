@@ -36,7 +36,7 @@ export const searchLibrary = defineTool({
   name: "search_library",
   description:
     "Finds books in the household's library, a page at a time. Without any argument it lists every book. A search by text alone also names, under notInLibrary, books that are known but not owned (borrowed, wanted or read), and suggests close books when nothing matches.",
-  input: z.object({
+  input: z.strictObject({
     text: z
       .string()
       .trim()
@@ -124,7 +124,7 @@ export const getBook = defineTool({
   name: "get_book",
   description:
     "Everything about one book: details, printed copies with their place and who has them, files, whom it is borrowed from, and the person's own reading. Also answers for a book the household does not own. What it does not have is left out.",
-  input: z.object({
+  input: z.strictObject({
     bookId,
   }),
   writes: false,
@@ -174,7 +174,7 @@ export const lookUpBook = defineTool({
   description:
     "Asks the book catalogues about a book, by ISBN or by title and author; give exactly one of the two. It changes nothing. Under known, each result names the books Hootshelf already has that may be the same one.",
   input: z
-    .object({
+    .strictObject({
       isbn: z.string().optional().describe("ISBN-10 or ISBN-13"),
       text: z
         .string()

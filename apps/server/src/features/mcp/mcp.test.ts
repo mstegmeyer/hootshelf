@@ -213,6 +213,19 @@ describe("/mcp", () => {
     }
   });
 
+  it("refuses a field that a tool does not know, in every tool", async () => {
+    const { app, createKey } = await setup();
+    const { client, call } = await connectMcp(app, (await createKey()).secret);
+    const listed = (await client.listTools()).tools;
+    expect(listed).toHaveLength(tools.length);
+    for (const { name, inputSchema } of listed) {
+      expect(inputSchema.additionalProperties, name).toBe(false);
+      const { data } = await call(name, { colour: "red" });
+      expect(data.error?.code, name).toBe("validation_failed");
+      expect(data.error.message, name).toContain('"colour"');
+    }
+  });
+
   it("offers a read key only the tools that do not write", async () => {
     const { app } = await setup();
     const offered = [

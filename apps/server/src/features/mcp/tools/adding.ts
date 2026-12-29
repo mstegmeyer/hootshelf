@@ -268,7 +268,7 @@ export const addBook = defineTool({
   description:
     "Adds a book that Hootshelf does not have yet: as owned (a printed copy of the household's), borrowed (from someone) or wanted (on the person's want-to-read list). Give a title, or only an isbn to take the details from the book catalogues. With a title no catalogue is asked: the given details are saved, and the isbn with them. With only an isbn, authors, pageCount, publishedYear, language and format that are given too win over the catalogue's. A book that is in Hootshelf already gets a copy or a loan with add_to_book instead. When the answer is done: false, nothing was added; do what it says.",
   input: z
-    .object({
+    .strictObject({
       isbn: z.string().optional().describe("ISBN-10 or ISBN-13"),
       title: BookFields.shape.title.optional(),
       authors: z
@@ -453,7 +453,7 @@ export const addToBook = defineTool({
   description:
     "Adds to a book Hootshelf already has: one more printed copy of the household's, or a loan of it borrowed from someone. An isbn of the edition is stored with the book as well; one that another book has is refused. When the answer is done: false, nothing was changed; do what it says.",
   input: z
-    .object({
+    .strictObject({
       bookId,
       as: z
         .enum(["copy", "borrowed"])
@@ -475,13 +475,14 @@ export const addToBook = defineTool({
     })
     .superRefine((input, ctx) => {
       const borrowed = input.as === "borrowed";
+      const refuse = (path: string, message: string) =>
+        ctx.addIssue({ code: "custom", path: [path], message });
       refuseStray(ctx, input, { borrowed, printed: !borrowed });
       if (!borrowed && input.day !== undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["day"],
-          message: "goes only with borrowed",
-        });
+        refuse("day", "goes only with borrowed");
+      }
+      if (borrowed && input.differentFrom.length) {
+        refuse("differentFrom", "goes only with copy");
       }
     }),
   writes: true,

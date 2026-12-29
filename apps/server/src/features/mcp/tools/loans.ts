@@ -59,7 +59,7 @@ export const listLoans = defineTool({
   name: "list_loans",
   description:
     "The household's loans, one list at a time: lent (our books that others have now), borrowed (others' books that we have now) or returned (finished loans of both kinds, last returned first). lent and borrowed come newest first; with today, overdue loans come first, the longest overdue first, and are marked overdue.",
-  input: z.object({
+  input: z.strictObject({
     list: z.enum(["lent", "borrowed", "returned"]),
     today: z.iso
       .date()
@@ -148,7 +148,7 @@ export const lendBook = defineTool({
   name: "lend_book",
   description:
     "Records that the household lends a printed copy of a book to someone. A name is matched ignoring case and accents. When the answer is done: false, ask the person which copy or whom they mean.",
-  input: z.object({
+  input: z.strictObject({
     bookId: BookId,
     person: ContactName.describe("The name of whom it is lent to"),
     day: day("the day it was lent"),
@@ -242,7 +242,7 @@ export const returnBook = defineTool({
   name: "return_book",
   description:
     "Records that a loan of a book has ended: a book the household lent is back (direction lent), or one it borrowed was given back (direction borrowed). Only an open loan that fits the direction, and the person and loanId if given, is ended. When the answer is done: false, nothing was changed; do what it says.",
-  input: z.object({
+  input: z.strictObject({
     bookId: BookId,
     direction: z
       .enum(["lent", "borrowed"])

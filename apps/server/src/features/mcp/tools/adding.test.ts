@@ -798,6 +798,11 @@ describe("add_to_book", () => {
       [{ ...copy, locationId: unknownId }, "unknown_location"],
       [{ ...copy, day: "2026-01-05" }, "validation_failed"],
       [{ ...copy, person: "Anna" }, "validation_failed"],
+      [{ ...copy, location: "Living room" }, "validation_failed"],
+      [
+        { ...loan, day: "2026-01-05", differentFrom: [book.copies[0].id] },
+        "validation_failed",
+      ],
       [
         { ...loan, format: "paperback", day: "2026-01-05" },
         "validation_failed",
