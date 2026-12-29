@@ -201,14 +201,17 @@ describe("/mcp", () => {
               "start_upload",
             ]
           : [];
-      expect(tools).toHaveLength(access === "write" ? 16 : 7);
+      expect(tools).toHaveLength(access === "write" ? 19 : 10);
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           "get_book",
+          "get_covers",
           "get_download",
+          "list_genres",
           "list_loans",
           "list_locations",
           "list_reading",
+          "list_series",
           "look_up_book",
           "search_library",
           ...writing,

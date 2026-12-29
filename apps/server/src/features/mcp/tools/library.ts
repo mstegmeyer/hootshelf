@@ -52,7 +52,9 @@ export const searchLibrary = defineTool({
       .trim()
       .min(1)
       .optional()
-      .describe("A genre's name, or none for books without a genre"),
+      .describe(
+        "A genre's name, from list_genres, or none for books without a genre",
+      ),
     status: libraryFilters.reading.describe(
       "The person's own reading status: want (to read), reading, read, abandoned, or none",
     ),
@@ -62,6 +64,9 @@ export const searchLibrary = defineTool({
     availability: libraryFilters.availability.describe(
       "lent: every printed copy is lent out to someone; shelf: all other books",
     ),
+    missing: libraryFilters.missing.describe(
+      "cover: only books without a cover; isbn: only books without an ISBN",
+    ),
     sort: z
       .enum(["added", "title", "author"])
       .optional()
@@ -70,7 +75,7 @@ export const searchLibrary = defineTool({
   }),
   writes: false,
   async run({ api }, { text, genre, status, limit, ...rest }) {
-    const { locationId, format, availability, sort, cursor } = rest;
+    const { locationId, format, availability, missing, sort, cursor } = rest;
     const page = await unwrap(
       api.books.$get({
         query: {
@@ -80,6 +85,7 @@ export const searchLibrary = defineTool({
           locationId,
           format,
           availability,
+          missing,
           sort,
           cursor,
           limit: String(limit),
@@ -92,6 +98,7 @@ export const searchLibrary = defineTool({
       locationId,
       format,
       availability,
+      missing,
       cursor,
     ].some(Boolean);
     // Neither of the two routes below knows the other filters.

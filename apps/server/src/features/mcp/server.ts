@@ -2,9 +2,11 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { version } from "../../config.ts";
 import type { Caller, Tool } from "./tool.ts";
 import { addBook, addToBook } from "./tools/adding.ts";
+import { getCovers } from "./tools/covers.ts";
 import { editBook, setCover } from "./tools/editing.ts";
 import { getDownload, startUpload } from "./tools/files.ts";
 import { getBook, lookUpBook, searchLibrary } from "./tools/library.ts";
+import { listGenres, listSeries } from "./tools/lists.ts";
 import { lendBook, listLoans, returnBook } from "./tools/loans.ts";
 import { listLocations } from "./tools/locations.ts";
 import { listReading, logProgress, setReadingStatus } from "./tools/reading.ts";
@@ -17,11 +19,14 @@ export const tools: Tool[] = [
   addToBook,
   editBook,
   getBook,
+  getCovers,
   getDownload,
   lendBook,
+  listGenres,
   listLoans,
   listLocations,
   listReading,
+  listSeries,
   logProgress,
   lookUpBook,
   returnBook,
