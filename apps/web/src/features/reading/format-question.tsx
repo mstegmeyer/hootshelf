@@ -72,7 +72,8 @@ function FormatChoices({
     onError: () => {
       pending.current = null;
     },
-    onSettled: () => refreshReading(queryClient),
+    // Not awaited: the question would stay open until the reloads are done.
+    onSettled: () => void refreshReading(queryClient),
   });
 
   const details: Record<ReadFormat, () => string> = {
@@ -106,7 +107,7 @@ function FormatChoices({
             onClick={() =>
               save.mutate(value, { onSuccess: () => onClose(value) })
             }
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar"
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar disabled:cursor-default disabled:opacity-60"
           >
             <FormatIcon format={value} size={20} />
             <span className="flex min-w-0 flex-col">

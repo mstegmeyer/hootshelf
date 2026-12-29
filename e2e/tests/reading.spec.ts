@@ -996,3 +996,22 @@ test("without the book's details there is no question", async ({ page }) => {
   await expect(undoButton(page)).toBeVisible();
   await expect(formatQuestion(page)).toHaveCount(0);
 });
+
+test("an answer closes the question before the reloads are done", async ({
+  page,
+}) => {
+  await openBookInTwoForms(page);
+  await clickFinished(page);
+  const question = formatQuestion(page);
+  await expect(question).toBeVisible();
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/v1/**", async (route) => {
+    if (route.request().method() === "GET") await held.promise;
+    await route.continue();
+  });
+
+  await question.getByRole("button", { name: /^E-book/ }).click();
+  await expect(question).toBeHidden();
+  await expect(undoButton(page)).toBeVisible();
+  held.resolve();
+});
