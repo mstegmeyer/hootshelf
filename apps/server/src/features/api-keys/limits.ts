@@ -30,5 +30,5 @@ export function keyMay(
   return !(method === "POST" && route === "/books/remove");
 }
 
-export const keyNotAllowed = () =>
-  new ApiError(403, "key_not_allowed", "This API key may not do this");
+export const keyNotAllowed = (message = "This API key may not do this") =>
+  new ApiError(403, "key_not_allowed", message);

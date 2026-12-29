@@ -87,32 +87,18 @@ function createRequireUser(rateLimiter: BasicAuthRateLimiter, passes: Passes) {
     }
 
     const secret = sentKey(authHeader);
-    if (secret) {
-      const caller = verifyApiKey(c.var.db, c.var.clock, secret);
-      if (!caller) throw new ApiError(401, "unauthorized", "Not signed in");
-      if (!keyMay(caller.apiKey.access, c.req.method, c.req.path)) {
-        throw keyNotAllowed();
-      }
-      c.set("user", caller.user);
-      c.set("apiKey", caller.apiKey);
-      await next();
-      return;
-    }
-
     const passSecret = sentBearer(authHeader, passPrefix);
-    if (passSecret) {
-      const pass = passes.find(passSecret);
-      const caller = pass && findApiKey(c.var.db, pass.keyId);
-      if (!pass || !caller) {
-        throw new ApiError(401, "unauthorized", "Not signed in");
-      }
+    if (secret || passSecret) {
+      const pass = passSecret ? passes.find(passSecret) : null;
+      const caller = secret
+        ? verifyApiKey(c.var.db, c.var.clock, secret)
+        : pass && findApiKey(c.var.db, pass.keyId);
+      if (!caller) throw new ApiError(401, "unauthorized", "Not signed in");
       const { method, path } = c.req;
-      if (
-        !passMay(pass.target, method, path) ||
-        !keyMay(caller.apiKey.access, method, path)
-      ) {
-        throw keyNotAllowed();
+      if (pass && !passMay(pass.target, method, path)) {
+        throw keyNotAllowed("This pass opens only its own upload or file");
       }
+      if (!keyMay(caller.apiKey.access, method, path)) throw keyNotAllowed();
       c.set("user", caller.user);
       c.set("apiKey", caller.apiKey);
       await next();

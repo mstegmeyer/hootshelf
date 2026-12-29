@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { bookFile, user } from "../../db/schema.ts";
+import { apiKey, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { addAudiobook, addEbook, bareBook } from "../../test/books.ts";
 import { testClock } from "../../test/clock.ts";
@@ -49,15 +49,14 @@ async function setup() {
       body: method === "PUT" ? "x" : undefined,
     });
     const text = res.ok ? "" : await res.text();
-    return {
-      status: res.status,
-      code: text ? JSON.parse(text).error.code : undefined,
-    };
+    const error = text ? JSON.parse(text).error : undefined;
+    return { status: res.status, code: error?.code, message: error?.message };
   };
   return { ...app, clock, token, key, passFor, send };
 }
 
 const refused = { status: 403, code: "key_not_allowed" };
+const notItsOwn = "This pass opens only its own upload or file";
 const unknown = { status: 401, code: "unauthorized" };
 const piece = (id: string) =>
   `/uploads/${id}/files?name=a.epub&offset=0&total=1`;
@@ -90,7 +89,10 @@ describe("passes", () => {
       const got = await send(secret, method, path);
       expect([method, path, got.status]).toEqual([method, path, 403]);
     }
-    expect(await send(secret, "POST", "/books")).toEqual(refused);
+    expect(await send(secret, "POST", "/books")).toEqual({
+      ...refused,
+      message: notItsOwn,
+    });
   });
 
   it("opens its file and its tracks only", async () => {
@@ -135,9 +137,21 @@ describe("passes", () => {
       expect([method, path, await send(forEbook, method, path)]).toEqual([
         method,
         path,
-        refused,
+        { ...refused, message: notItsOwn },
       ]);
     }
+  });
+
+  it("never does more than its key", async () => {
+    const { db, token, startUpload, passFor, send } = await setup();
+    const id = await startUpload(token);
+    const { secret } = await passFor({ upload: id });
+
+    db.update(apiKey).set({ access: "read" }).run();
+    expect(await send(secret, "PUT", piece(id))).toEqual({
+      ...refused,
+      message: "This API key may not do this",
+    });
   });
 
   it("ends after an hour", async () => {
@@ -147,7 +161,7 @@ describe("passes", () => {
     clock.advance(passLifetimeMs - 1);
     expect((await send(secret, "PUT", piece(id))).status).toBe(200);
     clock.advance(1);
-    expect(await send(secret, "GET", `/uploads/${id}`)).toEqual(unknown);
+    expect(await send(secret, "GET", `/uploads/${id}`)).toMatchObject(unknown);
   });
 
   it("ends with its key", async () => {
@@ -156,10 +170,12 @@ describe("passes", () => {
     const id = await startUpload(token);
     const { secret } = await passFor({ upload: id });
     const put = () => send(secret, "PUT", piece(id));
-    expect(await send("hootpass_unknown", "PUT", piece(id))).toEqual(unknown);
+    expect(await send("hootpass_unknown", "PUT", piece(id))).toMatchObject(
+      unknown,
+    );
 
     db.update(user).set({ banned: true }).where(eq(user.role, "admin")).run();
-    expect(await put()).toEqual(unknown);
+    expect(await put()).toMatchObject(unknown);
     db.update(user).set({ banned: false }).where(eq(user.role, "admin")).run();
     expect((await put()).status).toBe(200);
 
@@ -167,7 +183,7 @@ describe("passes", () => {
       method: "DELETE",
       token,
     });
-    expect(await put()).toEqual(unknown);
+    expect(await put()).toMatchObject(unknown);
   });
 
   it("is no key for /mcp", async () => {
