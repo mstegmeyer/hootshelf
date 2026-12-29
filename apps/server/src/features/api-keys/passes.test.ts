@@ -60,11 +60,9 @@ describe("passes", () => {
     expect(expiresAt).toBe(start + passLifetimeMs);
 
     expect((await send(secret, "PUT", piece(id))).status).toBe(200);
-    // The upload's one byte is no EPUB: the route was reached.
-    expect((await send(secret, "GET", `/uploads/${id}`)).code).toBe(
-      "unreadable_file",
-    );
     for (const [method, path] of [
+      // It tells the library's matches, with loans and reading status.
+      ["GET", `/uploads/${id}`],
       ["GET", `/uploads/${other}`],
       ["PUT", piece(other)],
       ["DELETE", `/uploads/${id}`],
@@ -150,7 +148,7 @@ describe("passes", () => {
     clock.advance(passLifetimeMs - 1);
     expect((await send(secret, "PUT", piece(id))).status).toBe(200);
     clock.advance(1);
-    expect(await send(secret, "GET", `/uploads/${id}`)).toMatchObject(unknown);
+    expect(await send(secret, "PUT", piece(id))).toMatchObject(unknown);
   });
 
   it("ends with its key", async () => {

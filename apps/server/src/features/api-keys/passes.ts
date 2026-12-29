@@ -42,10 +42,8 @@ export function passMay(
   path: string,
 ): boolean {
   if ("upload" in target) {
-    const upload = `${apiRoot}/uploads/${target.upload}`;
     return (
-      (method === "PUT" && path === `${upload}/files`) ||
-      (method === "GET" && path === upload)
+      method === "PUT" && path === `${apiRoot}/uploads/${target.upload}/files`
     );
   }
   const file = `${apiRoot}/files/${target.file}`;
