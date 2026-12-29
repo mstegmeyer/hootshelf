@@ -791,7 +791,7 @@ function Result({
         {edition.length > 0 && (
           <Text style={styles.resultDetail}>{edition.join(" · ")}</Text>
         )}
-        {isInLibrary(candidate.matches) && (
+        {isInLibrary(candidate) && (
           <Text style={styles.inLibrary}>{t("add.inYourLibrary")}</Text>
         )}
       </View>

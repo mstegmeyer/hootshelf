@@ -1,6 +1,8 @@
 // The plan for adding to a book that is already in the library, shared by the
 // web and the phone. Inputs are plain types: the fields the rule reads.
 
+import { mayBeOtherVolume } from "./title-match.ts";
+
 export type MatchFormat = "paperback" | "hardcover" | "other";
 export type MatchFileFormat = "epub" | "pdf" | "audio";
 
@@ -55,22 +57,36 @@ export const isbnMatchOf = <M extends Pick<PlanMatch, "reason">>(
   matches: readonly M[],
 ) => matches.find((match) => match.reason === "isbn") ?? null;
 
+type NamedMatch = { reason: string; book: { title: string } };
+
+/**
+ * Whether a match of the book called `title` is that book beyond doubt. One
+ * that may be another volume is only offered: nothing is added to it unasked.
+ */
+export const isCertainMatch = (title: string, match: NamedMatch) =>
+  match.reason === "isbn" || !mayBeOtherVolume(title, match.book.title);
+
 /**
  * Whether the household holds a book that a catalogue result matches, by its
  * ISBN or by its title and author: a copy, a file or a borrowed one.
  */
-export const isInLibrary = (
-  matches: readonly {
+export const isInLibrary = ({
+  title,
+  matches,
+}: {
+  title: string;
+  matches: readonly (NamedMatch & {
     copies: readonly unknown[];
     files: readonly unknown[];
     borrowed: unknown;
-  }[],
-) =>
+  })[];
+}) =>
   matches.some(
     (match) =>
-      match.copies.length > 0 ||
-      match.files.length > 0 ||
-      Boolean(match.borrowed),
+      isCertainMatch(title, match) &&
+      (match.copies.length > 0 ||
+        match.files.length > 0 ||
+        Boolean(match.borrowed)),
   );
 
 /**

@@ -135,6 +135,7 @@ export {
   extraIsbns,
   hasReadingUnchanged,
   isbnMatchOf,
+  isCertainMatch,
   isInLibrary,
   type MatchAction,
   matchesToChoose,
@@ -264,6 +265,7 @@ export {
   mayBeSameBook,
   searchQuery,
   sharesMainTitle,
+  withoutBrackets,
 } from "./title-match.ts";
 export {
   readTranscript,

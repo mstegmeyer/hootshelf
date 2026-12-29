@@ -488,6 +488,55 @@ describe("the e-book batch of the import folder", () => {
     expect(existsSync(join(app.importDir, "Dune.epub"))).toBe(false);
   });
 
+  it("proposes a new book beside one that may be another volume", async () => {
+    const app = await setup();
+    const authors = ["Eiichiro Oda"];
+    const first = bareBook(app.db, { title: "One Piece", authors });
+    app.put("1.epub", buildEpub({ title: "One Piece", authors }));
+    await app.apply([{ key: "1.epub", action: "attach", bookId: first }]);
+    const volume = buildEpub({ title: "One Piece (Band 2)", authors });
+    app.put("2.epub", volume);
+    const proposed = async () => (await app.propose())[0];
+    expect(await proposed()).toMatchObject({
+      proposal: "new",
+      bookId: null,
+      problem: null,
+      matches: [{ book: { id: first }, reason: "title_author" }],
+    });
+
+    const second = bareBook(app.db, { title: "One Piece (Band 2)", authors });
+    expect(await proposed()).toMatchObject({
+      proposal: "attach",
+      bookId: second,
+      matches: [{ book: { id: second } }, { book: { id: first } }],
+    });
+
+    await app.apply([{ key: "2.epub", action: "attach", bookId: second }]);
+    app.put("again.epub", volume);
+    expect(await proposed()).toMatchObject({
+      proposal: "skip",
+      problem: { code: "duplicate_file" },
+    });
+  });
+
+  it("proposes to attach files to the book their brackets name the series of", async () => {
+    const app = await setup();
+    const book = bareBook(app.db, {
+      title: "The Mistake",
+      authors: ["Elle Kennedy"],
+    });
+    app.put(
+      "2.epub",
+      buildEpub({
+        title: "The Mistake (Off-Campus Book 2)",
+        authors: ["Kennedy, Elle"],
+      }),
+    );
+    expect(await app.propose()).toMatchObject([
+      { proposal: "attach", bookId: book },
+    ]);
+  });
+
   it("skips a match that has a file of the format already", async () => {
     const app = await setup();
     const { ownedId } = await fill(app);

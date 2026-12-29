@@ -284,6 +284,25 @@ describe("add_book", () => {
     expect((await bookOf(data.book.id)).series.name).toBe("Harry Potter");
   });
 
+  it.each([
+    ["The Mistake (Off-Campus Book 2)", "Kennedy, Elle"],
+    ["The Mistake (Book 2)", "Elle Kennedy"],
+  ])("asks when the library may have %s by %s", async (title, author) => {
+    const { call, books } = await setup();
+    await call("add_book", {
+      title: "The Mistake",
+      authors: ["Elle Kennedy"],
+      as: "owned",
+    });
+    const { data } = await call("add_book", {
+      title,
+      authors: [author],
+      as: "owned",
+    });
+    expect(data.reason).toBe("maybe_known");
+    expect(await books()).toBe(1);
+  });
+
   it("says that the book was added when its loan cannot be read", async () => {
     const { call, books, db } = await setup();
     const prepare = db.$client.prepare.bind(db.$client);

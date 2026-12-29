@@ -445,6 +445,27 @@ describe("POST /api/v1/imports/reading & apply", () => {
     expect(db.select().from(reading).all()).toHaveLength(1);
   });
 
+  it("joins no row to a book whose title is only the same without brackets", async () => {
+    const { db, call } = await setup();
+    await call("/books", "POST", {
+      title: "One Piece",
+      authors: ["Eiichiro Oda"],
+      copy: {},
+    });
+    const csv = [
+      goodreadsHeader,
+      `1,"One Piece (Band 2)",Eiichiro Oda,"Oda, Eiichiro",,="",="",4,4.09,,Paperback,200,1998,1998,2024/05/12,2024/05/01,,,read,,,,,1,0`,
+    ].join("\n");
+    const preview = (await call("/imports/reading", "POST", { csv }))
+      .body as ReadingImportPreview;
+    expect(preview.rows).toMatchObject([{ match: null }]);
+    const applied = await call(`/imports/reading/${preview.id}/apply`, "POST", {
+      rows: [{ index: 0, action: "create" }],
+    });
+    expect(applied.body as ApplyResult).toMatchObject({ createdBooks: 1 });
+    expect(db.select().from(book).all()).toHaveLength(2);
+  });
+
   it("supports batched, resumable catalogue lookups and reports 502 metadata_unavailable", async () => {
     const { call } = await setup();
 

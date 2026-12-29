@@ -1,5 +1,6 @@
 import { readFile, rmdir } from "node:fs/promises";
 import { basename, join, posix } from "node:path";
+import { isCertainMatch } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Deps } from "../../deps.ts";
@@ -116,8 +117,8 @@ async function hasCover(importDir: string, { key, kind, files }: AudioGroup) {
   );
 }
 
-function proposalOf(group: AudioGroup, matches: Match[]) {
-  const [best] = matches;
+function proposalOf(group: AudioGroup, title: string, matches: Match[]) {
+  const best = matches.find((found) => isCertainMatch(title, found));
   let problem = problemOfGroup(group);
   if (!problem && best?.files.some((file) => file.format === "audio")) {
     problem = {
@@ -166,7 +167,7 @@ export async function proposeAudiobooks(
         ? coverUrlOf(key)
         : null,
       matches,
-      ...proposalOf(group, matches),
+      ...proposalOf(group, book.title, matches),
     });
   }
   return { items, nextCursor: page.nextCursor };

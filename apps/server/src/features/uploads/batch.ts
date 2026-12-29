@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, readFile, rm, rmdir, stat } from "node:fs/promises";
 import { extname, join, posix } from "node:path";
-import { sharesMainTitle } from "@hootshelf/core";
+import { isCertainMatch, sharesMainTitle } from "@hootshelf/core";
 import { ApiError, type ErrorCode, fsErrorCode } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
 import type { Paths } from "../../config.ts";
@@ -321,7 +321,7 @@ function proposalOf(
       read.files.map((file) => file.staged.sha256),
     ) ?? null;
   const formats = read.files.map((file) => file.staged.format);
-  const [best] = matches;
+  const best = matches.find((found) => isCertainMatch(book.title, found));
   let problem: Problem | null = null;
   if (duplicateOf) {
     problem = {
@@ -360,9 +360,9 @@ function proposalOf(
  * What the import folder's e-books would become: for each group, the book
  * the files describe, the books of the library it matches (by ISBN, also one
  * printed in the text, else by title and first author), and a proposal: attach
- * the files to the first match, add a new book, or skip it, when the files are
- * in the library already, the match has a file of their format, or they cannot
- * be read.
+ * the files to the first certain match, add a new book, or skip it, when the
+ * files are in the library already, the match has a file of their format, or
+ * they cannot be read.
  * Without a `limit`, all of them.
  */
 export async function proposeBatch(
