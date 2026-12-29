@@ -18,6 +18,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { FormatSymbol } from "../books/format-symbol.tsx";
 import { useGenreName } from "../genres/genre-name.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
@@ -27,7 +28,11 @@ import { readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
-import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
+import {
+  useLoadState,
+  usePullToRefresh,
+  useSyncState,
+} from "../sync/refresh.ts";
 import { BarRows } from "./bar-rows.tsx";
 import { showBooks } from "./books-sheet.tsx";
 import { Card } from "./card.tsx";
@@ -52,7 +57,14 @@ export function StatisticsScreen() {
 
 function StatisticsPage() {
   const styles = useThemed(themedStyles);
-  const { t, i18n } = useTranslation(["statistics", "genres", "common"]);
+  const { t, i18n } = useTranslation([
+    "statistics",
+    "genres",
+    "common",
+    "library",
+  ]);
+  const colors = useColors();
+  const { readFormat } = useSyncState();
   const format = useFormat();
   const genreName = useGenreName();
   const userId = useSession().user?.id;
@@ -290,6 +302,43 @@ function StatisticsPage() {
                   })}`}
               </Text>
             </Card>
+            {readFormat &&
+              stats.byFormat.some((row) => row.format !== null) && (
+                <Card title={t("byFormat.title")}>
+                  <BarRows
+                    wideLabels
+                    rows={stats.byFormat.map((row) => {
+                      const label = row.format
+                        ? t(`library:format.${row.format}`)
+                        : t("byFormat.none");
+                      return {
+                        id: row.format ?? "none",
+                        label,
+                        books: row.books,
+                        muted: row.format === null,
+                        icon: (
+                          <View style={styles.formatIcon}>
+                            {row.format && (
+                              <FormatSymbol
+                                format={row.format}
+                                size={17}
+                                color={colors.inkMuted}
+                              />
+                            )}
+                          </View>
+                        ),
+                        onPress: () =>
+                          showBooks(shownUser, {
+                            kind: "format",
+                            year,
+                            format: row.format ?? "none",
+                            name: label,
+                          }),
+                      };
+                    })}
+                  />
+                </Card>
+              )}
             <Card title={t("byGenre.title")}>
               {stats.byGenre.length === 0 ? (
                 <Text style={styles.note}>{t("byGenre.none", { year })}</Text>
@@ -431,6 +480,7 @@ const themedStyles = themed((colors) =>
       fontVariant: ["tabular-nums"],
     },
     tileNote: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
+    formatIcon: { width: 18 },
     note: { fontSize: 13, lineHeight: 20, color: colors.inkMuted },
   }),
 );
