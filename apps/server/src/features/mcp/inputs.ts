@@ -25,6 +25,11 @@ export const paging = (items: string) => ({
 
 export function isbn13Of(isbn: string) {
   const isbn13 = normalizeIsbn(isbn);
-  if (!isbn13) throw new Refusal("invalid_isbn", "Not a valid ISBN");
+  if (!isbn13) {
+    throw new Refusal(
+      "invalid_isbn",
+      `Not a valid ISBN: ${JSON.stringify(isbn)}`,
+    );
+  }
   return isbn13;
 }

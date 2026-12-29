@@ -7,17 +7,20 @@ import { uploadId } from "../inputs.ts";
 import { defineTool } from "../tool.ts";
 import { heldFiles, readUpload } from "../uploads.ts";
 
-const needsTerminal =
+export const needsTerminal =
   "It needs a terminal that can run commands; in a chat app without one, tell the person to use the web app.";
 
-const isoTime = (time: number) => new Date(time).toISOString();
+export const isoTime = (time: number) => new Date(time).toISOString();
 
 /** A redirect ends the command, or it would report success with nothing done. */
-const noRedirect = "-L --max-redirs 0";
+export const noRedirect = "-L --max-redirs 0";
+
+/** Ends a script unless `$f` is a file it can send. */
+export const assertReadable = `[ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "not a readable file, or empty: $f" >&2; exit 1; }`;
 
 /** Takes no text from outside: the agent's shell runs it. */
 const script = (pass: string, address: string) => `f='PATH_TO_FILE'; o=0
-[ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "not a readable file, or empty: $f" >&2; exit 1; }
+${assertReadable}
 size=$(wc -c < "$f" | tr -d ' ')
 while [ "$o" -lt "$size" ]; do
   tail -c +$((o + 1)) "$f" | head -c ${maxPieceBytes} | curl -sS --fail-with-body ${noRedirect} -X PUT \\
@@ -27,12 +30,17 @@ while [ "$o" -lt "$size" ]; do
   o=$((o + ${maxPieceBytes}))
 done`;
 
+export const pathNote =
+  "Replace PATH_TO_FILE by the file's full path, and write every ' in it as '\\''.";
+export const redirectNote =
+  "If curl reports a redirect (error 47), the server's BASE_URL is not set to the address it is reached under, which the person has to change.";
+
 const next = [
   "Run script with sh once per file; it needs curl 7.87 or newer.",
-  "Replace PATH_TO_FILE by the file's full path, and write every ' in it as '\\''.",
+  pathNote,
   "An upload holds one e-book (EPUB or PDF), or the files of one audiobook: send all audio files before any VTT files.",
   `A file is sent under its own name. For an audiobook in several folders with the same file names, replace "name=$(basename "$f")" by the folder and name in single quotes, as in 'name=CD 1/01.mp3', with every ' written as '\\''.`,
-  "If curl reports a redirect (error 47), the server's BASE_URL is not set to the address it is reached under, which the person has to change.",
+  redirectNote,
   "files names what the upload holds: leave out what is complete, and to go on with a file that is not, set o to its size.",
   "If curl reports 401, call start_upload with this uploadId for a new pass.",
   "When all is sent, call look_up_book with this uploadId.",

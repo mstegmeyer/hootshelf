@@ -187,7 +187,9 @@ describe("/mcp", () => {
       );
       const { tools } = await client.listTools();
       const destructive =
-        access === "write" ? ["log_progress", "set_reading_status"] : [];
+        access === "write"
+          ? ["edit_book", "log_progress", "set_cover", "set_reading_status"]
+          : [];
       const writing =
         access === "write"
           ? [
@@ -199,7 +201,7 @@ describe("/mcp", () => {
               "start_upload",
             ]
           : [];
-      expect(tools).toHaveLength(access === "write" ? 14 : 7);
+      expect(tools).toHaveLength(access === "write" ? 16 : 7);
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           "get_book",

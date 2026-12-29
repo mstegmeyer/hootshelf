@@ -96,7 +96,9 @@ function createRequireUser(rateLimiter: BasicAuthRateLimiter, passes: Passes) {
       if (!caller) throw new ApiError(401, "unauthorized", "Not signed in");
       const { method, path } = c.req;
       if (pass && !passMay(pass.target, method, path)) {
-        throw keyNotAllowed("This pass opens only its own upload or file");
+        throw keyNotAllowed(
+          "This pass opens only its own upload, file or cover",
+        );
       }
       if (!keyMay(caller.apiKey.access, method, path)) throw keyNotAllowed();
       c.set("user", caller.user);

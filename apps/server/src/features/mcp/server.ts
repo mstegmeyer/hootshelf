@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { version } from "../../config.ts";
 import type { Caller, Tool } from "./tool.ts";
 import { addBook, addToBook } from "./tools/adding.ts";
+import { editBook, setCover } from "./tools/editing.ts";
 import { getDownload, startUpload } from "./tools/files.ts";
 import { getBook, lookUpBook, searchLibrary } from "./tools/library.ts";
 import { lendBook, listLoans, returnBook } from "./tools/loans.ts";
@@ -14,6 +15,7 @@ const instructions =
 export const tools: Tool[] = [
   addBook,
   addToBook,
+  editBook,
   getBook,
   getDownload,
   lendBook,
@@ -24,6 +26,7 @@ export const tools: Tool[] = [
   lookUpBook,
   returnBook,
   searchLibrary,
+  setCover,
   setReadingStatus,
   startUpload,
 ];
