@@ -4,6 +4,8 @@ import { Refusal } from "./api.ts";
 
 export const bookId = z.uuid().describe("The book's id, from search_library");
 
+export const uploadId = z.uuid().describe("An upload's id, from start_upload");
+
 /** The input of a tool that answers its `items` a page at a time. */
 export const paging = (items: string) => ({
   cursor: z

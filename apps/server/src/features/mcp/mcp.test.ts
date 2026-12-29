@@ -196,11 +196,14 @@ describe("/mcp", () => {
               "add_to_book",
               "lend_book",
               "return_book",
+              "start_upload",
             ]
           : [];
+      expect(tools).toHaveLength(access === "write" ? 14 : 7);
       expect(tools.map((tool) => tool.name).sort()).toEqual(
         [
           "get_book",
+          "get_download",
           "list_loans",
           "list_locations",
           "list_reading",

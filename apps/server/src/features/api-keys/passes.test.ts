@@ -1,27 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import { apiKey, bookFile, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { addAudiobook, addEbook, bareBook } from "../../test/books.ts";
 import { testClock } from "../../test/clock.ts";
 import { connectMcp } from "../../test/mcp.ts";
-import { tools } from "../mcp/server.ts";
-import { defineTool } from "../mcp/tool.ts";
 import { type PassTarget, passLifetimeMs } from "./passes.ts";
-
-// No tool hands out a pass yet, so the test offers one of its own.
-const handOut = defineTool({
-  name: "hand_out",
-  description: "hand_out",
-  input: z.object({
-    upload: z.string().optional(),
-    file: z.string().optional(),
-  }),
-  writes: false,
-  run: async (caller, input) => caller.issuePass(input as PassTarget),
-});
-tools.push(handOut);
 
 const start = 1_700_000_000_000;
 
@@ -36,11 +20,16 @@ async function setup() {
   });
   const key = (await res.json()) as { apiKey: { id: string }; secret: string };
   const { call } = await connectMcp(app.app, key.secret);
-  const passFor = async (target: PassTarget) =>
-    (await call("hand_out", target)).data as {
-      secret: string;
-      expiresAt: number;
+  const passFor = async (target: PassTarget) => {
+    const { data } =
+      "upload" in target
+        ? await call("start_upload", { uploadId: target.upload })
+        : await call("get_download", { fileId: target.file });
+    return {
+      secret: data.pass as string,
+      expiresAt: Date.parse(data.expiresAt),
     };
+  };
   /** The status a request with `secret` gets, and its error code. */
   const send = async (secret: string, method: string, path: string) => {
     const res = await app.app.request(`/api/v1${path}`, {
@@ -52,7 +41,7 @@ async function setup() {
     const error = text ? JSON.parse(text).error : undefined;
     return { status: res.status, code: error?.code, message: error?.message };
   };
-  return { ...app, clock, token, key, passFor, send };
+  return { ...app, call, clock, token, key, passFor, send };
 }
 
 const refused = { status: 403, code: "key_not_allowed" };
@@ -188,7 +177,7 @@ describe("passes", () => {
 
   it("is no key for /mcp", async () => {
     const app = await setup();
-    const { secret } = await app.passFor({ upload: "u" });
+    const secret = (await app.call("start_upload")).data.pass as string;
     await expect(connectMcp(app.app, secret)).rejects.toThrow();
     const res = await app.app.request("/mcp", {
       method: "POST",

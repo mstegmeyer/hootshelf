@@ -4,7 +4,7 @@ import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { libraryFilters } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
-import { bookId, isbn13Of, paging } from "../inputs.ts";
+import { bookId, isbn13Of, paging, uploadId } from "../inputs.ts";
 import {
   bookLine,
   borrowedFrom,
@@ -19,6 +19,13 @@ import {
   seriesLine,
 } from "../shapes.ts";
 import { defineTool } from "../tool.ts";
+import {
+  type Contents,
+  contentsOf,
+  fileCandidate,
+  formatOf,
+  protectedNote,
+} from "../uploads.ts";
 
 async function genreId(api: Api, name: string) {
   const { items } = await unwrap(api.genres.$get());
@@ -176,10 +183,82 @@ export const getBook = defineTool({
   },
 });
 
+type Found = InferResponseType<
+  Api["metadata"]["search"]["$get"],
+  200
+>["items"][number];
+
+const resultLine = (result: Found) => ({
+  isbn: result.isbn13 ?? undefined,
+  ...cutWords(result),
+  publishedYear: result.publishedYear ?? undefined,
+  publisher: cut(result.publisher, 200),
+  pageCount: result.pageCount ?? undefined,
+  known: result.matches.map((match) =>
+    knownLine({
+      ...match,
+      match: match.reason,
+      inLibrary: isOwned(match),
+    }),
+  ),
+  outsideText: outside(result.description, 500),
+});
+
+function uploadShape(contents: Contents) {
+  const { kind, size } = contents;
+  return contents.kind === "ebook"
+    ? {
+        kind,
+        format: formatOf(contents),
+        size,
+        isProtected: contents.isProtected || undefined,
+      }
+    : {
+        kind,
+        size,
+        length: clock(contents.duration),
+        tracks: contents.tracks,
+        chapters: contents.chapters,
+      };
+}
+
+/** look_up_book with an upload: what it holds, and its book as the file tells it. */
+async function lookAtUpload(api: Api, id: string) {
+  const contents = await contentsOf(api, id);
+  const candidate = fileCandidate(contents);
+  const matches =
+    contents.kind === "ebook"
+      ? (contents.candidate?.matches ?? [])
+      : contents.candidate.matches;
+  const notes: string[] = [];
+  if (!candidate) {
+    notes.push("The file names no title, so add_book needs a title.");
+  }
+  if (contents.kind === "ebook" && contents.isProtected) {
+    notes.push(protectedNote);
+  }
+  const narrators =
+    contents.kind === "audiobook"
+      ? contents.candidate.narrators.flatMap((name) => cut(name, 200) ?? [])
+      : [];
+  return {
+    upload: uploadShape(contents),
+    results: candidate
+      ? [
+          {
+            ...resultLine({ ...candidate, matches }),
+            narrators: narrators.length ? narrators.slice(0, 100) : undefined,
+          },
+        ]
+      : [],
+    notes: notes.length ? notes : undefined,
+  };
+}
+
 export const lookUpBook = defineTool({
   name: "look_up_book",
   description:
-    "Asks the book catalogues about a book, by ISBN or by title and author; give exactly one of the two. It changes nothing. Under known, each result names the books Hootshelf already has that may be the same one.",
+    "Asks the book catalogues about a book, by ISBN or by title and author, or tells what an upload (uploadId, from start_upload) holds and what its file says about the book; give exactly one of the three. It changes nothing. Under known, each result names the books Hootshelf already has that may be the same one.",
   input: z
     .strictObject({
       isbn: z.string().optional().describe("ISBN-10 or ISBN-13"),
@@ -190,16 +269,19 @@ export const lookUpBook = defineTool({
         .max(200)
         .optional()
         .describe("Title, author or both"),
+      uploadId: uploadId.optional(),
     })
-    .refine((input) => (input.isbn === undefined) !== !input.text, {
-      message: "Give either isbn or text",
-    }),
+    .refine(
+      (input) =>
+        [input.isbn, input.text, input.uploadId].filter(
+          (value) => value !== undefined,
+        ).length === 1,
+      { message: "Give either isbn, text or uploadId" },
+    ),
   writes: false,
-  async run({ api }, { isbn, text = "" }) {
-    let found: InferResponseType<
-      Api["metadata"]["search"]["$get"],
-      200
-    >["items"];
+  async run({ api }, { isbn, text = "", uploadId }) {
+    if (uploadId !== undefined) return lookAtUpload(api, uploadId);
+    let found: Found[];
     if (isbn === undefined) {
       const query = { q: text };
       found = (await unwrap(api.metadata.search.$get({ query }))).items;
@@ -208,22 +290,6 @@ export const lookUpBook = defineTool({
       const param = { isbn: isbn13Of(isbn) };
       found = [await unwrap(api.metadata.isbn[":isbn"].$get({ param }))];
     }
-    return {
-      results: found.map((result) => ({
-        isbn: result.isbn13 ?? undefined,
-        ...cutWords(result),
-        publishedYear: result.publishedYear ?? undefined,
-        publisher: cut(result.publisher, 200),
-        pageCount: result.pageCount ?? undefined,
-        known: result.matches.map((match) =>
-          knownLine({
-            ...match,
-            match: match.reason,
-            inLibrary: isOwned(match),
-          }),
-        ),
-        outsideText: outside(result.description, 500),
-      })),
-    };
+    return { results: found.map(resultLine) };
   },
 });

@@ -1,5 +1,4 @@
 import { extraIsbns, fold, maxPages } from "@hootshelf/core";
-import type { InferResponseType } from "hono/client";
 import { z } from "zod";
 import { bookFormats } from "../../../db/schema.ts";
 import { comparable } from "../../books/matches.ts";
@@ -7,24 +6,27 @@ import { BookFields } from "../../books/routes.ts";
 import { ContactName } from "../../contacts/routes.ts";
 import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
-import { bookId, isbn13Of } from "../inputs.ts";
+import {
+  bookWith,
+  dayNeeded,
+  fromCandidate,
+  holdings,
+  lookUp,
+  sameBooks,
+  takenFrom,
+  unknownSeries,
+  withIsbn,
+} from "../books.ts";
+import { bookId, isbn13Of, uploadId } from "../inputs.ts";
 import { findPerson, knownAlready } from "../people.ts";
 import {
   borrowedFrom,
   copyLine,
-  cut,
-  cutWords,
-  genreName,
   type KnownBook,
   knownLine,
-  seriesLine,
 } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
-
-type Candidate = InferResponseType<
-  Api["metadata"]["isbn"][":isbn"]["$get"],
-  200
->;
+import { addUpload, attachUpload } from "./adding-upload.ts";
 
 /** The fields that add_book and add_to_book share. */
 const ownership = {
@@ -82,12 +84,6 @@ function refuseStray(
   }
 }
 
-const dayNeeded = () =>
-  new Refusal(
-    "day_needed",
-    "Nothing was changed: give day, YYYY-MM-DD in the person's own calendar. Ask them; never guess it",
-  );
-
 function assertDueAfter(day: string, dueOn: string | undefined) {
   if (dueOn !== undefined && dueOn < day) {
     throw new Refusal(
@@ -107,23 +103,6 @@ async function assertPlace(api: Api, locationId: string | undefined) {
     );
   }
 }
-
-/** The book that has this ISBN, if one does. */
-async function withIsbn(api: Api, isbn: string) {
-  const { items } = await unwrap(api.books.known.$get({ query: { isbn } }));
-  return items.find((item) => item.match === "isbn");
-}
-
-/** What the household has of the book: printed copies and files. */
-const holdings = ({ copies, files }: KnownBook) => ({
-  copies: copies.length ? copies.map(copyLine) : undefined,
-  files: files.length ? files.map((file) => file.format) : undefined,
-});
-
-const bookWith = (item: KnownBook) => ({
-  ...knownLine(item),
-  ...holdings(item),
-});
 
 type Kind = "owned" | "borrowed" | "wanted";
 
@@ -155,113 +134,10 @@ function knownIsbn(
   );
 }
 
-/** Books that may be this one: the same title and first author. */
-async function sameBooks(api: Api, title: string, authors: string[]) {
-  const known = async (query: { q: string } | { title: string }) =>
-    (await unwrap(api.books.known.$get({ query }))).items;
-  const matched = await known({ title, author: authors } as { title: string });
-  // The first author is part of that match, so a book typed in without one, or
-  // a call without one, needs the title alone.
-  const byTitle = authors.length
-    ? await known({ title })
-    : (await known({ q: title })).filter(
-        (item) => fold(item.book.title) === fold(title),
-      );
-  const ids = new Set(matched.map((item) => item.book.id));
-  return [...matched, ...byTitle.filter((item) => !ids.has(item.book.id))];
-}
-
-async function lookUp(api: Api, isbn: string): Promise<Candidate> {
-  try {
-    return await unwrap(api.metadata.isbn[":isbn"].$get({ param: { isbn } }));
-  } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
-    const advice = {
-      metadata_not_found:
-        "No catalogue knows this ISBN. Nothing was changed. Ask the person for the title and authors and call again with them and the isbn",
-      metadata_unavailable:
-        "The catalogues did not answer. Nothing was changed. Either try again later, or ask the person for the title and authors and call again with them and the isbn",
-    }[error.code];
-    if (!advice) throw error;
-    throw new Refusal(error.code, advice);
-  }
-}
-
-/** A catalogue's value, left out when a book does not take it. */
-const within = <T>(field: z.ZodType, value: T | null | undefined) =>
-  value != null && field.safeParse(value).success ? value : undefined;
-
-/**
- * A catalogue's result as a book, as the web app's `fromCandidate` takes it,
- * within the limits of `POST /books`: what is beyond them was never sent by
- * the person, who could not change it.
- */
-function fromCandidate(candidate: Candidate) {
-  const { series } = candidate;
-  return {
-    ...cutWords(candidate),
-    description: cut(candidate.description, 10_000),
-    pageCount: within(BookFields.shape.pageCount, candidate.pageCount),
-    publishedYear: within(
-      BookFields.shape.publishedYear,
-      candidate.publishedYear,
-    ),
-    genreId: candidate.genreId,
-    // A series the library lacks would be created, so it is left out.
-    ...(series?.id
-      ? {
-          seriesId: series.id,
-          seriesPosition: within(
-            BookFields.shape.seriesPosition,
-            series.position,
-          ),
-        }
-      : {}),
-    coverUrl: within(z.url().max(2000), candidate.coverUrl),
-    sources: candidate.sources,
-  };
-}
-
-type Given = {
-  authors?: string[];
-  pageCount?: number;
-  publishedYear?: number;
-  language?: string;
-  format?: string;
-};
-
-/** What was saved that the person did not give and so came from the catalogue. */
-function takenFrom(
-  created: InferResponseType<Api["books"]["$post"], 201>,
-  given: Given,
-  candidate: Candidate,
-  as: Kind,
-) {
-  const { series } = created;
-  return {
-    title: created.title,
-    authors: given.authors ? undefined : created.authors,
-    subtitle: created.subtitle ?? undefined,
-    publishedYear: given.publishedYear
-      ? undefined
-      : (created.publishedYear ?? undefined),
-    pageCount: given.pageCount ? undefined : (created.pageCount ?? undefined),
-    language: given.language ? undefined : (created.language ?? undefined),
-    genre: created.genre ? genreName(created.genre) : undefined,
-    series: series ? seriesLine(series) : undefined,
-    binding:
-      as === "owned" && !given.format
-        ? (candidate.format ?? undefined)
-        : undefined,
-    cover: created.coverUrl !== null,
-    description: created.description !== null,
-  };
-}
-
 export const addBook = defineTool({
   name: "add_book",
   description:
-    "Adds a book that Hootshelf does not have yet: as owned (a printed copy of the household's), borrowed (from someone) or wanted (on the person's want-to-read list). Give a title, or only an isbn to take the details from the book catalogues. With a title no catalogue is asked: the given details are saved, and the isbn with them. With only an isbn, authors, pageCount, publishedYear, language and format that are given too win over the catalogue's. A book that is in Hootshelf already gets a copy or a loan with add_to_book instead. When the answer is done: false, nothing was added; do what it says.",
+    "Adds a book that Hootshelf does not have yet: as owned (a printed copy of the household's), borrowed (from someone) or wanted (on the person's want-to-read list). Give a title, or only an isbn to take the details from the book catalogues. With a title no catalogue is asked: the given details are saved, and the isbn with them. With only an isbn, authors, pageCount, publishedYear, language and format that are given too win over the catalogue's. A book that is in Hootshelf already gets a copy, a loan or a file with add_to_book instead. With uploadId in place of as, the e-book or audiobook sent with start_upload becomes a new book: the file describes it, and what you give wins; a PDF does not describe itself, so give its title. When the answer is done: false, nothing was added; do what it says.",
   input: z
     .strictObject({
       isbn: z.string().optional().describe("ISBN-10 or ISBN-13"),
@@ -281,7 +157,10 @@ export const addBook = defineTool({
         .max(50)
         .optional()
         .describe("A language code such as en or de"),
-      as: z.enum(["owned", "borrowed", "wanted"]),
+      as: z.enum(["owned", "borrowed", "wanted"]).optional(),
+      uploadId: uploadId
+        .optional()
+        .describe("In place of as: the upload with the book's file"),
       ...ownership,
       startReading: z
         .boolean()
@@ -300,13 +179,30 @@ export const addBook = defineTool({
     .superRefine((input, ctx) => {
       const refuse = (path: string, message: string) =>
         ctx.addIssue({ code: "custom", path: [path], message });
-      if (input.title === undefined && input.isbn === undefined) {
-        refuse("title", "give a title or an isbn");
+      if ((input.as === undefined) === (input.uploadId === undefined)) {
+        refuse("as", "give either as, or uploadId for a file");
       }
-      refuseStray(ctx, input, {
-        borrowed: input.as === "borrowed",
-        printed: input.as === "owned",
-      });
+      if (input.uploadId === undefined) {
+        if (input.title === undefined && input.isbn === undefined) {
+          refuse("title", "give a title or an isbn");
+        }
+        refuseStray(ctx, input, {
+          borrowed: input.as === "borrowed",
+          printed: input.as === "owned",
+        });
+      } else {
+        for (const field of [
+          "locationId",
+          "format",
+          "person",
+          "newPerson",
+          "dueOn",
+        ] as const) {
+          if (input[field] !== undefined) {
+            refuse(field, "does not go with uploadId");
+          }
+        }
+      }
       if (
         input.day !== undefined &&
         input.as !== "borrowed" &&
@@ -317,7 +213,12 @@ export const addBook = defineTool({
     }),
   writes: true,
   async run({ api }, input) {
-    const { as, day, dueOn, person, newPerson, startReading } = input;
+    if (input.uploadId !== undefined) {
+      return addUpload(api, { ...input, uploadId: input.uploadId });
+    }
+    // Without an upload the input was refused unless it has one.
+    const as = input.as as Kind;
+    const { day, dueOn, person, newPerson, startReading } = input;
     if ((as === "borrowed" || startReading) && day === undefined) {
       throw dayNeeded();
     }
@@ -416,9 +317,8 @@ export const addBook = defineTool({
         }
       }
     }
-    const series = candidate?.series;
-    const unknownSeries = series && !series.id ? series : undefined;
-    if (unknownSeries) {
+    const unknown = unknownSeries(candidate?.series);
+    if (unknown) {
       notes.push(
         "The catalogue names a series that the library does not have (in outsideText), so no series was set.",
       );
@@ -439,13 +339,14 @@ export const addBook = defineTool({
         : as === "wanted"
           ? { status: "want" }
           : undefined,
-      fromCatalogue: candidate && takenFrom(created, input, candidate, as),
-      outsideText: unknownSeries && {
-        series: {
-          name: cut(unknownSeries.name, 200),
-          position: unknownSeries.position ?? undefined,
-        },
+      fromCatalogue: candidate && {
+        ...takenFrom(created, input),
+        binding:
+          as === "owned" && !input.format
+            ? (candidate.format ?? undefined)
+            : undefined,
       },
+      outsideText: unknown,
       notes,
     };
   },
@@ -454,15 +355,16 @@ export const addBook = defineTool({
 export const addToBook = defineTool({
   name: "add_to_book",
   description:
-    "Adds to a book Hootshelf already has: one more printed copy of the household's, or a loan of it borrowed from someone. An isbn of the edition is stored with the book as well; one that another book has is refused. When the answer is done: false, nothing was changed; do what it says.",
+    "Adds to a book Hootshelf already has: one more printed copy of the household's, a loan of it borrowed from someone, or with as: file the e-book or audiobook sent with start_upload (uploadId), of which a book has one per format; replacing one is done in the app. An isbn of the edition is stored with the book as well; one that another book has is refused. When the answer is done: false, nothing was changed; do what it says.",
   input: z
     .strictObject({
       bookId,
       as: z
-        .enum(["copy", "borrowed"])
+        .enum(["copy", "borrowed", "file"])
         .describe(
-          "copy: one more printed copy of the household's; borrowed: borrowed from someone",
+          "copy: one more printed copy of the household's; borrowed: borrowed from someone; file: the upload's e-book or audiobook",
         ),
+      uploadId: uploadId.optional().describe("With file: the upload"),
       ...ownership,
       day: z.iso
         .date()
@@ -480,11 +382,14 @@ export const addToBook = defineTool({
       const borrowed = input.as === "borrowed";
       const refuse = (path: string, message: string) =>
         ctx.addIssue({ code: "custom", path: [path], message });
-      refuseStray(ctx, input, { borrowed, printed: !borrowed });
+      refuseStray(ctx, input, { borrowed, printed: input.as === "copy" });
+      if ((input.as === "file") !== (input.uploadId !== undefined)) {
+        refuse("uploadId", "needed with file, and goes only with it");
+      }
       if (!borrowed && input.day !== undefined) {
         refuse("day", "goes only with borrowed");
       }
-      if (borrowed && input.differentFrom.length) {
+      if (input.as !== "copy" && input.differentFrom.length) {
         refuse("differentFrom", "goes only with copy");
       }
     }),
@@ -510,6 +415,10 @@ export const addToBook = defineTool({
           { book: knownLine(other) },
         );
       }
+    }
+
+    if (input.uploadId !== undefined) {
+      return attachUpload(api, book, input.uploadId, isbn);
     }
 
     let contact: { id: string } | { name: string } | undefined;

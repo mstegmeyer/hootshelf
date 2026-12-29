@@ -1,0 +1,278 @@
+import { clock, extraIsbns, normalizeIsbn } from "@hootshelf/core";
+import type { InferResponseType } from "hono/client";
+import { comparable } from "../../books/matches.ts";
+import { inTurn } from "../../files/turns.ts";
+import { type Api, after, Refusal, unwrap } from "../api.ts";
+import {
+  bookWith,
+  dayNeeded,
+  fromCandidate,
+  holdings,
+  lookUp,
+  sameBooks,
+  takenFrom,
+  unknownSeries,
+  withIsbn,
+} from "../books.ts";
+import { isbn13Of } from "../inputs.ts";
+import { type KnownBook, knownLine } from "../shapes.ts";
+import { asks } from "../tool.ts";
+import {
+  contentsOf,
+  fileCandidate,
+  formatOf,
+  protectedNote,
+  uploadGone,
+  withHolder,
+} from "../uploads.ts";
+
+/** The fields that say something, so that the others do not override. */
+const stated = <T extends object>(fields: T) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(
+      ([, value]) =>
+        value !== undefined &&
+        value !== null &&
+        !(Array.isArray(value) && value.length === 0),
+    ),
+  ) as Partial<T>;
+
+/** What to call instead of adding the upload's book again. */
+const insteadOf = (format: string, startReading: boolean | undefined) =>
+  `If its files (files) do not name ${format}, call add_to_book with that bookId, as: file and this uploadId. If they do, it has such a file already: nothing is to be done, and replacing it is done in the app.${startReading ? " To record that they are reading it, call set_reading_status with reading." : ""}`;
+
+type Input = {
+  uploadId: string;
+  isbn?: string;
+  title?: string;
+  authors?: string[];
+  pageCount?: number;
+  publishedYear?: number;
+  language?: string;
+  startReading?: boolean;
+  day?: string;
+  differentFrom: string[];
+};
+
+/** add_book with an upload: a new book that has its file. */
+export function addUpload(api: Api, input: Input) {
+  const { uploadId, startReading, day, differentFrom } = input;
+  if (startReading && day === undefined) throw dayNeeded();
+  const given = input.isbn === undefined ? undefined : isbn13Of(input.isbn);
+  // A second call for the same upload waits, and then finds it gone.
+  return inTurn(`mcp:upload:${uploadId}`, async () => {
+    const contents = await contentsOf(api, uploadId);
+    const format = formatOf(contents);
+    const own = fileCandidate(contents);
+
+    const isbns: string[] = [];
+    const notes: string[] = [];
+    const isbnAsk = (item: KnownBook) =>
+      asks(
+        "known_isbn",
+        `Hootshelf already has a book with this ISBN (in book; its id is the bookId). Nothing was changed. ${insteadOf(format, startReading)} Only if the person says it is not the book meant, call add_book again with differentFrom listing its id as well as those already there; the ISBN is then not stored.`,
+        { book: knownLine(item), ...holdings(item) },
+      );
+    const ownIsbn = normalizeIsbn(own?.isbn13 ?? "") ?? undefined;
+    for (const isbn of new Set([given, ownIsbn])) {
+      if (!isbn) continue;
+      const item = await withIsbn(api, isbn);
+      if (!item) isbns.push(isbn);
+      else if (differentFrom.includes(item.book.id)) {
+        notes.push(
+          `The ISBN ${isbn} is another book's (${item.book.id}), so it was not stored.`,
+        );
+      } else return isbnAsk(item);
+    }
+
+    const catalogued =
+      input.title === undefined && given ? await lookUp(api, given) : undefined;
+    const fromCatalogue = catalogued && fromCandidate(catalogued);
+    const fromFile = own && fromCandidate(own);
+    const title = input.title ?? fromCatalogue?.title ?? fromFile?.title;
+    if (!title) {
+      throw new Refusal(
+        "title_needed",
+        "Nothing was changed: the file names no title. Ask the person for the title and authors and call again with them",
+      );
+    }
+    const {
+      uploadId: _,
+      isbn: __,
+      startReading: ___,
+      day: ____,
+      differentFrom: _____,
+      ...typed
+    } = input;
+    const found: Partial<ReturnType<typeof fromCandidate>> = {
+      ...stated(fromFile ?? {}),
+      ...stated(fromCatalogue ?? {}),
+    };
+    // A position belongs to its series.
+    if (fromCatalogue?.seriesId) {
+      found.seriesPosition = fromCatalogue.seriesPosition;
+    }
+    const book = {
+      ...found,
+      // The file's own cover is taken when none is sent.
+      coverUrl: contents.coverUrl ? undefined : found.coverUrl,
+      ...stated(typed),
+      title,
+      isbns,
+    };
+
+    // As without an upload, so that two ways to the same book take turns.
+    return inTurn(`mcp:add:${comparable(title)}`, async () => {
+      const same = (await sameBooks(api, title, book.authors ?? [])).filter(
+        (item) => !differentFrom.includes(item.book.id),
+      );
+      if (same.length) {
+        return asks(
+          "maybe_known",
+          `Hootshelf already has ${same.length > 1 ? "books" : "a book"} that may be this one (in books). Nothing was changed. If one of them is the book meant: ${insteadOf(format, startReading)} Only if the person says it is a different book, call add_book again with differentFrom listing the ids of all books named here as well as those already in differentFrom.`,
+          { books: same.map(bookWith) },
+        );
+      }
+
+      let created: InferResponseType<Api["books"]["$post"], 201>;
+      try {
+        created = await unwrap(
+          api.books.$post({
+            json: {
+              ...book,
+              upload: uploadId,
+              startedOn: startReading ? day : undefined,
+            },
+          }),
+        );
+      } catch (error) {
+        // Added since the question above.
+        if (error instanceof Refusal && error.code === "isbn_taken") {
+          for (const isbn of isbns) {
+            const item = await withIsbn(api, isbn);
+            if (item) return isbnAsk(item);
+          }
+        }
+        throw await withHolder(api, error);
+      }
+
+      const series = (catalogued ?? own)?.series ?? own?.series;
+      const unknown = created.series ? undefined : unknownSeries(series);
+      if (unknown) {
+        notes.push(
+          "The file or the catalogue names a series that the library does not have (in outsideText), so no series was set.",
+        );
+      }
+      if (contents.kind === "ebook" && contents.isProtected) {
+        notes.push(protectedNote);
+      }
+      const [file] = created.files;
+      const saved = takenFrom(created, typed);
+      const addedIsbns = created.isbns.filter((isbn) => isbn !== given);
+      return {
+        done: true,
+        book: {
+          id: created.id,
+          title: created.title,
+          authors: created.authors,
+        },
+        file: file && { id: file.id, format: file.format },
+        reading: startReading
+          ? { status: "reading", startedOn: day }
+          : undefined,
+        fromFile: {
+          ...saved,
+          title: input.title === undefined ? saved.title : undefined,
+          narrators: created.narrators.length ? created.narrators : undefined,
+          isbns: addedIsbns.length ? addedIsbns : undefined,
+          length: created.duration ? clock(created.duration) : undefined,
+        },
+        outsideText: unknown,
+        notes,
+      };
+    });
+  });
+}
+
+type Book = InferResponseType<Api["books"][":id"]["$get"], 200>;
+
+/** add_to_book with as: file. All checks come first, then the two writes. */
+export async function attachUpload(
+  api: Api,
+  book: Book,
+  uploadId: string,
+  given: string | undefined,
+) {
+  const files = () => book.files.map((file) => file.format);
+  const contents = await contentsOf(api, uploadId, () => {
+    const gone = uploadGone();
+    return new Refusal(
+      gone.code,
+      "There is no upload with that id: it ends after a day unused, and once its file is added. Nothing was changed. If an earlier call added it, the book has it (files names the kinds of files it has): look there before you send the file again",
+      { files: files() },
+    );
+  });
+  const format = formatOf(contents);
+  const taken = () =>
+    new Refusal(
+      "format_exists",
+      `Nothing was changed: the book has ${format === "audio" ? "an audiobook" : `an ${format.toUpperCase()} file`} already (files names its files). Replacing it is done in the app`,
+      { files: files() },
+    );
+  if (files().includes(format)) throw taken();
+
+  const notes: string[] = [];
+  const has = { book: { id: book.id, isbns: book.isbns } };
+  const added: string[] = [];
+  if (extraIsbns(has, given ?? null) && given) added.push(given);
+  else if (given) notes.push("The book had that ISBN already.");
+  const own = normalizeIsbn(fileCandidate(contents)?.isbn13 ?? "");
+  if (own && own !== given && extraIsbns(has, own)) {
+    const other = await withIsbn(api, own);
+    if (other) {
+      notes.push(
+        `The file names the ISBN ${own}, which another book has (${other.book.id}), so it was not stored.`,
+      );
+    } else added.push(own);
+  }
+
+  const param = { id: book.id };
+  let changed: Book;
+  try {
+    changed = await unwrap(
+      api.books[":id"].files.$post({ param, json: { upload: uploadId } }),
+    );
+  } catch (error) {
+    if (error instanceof Refusal && error.code === "format_exists") {
+      throw taken();
+    }
+    throw await withHolder(api, error);
+  }
+  if (added.length) {
+    await after(
+      "The file was added, but its ISBN was not stored",
+      unwrap(
+        api.books[":id"].$patch({
+          param,
+          json: { isbns: [...changed.isbns, ...added] },
+        }),
+      ),
+    );
+  }
+  if (book.duration && changed.duration !== book.duration && changed.duration) {
+    notes.push(
+      `The book's length is now the audiobook's, ${clock(changed.duration)}; it was ${clock(book.duration)}.`,
+    );
+  }
+  if (contents.kind === "ebook" && contents.isProtected) {
+    notes.push(protectedNote);
+  }
+  const file = changed.files.find((now) => now.format === format);
+  return {
+    done: true,
+    book: { id: book.id, title: book.title, authors: book.authors },
+    file: file && { id: file.id, format: file.format },
+    isbnStored: added.length > 1 ? added : added[0],
+    notes,
+  };
+}
