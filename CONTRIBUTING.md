@@ -153,9 +153,9 @@ add it to `third-party/known.mjs`.
 
 ## Releases
 
-First add the version to [CHANGELOG.md](CHANGELOG.md), in a pull request of its
-own. Read the pull requests since the last release and write what changed for
-the people who use Hootshelf:
+A pull request that changes something for the people who use Hootshelf adds it to
+the next version in [CHANGELOG.md](CHANGELOG.md). The first one after a release
+starts that section, with the next minor version as its number:
 
 - Use the headings that apply: "Before you update", "Highlights", "Fixed" and
   "Good to know". Leave out dependency updates and internal changes.
@@ -165,8 +165,10 @@ the people who use Hootshelf:
   with the phone apps, in plain text of at most 500 characters each. Leave both
   out if they notice nothing.
 
-Then pick a commit of `main` that has this section and that CI has passed on.
-This command tells you, and needs the GitHub CLI signed in:
+Before a release, compare the section with the pull requests since the last one
+and add what is missing. Then pick a commit of `main` that has this section and
+that CI has passed on. This command tells you, and needs the GitHub CLI signed
+in:
 
 ```sh
 pnpm exec node scripts/release-gate.mjs origin/main
