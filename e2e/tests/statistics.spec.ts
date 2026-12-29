@@ -280,6 +280,73 @@ test("every other bar opens the books behind it", async ({ page }) => {
   await genre.shows([/Stoner/]);
 });
 
+test("books by format", async ({ page }) => {
+  const now = await stopClock(page, december);
+  await setupAdmin(page);
+  const year = now.getFullYear();
+  const stoner = await createBook(page, { title: "Stoner", copy: {} });
+  const solaris = await createBook(page, {
+    title: "Solaris",
+    wantToRead: true,
+  });
+  // Neither owned nor borrowed: nothing tells its format.
+  const kindred = await createBook(page, {
+    title: "Kindred",
+    wantToRead: true,
+  });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  await finishBook(page.request, solaris.id, `${year}-03-16`);
+  await rateBook(page.request, solaris.id, null, null, "ebook");
+  await finishBook(page.request, kindred.id, `${year}-03-17`);
+  const earlier = await createBook(page, {
+    title: "Emma",
+    wantToRead: true,
+  });
+  await finishBook(page.request, earlier.id, `${year - 1}-05-05`);
+
+  await page.goto("/statistics");
+  const card = page.getByRole("region", { name: "By format" });
+  const rows = card.getByRole("button");
+  await expect(rows).toHaveText(["Print", "E-book", "Not specified"]);
+  for (const name of ["Print", "E-book", "Not specified"]) {
+    await expect(
+      card.getByRole("button", { name: `${name}: 1 book` }),
+    ).toBeVisible();
+  }
+
+  await card.getByRole("button", { name: "E-book: 1 book" }).click();
+  const ebooks = page.getByRole("dialog", {
+    name: `E-book, finished in ${year}`,
+  });
+  await expect(ebooks.getByRole("listitem")).toHaveText([/Solaris/]);
+  await expect(ebooks.getByRole("img", { name: "E-book" })).toHaveCount(0);
+  await ebooks.getByRole("button", { name: "Close" }).click();
+  await expect(ebooks).toHaveCount(0);
+
+  await page
+    .getByRole("region", { name: "Books finished per month" })
+    .getByRole("button", { name: "March: 3 books" })
+    .click();
+  const march = page.getByRole("dialog", { name: `Finished in March ${year}` });
+  const item = (title: string) =>
+    march.getByRole("listitem").filter({ hasText: title });
+  await expect(
+    item("Stoner").getByRole("img", { name: "Print" }),
+  ).toBeVisible();
+  await expect(
+    item("Kindred").getByRole("img", { name: /Print|E-book|Audiobook/ }),
+  ).toHaveCount(0);
+  await march.getByRole("button", { name: "Close" }).click();
+  await expect(march).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Previous year" }).click();
+  await expect(page.getByText(`What Mara read in ${year - 1}`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "By genre" })).toContainText(
+    "No genre",
+  );
+  await expect(card).toHaveCount(0);
+});
+
 const box = async (page: Page, name: string) => {
   const found = await page
     .getByRole("region", { name, exact: true })

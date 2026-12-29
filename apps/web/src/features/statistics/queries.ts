@@ -1,4 +1,4 @@
-import { todayIso } from "@hootshelf/core";
+import { type ReadFormat, todayIso } from "@hootshelf/core";
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
@@ -31,6 +31,12 @@ export const statisticsQuery = (
 export type Bar =
   | { kind: "finished"; year: number; month?: number }
   | { kind: "genre"; year: number; genreId: string; genre: string }
+  | {
+      kind: "format";
+      year: number;
+      format: ReadFormat | "none";
+      name: string;
+    }
   | { kind: "undated" }
   | { kind: "pages" | "time"; year: number; month: number };
 
@@ -43,6 +49,7 @@ type BarBook = {
     authors: string[];
     thumbnailUrl: string | null;
   };
+  format: ReadFormat | null;
   /** Pages or milliseconds, behind a bar that counts these. */
   amount?: number;
 };
@@ -66,6 +73,12 @@ async function booksBehind(
       return unwrap(
         api.statistics.finished.$get({
           query: { userId, year: String(bar.year), genreId: bar.genreId },
+        }),
+      );
+    case "format":
+      return unwrap(
+        api.statistics.finished.$get({
+          query: { userId, year: String(bar.year), format: bar.format },
         }),
       );
     case "undated":
