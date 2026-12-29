@@ -38,7 +38,9 @@ export function IconButton({
       <PlatformSymbol name={symbol} size={size} />
       {badge !== undefined && (
         <View style={styles.badge} pointerEvents="none">
-          <Text style={styles.badgeText}>{badge}</Text>
+          <Text allowFontScaling={false} style={styles.badgeText}>
+            {badge}
+          </Text>
         </View>
       )}
     </Pressable>
