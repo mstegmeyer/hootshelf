@@ -452,6 +452,24 @@ echo "The cover is set"`);
     expect(await hasCover(bookId)).toBe(true);
   });
 
+  it("claims no cover that someone else set while no catalogue had one", async () => {
+    const { db, call, add } = await withCover();
+    const bookId = await add({ title: "Momo", isbns: [isbn] });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        db.$client.exec("update book set cover_path = 'theirs.jpg'");
+        return new Response("", { status: 404 });
+      }),
+    );
+    const { isError, data } = await call("set_cover", {
+      bookId,
+      from: "catalogue",
+    });
+    expect(isError).toBe(true);
+    expect(data.error.code).toBe("metadata_unavailable");
+  });
+
   it("says why no catalogue gave a cover", async () => {
     const { call, add, put } = await withCover();
     const bare = await add({ title: "Momo" });

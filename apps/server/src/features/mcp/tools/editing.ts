@@ -75,6 +75,8 @@ async function changedBook(
   try {
     return { book: await change };
   } catch (error) {
+    // A rule or a catalogue that refuses has a code of its own.
+    if (!(error instanceof Refusal) || error.code !== "internal") throw error;
     const book = await readBook(api, id);
     if (!stands(book)) throw error;
     return {
