@@ -155,6 +155,8 @@ const LibraryItem = z
     id: z.string(),
     title: z.string(),
     authors: z.array(z.string()),
+    language: z.string().nullable(),
+    isbns: z.array(z.string()),
     pageCount: z.number().int().nullable(),
     duration: z
       .number()
@@ -394,6 +396,9 @@ export const libraryFilters = {
   series: z.string().optional().openapi({
     description:
       "A series's id; books sort by their position in the series unless `sort` is given",
+  }),
+  missing: z.enum(["cover", "isbn"]).optional().openapi({
+    description: "`cover`: without a cover; `isbn`: without an ISBN",
   }),
 };
 

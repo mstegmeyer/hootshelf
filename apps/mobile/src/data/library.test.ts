@@ -109,6 +109,8 @@ function queries({ locations, genres, series }: Library): LibraryQuery[] {
       (narrator) => ({ narrator }),
     ),
     { narrator: "Anna Thalbach", format: "ebook" },
+    { missing: "cover" },
+    { missing: "isbn" },
   ];
   return filters.flatMap((filter) =>
     ([undefined, "added", "title", "author"] as const).map((sort) => ({
