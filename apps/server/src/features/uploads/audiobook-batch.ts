@@ -3,6 +3,8 @@ import { basename, join, posix } from "node:path";
 import { isCertainMatch } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
+import type { Db } from "../../db/client.ts";
+import { bookIdentifier } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import {
   type AudioGroup,
@@ -17,7 +19,7 @@ import {
   describeAudiobook,
 } from "../audiobooks/tags.ts";
 import { findBook } from "../books/find.ts";
-import { createMatcher, type Match } from "../books/matches.ts";
+import { createMatcher, type Match, ownIsbns } from "../books/matches.ts";
 import {
   createBook,
   deleteBookIfUnreferenced,
@@ -103,6 +105,7 @@ function bookOf({ key, kind, areDiscs, files }: AudioGroup): AudiobookDetails {
     narrators: [],
     publishedYear: null,
     language: null,
+    isbn13: null,
     series: null,
   };
 }
@@ -153,7 +156,11 @@ export async function proposeAudiobooks(
   for (const group of page.items) {
     const { key, files } = group;
     const book = bookOf(group);
-    const matches = group.kind === "mixed" ? [] : match({ ...book, isbns: [] });
+    const isbns = ownIsbns(db, {
+      ...book,
+      isbns: book.isbn13 ? [book.isbn13] : [],
+    });
+    const matches = group.kind === "mixed" ? [] : match({ ...book, isbns });
     items.push({
       key,
       files: files.length,
@@ -202,6 +209,14 @@ async function removeEmptyFoldersAbove(importDir: string, key: string) {
   }
 }
 
+/** Leaves an ISBN that a book has already with that book. */
+const giveIsbn = (db: Db, bookId: string, isbn13: string) =>
+  db
+    .insert(bookIdentifier)
+    .values({ bookId, isbn13 })
+    .onConflictDoNothing()
+    .run();
+
 async function importAudiobook(
   { db, paths, clock }: Pick<Deps, "db" | "paths" | "clock">,
   userId: string,
@@ -218,12 +233,13 @@ async function importAudiobook(
   if (hasChanged(await findAudioGroup(paths.importDir, group.key), choice)) {
     return changed;
   }
+  const details = bookOf(group);
   let bookId: string;
   if (choice.action === "attach") {
     bookId = findBook(db, choice.bookId).id;
     assertFormatFree(db, bookId, "audio");
   } else {
-    const { series, ...book } = bookOf(group);
+    const { series, isbn13: _, ...book } = details;
     bookId = createBook(
       db,
       userId,
@@ -241,6 +257,7 @@ async function importAudiobook(
   try {
     await storeAudiobook(db, paths, clock, userId, bookId, staged);
     fillNarrators(db, bookId, staged.candidate.narrators);
+    if (details.isbn13) giveIsbn(db, bookId, details.isbn13);
   } catch (error) {
     if (choice.action === "new") {
       // A book created only to hold the files must not stay behind without them.

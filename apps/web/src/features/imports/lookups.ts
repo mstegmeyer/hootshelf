@@ -1,4 +1,4 @@
-import { isCertainMatch, isSureMatch } from "@hootshelf/core";
+import { isCertainMatch, isSureMatch, mayBeOtherVolume } from "@hootshelf/core";
 import type { Candidate } from "../books/queries";
 import { type Details, type FileBook, fetchedDetails } from "./choices";
 
@@ -191,17 +191,31 @@ type Proposed<M extends Match> = {
 };
 
 /**
- * The item with the books of the library that a lookup found, which the
- * file's own details did not lead to. As for the server, the first certain one
- * is proposed, unless it has a file of the format.
+ * The item with the books of the library that a lookup found, unless the
+ * file's own details led to a certain one. As for the server, the first certain
+ * one is proposed, unless it has a file of the format.
  */
 export function withMatches<M extends Match, T extends Proposed<M>>(
   item: T,
-  { title, matches }: { title: string; matches: M[] },
+  { title, matches: found }: { title: string; matches: M[] },
 ): T {
-  if (matches.length === 0 || item.matches.length > 0) return item;
-  const best = matches.find((match) =>
-    [title, item.book.title].every((name) => isCertainMatch(name, match)),
+  if (
+    found.length === 0 ||
+    item.matches.some((match) => isCertainMatch(item.book.title, match))
+  ) {
+    return item;
+  }
+  const matches = [
+    ...found,
+    ...item.matches.filter(({ book }) =>
+      found.every((match) => match.book.id !== book.id),
+    ),
+  ];
+  const best = found.find(
+    (match) =>
+      isCertainMatch(title, match) &&
+      (match.reason === "isbn" ||
+        !mayBeOtherVolume(item.book.title, match.book.title)),
   );
   if (!best) return { ...item, matches };
   const isTaken = best.files.some(({ format }) =>

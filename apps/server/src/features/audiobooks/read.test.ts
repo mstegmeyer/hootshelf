@@ -25,7 +25,6 @@ describe("readTrack", () => {
     expect(track.duration).toBeGreaterThanOrEqual(6030);
     expect(track.duration).toBeLessThanOrEqual(6045);
     expect(track.title).toBe("Spike Book");
-    expect(track.artists).toEqual(["Ada Author"]);
     expect(track.chapters).toEqual(chapters);
     expect(track.path).toBe("book.m4b");
     expect(track.size).toBe(readFileSync(fixture("book.m4b")).length);
@@ -36,11 +35,10 @@ describe("readTrack", () => {
     );
   });
 
-  it("reads the track number, title and album of an mp3", async () => {
+  it("reads the track number and title of an mp3", async () => {
     const track = await readTrack(fixture("01 one.mp3"), "01 one.mp3");
     expect(track.number).toBe(1);
     expect(track.title).toBe("One");
-    expect(track.album).toBe("Two Files");
   });
 
   it("reads the chapters of an mp3", async () => {
@@ -58,10 +56,6 @@ function track(over: Partial<TrackInfo> & { path: string }): TrackInfo {
     disc: null,
     number: null,
     chapters: [],
-    album: null,
-    artists: [],
-    narrators: [],
-    year: null,
     ...over,
   };
 }

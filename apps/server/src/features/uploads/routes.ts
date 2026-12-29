@@ -80,12 +80,27 @@ const AudiobookContents = z
     chapters: z.number().int(),
     candidate: z.object({
       title: z.string(),
+      subtitle: z.string().nullable(),
       authors: z.array(z.string()),
       narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
+      language: z.string().nullable(),
+      isbn13: z.string().nullable().openapi({
+        description:
+          "Audible's number of the book, when that is an ISBN; null when a book of the library has it that shares neither title nor author",
+      }),
+      series: z
+        .object({
+          id: z.string().nullable().openapi({
+            description: "The library's series of this name, or null",
+          }),
+          name: z.string(),
+          position: z.number().nullable(),
+        })
+        .nullable(),
       matches: z.array(BookMatch).openapi({
         description:
-          "Books of the library with the same title and first author",
+          "Books of the library with this ISBN, or the same title and first author",
       }),
     }),
     coverUrl: z.string().nullable(),
@@ -265,13 +280,17 @@ const AudiobookBatchItem = z
       narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
       language: z.string().nullable(),
+      isbn13: z.string().nullable().openapi({
+        description: "Audible's number of the book, when that is an ISBN",
+      }),
       series: z
         .object({ name: z.string(), position: z.number().nullable() })
         .nullable(),
     }),
     coverUrl: z.string().nullable(),
     matches: z.array(BookMatch).openapi({
-      description: "Books of the library with the same title and first author",
+      description:
+        "Books of the library with this ISBN, or the same title and first author",
     }),
     proposal: z.enum(["new", "attach", "skip"]),
     bookId: z.string().nullable().openapi({

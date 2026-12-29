@@ -251,6 +251,11 @@ describe("a match by title and author", () => {
     expect(isCertain(a, b)).toBe(true);
   });
 
+  it("is not certain when a subtitle is part of only one title", () => {
+    expect(isCertain("Emma", "Emma - A Novel")).toBe(false);
+    expect(isCertain("Don't Panic", "Dont Panic!")).toBe(true);
+  });
+
   it.each([
     "One Piece (Band 2)",
     "One Piece (Book 2 of 3)",

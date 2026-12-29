@@ -188,6 +188,13 @@ done`);
     }
   });
 
+  it("leaves out the instructions once they are known", async () => {
+    const { call } = await setup();
+    const { data } = await call("start_upload", { instructions: false });
+    expect(data).not.toHaveProperty("next");
+    expect(data.script).toContain(data.address);
+  });
+
   it("uses BASE_URL in addresses, else the request's", async () => {
     const plain = await setup();
     const set = await setup({ BASE_URL: "https://books.example/shelf/" });
@@ -377,6 +384,119 @@ describe("add_book with an upload", () => {
     const { data } = await call("add_book", { uploadId });
     expect(data.file.format).toBe("audio");
     expect((await get(`/books/${data.book.id}`)).files).toHaveLength(1);
+  });
+
+  describe("with Libation's tags", () => {
+    const gretchen = (tone = {}) =>
+      copied((to) =>
+        copyWithToneTags(
+          "book.m4b",
+          to,
+          {
+            SUBTITLE: "Eine unmögliche Liebe",
+            SERIES: "Gretchen",
+            PART: "1",
+            LANGUAGE: "German",
+            AUDIBLE_ASIN: "3844926364",
+            ...tone,
+          },
+          {
+            "©nam": "Stay Away from Gretchen",
+            "©ART": "Susanne Abel, Bob Writer - Vorwort",
+          },
+        ),
+      );
+
+    it("saves all of them, and creates the series", async () => {
+      const { call, uploaded, get } = await setup();
+      const uploadId = await uploaded(["one.m4b", gretchen()]);
+      const seen = await call("look_up_book", { uploadId });
+      expect(seen.data.results[0]).toMatchObject({
+        title: "Stay Away from Gretchen",
+        subtitle: "Eine unmögliche Liebe",
+        authors: ["Susanne Abel"],
+        language: "de",
+        series: { name: "Gretchen", position: 1 },
+        newSeries: true,
+      });
+      expect(seen.data.notes[0]).toContain("add_book creates it");
+      const { data } = await call("add_book", { uploadId });
+      expect(data).toMatchObject({
+        done: true,
+        newSeries: true,
+        fromFileOrCatalogue: {
+          subtitle: "Eine unmögliche Liebe",
+          language: "de",
+          series: { name: "Gretchen", position: 1 },
+          isbns: ["9783844926361"],
+        },
+        notes: [],
+      });
+      expect(await get(`/books/${data.book.id}`)).toMatchObject({
+        authors: ["Susanne Abel"],
+        isbns: ["9783844926361"],
+        series: { name: "Gretchen", position: 1 },
+      });
+    });
+
+    it("takes the given subtitle and series instead", async () => {
+      const { call, send, uploaded, get } = await setup();
+      await send("/series", { name: "Abels Bücher" });
+      const uploadId = await uploaded(["one.m4b", gretchen()]);
+      const { data } = await call("add_book", {
+        uploadId,
+        subtitle: "Roman",
+        series: { name: "abels bucher", position: 2 },
+      });
+      expect(data).not.toHaveProperty("newSeries");
+      expect(data.fromFileOrCatalogue).not.toHaveProperty("series");
+      expect(data.fromFileOrCatalogue).not.toHaveProperty("subtitle");
+      expect(await get(`/books/${data.book.id}`)).toMatchObject({
+        subtitle: "Roman",
+        series: { name: "Abels Bücher", position: 2 },
+      });
+      expect((await get("/series")).items).toHaveLength(1);
+    });
+
+    it("asks about a book with the subtitle in its title", async () => {
+      const { call, send, uploaded, count } = await setup();
+      const known = await send("/books", {
+        title: "Stay Away from Gretchen - Eine unmögliche Liebe",
+        authors: ["Susanne Abel"],
+        copy: {},
+      });
+      const uploadId = await uploaded(["one.m4b", gretchen()]);
+      const { data } = await call("add_book", { uploadId });
+      expect(data).toMatchObject({
+        done: false,
+        reason: "maybe_known",
+        books: [{ id: known.id }],
+      });
+      expect(count("book")).toBe(1);
+      expect(count("series")).toBe(0);
+    });
+
+    it("does not store a subtitle that the given title has", async () => {
+      const { call, uploaded, get } = await setup();
+      const uploadId = await uploaded(["one.m4b", gretchen()]);
+      const title = "Stay Away from Gretchen: Eine unmögliche Liebe";
+      const { data } = await call("add_book", { uploadId, title });
+      expect(await get(`/books/${data.book.id}`)).toMatchObject({
+        title,
+        subtitle: null,
+      });
+    });
+
+    it("stores the ISBN with a known book too", async () => {
+      const { call, send, uploaded } = await setup();
+      const known = await send("/books", { title: "Gretchen", copy: {} });
+      const { data } = await call("add_to_book", {
+        bookId: known.id,
+        as: "file",
+        uploadId: await uploaded(["one.m4b", gretchen()]),
+      });
+      expect(data.isbnStored).toBe("9783844926361");
+    });
   });
 
   it("asks when the upload's book is known", async () => {

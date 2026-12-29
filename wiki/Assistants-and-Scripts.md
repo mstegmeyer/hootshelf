@@ -94,6 +94,9 @@ use the web app there.
   [Reverse proxy](Reverse-Proxy.md)).
 - A book that has an EPUB, a PDF or an audiobook keeps it. You can replace it in
   the web app.
+- A new audiobook gets [the details in its files](Audiobooks.md#details-from-the-files),
+  as in the web app. If they name a series the library does not have, the series
+  is created, and the assistant tells you so.
 - An audiobook of which only some files arrived counts as complete. Check its
   number of tracks and its length when the assistant is done.
 - To send or save a file, the assistant gets a pass instead of your key. It works

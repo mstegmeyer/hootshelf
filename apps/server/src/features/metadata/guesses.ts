@@ -9,6 +9,19 @@ import { guessGenre } from "./guess-genre.ts";
 import { previewOf } from "./service.ts";
 import type { Candidate } from "./source.ts";
 
+/** The series with the id and name it has in the library; a null id if it is not there. */
+export function inLibrary(
+  db: Db,
+  { name, position }: { name: string; position: number | null },
+) {
+  const known = db
+    .select({ id: series.id, name: series.name })
+    .from(series)
+    .where(eq(series.foldedName, fold(name)))
+    .get();
+  return { id: known?.id ?? null, name: known?.name ?? name, position };
+}
+
 /**
  * A lookup's result as clients get it: the books of the library it may be
  * (`matches`), the categories turned into a guess of a built-in genre that
@@ -27,6 +40,7 @@ export function withGuesses(
   const matches = match({
     isbns: found.isbn13 ? [found.isbn13] : [],
     title: found.title,
+    subtitle: found.subtitle,
     authors: found.authors,
   });
   const hasIsbnMatch = matches.some((m) => m.reason === "isbn");
@@ -37,27 +51,12 @@ export function withGuesses(
     ? (db.select({ id: genre.id }).from(genre).where(eq(genre.key, key)).get()
         ?.id ?? null)
     : null;
-  const matchedSeries =
-    !hasIsbnMatch && found.series
-      ? db
-          .select({ id: series.id, name: series.name })
-          .from(series)
-          .where(eq(series.foldedName, fold(found.series.name)))
-          .get()
-      : undefined;
   return {
     ...candidate,
     coverPreviewUrl: previewOf(catalogues, found.coverUrl),
     matches,
     genreId,
     format: guessBinding(bindings),
-    series:
-      !hasIsbnMatch && found.series
-        ? {
-            id: matchedSeries?.id ?? null,
-            name: matchedSeries?.name ?? found.series.name,
-            position: found.series.position,
-          }
-        : null,
+    series: !hasIsbnMatch && found.series ? inLibrary(db, found.series) : null,
   };
 }

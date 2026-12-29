@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { copyWithToneTags } from "../../apps/server/src/test/audio.ts";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import {
   addFile,
@@ -241,6 +242,42 @@ test("adding an audiobook from the import folder", async ({
   await page.getByRole("link", { name: /Two Files/ }).click();
   const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
+});
+
+test("an audiobook brings its subtitle and a new series, which the form can change", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  copyWithToneTags(
+    "book.m4b",
+    join(audiobookDir, "_import", "Guards.m4b"),
+    {
+      SUBTITLE: "A Novel",
+      SERIES: "Discworld",
+      PART: "8",
+      LANGUAGE: "English",
+    },
+    { "©nam": "Guards! Guards!" },
+  );
+  await page.goto("/library?add=true");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Upload a file" }).click();
+  await dialog.getByRole("button", { name: /Guards/ }).click();
+  await expect(dialog.getByText(/English · Discworld #8 ·/)).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Not the right book?" }).click();
+  await expect(dialog.getByLabel("Subtitle")).toHaveValue("A Novel");
+  await expect(dialog.getByRole("combobox", { name: "Series" })).toHaveValue(
+    "Discworld",
+  );
+  await dialog.getByLabel("Number").fill("9");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await dismissToast(page);
+
+  await page.getByRole("link", { name: /Guards! Guards!/ }).click();
+  await expect(page.getByText("Book 9 of Discworld")).toBeVisible();
 });
 
 test("an imported audiobook matching a book attaches to it", async ({

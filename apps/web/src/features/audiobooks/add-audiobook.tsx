@@ -205,6 +205,11 @@ export function StagedAudiobookCard({
   const { candidate } = staged;
   const facts = [
     candidate.publishedYear,
+    candidate.language && format.language(candidate.language),
+    candidate.series &&
+      (candidate.series.position !== null
+        ? `${candidate.series.name} #${candidate.series.position}`
+        : candidate.series.name),
     t("audiobooks:file.tracks", { count: staged.tracks }),
     format.length(staged.duration),
   ].filter(Boolean);

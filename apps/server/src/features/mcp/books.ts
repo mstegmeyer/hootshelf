@@ -69,14 +69,20 @@ export const bookWith = (item: KnownBook) => ({
 });
 
 /** Books that may be this one: the same title and first author. */
-export async function sameBooks(api: Api, title: string, authors: string[]) {
-  const known = async (query: { q: string } | { title: string }) =>
+export async function sameBooks(
+  api: Api,
+  title: string,
+  authors: string[],
+  subtitle: string | undefined,
+) {
+  type Query = { q: string } | { title: string; subtitle?: string };
+  const known = async (query: Query) =>
     (await unwrap(api.books.known.$get({ query }))).items;
-  const matched = await known({ title, author: authors } as { title: string });
+  const matched = await known({ title, subtitle, author: authors } as Query);
   // The first author is part of that match, so a book typed in without one, or
   // a call without one, needs the title alone.
   const byTitle = authors.length
-    ? await known({ title })
+    ? await known({ title, subtitle })
     : (await known({ q: title })).filter(
         (item) => fold(item.book.title) === fold(title),
       );
@@ -135,12 +141,40 @@ export function fromCandidate(candidate: Candidate) {
   };
 }
 
+export const seriesInput = z
+  .strictObject({
+    name: BookFields.shape.seriesName.unwrap(),
+    position: BookFields.shape.seriesPosition.describe(
+      "The book's number in it, such as 2 or 1.5",
+    ),
+  })
+  .describe(
+    "The series it belongs to, matched ignoring case and accents. One the library lacks is created, and only the person can delete it, in the web app: check list_series first",
+  );
+
+/** The fields of a book for a series by its name, in place of any other. */
+export const namedSeries = ({
+  name,
+  position,
+}: z.infer<typeof seriesInput>) => ({
+  seriesId: undefined,
+  seriesName: name,
+  seriesPosition: position ?? null,
+});
+
+export async function isNewSeries(api: Api, name: string) {
+  const { items } = await unwrap(api.series.$get());
+  return !items.some((series) => fold(series.name) === fold(name));
+}
+
 type Given = {
   title?: string;
+  subtitle?: string;
   authors?: string[];
   pageCount?: number;
   publishedYear?: number;
   language?: string;
+  series?: object;
 };
 
 /**
@@ -155,14 +189,14 @@ export function takenFrom(
   return {
     title: given.title ? undefined : created.title,
     authors: given.authors ? undefined : created.authors,
-    subtitle: created.subtitle ?? undefined,
+    subtitle: given.subtitle ? undefined : (created.subtitle ?? undefined),
     publishedYear: given.publishedYear
       ? undefined
       : (created.publishedYear ?? undefined),
     pageCount: given.pageCount ? undefined : (created.pageCount ?? undefined),
     language: given.language ? undefined : (created.language ?? undefined),
     genre: created.genre ? genreName(created.genre) : undefined,
-    series: series ? seriesLine(series) : undefined,
+    series: series && !given.series ? seriesLine(series) : undefined,
     cover: created.coverUrl !== null,
     description: created.description !== null,
   };

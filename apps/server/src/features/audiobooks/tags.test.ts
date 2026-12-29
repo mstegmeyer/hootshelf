@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { copyWithComposer, copyWithToneTags } from "../../test/audio.ts";
-import { readTrack } from "./read.ts";
 import { describeAudiobook, narratorsOf, readTags, type Tags } from "./tags.ts";
 
 let folder: string;
@@ -70,8 +69,6 @@ describe("readTags", () => {
 describe("narrators", () => {
   const read = async (file: string) => {
     const { narrators } = await readTags(file);
-    // The single add reads the tracks with another function.
-    expect((await readTrack(file, file)).narrators).toEqual(narrators);
     return narrators;
   };
 
@@ -103,6 +100,15 @@ describe("narrators", () => {
     await expect(
       m4b({ "©nrt": "Ann One, Bob Two" }, { AUDIBLE_ASIN: asin }),
     ).resolves.toEqual(["Ann One", "Bob Two"]);
+  });
+
+  it("are not who only wrote or read the introduction", async () => {
+    await expect(
+      m4b(
+        { "©nrt": "Nora Narrator, Walt Writer (introduction)" },
+        { AUDIBLE_ASIN: asin },
+      ),
+    ).resolves.toEqual(["Nora Narrator"]);
   });
 
   it("are not split at commas by other taggers", async () => {
@@ -183,6 +189,25 @@ describe("authors", () => {
     expect(authors).toEqual(["x".repeat(200), ...names.slice(0, 19)]);
   });
 
+  it.each([
+    "Bob Writer - introduction",
+    "Bob Writer – Foreword",
+    "Bob Writer (Vorwort)",
+    "Bob Writer - pre\u0301face",
+    "Bob Writer [nawoord]",
+  ])("are not %s", (other) => {
+    const artists = [`Ann Author, ${other}`];
+    expect(about({ artists, tone: { asin } }).authors).toEqual(["Ann Author"]);
+  });
+
+  it("are those of an introduction when there is nobody else", () => {
+    const artists = ["Bob Writer - introduction"];
+    expect(about({ artists }).authors).toEqual(artists);
+    expect(about({ artists: ["Ann Foreword"] }).authors).toEqual([
+      "Ann Foreword",
+    ]);
+  });
+
   it("are not split at a comma that is part of a name", () => {
     expect(about({ artists: ["Davis, Sammy"] }).authors).toEqual([
       "Davis, Sammy",
@@ -203,6 +228,24 @@ describe("describeAudiobook", () => {
 
   it("takes the album of a book in several files", () => {
     expect(about(dune, "Name", 3).title).toBe("Dune: A Novel");
+  });
+
+  it.each(["Dune: A Novel (Unabridged)", "Dune - a novel", "Dune"])(
+    "leaves the subtitle out of the title %s",
+    (album) => {
+      const tone = { asin, subtitle: "A Novel" };
+      expect(about({ album, tone }, "Name", 3)).toMatchObject({
+        title: "Dune",
+        subtitle: "A Novel",
+      });
+    },
+  );
+
+  it("keeps a title that ends as its subtitle does", () => {
+    const tone = { asin, subtitle: "Novel" };
+    expect(about({ album: "The Novel", tone }, "Name", 3).title).toBe(
+      "The Novel",
+    );
   });
 
   it.each([
@@ -235,12 +278,22 @@ describe("describeAudiobook", () => {
     ["8", 8],
     ["0.5", 0.5],
     ["1-3", null],
+    ["10001", null],
     [undefined, null],
   ])("reads the number %s in a series", (part, position) => {
     expect(about({ tone: { series: "Saga", part } }).series).toEqual({
       name: "Saga",
       position,
     });
+  });
+
+  it.each([
+    ["3844926364", "9783844926361"],
+    ["B002V5BLIK", null],
+    ["3844926365", null],
+    [undefined, null],
+  ])("takes the Audible number %s for an ISBN if it is one", (asin, isbn13) => {
+    expect(about({ tone: { asin } }).isbn13).toBe(isbn13);
   });
 
   it.each([

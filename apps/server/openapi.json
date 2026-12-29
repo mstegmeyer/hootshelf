@@ -120,6 +120,11 @@
                 },
                 "type": "array"
               },
+              "isbn13": {
+                "description": "Audible's number of the book, when that is an ISBN",
+                "nullable": true,
+                "type": "string"
+              },
               "language": {
                 "nullable": true,
                 "type": "string"
@@ -163,6 +168,7 @@
               "narrators",
               "publishedYear",
               "language",
+              "isbn13",
               "series"
             ],
             "type": "object"
@@ -188,7 +194,7 @@
             "type": "string"
           },
           "matches": {
-            "description": "Books of the library with the same title and first author",
+            "description": "Books of the library with this ISBN, or the same title and first author",
             "items": {
               "$ref": "#/components/schemas/BookMatch"
             },
@@ -256,8 +262,17 @@
                 },
                 "type": "array"
               },
+              "isbn13": {
+                "description": "Audible's number of the book, when that is an ISBN; null when a book of the library has it that shares neither title nor author",
+                "nullable": true,
+                "type": "string"
+              },
+              "language": {
+                "nullable": true,
+                "type": "string"
+              },
               "matches": {
-                "description": "Books of the library with the same title and first author",
+                "description": "Books of the library with this ISBN, or the same title and first author",
                 "items": {
                   "$ref": "#/components/schemas/BookMatch"
                 },
@@ -273,15 +288,42 @@
                 "nullable": true,
                 "type": "integer"
               },
+              "series": {
+                "nullable": true,
+                "properties": {
+                  "id": {
+                    "description": "The library's series of this name, or null",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "nullable": true,
+                    "type": "number"
+                  }
+                },
+                "required": ["id", "name", "position"],
+                "type": "object"
+              },
+              "subtitle": {
+                "nullable": true,
+                "type": "string"
+              },
               "title": {
                 "type": "string"
               }
             },
             "required": [
               "title",
+              "subtitle",
               "authors",
               "narrators",
               "publishedYear",
+              "language",
+              "isbn13",
+              "series",
               "matches"
             ],
             "type": "object"
@@ -1019,7 +1061,7 @@
             "type": "object"
           },
           "reason": {
-            "description": "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles",
+            "description": "`isbn`: the book has the ISBN, so a new book cannot take it; `title_author`: same title and first author, e.g. another edition, or another volume when brackets follow one of the titles; a title that differs otherwise has the subtitle in it",
             "enum": ["isbn", "title_author"],
             "type": "string"
           }
@@ -5907,7 +5949,7 @@
     },
     "/api/v1/books/known": {
       "get": {
-        "description": "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` goes with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation, spacing, the order of the author's names and brackets after one of the titles; `title` without `author` only finds books without an author. At most 20.",
+        "description": "Also finds books the household does not own, which `GET /books` leaves out. Give either `q`, or `title` and/or `isbn`; `author` and `subtitle` go with them. `q` searches the books the household owns or has borrowed now and those the signed-in user has a reading of, those the library does not own first. `title` and `isbn` look at every book: the one with the ISBN first, then those with the same title and first author, ignoring case, accents, punctuation, spacing, the order of the author's names, brackets after one of the titles and a subtitle that only one of the titles has in it; `title` without `author` only finds books without an author. At most 20.",
         "parameters": [
           {
             "description": "A search, as `q` of `GET /books`",
@@ -5940,6 +5982,17 @@
                 "type": "string"
               },
               "type": "array"
+            }
+          },
+          {
+            "description": "Goes with `title`: also finds a book whose title has this subtitle in it",
+            "in": "query",
+            "name": "subtitle",
+            "required": false,
+            "schema": {
+              "description": "Goes with `title`: also finds a book whose title has this subtitle in it",
+              "minLength": 1,
+              "type": "string"
             }
           },
           {

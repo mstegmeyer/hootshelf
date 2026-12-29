@@ -5,7 +5,7 @@ import { z } from "zod";
 import { apiRoot } from "../../api-keys/limits.ts";
 import { BookFields } from "../../books/routes.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
-import { genreId, noIsbn, withIsbn } from "../books.ts";
+import { genreId, isNewSeries, noIsbn, withIsbn } from "../books.ts";
 import { bookId, isbn13Of } from "../inputs.ts";
 import { genreName, knownLine, outside } from "../shapes.ts";
 import { asks, defineTool } from "../tool.ts";
@@ -129,11 +129,6 @@ const seriesFields = (series: SeriesInput | null, current: Book["series"]) =>
             ? null
             : series.position,
       };
-
-async function isNewSeries(api: Api, name: string) {
-  const { items } = await unwrap(api.series.$get());
-  return !items.some((series) => fold(series.name) === fold(name));
-}
 
 const { shape } = BookFields;
 

@@ -1,4 +1,4 @@
-import { commonLanguages } from "@hootshelf/core";
+import { commonLanguages, normalizeIsbn } from "@hootshelf/core";
 import { type IAudioMetadata, parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
 import { authorsOf, bookLimits, cut, namesOf } from "../books/limits.ts";
@@ -30,6 +30,7 @@ export type AudiobookDetails = {
   narrators: string[];
   publishedYear: number | null;
   language: string | null;
+  isbn13: string | null;
   series: { name: string; position: number | null } | null;
 };
 
@@ -40,6 +41,30 @@ const toneIds = {
   part: "----:com.pilabor.tone:PART",
   asin: "----:com.pilabor.tone:AUDIBLE_ASIN",
 };
+
+const introduction = [
+  "introduction|foreword|preface|afterword",
+  "einleitung|einführung|vorwort|nachwort",
+  "préface|avant-propos|postface",
+  "introducción|prólogo|prefacio|epílogo",
+  "introduzione|prefazione|postfazione",
+  "inleiding|voorwoord|nawoord",
+].join("|");
+const onlyIntroduces = new RegExp(
+  `(?:\\s[-–—]\\s*(?:${introduction})|[([](?:${introduction})[)\\]])\\s*$`,
+  "iu",
+);
+
+/**
+ * Audible lists who wrote or read only an introduction among the others, as
+ * "Bob Writer - introduction". They are left out unless there is nobody else.
+ */
+function withoutIntroducers(names: string[]) {
+  const others = names.filter(
+    (name) => !onlyIntroduces.test(name.normalize("NFC")),
+  );
+  return others.length > 0 ? others : names;
+}
 
 /**
  * Whom a file names as its narrators: an M4B in `©nrt`, else in `©wrt`, an MP3
@@ -58,7 +83,9 @@ export function narratorsOf(native: IAudioMetadata["native"]) {
   for (const ids of [["©nrt"], ["©wrt"], ["TCOM", "TCM"]]) {
     const { length, count } = bookLimits.narrators;
     const names = namesOf(valuesOf(...ids), length, isFromLibation);
-    if (names.length > 0) return [...new Set(names)].slice(0, count);
+    if (names.length > 0) {
+      return [...new Set(withoutIntroducers(names))].slice(0, count);
+    }
   }
   return [];
 }
@@ -129,6 +156,16 @@ export const setTitle = (album: string, areDiscs: boolean) =>
 const withoutUnabridged = (title: string) =>
   title.normalize("NFC").replace(unabridged, "");
 
+/** A title without the subtitle at its end, which albums have there. */
+function withoutSubtitle(title: string, subtitle: string | undefined) {
+  if (!subtitle || !title.toLowerCase().endsWith(subtitle.toLowerCase())) {
+    return title;
+  }
+  const [, main] =
+    /^(.*\S)\s*(?::|\s[-–—])\s+$/u.exec(title.slice(0, -subtitle.length)) ?? [];
+  return main ?? title;
+}
+
 const withoutAudibleId = (name: string) =>
   name.replace(/\s*\[[A-Z0-9]{10}\]$/i, "") || name;
 
@@ -148,8 +185,16 @@ function languageCode(language: string | undefined) {
   return /^[a-z]{2,3}$/i.test(language) ? languageOf(language) : null;
 }
 
+/** Null for a position that a book does not take. */
 const positionOf = (part: string | undefined) =>
-  part && /^\d+(\.\d+)?$/.test(part) ? Number(part) : null;
+  part && /^\d+(\.\d+)?$/.test(part) && Number(part) <= 10_000
+    ? Number(part)
+    : null;
+
+/** Whether the folders that a set's files lie in are its discs. */
+export const areDiscFolders = (names: string[]) =>
+  names.length > 0 &&
+  names.every((name) => /^(cd|dis[ck]|part|teil)[ _.-]*\d+$/i.test(name));
 
 /** The book its first file's tags describe; `fallbackName` is its folder or file. */
 export function describeAudiobook(
@@ -161,6 +206,7 @@ export function describeAudiobook(
   const { tone } = first;
   const isFromLibation = Object.keys(tone).length > 0;
   const series = cut(tone.series, bookLimits.seriesName);
+  const subtitle = cut(tone.subtitle?.normalize("NFC"), bookLimits.subtitle);
   // Libation cleans the title and leaves the album as Audible wrote it, but
   // the title of a file of several is a chapter's.
   const tagged =
@@ -171,14 +217,16 @@ export function describeAudiobook(
         : (first.album ?? first.title);
   return {
     title:
-      withoutUnabridged(tagged ?? "") ||
+      withoutSubtitle(withoutUnabridged(tagged ?? ""), subtitle) ||
       withoutUnabridged(withoutAudibleId(fallbackName)) ||
       fallbackName,
-    subtitle: cut(tone.subtitle, bookLimits.subtitle) ?? null,
-    authors: authorsOf(first.artists, isFromLibation),
+    subtitle: subtitle ?? null,
+    authors: withoutIntroducers(authorsOf(first.artists, isFromLibation)),
     narrators: first.narrators,
     publishedYear: first.year,
     language: languageCode(tone.language),
+    // Audible numbers some books by their ISBN-10.
+    isbn13: normalizeIsbn(tone.asin ?? ""),
     series: series ? { name: series, position: positionOf(tone.part) } : null,
   };
 }

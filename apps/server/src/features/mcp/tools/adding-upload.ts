@@ -1,6 +1,6 @@
-import { clock, extraIsbns, normalizeIsbn } from "@hootshelf/core";
+import { clock, extraIsbns, normalizeIsbn, plainText } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
-import { comparable } from "../../books/matches.ts";
+import { holdsSubtitle } from "../../books/matches.ts";
 import { inTurn } from "../../files/turns.ts";
 import { type Api, after, Refusal, unwrap } from "../api.ts";
 import {
@@ -9,7 +9,9 @@ import {
   dayNeeded,
   fromCandidate,
   holdings,
+  isNewSeries,
   lookUp,
+  namedSeries,
   sameBooks,
   takenFrom,
   unknownSeries,
@@ -54,10 +56,12 @@ type Input = {
   uploadId: string;
   isbn?: string;
   title?: string;
+  subtitle?: string;
   authors?: string[];
   pageCount?: number;
   publishedYear?: number;
   language?: string;
+  series?: { name: string; position?: number | null };
   startReading?: boolean;
   day?: string;
   differentFrom: string[];
@@ -121,9 +125,10 @@ export function addUpload(api: Api, input: Input) {
         "Nothing was changed: the file names no title. Ask the person for the title and authors and call again with them",
       );
     }
-    const { authors, pageCount, publishedYear, language } = input;
+    const { subtitle, authors, pageCount, publishedYear, language } = input;
     const typed = {
       title: input.title,
+      subtitle,
       authors,
       pageCount,
       publishedYear,
@@ -133,12 +138,23 @@ export function addUpload(api: Api, input: Input) {
       ...stated(fromFile ?? {}),
       ...stated(fromCatalogue ?? {}),
     };
+    if (found.subtitle && holdsSubtitle(title, found.subtitle)) {
+      delete found.subtitle;
+    }
     // A position belongs to its series.
     if (fromCatalogue?.seriesId) {
       found.seriesPosition = fromCatalogue.seriesPosition;
     }
+    // Audiobooks bring their series along, as those of the import folder do.
+    const series =
+      input.series ??
+      (contents.kind === "audiobook" && !found.seriesId
+        ? own?.series
+        : undefined);
+    const newSeries = series && (await isNewSeries(api, series.name));
     const book = {
       ...found,
+      ...(series && namedSeries(series)),
       // The file's own cover is taken when none is sent.
       coverUrl: contents.coverUrl ? undefined : found.coverUrl,
       ...stated(typed),
@@ -147,10 +163,10 @@ export function addUpload(api: Api, input: Input) {
     };
 
     // As without an upload, so that two ways to the same book take turns.
-    return inTurn(`mcp:add:${comparable(title)}`, async () => {
-      const same = (await sameBooks(api, title, book.authors ?? [])).filter(
-        (item) => !differentFrom.includes(item.book.id),
-      );
+    return inTurn(`mcp:add:${plainText(title)}`, async () => {
+      const same = (
+        await sameBooks(api, title, book.authors ?? [], book.subtitle)
+      ).filter((item) => !differentFrom.includes(item.book.id));
       if (same.length) {
         return asks(
           "maybe_known",
@@ -181,8 +197,9 @@ export function addUpload(api: Api, input: Input) {
         throw await withHolder(api, error);
       }
 
-      const series = (catalogued ?? own)?.series ?? own?.series;
-      const unknown = created.series ? undefined : unknownSeries(series);
+      const unknown = created.series
+        ? undefined
+        : unknownSeries(catalogued?.series ?? own?.series);
       if (unknown) {
         notes.push(
           "The file or the catalogue names a series that the library does not have (in outsideText), so no series was set.",
@@ -205,11 +222,12 @@ export function addUpload(api: Api, input: Input) {
           ? { status: "reading", startedOn: day }
           : undefined,
         fromFileOrCatalogue: {
-          ...takenFrom(created, typed),
+          ...takenFrom(created, { ...typed, series: input.series }),
           narrators: created.narrators.length ? created.narrators : undefined,
           isbns: addedIsbns.length ? addedIsbns : undefined,
           length: created.duration ? clock(created.duration) : undefined,
         },
+        newSeries: newSeries || undefined,
         outsideText: unknown,
         notes,
       };

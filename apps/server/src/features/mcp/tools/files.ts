@@ -46,6 +46,7 @@ const next = [
   "When all is sent, call look_up_book with this uploadId.",
   "Reading a large audiobook can take minutes, so if a call times out, wait and call again.",
   "With an audiobook, compare tracks there with the number of audio files you sent before you add it: a partly sent audiobook counts as complete and can only be replaced in the app.",
+  "For the uploads after this one, call start_upload with instructions: false, which leaves this text out.",
 ].join(" ");
 
 export const startUpload = defineTool({
@@ -53,6 +54,12 @@ export const startUpload = defineTool({
   description: `Starts sending an e-book (EPUB or PDF) or an audiobook to the library: answers an address, a pass for one hour and a script for curl that sends the file's bytes. With uploadId it goes on with that upload, with a new pass. Nothing is in the library until add_book or add_to_book gets the uploadId; an upload that nothing touches for a day is deleted. ${needsTerminal}`,
   input: z.strictObject({
     uploadId: uploadId.optional().describe("The upload to go on with"),
+    instructions: z
+      .boolean()
+      .default(true)
+      .describe(
+        "false leaves out next, which says how to send the files, once you have read it",
+      ),
   }),
   writes: true,
   async run({ api, address, issuePass }, input) {
@@ -73,7 +80,7 @@ export const startUpload = defineTool({
       pieceBytes: maxPieceBytes,
       files: heldFiles(upload.files),
       script: script(secret, url),
-      next,
+      next: input.instructions ? next : undefined,
     };
   },
 });
