@@ -48,14 +48,18 @@ For example, ask it:
 - "Who has books of ours, and which are overdue?"
 - "I'm on page 212."
 - "I finished it yesterday, four stars."
+- "Add the audiobook in my Downloads folder to Momo."
+- "Save our e-book of Momo to my desktop."
 
 It searches the library and the book catalogues, adds books you own, borrow or
 want, records loans and returns, and keeps your own reading: status, progress,
 rating and note.
 
-It cannot remove books or files, move a copy to another place or create places,
-and of a book's details it only adds an ISBN or a missing page count. It never
-reaches accounts, the admin settings or the links to shared wishlists.
+It cannot remove books or files, replace a file, move a copy to another place or
+create places. Of the details of a book you have, it only adds an ISBN, a missing
+page count, and a cover or narrators that come with a file. An audiobook it adds
+replaces the book's length with its own. It never reaches accounts, the admin
+settings or the links to shared wishlists.
 
 It comes back to you with a question when Hootshelf already has the book or a
 copy like it, when nobody is known by the name you gave, when several copies or
@@ -63,7 +67,29 @@ loans could be meant, when no open loan of the book fits what you said, and when
 a change would remove a rating or a note. Correcting a last page logged by
 mistake takes the finishing back, and the assistant tells you so.
 
-With a **Read only** key it can look things up and change nothing.
+With a **Read only** key it changes nothing: it can look things up and save
+files to your computer.
+
+## E-books and audiobooks
+
+An assistant that can run commands on your computer, such as Claude Code, can
+send e-books and audiobooks to the library, as a new book or to one you have, and
+save them to your computer again. A chat app such as claude.ai cannot do that;
+use the web app there.
+
+- To send files, it needs the program curl, 7.87 or newer, on that computer.
+  Current macOS and Debian 12 or newer have it; Ubuntu 22.04 has an older one.
+- If your server is reached over HTTPS, `BASE_URL` has to be set to its public
+  address, or sending and saving files fails (see
+  [Reverse proxy](Reverse-Proxy.md)).
+- A book that has an EPUB, a PDF or an audiobook keeps it. You can replace it in
+  the web app.
+- An audiobook of which only some files arrived counts as complete. Check its
+  number of tracks and its length when the assistant is done.
+- To send or save a file, the assistant gets a pass instead of your key. It works
+  for one hour, and only for that one file or audiobook.
+- The file goes straight between your computer and your server, not to the
+  assistant's company, unless the assistant opens it itself.
 
 ## Undoing its mistakes
 
@@ -73,6 +99,11 @@ Check what an assistant did, and correct it in the web app:
   borrowed book, use **Delete loan** on the Loans page instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.
+- **A file added by mistake:** on the book's page, **Remove this file** (for an
+  e-book) or **Remove this audiobook** in the "…" menu of the file. If it was the
+  book's only copy or file, the book leaves the library. What the file filled in
+  at a book stays: replace a cover with the pencil on it, and correct narrators,
+  pages and length under **Edit details**.
 - **A copy too many, or in the wrong place:** the "…" menu of the copy has
   **Remove this copy** and **Move to another place**.
 - **A wrong ISBN or other detail:** **Edit details** on the book's page.

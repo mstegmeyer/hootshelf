@@ -1,7 +1,7 @@
 import { ApiError } from "../../api/errors.ts";
 import type { KeyAccess } from "./service.ts";
 
-const apiRoot = "/api/v1";
+export const apiRoot = "/api/v1";
 
 /** Closed to every key, to read too: accounts, and the secret of a public page. */
 const closedAreas = ["/account", "/reading/wishlist-link"];
@@ -30,5 +30,5 @@ export function keyMay(
   return !(method === "POST" && route === "/books/remove");
 }
 
-export const keyNotAllowed = () =>
-  new ApiError(403, "key_not_allowed", "This API key may not do this");
+export const keyNotAllowed = (message = "This API key may not do this") =>
+  new ApiError(403, "key_not_allowed", message);

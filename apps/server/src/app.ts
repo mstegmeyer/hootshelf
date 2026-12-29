@@ -12,7 +12,18 @@ import { extractClientAddress } from "./auth.ts";
 import { version } from "./config.ts";
 import type { Deps } from "./deps.ts";
 import { keyMay, keyNotAllowed } from "./features/api-keys/limits.ts";
-import { sentKey, verifyApiKey } from "./features/api-keys/service.ts";
+import {
+  createPasses,
+  type Passes,
+  passMay,
+  passPrefix,
+} from "./features/api-keys/passes.ts";
+import {
+  findApiKey,
+  sentBearer,
+  sentKey,
+  verifyApiKey,
+} from "./features/api-keys/service.ts";
 import {
   type BasicAuthRateLimiter,
   createBasicAuthRateLimiter,
@@ -34,7 +45,7 @@ const isOpdsLinkedAsset = (method: string, path: string) =>
   (/^\/api\/v1\/files\/[^/]+$/.test(path) ||
     /^\/api\/v1\/books\/[^/]+\/cover$/.test(path));
 
-function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
+function createRequireUser(rateLimiter: BasicAuthRateLimiter, passes: Passes) {
   return createMiddleware<PublicEnv>(async (c, next) => {
     const authHeader = c.req.header("authorization");
     if (
@@ -76,12 +87,18 @@ function createRequireUser(rateLimiter: BasicAuthRateLimiter) {
     }
 
     const secret = sentKey(authHeader);
-    if (secret) {
-      const caller = verifyApiKey(c.var.db, c.var.clock, secret);
+    const passSecret = sentBearer(authHeader, passPrefix);
+    if (secret || passSecret) {
+      const pass = passSecret ? passes.find(passSecret) : null;
+      const caller = secret
+        ? verifyApiKey(c.var.db, c.var.clock, secret)
+        : pass && findApiKey(c.var.db, pass.keyId);
       if (!caller) throw new ApiError(401, "unauthorized", "Not signed in");
-      if (!keyMay(caller.apiKey.access, c.req.method, c.req.path)) {
-        throw keyNotAllowed();
+      const { method, path } = c.req;
+      if (pass && !passMay(pass.target, method, path)) {
+        throw keyNotAllowed("This pass opens only its own upload or file");
       }
+      if (!keyMay(caller.apiKey.access, method, path)) throw keyNotAllowed();
       c.set("user", caller.user);
       c.set("apiKey", caller.apiKey);
       await next();
@@ -155,7 +172,8 @@ export function createApp(deps: Deps) {
   const { auth } = deps;
   const app = createPublicRouter();
   const basicAuthRateLimiter = createBasicAuthRateLimiter();
-  const requireUser = createRequireUser(basicAuthRateLimiter);
+  const passes = createPasses(deps.clock);
+  const requireUser = createRequireUser(basicAuthRateLimiter, passes);
 
   const attachDeps = createMiddleware<PublicEnv>(async (c, next) => {
     c.set("config", deps.config);
@@ -190,7 +208,7 @@ export function createApp(deps: Deps) {
 
   app.route("/opds", createOpdsRoutes(basicAuthRateLimiter));
   app.route("/kosync", createKosyncRoutes(basicAuthRateLimiter));
-  app.route("/mcp", createMcpRoutes(app.request));
+  app.route("/mcp", createMcpRoutes(app.request, passes));
 
   app.doc("/api/v1/openapi.json", {
     openapi: "3.1.0",

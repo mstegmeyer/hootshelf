@@ -337,7 +337,12 @@ describe("return_book", () => {
       return app.request(url, init);
     }, secret);
     const handler = createMcpHandler(() =>
-      createMcpServer({ api, access: "write", address: "" }),
+      createMcpServer({
+        api,
+        access: "write",
+        address: "",
+        issuePass: () => ({ secret: "", expiresAt: 0 }),
+      }),
     );
     const { call } = await connectMcp(
       { request: (path, init) => handler.fetch(new Request(path, init)) },

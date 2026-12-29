@@ -1,12 +1,19 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { errorBody } from "../../api/errors.ts";
+import type { Passes, PassTarget } from "../api-keys/passes.ts";
 import type { KeyAccess } from "../api-keys/service.ts";
 import { inTurn } from "../files/turns.ts";
 import { type Api, Refusal } from "./api.ts";
 
 /** Whom a tool acts for, and the address the server is reached under. */
-export type Caller = { api: Api; access: KeyAccess; address: string };
+export type Caller = {
+  api: Api;
+  access: KeyAccess;
+  address: string;
+  /** A pass of the caller's key, for one upload or file. */
+  issuePass(target: PassTarget): ReturnType<Passes["issue"]>;
+};
 
 export type Tool = {
   name: string;
