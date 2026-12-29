@@ -12,8 +12,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useThemed } from "../../use-colors.ts";
 import { TextButton } from "../shell/form-controls.tsx";
-import { readableColumn } from "../shell/layout.ts";
+import { readableColumn, sheetMargin } from "../shell/layout.ts";
 import { SearchField } from "../shell/search-field.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 
 function useKeyboardHeight() {
@@ -67,6 +68,7 @@ export function PickFrame({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const insets = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
   const keyboard = useKeyboardHeight();
   // Android's keyboard height stops above the navigation bar.
   const paddingBottom =
@@ -75,7 +77,7 @@ export function PickFrame({
       : keyboard;
 
   return (
-    <View collapsable={false} style={[styles.sheet, { paddingBottom }]}>
+    <View collapsable={false} style={[styles.sheet, sides, { paddingBottom }]}>
       <View style={styles.header}>
         <View style={styles.heading}>
           <Text style={styles.title} accessibilityRole="header">

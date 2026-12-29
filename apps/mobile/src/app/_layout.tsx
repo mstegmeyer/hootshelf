@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
+import { sideSpace, useHeaderEdge } from "../features/shell/side-space.tsx";
 import { syncWidget } from "../features/widget/widget.ts";
 import { darkColors, fonts } from "../theme.ts";
 import { themed, useIsDark, useThemed } from "../use-colors.ts";
@@ -113,6 +114,7 @@ export default function RootLayout() {
     syncWidget();
   }, []);
   const dark = useIsDark();
+  const headerEdge = useHeaderEdge();
   const {
     navigation,
     changeSheet,
@@ -133,9 +135,11 @@ export default function RootLayout() {
         )}
         <ActionMenuHost />
         <Stack
+          screenLayout={sideSpace}
           screenOptions={{
             headerShown: false,
             statusBarStyle: dark ? "light" : "dark",
+            ...headerEdge,
           }}
         >
           <Stack.Protected guard={signedIn}>

@@ -27,9 +27,14 @@ import {
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
-import { readableColumn, twoPaneMinWidth } from "../shell/layout.ts";
+import {
+  readableColumn,
+  sheetMargin,
+  twoPaneMinWidth,
+} from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -62,6 +67,7 @@ export function PlayerScreen() {
   const session = usePlayerSession();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
   const userId = useSession().user?.id ?? "";
   const status = useLocalData(
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
@@ -161,6 +167,7 @@ export function PlayerScreen() {
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
+        sides,
         { paddingBottom: insets.bottom + 16 },
       ]}
       // While the text still glides on iOS, this one would take every tap on the controls.

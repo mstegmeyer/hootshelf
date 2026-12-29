@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableColumn } from "../shell/layout.ts";
+import { useCardSides } from "../shell/side-space.tsx";
 
 /** A card's parts, for a screen to lay out. */
 export type CardParts = {
@@ -81,6 +82,7 @@ export function ScannerSheet({
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const keyboardUp = useKeyboardUp();
+  const cardSides = useCardSides(20);
   // Large text leaves no room to scroll between a fixed heading and the footer.
   const fixedHeading = fontScale <= largeTextScale;
 
@@ -89,6 +91,7 @@ export function ScannerSheet({
       style={[
         styles.sheet,
         { paddingBottom: keyboardUp ? 12 : Math.max(insets.bottom, 20) },
+        cardSides,
       ]}
       accessibilityLabel={t("title")}
     >
@@ -120,7 +123,6 @@ const themedStyles = themed((colors) =>
       flexShrink: 1,
       gap: 14,
       paddingTop: 20,
-      paddingHorizontal: 20,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
       backgroundColor: colors.surface,

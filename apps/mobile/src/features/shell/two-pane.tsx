@@ -49,7 +49,7 @@ export function TwoPane({
     <View style={styles.row}>
       {/* The list stays mounted when the window crosses the width, which
           keeps its scroll position and search. */}
-      <PaneWidthProvider value={wide ? listWidth : undefined}>
+      <PaneWidthProvider value={wide ? listWidth : width}>
         <View style={wide ? { width: listWidth } : styles.fill}>
           {children}
         </View>

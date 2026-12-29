@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { fonts } from "../../theme.ts";
 import { useColors } from "../../use-colors.ts";
+import { sideSpace, useHeaderEdge } from "./side-space.tsx";
 
 /**
  * The navigation stack inside each tab, with large titles. `children` are the
@@ -9,15 +10,18 @@ import { useColors } from "../../use-colors.ts";
  */
 export function TabStack({ children }: { children?: ReactNode }) {
   const colors = useColors();
+  const headerEdge = useHeaderEdge();
 
   return (
     <Stack
+      screenLayout={sideSpace}
       screenOptions={{
         headerLargeTitle: true,
         headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
         contentStyle: { backgroundColor: colors.ground },
+        ...headerEdge,
       }}
     >
       {children}

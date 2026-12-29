@@ -14,6 +14,7 @@ import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { SearchField } from "../shell/search-field.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { LineHitRow } from "./line-hits.tsx";
 import { linesQuery } from "./queries.ts";
 
@@ -27,6 +28,7 @@ export function SearchLinesSheet() {
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides();
   const {
     fileId,
     q = "",
@@ -69,7 +71,7 @@ export function SearchLinesSheet() {
   useAnnounce(note ?? (status === "found" && found));
 
   return (
-    <View collapsable={false} style={styles.sheet}>
+    <View collapsable={false} style={[styles.sheet, sides]}>
       <View style={[styles.head, readableColumn]}>
         <Text accessibilityRole="header" style={styles.heading}>
           {fileId ? t("search") : t("searchAll")}

@@ -16,6 +16,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useSyncState } from "../sync/refresh.ts";
 
@@ -82,6 +83,7 @@ export function StatisticsBooksSheet() {
   const { readFormat } = useSyncState();
   const format = useFormat();
   const insets = useSafeAreaInsets();
+  const sides = useSheetSides();
   const params = useLocalSearchParams<{ userId?: string; bar: string }>();
   const userId = params.userId || undefined;
   const bar: Bar = JSON.parse(params.bar);
@@ -118,7 +120,7 @@ export function StatisticsBooksSheet() {
   const showsFormat = readFormat && bar.kind !== "format";
 
   return (
-    <View collapsable={false} style={styles.sheet}>
+    <View collapsable={false} style={[styles.sheet, sides]}>
       <View style={styles.header}>
         <Text style={styles.heading} accessibilityRole="header">
           {heading()}

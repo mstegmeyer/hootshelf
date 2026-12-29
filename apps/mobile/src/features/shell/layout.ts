@@ -33,6 +33,23 @@ export const readableColumn = {
   alignSelf: "center",
 } as const;
 
+/** The margins that pages and sheets have at their sides. */
+export const pageMargin = 16;
+export const sheetMargin = 20;
+
+/**
+ * The space a side needs beside its margin where the system draws over it. The
+ * margin counts towards it, so contents end where the system's own bars do.
+ */
+export function besideMargin(inset: number, margin: number): number {
+  return Math.max(0, inset - margin);
+}
+
+/** How far such a side reaches into a `readableColumn` in a window this wide. */
+export function besideColumn(inset: number, windowWidth: number): number {
+  return Math.max(0, inset - Math.max(0, windowWidth - readableWidth) / 2);
+}
+
 /** The width of the list beside a book. */
 export function listPaneWidth(windowWidth: number): number {
   return Math.round(Math.min(Math.max(windowWidth * 0.4, 320), 440));
