@@ -70,15 +70,22 @@ export const languagesQuery = queryOptions({
 const maxCoverIsbns = 10;
 
 /** The covers to choose from for a book with these ISBNs. */
-export const coversQuery = (isbns: string[], language: string | null) =>
+export const coversQuery = (
+  isbns: string[],
+  language: string | null,
+  title: string,
+  author: string | undefined,
+) =>
   queryOptions({
-    queryKey: queryKeys.covers.list(isbns, language),
+    queryKey: queryKeys.covers.list(isbns, language, title, author),
     queryFn: () =>
       unwrap(
         api.metadata.covers.$get({
           query: {
             isbns: isbns.slice(0, maxCoverIsbns).join(","),
             ...(language ? { language } : {}),
+            title,
+            ...(author ? { author } : {}),
           },
         }),
       ),

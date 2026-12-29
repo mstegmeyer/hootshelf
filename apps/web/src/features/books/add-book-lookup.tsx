@@ -339,6 +339,8 @@ export function CandidateCard({
         onOpenChange={setPicking}
         isbns={candidate.isbn13 ? [candidate.isbn13] : []}
         language={candidate.language}
+        title={candidate.title}
+        authors={candidate.authors}
         currentCover={
           imageUrl
             ? {

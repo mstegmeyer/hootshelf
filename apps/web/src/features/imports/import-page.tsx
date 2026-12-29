@@ -242,6 +242,8 @@ export function ImportPage() {
           onOpenChange={() => setCoverOf(null)}
           isbns={coverOf.lookup.coverIsbn ? [coverOf.lookup.coverIsbn] : []}
           language={coverOf.lookup.details.language}
+          title={coverOf.lookup.details.title}
+          authors={coverOf.lookup.details.authors}
           currentCover={currentCoverOf(coverOf.item, coverOf.lookup)}
           picked={coverOf.lookup.cover}
           canUpload={false}

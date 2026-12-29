@@ -70,6 +70,9 @@ export function ChooseCoverSheet() {
     book?.isbns ?? (candidate?.isbn13 ? [candidate.isbn13] : [])
   ).slice(0, maxIsbns);
   const language = book?.language ?? candidate?.language ?? undefined;
+  const title = book?.title ?? candidate?.title ?? "";
+  const authors = book?.authors ?? candidate?.authors ?? [];
+  const [author] = authors;
   const hasCurrent = Boolean(book?.coverUrl ?? request?.suggested.previewUrl);
 
   const [initial] = useState(() => {
@@ -83,11 +86,11 @@ export function ChooseCoverSheet() {
   const [failed, setFailed] = useState<string[]>([]);
 
   const covers = useQuery({
-    queryKey: ["covers", isbns, language],
+    queryKey: ["covers", isbns, language, title, author],
     queryFn: () =>
       callServer((api) =>
         api.metadata.covers.$get({
-          query: { isbns: isbns.join(","), language },
+          query: { isbns: isbns.join(","), language, title, author },
         }),
       ),
     enabled: isbns.length > 0,
@@ -156,7 +159,6 @@ export function ChooseCoverSheet() {
   const [width, setWidth] = useState(Math.min(usePaneWidth(), readableWidth));
   const column = Math.floor((width - 2 * padding - 2 * gap) / 3);
   const coverWidth = column - 2 * (ring + ringGap);
-  const title = book?.title ?? candidate?.title ?? "";
 
   const captions = (option: CoverOption<Item>): string[] => {
     if (option.kind === "own") return [t("covers.ownImage")];
@@ -192,7 +194,7 @@ export function ChooseCoverSheet() {
         <BookCover
           id={bookId ?? candidate?.isbn13 ?? title}
           title={title}
-          authors={book?.authors ?? candidate?.authors ?? []}
+          authors={authors}
           thumbnailUrl={
             option.kind === "current" ? (book?.thumbnailUrl ?? null) : null
           }
@@ -317,7 +319,9 @@ export function ChooseCoverSheet() {
           {others.length > 0 && (
             <View style={styles.group}>
               <Text style={styles.heading} accessibilityRole="header">
-                {t("covers.otherEditions")}
+                {covers.data?.byTitle
+                  ? t("covers.possiblyOtherEdition")
+                  : t("covers.otherEditions")}
               </Text>
               <View style={styles.grid}>{others.map(cell)}</View>
             </View>

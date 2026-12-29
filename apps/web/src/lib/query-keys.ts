@@ -33,8 +33,12 @@ export const queryKeys = {
 
   covers: {
     all: ["covers"] as const,
-    list: (isbns: string[], language: string | null) =>
-      ["covers", isbns, language] as const,
+    list: (
+      isbns: string[],
+      language: string | null,
+      title: string,
+      author: string | undefined,
+    ) => ["covers", isbns, language, title, author] as const,
   },
 
   audiobooks: {

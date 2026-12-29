@@ -188,6 +188,7 @@ export default {
     title: "Omslag kiezen",
     yourEdition: "Jouw uitgave",
     otherEditions: "Andere uitgaven",
+    possiblyOtherEdition: "Misschien een andere uitgave",
     current: "Huidige",
     inLibrary: "In je bibliotheek",
     suggested: "Voorstel",
