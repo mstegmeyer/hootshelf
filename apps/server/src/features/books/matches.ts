@@ -27,10 +27,14 @@ export type MatchReason = "isbn" | "title_author";
 export const comparable = (text = "") =>
   fold(text).replace(/\p{P}/gu, "").replace(/\s+/g, " ").trim();
 
+/** The words of a name in any order: "Kennedy, Elle" is Elle Kennedy. */
+const comparableName = (name?: string) =>
+  comparable(name).split(" ").sort().join(" ");
+
 /**
  * Whether two books are the same book, e.g. other editions of it: their
- * titles and first authors match, ignoring case, accents, punctuation and
- * spacing.
+ * titles and first authors match, ignoring case, accents, punctuation,
+ * spacing and the order of the author's names.
  */
 export const sameTitleAndAuthor = (
   a: { title: string; authors: string[] },
@@ -40,7 +44,7 @@ export const sameTitleAndAuthor = (
   return (
     title.length > 0 &&
     title === comparable(b.title) &&
-    comparable(a.authors[0]) === comparable(b.authors[0])
+    comparableName(a.authors[0]) === comparableName(b.authors[0])
   );
 };
 
