@@ -35,7 +35,7 @@ jobs:
       - name: Check Dockerfile sync
         run: |
           node scripts/check-dockerfile-sync.mjs
-          node --test scripts/checks.test.mjs
+          node --test scripts/checks.test.mjs scripts/release-notes.test.mjs
 
   # Unit and integration tests of every package: the server's API on a real
   # database, the phone's queries against the real server, the web app's logic,
