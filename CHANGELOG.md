@@ -36,6 +36,7 @@ With your server updated to 1.1:
 - Faster and more reliable book lookup
 - More covers to choose from
 - Fewer duplicates when you add books
+- See whether you read in print, as an e-book or as an audiobook
 
 ### App stores: Deutsch
 
@@ -44,3 +45,4 @@ Wenn dein Server auf 1.1 aktualisiert ist:
 - Schnellere und zuverlässigere Büchersuche
 - Mehr Cover zur Auswahl
 - Weniger Duplikate beim Hinzufügen
+- Sieh, ob du gedruckt, als E-Book oder als Hörbuch gelesen hast

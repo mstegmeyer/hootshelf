@@ -1,6 +1,7 @@
 // The queued changes as the interface lists them: what waits to be sent and
 // the "Not sent" list, with what the person can do there.
 
+import type { ReadFormat } from "@hootshelf/core";
 import { and, asc, count, eq } from "drizzle-orm";
 import { rowOf, takeOut, waiting } from "./queue-send.ts";
 import {
@@ -110,7 +111,13 @@ type Attempt =
     }
   | { kind: "finish"; date: string | null; pageCount: number | null }
   | { kind: "reopen"; status: Reopened }
-  | { kind: "review"; rating: number | null; note: string | null }
+  | {
+      kind: "review";
+      rating: number | null;
+      note: string | null;
+      /** Null cleared it; left out by a change that does not touch it. */
+      format?: ReadFormat | null;
+    }
   | {
       kind: "lend";
       contactName: string;
@@ -194,6 +201,9 @@ function attemptOf(change: Change): Attempt {
         kind: "review",
         rating: change.intent.rating ?? null,
         note: change.intent.note ?? null,
+        ...(change.intent.format !== undefined && {
+          format: change.intent.format,
+        }),
       };
     case "lend":
       return {

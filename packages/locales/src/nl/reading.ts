@@ -38,7 +38,7 @@ export default {
     stars: "{{rating}} van 5 sterren",
     clearRating: "Beoordeling wissen",
     note: "Notitie",
-    noteAndDates: "Notitie en datums",
+    noteAndDates: "Notitie, uitvoering en datums",
     dateUnknown: "Datum onbekend",
     visible:
       "Je beoordeling en notitie zijn zichtbaar voor iedereen in het huishouden.",

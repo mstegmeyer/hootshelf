@@ -13,10 +13,12 @@ import { getBook } from "../../data/library.ts";
 import {
   isRemovableEntry,
   logProgress,
+  type RefusalCode,
   removeProgress,
 } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -31,6 +33,7 @@ import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { askFormat } from "./ask-format.ts";
 import { ProgressBar } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
@@ -49,7 +52,7 @@ export function ProgressSheet() {
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
   const refusalMessage = useReadingRefusal();
-  const finish = useFinish();
+  const finish = useFinish({ from: "sheet" });
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId));
   const current = useLocalData((db) =>
@@ -98,24 +101,35 @@ export function ProgressSheet() {
     : canSaveProgress({ inTime, page: newPage });
 
   const save = (mode: "save" | "finish") => {
-    const refused =
-      mode === "finish"
-        ? finish(book, current ? { status: current.status } : null, {
-            date,
-            pageCount: added,
-          })
-        : saveChange((db, actor) =>
-            inTime
-              ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
-              : logProgress(db, actor, {
-                  bookId,
-                  date,
-                  page: reached,
-                  pageCount: added,
-                }),
-          );
+    let asked = false;
+    let refused: RefusalCode | null;
+    if (mode === "finish") {
+      ({ refused, asked } = finish(
+        book,
+        current ? { status: current.status } : null,
+        { date, pageCount: added },
+      ));
+    } else {
+      refused = saveChange((db, actor) =>
+        inTime
+          ? logProgress(db, actor, { bookId, date, time: newTime ?? 0 })
+          : logProgress(db, actor, {
+              bookId,
+              date,
+              page: reached,
+              pageCount: added,
+            }),
+      );
+      // The last page finishes the book too.
+      const saved = getMyReading(localDb, userId, bookId)?.current;
+      asked =
+        !refused &&
+        current?.status !== "read" &&
+        !!saved &&
+        askFormat({ bookId, readingId: saved.id, from: "sheet" });
+    }
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
-    else router.back();
+    else if (!asked) router.back();
   };
 
   const remove = (progressId: string) => {

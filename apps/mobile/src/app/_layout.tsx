@@ -149,6 +149,7 @@ export default function RootLayout() {
               options={{ ...pickSheet, sheetAllowedDetents: [0.6, 1] }}
             />
             <Stack.Screen name="finish-date" options={changeSheet} />
+            <Stack.Screen name="read-format" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />

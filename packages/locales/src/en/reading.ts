@@ -36,7 +36,7 @@ const reading = {
     stars: "{{rating}} of 5 stars",
     clearRating: "Clear rating",
     note: "Note",
-    noteAndDates: "Note and dates",
+    noteAndDates: "Note, format and dates",
     dateUnknown: "Date not known",
     visible: "Your rating and note are visible to everyone in the household.",
   },

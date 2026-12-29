@@ -133,4 +133,24 @@ describe("what screens need", () => {
       expect.objectContaining({ kind: "goal", books: 24, pages: null }),
     ]);
   });
+
+  test("tells a cleared format from one a refused change leaves alone", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    const readingId = finishBook(h.db, h.actor, {
+      bookId,
+      date: "2026-11-20",
+    });
+    setReview(h.db, h.actor, { bookId, readingId, format: "ebook" });
+    setReview(h.db, h.actor, { bookId, readingId, format: null });
+    setReview(h.db, h.actor, { bookId, readingId, rating: 4 });
+    h.net.fault = (request) =>
+      request.url.endsWith("/review") ? 400 : undefined;
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+
+    const [set, cleared, untouched] = listRefused(h.db);
+    expect(set).toHaveProperty("format", "ebook");
+    expect(cleared).toHaveProperty("format", null);
+    expect(untouched).not.toHaveProperty("format");
+  });
 });

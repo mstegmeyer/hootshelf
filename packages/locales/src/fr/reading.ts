@@ -38,7 +38,7 @@ export default {
     stars: "Note : {{rating}} sur 5",
     clearRating: "Effacer la note",
     note: "Commentaire",
-    noteAndDates: "Commentaire et dates",
+    noteAndDates: "Commentaire, format et dates",
     dateUnknown: "Date inconnue",
     visible: "Votre note et votre commentaire sont visibles par tout le foyer.",
   },

@@ -1,4 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
+import { type ReadFormat, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
@@ -10,17 +10,25 @@ import {
   readInMonth,
 } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { FormatSymbol } from "../books/format-symbol.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { titleFont } from "../shell/title-font.ts";
+import { useSyncState } from "../sync/refresh.ts";
 
 /** The bar whose books the sheet shows; a `month` is 1 to 12. */
 export type Bar =
   | { kind: "finished"; year: number; month?: number }
   | { kind: "genre"; year: number; genreId: string; genre: string }
+  | {
+      kind: "format";
+      year: number;
+      format: ReadFormat | "none";
+      name: string;
+    }
   | { kind: "undated" }
   | { kind: "pages" | "time"; year: number; month: number };
 
@@ -41,6 +49,7 @@ type Row = {
     authors: string[];
     thumbnailUrl: string | null;
   };
+  format: ReadFormat | null;
   amount?: number;
 };
 
@@ -52,6 +61,7 @@ function booksBehind(
   switch (bar.kind) {
     case "finished":
     case "genre":
+    case "format":
       return finishedIn(db, { userId, ...bar })?.items;
     case "undated":
       return finishedUndated(db, userId)?.items;
@@ -67,7 +77,9 @@ function booksBehind(
  */
 export function StatisticsBooksSheet() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("statistics");
+  const { t } = useTranslation(["statistics", "library"]);
+  const colors = useColors();
+  const { readFormat } = useSyncState();
   const format = useFormat();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ userId?: string; bar: string }>();
@@ -86,6 +98,8 @@ export function StatisticsBooksSheet() {
           : t("finished.title", { month: monthName(bar.year, bar.month) });
       case "genre":
         return t("finished.inGenre", { genre: bar.genre, year: bar.year });
+      case "format":
+        return t("finished.inFormat", { format: bar.name, year: bar.year });
       case "undated":
         return t("finished.undated");
       case "pages":
@@ -100,6 +114,8 @@ export function StatisticsBooksSheet() {
       : bar.kind === "time"
         ? format.length(amount)
         : t("read.pages", { count: amount, value: format.number(amount) });
+  // Behind "By format" the heading says it, and an older server knows none.
+  const showsFormat = readFormat && bar.kind !== "format";
 
   return (
     <View collapsable={false} style={styles.sheet}>
@@ -130,10 +146,20 @@ export function StatisticsBooksSheet() {
                 ? t("finished.readBy", { name: item.user.name })
                 : undefined;
             const amount = amountOf(item);
+            const formatName =
+              showsFormat && item.format
+                ? t(`library:format.${item.format}`)
+                : undefined;
             return (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={[item.book.title, authors, reader, amount]
+                accessibilityLabel={[
+                  item.book.title,
+                  authors,
+                  reader,
+                  amount,
+                  formatName,
+                ]
                   .filter(Boolean)
                   .join(", ")}
                 onPress={() => {
@@ -166,6 +192,18 @@ export function StatisticsBooksSheet() {
                   )}
                 </View>
                 {amount && <Text style={styles.amount}>{amount}</Text>}
+                {showsFormat && (
+                  // As wide without an icon, so that the columns line up.
+                  <View style={styles.format}>
+                    {item.format && (
+                      <FormatSymbol
+                        format={item.format}
+                        size={19}
+                        color={colors.inkMuted}
+                      />
+                    )}
+                  </View>
+                )}
               </Pressable>
             );
           }}
@@ -212,6 +250,7 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
       fontVariant: ["tabular-nums"],
     },
+    format: { width: 20, alignItems: "flex-end" },
     separator: { height: 1, marginLeft: 68, backgroundColor: colors.border },
   }),
 );

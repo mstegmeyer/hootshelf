@@ -4,8 +4,8 @@ The phone apps keep a copy of the whole library on the device, so you can
 browse and search it without a connection. These changes work offline too. They
 wait on the device and are sent once the server can be reached again:
 
-- your reading status, progress (also removing a wrong entry), ratings and
-  notes, and your reading goal,
+- your reading status, progress (also removing a wrong entry), ratings, notes
+  and how you read a book, and your reading goal,
 - lending a book, marking it as returned and editing a loan,
 - bookmarks, highlights and their notes, and sharing a highlight,
 - how audiobooks play ([Listening](Listening.md#settings)),

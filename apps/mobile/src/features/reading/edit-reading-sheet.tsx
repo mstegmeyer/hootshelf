@@ -2,6 +2,8 @@ import {
   dateSteps,
   endsBeforeStart,
   maxReviewNote,
+  type ReadFormat,
+  readFormats,
   toIsoDate,
 } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
@@ -24,8 +26,9 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
+import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
@@ -34,23 +37,27 @@ const lineHeight = 22;
 const chrome = 26;
 
 /**
- * Changes the note and the dates of a finished read-through. Only what
- * differs is sent, so a rating given elsewhere meanwhile stays, and saving
+ * Changes the note, the format and the dates of a finished read-through. Only
+ * what differs is sent, so a rating given elsewhere meanwhile stays, and saving
  * again after an error sends the rest. The start date needs the server.
  */
 export function EditReadingSheet() {
   const styles = useThemed(themedStyles);
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
-  const { t } = useTranslation(["reading", "common"]);
+  const { t } = useTranslation(["reading", "common", "library"]);
   const refusalMessage = useReadingRefusal();
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
+  const { readFormat } = useSyncState();
   const { fontScale } = useWindowDimensions();
   const userId = useSession().user?.id ?? "";
   const current = useLocalData((db) =>
     getMyReading(db, userId, bookId),
   )?.current;
   const [note, setNote] = useState(() => current?.note ?? "");
+  // A format filled in elsewhere meanwhile is not to be sent back over.
+  const [openedWith] = useState<ReadFormat | null>(current?.format ?? null);
+  const [readAs, setReadAs] = useState(openedWith);
   const [startedOn, setStartedOn] = useState(current?.startedOn ?? null);
   const [endedOn, setEndedOn] = useState(current?.endedOn ?? null);
   const close = useCloseWhileOpen();
@@ -81,9 +88,13 @@ export function EditReadingSheet() {
         );
         if (refused) return refused;
       }
-      if ((note.trim() || null) === current.note) return null;
+      const review = {
+        ...((note.trim() || null) !== current.note && { note }),
+        ...(readAs !== openedWith && { format: readAs }),
+      };
+      if (Object.keys(review).length === 0) return null;
       return saveChange((db, actor) =>
-        setReview(db, actor, { bookId, readingId: current.id, note }),
+        setReview(db, actor, { bookId, readingId: current.id, ...review }),
       );
     },
     onSuccess: (refused) => {
@@ -126,6 +137,21 @@ export function EditReadingSheet() {
           { maxHeight: 5 * lineHeight * fontScale + chrome },
         ]}
       />
+      {readFormat && (
+        <View style={styles.readAs}>
+          <Text style={styles.readAsLabel}>{t("format.readAs")}</Text>
+          <SegmentedControl
+            label={t("format.readAs")}
+            options={readFormats.map((value) => ({
+              value,
+              label: t(`library:format.${value}`),
+            }))}
+            value={readAs ?? undefined}
+            onChange={setReadAs}
+            onClear={() => setReadAs(null)}
+          />
+        </View>
+      )}
       <DateOrUnknown
         label={t("startDate.date")}
         value={startedOn}
@@ -210,6 +236,13 @@ const themedStyles = themed((colors) =>
       lineHeight,
       color: colors.ink,
       textAlignVertical: "top",
+    },
+    readAs: { gap: 6 },
+    readAsLabel: {
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: "600",
+      color: colors.ink,
     },
     unknown: {
       flexDirection: "row",

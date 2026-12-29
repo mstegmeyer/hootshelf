@@ -133,6 +133,7 @@ function ChangeCard({
     "loans",
     "statistics",
     "marks",
+    "library",
     "common",
   ]);
   const format = useFormat();
@@ -295,7 +296,9 @@ function attempt(
 
 /** What was typed into the change and `attempt` does not say, with its label. */
 function typedDetails(
-  t: TFunction<["sync", "reading", "loans", "statistics", "marks", "common"]>,
+  t: TFunction<
+    ["sync", "reading", "loans", "statistics", "marks", "library", "common"]
+  >,
   format: ReturnType<typeof useFormat>,
   change: RefusedChange,
 ): { label: string; value: string | null }[] {
@@ -323,6 +326,15 @@ function typedDetails(
               : t("reading:review.stars", { rating: change.rating }),
         },
         { label: t("reading:review.note"), value: change.note },
+        {
+          label: t("reading:format.readAs"),
+          value:
+            change.format === undefined
+              ? null
+              : change.format === null
+                ? t("statistics:byFormat.none")
+                : t(`library:format.${change.format}`),
+        },
       ];
     case "lend":
       return [

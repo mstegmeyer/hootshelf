@@ -39,7 +39,7 @@ export default {
     stars: "{{rating}} von 5 Sternen",
     clearRating: "Bewertung entfernen",
     note: "Notiz",
-    noteAndDates: "Notiz und Daten",
+    noteAndDates: "Notiz, Format und Daten",
     dateUnknown: "Datum unbekannt",
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },

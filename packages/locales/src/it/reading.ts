@@ -39,7 +39,7 @@ export default {
     stars: "{{rating}} su 5 stelle",
     clearRating: "Rimuovi valutazione",
     note: "Nota",
-    noteAndDates: "Nota e date",
+    noteAndDates: "Nota, formato e date",
     dateUnknown: "Data sconosciuta",
     visible:
       "La tua valutazione e la tua nota sono visibili a chiunque viva in casa.",
