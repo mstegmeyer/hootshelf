@@ -406,9 +406,35 @@ describe("undoing a finish", () => {
     const before = await state(book);
     await finish(book, "2026-11-10");
 
-    expect((await reopen(call, book, { status: "want" })).body).toEqual(
-      withFormat(before, "print"),
-    );
+    expect((await reopen(call, book, { status: "want" })).body).toEqual(before);
+  });
+
+  it("asks a wanted book's format anew on the next finish", async () => {
+    const { addBook, setStatus, finish, call, state, db } = await setup();
+    const book = await addBook({ title: "Momo", pageCount: 300, copy: {} });
+    await setStatus(book, "want");
+    await finish(book, "2026-11-10");
+    await reopen(call, book, { status: "want" });
+    expect((await state(book)).current?.format).toBeNull();
+
+    db.insert(bookFile)
+      .values({
+        bookId: book,
+        format: "epub",
+        path: "momo.epub",
+        size: 1,
+        sha256: "momo",
+        uploadSha256: "momo",
+      })
+      .run();
+    await setStatus(book, "reading", "2026-11-11");
+    await call(`/reading/books/${book}/progress`, "POST", {
+      date: "2026-11-11",
+      page: 100,
+      automatic: true,
+    });
+    await finish(book, "2026-11-12");
+    expect((await state(book)).current?.format).toBe("ebook");
   });
 
   it("refuses a book that is not finished", async () => {

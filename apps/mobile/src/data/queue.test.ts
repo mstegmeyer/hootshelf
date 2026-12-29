@@ -2726,6 +2726,27 @@ describe("how a book was read", () => {
     expect(mine?.earlier[0]?.format).toBe("ebook");
   });
 
+  test("is forgotten when the finish is taken back to wanted", async () => {
+    const h = await formats();
+    const { db, actor, dune: bookId } = h;
+    const readingId = h.finish(bookId);
+    await expectSynced(h);
+    expect(h.format(bookId)).toBe("print");
+
+    undoFinishBook(db, actor, {
+      bookId,
+      readingId,
+      undo: { kind: "reopen", status: "want" },
+    });
+    expect(h.current(bookId)).toEqual(
+      expect.objectContaining({ status: "want", format: null }),
+    );
+    await expectSynced(h);
+    expect(h.current(bookId)).toEqual(
+      expect.objectContaining({ status: "want", format: null }),
+    );
+  });
+
   test("a last page removed before it is sent gives the format from before again", async () => {
     const h = await formats();
     const { db, actor, dune: bookId } = h;

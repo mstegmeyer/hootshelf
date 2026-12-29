@@ -505,6 +505,7 @@ export function finish(
 /**
  * Undoes finishing: the current read-through, which must be read, gets
  * `status` again, loses its finish date and the final entry finishing added.
+ * On `want` it loses its format too, or the next finish would keep that guess.
  */
 export function reopen(
   db: Db,
@@ -530,7 +531,12 @@ export function reopen(
     }
     deleteFinalEntry(tx, current, found);
     tx.update(reading)
-      .set({ status, endedOn: null, ...noReview })
+      .set({
+        status,
+        endedOn: null,
+        ...noReview,
+        ...(status === "want" && { format: null }),
+      })
       .where(eq(reading.id, current.id))
       .run();
   });

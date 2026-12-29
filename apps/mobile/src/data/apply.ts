@@ -376,7 +376,12 @@ function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
   if (!isSeen(current, intent.ifCurrent) || current?.status !== "read") return;
   deleteFinalEntry(db, current, found);
   db.update(reading)
-    .set({ status: intent.status, endedOn: null, ...noReview })
+    .set({
+      status: intent.status,
+      endedOn: null,
+      ...noReview,
+      ...(intent.status === "want" && { format: null }),
+    })
     .where(eq(reading.id, current.id))
     .run();
 }
