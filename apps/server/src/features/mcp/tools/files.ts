@@ -17,7 +17,7 @@ const noRedirect = "-L --max-redirs 0";
 
 /** Takes no text from outside: the agent's shell runs it. */
 const script = (pass: string, address: string) => `f='PATH_TO_FILE'; o=0
-[ -s "$f" ] || { echo "missing or empty: $f" >&2; exit 1; }
+[ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "not a readable file, or empty: $f" >&2; exit 1; }
 size=$(wc -c < "$f" | tr -d ' ')
 while [ "$o" -lt "$size" ]; do
   tail -c +$((o + 1)) "$f" | head -c ${maxPieceBytes} | curl -sS --fail-with-body ${noRedirect} -X PUT \\

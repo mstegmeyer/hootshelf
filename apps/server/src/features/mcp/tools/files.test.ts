@@ -164,7 +164,7 @@ describe("start_upload", () => {
       files: [],
     });
     expect(data.script).toBe(`f='PATH_TO_FILE'; o=0
-[ -s "$f" ] || { echo "missing or empty: $f" >&2; exit 1; }
+[ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "not a readable file, or empty: $f" >&2; exit 1; }
 size=$(wc -c < "$f" | tr -d ' ')
 while [ "$o" -lt "$size" ]; do
   tail -c +$((o + 1)) "$f" | head -c 16777216 | curl -sS --fail-with-body -L --max-redirs 0 -X PUT \\
@@ -413,6 +413,7 @@ describe("add_book with an upload", () => {
       reason: "known_isbn",
       book: { id: known.id },
     });
+    expect(first.data.message).toContain(`a book with the ISBN ${isbn}`);
     const { data } = await call("add_book", {
       uploadId,
       differentFrom: [known.id],
@@ -451,7 +452,9 @@ describe("add_book with an upload", () => {
     const uploadId = await uploaded(["Emma.epub", await emma()]);
     const { data } = await call("add_book", { uploadId, isbn: otherIsbn });
     expect(data.done).toBe(true);
-    expect(data.notes[0]).toContain("described by the file alone");
+    expect(data.notes[0]).toBe(
+      `The catalogues did not answer about the given ISBN, ${otherIsbn}, so the details come from the file.`,
+    );
     expect((await get(`/books/${data.book.id}`)).isbns).toEqual([otherIsbn]);
   });
 
@@ -593,6 +596,23 @@ describe("add_to_book with a file", () => {
       book: { id: known.id, title: "Emma" },
     });
     expect(count("book_file")).toBe(1);
+  });
+
+  it("says nothing of the file's ISBN that the book has", async () => {
+    const { call, send, uploaded } = await setup();
+    const known = await send("/books", {
+      title: "Emma",
+      isbns: [isbn],
+      copy: {},
+    });
+    const { data } = await call("add_to_book", {
+      bookId: known.id,
+      as: "file",
+      uploadId: await uploaded(["Emma.epub", await emma({ isbn })]),
+      isbn: otherIsbn,
+    });
+    expect(data.isbnStored).toBe(otherIsbn);
+    expect(data.notes).toEqual([]);
   });
 
   it("leaves out the file's ISBN that another book has", async () => {

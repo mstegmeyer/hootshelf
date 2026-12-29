@@ -43,8 +43,8 @@ const insteadOf = (format: string, startReading: boolean | undefined) =>
   `If its files (files) do not name ${format}, call add_to_book with that bookId, as: file and this uploadId. If they do, it has such a file already: nothing is to be done, and replacing it is done in the app.${startReading ? " To record that they are reading it, call set_reading_status with reading." : ""}`;
 
 const unhelpful: Record<string, string | undefined> = {
-  metadata_not_found: "The catalogues do not know this ISBN",
-  metadata_unavailable: "The catalogues did not answer",
+  metadata_not_found: "The catalogues do not know the given ISBN",
+  metadata_unavailable: "The catalogues did not answer about the given ISBN",
 };
 
 const unstoredIsbn = (isbn: string) =>
@@ -75,10 +75,10 @@ export function addUpload(api: Api, input: Input) {
     const own = fileCandidate(contents);
 
     const notes: string[] = [];
-    const isbnAsk = (item: KnownBook) =>
+    const isbnAsk = (item: KnownBook, isbn: string) =>
       asks(
         "known_isbn",
-        `Hootshelf already has a book with this ISBN (in book; its id is the bookId). Nothing was changed. ${insteadOf(format, startReading)} Only if the person says it is not the book meant, call add_book again with differentFrom listing its id as well as those already there; the ISBN is then not stored.`,
+        `Hootshelf already has a book with the ISBN ${isbn} (in book; its id is the bookId). Nothing was changed. ${insteadOf(format, startReading)} Only if the person says it is not the book meant, call add_book again with differentFrom listing its id as well as those already there; the ISBN is then not stored.`,
         { book: knownLine(item), ...holdings(item) },
       );
     const ownIsbn = normalizeIsbn(own?.isbn13 ?? "") ?? undefined;
@@ -89,7 +89,7 @@ export function addUpload(api: Api, input: Input) {
       if (!isbn) continue;
       const item = await withIsbn(api, isbn);
       if (!item) continue;
-      if (!differentFrom.includes(item.book.id)) return isbnAsk(item);
+      if (!differentFrom.includes(item.book.id)) return isbnAsk(item, isbn);
       if (isbn === wanted) {
         isbns = [];
         notes.push(
@@ -110,7 +110,7 @@ export function addUpload(api: Api, input: Input) {
         // The file says enough to go on without them.
         const why = error instanceof Refusal && unhelpful[error.code];
         if (!why || !fromFile?.title) throw error;
-        notes.push(`${why}, so the book is described by the file alone.`);
+        notes.push(`${why}, ${given}, so the details come from the file.`);
       }
     }
     const fromCatalogue = catalogued && fromCandidate(catalogued);
@@ -175,7 +175,7 @@ export function addUpload(api: Api, input: Input) {
         if (error instanceof Refusal && error.code === "isbn_taken") {
           for (const isbn of isbns) {
             const item = await withIsbn(api, isbn);
-            if (item) return isbnAsk(item);
+            if (item) return isbnAsk(item, isbn);
           }
         }
         throw await withHolder(api, error);
@@ -254,8 +254,9 @@ export async function attachUpload(
   if (extraIsbns(has, given ?? null) && given) added.push(given);
   else if (given) notes.push("The book had that ISBN already.");
   const own = normalizeIsbn(fileCandidate(contents)?.isbn13 ?? "");
-  if (given && own && own !== given) notes.push(unstoredIsbn(own));
-  else if (!given && own && extraIsbns(has, own)) {
+  if (given && own && own !== given) {
+    if (extraIsbns(has, own)) notes.push(unstoredIsbn(own));
+  } else if (!given && own && extraIsbns(has, own)) {
     const other = await withIsbn(api, own);
     if (other) {
       notes.push(
