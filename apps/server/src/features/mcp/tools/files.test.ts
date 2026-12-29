@@ -4,7 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../../test/app.ts";
-import { copyWithComposer } from "../../../test/audio.ts";
+import { copyWithComposer, copyWithToneTags } from "../../../test/audio.ts";
 import { testClock } from "../../../test/clock.ts";
 import { buildEpub, buildPdf, image } from "../../../test/epub.ts";
 import { connectMcp } from "../../../test/mcp.ts";
@@ -103,10 +103,13 @@ async function setup(env: Record<string, string> = {}) {
 const silent = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]);
 
 /** The fixture's sound with a composer as its only tag. */
-function composed(composer: string) {
+const composed = (composer: string) =>
+  copied((to) => copyWithComposer("01 one.mp3", to, composer));
+
+function copied(copy: (to: string) => void) {
   const folder = mkdtempSync(join(tmpdir(), "hootshelf-track-"));
-  const path = join(folder, "track.mp3");
-  copyWithComposer("01 one.mp3", path, composer);
+  const path = join(folder, "track");
+  copy(path);
   const bytes = readFileSync(path);
   rmSync(folder, { recursive: true });
   return bytes;
@@ -580,6 +583,20 @@ describe("narrators from an audio file's tags", () => {
     expect(
       (await call("get_book", { bookId: data.book.id })).data,
     ).toMatchObject({ narrators });
+  });
+});
+
+describe("a track's title from its tags", () => {
+  it("is cut", async () => {
+    const { call, uploaded, get } = await setup();
+    const bytes = copied((to) =>
+      copyWithToneTags("book.m4b", to, {}, { "©nam": "t".repeat(5000) }),
+    );
+    const uploadId = await uploaded(["book.m4b", bytes]);
+    const { data } = await call("add_book", { uploadId, title: "Emma" });
+    const { files } = await get(`/books/${data.book.id}`);
+    const { tracks } = await get(`/files/${files[0].id}/tracks`);
+    expect(tracks).toMatchObject([{ title: "t".repeat(500) }]);
   });
 });
 

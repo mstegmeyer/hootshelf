@@ -308,7 +308,9 @@ it("is not held up by a description with a long run of '<'", {
   timeout: 1000,
 }, () => {
   const description = "<".repeat(100_000);
-  expect(readEpub(buildEpub({ description })).description).toBe(description);
+  expect(readEpub(buildEpub({ description })).description).toBe(
+    description.slice(0, 10_000),
+  );
 });
 
 it("throws EpubError instead of URIError for a malformed cover href", () => {

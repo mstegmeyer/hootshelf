@@ -92,8 +92,12 @@ async function setup() {
       duration: number | null;
       coverUrl: string | null;
       series: { name: string; books: { position: number }[] } | null;
-      files: { format: string }[];
+      files: { id: string; format: string }[];
     };
+  const getTracks = async (fileId: string | undefined) =>
+    (await (
+      await app.request(`/api/v1/files/${fileId}/tracks`, { token })
+    ).json()) as { tracks: { title: string }[] };
   const countBooks = async () => {
     const res = await app.request("/api/v1/books", { token });
     return ((await res.json()) as { total: number }).total;
@@ -136,6 +140,7 @@ async function setup() {
     apply,
     send,
     getBook,
+    getTracks,
     countBooks,
     addBook,
   };
@@ -210,6 +215,32 @@ describe("the bulk import of audiobooks", () => {
     expect(book.duration).toBeGreaterThan(0);
     expect(book.coverUrl).not.toBeNull();
     expect(readdirSync(app.paths.importDir)).toEqual([]);
+  });
+
+  it("cuts the texts of the tags to what a book takes", async () => {
+    const app = await setup();
+    const key = "Long.m4b";
+    const authors = Array.from({ length: 30 }, (_, i) => `Author Number ${i}`);
+    copyWithToneTags(
+      "book.m4b",
+      app.at(key),
+      { SERIES: "s".repeat(5000), SUBTITLE: "u".repeat(5000) },
+      { "©nam": "t".repeat(5000), "©ART": authors.join(", ") },
+    );
+    const texts = {
+      title: "t".repeat(500),
+      subtitle: "u".repeat(500),
+      authors: authors.slice(0, 20),
+      series: { name: "s".repeat(200) },
+    };
+    const [item] = await app.propose();
+    expect(item?.book).toMatchObject(texts);
+
+    const [result] = await app.apply({ key, action: "new" });
+    const book = await app.getBook(result?.bookId);
+    expect(book).toMatchObject(texts);
+    const { tracks } = await app.getTracks(book.files[0]?.id);
+    expect(tracks.map((track) => track.title)).toEqual(["t".repeat(500)]);
   });
 
   it("gives books without narrators those the files name", async () => {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { extname } from "node:path";
 import { parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
+import { authorsOf, bookLimits, cut } from "../books/limits.ts";
 import { hashFile } from "../files/common.ts";
 import { narratorsOf } from "./tags.ts";
 
@@ -51,6 +52,9 @@ export type Layout = {
   chapters: { title: string; start: number }[];
 };
 
+/** A track's title is often the book's own. */
+const maxTrackTitle = bookLimits.title;
+
 const milliseconds = (seconds: number) => Math.round(seconds * 1000);
 
 export async function readTrack(
@@ -86,15 +90,15 @@ export async function readTrack(
     size,
     duration,
     sha256,
-    title: common.title?.trim() ?? "",
+    title: cut(common.title, maxTrackTitle) ?? "",
     disc: common.discNumber ?? null,
     number: common.trackNumber ?? null,
     chapters: (common.chapters ?? format.chapters ?? []).map((chapter) => ({
-      title: chapter.title,
+      title: cut(chapter.title, maxTrackTitle) ?? "",
       start: milliseconds(chapter.start / (chapter.timeScale ?? 1)),
     })),
-    album: common.album ?? null,
-    artists,
+    album: cut(common.album, bookLimits.title) ?? null,
+    artists: authorsOf(artists),
     narrators: narratorsOf(native),
     year: common.year ?? null,
   };

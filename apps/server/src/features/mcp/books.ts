@@ -1,11 +1,11 @@
 import { fold } from "@hootshelf/core";
 import type { InferResponseType } from "hono/client";
 import { z } from "zod";
+import { bookLimits, cut } from "../books/limits.ts";
 import { BookFields } from "../books/routes.ts";
 import { type Api, Refusal, unwrap } from "./api.ts";
 import {
   copyLine,
-  cut,
   cutWords,
   genreName,
   type KnownBook,
@@ -88,7 +88,7 @@ export function fromCandidate(candidate: Candidate) {
   const { series } = candidate;
   return {
     ...cutWords(candidate),
-    description: cut(candidate.description, 10_000),
+    description: cut(candidate.description, bookLimits.description),
     pageCount: within(BookFields.shape.pageCount, candidate.pageCount),
     publishedYear: within(
       BookFields.shape.publishedYear,
@@ -148,7 +148,7 @@ export const unknownSeries = (series: Candidate["series"] | undefined) =>
   series && !series.id
     ? {
         series: {
-          name: cut(series.name, 200),
+          name: cut(series.name, bookLimits.seriesName),
           position: series.position ?? undefined,
         },
       }

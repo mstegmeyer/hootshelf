@@ -1,6 +1,7 @@
 import { clock, fromParts } from "@hootshelf/core";
 import { builtInGenreNameEn } from "@hootshelf/locales/built-in-genres";
 import type { InferResponseType } from "hono/client";
+import { bookLimits, cut } from "../books/limits.ts";
 import type { Api } from "./api.ts";
 
 export type LibraryItem = InferResponseType<
@@ -125,10 +126,6 @@ export function outside(text: string | null, max = Number.POSITIVE_INFINITY) {
   };
 }
 
-/** A catalogue's text, cut to `max` characters. */
-export const cut = (text: string | null | undefined, max: number) =>
-  text?.trim().slice(0, max).trim() || undefined;
-
 /** A catalogue's words about a book, within the limits of `POST /books`. */
 export const cutWords = (found: {
   title: string;
@@ -136,12 +133,12 @@ export const cutWords = (found: {
   authors: string[];
   language: string | null;
 }) => ({
-  title: cut(found.title, 500),
-  subtitle: cut(found.subtitle, 500),
+  title: cut(found.title, bookLimits.title),
+  subtitle: cut(found.subtitle, bookLimits.subtitle),
   authors: found.authors
-    .flatMap((author) => cut(author, 200) ?? [])
-    .slice(0, 20),
-  language: cut(found.language, 50),
+    .flatMap((author) => cut(author, bookLimits.authors.length) ?? [])
+    .slice(0, bookLimits.authors.count),
+  language: cut(found.language, bookLimits.language),
 });
 
 /** `h:mm` or `h:mm:ss` in milliseconds; null for anything else. */
