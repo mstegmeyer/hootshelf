@@ -13,6 +13,7 @@ import {
   applyPull,
   type PullResponse,
   pullRequest,
+  sharedFormat,
   syncFormat,
 } from "../pull.ts";
 import { type LocalDb, prepareLocalDb, syncedTables } from "../schema.ts";
@@ -254,9 +255,14 @@ export function localCopy(config: DrizzleConfig = {}) {
 
 /** Pulls from the server into `db` as the app does; returns the replaced tables. */
 export async function pullInto(db: LocalDb, api: Api) {
+  const { syncFormats } = await ok(api.instance.$get());
   return applyPull(
     db,
-    await ok(api.sync.pull.$post({ json: pullRequest(db) })),
+    await ok(
+      api.sync.pull.$post({
+        json: pullRequest(db, sharedFormat(syncFormats)),
+      }),
+    ),
   );
 }
 
