@@ -84,7 +84,7 @@ export function YourReading({
   const waiting = useWaitingIds();
   const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
-  const finish = useFinish({ onLeave });
+  const finish = useFinish({ from: "page", onLeave });
   const clear = useMutation({
     mutationFn: () =>
       callServer((api) =>
@@ -103,7 +103,7 @@ export function YourReading({
   const choose = (status: ReadingStatus) => {
     if (status === current?.status) return;
     if (status === "read") {
-      setRefusal(finish(book, current && { status: current.status }));
+      setRefusal(finish(book, current && { status: current.status }).refused);
       return;
     }
     const date = toIsoDate(new Date());

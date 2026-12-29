@@ -11,6 +11,7 @@ import { useSession } from "../session/session.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { askFormat } from "./ask-format.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
 /** Changes the finish date of a finished book, or forgets it, as the web's date dialog; it also finishes a book being read. */
@@ -32,11 +33,19 @@ export function FinishDateSheet() {
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
 
   const save = () => {
-    const refused = saveChange((db, actor) =>
-      finishBook(db, actor, { bookId, date: unknown ? null : date }),
-    );
-    if (refused) setRefusal(refused);
-    else router.back();
+    let readingId = "";
+    const refused = saveChange((db, actor) => {
+      readingId = finishBook(db, actor, {
+        bookId,
+        date: unknown ? null : date,
+      });
+    });
+    if (refused) return setRefusal(refused);
+    // A book that was read already only had its date changed.
+    const asked =
+      current?.status !== "read" &&
+      askFormat({ bookId, readingId, from: "sheet" });
+    if (!asked) router.back();
   };
 
   return (
