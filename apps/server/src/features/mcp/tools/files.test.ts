@@ -100,15 +100,24 @@ describe("start_upload", () => {
       pieceBytes: 16_777_216,
       files: [],
     });
-    expect(data.script).toBe(`f="PATH_TO_FILE"; o=0
+    expect(data.script).toBe(`f='PATH_TO_FILE'; o=0
+[ -s "$f" ] || { echo "missing or empty: $f" >&2; exit 1; }
 size=$(wc -c < "$f" | tr -d ' ')
 while [ "$o" -lt "$size" ]; do
-  tail -c +$((o + 1)) "$f" | head -c 16777216 | curl -sS --fail-with-body -X PUT \\
+  tail -c +$((o + 1)) "$f" | head -c 16777216 | curl -sS --fail-with-body -L --max-redirs 0 -X PUT \\
     -H "Authorization: Bearer ${data.pass}" -H "Content-Type: application/octet-stream" \\
     --url-query "name=$(basename "$f")" --url-query "offset=$o" --url-query "total=$size" \\
     --data-binary @- "${address}" || exit 1
   o=$((o + 16777216))
 done`);
+    for (const part of [
+      "'\\''",
+      "BASE_URL",
+      "before any VTT files",
+      "compare tracks",
+    ]) {
+      expect(data.next).toContain(part);
+    }
   });
 
   it("uses BASE_URL in addresses, else the request's", async () => {
@@ -473,7 +482,7 @@ describe("get_download", () => {
       files: [{ name: "Emma.epub", address, size: expect.any(Number) }],
       pass: expect.stringMatching(/^hootpass_/),
       expiresAt: "2026-12-29T03:00:00.000Z",
-      example: `curl -f -sS -o "book.epub" -H "Authorization: Bearer ${data.pass}" "${address}"`,
+      example: `curl -f -sS -L --max-redirs 0 -o "book.epub" -H "Authorization: Bearer ${data.pass}" "${address}"`,
     });
     const res = await app.fetchFile(address, data.pass);
     const got = Buffer.from(await res.arrayBuffer());

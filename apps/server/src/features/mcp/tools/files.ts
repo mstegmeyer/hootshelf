@@ -12,19 +12,32 @@ const needsTerminal =
 
 const isoTime = (time: number) => new Date(time).toISOString();
 
+/** A redirect ends the command, or it would report success with nothing done. */
+const noRedirect = "-L --max-redirs 0";
+
 /** Takes no text from outside: the agent's shell runs it. */
-const script = (pass: string, address: string) => `f="PATH_TO_FILE"; o=0
+const script = (pass: string, address: string) => `f='PATH_TO_FILE'; o=0
+[ -s "$f" ] || { echo "missing or empty: $f" >&2; exit 1; }
 size=$(wc -c < "$f" | tr -d ' ')
 while [ "$o" -lt "$size" ]; do
-  tail -c +$((o + 1)) "$f" | head -c ${maxPieceBytes} | curl -sS --fail-with-body -X PUT \\
+  tail -c +$((o + 1)) "$f" | head -c ${maxPieceBytes} | curl -sS --fail-with-body ${noRedirect} -X PUT \\
     -H "Authorization: Bearer ${pass}" -H "Content-Type: application/octet-stream" \\
     --url-query "name=$(basename "$f")" --url-query "offset=$o" --url-query "total=$size" \\
     --data-binary @- "${address}" || exit 1
   o=$((o + ${maxPieceBytes}))
 done`;
 
-const next =
-  "Run script with sh once per file, with PATH_TO_FILE replaced by the file's path; it needs curl 7.87 or newer. An upload holds one e-book (EPUB or PDF), or all audio files of one audiobook, so send all of them before you go on. The script sends a file under its own name; for an audiobook in several folders with the same file names, put the folder into name, as in CD 1/01.mp3. files names what the upload holds: leave out what is complete, and to go on with a file that is not, set o to its size. The pass ends at expiresAt; call start_upload with this uploadId for a new one. When all is sent, call look_up_book with this uploadId.";
+const next = [
+  "Run script with sh once per file; it needs curl 7.87 or newer.",
+  "Replace PATH_TO_FILE by the file's full path, and write every ' in it as '\\''.",
+  "An upload holds one e-book (EPUB or PDF), or the files of one audiobook: send all audio files before any VTT files.",
+  `A file is sent under its own name. For an audiobook in several folders with the same file names, replace "name=$(basename "$f")" by the folder and name in single quotes, as in 'name=CD 1/01.mp3', with every ' written as '\\''.`,
+  "If curl reports a redirect (error 47), the server's BASE_URL is not set to the address it is reached under, which the person has to change.",
+  "files names what the upload holds: leave out what is complete, and to go on with a file that is not, set o to its size.",
+  "The pass ends at expiresAt; call start_upload with this uploadId for a new one.",
+  "When all is sent, call look_up_book with this uploadId.",
+  "With an audiobook, compare tracks there with the number of audio files you sent before you add it: a partly sent audiobook counts as complete and can only be replaced in the app.",
+].join(" ");
 
 export const startUpload = defineTool({
   name: "start_upload",
@@ -137,7 +150,7 @@ export const getDownload = defineTool({
       pass: secret,
       expiresAt: isoTime(expiresAt),
       // A neutral name: a title has no place in a command that a shell runs.
-      example: `curl -f -sS -o "${found.neutral}" -H "Authorization: Bearer ${secret}" "${files[0]?.address}"`,
+      example: `curl -f -sS ${noRedirect} -o "${found.neutral}" -H "Authorization: Bearer ${secret}" "${files[0]?.address}"`,
     };
   },
 });
