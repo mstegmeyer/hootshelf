@@ -232,3 +232,14 @@ describe("the web app", () => {
     }
   });
 });
+
+describe("what may be kept of the API's answers", () => {
+  it("is nothing, unless a route says otherwise", async () => {
+    const { request, setupAdmin } = createTestApp();
+    const token = await setupAdmin();
+    for (const path of ["/api/v1/reading/positions", "/api/v1/nowhere"]) {
+      const res = await request(path, { token });
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+  });
+});

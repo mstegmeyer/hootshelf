@@ -17,6 +17,8 @@ Older versions are described on the
 ### Fixed
 
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
+- Other services on your server's address can no longer change your wishlist link.
+- KOReader: a damaged PDF no longer holds up syncing and e-book uploads.
 
 ### App stores: English
 

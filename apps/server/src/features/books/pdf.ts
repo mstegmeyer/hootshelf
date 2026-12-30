@@ -2,20 +2,53 @@ import { inflateSync } from "node:zlib";
 
 /** Far more than any object stream holds; guards against a bomb. */
 const maxStreamBytes = 32 * 1024 * 1024;
+/** The same for all the streams of one file together. */
+const maxInflatedBytes = 128 * 1024 * 1024;
+
+/**
+ * Where the data of each object stream begins. One pass over the file: an
+ * expression that looks from each `/ObjStm` for the end of its dictionary
+ * takes quadratic time where that end is missing.
+ */
+function* objectStreamStarts(text: string) {
+  let inObjectStream = false;
+  for (const { index, 0: found, 1: type, 2: stream } of text.matchAll(
+    /(\/Type\s*\/ObjStm\b)|>(>\s*stream\r?\n)?/g,
+  )) {
+    if (type) {
+      inObjectStream = true;
+      continue;
+    }
+    if (inObjectStream && stream) yield index + found.length;
+    inObjectStream = false;
+  }
+}
+
+/** Whether zlib's two-byte header is at `at`; cheaper than failing to inflate. */
+const isZlib = (bytes: Buffer, at: number) =>
+  at + 1 < bytes.length &&
+  (bytes.readUInt8(at) & 0x0f) === 8 &&
+  bytes.readUInt16BE(at) % 31 === 0;
 
 /** The object streams, where PDF 1.5 and later may keep the page tree. */
 function* objectStreams(bytes: Buffer, text: string) {
-  for (const { index, 0: found } of text.matchAll(
-    /\/Type\s*\/ObjStm\b[^>]*>>\s*stream\r?\n/g,
-  )) {
-    const start = index + found.length;
-    const end = text.indexOf("endstream", start);
+  let left = maxInflatedBytes;
+  let end = 0;
+  for (const start of objectStreamStarts(text)) {
+    // Searched only once past the last one found, which keeps the total linear.
+    if (end < start) end = text.indexOf("endstream", start);
+    if (end < 0 || left <= 0) return;
+    if (!isZlib(bytes, start)) continue;
+    const limit = Math.min(maxStreamBytes, left);
     try {
-      yield inflateSync(bytes.subarray(start, end), {
-        maxOutputLength: maxStreamBytes,
-      }).toString("latin1");
+      const inflated = inflateSync(bytes.subarray(start, end), {
+        maxOutputLength: limit,
+      });
+      left -= inflated.length;
+      yield inflated.toString("latin1");
     } catch {
-      // Encrypted, or packed some other way.
+      // Damaged, or too large: it may have inflated up to the limit.
+      left -= limit;
     }
   }
 }

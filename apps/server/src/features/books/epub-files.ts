@@ -18,6 +18,8 @@ const workerFile = join(
 
 /** Far more than the largest file needs on a slow device. */
 export const maxWorkMs = 10 * 60 * 1000;
+/** For KOReader's place: its sync waits, as does all other work on EPUBs. */
+export const maxPlaceMs = 30 * 1000;
 
 type Thread = { worker: Worker; job: PromiseWithResolvers<EpubAnswer> };
 
@@ -82,7 +84,7 @@ async function work(job: EpubJob) {
   thread.worker.postMessage(job);
   const timer = setTimeout(
     () => thread.job.reject(new Error("The worker took too long")),
-    maxWorkMs,
+    job.at === undefined ? maxWorkMs : maxPlaceMs,
   );
   try {
     const answer = await thread.job.promise;
