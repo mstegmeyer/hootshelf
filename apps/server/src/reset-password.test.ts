@@ -59,7 +59,7 @@ describe("reset-password", { timeout: 30_000 }, () => {
 
     expect(code).toBe(0);
     expect(stdout).toContain(
-      "Admin still has 1 app password and 1 API key that work. To revoke them, run the command again with --revoke-keys.",
+      "Admin still has 1 app password and 1 API key that work. To revoke them, run the command again with --revoke-keys; it sets another new password.",
     );
     expect(await mara()).toEqual(working);
   });

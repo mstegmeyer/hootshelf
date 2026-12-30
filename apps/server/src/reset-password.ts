@@ -31,7 +31,7 @@ try {
     console.log(`Revoked ${keys}.`);
   } else if (appPasswords + apiKeys > 0) {
     console.log(
-      `${name} still has ${keys} that work. To revoke them, run the command again with --revoke-keys.`,
+      `${name} still has ${keys} that work. To revoke them, run the command again with --revoke-keys; it sets another new password.`,
     );
   }
 } catch (error) {
