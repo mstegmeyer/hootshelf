@@ -19,3 +19,18 @@ test("pulls the library from the server with a bearer token", async () => {
   const { tables } = await res.json();
   expect(Object.keys(tables).length).toBeGreaterThan(0);
 });
+
+// Android's HTTP client stores answers otherwise, also those of an older server.
+test("asks for no answer to be stored", async () => {
+  let sent: Request | undefined;
+  const api = createApi("http://server.test", "secret", async (input, init) => {
+    sent = new Request(input, init);
+    return Response.json({});
+  });
+
+  await api.reading.positions.$get({ query: {} });
+
+  expect(sent?.headers.get("cache-control")).toBe("no-store");
+  expect(sent?.headers.get("authorization")).toBe("Bearer secret");
+  expect(new URL(sent?.url ?? "").searchParams.has("_")).toBe(false);
+});
