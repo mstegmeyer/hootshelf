@@ -32,6 +32,9 @@ export default {
   detailsMessageLabel: "Tekst om te versturen",
   detailsMessage:
     "Je Hootshelf-account: {{address}} · {{email}} · wachtwoord {{password}}. Je kunt het wachtwoord wijzigen bij Account.",
+  revokeKeys: "Ook app-wachtwoorden en API-sleutels intrekken",
+  revokeKeysHint:
+    "Anders houden de e-readers, scripts en assistenten van deze persoon toegang.",
   resetSignsOut: "{{name}} wordt op alle apparaten uitgelogd.",
   makeAdmin: "Beheerder maken",
   makeAdminTitle: "{{name}} beheerder maken?",

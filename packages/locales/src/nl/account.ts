@@ -11,6 +11,8 @@ export default {
   passwordTitle: "Wachtwoord",
   passwordIntro:
     "Als je je wachtwoord wijzigt, word je op je andere apparaten uitgelogd.",
+  revokeKeys: "Ook app-wachtwoorden en API-sleutels intrekken",
+  revokeKeysHint: "Anders houden je e-readers, scripts en assistenten toegang.",
   currentPassword: "Huidig wachtwoord",
   newPassword: "Nieuw wachtwoord",
   wrongPassword: "Het huidige wachtwoord is onjuist.",

@@ -11,6 +11,9 @@ export default {
   passwordTitle: "Password",
   passwordIntro:
     "Se cambi la password, la sessione viene chiusa sugli altri tuoi dispositivi.",
+  revokeKeys: "Revoca anche le password per le app e le chiavi API",
+  revokeKeysHint:
+    "Altrimenti i tuoi e-reader, script e assistenti mantengono l’accesso.",
   currentPassword: "Password attuale",
   newPassword: "Nuova password",
   wrongPassword: "La password attuale non è corretta.",

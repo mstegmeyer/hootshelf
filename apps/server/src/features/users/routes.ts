@@ -138,13 +138,18 @@ export const usersRoutes = router
       tags: ["Users"],
       summary: "Reset a user's password",
       description:
-        "Also ends all of the user's sessions. A password shorter than 8 characters gives 400 `password_too_short`.",
+        "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`.",
       request: {
         params: UserParams,
         body: {
           required: true,
           content: {
-            "application/json": { schema: z.object({ password: Password }) },
+            "application/json": {
+              schema: z.object({
+                password: Password,
+                revokeKeys: z.boolean().optional(),
+              }),
+            },
           },
         },
       },
@@ -152,7 +157,7 @@ export const usersRoutes = router
     }),
     async (c) => {
       const { id } = c.req.valid("param");
-      const { password } = c.req.valid("json");
+      const { password, revokeKeys } = c.req.valid("json");
       await setPassword(
         c.var.db,
         c.var.auth,
@@ -160,6 +165,7 @@ export const usersRoutes = router
         id,
         password,
         c.var.config.demo,
+        revokeKeys,
       );
       return c.body(null, 204);
     },
