@@ -267,3 +267,38 @@ describe("candidateOrigins", () => {
     expect(candidateOrigins("ftp://nas.local")).toEqual([]);
   });
 });
+
+test("takes no encoded or numeric form of an internet address as local", () => {
+  for (const address of [
+    "http://books%2eexample%2enet",
+    "books%2eexample%2enet",
+  ]) {
+    expect(serverOrigin(address), address).toBeUndefined();
+    expect(candidateOrigins(address), address).toEqual([]);
+  }
+  for (const host of [
+    "books%2eexample%2enet",
+    "134744072",
+    "0x8080808",
+    "0X8080808",
+    "0x",
+    "8.8.2056",
+  ]) {
+    expect(isLocalNetwork(host), host).toBe(false);
+  }
+  for (const host of ["134744072", "0x8080808", "8.8.2056"]) {
+    expect(addressProblem(`http://${host}`), host).toBe("needsHTTPS");
+    expect(candidateOrigins(host), host).toEqual([`https://${host}`]);
+    expect(serverOrigin(`https://${host}`), host).toBe(`https://${host}`);
+  }
+  for (const host of [
+    "nas",
+    "0xnas",
+    "nas2",
+    "192.168.1.20",
+    "[fe80::1%en0]",
+  ]) {
+    expect(isLocalNetwork(host), host).toBe(true);
+    expect(serverOrigin(`http://${host}`), host).toBe(`http://${host}`);
+  }
+});

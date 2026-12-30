@@ -425,11 +425,13 @@ type AddedPreviewRow = {
  * apps/server/src/features/reading/added-day.ts.
  */
 function addedDay(db: LocalDb, timeZone: string | undefined): SQL {
+  // `all`, not `get`: see `keptVersion`. An open statement would stop the
+  // `vacuum` of signing out too.
   const range = timeZone
-    ? db.get<{ from: number | null; to: number | null }>(sql`
+    ? db.all<{ from: number | null; to: number | null }>(sql`
         select min("created_at") as "from", max("created_at") as "to"
         from "book" where "created_by" is not null
-      `)
+      `)[0]
     : undefined;
   const shifts = zoneShifts(timeZone, range?.from ?? 0, range?.to ?? 0);
   const number = (value: number) => sql.raw(String(Math.trunc(value)));

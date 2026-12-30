@@ -8,6 +8,7 @@ import {
   applyPull,
   oldestSyncFormat,
   pullRequest,
+  RefusedPull,
   sharedFormat,
   syncFormat,
 } from "./pull.ts";
@@ -605,12 +606,17 @@ async function sendAndPull(
     return failed(pulled);
   }
   if (!response) return { status: "server-error", httpStatus: pulled.status };
-  const replaced = db.transaction((tx) => {
-    const names = applyPull(tx, response);
-    if (names.length > 0) reapplyWaiting(tx);
-    remember(tx, { offline: false, syncedAt: Date.now() });
-    return names;
-  });
-  if (replaced.length > 0) changed();
+  try {
+    const replaced = db.transaction((tx) => {
+      const names = applyPull(tx, response);
+      if (names.length > 0) reapplyWaiting(tx);
+      remember(tx, { offline: false, syncedAt: Date.now() });
+      return names;
+    });
+    if (replaced.length > 0) changed();
+  } catch (error) {
+    if (!(error instanceof RefusedPull)) throw error;
+    return { status: "server-error", httpStatus: pulled.status };
+  }
   return held ? { status: "held" } : { status: "synced" };
 }

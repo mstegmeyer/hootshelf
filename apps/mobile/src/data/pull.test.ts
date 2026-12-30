@@ -2,9 +2,21 @@ import { createTestApp } from "@hootshelf/server/test";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { getBook, listLibrary } from "./library.ts";
-import { applyPull, hasLoaded, pullRequest, syncFormat } from "./pull.ts";
+import {
+  applyPull,
+  hasLoaded,
+  pullRequest,
+  RefusedPull,
+  syncFormat,
+} from "./pull.ts";
 import { type LocalDb, meta, prepareLocalDb } from "./schema.ts";
-import { localCopy, ok, pullInto, signInAdmin } from "./test/fixture.ts";
+import {
+  localCopy,
+  ok,
+  pullInto,
+  signInAdmin,
+  tablesOf,
+} from "./test/fixture.ts";
 import { getVersion, subscribe } from "./version.ts";
 
 async function setup() {
@@ -30,6 +42,56 @@ const changes = (db: LocalDb) =>
   db.get<{ n: number }>(sql`select total_changes() as n`).n;
 
 describe("pull", () => {
+  test("is refused whole when the server names a file the phone cannot safely write", async () => {
+    const { admin, db } = await setup();
+    await pullInto(db, admin.api);
+    const before = [tablesOf(db), pullRequest(db)];
+    const answer = await ok(
+      admin.api.sync.pull.$post({ json: { format: syncFormat, have: {} } }),
+    );
+    const id = "0b9e7c1a-1111-4222-8333-444455556666";
+    const file = { id, format: "epub" };
+    const track = { id, fileId: id, position: 0, path: "Dune/01.mp3" };
+    const answerWith = (
+      name: "bookFile" | "audioTrack",
+      row: Record<string, string | number | null>,
+    ) => ({
+      ...answer,
+      tables: {
+        ...answer.tables,
+        [name]: {
+          hash: "new",
+          columns: Object.keys(row),
+          rows: [Object.values(row)],
+        },
+      },
+    });
+
+    for (const [name, row] of [
+      ["bookFile", { ...file, id: "../../SQLite/hootshelf" }],
+      ["bookFile", { ...file, id: null }],
+      ["bookFile", { ...file, format: "db/../x" }],
+      ["bookFile", { ...file, format: "" }],
+      ["audioTrack", { ...track, fileId: ".." }],
+      ["audioTrack", { ...track, position: "../0" }],
+      ["audioTrack", { ...track, position: -1 }],
+      ["audioTrack", { ...track, position: 0.5 }],
+      ["audioTrack", { ...track, path: "Dune/01" }],
+      ["audioTrack", { ...track, path: "Dune/01.mp3/../x" }],
+      ["audioTrack", { ...track, path: null }],
+    ] as const) {
+      expect(
+        () => applyPull(db, answerWith(name, row)),
+        JSON.stringify(row),
+      ).toThrow(RefusedPull);
+    }
+    expect([tablesOf(db), pullRequest(db)]).toEqual(before);
+
+    // A later server may know formats and endings this app does not.
+    applyPull(db, answerWith("bookFile", { ...file, format: "kfx" }));
+    applyPull(db, answerWith("audioTrack", { ...track, path: "Dune/01.FLAC" }));
+  });
+
   test("a copy has loaded once a pull filled it, until one of its tables is rebuilt", async () => {
     const { admin, db } = await setup();
     expect(hasLoaded(db)).toBe(false);

@@ -97,6 +97,12 @@ class BackgroundDownloadModule : Module() {
 
   private fun download(id: String, pieces: List<Piece>, options: DownloadOptions, promise: Promise) {
     val context = context
+    // The folder of src/features/downloads/files.ts: names in a destination come from the server.
+    val folder = File(context.filesDir, "downloads")
+    if (pieces.any { !isInside(fileOf(it.destination), folder) }) {
+      promise.reject(DownloadFailed("invalid address"))
+      return
+    }
     if (pieces.isEmpty()) {
       Jobs.delete(context, id)
       promise.resolve(null)

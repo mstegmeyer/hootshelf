@@ -2080,6 +2080,41 @@ describe("overlapping runs", () => {
     }
   });
 
+  test("fail on a pull that names an unsafe file, keeping the copy and what waits", async () => {
+    const h = await setup();
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.dune,
+      contact: { id: h.lena },
+      startedOn: "2026-11-03",
+    });
+    h.net.fault = (request) => {
+      if (pathOf(request) === "/api/v1/sync/pull") {
+        return Response.json({
+          format: syncFormat,
+          tables: {
+            bookFile: {
+              hash: "new",
+              columns: ["id", "format"],
+              rows: [["../x", "epub"]],
+            },
+          },
+        });
+      }
+      // The change stays waiting, as behind a proxy's error.
+      return isQueued(request)
+        ? new Response(null, { status: 502 })
+        : undefined;
+    };
+    const before = [tablesOf(h.db), pullRequest(h.db)];
+
+    expect(await sync(h.db, h.server)).toEqual({
+      status: "server-error",
+      httpStatus: 200,
+    });
+    expect([tablesOf(h.db), pullRequest(h.db)]).toEqual(before);
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
   test("do not start a further run asked for before a wipe", async () => {
     const h = await setup();
     const pull = holdFirstPull(h);

@@ -644,6 +644,11 @@ function alignTable(
   return rebuilt;
 }
 
+/** Whether the database has no table yet; ask before `prepareLocalDb`. */
+export const isNewDatabase = (db: LocalDb) =>
+  db.all(sql`select 1 from sqlite_master where type = 'table' limit 1`)
+    .length === 0;
+
 /**
  * How many of `keptMigrations` the database has run. Read with `all`, never
  * `get`: for raw SQL the phone's driver steps `get` once and leaves the
@@ -707,4 +712,12 @@ export function emptyLocalDb(db: LocalDb) {
         .run();
     }
   });
+  // Rewrites the file without the rows ever deleted, then empties the log that
+  // still holds them. Signing out goes on when one of the two fails.
+  try {
+    db.run(sql`vacuum`);
+  } catch {}
+  try {
+    db.all(sql`pragma wal_checkpoint(truncate)`);
+  } catch {}
 }

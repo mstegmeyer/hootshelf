@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Directory, File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
 import { t } from "i18next";
 import { Alert, Share } from "react-native";
 import { createApi } from "../../data/api.ts";
@@ -15,7 +15,11 @@ import { getSession } from "../session/session.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh, useSyncState } from "../sync/refresh.ts";
 import { startDownload } from "./downloads.ts";
-import { type DownloadResult, downloadedFileUri } from "./files.ts";
+import {
+  type DownloadResult,
+  downloadedFileUri,
+  shareDirectory,
+} from "./files.ts";
 import { explainOutcome } from "./outcome.ts";
 
 /** Downloads a file by hand and, when that fails, tells the person why; answers the outcome so the caller can go on when it is "downloaded". */
@@ -75,10 +79,6 @@ export function useRemoveFile(
   });
 }
 
-// Only the last download is kept: by the next one, the share sheet has
-// handed it on.
-const shareDirectory = new Directory(Paths.cache, "downloads");
-
 /**
  * Downloads an e-book file under the name the server gives it, as the web's
  * download link, for sharing when it is not already downloaded on disk.
@@ -86,6 +86,7 @@ const shareDirectory = new Directory(Paths.cache, "downloads");
 async function downloadForShare(fileId: string): Promise<string> {
   const { server, token } = getSession();
   if (server === null || token === null) throw new Unreachable();
+  // By now the share sheet has handed the last one on.
   if (shareDirectory.exists) shareDirectory.delete();
   shareDirectory.create();
   try {

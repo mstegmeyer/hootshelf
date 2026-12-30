@@ -1,5 +1,6 @@
 import { type ReadFormat, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,6 +10,7 @@ import {
   finishedUndated,
   readInMonth,
 } from "../../data/statistics.ts";
+import { type Bar, parseBar } from "../../data/statistics-bar.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -19,19 +21,6 @@ import { readableColumn } from "../shell/layout.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useSyncState } from "../sync/refresh.ts";
-
-/** The bar whose books the sheet shows; a `month` is 1 to 12. */
-export type Bar =
-  | { kind: "finished"; year: number; month?: number }
-  | { kind: "genre"; year: number; genreId: string; genre: string }
-  | {
-      kind: "format";
-      year: number;
-      format: ReadFormat | "none";
-      name: string;
-    }
-  | { kind: "undated" }
-  | { kind: "pages" | "time"; year: number; month: number };
 
 /** Opens the books behind a bar, of one user or of the household. */
 export function showBooks(userId: string | undefined, bar: Bar) {
@@ -84,11 +73,17 @@ export function StatisticsBooksSheet() {
   const format = useFormat();
   const insets = useSafeAreaInsets();
   const sides = useSheetSides();
-  const params = useLocalSearchParams<{ userId?: string; bar: string }>();
+  const params = useLocalSearchParams<{ userId?: string; bar?: string }>();
   const userId = params.userId || undefined;
-  const bar: Bar = JSON.parse(params.bar);
-  const items = useLocalData((db) => booksBehind(db, userId, bar));
-  if (!items) return null;
+  const bar = parseBar(params.bar);
+  const items = useLocalData((db) => bar && booksBehind(db, userId, bar));
+  const broken = bar === null;
+  useEffect(() => {
+    if (!broken) return;
+    if (router.canGoBack()) router.back();
+    else router.replace("/statistics");
+  }, [broken]);
+  if (!bar || !items) return null;
 
   const monthName = (year: number, month: number) =>
     format.monthYear(toIsoDate(new Date(year, month - 1)));

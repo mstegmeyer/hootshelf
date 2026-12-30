@@ -18,16 +18,17 @@ Older versions are described on the
 
 - Phone apps: a link in a PDF only opens web pages, mail and other pages of the book.
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
+- Phone apps: signing out leaves less behind on the phone, and a reinstalled iPhone app asks you to sign in again.
 - Other services on your server's address can no longer change your wishlist link.
 - KOReader: a damaged PDF no longer holds up syncing and e-book uploads.
 
 ### App stores: English
 
-On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again. When you set a new password, you can also revoke app passwords and API keys. Under More, you can support Hootshelf with a tip.
+On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again. When you set a new password, you can also revoke app passwords and API keys. Signing out leaves less behind on your phone. Under More, you can support Hootshelf with a tip.
 
 ### App stores: Deutsch
 
-Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App. Mit einem neuen Passwort kannst du auch App-Passwörter und API-Schlüssel widerrufen. Unter „Mehr“ kannst du Hootshelf mit einem Trinkgeld unterstützen.
+Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App. Mit einem neuen Passwort kannst du auch App-Passwörter und API-Schlüssel widerrufen. Beim Abmelden bleibt weniger auf deinem Handy zurück. Unter „Mehr“ kannst du Hootshelf mit einem Trinkgeld unterstützen.
 
 ## 1.1.0
 

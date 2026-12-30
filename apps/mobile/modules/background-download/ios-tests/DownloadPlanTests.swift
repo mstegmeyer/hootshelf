@@ -72,4 +72,21 @@ final class DownloadPlanTests: XCTestCase {
       DownloadPlan(keep: [11: 0], start: [1, 2])
     )
   }
+
+  func testTakesOnlyDestinationsInsideTheFolder() throws {
+    let manager = FileManager.default
+    let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = root.appendingPathComponent("downloads")
+    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: root) }
+    try manager.createSymbolicLink(at: folder.appendingPathComponent("out"), withDestinationURL: root)
+
+    for name in ["a.epub", "book.part/0.mp3", "book.part/../a.epub"] {
+      XCTAssertTrue(isInside("\(folder.path)/\(name)", folder: folder.path), name)
+    }
+    for name in ["", "..", "../a.epub", "book.part/../../SQLite/hootshelf.db", "out/a.epub", "out/downloads/../a.epub"] {
+      XCTAssertFalse(isInside("\(folder.path)/\(name)", folder: folder.path), name)
+    }
+    XCTAssertFalse(isInside("\(folder.path)-other/a.epub", folder: folder.path))
+  }
 }

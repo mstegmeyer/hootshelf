@@ -8,7 +8,12 @@ export function createApi(
   fetchImpl?: typeof fetch,
 ) {
   return hc<AppType>(baseUrl, {
-    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    headers: {
+      // Android's HTTP client would keep answers on disk after signing out.
+      // Not fetch's `cache` option, which React Native turns into a `_=` query.
+      "Cache-Control": "no-store",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     init: { credentials: "omit" },
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
   }).api.v1;
