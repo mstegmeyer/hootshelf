@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -154,6 +160,9 @@ vi.mock("expo-file-system", async () => {
   const Paths = {
     get document() {
       return new Directory(phone.folder);
+    },
+    get cache() {
+      return new Directory(phone.folder, "cache");
     },
   };
   return { Directory, File, Paths };
@@ -636,4 +645,15 @@ test("lines of the audiobook that replaced the one on the phone are not kept wit
   expect(await h.keptTexts()).toBeUndefined();
   expect(await kept.lookForLines(h.fileId, null)).toBe("same");
   expect(await h.keptTexts()).toBeUndefined();
+});
+
+test("signing out deletes the e-book that was shared without being downloaded", async () => {
+  await setup();
+  const shared = join(phone.folder, "cache", "downloads");
+  mkdirSync(shared, { recursive: true });
+  writeFileSync(join(shared, "Dune.epub"), "Dune");
+
+  files.clearDownloads();
+
+  expect(existsSync(shared)).toBe(false);
 });

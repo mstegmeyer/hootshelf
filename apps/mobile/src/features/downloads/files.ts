@@ -59,6 +59,8 @@ type Transfer = {
 };
 
 const folder = new Directory(Paths.document, "downloads");
+/** For an e-book shared without being downloaded; only the last one is kept. */
+export const shareDirectory = new Directory(Paths.cache, "downloads");
 let folderReady = false;
 let swept = false;
 let generation = 0;
@@ -579,9 +581,10 @@ export function removeAllDownloads() {
   declineAllDownloads(localDb);
 }
 
-/** Signing out: stops every download and deletes the folder. The table goes with the copy. */
+/** Signing out: stops every download and deletes the folders. The table goes with the copy. */
 export function clearDownloads() {
   discardFolder();
+  deleteIfThere(shareDirectory);
 }
 
 /**
