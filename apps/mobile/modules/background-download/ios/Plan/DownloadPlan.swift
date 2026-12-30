@@ -40,3 +40,17 @@ func planDownload(job: String, destinations: [String], cellular: Bool, tasks: [S
   plan.cancel.formUnion(running.values)
   return plan
 }
+
+/// Whether `path`, with `..` and links resolved as the file system does, is inside `folder`.
+func isInside(_ path: String, folder: String) -> Bool {
+  resolved(path).hasPrefix(resolved(folder) + "/")
+}
+
+private func resolved(_ path: String) -> String {
+  (path as NSString).pathComponents.reduce("/") { parent, part in
+    if part == ".." {
+      return (parent as NSString).deletingLastPathComponent
+    }
+    return (((parent as NSString).appendingPathComponent(part)) as NSString).resolvingSymlinksInPath
+  }
+}

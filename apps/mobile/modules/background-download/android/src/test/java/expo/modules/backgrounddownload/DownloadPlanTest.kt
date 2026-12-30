@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class DownloadPlanTest {
   private val pieces = (0..2).map { JobPiece("https://library.test/$it", File("/part/$it.mp3"), 100) }
@@ -102,5 +103,22 @@ class DownloadPlanTest {
   @Test
   fun reportsNothingWhileTheJobsLastReportIsOlderThanTheCompletePieces() {
     assertEquals(0L, writtenOf(files(2), pieces, written = 150))
+  }
+
+  @Test
+  fun takesOnlyDestinationsInsideTheFolder() {
+    val root = Files.createTempDirectory("files").toFile()
+    val folder = File(root, "downloads").apply { mkdirs() }
+    Files.createSymbolicLink(File(folder, "out").toPath(), root.toPath())
+
+    for (name in listOf("a.epub", "book.part/0.mp3", "book.part/../a.epub")) {
+      assertTrue(name, isInside(File(folder, name), folder))
+    }
+    val outside = listOf("..", "../a.epub", "book.part/../../databases/a", "out/a.epub", "../downloads-other/a.epub")
+    for (name in outside) {
+      assertFalse(name, isInside(File(folder, name), folder))
+    }
+    assertFalse(isInside(folder, folder))
+    root.deleteRecursively()
   }
 }

@@ -8,6 +8,10 @@ import java.io.File
  */
 internal fun goesOn(running: Job?, cellular: Boolean) = running?.cellular == cellular
 
+/** Whether `file`, with `..` and links resolved, is inside `folder`. */
+internal fun isInside(file: File, folder: File) =
+  file.canonicalPath.startsWith(folder.canonicalPath + File.separator)
+
 /** What a run of the worker does with the pieces of its job. */
 internal data class DownloadPlan(val keep: List<JobPiece>, val start: List<JobPiece>)
 

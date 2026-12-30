@@ -41,8 +41,12 @@ public class BackgroundDownloadModule: Module {
     }
 
     AsyncFunction("download") { (id: String, pieces: [Piece], options: DownloadOptions, promise: Promise) in
+      // The folder of src/features/downloads/files.ts: names in a destination come from the server.
+      let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("downloads").path
       let requests = pieces.compactMap { piece -> Downloader.Request? in
-        guard let url = URL(string: piece.url), let destination = Downloader.fileURL(piece.destination) else {
+        guard let url = URL(string: piece.url), let destination = Downloader.fileURL(piece.destination),
+              isInside(destination.path, folder: folder) else {
           return nil
         }
         return Downloader.Request(url: url, destination: destination, size: piece.size)
