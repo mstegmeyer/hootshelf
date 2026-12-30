@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -18,12 +19,36 @@ const gzipAssets: Plugin = {
   },
 };
 
+/**
+ * The reader shows an EPUB as pages of the app's own origin, and only this
+ * policy keeps a book's scripts from running there: `securityHeaders` and
+ * `transcriberPolicy` in `apps/server/src/app.ts`, sent in `pnpm dev` too. The
+ * nonce lets Vite's own inline script run; `wasm-unsafe-eval` is for the
+ * transcriber's worker.
+ */
+const contentSecurityPolicy: Plugin = {
+  name: "content-security-policy",
+  apply: "serve",
+  config() {
+    const nonce = randomBytes(16).toString("base64");
+    return {
+      html: { cspNonce: nonce },
+      server: {
+        headers: {
+          "content-security-policy": `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'; frame-src blob:; object-src blob:; base-uri 'none'`,
+        },
+      },
+    };
+  },
+};
+
 export default defineConfig({
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
     gzipAssets,
+    contentSecurityPolicy,
   ],
   worker: {
     format: "es",
