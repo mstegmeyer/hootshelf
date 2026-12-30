@@ -2,6 +2,7 @@ import { eq, getTableColumns } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
+import { extensionOf } from "./audiobooks.ts";
 import {
   type LocalDb,
   meta,
@@ -78,10 +79,37 @@ export function hasLoaded(db: LocalDb) {
   );
 }
 
+const isFileId = (value: unknown) =>
+  typeof value === "string" && /^[\w-]+$/.test(value);
+
+/**
+ * What the server sends that names files on the phone, so that none of it can
+ * lead out of its folder. Checked by shape only: a later server may add a
+ * format or an ending.
+ */
+const namesSafeFiles: Partial<
+  Record<keyof typeof syncedTables, (row: Record<string, unknown>) => boolean>
+> = {
+  bookFile: ({ id, format }) =>
+    isFileId(id) &&
+    typeof format === "string" &&
+    /^[a-z0-9]{1,10}$/.test(format),
+  audioTrack: ({ fileId, position, path }) =>
+    isFileId(fileId) &&
+    Number.isInteger(position) &&
+    (position as number) >= 0 &&
+    typeof path === "string" &&
+    /^[a-z0-9]{1,5}$/.test(extensionOf(path)),
+};
+
+/** A pull that the app takes nothing from. */
+export class RefusedPull extends Error {}
+
 /**
  * Replaces every table that came with rows, in one transaction, and returns
  * their names. Tables and columns the app does not know are ignored; a known
- * column the response lacks is stored as null. Tells no subscribers: the
+ * column the response lacks is stored as null. Throws `RefusedPull` before
+ * writing anything when a file name in it is not safe. Tells no subscribers: the
  * caller does once its own transaction, with the waiting changes put back on
  * top, is committed.
  */
@@ -98,19 +126,27 @@ export function applyPull(db: LocalDb, response: PullResponse) {
   );
   if (changed.length === 0) return [];
 
+  const replaced = changed.map(({ name, hash, columns, rows }) => {
+    const target: SQLiteTable = syncedTables[name];
+    const sources = Object.keys(getTableColumns(target)).map(
+      (key) => [key, columns.indexOf(key)] as const,
+    );
+    const records = rows.map((row) =>
+      Object.fromEntries(
+        sources.map(([key, i]) => [key, i < 0 ? null : row[i]]),
+      ),
+    );
+    const isSafe = namesSafeFiles[name];
+    if (isSafe && !records.every(isSafe)) {
+      throw new RefusedPull(`Unsafe file name in ${name}`);
+    }
+    return { name, hash, target, records, width: sources.length };
+  });
+
   db.transaction((tx) => {
-    for (const { name, hash, columns, rows } of changed) {
-      const target: SQLiteTable = syncedTables[name];
-      const sources = Object.keys(getTableColumns(target)).map(
-        (key) => [key, columns.indexOf(key)] as const,
-      );
-      const records = rows.map((row) =>
-        Object.fromEntries(
-          sources.map(([key, i]) => [key, i < 0 ? null : row[i]]),
-        ),
-      );
+    for (const { name, hash, target, records, width } of replaced) {
       tx.delete(target).run();
-      const perInsert = Math.floor(maxParameters / sources.length);
+      const perInsert = Math.floor(maxParameters / width);
       for (let start = 0; start < records.length; start += perInsert) {
         tx.insert(target)
           .values(records.slice(start, start + perInsert))

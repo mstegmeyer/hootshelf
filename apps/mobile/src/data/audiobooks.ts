@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { audioChapter, audioTrack, bookFile, type LocalDb } from "./schema.ts";
 
-function extensionOf(path: string) {
+export function extensionOf(path: string) {
   const dot = path.lastIndexOf(".");
   return dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
 }

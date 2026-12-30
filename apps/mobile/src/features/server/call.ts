@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import {
   File,
   FileMode,
@@ -120,7 +121,7 @@ export async function sendUpload(file: File, name = file.name) {
   const handle = total > pieceBytes ? file.open(FileMode.ReadOnly) : null;
   try {
     for (let offset = 0; offset < total; ) {
-      const piece = handle ? await copyPiece(handle, offset, id) : file;
+      const piece = handle ? await copyPiece(handle, offset) : file;
       try {
         const held = await transfer<{ size: number }>(
           (api) =>
@@ -147,14 +148,10 @@ export async function sendUpload(file: File, name = file.name) {
 }
 
 /** Copies the piece of the file that starts at `offset` to a file of its own. */
-async function copyPiece(
-  handle: ReturnType<File["open"]>,
-  offset: number,
-  id: string,
-) {
+async function copyPiece(handle: ReturnType<File["open"]>, offset: number) {
   handle.offset = offset;
   const bytes = await handle.readBytes(pieceBytes);
-  const piece = new File(Paths.cache, `upload-${id}-${offset}`);
+  const piece = new File(Paths.cache, `upload-${randomUUID()}`);
   piece.create({ overwrite: true });
   await piece.write(bytes);
   return piece;
