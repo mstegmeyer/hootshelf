@@ -3,7 +3,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import type { FormEvent, ReactNode } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
@@ -13,6 +13,7 @@ import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { RevokeKeysSwitch } from "../users/revoke-keys-switch";
 import { LanguageForm } from "./language-form";
 import { Section } from "./section";
 
@@ -74,9 +75,19 @@ function NameForm() {
 function PasswordForm() {
   const { t } = useTranslation(["account", "common"]);
   const errorMessage = useErrorMessage();
+  const queryClient = useQueryClient();
+  const [revokeKeys, setRevokeKeys] = useState(false);
   const change = useMutation({
-    mutationFn: (input: { currentPassword: string; newPassword: string }) =>
-      unwrap(api.account.password.$put({ json: input })),
+    mutationFn: (input: {
+      currentPassword: string;
+      newPassword: string;
+      revokeKeys: boolean;
+    }) => unwrap(api.account.password.$put({ json: input })),
+    onSuccess: (_, { revokeKeys }) => {
+      if (!revokeKeys) return;
+      queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys });
+      queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
+    },
   });
   const error = change.error
     ? change.error instanceof ApiError && change.error.code === "wrong_password"
@@ -92,8 +103,14 @@ function PasswordForm() {
       {
         currentPassword: String(data.get("currentPassword")),
         newPassword: String(data.get("newPassword")),
+        revokeKeys,
       },
-      { onSuccess: () => form.reset() },
+      {
+        onSuccess: () => {
+          form.reset();
+          setRevokeKeys(false);
+        },
+      },
     );
   };
 
@@ -117,6 +134,12 @@ function PasswordForm() {
           minLength={8}
           maxLength={128}
           required
+        />
+        <RevokeKeysSwitch
+          label={t("revokeKeys")}
+          hint={t("revokeKeysHint")}
+          checked={revokeKeys}
+          onCheckedChange={setRevokeKeys}
         />
         <FormError>{error}</FormError>
         {change.isSuccess && <Saved>{t("passwordSaved")}</Saved>}

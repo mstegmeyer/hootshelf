@@ -96,6 +96,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
                   }),
+                  revokeKeys: z.boolean().openapi({
+                    description:
+                      "Whether setting a password takes `revokeKeys`; absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -138,6 +142,7 @@ export function createInstanceRoutes() {
               playerSettings: true,
               transcripts: true,
               readFormat: true,
+              revokeKeys: true,
             },
             ...(c.var.config.demo && {
               demo: {

@@ -12,6 +12,10 @@ export default {
   passwordTitle: "Contraseña",
   passwordIntro:
     "Al cambiar la contraseña, se cierra tu sesión en los demás dispositivos.",
+  revokeKeys:
+    "Revocar también las contraseñas de aplicación y las claves de API",
+  revokeKeysHint:
+    "Si no, tus e-readers, scripts y asistentes conservan el acceso.",
   currentPassword: "Contraseña actual",
   newPassword: "Contraseña nueva",
   wrongPassword: "La contraseña actual no es correcta.",

@@ -7,7 +7,8 @@ import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
-import { useServerReachable } from "../sync/refresh.ts";
+import { SwitchSetting } from "../shell/switch-setting.tsx";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { PasswordField, SignInDetailsSheet } from "./sign-in-details.tsx";
 
 /** A new password for another user, who is then signed out everywhere. */
@@ -21,13 +22,15 @@ export function ResetPasswordSheet() {
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const [password, setPassword] = useState("");
+  const offersRevoke = useSyncState().revokeKeys;
+  const [revokeKeys, setRevokeKeys] = useState(false);
 
   const reset = useMutation({
     mutationFn: (nextPassword: string) =>
       callServer((api) =>
         api.users[":id"].password.$put({
           param: { id },
-          json: { password: nextPassword },
+          json: { password: nextPassword, revokeKeys },
         }),
       ),
   });
@@ -73,6 +76,14 @@ export function ResetPasswordSheet() {
         onChangeText={setPassword}
         autoFocus
       />
+      {offersRevoke && (
+        <SwitchSetting
+          title={t("revokeKeys")}
+          hint={t("revokeKeysHint")}
+          value={revokeKeys}
+          onChange={setRevokeKeys}
+        />
+      )}
     </SheetContent>
   );
 }

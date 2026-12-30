@@ -9,6 +9,9 @@ const account = {
     "In the demo, it applies only in this browser until you sign out.",
   passwordTitle: "Password",
   passwordIntro: "Changing your password signs you out on your other devices.",
+  revokeKeys: "Also revoke app passwords and API keys",
+  revokeKeysHint:
+    "Otherwise your e-readers, scripts and assistants keep access.",
   currentPassword: "Current password",
   newPassword: "New password",
   wrongPassword: "The current password is incorrect.",
