@@ -194,12 +194,14 @@ export function createApp(deps: Deps) {
     }
   });
   app.use("/api/*", limitRequestBodies);
-  app.use("/api/v1/wishlist/*", sharedPageHeaders, async (c, next) => {
+  // What a route does not allow to be kept, no cache or phone keeps.
+  app.use("/api/*", async (c, next) => {
     await next();
     if (!c.res.headers.has("cache-control")) {
       c.res.headers.set("cache-control", "no-store");
     }
   });
+  app.use("/api/v1/wishlist/*", sharedPageHeaders);
   app.use("/wish/*", sharedPageHeaders);
   app.use("/api/*", attachDeps);
   app.use("/opds", attachDeps);
