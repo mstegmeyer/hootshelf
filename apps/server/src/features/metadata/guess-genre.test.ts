@@ -95,6 +95,18 @@ describe("guessGenre", () => {
       null,
       "crime",
     ],
+    [
+      "Audible's shared shelf, told apart by what else it says",
+      ["Science Fiction & Fantasy", "Fantasy", "Epic"],
+      null,
+      "fantasy",
+    ],
+    [
+      "Audible's shared shelf alone",
+      ["Science Fiction & Fantasy"],
+      null,
+      null,
+    ],
     // Two genres with equal weight: no guess rather than a coin toss.
     [
       "a tie between unrelated genres",

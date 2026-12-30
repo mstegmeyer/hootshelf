@@ -57,6 +57,30 @@ describe("readTags", () => {
     });
   });
 
+  it.each([
+    ["as Libation names it", { "©des": "The Watch." }],
+    ["as other programs do", { desc: "The Watch." }],
+    ["the long one", { desc: "The", ldes: "The Watch." }],
+    ["without its markup", { "©des": "<p>The Watch.</p>" }],
+  ])("reads the description %s", async (_, common) => {
+    const file = join(folder, "book.m4b");
+    copyWithToneTags("book.m4b", file, {}, common);
+    expect((await readTags(file)).description).toBe("The Watch.");
+  });
+
+  it("reads the genres but takes no comment for a description", async () => {
+    const file = join(folder, "book.m4b");
+    copyWithToneTags(
+      "book.m4b",
+      file,
+      {},
+      { "©gen": "Krimis, Satire", "©cmt": "Ripped at 64 kbit/s" },
+    );
+    const tags = await readTags(file);
+    expect(tags.genres).toEqual(["Krimis", "Satire"]);
+    expect(tags.description).toBeNull();
+  });
+
   it("refuses a file that is no audio", async () => {
     const file = join(folder, "book.m4b");
     writeFileSync(file, "not audio");
@@ -128,6 +152,8 @@ const tags = (overrides: Partial<Tags>): Tags => ({
   artists: [],
   narrators: [],
   year: null,
+  description: null,
+  genres: [],
   duration: 0,
   hasPicture: false,
   tone: {},

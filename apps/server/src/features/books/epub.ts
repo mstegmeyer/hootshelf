@@ -215,7 +215,7 @@ function resolve(epub: Epub, href: string) {
  */
 const hiddenElements =
   /<(head|script|style)\b(?:[^<>]*\/>|[\s\S]*?(?:<\/\1\s*>|(?=<body\b)|$))/gi;
-const withoutTags = (markup: string) =>
+export const withoutTags = (markup: string) =>
   markup
     .replace(/<[^<>]*>/g, " ")
     .replace(/\s+/g, " ")

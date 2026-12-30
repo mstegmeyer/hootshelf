@@ -1,6 +1,7 @@
 import { commonLanguages, normalizeIsbn } from "@hootshelf/core";
 import { type IAudioMetadata, parseFile } from "music-metadata";
 import { ApiError } from "../../api/errors.ts";
+import { withoutTags } from "../books/epub.ts";
 import { authorsOf, bookLimits, cut, namesOf } from "../books/limits.ts";
 import { languageOf } from "../metadata/source.ts";
 
@@ -10,6 +11,8 @@ export type Tags = {
   artists: string[];
   narrators: string[];
   year: number | null;
+  description: string | null;
+  genres: string[];
   /** Milliseconds, 0 when unknown. */
   duration: number;
   hasPicture: boolean;
@@ -29,6 +32,9 @@ export type AudiobookDetails = {
   authors: string[];
   narrators: string[];
   publishedYear: number | null;
+  description: string | null;
+  /** The files' genres in their own words; what the book's genre is guessed from. */
+  categories: string[];
   language: string | null;
   isbn13: string | null;
   series: { name: string; position: number | null } | null;
@@ -90,6 +96,23 @@ export function narratorsOf(native: IAudioMetadata["native"]) {
   return [];
 }
 
+/**
+ * What a file says the book is about. The comment is left out: many programs
+ * note there how they made the file.
+ */
+function descriptionOf({ common, native }: IAudioMetadata) {
+  // Libation, as Audible, uses an atom that music-metadata does not know.
+  const audible = Object.values(native)
+    .flat()
+    .find(({ id }) => id === "©des")?.value;
+  const text =
+    common.longDescription ??
+    common.description?.join("\n") ??
+    (typeof audible === "string" ? audible : "");
+  const plain = /<\/?[a-z][^<>]*>/i.test(text) ? withoutTags(text) : text;
+  return cut(plain, bookLimits.description) ?? null;
+}
+
 /** Reads a file's tags only, so the length of some MP3s stays unknown. */
 export async function readTags(file: string): Promise<Tags> {
   let metadata: Awaited<ReturnType<typeof parseFile>>;
@@ -113,6 +136,11 @@ export async function readTags(file: string): Promise<Tags> {
     artists: common.artists ?? (common.artist ? [common.artist] : []),
     narrators: narratorsOf(native),
     year: common.year ?? null,
+    description: descriptionOf(metadata),
+    genres: (common.genres ?? [])
+      .flatMap((genres) => genres.split(/[,;/]/))
+      .map((genre) => genre.trim())
+      .filter((genre) => genre !== ""),
     duration: Math.round((format.duration ?? 0) * 1000) || 0,
     hasPicture: Boolean(common.picture?.length),
     tone,
@@ -224,6 +252,8 @@ export function describeAudiobook(
     authors: withoutIntroducers(authorsOf(first.artists, isFromLibation)),
     narrators: first.narrators,
     publishedYear: first.year,
+    description: first.description,
+    categories: first.genres,
     language: languageCode(tone.language),
     // Audible numbers some books by their ISBN-10.
     isbn13: normalizeIsbn(tone.asin ?? ""),

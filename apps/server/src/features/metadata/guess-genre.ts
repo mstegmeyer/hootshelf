@@ -44,6 +44,7 @@ const terms: Rule[] = [
   [/thriller|\bspannung\b|suspense|spionage|espionage/, ["thriller"]],
   [/liebesrom|liebesgeschicht|\bromance\b|love stor/, ["romance"]],
   [/historische[rn]? rom|historical (fiction|novel)/, ["historical-novel"]],
+  [/science.?fiction (&|and|und) fantasy/, ["science-fiction", "fantasy"]],
   [/science.?fiction/, ["science-fiction"]],
   [/fantasy/, ["fantasy"]],
   [/horror/, ["horror"]],
