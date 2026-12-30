@@ -170,7 +170,9 @@ test("a mark that came too late says so", async ({
 }) => {
   await setupAdmin(page);
   await wishFor(page, "Momo");
-  const created = await page.request.post("/api/v1/reading/wishlist-link");
+  const created = await page.request.post("/api/v1/reading/wishlist-link", {
+    data: {},
+  });
   const { token } = await created.json();
   const pages = await Promise.all(
     [0, 1].map(async () => {

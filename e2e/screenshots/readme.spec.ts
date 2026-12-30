@@ -306,7 +306,9 @@ test("the wiki's screenshots of covers, reading and wishlists", async ({
     .waitFor();
   await shoot(page, "reader", 1400);
 
-  const link = await request.post("/api/v1/reading/wishlist-link");
+  const link = await request.post("/api/v1/reading/wishlist-link", {
+    data: {},
+  });
   const { token } = await link.json();
   const friend = await browser.newContext({
     ...devices["Desktop Chrome"],
