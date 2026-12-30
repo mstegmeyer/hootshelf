@@ -25,7 +25,7 @@ import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { Toolbar } from "../shell/toolbar";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
 import { coverRequest, sendCover } from "./cover-choice.ts";
@@ -61,6 +61,7 @@ export function ChooseCoverSheet() {
   const errorMessage = useErrorMessage();
   const bookErrorMessage = useBookErrorMessage();
   const reachable = useServerReachable();
+  const { coversByTitle } = useSyncState();
   const close = useCloseWhileOpen();
   const sources = useCoverSources();
 
@@ -90,10 +91,15 @@ export function ChooseCoverSheet() {
     queryFn: () =>
       callServer((api) =>
         api.metadata.covers.$get({
-          query: { isbns: isbns.join(","), language, title, author },
+          query: {
+            isbns: isbns.join(",") || undefined,
+            language,
+            title,
+            author,
+          },
         }),
       ),
-    enabled: isbns.length > 0,
+    enabled: isbns.length > 0 || coversByTitle,
     retry: false,
   });
 
