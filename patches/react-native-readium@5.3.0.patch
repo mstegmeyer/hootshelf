@@ -1,5 +1,5 @@
 diff --git a/android/build.gradle b/android/build.gradle
-index fab540e82f02c974e0d9979aeea8da53299e67d4..99b8c57952db8b847afa4a0e2955680208363c36 100644
+index fab540e82f02c974e0d9979aeea8da53299e67d4..ba2a334f790120aaccd4440c703042541b9259cd 100644
 --- a/android/build.gradle
 +++ b/android/build.gradle
 @@ -1,7 +1,7 @@
@@ -11,6 +11,16 @@ index fab540e82f02c974e0d9979aeea8da53299e67d4..99b8c57952db8b847afa4a0e29556802
  
    repositories {
      google()
+@@ -181,6 +181,9 @@ dependencies {
+ 
+   implementation "org.readium.kotlin-toolkit:readium-adapter-pdfium-navigator:$readium_version"
+   implementation "org.readium.kotlin-toolkit:readium-adapter-pdfium-document:$readium_version"
++  // Hootshelf: the adapter brings these at runtime only; the PDF reader names them to check links.
++  compileOnly "com.github.marain87:AndroidPdfViewer:3.2.8"
++  compileOnly "com.github.marain87:PdfiumAndroid:1.9.8"
+ 
+   // other deps
+   implementation "androidx.core:core-ktx:1.13.1"
 diff --git a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt b/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
 index 0ec3afe33087e6d2b08235d5307c09d623616a15..83e0f53877f363514d338e81e7e05e993037ac7b 100644
 --- a/android/src/main/java/com/reactnativereadium/HybridReadiumView.kt
@@ -477,10 +487,24 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3
              return EpubReaderFragment()
          }
 diff --git a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
-index 0ac00150b2b77f857627319f1ea40d6e87cd140f..61efb822ad05c491315cead50bdb397a73957b9b 100644
+index 0ac00150b2b77f857627319f1ea40d6e87cd140f..ca5d0d2f038911954a3a5f4a2d4f285e4339f64e 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/PdfReaderFragment.kt
-@@ -16,6 +16,10 @@ import org.readium.adapter.pdfium.navigator.PdfiumPreferences
+@@ -6,16 +6,24 @@
+ 
+ package com.reactnativereadium.reader
+ 
++import android.net.Uri
+ import android.os.Bundle
+ import android.view.*
++import androidx.core.view.descendants
+ import androidx.fragment.app.commitNow
+ import androidx.lifecycle.ViewModelProvider
++import com.github.barteksc.pdfviewer.PDFView
++import com.github.barteksc.pdfviewer.link.DefaultLinkHandler
+ import com.reactnativereadium.R
+ import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
+ import org.readium.adapter.pdfium.navigator.PdfiumPreferences
  import org.readium.adapter.pdfium.navigator.PdfiumSettings
  import org.readium.adapter.pdfium.navigator.PdfiumPreferencesEditor
  import org.readium.r2.navigator.Navigator
@@ -491,7 +515,7 @@ index 0ac00150b2b77f857627319f1ea40d6e87cd140f..61efb822ad05c491315cead50bdb397a
  import org.readium.r2.navigator.pdf.PdfNavigatorFactory
  import org.readium.r2.navigator.pdf.PdfNavigatorFragment
  import org.readium.r2.navigator.preferences.Configurable
-@@ -33,6 +37,13 @@ class PdfReaderFragment : VisualReaderFragment() {
+@@ -33,6 +41,13 @@ class PdfReaderFragment : VisualReaderFragment() {
    private lateinit var factory: ReaderViewModel.Factory
  
    private var pendingPreferences: PdfiumPreferences? = null
@@ -505,7 +529,38 @@ index 0ac00150b2b77f857627319f1ea40d6e87cd140f..61efb822ad05c491315cead50bdb397a
    private lateinit var userPreferences: PdfiumPreferences
  
    @OptIn(ExperimentalReadiumApi::class)
-@@ -103,11 +114,47 @@ class PdfReaderFragment : VisualReaderFragment() {
+@@ -48,6 +63,21 @@ class PdfReaderFragment : VisualReaderFragment() {
+     pendingPreferences?.let { updatePreferences(it) }
+   }
+ 
++  // Hootshelf: the viewer would hand a link's address to whichever app takes its scheme.
++  private val linkSchemes = setOf("http", "https", "mailto")
++  private val safeLinks = object : PdfiumEngineProvider.Listener {
++    override fun onConfigurePdfView(configurator: PDFView.Configurator) {
++      configurator.linkHandler { event ->
++        val address = event.link.uri
++        // One without an address leads to a page of the PDF.
++        if (address.isNullOrEmpty() || Uri.parse(address).scheme?.lowercase() in linkSchemes) {
++          (view as? ViewGroup)?.descendants?.filterIsInstance<PDFView>()?.firstOrNull()
++            ?.let { DefaultLinkHandler(it).handleLinkEvent(event) }
++        }
++      }
++    }
++  }
++
+   fun initFactory(
+     publication: Publication,
+     initialLocation: Locator?
+@@ -69,7 +99,7 @@ class PdfReaderFragment : VisualReaderFragment() {
+ 
+     navigatorFactory = PdfNavigatorFactory(
+       publication = publication,
+-      pdfEngineProvider = PdfiumEngineProvider()
++      pdfEngineProvider = PdfiumEngineProvider(listener = safeLinks)
+     )
+ 
+     childFragmentManager.fragmentFactory =
+@@ -103,11 +133,47 @@ class PdfReaderFragment : VisualReaderFragment() {
      }
  
      navigator = childFragmentManager.findFragmentByTag(navigatorFragmentTag) as Navigator

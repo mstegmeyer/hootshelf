@@ -428,6 +428,12 @@ final class SpreadController: UIViewController, PDFViewDelegate {
     if !range.contains(index) { reader?.linkWent(to: index, from: self) }
   }
 
+  // Without this, PDFKit hands a link's address to whichever app takes its scheme.
+  func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
+    guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else { return }
+    UIApplication.shared.open(url)
+  }
+
   // Look Up in the selection menu needs the controller the PDFView is in.
   func pdfViewParentViewController() -> UIViewController {
     self
