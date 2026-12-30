@@ -20,8 +20,9 @@ from Google Books if you set an API key (see
   to the next one.
 - If the cover is not the one on your shelf, tap the pencil on it, right after
   scanning or later on the book's page. "Choose cover" shows what each catalogue
-  has for your ISBN and the covers of other editions; you can also upload an
-  image, or take a photo in the phone app. Nothing else of the book changes.
+  has for your ISBN and the covers of other editions, or, without an ISBN, what
+  a search by title finds; you can also upload an image, or take a photo in the
+  phone app. Nothing else of the book changes.
 - On a phone, share a page or link from a browser or a shop's app to Hootshelf.
   It looks for the book's ISBN or title there and offers to add the book, to
   "Want to read" unless you choose otherwise.

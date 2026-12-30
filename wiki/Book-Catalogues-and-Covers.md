@@ -44,10 +44,10 @@ of the same work on Open Library is taken. The pencil on a cover opens "Choose
 cover", which lists the covers of all sources for the book's ISBNs, and up to 30
 of other editions from Open Library.
 
-When the catalogues have answered and that list would be empty, "Choose cover"
-searches Open Library by the book's title and first author instead and lists
-what it finds under "Possibly another edition". Check the picture before you take it: a title search also
-finds other books. For that reason such a cover is never taken by itself, neither
+When the book has no ISBN, or the catalogues have answered and that list would be
+empty, "Choose cover" searches Open Library by the book's title and first author
+instead and lists what it finds under "Possibly another edition". Check the
+picture before you take it: a title search also finds other books. For that reason such a cover is never taken by itself, neither
 when a book is added nor when an assistant or a script asks for the catalogues'
 cover.
 
