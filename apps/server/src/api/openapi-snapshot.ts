@@ -40,7 +40,9 @@ export function normalizeOpenApiDocument(
 export async function generateOpenApiDocument(): Promise<
   Record<string, unknown>
 > {
-  const app = createApp({ config: { production: false } } as Deps);
+  const app = createApp({
+    config: { production: false, trustedOrigins: [] as string[] },
+  } as Deps);
   const res = await app.request("/api/v1/openapi.json");
   if (res.status !== 200) {
     throw new Error(
