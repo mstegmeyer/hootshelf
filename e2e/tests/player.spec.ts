@@ -735,7 +735,7 @@ test("an expired session during playback leads to sign-in at the next save", asy
   await page.clock.install();
   await listen(page);
 
-  const res = await page.request.delete("/api/v1/session");
+  const res = await page.request.delete("/api/v1/session", { data: {} });
   expect(res.ok()).toBe(true);
 
   await page.clock.fastForward("00:31");

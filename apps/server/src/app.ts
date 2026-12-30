@@ -7,6 +7,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { limitRequestBodies } from "./api/body-limit.ts";
 import { ApiError, type ErrorCode, errorBody } from "./api/errors.ts";
 import { apiDescription } from "./api/openapi.ts";
+import { refuseForeignChanges } from "./api/origin.ts";
 import { createPublicRouter, type PublicEnv } from "./api/router.ts";
 import { extractClientAddress } from "./auth.ts";
 import { version } from "./config.ts";
@@ -201,6 +202,7 @@ export function createApp(deps: Deps) {
       c.res.headers.set("cache-control", "no-store");
     }
   });
+  app.use("/api/v1/*", refuseForeignChanges(deps.config));
   app.use("/api/v1/wishlist/*", sharedPageHeaders);
   app.use("/wish/*", sharedPageHeaders);
   app.use("/api/*", attachDeps);

@@ -318,7 +318,7 @@ test("the open text grows with its transcript and goes with it", async ({
   await comeBack();
   await expect(line(player, 9)).toBeAttached();
 
-  expect((await page.request.delete(url)).ok()).toBe(true);
+  expect((await page.request.delete(url, { data: {} })).ok()).toBe(true);
   await comeBack();
   const button = player.getByRole("button", {
     name: "Transcript",
