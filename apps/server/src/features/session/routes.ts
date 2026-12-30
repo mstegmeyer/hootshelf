@@ -187,7 +187,7 @@ export const accountRoutes = createRouter()
       tags: ["Account"],
       summary: "Change the signed-in user's password",
       description:
-        "Changes the password and revokes other sessions. Pass `token: true` to receive a fresh bearer token in the body instead of a cookie. Answers 400 `wrong_password` when `currentPassword` is wrong, 400 `password_too_short` when `newPassword` is shorter than 8 characters, and 403 `demo_locked` for demo accounts.",
+        "Changes the password and revokes other sessions; with `revokeKeys` it also deletes the user's API keys and app passwords. Pass `token: true` to receive a fresh bearer token in the body instead of a cookie. Answers 400 `wrong_password` when `currentPassword` is wrong, 400 `password_too_short` when `newPassword` is shorter than 8 characters, and 403 `demo_locked` for demo accounts.",
       request: {
         body: {
           required: true,
@@ -197,6 +197,7 @@ export const accountRoutes = createRouter()
                 currentPassword: z.string().min(1),
                 newPassword: z.string().min(1).max(128),
                 token: z.boolean().optional(),
+                revokeKeys: z.boolean().optional(),
               }),
             },
           },
@@ -213,6 +214,7 @@ export const accountRoutes = createRouter()
     async (c) => {
       const input = c.req.valid("json");
       const result = await changeAccountPassword(
+        c.var.db,
         c.var.auth,
         c.req.raw.headers,
         toSessionUser(c.var.user),

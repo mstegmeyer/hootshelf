@@ -10,6 +10,11 @@ import {
   user,
 } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import {
+  personalAccess,
+  revoked,
+  working,
+} from "../../test/personal-access.ts";
 import { removeUser, resetPassword } from "./service.ts";
 
 const member = {
@@ -186,6 +191,37 @@ describe("users", () => {
     expect(await missing.json()).toMatchObject({
       error: { code: "not_found" },
     });
+  });
+
+  it.each([
+    { name: "keeps the keys", body: {}, expected: working },
+    {
+      name: "revokes the keys on request",
+      body: { revokeKeys: true },
+      expected: revoked,
+    },
+  ])("$name of a user whose password an admin resets", async (row) => {
+    const app = createTestApp();
+    const admin = await app.setupAdmin();
+    const created = await app.request("/api/v1/users", {
+      method: "POST",
+      token: admin,
+      body: member,
+    });
+    const { id } = (await created.json()) as { id: string };
+    const { token } = await app.signIn(member.email, member.password);
+    const theirs = await personalAccess(app, token ?? "", member.email);
+    const own = await personalAccess(app, admin, "admin@example.com");
+
+    const res = await app.request(`/api/v1/users/${id}/password`, {
+      method: "PUT",
+      token: admin,
+      body: { password: "another-password", ...row.body },
+    });
+
+    expect(res.status).toBe(204);
+    expect(await theirs()).toEqual(row.expected);
+    expect(await own()).toEqual(working);
   });
 
   it("resets a password without an admin and ends only that person's sessions", async () => {

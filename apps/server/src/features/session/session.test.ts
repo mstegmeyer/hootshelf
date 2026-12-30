@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { session } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
+import {
+  personalAccess,
+  revoked,
+  working,
+} from "../../test/personal-access.ts";
 
 const hashing = vi.hoisted(() => ({ running: 0, mostAtOnce: 0 }));
 
@@ -192,6 +197,52 @@ describe("session and account", () => {
       body: { email: "admin@example.com", password: "password123" },
     });
     expect(await res.json()).toMatchObject({ user: { language: "nl" } });
+  });
+
+  it.each([
+    { name: "keeps the keys", body: {}, status: 200, expected: working },
+    {
+      name: "revokes the keys on request",
+      body: { revokeKeys: true },
+      status: 200,
+      expected: revoked,
+    },
+    {
+      name: "revokes nothing when the current password is wrong",
+      body: { revokeKeys: true, currentPassword: "wrong-password" },
+      status: 400,
+      expected: working,
+    },
+  ])("$name on an own password change", async (row) => {
+    const app = createTestApp();
+    const admin = await app.setupAdmin();
+    const ben = {
+      name: "Ben",
+      email: "ben@example.com",
+      password: "password123",
+    };
+    await app.request("/api/v1/users", {
+      method: "POST",
+      token: admin,
+      body: ben,
+    });
+    const { token } = await app.signIn(ben.email, ben.password);
+    const mine = await personalAccess(app, admin, "admin@example.com");
+    const theirs = await personalAccess(app, token ?? "", ben.email);
+
+    const res = await app.request("/api/v1/account/password", {
+      method: "PUT",
+      token: admin,
+      body: {
+        currentPassword: "password123",
+        newPassword: "another-password",
+        ...row.body,
+      },
+    });
+
+    expect(res.status).toBe(row.status);
+    expect(await mine()).toEqual(row.expected);
+    expect(await theirs()).toEqual(working);
   });
 
   it("changes the password, rejects wrong or short ones, and revokes other sessions", async () => {
