@@ -24,6 +24,7 @@ Rejected: running the server's own query code on the phone. It ties the app to t
 - An offline scan of an unknown ISBN goes on a "To add" list together with where it goes (library copy and place, borrowed, or want to read). Back online, each entry is confirmed against the lookup result.
 - Sessions last 90 days without use (server-wide, browsers included).
 - Signing out with unsent changes warns, then discards them and the phone's copy.
+- A reinstalled app starts signed out, on the connect screen, also on iOS, which keeps the keychain when an app is removed (#870).
 - Places, Genres, Account, Server and Users are native screens.
 - "Support Hootshelf" under More opens a native screen with three one-time tips bought through the store. On iOS the row is hidden until Apple's agreement for paid apps is signed. A tip unlocks nothing and is not sent to the server; there are no reminders.
 - Every member's reading entries are on every phone.
