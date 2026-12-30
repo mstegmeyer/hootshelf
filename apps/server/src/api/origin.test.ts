@@ -98,8 +98,13 @@ describe("a change another origin sends with the session cookie", () => {
     expect((await send("Basic YTpi")).status).toBe(403);
   });
 
-  it("leaves a JSON body alone, which browsers ask about first", async () => {
-    const { request } = await signedIn();
+  it("leaves a DELETE and a JSON body alone, which browsers ask about first", async () => {
+    const { app, request } = await signedIn();
+    const removed = await app.request("/api/v1/session", {
+      method: "DELETE",
+      headers: { origin: "http://evil.example" },
+    });
+    expect(removed.status).not.toBe(403);
     const res = await request("/api/v1/session", {
       method: "POST",
       headers: { origin: "http://evil.example" },

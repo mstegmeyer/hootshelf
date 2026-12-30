@@ -41,8 +41,8 @@ size of a request. nginx allows 1 MB unless you set `client_max_body_size`; see
 
 A reverse proxy that changes the `Host` header, over plain HTTP and without
 `BASE_URL`, makes the server take the web app for another site. Sharing a
-wishlist link, looking up books and removing things then fail. Pass the `Host`
-header on, or set `BASE_URL`; see [Reverse proxy](Reverse-Proxy.md).
+wishlist link and looking up books then fail. Pass the `Host` header on, or set
+`BASE_URL`; see [Reverse proxy](Reverse-Proxy.md).
 
 ## Somebody forgot their password
 

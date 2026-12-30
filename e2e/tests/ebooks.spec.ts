@@ -287,7 +287,6 @@ test("removing the last file says that the book stays when a copy was added sinc
   await addFile(page, book.id, pdf());
   const copy = await page.request.delete(
     `/api/v1/books/${book.id}/copies/${book.copies[0]?.id}`,
-    { data: {} },
   );
   expect(copy.status()).toBe(200);
   await page.goto(`/books/${book.id}`);

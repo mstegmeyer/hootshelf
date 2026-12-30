@@ -6,7 +6,7 @@ import { ApiError } from "./errors.ts";
 /**
  * 403 `forbidden` for a change that a page of another origin, also another port
  * or subdomain, can send with the session cookie without the browser asking
- * first: one without a body, or with a form's or plain text's content type.
+ * first: a POST without a body, or with a form's or plain text's content type.
  */
 export function refuseForeignChanges({
   baseUrl,
@@ -32,7 +32,9 @@ export function refuseForeignChanges({
   return createMiddleware(async (c, next) => {
     // No page can send a bearer token unasked. Basic credentials it can: the
     // browser attaches those it remembers by itself.
-    if (!/^Bearer\s/i.test(c.req.header("authorization") ?? "")) {
+    const bearer = /^Bearer\s/i.test(c.req.header("authorization") ?? "");
+    // Hono would check a DELETE without a body too.
+    if (c.req.method === "POST" && !bearer) {
       await check(c, async () => {}).catch(() => {
         throw new ApiError(
           403,
