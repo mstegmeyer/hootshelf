@@ -707,4 +707,12 @@ export function emptyLocalDb(db: LocalDb) {
         .run();
     }
   });
+  // Rewrites the file without the rows ever deleted, then empties the log that
+  // still holds them. Signing out goes on when one of the two fails.
+  try {
+    db.run(sql`vacuum`);
+  } catch {}
+  try {
+    db.all(sql`pragma wal_checkpoint(truncate)`);
+  } catch {}
 }

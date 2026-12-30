@@ -2092,7 +2092,9 @@ describe("overlapping runs", () => {
         });
       }
       // The change stays waiting, as behind a proxy's error.
-      return isQueued(request) ? new Response(null, { status: 502 }) : undefined;
+      return isQueued(request)
+        ? new Response(null, { status: 502 })
+        : undefined;
     };
     const before = [tablesOf(h.db), pullRequest(h.db)];
 

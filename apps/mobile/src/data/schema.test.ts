@@ -1,5 +1,9 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createTestApp } from "@hootshelf/server/test";
 import { asc, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, test } from "vitest";
 import { listContacts } from "./contacts.ts";
@@ -14,6 +18,7 @@ import {
   book,
   contact,
   download,
+  emptyLocalDb,
   keptMigrations,
   keptTables,
   keptVersion,
@@ -455,5 +460,30 @@ describe("kept tables", () => {
       h.hobbitLoan,
     ]);
     expect(kept()).toEqual(before);
+  });
+
+  test("leaves nothing of what was in the copy in the file once emptied", () => {
+    const folder = mkdtempSync(join(tmpdir(), "hootshelf-"));
+    const file = join(folder, "hootshelf.db");
+    const db: LocalDb = drizzle(file);
+    db.all(sql`pragma journal_mode = wal`);
+    prepareLocalDb(db);
+    const add = (id: string, value: string) =>
+      db.insert(setting).values({ key: id, value }).run();
+    const onDisk = () =>
+      [file, `${file}-wal`]
+        .filter((path) => existsSync(path))
+        .map((path) => readFileSync(path, "latin1"))
+        .join("");
+    add("gone", "Deleted long ago");
+    db.delete(setting).run();
+    add("kept", "Still in the copy");
+    expect(onDisk()).toContain("Still in the copy");
+
+    emptyLocalDb(db);
+
+    expect(onDisk()).not.toContain("Still in the copy");
+    expect(onDisk()).not.toContain("Deleted long ago");
+    rmSync(folder, { recursive: true });
   });
 });
