@@ -16,6 +16,11 @@ overrides:
   drizzle-orm>@opentelemetry/api: "-"
   # GHSA-rwwr-mcmf-whxp: simple-plist (Expo's xcode plugin) still asks for plist 3.
   plist@<5.0.1: ^5.0.1
+  # GHSA-c859-jr93-m5j4: Expo's fingerprint tool still asks for minimatch 10. The
+  # first releases of 11 have known holes, too.
+  "@expo/fingerprint>minimatch": ^11.0.31
+  # GHSA-67mh-4wv8-2f99: brings esbuild 0.18, and drizzle-kit no longer uses it.
+  drizzle-kit>@esbuild-kit/esm-loader: "-"
 
 patchedDependencies:
   expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch
