@@ -15,6 +15,7 @@ Older versions are described on the
 ### Fixed
 
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
+- Phone apps: signing out leaves less behind on the phone, and after reinstalling, the iPhone app asks you to sign in again.
 
 ### App stores: English
 
