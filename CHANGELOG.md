@@ -25,6 +25,7 @@ Older versions are described on the
 - Other services on your server's address can no longer change your wishlist link.
 - A book's details name each catalogue only once.
 - KOReader: a damaged PDF no longer holds up syncing and e-book uploads.
+- The transcript dialog has tidier buttons, and a Done button once the transcript is there.
 
 ### App stores: English
 

@@ -215,13 +215,15 @@ test.describe("on a computer", () => {
       { type: "finished" },
     );
     await expect(
-      page.getByText(`“${title}” is transcribed`, { exact: true }),
+      dialog.getByText(`“${title}” is transcribed`, { exact: true }),
     ).toBeVisible();
     await expect(
       dialog.getByText(
         /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 2 lines$/,
       ),
     ).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("offers two models and makes a finished transcript anew", async ({
@@ -252,7 +254,9 @@ test.describe("on a computer", () => {
     await expect(
       dialog.getByText(/with Cohere Transcribe 2\.0 Nano · 1 line$/),
     ).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
 
+    await rowAction(page, contentsRow(page, "Audiobook"), "Manage transcript");
     await dialog.getByRole("button", { name: "Transcribe again" }).click();
     await expect(dialog).toContainText(
       "This replaces the transcript that is there.",
@@ -266,9 +270,7 @@ test.describe("on a computer", () => {
     await expect(
       dialog.getByText(/with Cohere Transcribe 2\.0 · 1 line$/),
     ).toBeVisible();
-    await expect(
-      dialog.getByRole("button", { name: "Transcribe again" }),
-    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
   });
 
   test("goes on after the page is loaded again, but not after Stop", async ({

@@ -28,6 +28,7 @@ export default {
   save: "Transcript opslaan",
   chooseOthers: "Andere bestanden kiezen",
   saved: "Transcript opgeslagen",
+  done: "Klaar",
   refused: {
     unknownLength:
       "Hootshelf kon niet lezen hoe lang “{{track}}” duurt, dus de tijden daarna zouden niet kloppen. Dit luisterboek kan geen transcript krijgen.",

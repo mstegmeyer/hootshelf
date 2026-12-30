@@ -28,6 +28,7 @@ export default {
   save: "Guardar la transcripción",
   chooseOthers: "Elegir otros archivos",
   saved: "Transcripción guardada",
+  done: "Listo",
   refused: {
     unknownLength:
       "Hootshelf no pudo leer cuánto dura “{{track}}”, así que los tiempos posteriores serían erróneos. Este audiolibro no puede tener transcripción.",

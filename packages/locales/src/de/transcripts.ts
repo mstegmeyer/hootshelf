@@ -28,6 +28,7 @@ export default {
   save: "Transkript speichern",
   chooseOthers: "Andere Dateien auswählen",
   saved: "Transkript gespeichert",
+  done: "Fertig",
   refused: {
     unknownLength:
       "Hootshelf konnte nicht lesen, wie lang „{{track}}“ ist. Die Zeiten danach wären also falsch. Dieses Hörbuch kann kein Transkript bekommen.",
