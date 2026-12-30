@@ -112,15 +112,13 @@ export async function lookUpCover(
     );
   }
   const notAsked = notAskedForCovers(catalogues).join(", ");
-  const canSearchTitles =
-    identifiers.length > 0 && isOn("openlibrary", catalogues);
   throw new ApiError(
     404,
     "cover_not_found",
     [
       "No catalogue has a cover for this book",
       notAsked && `Not asked: ${notAsked}`,
-      canSearchTitles &&
+      isOn("openlibrary", catalogues) &&
         'A search by title may find one: "Choose cover" in the app, or look_up_covers for an assistant',
     ]
       .filter(Boolean)

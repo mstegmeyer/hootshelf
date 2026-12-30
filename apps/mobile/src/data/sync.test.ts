@@ -1690,6 +1690,7 @@ describe("what the runs found", () => {
       transcripts: false,
       readFormat: false,
       revokeKeys: false,
+      coversByTitle: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1711,6 +1712,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
 
     h.net.fault = () => "fail";
@@ -1729,6 +1731,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1745,6 +1748,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
 
     const offeringNewerFormat = {
@@ -1775,6 +1779,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1791,6 +1796,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
 
     h.net.fault = (request) =>
@@ -1810,6 +1816,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1833,6 +1840,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
 
     await expectSynced(h);
@@ -1850,6 +1858,7 @@ describe("what the runs found", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

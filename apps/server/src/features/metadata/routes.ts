@@ -188,24 +188,26 @@ export const metadataRoutes = createRouter()
       tags: ["Metadata"],
       summary: "List the covers to choose from",
       description:
-        "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. When every catalogue answered, none has one and `title` is given, Open Library is searched by title and author; `byTitle` marks such covers. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
+        "Every cover the catalogues have for the ISBNs, then those of other editions of the same work, the ones in `language` first. When every catalogue answered, none has one and `title` is given, Open Library is searched by title and author; `byTitle` marks such covers. For a book without an ISBN, leave out `isbns`: then only that search is made. `incomplete` says that a catalogue did not answer, so there may be more. An ISBN that is not valid gives 400 `invalid_isbn`.",
       request: {
-        query: z.object({
-          isbns: Isbns.openapi({
-            type: "string",
-            description: `Up to ${maxIsbns} ISBNs, separated by commas`,
-          }),
-          language: z.string().max(35).optional().openapi({
-            description: "The book's language, BCP 47",
-          }),
-          title: z.string().optional().openapi({
-            description:
-              "The book's title, to search by when the ISBNs give no cover",
-          }),
-          author: z.string().optional().openapi({
-            description: "The book's first author, for the same search",
-          }),
-        }),
+        query: z
+          .object({
+            isbns: Isbns.optional().openapi({
+              type: "string",
+              description: `Up to ${maxIsbns} ISBNs, separated by commas; needed without \`title\`. Required by servers without the capability \`coversByTitle\``,
+            }),
+            language: z.string().max(35).optional().openapi({
+              description: "The book's language, BCP 47",
+            }),
+            title: z.string().optional().openapi({
+              description:
+                "The book's title, to search by when there are no ISBNs or they give no cover",
+            }),
+            author: z.string().optional().openapi({
+              description: "The book's first author, for the same search",
+            }),
+          })
+          .refine(({ isbns, title }) => isbns || title, "Give isbns or title"),
       },
       responses: {
         200: json(
@@ -215,7 +217,7 @@ export const metadataRoutes = createRouter()
               incomplete: z.boolean(),
               byTitle: z.boolean().openapi({
                 description:
-                  "True when the ISBNs gave no cover and `items` were found by title and author: they may be of another edition, or of another book",
+                  "True when `items` were found by title and author, because there are no ISBNs or they gave no cover: they may be of another edition, or of another book",
               }),
             })
             .openapi("CoverChoices"),
@@ -225,7 +227,7 @@ export const metadataRoutes = createRouter()
       },
     }),
     async (c) => {
-      const { isbns, language, title, author } = c.req.valid("query");
+      const { isbns = [], language, title, author } = c.req.valid("query");
       const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
       const wanted = title
         ? { title, authors: author ? [author] : [] }

@@ -65,7 +65,7 @@ export function CoverButton({
 type PickerProps = {
   isbns: string[];
   language: string | null;
-  /** The book's, to search by when the ISBNs give no cover. */
+  /** The book's, to search by when no ISBN gives a cover. */
   title: string;
   authors: string[];
   /**
@@ -125,10 +125,7 @@ function Picker({
   const { t } = useTranslation(["books", "common"]);
   const errorMessage = useErrorMessage();
   const saveErrorMessage = useBookErrorMessage();
-  const covers = useQuery({
-    ...coversQuery(isbns, language, title, authors[0]),
-    enabled: isbns.length > 0,
-  });
+  const covers = useQuery(coversQuery(isbns, language, title, authors[0]));
   const initial = !picked ? current : "url" in picked ? picked.url : ownImage;
   const [selected, setSelected] = useState(initial);
   const [own, setOwn] = useState<{ file: File; previewUrl: string }>();

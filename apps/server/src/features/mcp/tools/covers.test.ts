@@ -344,6 +344,18 @@ describe("look_up_covers", () => {
     ).toContainEqual(expect.stringContaining("Schlink"));
   });
 
+  it("searches by title for a book without an ISBN", async () => {
+    const { call, add } = await setup();
+    stubCatalogues();
+    const bookId = await add("Der Vorleser", { authors: ["Bernhard Schlink"] });
+    const { isError, data } = await call("look_up_covers", { bookId });
+    expect(isError).toBe(false);
+    expect(data.covers).toHaveLength(2);
+    expect(data.message).toContain("The book has no ISBN");
+    expect(data.message).toContain("another book");
+    expect(data.message).not.toContain("The ISBNs gave no cover");
+  });
+
   it("says why there is nothing to choose from", async () => {
     const { call, send, add } = await setup();
     stubCatalogues();
@@ -357,9 +369,13 @@ describe("look_up_covers", () => {
         "No catalogue has a cover for this book. set_cover with from: file takes an image from the computer. Not asked: Open Library (turned off), Google Books (no API key), DNB covers (turned off)",
     });
     const bare = await add("Momo");
-    expect(
-      (await call("look_up_covers", { bookId: bare })).data.error,
-    ).toMatchObject({ code: "cover_not_found" });
+    expect((await call("look_up_covers", { bookId: bare })).data).toEqual({
+      covers: [],
+      total: 0,
+      message: expect.stringMatching(
+        /^The book has no ISBN.*Not asked: Open Library \(turned off\)/,
+      ),
+    });
     vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
     expect(
       (await call("look_up_covers", { bookId: unknown })).data.message,

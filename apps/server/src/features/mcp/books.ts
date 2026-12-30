@@ -48,7 +48,7 @@ export const dayNeeded = () =>
 export const noIsbn = () =>
   new Refusal(
     "cover_not_found",
-    "Nothing was changed: the book has no ISBN to look a cover up by. Add it with edit_book first, or send an image with set_cover and from: file",
+    "Nothing was changed: the book has no ISBN to look a cover up by. look_up_covers searches by title for covers to choose from. Or add the ISBN with edit_book first, or send an image with set_cover and from: file",
   );
 
 /** The book that has this ISBN, if one does. */

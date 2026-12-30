@@ -297,8 +297,7 @@ describe("looking up a cover", () => {
     expect(res.body).toMatchObject({
       error: {
         code: "cover_not_found",
-        // Without an ISBN, "Choose cover" asks no catalogue either.
-        message: expect.not.stringContaining("Choose cover"),
+        message: expect.stringContaining("Choose cover"),
       },
     });
     expect(fetch).not.toHaveBeenCalled();

@@ -69,7 +69,7 @@ export const languagesQuery = queryOptions({
 /** The server takes no more. */
 const maxCoverIsbns = 10;
 
-/** The covers to choose from for a book with these ISBNs. */
+/** The covers to choose from for a book, by its title if it has no ISBNs. */
 export const coversQuery = (
   isbns: string[],
   language: string | null,
@@ -82,7 +82,9 @@ export const coversQuery = (
       unwrap(
         api.metadata.covers.$get({
           query: {
-            isbns: isbns.slice(0, maxCoverIsbns).join(","),
+            ...(isbns.length
+              ? { isbns: isbns.slice(0, maxCoverIsbns).join(",") }
+              : {}),
             ...(language ? { language } : {}),
             title,
             ...(author ? { author } : {}),

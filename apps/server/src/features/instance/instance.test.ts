@@ -84,6 +84,7 @@ describe("instance", () => {
       transcripts: true,
       readFormat: true,
       revokeKeys: true,
+      coversByTitle: true,
     });
   });
 

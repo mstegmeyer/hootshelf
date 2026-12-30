@@ -98,6 +98,8 @@ export type SyncState = {
   readFormat: boolean;
   /** A new password can revoke app passwords and API keys. */
   revokeKeys: boolean;
+  /** The server searches covers by title for a book without ISBNs. */
+  coversByTitle: boolean;
 };
 
 const stateKey = "sync";
@@ -115,6 +117,7 @@ const unknownState: SyncState = {
   transcripts: false,
   readFormat: false,
   revokeKeys: false,
+  coversByTitle: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -476,6 +479,7 @@ async function checkInstance(
     transcripts: info.capabilities.transcripts ?? false,
     readFormat: info.capabilities.readFormat ?? false,
     revokeKeys: info.capabilities.revokeKeys ?? false,
+    coversByTitle: info.capabilities.coversByTitle ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
