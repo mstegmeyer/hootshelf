@@ -33,3 +33,33 @@ describe("counting a PDF's pages", () => {
     ).toBeNull();
   });
 });
+
+describe("a crafted PDF", () => {
+  const fourMegabytes = 4 * 1024 * 1024;
+  const repeated = (piece: string | Buffer) =>
+    Buffer.alloc(fourMegabytes, piece);
+  const bomb = Buffer.concat([
+    Buffer.from("<</Type/ObjStm>>\nstream\n"),
+    deflateSync(Buffer.alloc(32 * 1024 * 1024)),
+    Buffer.from("\nendstream\n"),
+  ]);
+
+  // Each took many seconds; the limit leaves a slow machine room.
+  it.each([
+    ["unclosed dictionaries", repeated("/Type/ObjStm")],
+    ["streams without an end", repeated("/Type/ObjStm>>stream\n")],
+    [
+      "streams with one end for all",
+      Buffer.concat([
+        repeated("/Type/ObjStm>>stream\n"),
+        Buffer.from("endstream"),
+      ]),
+    ],
+    ["many large streams", repeated(bomb)],
+  ])("with %s is read quickly", (_, body) => {
+    const file = pdf(body);
+    const start = performance.now();
+    expect(pdfPageCount(file)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+});
