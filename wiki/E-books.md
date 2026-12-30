@@ -19,11 +19,15 @@ Calibre library. Hidden files and folders that hold audio files are left out.
 The page lists one row per book:
 
 - A folder with a `metadata.opf` is a book of a Calibre library. Its EPUB and
-  PDF become one book, with title, authors, ISBN, series and number, language
-  and description from Calibre, and Calibre's `cover.jpg` as the cover. Other
-  formats such as MOBI or AZW3 are not taken.
+  PDF become one book, with title, authors, ISBN, series and number, language,
+  description and genre from Calibre, and Calibre's `cover.jpg` as the cover.
+  Other formats such as MOBI or AZW3 are not taken.
 - Elsewhere, files of the same name (`Dune.epub`, `Dune.pdf`) are one book,
   described by the EPUB's own metadata, or named after the file.
+
+The genre is one of Hootshelf's own, when Calibre's tags or the EPUB's subjects
+clearly point to one: "Historical Fiction" does, "Dragons" does not. Then the
+catalogues are asked, as for the other details.
 
 Each row proposes what to do: add it to a book of the library with the same
 ISBN, unless both its title and its authors differ, or with the same title and

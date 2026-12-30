@@ -31,6 +31,7 @@ import {
 } from "../files/common.ts";
 import { isSameFolder } from "../files/names.ts";
 import type { WantedDetails } from "../metadata/find.ts";
+import { genreIdOf } from "../metadata/guesses.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
 import { lookUpForClient, lookUpUnasked } from "./lookup.ts";
@@ -248,6 +249,9 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
     language: opf?.language ?? epub?.language ?? null,
     description: opf?.description ?? epub?.description ?? null,
     publishedYear: opf?.publishedYear ?? epub?.publishedYear ?? null,
+    categories: opf?.categories.length
+      ? opf.categories
+      : (epub?.categories ?? []),
     series: opf?.series ?? epub?.series ?? null,
   };
 }
@@ -301,9 +305,13 @@ function proposalOf(
   group: BatchGroup,
   read: Read,
 ) {
-  const described = bookOf(group, read);
+  const { categories, ...described } = bookOf(group, read);
   const { printedIsbns } = wantedOf(group, read);
-  const book = { ...described, isbns: ownIsbns(db, described) };
+  const book = {
+    ...described,
+    isbns: ownIsbns(db, described),
+    genreId: genreIdOf(db, categories, null),
+  };
   // A printed ISBN may be another book's, which then has another title.
   const matches = match({
     ...book,
@@ -402,6 +410,7 @@ export async function proposeBatch(
           language: null,
           description: null,
           publishedYear: null,
+          genreId: null,
           series: null,
         },
         fromCalibre: group.opf !== null,
@@ -506,6 +515,7 @@ export type BatchDetails = {
   pageCount?: number | null;
   publishedYear?: number | null;
   language?: string | null;
+  genreId?: string | null;
   seriesName?: string;
   seriesPosition?: number | null;
   /** A cover found by a lookup; downloaded in place of the files' own. */
@@ -592,6 +602,9 @@ export async function importGroup(
         language: book.language ?? lookup?.language ?? null,
         description: book.description ?? lookup?.description ?? null,
         publishedYear: book.publishedYear ?? lookup?.publishedYear ?? null,
+        genreId:
+          genreIdOf(db, book.categories, null) ??
+          (lookup && genreIdOf(db, lookup.categories, lookup.subtitle)),
         pageCount: lookup?.pageCount ?? null,
         ...(book.series
           ? {

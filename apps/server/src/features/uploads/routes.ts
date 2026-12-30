@@ -171,6 +171,10 @@ const BatchItem = z
       language: z.string().nullable(),
       description: z.string().nullable(),
       publishedYear: z.number().int().nullable(),
+      genreId: z.string().nullable().openapi({
+        description:
+          "A built-in genre, guessed from Calibre's tags, else the EPUB's subjects",
+      }),
       series: z
         .object({ name: z.string(), position: z.number().nullable() })
         .nullable(),
@@ -229,6 +233,7 @@ const BatchDetails = BookFields.pick({
   pageCount: true,
   publishedYear: true,
   language: true,
+  genreId: true,
   seriesName: true,
   seriesPosition: true,
 })

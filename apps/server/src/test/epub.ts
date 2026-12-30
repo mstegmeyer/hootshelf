@@ -29,6 +29,7 @@ export function buildEpub(
     isbn?: string;
     language?: string;
     description?: string;
+    subjects?: string[];
     date?: string;
     /** By a collection in EPUB 3 and by Calibre's metas in EPUB 2. */
     series?: { name: string; position: string };
@@ -94,6 +95,7 @@ ${options.title === undefined ? "" : `<dc:title>${escapeXml(options.title)}</dc:
 ${creators}
 ${options.language ? `<dc:language>${options.language}</dc:language>` : ""}
 ${options.description ? `<dc:description>${escapeXml(options.description)}</dc:description>` : ""}
+${(options.subjects ?? []).map((subject) => `<dc:subject>${escapeXml(subject)}</dc:subject>`).join("")}
 ${options.date ? `<dc:date>${options.date}</dc:date>` : ""}
 <dc:publisher>Kept Publisher</dc:publisher>
 ${

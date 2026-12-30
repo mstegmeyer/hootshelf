@@ -9,6 +9,7 @@ export type Details = {
   pageCount: number | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   seriesName?: string;
   seriesPosition?: number | null;
   coverUrl: string | null;
@@ -28,6 +29,7 @@ export type FileBook = {
   description: string | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   series: { name: string; position: number | null } | null;
 };
 
@@ -40,6 +42,7 @@ type Lookup = {
   pageCount: number | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   coverUrl: string | null;
   sources: ("openlibrary" | "googlebooks" | "dnb" | "bnf" | "bne" | "epub")[];
   series: { name: string; position: number | null } | null;
@@ -59,6 +62,7 @@ export function fetchedDetails(files: FileBook, found: Lookup): Details {
     pageCount: found.pageCount,
     publishedYear: found.publishedYear ?? files.publishedYear,
     language: found.language ?? files.language,
+    genreId: found.genreId ?? files.genreId,
     ...(series
       ? { seriesName: series.name, seriesPosition: series.position }
       : {}),

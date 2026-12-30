@@ -45,6 +45,8 @@ export type EpubMetadata = {
   isbns: string[];
   description: string | null;
   publishedYear: number | null;
+  /** Subjects: a shop's or publisher's, or the tags given in Calibre. */
+  categories: string[];
   series: { name: string; position: number | null } | null;
   cover: Uint8Array | null;
   isProtected: boolean;
@@ -585,6 +587,9 @@ function packageMetadata(opf: Document): PackageMetadata {
         bookLimits.description,
       ) ?? null,
     publishedYear: plausibleYear(yearOf(textOf(dc("date")[0]) ?? undefined)),
+    categories: dc("subject")
+      .map((subject) => textOf(subject))
+      .filter((subject) => subject !== null),
     series: seriesOf(metas),
   };
 }

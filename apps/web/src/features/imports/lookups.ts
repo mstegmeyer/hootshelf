@@ -112,6 +112,7 @@ function filledDetails(
     pageCount: found?.pageCount ?? null,
     publishedYear: book.publishedYear ?? found?.publishedYear ?? null,
     language: book.language ?? found?.language ?? null,
+    genreId: book.genreId ?? found?.genreId ?? null,
     ...(series
       ? { seriesName: series.name, seriesPosition: series.position }
       : {}),
@@ -174,6 +175,7 @@ export function picked<C extends Found>(
       description: full.description ?? candidate.description,
       language: full.language ?? candidate.language,
       publishedYear: full.publishedYear ?? candidate.publishedYear,
+      genreId: full.genreId ?? candidate.genreId,
       coverUrl: cover.coverUrl,
       coverPreviewUrl: cover.coverPreviewUrl,
     },

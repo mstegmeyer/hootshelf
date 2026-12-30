@@ -580,6 +580,10 @@
             "nullable": true,
             "type": "string"
           },
+          "genreId": {
+            "nullable": true,
+            "type": "string"
+          },
           "isbns": {
             "items": {
               "description": "ISBN-10 or ISBN-13, hyphens allowed; stored as ISBN-13",
@@ -669,6 +673,11 @@
                 "nullable": true,
                 "type": "string"
               },
+              "genreId": {
+                "description": "A built-in genre, guessed from Calibre's tags, else the EPUB's subjects",
+                "nullable": true,
+                "type": "string"
+              },
               "isbns": {
                 "items": {
                   "type": "string"
@@ -708,6 +717,7 @@
               "language",
               "description",
               "publishedYear",
+              "genreId",
               "series"
             ],
             "type": "object"

@@ -55,6 +55,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
         language: "en",
         description: "<p>A <b>monastery</b> mystery.</p>",
         date: "1983-01-01",
+        subjects: ["Crime & Mystery", "Historical Fiction"],
         series: { name: "Monasteries", position: "2.5" },
         cover: { data: cover, type: "image/png" },
       }),
@@ -66,6 +67,7 @@ describe.each([2, 3] as const)("EPUB %i", (version) => {
       isbns: ["9780156001311"],
       description: "A monastery mystery.",
       publishedYear: 1983,
+      categories: ["Crime & Mystery", "Historical Fiction"],
       series: { name: "Monasteries", position: 2.5 },
       cover,
       isProtected: false,
@@ -372,6 +374,7 @@ ${metadata}
       isbns: ["9780261103573"],
       description: "The first part.",
       publishedYear: null,
+      categories: ["Fantasy"],
       series: { name: "The Lord of the Rings", position: 1 },
     });
   });

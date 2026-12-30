@@ -15,6 +15,7 @@ const files = {
   description: null,
   publishedYear: 2021,
   language: null,
+  genreId: null as string | null,
   series: null,
 };
 const item = { book: files, coverUrl: "/cover-of-the-file" };
@@ -27,6 +28,7 @@ const found = {
   pageCount: 400,
   publishedYear: 2020,
   language: "en" as string | null,
+  genreId: "romance" as string | null,
   coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" as string | null,
   coverPreviewUrl: "https://covers.openlibrary.org/b/id/1-L.jpg" as
     | string
@@ -37,6 +39,29 @@ const found = {
 };
 
 describe("what a lookup gives a row", () => {
+  it("has the genre of the ISBN's book, else the file's, as its other details", () => {
+    const row: typeof item = { ...item, book: { ...files, genreId: "novel" } };
+    const genreOf = (
+      foundBy: "isbn" | "title_author",
+      genreId: string | null,
+      of = row,
+    ) =>
+      detailsOf(
+        lookedUp(of, {
+          doubtfulIsbns: [],
+          foundBy,
+          match: { ...found, genreId },
+          candidates: [],
+        }),
+      )?.genreId;
+    expect(genreOf("isbn", "romance")).toBe("romance");
+    expect(genreOf("isbn", null)).toBe("novel");
+    expect(genreOf("title_author", "romance")).toBe("novel");
+    expect(genreOf("title_author", "romance", item)).toBe("romance");
+    const full: typeof found = { ...found, genreId: null };
+    expect(detailsOf(picked(row, found, full, []))?.genreId).toBe("romance");
+  });
+
   it("is the catalogue's book when an ISBN led to it", () => {
     for (const foundBy of ["isbn", "printed_isbn"] as const) {
       expect(
@@ -82,6 +107,7 @@ describe("what a lookup gives a row", () => {
         pageCount: 400,
         publishedYear: 2021,
         language: "en",
+        genreId: "romance",
         seriesName: "Off-Campus",
         seriesPosition: 5,
         coverUrl: null,
@@ -154,6 +180,7 @@ describe("what a lookup gives a row", () => {
       pageCount: null,
       publishedYear: 2021,
       language: null,
+      genreId: null,
       coverUrl: null,
       sources: [],
     };

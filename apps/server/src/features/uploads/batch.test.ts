@@ -38,6 +38,7 @@ type Item = {
     title: string;
     authors: string[];
     isbns: string[];
+    genreId: string | null;
     series: { name: string; position: number | null } | null;
   };
   fromCalibre: boolean;
@@ -101,6 +102,7 @@ async function setup() {
       publishedYear: number | null;
       isbns: string[];
       coverUrl: string | null;
+      genre: { id: string; key: string | null } | null;
       series: { name: string; books: { id: string; position: number }[] };
       files: { format: string }[];
     };
@@ -638,6 +640,52 @@ describe("the e-book batch of the import folder", () => {
     expect(existsSync(join(app.importDir, "Calibre"))).toBe(false);
   });
 
+  it("gives a new book the genre its files name, Calibre's before the EPUB's", async () => {
+    const app = await setup();
+    app.put("book.epub", buildEpub({ title: "A", subjects: ["Fantasy"] }));
+    app.put(
+      "calibre/book.epub",
+      buildEpub({ title: "C", subjects: ["Fantasy"] }),
+    );
+    app.put(
+      "calibre/metadata.opf",
+      calibreOpf.replace(
+        "</metadata>",
+        "<dc:subject>Historical Fiction</dc:subject></metadata>",
+      ),
+    );
+    app.put("unclear.epub", buildEpub({ title: "B", subjects: ["Dragons"] }));
+    const items = await app.propose();
+    const genreOf = async (key: string) => {
+      const item = items.find((found) => found.key === key);
+      const [result] = await app.apply([{ key, action: "new" }]);
+      const { genre } = await app.getBook(result?.bookId ?? "");
+      expect(item?.book).toMatchObject({ genreId: genre?.id ?? null });
+      expect(item?.book).not.toHaveProperty("categories");
+      return genre?.key ?? null;
+    };
+    expect(await genreOf("book.epub")).toBe("fantasy");
+    expect(await genreOf("calibre/book.epub")).toBe("historical-novel");
+    expect(await genreOf("unclear.epub")).toBeNull();
+  });
+
+  it("gives a new book the genre the client sends", async () => {
+    const app = await setup();
+    app.put("a.epub", buildEpub({ title: "A", subjects: ["Fantasy"] }));
+    app.put("b.epub", buildEpub({ title: "B", subjects: ["Crime"] }));
+    const [a] = await app.propose();
+    const [result] = await app.apply([
+      {
+        key: "b.epub",
+        action: "new",
+        details: { title: "B", genreId: a?.book.genreId },
+      },
+    ]);
+    expect((await app.getBook(result?.bookId ?? "")).genre?.key).toBe(
+      "fantasy",
+    );
+  });
+
   describe("books without an ISBN of their own", () => {
     const isbn = "9783257229530";
     const vorleser = {
@@ -702,6 +750,18 @@ describe("the e-book batch of the import folder", () => {
         publishedYear: 1997,
         pageCount: 20,
         isbns: [],
+        genre: { key: "novel" },
+      });
+    });
+
+    it("keep the genre their files name", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      app.put("book.epub", buildEpub({ ...vorleser, subjects: ["Klassiker"] }));
+      const [result] = await app.apply([{ key: "book.epub", action: "new" }]);
+      expect(await app.getBook(result?.bookId ?? "")).toMatchObject({
+        genre: { key: "classic" },
+        sources: expect.arrayContaining(["dnb"]),
       });
     });
 
