@@ -16,15 +16,15 @@ Older versions are described on the
 ### Fixed
 
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
-- Phone apps: signing out leaves less behind on the phone, and after reinstalling, the iPhone app asks you to sign in again.
+- Phone apps: signing out leaves less behind on the phone, and a reinstalled iPhone app asks you to sign in again.
 
 ### App stores: English
 
-On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again. When you set a new password, you can also revoke app passwords and API keys.
+On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again. When you set a new password, you can also revoke app passwords and API keys. Signing out leaves less behind on your phone.
 
 ### App stores: Deutsch
 
-Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App. Mit einem neuen Passwort kannst du auch App-Passwörter und API-Schlüssel widerrufen.
+Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App. Mit einem neuen Passwort kannst du auch App-Passwörter und API-Schlüssel widerrufen. Beim Abmelden bleibt weniger auf deinem Handy zurück.
 
 ## 1.1.0
 
