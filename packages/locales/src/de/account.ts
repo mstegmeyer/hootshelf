@@ -12,6 +12,9 @@ export default {
   passwordTitle: "Passwort",
   passwordIntro:
     "Wenn du dein Passwort änderst, wirst du auf deinen anderen Geräten abgemeldet.",
+  revokeKeys: "Auch App-Passwörter und API-Schlüssel widerrufen",
+  revokeKeysHint:
+    "Sonst behalten deine E-Reader, Skripte und Assistenten ihren Zugriff.",
   currentPassword: "Aktuelles Passwort",
   newPassword: "Neues Passwort",
   wrongPassword: "Das aktuelle Passwort ist falsch.",

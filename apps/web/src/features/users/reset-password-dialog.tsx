@@ -11,6 +11,7 @@ import {
 import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { RevokeKeysSwitch } from "./revoke-keys-switch";
 import { PasswordField, SignInDetails } from "./sign-in-details";
 
 export function ResetPasswordDialog({
@@ -21,6 +22,7 @@ export function ResetPasswordDialog({
   const { t } = useTranslation(["users", "common"]);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [revokeKeys, setRevokeKeys] = useState(false);
   const errorMessage = useErrorMessage();
 
   const reset = useMutation({
@@ -28,7 +30,7 @@ export function ResetPasswordDialog({
       unwrap(
         api.users[":id"].password.$put({
           param: { id: user.id },
-          json: { password },
+          json: { password, revokeKeys },
         }),
       ),
   });
@@ -37,6 +39,7 @@ export function ResetPasswordDialog({
     setOpen(next);
     // The password is shown once, after saving, and then forgotten.
     setPassword("");
+    setRevokeKeys(false);
     reset.reset();
   };
 
@@ -77,6 +80,12 @@ export function ResetPasswordDialog({
               value={password}
               onValueChange={setPassword}
               autoFocus
+            />
+            <RevokeKeysSwitch
+              label={t("revokeKeys")}
+              hint={t("revokeKeysHint")}
+              checked={revokeKeys}
+              onCheckedChange={setRevokeKeys}
             />
             <FormError>
               {reset.error ? errorMessage(reset.error) : undefined}

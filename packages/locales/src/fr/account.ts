@@ -12,6 +12,9 @@ export default {
   passwordTitle: "Mot de passe",
   passwordIntro:
     "Si vous changez de mot de passe, vos autres appareils seront déconnectés.",
+  revokeKeys: "Révoquer aussi les mots de passe d’application et les clés API",
+  revokeKeysHint:
+    "Sinon, vos liseuses, scripts et assistants gardent leur accès.",
   currentPassword: "Mot de passe actuel",
   newPassword: "Nouveau mot de passe",
   wrongPassword: "Le mot de passe actuel est incorrect.",

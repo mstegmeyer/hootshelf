@@ -114,6 +114,17 @@ test("resetting a member's password signs the member out", async ({
   await memberPage.getByLabel("Password").fill(member.password);
   await memberPage.getByRole("button", { name: "Sign in" }).click();
   await expect(memberPage).toHaveURL(/\/library$/);
+  const created = await memberContext.request.post(
+    "/api/v1/account/app-passwords",
+    { headers: { origin: baseURL ?? "" }, data: { name: "Reader" } },
+  );
+  const { secret } = await created.json();
+  const basic = Buffer.from(`${member.email}:${secret}`).toString("base64");
+  const catalogue = () =>
+    memberContext.request.get("/opds", {
+      headers: { authorization: `Basic ${basic}` },
+    });
+  expect((await catalogue()).status()).toBe(200);
 
   await page.goto("/settings/users");
   await row(page, member.email)
@@ -126,6 +137,11 @@ test("resetting a member's password signs the member out", async ({
   await dialog.getByRole("button", { name: "Generate" }).click();
   await expect(password).toHaveAttribute("type", "text");
   const generated = await password.inputValue();
+  const revoke = dialog.getByRole("switch", {
+    name: "Also revoke app passwords and API keys",
+  });
+  await expect(revoke).not.toBeChecked();
+  await revoke.click();
   await dialog.getByRole("button", { name: "Save" }).click();
 
   const details = page.getByRole("dialog", {
@@ -163,6 +179,7 @@ test("resetting a member's password signs the member out", async ({
   await done.click();
   await expect(details).toBeHidden();
 
+  expect((await catalogue()).status()).toBe(401);
   await memberPage.reload();
   await expect(memberPage).toHaveURL(/\/login$/);
   await memberPage.getByLabel("Email").fill(member.email);

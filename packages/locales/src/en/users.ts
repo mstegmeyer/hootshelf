@@ -30,6 +30,9 @@ const users = {
   detailsMessageLabel: "Text to send",
   detailsMessage:
     "Your Hootshelf account: {{address}} · {{email}} · password {{password}}. You can change the password under Account.",
+  revokeKeys: "Also revoke app passwords and API keys",
+  revokeKeysHint:
+    "Otherwise their e-readers, scripts and assistants keep access.",
   resetSignsOut: "{{name}} will be signed out on all devices.",
   makeAdmin: "Make admin",
   makeAdminTitle: "Make {{name}} an admin?",
