@@ -96,6 +96,8 @@ export type SyncState = {
   transcripts: boolean;
   /** The server keeps the format of a read. */
   readFormat: boolean;
+  /** A new password can revoke app passwords and API keys. */
+  revokeKeys: boolean;
 };
 
 const stateKey = "sync";
@@ -112,6 +114,7 @@ const unknownState: SyncState = {
   playerSettings: false,
   transcripts: false,
   readFormat: false,
+  revokeKeys: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -472,6 +475,7 @@ async function checkInstance(
     playerSettings: info.capabilities.playerSettings ?? false,
     transcripts: info.capabilities.transcripts ?? false,
     readFormat: info.capabilities.readFormat ?? false,
+    revokeKeys: info.capabilities.revokeKeys ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

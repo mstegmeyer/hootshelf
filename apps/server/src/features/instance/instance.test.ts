@@ -83,6 +83,7 @@ describe("instance", () => {
       playerSettings: true,
       transcripts: true,
       readFormat: true,
+      revokeKeys: true,
     });
   });
 

@@ -8,7 +8,8 @@ import { useSession } from "../session/session.ts";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
 import { FormCard, FormPage, Saved } from "../shell/form-page.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
-import { useServerReachable } from "../sync/refresh.ts";
+import { SwitchSetting } from "../shell/switch-setting.tsx";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { updateSession } from "./auth-call.ts";
 
 /** Your name and password, as the web's account page. */
@@ -70,6 +71,8 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
   const errorMessage = useErrorMessage();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const offersRevoke = useSyncState().revokeKeys;
+  const [revokeKeys, setRevokeKeys] = useState(false);
 
   const change = useMutation({
     mutationFn: async () => {
@@ -77,7 +80,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
       // with the token of a fresh one for this phone.
       const { token } = await callServer((api) =>
         api.account.password.$put({
-          json: { currentPassword, newPassword, token: true },
+          json: { currentPassword, newPassword, revokeKeys, token: true },
         }),
       );
       updateSession({ token });
@@ -85,6 +88,7 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
     onSuccess: () => {
       setCurrentPassword("");
       setNewPassword("");
+      setRevokeKeys(false);
     },
   });
 
@@ -114,6 +118,17 @@ function PasswordCard({ reachable }: { reachable: boolean }) {
         textContentType="newPassword"
         autoComplete="new-password"
       />
+      {offersRevoke && (
+        <SwitchSetting
+          title={t("revokeKeys")}
+          hint={t("revokeKeysHint")}
+          value={revokeKeys}
+          onChange={(next) => {
+            setRevokeKeys(next);
+            change.reset();
+          }}
+        />
+      )}
       <RefusalText
         message={
           change.error

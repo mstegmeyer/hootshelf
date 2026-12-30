@@ -32,6 +32,9 @@ export default {
   detailsMessageLabel: "Texte à envoyer",
   detailsMessage:
     "Compte Hootshelf : {{address}} · {{email}} · mot de passe {{password}}. Le mot de passe peut être changé sous « Compte ».",
+  revokeKeys: "Révoquer aussi les mots de passe d’application et les clés API",
+  revokeKeysHint:
+    "Sinon, ses liseuses, scripts et assistants gardent leur accès.",
   resetSignsOut: "{{name}} devra se reconnecter sur tous ses appareils.",
   makeAdmin: "Donner le rôle d’admin",
   makeAdminTitle: "Donner le rôle d’admin à {{name}} ?",

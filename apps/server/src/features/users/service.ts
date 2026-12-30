@@ -9,7 +9,15 @@ import type { Auth, Role } from "../../auth.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import { countRows, type Db } from "../../db/client.ts";
-import { account, mark, reading, session, user } from "../../db/schema.ts";
+import {
+  account,
+  apiKey,
+  appPassword,
+  mark,
+  reading,
+  session,
+  user,
+} from "../../db/schema.ts";
 import { deleteCoverFiles } from "../books/covers.ts";
 import { deleteUnreferencedBook } from "../books/service.ts";
 import { assertChangeable } from "../demo/locks.ts";
@@ -96,6 +104,12 @@ export async function createUser(
   }
 }
 
+/** Deletes what signs in for a user without their password. */
+export function revokeKeys(db: Pick<Db, "delete">, userId: string) {
+  db.delete(apiKey).where(eq(apiKey.userId, userId)).run();
+  db.delete(appPassword).where(eq(appPassword.userId, userId)).run();
+}
+
 /** Sets a user's password and ends their sessions; an unknown user is 404. */
 export async function setPassword(
   db: Db,
@@ -104,6 +118,7 @@ export async function setPassword(
   userId: string,
   password: string,
   demo: boolean,
+  revoke = false,
 ) {
   const target = findUser(db, userId);
   assertChangeable(demo, target.email);
@@ -112,6 +127,7 @@ export async function setPassword(
     headers,
   });
   await auth.api.revokeUserSessions({ body: { userId }, headers });
+  if (revoke) db.transaction((tx) => revokeKeys(tx, userId));
 }
 
 /**
@@ -124,6 +140,7 @@ export async function resetPassword(
   clock: Clock,
   email: string,
   demo: boolean,
+  revoke = false,
 ) {
   const address = email.trim().toLowerCase();
   const target = db.select().from(user).where(eq(user.email, address)).get();
@@ -145,7 +162,7 @@ export async function resetPassword(
   assertChangeable(demo, target.email);
   const password = generatePassword((bytes) => randomFillSync(bytes));
   const hash = await hashPassword(password);
-  db.transaction((tx) => {
+  const keys = db.transaction((tx) => {
     tx.update(account)
       .set({ password: hash, updatedAt: new Date(clock.now()) })
       .where(
@@ -156,8 +173,18 @@ export async function resetPassword(
       )
       .run();
     tx.delete(session).where(eq(session.userId, target.id)).run();
+    const found = {
+      appPasswords: countRows(
+        tx,
+        appPassword,
+        eq(appPassword.userId, target.id),
+      ),
+      apiKeys: countRows(tx, apiKey, eq(apiKey.userId, target.id)),
+    };
+    if (revoke) revokeKeys(tx, target.id);
+    return found;
   });
-  return { name: target.name, password };
+  return { name: target.name, password, ...keys };
 }
 
 function findUser(db: Pick<Db, "select">, userId: string) {
