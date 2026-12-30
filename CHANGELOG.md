@@ -21,6 +21,7 @@ Older versions are described on the
 - Phone apps: the Server page shows the app's version again instead of 0.0.0.
 - Phone apps: signing out leaves less behind on the phone, and a reinstalled iPhone app asks you to sign in again.
 - Other services on your server's address can no longer change your wishlist link.
+- A book's details name each catalogue only once.
 - KOReader: a damaged PDF no longer holds up syncing and e-book uploads.
 
 ### App stores: English

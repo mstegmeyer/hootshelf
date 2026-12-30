@@ -157,6 +157,25 @@ describe("the details of a book from its file", () => {
     }
   });
 
+  it("name a catalogue once when several of its editions add to them", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (!url.pathname.endsWith("/search.json")) return answer(url);
+      const dracula = { title: "Dracula", author_name: ["Bram Stoker"] };
+      return Response.json({
+        docs: [dracula, { ...dracula, first_publish_year: 1897 }],
+      });
+    });
+    const found = await findDetails(catalogues, {
+      ...vorleser,
+      title: "Dracula",
+      authors: ["Bram Stoker"],
+    });
+    expect(found).toMatchObject({
+      match: { publishedYear: 1897, sources: ["openlibrary"] },
+    });
+  });
+
   it("are for the user to choose when no result is sure", async () => {
     const found = await findDetails(catalogues, {
       ...vorleser,
