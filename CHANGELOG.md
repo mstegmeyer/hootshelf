@@ -6,7 +6,7 @@ the release notes on GitHub. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md
 Older versions are described on the
 [releases page](https://github.com/mstegmeyer/hootshelf/releases).
 
-## 1.1.1
+## 1.2.0
 
 ### Highlights
 
