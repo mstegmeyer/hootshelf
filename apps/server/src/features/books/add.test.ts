@@ -64,6 +64,16 @@ describe("adding from a lookup", () => {
     expect(cover.body.thumbnailUrl).not.toBeNull();
   });
 
+  it("names a catalogue once that is stored twice", async () => {
+    const { add } = await setup();
+    const res = await add({
+      ...rose,
+      sources: ["dnb", "openlibrary", "openlibrary"],
+      copy: {},
+    });
+    expect(res.body).toMatchObject({ sources: ["dnb", "openlibrary"] });
+  });
+
   it("adds the book without a cover when the download fails", async () => {
     const { add } = await setup();
     vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));

@@ -125,7 +125,11 @@ export function merge(base: Candidate, extra: Candidate): Candidate {
     (key) => merged[key] !== base[key],
   );
   return contributed
-    ? { ...merged, ...signals, sources: [...base.sources, ...extra.sources] }
+    ? {
+        ...merged,
+        ...signals,
+        sources: [...new Set([...base.sources, ...extra.sources])],
+      }
     : { ...merged, ...signals };
 }
 
