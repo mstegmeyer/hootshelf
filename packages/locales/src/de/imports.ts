@@ -74,6 +74,18 @@ export default {
     guide: "Kommst du von Audible?",
     empty:
       "Im Importordner liegen keine Hörbücher. Kopiere sie nach _import im Hörbuchordner, warte, bis alles kopiert ist, und sieh dann noch einmal nach.",
+    missing: "Es fehlt: {{gaps}}.",
+    gaps: {
+      authors: "Autor",
+      description: "Beschreibung",
+      genre: "Genre",
+      publishedYear: "Jahr",
+      cover: "Cover",
+    },
+    pending_one:
+      "{{count}} neuem Buch fehlen Details, die die Kataloge vielleicht kennen.",
+    pending_other:
+      "{{count}} neuen Büchern fehlen Details, die die Kataloge vielleicht kennen.",
     problems: {
       unreadable_file:
         "Eine Datei konnte nicht gelesen werden. Wird sie noch kopiert?",

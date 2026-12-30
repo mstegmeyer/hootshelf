@@ -1,6 +1,7 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
+import type { Fills } from "./audiobook-lookups";
 import type { Choice } from "./choices";
 
 const fetchBatchPage = (cursor?: string) =>
@@ -48,9 +49,13 @@ export const audiobookBatchQuery = infiniteQueryOptions({
   staleTime: 0,
 });
 
+/** Looks an audiobook up in the catalogues: by its ISBN, else by title and author. */
+export const lookUpAudiobook = (key: string) =>
+  unwrap(api.uploads["import-audiobooks"].lookup.$get({ query: { key } }));
+
 /** Adds the chosen audiobooks; each result says what became of one. */
 export const importAudiobooks = async (
-  items: (Choice & { files: number; size: number })[],
+  items: (Choice<Fills> & { files: number; size: number })[],
 ) =>
   (await unwrap(api.uploads["import-audiobooks"].$post({ json: { items } })))
     .results;

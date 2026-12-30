@@ -66,6 +66,18 @@ const imports = {
     guide: "Moving from Audible?",
     empty:
       "The import folder holds no audiobooks. Copy them into _import in the audiobook folder, wait until copying has finished, then check again.",
+    missing: "Missing: {{gaps}}.",
+    gaps: {
+      authors: "author",
+      description: "description",
+      genre: "genre",
+      publishedYear: "year",
+      cover: "cover",
+    },
+    pending_one:
+      "{{count}} new book lacks details that the catalogues may know.",
+    pending_other:
+      "{{count}} new books lack details that the catalogues may know.",
     problems: {
       unreadable_file: "A file could not be read. Is it still being copied?",
       format_exists: "The matching book has an audiobook already",

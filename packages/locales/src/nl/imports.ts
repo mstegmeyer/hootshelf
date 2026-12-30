@@ -72,6 +72,18 @@ export default {
     guide: "Kom je van Audible?",
     empty:
       "Er staan geen luisterboeken in de importmap. Kopieer ze naar _import in de luisterboekenmap, wacht tot het kopiëren klaar is en controleer het opnieuw.",
+    missing: "Ontbreekt: {{gaps}}.",
+    gaps: {
+      authors: "auteur",
+      description: "beschrijving",
+      genre: "genre",
+      publishedYear: "jaar",
+      cover: "omslag",
+    },
+    pending_one:
+      "Bij {{count}} nieuw boek ontbreken details die de catalogi misschien kennen.",
+    pending_other:
+      "Bij {{count}} nieuwe boeken ontbreken details die de catalogi misschien kennen.",
     problems: {
       unreadable_file:
         "Een bestand kon niet worden gelezen. Wordt het nog gekopieerd?",
