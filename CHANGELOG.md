@@ -11,6 +11,7 @@ Older versions are described on the
 ### Highlights
 
 - **iPad, iPhone Duo and Android tablets:** the library and the chosen book now share the screen half and half.
+- **iPhone and iPad:** you can now support Hootshelf with a tip, under More.
 
 ### Fixed
 
@@ -18,11 +19,11 @@ Older versions are described on the
 
 ### App stores: English
 
-On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again.
+On large screens, your library and the chosen book now share the space half and half. The Server page shows the app's version again. Under More, you can support Hootshelf with a tip.
 
 ### App stores: Deutsch
 
-Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App.
+Auf großen Bildschirmen teilen sich deine Bibliothek und das gewählte Buch den Platz jetzt je zur Hälfte. Die Seite „Server“ zeigt wieder die Version der App. Unter „Mehr“ kannst du Hootshelf mit einem Trinkgeld unterstützen.
 
 ## 1.1.0
 

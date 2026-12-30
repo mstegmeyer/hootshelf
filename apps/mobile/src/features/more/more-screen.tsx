@@ -154,18 +154,12 @@ export function MoreScreen() {
     {
       key: "support",
       entries: [
-        // The App Store sells the tips only once Apple's agreement for paid
-        // apps is signed.
-        ...(process.env.EXPO_OS === "ios"
-          ? []
-          : [
-              {
-                key: "support",
-                icon: "heart" as const,
-                title: t("support:menu"),
-                href: "/support" as const,
-              },
-            ]),
+        {
+          key: "support",
+          icon: "heart",
+          title: t("support:menu"),
+          href: "/support",
+        },
         {
           key: "openSource",
           icon: "shippingbox",
