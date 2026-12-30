@@ -57,6 +57,26 @@ test.describe("choosing a cover", () => {
     ).toBeVisible();
   });
 
+  test("finds covers by title for a book without an ISBN", async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, {
+      title: "Der Vorleser",
+      authors: ["Bernhard Schlink"],
+      copy: {},
+    });
+    await page.goto(`/books/${book.id}`);
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose cover" });
+    await picker
+      .getByRole("region", { name: "Possibly another edition" })
+      .getByRole("button")
+      .first()
+      .click();
+    await picker.getByRole("button", { name: "Use this cover" }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator(stored(book.id))).toBeVisible();
+  });
+
   test("takes an own image, and refuses a file that is none", async ({
     page,
   }) => {

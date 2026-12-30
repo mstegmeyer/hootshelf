@@ -411,7 +411,7 @@ function ItemRow({
       coverUrl={
         shown?.cover?.previewUrl ?? shown?.coverPreviewUrl ?? item.coverUrl
       }
-      onCover={shown?.coverIsbn ? () => onCover(shown) : undefined}
+      onCover={shown ? () => onCover(shown) : undefined}
       title={book.subtitle ? `${book.title}: ${book.subtitle}` : book.title}
       badge={
         shown ? t("catalogues") : item.fromCalibre ? t("calibre") : undefined
