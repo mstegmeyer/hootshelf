@@ -221,6 +221,17 @@ Cloud service account that the Play Console lets release to testing tracks.
 Without it, and for a prerelease such as `v1.0.0-rc.1`, the upload is skipped;
 the signed bundle is in the run's artifact `play-bundle` either way.
 
+An upload cancels a review that Google has not finished. So before you tag a
+release, look at the publishing overview in the Play Console. If something is in
+review, hold the upload back:
+
+```sh
+gh variable set PLAY_UPLOAD --body off
+```
+
+Once the review is over, set it to `on` again, and rerun the job
+"android / play" of the release's run.
+
 ### App Store
 
 `testflight.yml` archives the app and has Xcode sign and upload it with an App

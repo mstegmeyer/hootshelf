@@ -191,10 +191,12 @@ jobs:
       - name: Take the release notes from the changelog
         if: ${{ !contains(github.ref_name, '-') }}
         run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" whatsnew
-      # Skipped until the secret is set. A prerelease has the version code of
-      # the release after it, and Google Play takes each code only once.
+      # Skipped until the secret is set, and while PLAY_UPLOAD is not "on": an
+      # upload cancels a review that Google has not finished. A prerelease has
+      # the version code of the release after it, and Google Play takes each
+      # code only once.
       - name: Upload to Google Play's internal testers
-        if: env.HAS_PLAY_ACCOUNT == 'true' && !contains(github.ref_name, '-')
+        if: vars.PLAY_UPLOAD == 'on' && env.HAS_PLAY_ACCOUNT == 'true' && !contains(github.ref_name, '-')
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
