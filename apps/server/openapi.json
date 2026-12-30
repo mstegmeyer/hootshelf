@@ -1543,14 +1543,7 @@
       "EbookContents": {
         "properties": {
           "candidate": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MetadataCandidate"
-              },
-              {
-                "description": "For an EPUB, the metadata inside the file completed by a catalogue lookup of its ISBN; null when it has no title, and for a PDF. Its `coverUrl` is only the lookup's."
-              }
-            ]
+            "$ref": "#/components/schemas/MetadataCandidate"
           },
           "coverUrl": {
             "description": "The EPUB's own cover",
@@ -2788,6 +2781,7 @@
         ]
       },
       "MetadataCandidate": {
+        "description": "For an EPUB, the metadata inside the file completed by a catalogue lookup of its ISBN; null when it has no title, and for a PDF. Its `coverUrl` is only the lookup's.",
         "nullable": true,
         "properties": {
           "authors": {

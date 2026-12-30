@@ -548,28 +548,6 @@ export const uploadsRoutes = createRouter()
   )
   .openapi(
     createRoute({
-      method: "get",
-      path: "/import-audiobooks/lookup",
-      tags: ["Uploads"],
-      summary: "Look an audiobook of the import folder up in the catalogues",
-      middleware: [requireAdmin] as const,
-      description:
-        "Admins only. Looks the book up by its ISBN, unless that leads to another book, then by title and first author. A match may be a printed edition, so only what the files leave out is to be taken from it. 502 `metadata_unavailable` when the catalogues do not answer.",
-      request: { query: z.object({ key: z.string().min(1) }) },
-      responses: {
-        200: json(BatchLookup, "What the catalogues found"),
-        ...errors,
-        ...catalogueErrors,
-      },
-    }),
-    async (c) =>
-      c.json(
-        await lookUpAudiobook(c.var, c.var.user.id, c.req.valid("query").key),
-        200,
-      ),
-  )
-  .openapi(
-    createRoute({
       method: "post",
       path: "/import-audiobooks",
       tags: ["Uploads"],
@@ -778,6 +756,28 @@ export const uploadsRoutes = createRouter()
     async (c) =>
       c.json(
         await lookUpGroup(c.var, c.var.user.id, c.req.valid("query").key),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/import-audiobooks/lookup",
+      tags: ["Uploads"],
+      summary: "Look an audiobook of the import folder up in the catalogues",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. Looks the book up by its ISBN, unless that leads to another book, then by title and first author. A match may be a printed edition, so only what the files leave out is to be taken from it. 502 `metadata_unavailable` when the catalogues do not answer.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: json(BatchLookup, "What the catalogues found"),
+        ...errors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await lookUpAudiobook(c.var, c.var.user.id, c.req.valid("query").key),
         200,
       ),
   );
