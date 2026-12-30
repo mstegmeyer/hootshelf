@@ -8,6 +8,7 @@ import type { Clock } from "../../clock.ts";
 import type { Db } from "../../db/client.ts";
 import { user } from "../../db/schema.ts";
 import { assertChangeable } from "../demo/locks.ts";
+import { revokeKeys } from "../users/service.ts";
 
 export type SessionUser = {
   id: string;
@@ -194,11 +195,17 @@ export function updateAccountLanguage(
 }
 
 export async function changeAccountPassword(
+  db: Db,
   auth: Auth,
   headers: Headers,
   user: SessionUser,
   demo: boolean,
-  input: { currentPassword: string; newPassword: string; token?: boolean },
+  input: {
+    currentPassword: string;
+    newPassword: string;
+    token?: boolean;
+    revokeKeys?: boolean;
+  },
 ): Promise<{ token?: string; cookies: string[] }> {
   assertChangeable(demo, user.email);
   try {
@@ -211,6 +218,7 @@ export async function changeAccountPassword(
       headers,
       returnHeaders: true,
     });
+    if (input.revokeKeys) db.transaction((tx) => revokeKeys(tx, user.id));
     const newToken =
       outHeaders.get("set-auth-token") ?? response.token ?? undefined;
     return {

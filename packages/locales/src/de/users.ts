@@ -32,6 +32,9 @@ export default {
   detailsMessageLabel: "Text zum Weitergeben",
   detailsMessage:
     "Dein Hootshelf-Konto: {{address}} · {{email}} · Passwort {{password}}. Das Passwort kannst du unter Konto ändern.",
+  revokeKeys: "Auch App-Passwörter und API-Schlüssel widerrufen",
+  revokeKeysHint:
+    "Sonst behalten die E-Reader, Skripte und Assistenten dieser Person ihren Zugriff.",
   resetSignsOut: "{{name}} wird auf allen Geräten abgemeldet.",
   makeAdmin: "Zum Admin machen",
   makeAdminTitle: "{{name}} zum Admin machen?",

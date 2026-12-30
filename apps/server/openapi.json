@@ -4960,7 +4960,7 @@
     },
     "/api/v1/account/password": {
       "put": {
-        "description": "Changes the password and revokes other sessions. Pass `token: true` to receive a fresh bearer token in the body instead of a cookie. Answers 400 `wrong_password` when `currentPassword` is wrong, 400 `password_too_short` when `newPassword` is shorter than 8 characters, and 403 `demo_locked` for demo accounts.",
+        "description": "Changes the password and revokes other sessions; with `revokeKeys` it also deletes the user's API keys and app passwords. Pass `token: true` to receive a fresh bearer token in the body instead of a cookie. Answers 400 `wrong_password` when `currentPassword` is wrong, 400 `password_too_short` when `newPassword` is shorter than 8 characters, and 403 `demo_locked` for demo accounts.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4974,6 +4974,9 @@
                     "maxLength": 128,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "revokeKeys": {
+                    "type": "boolean"
                   },
                   "token": {
                     "type": "boolean"
@@ -10944,6 +10947,10 @@
                           "description": "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
                           "type": "boolean"
                         },
+                        "revokeKeys": {
+                          "description": "Whether setting a password takes `revokeKeys`; absent on older servers",
+                          "type": "boolean"
+                        },
                         "transcripts": {
                           "description": "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
                           "type": "boolean"
@@ -10965,7 +10972,8 @@
                         "highlights",
                         "playerSettings",
                         "transcripts",
-                        "readFormat"
+                        "readFormat",
+                        "revokeKeys"
                       ],
                       "type": "object"
                     },
@@ -19413,7 +19421,7 @@
     },
     "/api/v1/users/{id}/password": {
       "put": {
-        "description": "Also ends all of the user's sessions. A password shorter than 8 characters gives 400 `password_too_short`.",
+        "description": "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`.",
         "parameters": [
           {
             "in": "path",
@@ -19433,6 +19441,9 @@
                     "maxLength": 128,
                     "minLength": 8,
                     "type": "string"
+                  },
+                  "revokeKeys": {
+                    "type": "boolean"
                   }
                 },
                 "required": ["password"],

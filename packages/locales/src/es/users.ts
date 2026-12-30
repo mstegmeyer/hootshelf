@@ -32,6 +32,10 @@ export default {
   detailsMessageLabel: "Texto para enviar",
   detailsMessage:
     "Tu cuenta de Hootshelf: {{address}} · {{email}} · contraseña {{password}}. Puedes cambiar la contraseña en Cuenta.",
+  revokeKeys:
+    "Revocar también las contraseñas de aplicación y las claves de API",
+  revokeKeysHint:
+    "Si no, sus e-readers, scripts y asistentes conservan el acceso.",
   resetSignsOut: "Se cerrará la sesión de {{name}} en todos los dispositivos.",
   makeAdmin: "Dar el rol de admin",
   makeAdminTitle: "¿Dar a {{name}} el rol de admin?",

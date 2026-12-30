@@ -25,7 +25,10 @@ people without an account can open wishlists, see
 an admin can
 
 - add a user,
-- reset a user's password (that person is signed out on all devices),
+- reset a user's password (that person is signed out on all devices; their
+  [app passwords](E-readers-and-OPDS.md) and
+  [API keys](Assistants-and-Scripts.md) keep working unless you turn on **Also
+  revoke app passwords and API keys**),
 - make a member an admin, or remove the admin role (the last admin stays one),
 - choose the language new users start with in the web app (everyone can change
   their own, see [Appearance and languages](Appearance-and-Languages.md)),
@@ -44,6 +47,15 @@ stay in the library, since they belong to the household.
 Whoever runs the server deletes everything, all accounts included, by removing the
 server and its data.
 
+## Changing your password
+
+Changing your password under Account signs you out on your other devices. Your
+[app passwords](E-readers-and-OPDS.md) and [API keys](Assistants-and-Scripts.md)
+keep working, so that e-readers, scripts and assistants stay connected. If
+someone else may have had access to your account, turn on **Also revoke app
+passwords and API keys**: all of yours then stop working, and you create new
+ones for what you still use.
+
 ## Forgotten passwords
 
 An admin resets a forgotten password on the Users page. When no admin can sign
@@ -57,6 +69,13 @@ docker compose exec hootshelf reset-password mara@example.com
 It prints a new password, shown only this once, and signs that person out on
 all devices. Sign in with it and change it under Account. This works for every
 account, not only for admins, and changes nothing else about it.
+
+The person's app passwords and API keys keep working, and the command says how
+many there are. To revoke them all with the new password, add `--revoke-keys`:
+
+```sh
+docker compose exec hootshelf reset-password mara@example.com --revoke-keys
+```
 
 If no account has the address, nothing is changed and the command lists the
 addresses that exist.
