@@ -7,17 +7,27 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import {
   copyFixture,
   copyWithAlbum,
+  copyWithComposer,
   copyWithToneTags,
 } from "../../test/audio.ts";
 import { image } from "../../test/epub.ts";
 import { hashFile } from "../files/common.ts";
+import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 
 vi.mock("../files/common.ts", { spy: true });
+
+beforeEach(() => {
+  // No catalogue knows anything, unless a test says otherwise.
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 type Item = {
   key: string;
@@ -32,6 +42,7 @@ type Item = {
     series: { name: string; position: number | null } | null;
   };
   coverUrl: string | null;
+  gaps: string[];
   matches: { book: { id: string }; reason: string }[];
   proposal: "new" | "attach" | "skip";
   bookId: string | null;
@@ -90,6 +101,11 @@ async function setup() {
       narrators: string[];
       isbns: string[];
       language: string | null;
+      description: string | null;
+      genre: { key: string | null } | null;
+      publishedYear: number | null;
+      pageCount: number | null;
+      sources: string[];
       duration: number | null;
       coverUrl: string | null;
       series: { name: string; books: { position: number }[] } | null;
@@ -162,6 +178,7 @@ describe("the bulk import of audiobooks", () => {
     for (const [method, path] of [
       ["GET", route],
       ["GET", `${route}/cover?key=x`],
+      ["GET", `${route}/lookup?key=x`],
       ["POST", route],
     ] as const) {
       const body =
@@ -216,6 +233,134 @@ describe("the bulk import of audiobooks", () => {
     expect(book.duration).toBeGreaterThan(0);
     expect(book.coverUrl).not.toBeNull();
     expect(readdirSync(app.paths.importDir)).toEqual([]);
+  });
+
+  describe("what the files leave out", () => {
+    const vorleser = { "©nam": "Der Vorleser", "©ART": "Bernhard Schlink" };
+    const key = "Vorleser.m4b";
+
+    /** The catalogues answer as recorded; gives the addresses they were asked at. */
+    function answerAsRecorded() {
+      const asked: string[] = [];
+      vi.stubGlobal("fetch", async (input: string | URL) => {
+        const url = new URL(input);
+        asked.push(url.pathname);
+        const { status, body, contentType } = recordedResponse(url);
+        return new Response(body, {
+          status,
+          headers: { "content-type": contentType },
+        });
+      });
+      return asked;
+    }
+
+    it("is filled by the catalogues, and nothing else", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      const { SUBTITLE: _, ...plain } = tone;
+      copyWithToneTags("cover.m4b", app.at(key), plain, {
+        ...vorleser,
+        "©des": "As read by its narrator.",
+        "©day": "2019",
+      });
+      const [item] = await app.propose();
+      expect(item?.gaps).toEqual(["genre"]);
+      const [result] = await app.apply({ key, action: "new" });
+      const book = await app.getBook(result?.bookId);
+      expect(book).toMatchObject({
+        title: "Der Vorleser",
+        subtitle: null,
+        description: "As read by its narrator.",
+        publishedYear: 2019,
+        language: "en",
+        pageCount: null,
+        isbns: [],
+      });
+      expect(book.genre?.key).toBe("novel");
+      expect(book.sources).not.toEqual([]);
+    });
+
+    it("asks nobody when nothing is missing", async () => {
+      const app = await setup();
+      const asked = answerAsRecorded();
+      copyWithToneTags("cover.m4b", app.at(key), tone, {
+        ...vorleser,
+        "©des": "As read by its narrator.",
+        "©day": "2019",
+        "©gen": "Krimis, Thriller",
+      });
+      expect((await app.propose())[0]?.gaps).toEqual([]);
+      const [result] = await app.apply({ key, action: "new" });
+      const book = await app.getBook(result?.bookId);
+      expect(book.genre?.key).toBe("crime");
+      expect(book.sources).toEqual([]);
+      expect(asked).toEqual([]);
+    });
+
+    it("is not looked for by a file name alone", async () => {
+      const app = await setup();
+      const asked = answerAsRecorded();
+      copyWithComposer("01 one.mp3", app.at("private.mp3"), "");
+      const [item] = await app.propose();
+      expect(item?.book.authors).toEqual([]);
+      expect(item?.gaps).toContain("authors");
+      const [result] = await app.apply({ key: "private.mp3", action: "new" });
+      expect(result?.error).toBeNull();
+      expect(asked).toEqual([]);
+    });
+
+    it("takes the details the client sends only for the gaps", async () => {
+      const app = await setup();
+      const asked = answerAsRecorded();
+      copyWithToneTags("book.m4b", app.at(key), tone, {
+        ...vorleser,
+        "©des": "As read by its narrator.",
+      });
+      const [result] = await app.apply({
+        key,
+        action: "new",
+        details: {
+          authors: ["Someone Else"],
+          description: "A printed edition.",
+          publishedYear: 1997,
+          sources: ["dnb"],
+        },
+      });
+      expect(await app.getBook(result?.bookId)).toMatchObject({
+        authors: ["Bernhard Schlink"],
+        description: "As read by its narrator.",
+        publishedYear: 1997,
+        sources: ["dnb"],
+      });
+      expect(asked).toEqual([]);
+    });
+
+    it("can be looked up before the import", async () => {
+      const app = await setup();
+      answerAsRecorded();
+      copyWithToneTags("book.m4b", app.at(key), tone, vorleser);
+      const res = await app.request(`${route}/lookup?key=${key}`, {
+        token: app.token,
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        foundBy: "title_author",
+        match: { title: "Der Vorleser" },
+      });
+    });
+
+    it("stays out when the catalogues are away", async () => {
+      const app = await setup();
+      vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
+      copyWithToneTags("book.m4b", app.at(key), tone, vorleser);
+      const res = await app.request(`${route}/lookup?key=${key}`, {
+        token: app.token,
+      });
+      expect(res.status).toBe(502);
+      const [result] = await app.apply({ key, action: "new" });
+      expect(result?.error).toBeNull();
+      expect((await app.getBook(result?.bookId)).description).toBeNull();
+    });
   });
 
   it("stores an Audible number that is an ISBN, unless a book has it", async () => {

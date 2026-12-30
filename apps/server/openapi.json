@@ -66,6 +66,9 @@
                 "enum": ["new"],
                 "type": "string"
               },
+              "details": {
+                "$ref": "#/components/schemas/AudiobookFills"
+              },
               "files": {
                 "description": "As the proposal said",
                 "type": "integer"
@@ -120,6 +123,15 @@
                 },
                 "type": "array"
               },
+              "description": {
+                "nullable": true,
+                "type": "string"
+              },
+              "genreId": {
+                "description": "A built-in genre, guessed from the files' own",
+                "nullable": true,
+                "type": "string"
+              },
               "isbn13": {
                 "description": "Audible's number of the book, when that is an ISBN",
                 "nullable": true,
@@ -167,6 +179,8 @@
               "authors",
               "narrators",
               "publishedYear",
+              "description",
+              "genreId",
               "language",
               "isbn13",
               "series"
@@ -188,6 +202,20 @@
           },
           "files": {
             "type": "integer"
+          },
+          "gaps": {
+            "description": "What the files leave out and a catalogue lookup may fill (`GET /uploads/import-audiobooks/lookup`)",
+            "items": {
+              "enum": [
+                "authors",
+                "description",
+                "genre",
+                "publishedYear",
+                "cover"
+              ],
+              "type": "string"
+            },
+            "type": "array"
           },
           "key": {
             "description": "The path in the import folder of the audiobook's folder, with a slash at its end, or of its single file; names the item",
@@ -218,6 +246,7 @@
           "duration",
           "book",
           "coverUrl",
+          "gaps",
           "matches",
           "proposal",
           "bookId",
@@ -261,6 +290,15 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "description": {
+                "nullable": true,
+                "type": "string"
+              },
+              "genreId": {
+                "description": "A built-in genre, guessed from the files' own",
+                "nullable": true,
+                "type": "string"
               },
               "isbn13": {
                 "description": "Audible's number of the book, when that is an ISBN; null when a book of the library has it that shares neither title nor author",
@@ -321,6 +359,8 @@
               "authors",
               "narrators",
               "publishedYear",
+              "description",
+              "genreId",
               "language",
               "isbn13",
               "series",
@@ -426,6 +466,57 @@
         "required": ["fileId", "bookId", "duration", "tracks", "chapters"],
         "type": "object"
       },
+      "AudiobookFills": {
+        "description": "What to fill the item's `gaps` with, such as a lookup's (`GET /uploads/import-audiobooks/lookup`); what the files say stays. Without details, the server looks a book with gaps up itself.",
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "coverUrl": {
+            "description": "A lookup's cover, stored when the files bring none; a cover that cannot be downloaded is skipped",
+            "format": "uri",
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 10000,
+            "nullable": true,
+            "type": "string"
+          },
+          "genreId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "publishedYear": {
+            "maximum": 9999,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "enum": [
+                "openlibrary",
+                "googlebooks",
+                "dnb",
+                "bnf",
+                "bne",
+                "epub"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "BatchChoice": {
         "oneOf": [
           {
@@ -486,6 +577,10 @@
           },
           "description": {
             "maxLength": 10000,
+            "nullable": true,
+            "type": "string"
+          },
+          "genreId": {
             "nullable": true,
             "type": "string"
           },
@@ -578,6 +673,11 @@
                 "nullable": true,
                 "type": "string"
               },
+              "genreId": {
+                "description": "A built-in genre, guessed from Calibre's tags, else the EPUB's subjects",
+                "nullable": true,
+                "type": "string"
+              },
               "isbns": {
                 "items": {
                   "type": "string"
@@ -617,6 +717,7 @@
               "language",
               "description",
               "publishedYear",
+              "genreId",
               "series"
             ],
             "type": "object"
@@ -17928,7 +18029,7 @@
         "tags": ["Uploads"]
       },
       "post": {
-        "description": "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
+        "description": "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags and, where these have `gaps`, by a catalogue lookup when it has an ISBN or an author (only a sure match counts), `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -18154,6 +18255,96 @@
           }
         },
         "summary": "Get the cover an audiobook of the import folder brings",
+        "tags": ["Uploads"]
+      }
+    },
+    "/api/v1/uploads/import-audiobooks/lookup": {
+      "get": {
+        "description": "Admins only. Looks the book up by its ISBN, unless that leads to another book, then by title and first author. A match may be a printed edition, so only what the files leave out is to be taken from it. 502 `metadata_unavailable` when the catalogues do not answer.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchLookup"
+                }
+              }
+            },
+            "description": "What the catalogues found"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Look an audiobook of the import folder up in the catalogues",
         "tags": ["Uploads"]
       }
     },

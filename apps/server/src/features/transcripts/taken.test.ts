@@ -8,12 +8,20 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { readWebVtt, writeWebVtt } from "@hootshelf/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { copyFixture } from "../../test/audio.ts";
 import { importEntry, readStaged } from "../audiobooks/staged.ts";
 import { storeAudiobook } from "../audiobooks/store.ts";
+
+beforeEach(() => {
+  // The bulk import asks the catalogues for what the files leave out.
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const vtt = (text: string, start = 500) =>
   writeWebVtt([{ start, end: start + 400, text }]);

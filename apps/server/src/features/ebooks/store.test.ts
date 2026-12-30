@@ -1017,6 +1017,7 @@ describe("replacing a file", () => {
             isbns: [],
             description: null,
             publishedYear: null,
+            categories: [],
             series: null,
             cover: await image("png"),
             isProtected: false,

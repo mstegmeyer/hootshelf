@@ -30,10 +30,11 @@ import {
   bookWithFile,
 } from "../files/common.ts";
 import { isSameFolder } from "../files/names.ts";
-import { findDetails, type WantedDetails } from "../metadata/find.ts";
-import { withGuesses } from "../metadata/guesses.ts";
+import type { WantedDetails } from "../metadata/find.ts";
+import { genreIdOf } from "../metadata/guesses.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
 import { imageTypeOf } from "./image-type.ts";
+import { lookUpForClient, lookUpUnasked } from "./lookup.ts";
 
 // E-books in the import folder, added many at once. A folder with a
 // `metadata.opf` is a book of a Calibre library: its e-books are one book,
@@ -248,6 +249,9 @@ function bookOf(group: BatchGroup, { files, opf }: Read) {
     language: opf?.language ?? epub?.language ?? null,
     description: opf?.description ?? epub?.description ?? null,
     publishedYear: opf?.publishedYear ?? epub?.publishedYear ?? null,
+    categories: opf?.categories.length
+      ? opf.categories
+      : (epub?.categories ?? []),
     series: opf?.series ?? epub?.series ?? null,
   };
 }
@@ -301,9 +305,13 @@ function proposalOf(
   group: BatchGroup,
   read: Read,
 ) {
-  const described = bookOf(group, read);
+  const { categories, ...described } = bookOf(group, read);
   const { printedIsbns } = wantedOf(group, read);
-  const book = { ...described, isbns: ownIsbns(db, described) };
+  const book = {
+    ...described,
+    isbns: ownIsbns(db, described),
+    genreId: genreIdOf(db, categories, null),
+  };
   // A printed ISBN may be another book's, which then has another title.
   const matches = match({
     ...book,
@@ -402,6 +410,7 @@ export async function proposeBatch(
           language: null,
           description: null,
           publishedYear: null,
+          genreId: null,
           series: null,
         },
         fromCalibre: group.opf !== null,
@@ -456,35 +465,15 @@ export async function batchCover(paths: ImportDirs, key: string) {
   return { bytes, type };
 }
 
-/**
- * What the catalogues say about the group's book, for a client to show and to
- * send back as `details`. 502 `metadata_unavailable` when they do not answer.
- */
+/** What the catalogues say about the group's book, see `lookUpForClient`. */
 export async function lookUpGroup(
-  { db, paths, config }: Pick<Deps, "db" | "paths" | "config">,
+  deps: Pick<Deps, "db" | "paths" | "config">,
   userId: string,
   key: string,
 ) {
-  const group = await findGroup(paths, key);
-  const read = await readGroup(importDirOf(paths, key), group);
-  const catalogues = resolveCatalogues(db, config.catalogues);
-  const found = await findDetails(catalogues, wantedOf(group, read));
-  if (found === "unavailable") {
-    throw new ApiError(
-      502,
-      "metadata_unavailable",
-      "No metadata source could be reached",
-    );
-  }
-  const match = createMatcher(db, userId);
-  const shown = (candidate: Candidate) =>
-    withGuesses(db, catalogues, match, candidate);
-  return {
-    foundBy: found.foundBy,
-    match: found.match && shown(found.match),
-    candidates: found.candidates.map(shown),
-    doubtfulIsbns: found.doubtfulIsbns,
-  };
+  const group = await findGroup(deps.paths, key);
+  const read = await readGroup(importDirOf(deps.paths, key), group);
+  return lookUpForClient(deps, userId, wantedOf(group, read));
 }
 
 /** Removes the group's files that went into the library, and what is left empty. */
@@ -526,6 +515,7 @@ export type BatchDetails = {
   pageCount?: number | null;
   publishedYear?: number | null;
   language?: string | null;
+  genreId?: string | null;
   seriesName?: string;
   seriesPosition?: number | null;
   /** A cover found by a lookup; downloaded in place of the files' own. */
@@ -536,27 +526,6 @@ export type BatchDetails = {
 export type BatchChoice =
   | { key: string; action: "new"; details?: BatchDetails }
   | { key: string; action: "attach"; bookId: string };
-
-/**
- * What the catalogues surely know about the book, to fill what its files leave
- * out; nothing when they do not know it or cannot be reached. A book with
- * neither ISBN nor author is not looked up: its title may be the name of a
- * file that is nobody else's business.
- */
-async function lookupOf(
-  catalogues: Deps["config"]["catalogues"],
-  wanted: WantedDetails,
-) {
-  const { isbns, printedIsbns, authors } = wanted;
-  if (![...isbns, ...printedIsbns, ...authors].length) return null;
-  try {
-    const found = await findDetails(catalogues, wanted);
-    return found === "unavailable" ? null : found;
-  } catch (error) {
-    console.warn(`Lookup of ${wanted.title} for the import failed: ${error}`);
-    return null;
-  }
-}
 
 async function storeCoverFile(
   { db, paths }: Pick<Deps, "db" | "paths">,
@@ -618,7 +587,7 @@ export async function importGroup(
     }
   } else {
     const book = bookOf(group, read);
-    const found = await lookupOf(catalogues, wantedOf(group, read));
+    const found = await lookUpUnasked(catalogues, wantedOf(group, read));
     lookup = found?.match ?? null;
     const printed = found?.foundBy === "printed_isbn" ? lookup?.isbn13 : null;
     const wrong = lookup ? found?.doubtfulIsbns.map(({ isbn }) => isbn) : [];
@@ -633,6 +602,9 @@ export async function importGroup(
         language: book.language ?? lookup?.language ?? null,
         description: book.description ?? lookup?.description ?? null,
         publishedYear: book.publishedYear ?? lookup?.publishedYear ?? null,
+        genreId:
+          genreIdOf(db, book.categories, null) ??
+          (lookup && genreIdOf(db, lookup.categories, lookup.subtitle)),
         pageCount: lookup?.pageCount ?? null,
         ...(book.series
           ? {

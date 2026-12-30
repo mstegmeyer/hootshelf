@@ -43,7 +43,7 @@ import {
 } from "../ebooks/store.ts";
 import { assertNotInLibrary } from "../files/common.ts";
 import { inTurn } from "../files/turns.ts";
-import { inLibrary, withGuesses } from "../metadata/guesses.ts";
+import { genreIdOf, inLibrary, withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, merge } from "../metadata/service.ts";
 import type { Candidate } from "../metadata/source.ts";
 import { maxTranscriptBytes } from "../transcripts/store.ts";
@@ -630,7 +630,7 @@ export async function getUpload(
     };
   }
   const { staged } = opened;
-  const { isbn13, series, ...about } = staged.candidate;
+  const { isbn13, series, categories, ...about } = staged.candidate;
   const isbns = ownIsbns(db, { ...about, isbns: isbn13 ? [isbn13] : [] });
   return {
     id,
@@ -644,6 +644,7 @@ export async function getUpload(
       chapters: staged.layout.chapters.length,
       candidate: {
         ...about,
+        genreId: genreIdOf(db, categories, about.subtitle),
         isbn13: isbns[0] ?? null,
         series: series && inLibrary(db, series),
         matches: match({ ...about, isbns }),

@@ -308,11 +308,11 @@ function AddBook({
     subtitle: candidate.subtitle,
     authors: candidate.authors,
     narrators: candidate.narrators,
-    description: null,
+    description: candidate.description,
     pageCount: null,
     publishedYear: candidate.publishedYear,
     language: candidate.language,
-    genreId: null,
+    genreId: candidate.genreId,
     // As the import folder's audiobooks, it may bring a new series.
     series:
       candidate.series &&
@@ -550,7 +550,7 @@ function AddBook({
               {renderCandidateActions(
                 file.candidate.matches,
                 file.candidate.isbn13,
-                null,
+                file.candidate.genreId,
                 fromAudiobook(file),
               )}
             </>

@@ -5,14 +5,17 @@ import { type Details, type FileBook, fetchedDetails } from "./choices";
 /** A catalogue's cover, chosen in place of the one the row has. */
 type ChosenCover = { url: string; previewUrl: string };
 
-/** What the catalogues made of a row, while the page is open. */
-export type RowLookup<C = Candidate> =
+/**
+ * What the catalogues made of a row, while the page is open; `details` is what
+ * the import is sent.
+ */
+export type RowLookup<C = Candidate, D = Details> =
   | { state: "fetching" }
   | {
       state: "found";
       /** What led to it; the user picked it from a search. */
       by: "isbn" | "title" | "user";
-      details: Details;
+      details: D;
       /** Null keeps the file's cover. */
       coverPreviewUrl: string | null;
       cover?: ChosenCover;
@@ -23,12 +26,14 @@ export type RowLookup<C = Candidate> =
       /** The book of the file's ISBN, when it fits neither title nor author. */
       otherBook?: string;
     }
-  | { state: "unsure"; details: Details; candidates: C[]; otherBook?: string }
-  | { state: "failed"; reason: "notFound"; details: Details }
+  | { state: "unsure"; details: D; candidates: C[]; otherBook?: string }
+  | { state: "failed"; reason: "notFound"; details: D }
   | { state: "failed"; reason: "unavailable" };
 
 /** What the import is sent for the row; null leaves the lookup to the server. */
-export function detailsOf(lookup: RowLookup<unknown>): Details | null {
+export function detailsOf<D extends { coverUrl: string | null }>(
+  lookup: RowLookup<unknown, D>,
+): D | null {
   if (!("details" in lookup)) return null;
   return lookup.state === "found" && lookup.cover
     ? { ...lookup.details, coverUrl: lookup.cover.url }
@@ -48,7 +53,8 @@ type Found = Parameters<typeof fetchedDetails>[1] & {
 
 type Item = { book: FileBook; coverUrl: string | null };
 
-type Answer<C> = {
+/** The server's lookup of a row. */
+export type Answer<C> = {
   foundBy: "isbn" | "printed_isbn" | "title_author" | null;
   match: C | null;
   candidates: C[];
@@ -106,6 +112,7 @@ function filledDetails(
     pageCount: found?.pageCount ?? null,
     publishedYear: book.publishedYear ?? found?.publishedYear ?? null,
     language: book.language ?? found?.language ?? null,
+    genreId: book.genreId ?? found?.genreId ?? null,
     ...(series
       ? { seriesName: series.name, seriesPosition: series.position }
       : {}),
@@ -168,6 +175,7 @@ export function picked<C extends Found>(
       description: full.description ?? candidate.description,
       language: full.language ?? candidate.language,
       publishedYear: full.publishedYear ?? candidate.publishedYear,
+      genreId: full.genreId ?? candidate.genreId,
       coverUrl: cover.coverUrl,
       coverPreviewUrl: cover.coverPreviewUrl,
     },
@@ -181,9 +189,8 @@ type Match = {
   files: { format: string }[];
 };
 
-type Proposed<M extends Match> = {
+export type Proposed<M extends Match> = {
   book: { title: string };
-  files: { format: string | null }[];
   matches: M[];
   proposal: "new" | "attach" | "skip";
   bookId: string | null;
@@ -193,11 +200,12 @@ type Proposed<M extends Match> = {
 /**
  * The item with the books of the library that a lookup found, unless the
  * file's own details led to a certain one. As for the server, the first certain
- * one is proposed, unless it has a file of the format.
+ * one is proposed, unless it has a file of one of the item's `formats`.
  */
 export function withMatches<M extends Match, T extends Proposed<M>>(
   item: T,
   { title, matches: found }: { title: string; matches: M[] },
+  formats: (string | null)[],
 ): T {
   if (
     found.length === 0 ||
@@ -218,9 +226,7 @@ export function withMatches<M extends Match, T extends Proposed<M>>(
         !mayBeOtherVolume(item.book.title, match.book.title)),
   );
   if (!best) return { ...item, matches };
-  const isTaken = best.files.some(({ format }) =>
-    item.files.some((file) => file.format === format),
-  );
+  const isTaken = best.files.some(({ format }) => formats.includes(format));
   return {
     ...item,
     matches,

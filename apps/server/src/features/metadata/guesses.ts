@@ -22,6 +22,20 @@ export function inLibrary(
   return { id: known?.id ?? null, name: known?.name ?? name, position };
 }
 
+/** The built-in genre that the categories make clear, if the library still has it. */
+export function genreIdOf(
+  db: Db,
+  categories: string[],
+  subtitle: string | null,
+) {
+  const key = guessGenre(categories, subtitle).genre;
+  if (!key) return null;
+  return (
+    db.select({ id: genre.id }).from(genre).where(eq(genre.key, key)).get()
+      ?.id ?? null
+  );
+}
+
 /**
  * A lookup's result as clients get it: the books of the library it may be
  * (`matches`), the categories turned into a guess of a built-in genre that
@@ -44,18 +58,11 @@ export function withGuesses(
     authors: found.authors,
   });
   const hasIsbnMatch = matches.some((m) => m.reason === "isbn");
-  const key = hasIsbnMatch
-    ? null
-    : guessGenre(categories, found.subtitle).genre;
-  const genreId = key
-    ? (db.select({ id: genre.id }).from(genre).where(eq(genre.key, key)).get()
-        ?.id ?? null)
-    : null;
   return {
     ...candidate,
     coverPreviewUrl: previewOf(catalogues, found.coverUrl),
     matches,
-    genreId,
+    genreId: hasIsbnMatch ? null : genreIdOf(db, categories, found.subtitle),
     format: guessBinding(bindings),
     series: !hasIsbnMatch && found.series ? inLibrary(db, found.series) : null,
   };

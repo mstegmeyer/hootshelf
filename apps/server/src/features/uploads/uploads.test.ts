@@ -697,6 +697,8 @@ describe("what an upload holds", () => {
         "©nam": "Stay Away from Gretchen",
         "©alb": "Stay Away from Gretchen: Eine unmögliche Liebe (Ungekürzt)",
         "©ART": "Susanne Abel, Bob Writer - Vorwort",
+        "©des": "Greta wird 84.",
+        "©gen": "Historische Romane",
       },
     );
     const bytes = new Uint8Array(readFileSync(file));
@@ -715,6 +717,8 @@ describe("what an upload holds", () => {
       authors: ["Susanne Abel"],
       narrators: [],
       publishedYear: null,
+      description: "Greta wird 84.",
+      genreId: expect.any(String),
       language: "de",
       isbn13: "9783844926361",
       series: { id: null, name: "Die Gretchen-Reihe", position: 1 },

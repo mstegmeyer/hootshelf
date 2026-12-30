@@ -9,6 +9,7 @@ export type Details = {
   pageCount: number | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   seriesName?: string;
   seriesPosition?: number | null;
   coverUrl: string | null;
@@ -16,8 +17,8 @@ export type Details = {
 };
 
 /** What to do with an item of the import folder, as the server takes it. */
-export type Choice =
-  | { key: string; action: "new"; details?: Details }
+export type Choice<D = Details> =
+  | { key: string; action: "new"; details?: D }
   | { key: string; action: "attach"; bookId: string };
 
 /** What the files say about the book, as the server proposes it. */
@@ -28,6 +29,7 @@ export type FileBook = {
   description: string | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   series: { name: string; position: number | null } | null;
 };
 
@@ -40,6 +42,7 @@ type Lookup = {
   pageCount: number | null;
   publishedYear: number | null;
   language: string | null;
+  genreId: string | null;
   coverUrl: string | null;
   sources: ("openlibrary" | "googlebooks" | "dnb" | "bnf" | "bne" | "epub")[];
   series: { name: string; position: number | null } | null;
@@ -59,6 +62,7 @@ export function fetchedDetails(files: FileBook, found: Lookup): Details {
     pageCount: found.pageCount,
     publishedYear: found.publishedYear ?? files.publishedYear,
     language: found.language ?? files.language,
+    genreId: found.genreId ?? files.genreId,
     ...(series
       ? { seriesName: series.name, seriesPosition: series.position }
       : {}),
@@ -96,12 +100,12 @@ export function chosenOption(
  * The items to send, in their order, skipped ones left out; a new book takes
  * the details fetched for it.
  */
-export function choicesOf(
+export function choicesOf<D = Details>(
   items: readonly Proposed[],
   chosen: ReadonlyMap<string, Option>,
-  fetched: ReadonlyMap<string, Details> = new Map(),
-): Choice[] {
-  return items.flatMap((item): Choice[] => {
+  fetched: ReadonlyMap<string, D> = new Map(),
+): Choice<D>[] {
+  return items.flatMap((item): Choice<D>[] => {
     const option = chosenOption(item, chosen);
     if (option === "skip") return [];
     if (option === "new") {
@@ -119,9 +123,9 @@ export function choicesOf(
 }
 
 /** Imports the choices one at a time, so that progress shows and a stop waits only for one. */
-export async function runImport<R>(
-  choices: readonly Choice[],
-  send: (choice: Choice) => Promise<R>,
+export async function runImport<R, C>(
+  choices: readonly C[],
+  send: (choice: C) => Promise<R>,
   onResult: (result: R, done: number) => void,
   stopped: () => boolean,
 ) {

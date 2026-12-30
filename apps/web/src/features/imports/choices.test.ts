@@ -44,6 +44,7 @@ describe("fetched details", () => {
     description: "From Calibre.",
     publishedYear: 1954,
     language: "en",
+    genreId: "fantasy",
     series: { name: "The Lord of the Rings", position: 2 },
   };
   const found = {
@@ -54,6 +55,7 @@ describe("fetched details", () => {
     pageCount: 352,
     publishedYear: null,
     language: null,
+    genreId: null,
     coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",
     sources: ["openlibrary" as const],
     series: null,
@@ -68,6 +70,7 @@ describe("fetched details", () => {
       pageCount: 352,
       publishedYear: 1954,
       language: "en",
+      genreId: "fantasy",
       seriesName: "The Lord of the Rings",
       seriesPosition: 2,
       coverUrl: "https://covers.openlibrary.org/b/id/1-L.jpg",

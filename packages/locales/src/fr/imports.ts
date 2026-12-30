@@ -71,6 +71,18 @@ export default {
     guide: "Vous venez d’Audible ?",
     empty:
       "Le dossier d’import ne contient aucun livre audio. Copiez-les dans le dossier _import du dossier des livres audio, attendez la fin de la copie, puis vérifiez à nouveau.",
+    missing: "Il manque : {{gaps}}.",
+    gaps: {
+      authors: "l’auteur",
+      description: "la description",
+      genre: "le genre",
+      publishedYear: "l’année",
+      cover: "la couverture",
+    },
+    pending_one:
+      "Il manque à {{count}} nouveau livre des détails que les catalogues connaissent peut-être.",
+    pending_other:
+      "Il manque à {{count}} nouveaux livres des détails que les catalogues connaissent peut-être.",
     problems: {
       unreadable_file:
         "Un fichier n’a pas pu être lu. Est-il encore en cours de copie ?",

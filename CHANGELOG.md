@@ -14,6 +14,8 @@ Older versions are described on the
 - **iPhone and iPad:** you can now support Hootshelf with a tip, under More.
 - **A new password** can also revoke app passwords and API keys.
 - **Choose cover** now also finds covers for books without an ISBN, by title.
+- **New audiobooks** get their description and genre from their files, and the import folder's get what is missing from the catalogues.
+- **E-books from the import folder** get a genre, from their files or the catalogues.
 
 ### Fixed
 

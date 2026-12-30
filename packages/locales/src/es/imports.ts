@@ -72,6 +72,18 @@ export default {
     guide: "¿Vienes de Audible?",
     empty:
       "La carpeta de importación no contiene audiolibros. Cópialos en _import, dentro de la carpeta de audiolibros, espera a que termine la copia y comprueba de nuevo.",
+    missing: "Falta: {{gaps}}.",
+    gaps: {
+      authors: "el autor",
+      description: "la descripción",
+      genre: "el género",
+      publishedYear: "el año",
+      cover: "la portada",
+    },
+    pending_one:
+      "A {{count}} libro nuevo le faltan datos que quizá tengan los catálogos.",
+    pending_other:
+      "A {{count}} libros nuevos les faltan datos que quizá tengan los catálogos.",
     problems: {
       unreadable_file: "No se pudo leer un archivo. ¿Se está copiando todavía?",
       format_exists: "El libro correspondiente ya tiene un audiolibro",

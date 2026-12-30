@@ -80,6 +80,71 @@ test("a skipped audiobook stays in the import folder", async ({
   ).toBeHidden();
 });
 
+/** Der Vorleser, the book that the stub's search finds. */
+function placeVorleser(audiobookDir: string, author: string) {
+  copyWithToneTags(
+    "cover.m4b",
+    join(audiobookDir, "_import", "vorleser.m4b"),
+    {},
+    { "©nam": "Der Vorleser", "©alb": "Der Vorleser", "©ART": author },
+  );
+}
+
+const fetchDetails = {
+  name: "Fetch the details of Der Vorleser from the catalogues",
+};
+
+test("an audiobook takes from the catalogues what its files leave out", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  placeVorleser(audiobookDir, "Bernhard Schlink");
+
+  await page.goto("/settings/import-audiobooks");
+  const row = page.getByRole("listitem").filter({ hasText: "vorleser.m4b" });
+  await expect(row).toContainText("Missing: description, genre");
+  await expect(page.getByText(/^1 new book lacks details/)).toBeVisible();
+
+  await page.getByRole("button", fetchDetails).click();
+  await expect(row).toContainText("Found by title and author.");
+  await expect(row).toContainText("Catalogues");
+  await expect(row).not.toContainText("genre");
+  await expect(page.getByText(/^1 new book lacks details/)).toBeHidden();
+
+  await page
+    .getByRole("button", { name: "Back to the details from the file" })
+    .click();
+  await expect(row).toContainText("Missing: description, genre");
+  await page.getByRole("button", fetchDetails).click();
+  await expect(row).toContainText("Found by title and author.");
+
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await page.getByRole("link", { name: "Go to the library" }).click();
+  await page.getByText("Der Vorleser").first().click();
+  await expect(contentsRow(page, "Audiobook")).toBeVisible();
+  await expect(page.getByText("Novel").first()).toBeVisible();
+});
+
+test("an audiobook the catalogues are unsure of is chosen from what they find", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  placeVorleser(audiobookDir, "Unknown");
+
+  await page.goto("/settings/import-audiobooks");
+  const row = page.getByRole("listitem").filter({ hasText: "vorleser.m4b" });
+  await page.getByRole("button", fetchDetails).click();
+  const dialog = page.getByRole("dialog", { name: "Which book is it?" });
+  await dialog.getByRole("button", { name: /9783257229530/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText("Catalogues");
+  // The files' author stays, whatever the edition says.
+  await expect(row).toContainText("Unknown");
+});
+
 test("the link to the import page holds still while the folder's list loads", async ({
   page,
   audiobookDir,
