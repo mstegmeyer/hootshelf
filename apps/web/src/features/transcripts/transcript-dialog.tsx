@@ -5,11 +5,11 @@ import {
   trackOfUnknownLength,
 } from "@hootshelf/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -18,6 +18,7 @@ import {
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
@@ -27,6 +28,15 @@ import {
 } from "./queries";
 import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
 import { useTranscriber } from "./transcriber-provider";
+
+const actionRow =
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2 disabled:cursor-default disabled:opacity-60";
+
+function ActionItem({ children }: { children: ReactNode }) {
+  return (
+    <li className="border-border border-t first:border-t-0">{children}</li>
+  );
+}
 
 /** Shows, makes, uploads and removes an audiobook's transcript. */
 export function TranscriptDialog({
@@ -48,6 +58,8 @@ export function TranscriptDialog({
   const isTaken =
     transcriber.current?.fileId === fileId ||
     transcriber.waiting.some((waiting) => waiting.fileId === fileId);
+  const [wasTaken, setWasTaken] = useState(isTaken);
+  if (isTaken && !wasTaken) setWasTaken(true);
   const { data: state, error, refetch } = useQuery(transcriptQuery(fileId));
   const save = useSaveTranscript(fileId);
   const remove = useRemoveTranscript(fileId);
@@ -216,9 +228,9 @@ export function TranscriptDialog({
       );
     }
     const section = <TranscribeSection file={state} book={book} />;
+    if (isTaken) return section;
 
     if (!state.transcript) {
-      if (isTaken) return section;
       return (
         <>
           <p className="text-sm">{t("intro")}</p>
@@ -246,55 +258,91 @@ export function TranscriptDialog({
       count: lines,
       formatted: format.number(lines),
     };
+    const about = until === null && (
+      <>
+        <p className="text-sm">
+          {model === null
+            ? t("added", added)
+            : t("transcribe.made", { ...added, model })}
+        </p>
+        {!hasCopies && <p className="text-sm">{t("noCopy")}</p>}
+      </>
+    );
+
+    // Made or uploaded while this was open: there is nothing to manage yet.
+    const isTranscribed =
+      wasTaken && transcriber.ended[fileId] === "finished" && until === null;
+    if (isTranscribed || save.isSuccess) {
+      return (
+        <>
+          <div className="flex flex-col gap-3">
+            <p className="font-semibold text-sm [overflow-wrap:anywhere]">
+              {isTranscribed
+                ? t("transcribe.done", { title: book.title })
+                : t("saved")}
+            </p>
+            {about}
+          </div>
+          <DialogFooter>
+            <Button onClick={onClose}>{t("done")}</Button>
+          </DialogFooter>
+        </>
+      );
+    }
+
     return (
       <>
         {section}
-        {until === null && (
-          <>
-            <p className="text-sm">
-              {model === null
-                ? t("added", added)
-                : t("transcribe.made", { ...added, model })}
-            </p>
-            {!hasCopies && <p className="text-sm">{t("noCopy")}</p>}
-          </>
-        )}
-        <DialogFooter>
-          <a
-            href={`/api/v1/files/${fileId}/transcript.vtt`}
-            download
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <Download aria-hidden size={16} />
-            {t("download")}
-          </a>
-          {!isTaken && (
-            <>
-              {until === null && (
-                <Button variant="secondary" onClick={() => setIsAgain(true)}>
-                  {t("transcribe.again")}
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                disabled={read.isPending}
-                onClick={pick}
+        {about}
+        <ul className="shrink-0 overflow-hidden rounded-xl border border-border">
+          <ActionItem>
+            <a
+              href={`/api/v1/files/${fileId}/transcript.vtt`}
+              download
+              className={actionRow}
+            >
+              <Download aria-hidden size={18} />
+              {t("download")}
+            </a>
+          </ActionItem>
+          {until === null && (
+            <ActionItem>
+              <button
+                type="button"
+                className={actionRow}
+                onClick={() => setIsAgain(true)}
               >
-                {t("uploadAnother")}
-              </Button>
-              <Button
-                ref={removeButton}
-                variant="danger"
-                onClick={() => {
-                  remove.reset();
-                  setRemoving(true);
-                }}
-              >
-                {t("remove")}
-              </Button>
-            </>
+                <RefreshCw aria-hidden size={18} />
+                {t("transcribe.again")}
+              </button>
+            </ActionItem>
           )}
-        </DialogFooter>
+          <ActionItem>
+            <button
+              type="button"
+              className={actionRow}
+              disabled={read.isPending}
+              onClick={pick}
+            >
+              <Upload aria-hidden size={18} />
+              {t("uploadAnother")}
+            </button>
+          </ActionItem>
+          <ActionItem>
+            <button
+              ref={removeButton}
+              type="button"
+              className={cn(actionRow, "text-danger hover:text-danger")}
+              onClick={() => {
+                remove.reset();
+                setRemoving(true);
+              }}
+            >
+              <Trash2 aria-hidden size={18} />
+              {t("remove")}
+            </button>
+          </ActionItem>
+        </ul>
       </>
     );
   };

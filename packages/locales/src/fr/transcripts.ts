@@ -28,6 +28,7 @@ export default {
   save: "Enregistrer la transcription",
   chooseOthers: "Choisir d’autres fichiers",
   saved: "Transcription enregistrée",
+  done: "OK",
   refused: {
     unknownLength:
       "Hootshelf n’a pas pu lire la durée de « {{track}} », les temps qui suivent seraient donc faux. Ce livre audio ne peut pas avoir de transcription.",

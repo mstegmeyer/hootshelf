@@ -22,6 +22,7 @@ Older versions are described on the
 - Phone apps: signing out leaves less behind on the phone, and a reinstalled iPhone app asks you to sign in again.
 - Other services on your server's address can no longer change your wishlist link.
 - KOReader: a damaged PDF no longer holds up syncing and e-book uploads.
+- The transcript dialog has tidier buttons, and a Done button once the transcript is there.
 
 ### App stores: English
 

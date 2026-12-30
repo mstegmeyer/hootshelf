@@ -26,6 +26,7 @@ const transcripts = {
   save: "Save transcript",
   chooseOthers: "Choose other files",
   saved: "Transcript saved",
+  done: "Done",
   refused: {
     unknownLength:
       "Hootshelf could not read how long “{{track}}” is, so the times after it would be wrong. This audiobook cannot have a transcript.",

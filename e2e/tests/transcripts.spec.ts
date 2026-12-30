@@ -86,6 +86,8 @@ test("finding a line in an audiobook and playing from it", async ({
   await files.setInputFiles(vtt("long.vtt"));
   await transcript.getByRole("button", { name: "Save transcript" }).click();
   await expect(transcript.getByText(/^Added on .* 3 lines$/)).toBeVisible();
+  await transcript.getByRole("button", { name: "Done" }).click();
+  await expect(transcript).toBeHidden();
 
   await searchLibrary(page, "waldern tiefer schnee");
   await expect(libraryLines(page)).toHaveCount(1);
