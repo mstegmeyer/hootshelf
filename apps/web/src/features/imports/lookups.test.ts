@@ -257,7 +257,7 @@ describe("books of the library that a lookup finds", () => {
 
   it("are proposed to add the file to", () => {
     expect(
-      withMatches(row, lookup(match("a", "pdf"), match("b"))),
+      withMatches(row, lookup(match("a", "pdf"), match("b")), ["epub"]),
     ).toMatchObject({
       matches: [{ book: { id: "a" } }, { book: { id: "b" } }],
       proposal: "attach",
@@ -266,7 +266,9 @@ describe("books of the library that a lookup finds", () => {
   });
 
   it("are skipped when they have a file of the format", () => {
-    expect(withMatches(row, lookup(match("a", "epub")))).toMatchObject({
+    expect(
+      withMatches(row, lookup(match("a", "epub")), ["epub"]),
+    ).toMatchObject({
       proposal: "skip",
       bookId: null,
       problem: { code: "format_exists" },
@@ -278,7 +280,7 @@ describe("books of the library that a lookup finds", () => {
       ...lookup(match("a", "epub")),
       title: "One Piece (Band 2)",
     };
-    expect(withMatches(row, volume)).toEqual({
+    expect(withMatches(row, volume, ["epub"])).toEqual({
       ...row,
       matches: volume.matches,
     });
@@ -286,7 +288,7 @@ describe("books of the library that a lookup finds", () => {
 
   it("are only listed when the file names a volume that the catalogue does not", () => {
     const volume = { ...row, book: { title: "One Piece (Band 2)" } };
-    expect(withMatches(volume, lookup(match("a")))).toMatchObject({
+    expect(withMatches(volume, lookup(match("a")), ["epub"])).toMatchObject({
       matches: [{ book: { id: "a" } }],
       proposal: "new",
       bookId: null,
@@ -300,7 +302,7 @@ describe("books of the library that a lookup finds", () => {
       matches: [match("a"), match("b")],
     };
     const known = { ...match("a"), reason: "isbn" };
-    expect(withMatches(offered, lookup(known))).toMatchObject({
+    expect(withMatches(offered, lookup(known), ["epub"])).toMatchObject({
       matches: [
         { book: { id: "a" }, reason: "isbn" },
         { book: { id: "b" }, reason: "title_author" },
@@ -317,8 +319,8 @@ describe("books of the library that a lookup finds", () => {
       proposal: "attach" as const,
       bookId: "a",
     };
-    expect(withMatches(attached, lookup(match("a")))).toBe(attached);
-    expect(withMatches(row, lookup())).toBe(row);
+    expect(withMatches(attached, lookup(match("a")), ["epub"])).toBe(attached);
+    expect(withMatches(row, lookup(), ["epub"])).toBe(row);
   });
 });
 

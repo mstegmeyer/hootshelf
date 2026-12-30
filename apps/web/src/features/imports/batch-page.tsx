@@ -58,7 +58,10 @@ type Run =
  * What waits in the import folder as a list with a choice for each item, and
  * the import of what is chosen.
  */
-export function BatchPage<T extends BatchItem>({
+export function BatchPage<
+  T extends BatchItem,
+  D extends { coverUrl: string | null; title?: string } = Details,
+>({
   title,
   subtitle,
   empty,
@@ -80,9 +83,9 @@ export function BatchPage<T extends BatchItem>({
   items: UseInfiniteQueryResult<
     InfiniteData<{ items: T[]; nextCursor?: string | null }>
   >;
-  /** Details to send for new books in place of the files'. */
-  details?: ReadonlyMap<string, Details>;
-  send: (choice: Choice, item: T) => Promise<Result | undefined>;
+  /** Fetched details to send for new books. */
+  details?: ReadonlyMap<string, D>;
+  send: (choice: Choice<D>, item: T) => Promise<Result | undefined>;
   onCheckAgain: () => void;
   problemText: (code: string) => string;
   /** What stands above the list, given the items that become new books. */
@@ -124,7 +127,7 @@ export function BatchPage<T extends BatchItem>({
     onCheckAgain();
   };
 
-  const start = async (choices: Choice[]) => {
+  const start = async (choices: Choice<D>[]) => {
     stop.current = false;
     setError(null);
     const titles = new Map(

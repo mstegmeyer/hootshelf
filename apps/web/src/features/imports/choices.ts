@@ -16,8 +16,8 @@ export type Details = {
 };
 
 /** What to do with an item of the import folder, as the server takes it. */
-export type Choice =
-  | { key: string; action: "new"; details?: Details }
+export type Choice<D = Details> =
+  | { key: string; action: "new"; details?: D }
   | { key: string; action: "attach"; bookId: string };
 
 /** What the files say about the book, as the server proposes it. */
@@ -96,12 +96,12 @@ export function chosenOption(
  * The items to send, in their order, skipped ones left out; a new book takes
  * the details fetched for it.
  */
-export function choicesOf(
+export function choicesOf<D = Details>(
   items: readonly Proposed[],
   chosen: ReadonlyMap<string, Option>,
-  fetched: ReadonlyMap<string, Details> = new Map(),
-): Choice[] {
-  return items.flatMap((item): Choice[] => {
+  fetched: ReadonlyMap<string, D> = new Map(),
+): Choice<D>[] {
+  return items.flatMap((item): Choice<D>[] => {
     const option = chosenOption(item, chosen);
     if (option === "skip") return [];
     if (option === "new") {
@@ -119,9 +119,9 @@ export function choicesOf(
 }
 
 /** Imports the choices one at a time, so that progress shows and a stop waits only for one. */
-export async function runImport<R>(
-  choices: readonly Choice[],
-  send: (choice: Choice) => Promise<R>,
+export async function runImport<R, C>(
+  choices: readonly C[],
+  send: (choice: C) => Promise<R>,
   onResult: (result: R, done: number) => void,
   stopped: () => boolean,
 ) {
