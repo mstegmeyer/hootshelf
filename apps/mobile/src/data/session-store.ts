@@ -94,6 +94,12 @@ export type SessionStore<U extends { id: string }> = ReturnType<
 export function createSessionStore<U extends { id: string }>(options: {
   /** The stored session's text; throws while it cannot be read. */
   read: () => string | null;
+  /**
+   * Deletes the stored session without reading it. Given when the database was
+   * just created: the session is then from an earlier install, as iOS keeps
+   * the keychain when an app is removed.
+   */
+  forgetStored?: () => void;
   /** Keeps the session, such as in the keychain. */
   save: (session: Session<U>) => void;
   /** Empties the phone's copy of the library and its files. */
@@ -137,6 +143,12 @@ export function createSessionStore<U extends { id: string }>(options: {
       options.owner.set({ server: session.server, userId: session.user.id });
     }
     for (const listener of listeners) listener();
+  }
+  // At once: a read fails while the phone is locked, and by the next launch
+  // the database would no longer be new.
+  if (options.forgetStored) {
+    loaded = true;
+    options.forgetStored();
   }
   load();
 

@@ -8,7 +8,7 @@ import {
   type Session as StoredSession,
 } from "../../data/session-store.ts";
 import { wipe } from "../../data/sync.ts";
-import { localDb } from "../../local-db.ts";
+import { databaseIsNew, localDb } from "../../local-db.ts";
 import { clearThumbnails } from "../books/thumbnails.ts";
 import type { User } from "../connect/server.ts";
 import { clearDownloads } from "../downloads/files.ts";
@@ -36,6 +36,9 @@ const store = createSessionStore<User>({
     if (stored !== null && process.env.EXPO_OS === "ios") save(stored);
     return stored;
   },
+  forgetStored: databaseIsNew
+    ? () => void SecureStore.deleteItemAsync(key).catch(() => {})
+    : undefined,
   save: (next) => save(JSON.stringify(next)),
   emptyCopy: () => {
     wipe(localDb);

@@ -1,6 +1,13 @@
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { expect, test, vi } from "vitest";
 import { positionToOpen, savePosition } from "./positions.ts";
-import { meta, readingPosition } from "./schema.ts";
+import {
+  isNewDatabase,
+  type LocalDb,
+  meta,
+  prepareLocalDb,
+  readingPosition,
+} from "./schema.ts";
 import {
   copyOwnerIn,
   createSessionStore,
@@ -251,4 +258,37 @@ test("an unreadable owner in meta counts as none", () => {
       .run();
     expect(readCopyOwner(db)).toBeNull();
   }
+});
+
+// iOS keeps the keychain when an app is removed.
+test("a database that was just created starts signed out and drops the earlier install's session", () => {
+  const db: LocalDb = drizzle(":memory:");
+  expect(isNewDatabase(db)).toBe(true);
+  prepareLocalDb(db);
+  expect(isNewDatabase(db)).toBe(false);
+
+  const read = vi.fn(() =>
+    JSON.stringify({ server, token: "token", user: anna }),
+  );
+  const forgetStored = vi.fn();
+  const store = createSessionStore<User>({
+    read,
+    forgetStored,
+    save: () => {},
+    emptyCopy: () => {},
+    owner: copyOwnerIn(db),
+  });
+  store.load();
+
+  expect(forgetStored).toHaveBeenCalledOnce();
+  expect(read).not.toHaveBeenCalled();
+  expect(store.get()).toEqual({ server: null, token: null, user: null });
+  expect(readCopyOwner(db)).toBeNull();
+});
+
+test("an existing database without an owner stays signed in", () => {
+  const stored = { server, token: "token", user: anna };
+  const h = setup(stored);
+  expect(h.store.get()).toEqual(stored);
+  expect(readCopyOwner(h.db)).toEqual({ server, userId: anna.id });
 });
