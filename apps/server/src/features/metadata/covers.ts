@@ -20,10 +20,10 @@ const smallerPreview = (url: string) => url.replace(/-L\.jpg$/, "-M.jpg");
 
 /**
  * Every cover the catalogues have for the ISBNs, then those of the works'
- * other editions: the ones in `language` first, the newest first. When every
- * catalogue answered and there is none, those that Open Library finds for
- * `wanted`, marked with `byTitle`: a title search also finds other books, so
- * they are only ever offered.
+ * other editions: the ones in `language` first, the newest first. When there are
+ * no ISBNs, or every catalogue answered and there is none, those that Open
+ * Library finds for `wanted`, marked with `byTitle`: a title search also finds
+ * other books, so they are only ever offered.
  * `incomplete` when a catalogue did not answer.
  */
 export async function findCovers(

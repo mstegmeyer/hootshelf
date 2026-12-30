@@ -100,6 +100,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether setting a password takes `revokeKeys`; absent on older servers",
                   }),
+                  coversByTitle: z.boolean().openapi({
+                    description:
+                      "Whether `/metadata/covers` takes a title without ISBNs; absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -143,6 +147,7 @@ export function createInstanceRoutes() {
               transcripts: true,
               readFormat: true,
               revokeKeys: true,
+              coversByTitle: true,
             },
             ...(c.var.config.demo && {
               demo: {

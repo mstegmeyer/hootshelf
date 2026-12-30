@@ -946,6 +946,39 @@ describe("covers to choose from", () => {
     ).toContain("Der Vorleser Bernhard Schlink");
   });
 
+  it("offers covers found by title and author for a book without ISBNs", async () => {
+    const get = await signedIn();
+    stubSources();
+    const res = await get(
+      "/covers?title=Der+Vorleser&author=Bernhard+Schlink&language=de",
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      items: [
+        expect.objectContaining({ url: coverUrl(8782586), sameEdition: false }),
+        expect.objectContaining({
+          url: coverUrl(12660660),
+          sameEdition: false,
+        }),
+      ],
+      incomplete: false,
+      byTitle: true,
+    });
+    expect(requestedUrls()).toHaveLength(1);
+  });
+
+  it.each(["", "?title=", "?author=Bernhard+Schlink"])(
+    "refuses to look for covers with neither ISBNs nor a title: '%s'",
+    async (query) => {
+      const get = await signedIn();
+      const res = await get(`/covers${query}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "validation_failed" },
+      });
+    },
+  );
+
   it("does not search by title when the ISBN has a cover", async () => {
     const get = await signedIn();
     stubSources();

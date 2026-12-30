@@ -517,7 +517,7 @@ echo "The cover is set"`);
       (await call("set_cover", { bookId, from: "catalogue" })).data.error;
     expect(await refusal(bare)).toMatchObject({
       code: "cover_not_found",
-      message: expect.stringContaining("no ISBN"),
+      message: expect.stringMatching(/no ISBN.*look_up_covers/),
     });
     expect(await refusal(known)).toMatchObject({
       code: "metadata_unavailable",

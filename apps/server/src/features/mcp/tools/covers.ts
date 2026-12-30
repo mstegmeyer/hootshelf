@@ -5,7 +5,6 @@ import { notAskedForCovers } from "../../books/refresh.ts";
 import { maxIsbns } from "../../metadata/routes.ts";
 import { downloadCover } from "../../metadata/service.ts";
 import { type Api, Refusal, unwrap } from "../api.ts";
-import { noIsbn } from "../books.ts";
 import { bookId } from "../inputs.ts";
 import { defineTool, Illustrated } from "../tool.ts";
 
@@ -141,8 +140,11 @@ function noteOn(
 ) {
   const notAsked = notAskedForCovers(catalogues).join(", ");
   const notes = [
+    !isbnCount &&
+      "The book has no ISBN, so covers can only be searched by title, in Open Library. Once edit_book has added its ISBN, all catalogues are asked",
+    byTitle && isbnCount > 0 && "The ISBNs gave no cover",
     byTitle &&
-      "The ISBNs gave no cover. These were found by title and author and may be of another edition or another book: compare title and author on the picture, and set one only if the person agrees",
+      "These were found by title and author and may be of another edition or another book: compare title and author on the picture, and set one only if the person agrees",
     incomplete &&
       "A catalogue did not answer, so there may be more: try again later",
     !items.length &&
@@ -158,7 +160,7 @@ function noteOn(
 export const lookUpCovers = defineTool({
   name: "look_up_covers",
   description:
-    "Shows the covers that the book catalogues have for a book, as small pictures with their size in pixels, to choose one for set_cover. Changes nothing. First those of the same edition, then those of other editions, which may be in another language or name another title. The pictures follow the answer, numbered as under picture. With nextSkip there are more: call again with it as skip.",
+    "Shows the covers that the book catalogues have for a book, as small pictures with their size in pixels, to choose one for set_cover. Changes nothing. First those of the same edition, then those of other editions, which may be in another language or name another title. For a book without an ISBN, or whose ISBN gives none, those found by title and author, which may be of another book. The pictures follow the answer, numbered as under picture. With nextSkip there are more: call again with it as skip.",
   input: z.strictObject({
     bookId,
     skip: z
@@ -171,11 +173,10 @@ export const lookUpCovers = defineTool({
   writes: false,
   async run({ api, ...caller }, { bookId, skip }) {
     const book = await unwrap(api.books[":id"].$get({ param: { id: bookId } }));
-    if (!book.isbns.length) throw noIsbn();
     const choices = await unwrap(
       api.metadata.covers.$get({
         query: {
-          isbns: book.isbns.slice(0, maxIsbns).join(","),
+          isbns: book.isbns.slice(0, maxIsbns).join(",") || undefined,
           language: book.language ?? undefined,
           title: book.title,
           author: book.authors[0],
