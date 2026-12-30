@@ -103,6 +103,7 @@ const closedToKeys = [
   "POST /api/v1/uploads/import-batch",
   "GET /api/v1/uploads/import-audiobooks",
   "GET /api/v1/uploads/import-audiobooks/cover",
+  "GET /api/v1/uploads/import-audiobooks/lookup",
   "POST /api/v1/uploads/import-audiobooks",
   "DELETE /api/v1/uploads/:id",
   "DELETE /api/v1/files/:fileId",

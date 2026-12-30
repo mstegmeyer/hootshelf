@@ -20,8 +20,10 @@ import { sourceNames } from "../metadata/source.ts";
 import { maxTranscriptBytes } from "../transcripts/store.ts";
 import {
   audiobookCover,
+  audiobookGaps,
   audiobookProblemCodes,
   importAudiobooks,
+  lookUpAudiobook,
   proposeAudiobooks,
 } from "./audiobook-batch.ts";
 import {
@@ -84,6 +86,10 @@ const AudiobookContents = z
       authors: z.array(z.string()),
       narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
+      description: z.string().nullable(),
+      genreId: z.string().nullable().openapi({
+        description: "A built-in genre, guessed from the files' own",
+      }),
       language: z.string().nullable(),
       isbn13: z.string().nullable().openapi({
         description:
@@ -279,6 +285,10 @@ const AudiobookBatchItem = z
       authors: z.array(z.string()),
       narrators: z.array(z.string()),
       publishedYear: z.number().int().nullable(),
+      description: z.string().nullable(),
+      genreId: z.string().nullable().openapi({
+        description: "A built-in genre, guessed from the files' own",
+      }),
       language: z.string().nullable(),
       isbn13: z.string().nullable().openapi({
         description: "Audible's number of the book, when that is an ISBN",
@@ -288,6 +298,10 @@ const AudiobookBatchItem = z
         .nullable(),
     }),
     coverUrl: z.string().nullable(),
+    gaps: z.array(z.enum(audiobookGaps)).openapi({
+      description:
+        "What the files leave out and a catalogue lookup may fill (`GET /uploads/import-audiobooks/lookup`)",
+    }),
     matches: z.array(BookMatch).openapi({
       description:
         "Books of the library with this ISBN, or the same title and first author",
@@ -309,9 +323,30 @@ const ListedAudiobook = z.object({
   size: z.number().int().openapi({ description: "As the proposal said" }),
 });
 
+const AudiobookFills = BookFields.pick({
+  authors: true,
+  description: true,
+  genreId: true,
+  publishedYear: true,
+})
+  .extend({
+    coverUrl: BatchDetails.shape.coverUrl.openapi({
+      description:
+        "A lookup's cover, stored when the files bring none; a cover that cannot be downloaded is skipped",
+    }),
+    sources: BatchDetails.shape.sources,
+  })
+  .openapi("AudiobookFills");
+
 const AudiobookBatchChoice = z
   .discriminatedUnion("action", [
-    ListedAudiobook.extend({ action: z.literal("new") }),
+    ListedAudiobook.extend({
+      action: z.literal("new"),
+      details: AudiobookFills.optional().openapi({
+        description:
+          "What to fill the item's `gaps` with, such as a lookup's (`GET /uploads/import-audiobooks/lookup`); what the files say stays. Without details, the server looks a book with gaps up itself.",
+      }),
+    }),
     ListedAudiobook.extend({
       action: z.literal("attach"),
       bookId: z.string().min(1),
@@ -508,13 +543,35 @@ export const uploadsRoutes = createRouter()
   )
   .openapi(
     createRoute({
+      method: "get",
+      path: "/import-audiobooks/lookup",
+      tags: ["Uploads"],
+      summary: "Look an audiobook of the import folder up in the catalogues",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. Looks the book up by its ISBN, unless that leads to another book, then by title and first author. A match may be a printed edition, so only what the files leave out is to be taken from it. 502 `metadata_unavailable` when the catalogues do not answer.",
+      request: { query: z.object({ key: z.string().min(1) }) },
+      responses: {
+        200: json(BatchLookup, "What the catalogues found"),
+        ...errors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await lookUpAudiobook(c.var, c.var.user.id, c.req.valid("query").key),
+        200,
+      ),
+  )
+  .openapi(
+    createRoute({
       method: "post",
       path: "/import-audiobooks",
       tags: ["Uploads"],
       summary: "Add audiobooks of the import folder",
       middleware: [requireAdmin, requireRoom] as const,
       description:
-        "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags, `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
+        "Admins only. Adds the chosen items of `GET /uploads/import-audiobooks` one after another: `new` as a new book, described by the tags and, where these have `gaps`, by a catalogue lookup when it has an ISBN or an author (only a sure match counts), `attach` to the book `bookId`. What is added leaves the import folder. An item that fails stays where it is and has its `error`: `not_found` when it or the book is no longer there, `duplicate_file`, `format_exists`, `unreadable_file`, `mixed_folder`, `crowded_folder`, or `changed` when its files are no longer those of the proposal, as while they are still being copied. Every file is read as a whole, so send one item at a time to show progress.",
       request: {
         body: {
           required: true,
