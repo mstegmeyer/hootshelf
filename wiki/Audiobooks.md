@@ -21,10 +21,13 @@ browser, Space or K plays and pauses, and the arrow keys or J and L skip.
 
 ## Details from the files
 
-However an audiobook comes in, its title, authors, year, cover and chapters come
-from the tags of its files; from files that Libation wrote also subtitle, series,
-number and language. A series the library does not have yet is created.
+However an audiobook comes in, its title, authors, year, description, genre,
+cover and chapters come from the tags of its files; from files that Libation wrote
+also subtitle, series, number and language. A series the library does not have
+yet is created.
 
+- The genre is one of Hootshelf's own, when the files' genres clearly point to
+  one. Audible's "Historische Romane" does, "Erfolg im Beruf" does not.
 - Narrators come from the narrator or composer tag, and only when the book has
   none yet.
 - People named only for an introduction, foreword or afterword, as in "Jane Doe -
@@ -66,6 +69,25 @@ have the one of the library to choose: one whose title only adds a volume in
 brackets, such as "(Band 2)", and one that has the subtitle in its title, such
 as "Emma - A Novel" for "Emma" with the subtitle "A Novel". A book that has an
 audiobook already is skipped. Change any row before starting the import.
+
+### What the files leave out
+
+When the files name no author, description, year or cover, or no genre that
+Hootshelf recognises, the row says what is missing. The button beside it asks the
+[catalogues](Book-Catalogues-and-Covers.md), and "Fetch details" above the list
+does so for all new books that name an ISBN or an author. They are asked for the
+ISBN first, then for the title and the first author.
+
+The catalogues mostly know printed editions, so they only fill in what is missing.
+What the files say stays, and neither the ISBN nor the page count of what was
+found is saved. When no result is certain, "Choose the book" lists what was found,
+and you can search with other words.
+
+The import looks up the rows you did not fetch in the same way, when it is sure of
+the book. An audiobook with neither ISBN nor author is only looked up when you
+press its button.
+
+### What happens to the files
 
 An audiobook leaves the import folder with the pictures, PDFs, notes and VTT
 files from its folder. A file the library has already is noticed only while
