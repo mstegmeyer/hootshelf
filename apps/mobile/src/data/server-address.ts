@@ -26,7 +26,7 @@ function parseOrigin(input: string): ParsedOrigin | undefined {
 
   const isValidHost = host.startsWith("[")
     ? parseIPv6(host.slice(1, -1)) !== undefined
-    : /^[a-z0-9._~%!$&'()*+,;=-]+$/i.test(host);
+    : /^[a-z0-9._~!$&'()*+,;=-]+$/i.test(host);
   return isValidHost ? { scheme, host, port } : undefined;
 }
 
@@ -94,6 +94,9 @@ export function isLocalNetwork(host: string): boolean {
     const isUniqueLocal = (first & 0xfe00) === 0xfc00;
     return isLoopback || isLinkLocal || isUniqueLocal;
   }
+
+  // Not names: they connect to what they decode to, which may be on the internet.
+  if (name.includes("%") || /^(\d+|0x[0-9a-f]*)$/.test(name)) return false;
 
   return (
     !name.includes(".") ||
