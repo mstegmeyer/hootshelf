@@ -1,18 +1,9 @@
-import {
-  type ActionView,
-  actionTimes,
-  type Clock,
-  createAction,
-} from "@hootshelf/core";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ActionView } from "@hootshelf/core";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { type ActionOptions, createButtonAction } from "./button-action";
 import { useToast } from "./toast";
-
-const browserClock: Clock = {
-  set: (run, ms) => window.setTimeout(run, ms),
-  clear: (timer) => window.clearTimeout(timer as number | undefined),
-};
 
 export type Action = ActionView & {
   press(): void;
@@ -26,62 +17,19 @@ export type Action = ActionView & {
  * goes away before the end, a message at the bottom takes over: `gone` with
  * "Undo", or the reason of a failure.
  */
-export function useAction<T>(options: {
-  run(): Promise<T>;
-  undo?(result: T): Promise<unknown>;
-  /** The data is final: the offer to undo is over or was used, or there is none. */
-  settled?(result: T): void;
-  undoMs?: number;
-  /** What happened, for when the button is gone. Without it, only a failure is told. */
-  gone?: string;
-}): Action {
+export function useAction<T>(options: ActionOptions<T>): Action {
   const { t } = useTranslation("common");
-  const toast = useToast();
-  const errorMessage = useErrorMessage();
-  const undoMs = options.undo && (options.undoMs ?? actionTimes.undo);
-
-  const offerUndo = (
-    message: string,
-    label: string,
-    undo: () => Promise<void>,
-  ) =>
-    toast({
-      message,
-      duration: undoMs,
-      actions: [
-        {
-          label,
-          onClick: () =>
-            undo().catch((error: Error) =>
-              offerUndo(errorMessage(error), t("errors.retry"), undo),
-            ),
-        },
-      ],
-    });
-
   const given = {
     ...options,
-    left: (undo: () => Promise<void>) => {
-      if (options.gone) offerUndo(options.gone, t("action.undo"), undo);
-    },
-    failedAway: (error: Error) => toast({ message: errorMessage(error) }),
+    toast: useToast(),
+    errorMessage: useErrorMessage(),
+    undoLabel: t("action.undo"),
+    retryLabel: t("errors.retry"),
   };
-  const latest = useRef(given);
-  latest.current = given;
-
-  const [action] = useState(() =>
-    createAction<T>({
-      run: () => latest.current.run(),
-      undo: options.undo && (async (result) => latest.current.undo?.(result)),
-      settled: (result) => latest.current.settled?.(result),
-      left: (undo) => latest.current.left(undo),
-      failedAway: (error) => latest.current.failedAway(error),
-      undoMs,
-      clock: browserClock,
-    }),
-  );
+  const [action] = useState(() => createButtonAction<T>(given));
+  action.update(given);
   useEffect(() => action.leave, [action]);
 
   const view = useSyncExternalStore(action.subscribe, action.view);
-  return { ...view, press: action.press, undoMs };
+  return { ...view, press: action.press, undoMs: action.undoMs };
 }
