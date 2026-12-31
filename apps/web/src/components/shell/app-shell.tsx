@@ -17,7 +17,6 @@ import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { cn } from "../../lib/cn";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
-import { rememberPressed } from "../../lib/pressed";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 import { Sidebar } from "./sidebar";
@@ -77,23 +76,6 @@ function HeldProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** One click listener for every signed-in page, for the windows that open. */
-function useRememberPressed() {
-  useEffect(() => {
-    const onClick = ({ target, detail }: MouseEvent) => {
-      const focused = document.activeElement;
-      // Made with a key: Enter in a field, for one, clicks the form's button.
-      const isByKey = detail === 0 && focused && focused !== document.body;
-      const element = isByKey ? focused : target;
-      if (element instanceof Element) rememberPressed(element);
-    };
-    // Capturing, to come before the handler that opens the window.
-    document.addEventListener("click", onClick, { capture: true });
-    return () =>
-      document.removeEventListener("click", onClick, { capture: true });
-  }, []);
-}
-
 /** One keydown listener for every signed-in page. */
 function useShortcuts(enabled: boolean) {
   const player = usePlayer();
@@ -146,7 +128,6 @@ function Shell() {
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
   useShortcuts(!isReader);
-  useRememberPressed();
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
 

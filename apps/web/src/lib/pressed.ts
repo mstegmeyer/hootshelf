@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 let pressed: { control: Element; at: number } | undefined;
 
 /** What opens this long after a press was not opened by it. */
@@ -43,4 +45,21 @@ export function pressedControl(): Element | null {
 export function pressedPoint(): { x: number; y: number } | null {
   const control = pressedControl();
   return control && (middleOf(control) ?? middleOf(document.activeElement));
+}
+
+/** One click listener for every page, for the windows that open. */
+export function useRememberPressed() {
+  useEffect(() => {
+    const onClick = ({ target, detail }: MouseEvent) => {
+      const focused = document.activeElement;
+      // Made with a key: Enter in a field, for one, clicks the form's button.
+      const isByKey = detail === 0 && focused && focused !== document.body;
+      const element = isByKey ? focused : target;
+      if (element instanceof Element) rememberPressed(element);
+    };
+    // Capturing, to come before the handler that opens the window.
+    document.addEventListener("click", onClick, { capture: true });
+    return () =>
+      document.removeEventListener("click", onClick, { capture: true });
+  }, []);
 }

@@ -116,15 +116,20 @@ test("a shared book is taken for everybody but its wisher", async ({
 
   await other.reload();
   await expect(book(other, "Emma").getByText("Taken")).toBeVisible();
-  await other
-    .getByRole("button", { name: "Make available again: Emma" })
-    .click();
+  const free = other.getByRole("button", {
+    name: "Make available again: Emma",
+  });
+  await free.click();
   const question = other.getByRole("dialog", {
     name: "Make this book available again?",
   });
-  await expect(
-    question.getByRole("button", { name: "Keep as taken" }),
-  ).toBeFocused();
+  const keep = question.getByRole("button", { name: "Keep as taken" });
+  await expect(keep).toBeFocused();
+  // It knows here too which button was pressed.
+  await expect(question).toHaveAttribute("style", /transform-origin/);
+  await keep.click();
+  await expect(free).toBeFocused();
+  await free.click();
   await question.getByRole("button", { name: "Make available again" }).click();
   await expect(
     other.getByRole("button", { name: "I’ll get this one: Emma" }),
