@@ -1006,6 +1006,26 @@ test("finishing and the answer show that they are being saved", async ({
   expect((await res.json()).current.format).toBe("ebook");
 });
 
+test("Read in the status switch shows no ring on Finished", async ({
+  page,
+}) => {
+  await openBookInTwoForms(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/books/*/finish", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await statusButton(page, "Read").press("Enter");
+  const finished = yourReading(page).getByRole("button", {
+    name: "Finished",
+    exact: true,
+  });
+  await expect(finished).toHaveAttribute("aria-disabled", "true");
+  await expect(finished).not.toHaveAttribute("aria-busy");
+  answer.resolve();
+  await expect(formatQuestion(page)).toBeVisible();
+});
+
 test("a book in one form is not asked about", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();
