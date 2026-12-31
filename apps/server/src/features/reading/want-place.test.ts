@@ -35,13 +35,39 @@ async function wanting() {
     ((await by.call(`/reading/want?reach=${reach}`)).body as Want).items.map(
       (item) => item.book.title,
     );
+  /** The whole wishlist, one book a page. */
+  const pages = async () => {
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor ? `&cursor=${cursor}` : "";
+      const page: Want = (
+        await app.call(`/reading/want?reach=wishlist&limit=1${query}`)
+      ).body;
+      seen.push(...page.items.map((item) => item.book.title));
+      expect(seen.length).toBeLessThanOrEqual(page.total);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return seen;
+  };
   const orders = () =>
     app.db
       .select({ id: reading.id, wantOrder: reading.wantOrder })
       .from(reading)
       .orderBy(reading.id)
       .all();
-  return { ...app, clock, want, place, titles, orders, ada, emma, momo };
+  return {
+    ...app,
+    clock,
+    want,
+    place,
+    titles,
+    pages,
+    orders,
+    ada,
+    emma,
+    momo,
+  };
 }
 
 describe("the place of a wanted book", () => {
@@ -70,7 +96,7 @@ describe("the place of a wanted book", () => {
   });
 
   it("gives every book once, page by page", async () => {
-    const { db, call, want, place, ada, emma } = await wanting();
+    const { db, want, place, pages, ada, emma } = await wanting();
     // Wanted in the same moment, as an import does it.
     const twins = [await want("Twin 1"), await want("Twin 2")];
     for (const id of twins) {
@@ -81,22 +107,28 @@ describe("the place of a wanted book", () => {
     }
     await place(ada, { before: emma });
 
-    const seen: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const query: string = cursor ? `&cursor=${cursor}` : "";
-      const page: Want = (
-        await call(`/reading/want?reach=wishlist&limit=1${query}`)
-      ).body;
-      expect(page.total).toBe(5);
-      seen.push(...page.items.map((item) => item.book.title));
-      cursor = page.nextCursor;
-    } while (cursor);
-
+    const seen = await pages();
     expect(seen).toHaveLength(5);
     expect(new Set(seen).size).toBe(5);
     expect(seen[0]).toBe("Momo");
     expect(seen.indexOf("Ada")).toBe(seen.indexOf("Emma") - 1);
+  });
+
+  it("pages through books that stand between two milliseconds", async () => {
+    const { db, want, place, pages, orders, ada, emma, momo } = await wanting();
+    const dune = await want("Dune");
+    db.update(reading)
+      .set({ createdAt: Date.parse("2026-12-31T12:00:02.999Z") })
+      .where(eq(reading.bookId, emma))
+      .run();
+    await place(ada, { after: momo });
+    await place(dune, { after: momo });
+
+    const fractions = orders().flatMap(({ wantOrder }) =>
+      wantOrder === null ? [] : wantOrder % 1,
+    );
+    expect(fractions.sort()).toEqual([0.5, 0.75]);
+    expect(await pages()).toEqual(["Momo", "Dune", "Ada", "Emma"]);
   });
 
   it("is one order for what is within reach and what is not", async () => {

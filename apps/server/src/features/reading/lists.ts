@@ -104,7 +104,7 @@ export function listCurrent(db: Db, userId: string) {
 
 export type PageQuery = { cursor?: string; limit: number };
 
-/** A page of read-throughs sorted newest first by `sortBy`, with the total. */
+/** A page of read-throughs, highest `sortBy` first, with the total. */
 function pageOf(
   db: Db,
   where: SQL | undefined,
