@@ -6,9 +6,24 @@ const sources = import.meta.glob<string>("/src/**/*.tsx", {
   eager: true,
 });
 
-// Not `aria-disabled`, which keeps the focus.
-const switchedOff =
-  /(?<!-)\bdisabled=\{[^}]*\b(isPending|pending|busy|saving)\b[^}]*\}/g;
+// Not `aria-disabled`, which keeps the focus. This only knows these names: a
+// value that is handed on under another one, such as `readOnly`, gets past it.
+const names = [
+  "isPending",
+  "pending",
+  "busy",
+  "saving",
+  "applying",
+  "parsing",
+  "resuming",
+  "lookingUp",
+  "isFetching",
+  "isFetchingNextPage",
+];
+const switchedOff = new RegExp(
+  `(?<!-)\\bdisabled=\\{[^}]*\\b(${names.join("|")})\\b[^}]*\\}`,
+  "g",
+);
 
 // A menu closes when one of its items is chosen, so no focus is lost there.
 const inMenus = [
