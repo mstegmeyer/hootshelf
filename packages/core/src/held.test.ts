@@ -43,6 +43,51 @@ describe("holding", () => {
     expect(sendLater).toHaveBeenCalledOnce();
   });
 
+  it("sends once when the same things are held twice", async () => {
+    const second = vi.fn(async () => {});
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    const held = store.keys();
+    store.hold({ keys: ["book:2", "book:1"], send: second, failed });
+    expect(store.keys()).toBe(held);
+    await clock.advance(20_000);
+    expect(send).toHaveBeenCalledOnce();
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("does not hold a thing again while it is being sent", async () => {
+    const sent = Promise.withResolvers<void>();
+    store.hold({ keys: ["book:1"], send: () => sent.promise, failed });
+    await clock.advance(10_000);
+    store.hold({ keys: ["book:1"], send, failed });
+    sent.resolve();
+    await clock.advance(20_000);
+    expect(send).not.toHaveBeenCalled();
+    expect(store.keys().size).toBe(0);
+  });
+
+  it("holds things that are only partly held already", async () => {
+    store.hold({ keys: ["book:1"], send, failed });
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    expect([...store.keys()]).toEqual(["book:1", "book:2"]);
+    await clock.advance(10_000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["undo", () => store.undo("loan:1")],
+    ["flush", () => store.flush()],
+  ])("sends once when %s is called while it is being sent", async (_, act) => {
+    const returned: unknown[] = [];
+    const send = vi.fn(async () => {
+      if (returned.length === 0) returned.push("called", act());
+    });
+    store.hold({ keys: ["loan:1"], send, failed });
+    await clock.advance(20_000);
+    expect(send).toHaveBeenCalledOnce();
+    expect(returned[1]).not.toBe(true);
+    expect(store.keys().size).toBe(0);
+  });
+
   it("brings the thing back when it is refused", async () => {
     store.hold({
       keys: ["copy:1"],
@@ -52,6 +97,29 @@ describe("holding", () => {
     await clock.advance(10_000);
     expect(failed).toHaveBeenCalledExactlyOnceWith(new Error("lent"));
     expect(store.keys().size).toBe(0);
+  });
+
+  it("brings the thing back when sending throws before it has a promise", async () => {
+    store.hold({
+      keys: ["copy:1"],
+      send: () => {
+        throw new Error("no address");
+      },
+      failed,
+    });
+    await clock.advance(10_000);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(new Error("no address"));
+    expect(store.keys().size).toBe(0);
+  });
+
+  it("can hold a refused thing again as soon as it is told", async () => {
+    const refuse = () => Promise.reject(new Error("offline"));
+    const holdAgain = () => store.hold({ keys: ["copy:1"], send, failed });
+    store.hold({ keys: ["copy:1"], send: refuse, failed: holdAgain });
+    await clock.advance(10_000);
+    expect(store.keys().has("copy:1")).toBe(true);
+    await clock.advance(10_000);
+    expect(send).toHaveBeenCalledOnce();
   });
 });
 

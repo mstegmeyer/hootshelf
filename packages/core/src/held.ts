@@ -8,7 +8,12 @@ export type Held = {
   failed(error: Error): void;
 };
 
-type Entry = { held: Held; timer: unknown; sending: Promise<void> | null };
+type Entry = {
+  held: Held;
+  timer: unknown;
+  isSent: boolean;
+  answered: Promise<void> | null;
+};
 
 /**
  * Keeps deletions back for a while, so that they can be undone. A key is
@@ -35,20 +40,33 @@ export function createHeldStore(clock: Clock) {
     try {
       await entry.held.send({ leaving });
     } catch (error) {
-      entry.held.failed(error as Error);
-    } finally {
+      // First, so that `failed` can hold the same thing again.
       remove(entry);
+      entry.held.failed(error as Error);
+      return;
     }
+    remove(entry);
   };
 
   const sendOnce = (entry: Entry, leaving: boolean) => {
-    entry.sending ??= deliver(entry, leaving);
-    return entry.sending;
+    if (!entry.isSent) {
+      // Before `send` is called, which may undo or flush.
+      entry.isSent = true;
+      entry.answered = deliver(entry, leaving);
+    }
+    return entry.answered;
   };
 
   return {
+    /** Does nothing when all of it is held already, as after a double click. */
     hold(held: Held) {
-      const entry: Entry = { held, timer: null, sending: null };
+      if (held.keys.every((key) => keys.has(key))) return;
+      const entry: Entry = {
+        held,
+        timer: null,
+        isSent: false,
+        answered: null,
+      };
       entry.timer = clock.set(() => sendOnce(entry, false), actionTimes.held);
       entries.add(entry);
       entriesChanged();
@@ -56,7 +74,7 @@ export function createHeldStore(clock: Clock) {
     /** Whether the thing is back; false once its deletion is being sent. */
     undo(key: string) {
       const entry = [...entries].find(
-        ({ held, sending }) => !sending && held.keys.includes(key),
+        ({ held, isSent }) => !isSent && held.keys.includes(key),
       );
       if (!entry) return false;
       remove(entry);
