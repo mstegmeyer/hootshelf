@@ -85,6 +85,40 @@ const sizes = {
 };
 
 /**
+ * Fades in when it has loaded. Keyed by its book: another cover of the same
+ * book takes the old one's place when it is there, without a fade.
+ */
+function CoverImage({ url }: { url: string }) {
+  // Kept with its address, since the next cover may have another shape.
+  const [shown, setShown] = useState<{
+    url: string;
+    fit: "cover" | "contain";
+  }>();
+  const fit = shown?.url === url ? shown.fit : "cover";
+  const show = ({
+    naturalWidth: width,
+    naturalHeight: height,
+  }: HTMLImageElement) => setShown({ url, fit: coverFit({ width, height }) });
+  return (
+    <img
+      // One that the browser still has shows at once instead of fading in again.
+      ref={(image) => {
+        if (!shown && image?.complete && image.naturalWidth > 0) show(image);
+      }}
+      src={url}
+      alt=""
+      loading="lazy"
+      onLoad={(event) => show(event.currentTarget)}
+      className={cn(
+        "absolute inset-0 size-full transition-opacity duration-160",
+        fit === "contain" ? "object-contain" : "object-cover",
+        !shown && "opacity-0",
+      )}
+    />
+  );
+}
+
+/**
  * The cover image, or a cloth-coloured stand-in showing title and author. Until
  * the image is there, its place has the cover's own colour.
  * Decorative: the title is always shown as text next to it.
@@ -108,20 +142,6 @@ export function BookCover({
   children?: ReactNode;
 }) {
   const style = sizes[size];
-  // Kept with its book and address, since a list may show another book's cover here.
-  const [shown, setShown] = useState<{
-    id: string;
-    url: string | null;
-    fit: "cover" | "contain";
-  }>();
-  const fit = shown?.url === imageUrl ? shown.fit : "cover";
-  // A new cover of the same book takes the old one's place when it is there.
-  const isShown = shown?.id === id;
-  const show = ({
-    naturalWidth: width,
-    naturalHeight: height,
-  }: HTMLImageElement) =>
-    setShown({ id, url: imageUrl, fit: coverFit({ width, height }) });
   return (
     <div
       className={cn(
@@ -134,23 +154,7 @@ export function BookCover({
       style={{ background: placeColor(id, imageUrl) }}
     >
       {imageUrl ? (
-        <img
-          key={id}
-          // One that the browser still has shows at once instead of fading in again.
-          ref={(image) => {
-            if (!isShown && image?.complete && image.naturalWidth > 0)
-              show(image);
-          }}
-          src={imageUrl}
-          alt=""
-          loading="lazy"
-          onLoad={(event) => show(event.currentTarget)}
-          className={cn(
-            "absolute inset-0 size-full transition-opacity duration-160",
-            fit === "contain" ? "object-contain" : "object-cover",
-            !isShown && "opacity-0",
-          )}
-        />
+        <CoverImage key={id} url={imageUrl} />
       ) : (
         <>
           <span

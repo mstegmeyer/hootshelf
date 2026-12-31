@@ -51,20 +51,21 @@ test("a long one-word title is not cut on its placeholder cover", async ({
     .toBe(1);
 });
 
-test("a cover's place has the cover's colour until its picture is there", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
+/** Gives the book a plain cover of this colour. */
+async function saveCover(page: Page, bookId: string, background: string) {
   const buffer = await sharp({
-    create: { width: 40, height: 60, channels: 3, background: "#c81e1e" },
+    create: { width: 40, height: 60, channels: 3, background },
   })
     .png()
     .toBuffer();
-  const saved = await page.request.put(`/api/v1/books/${book.id}/cover`, {
+  const saved = await page.request.put(`/api/v1/books/${bookId}/cover`, {
     multipart: { file: { name: "cover.png", mimeType: "image/png", buffer } },
   });
   expect(saved.ok()).toBe(true);
+}
+
+/** Keeps covers from loading until the returned function is called. */
+async function holdCovers(page: Page) {
   let letThrough = () => {};
   const held = new Promise<void>((resolve) => {
     letThrough = resolve;
@@ -73,6 +74,16 @@ test("a cover's place has the cover's colour until its picture is there", async 
     await held;
     await route.continue();
   });
+  return letThrough;
+}
+
+test("a cover's place has the cover's colour until its picture is there", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await saveCover(page, book.id, "#c81e1e");
+  const letThrough = await holdCovers(page);
 
   await page.goto("/library");
   const picture = page.getByRole("link", { name: /Dune/ }).locator("img");
@@ -86,6 +97,30 @@ test("a cover's place has the cover's colour until its picture is there", async 
   expect(red).toBeGreaterThan(150);
   expect(Math.max(green, blue)).toBeLessThan(80);
 
+  letThrough();
+  await expect(picture).toHaveCSS("opacity", "1");
+});
+
+test("a cover waits for its picture after another one was removed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await saveCover(page, book.id, "#c81e1e");
+  await page.goto("/library");
+  const picture = page.getByRole("link", { name: /Dune/ }).locator("img");
+  await expect(picture).toHaveCSS("opacity", "1");
+  const comeBackToTab = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+
+  await page.request.delete(`/api/v1/books/${book.id}/cover`);
+  await comeBackToTab();
+  await expect(picture).toHaveCount(0);
+
+  const letThrough = await holdCovers(page);
+  await saveCover(page, book.id, "#1e64c8");
+  await comeBackToTab();
+  await expect(picture).toHaveCSS("opacity", "0");
   letThrough();
   await expect(picture).toHaveCSS("opacity", "1");
 });
