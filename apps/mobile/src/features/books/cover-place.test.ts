@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { coverUrls } from "../../data/library.ts";
 import { coverCloths } from "../../theme.ts";
-import { coverColor, coverPlace, coverTransition } from "./cover-place.ts";
+import {
+  coverColor,
+  coverKey,
+  coverPlace,
+  coverTransition,
+  knownFit,
+  rememberFit,
+} from "./cover-place.ts";
 
 const thumbnail = "/api/v1/books/dune/cover?size=thumb&v=a.jpg";
 
@@ -42,5 +50,36 @@ describe("the change to a cover's picture", () => {
   it("does not fade where a thumbnail stands in, stored or not", () => {
     expect(coverTransition(file, { uri: file })).toBeNull();
     expect(coverTransition(null, fromServer)).toBeNull();
+  });
+});
+
+describe("the fit of a cover seen before", () => {
+  const addresses = (coverPath: string, tone: string | null) => {
+    const { thumbnailUrl, coverUrl } = coverUrls("dune", coverPath, tone);
+    return [thumbnailUrl ?? "", coverUrl ?? ""] as const;
+  };
+
+  it("has one key for the thumbnail and the full cover, with and without a tone", () => {
+    const keys = [
+      ...addresses("a.jpg", null),
+      ...addresses("a.jpg", "#d4321f"),
+    ].map(coverKey);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("has another key for the book's next cover and for a catalogue's", () => {
+    const [thumbnailUrl] = addresses("a.jpg", null);
+    expect(coverKey(addresses("b.jpg", null)[0])).not.toBe(
+      coverKey(thumbnailUrl),
+    );
+    const found = "https://covers.example/1.jpg?size=large&v=a.jpg";
+    expect(coverKey(found)).toBe(found);
+  });
+
+  it("is known for the full cover once the thumbnail was seen", () => {
+    const [thumbnailUrl, coverUrl] = addresses("square.jpg", null);
+    expect(knownFit(coverKey(coverUrl))).toBe("cover");
+    rememberFit(coverKey(thumbnailUrl), "contain");
+    expect(knownFit(coverKey(coverUrl))).toBe("contain");
   });
 });

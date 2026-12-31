@@ -1,4 +1,5 @@
 import { coverColorIndex, coverTones, toneOf } from "@hootshelf/core";
+import { withoutTone } from "../../data/thumbnail-name.ts";
 import { coverCloths, lightColors } from "../../theme.ts";
 
 export function coverColor(seed: string) {
@@ -26,3 +27,17 @@ export const coverTransition = (
   storedThumbnail: string | null,
   standIn: object | null | undefined,
 ) => (storedThumbnail || standIn ? null : fadeIn);
+
+/** The same for a cover's thumbnail and its full picture, which share a shape. */
+export const coverKey = (coverAddress: string) =>
+  withoutTone(coverAddress).replace("?size=thumb&", "?");
+
+type Fit = "cover" | "contain";
+const fits = new Map<string, Fit>();
+
+/** Lets the next view of a cover start with its fit instead of changing to it. */
+export function rememberFit(key: string, fit: Fit) {
+  fits.set(key, fit);
+}
+
+export const knownFit = (key: string): Fit => fits.get(key) ?? "cover";

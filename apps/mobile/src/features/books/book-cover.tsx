@@ -6,7 +6,13 @@ import { withoutTone } from "../../data/thumbnail-name.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
-import { coverPlace, coverTransition } from "./cover-place.ts";
+import {
+  coverKey,
+  coverPlace,
+  coverTransition,
+  knownFit,
+  rememberFit,
+} from "./cover-place.ts";
 import { thumbnailFile } from "./thumbnails.ts";
 
 // Cached images are keyed by the address on the server, not by the server
@@ -127,9 +133,10 @@ export function BookCover({
   const reachable = useServerReachable();
   // Kept per address, since the list recycles a cover for other books.
   const [failed, setFailed] = useState<string[]>([]);
-  // Kept per address too, for the same reason.
+  // Kept per cover, for the same reason. What `rememberFit` keeps for the next
+  // view does not draw this one again.
   const [shape, setShape] = useState<{
-    uri: string;
+    key: string;
     fit: "cover" | "contain";
   }>();
   const style = sizes[size];
@@ -160,7 +167,11 @@ export function BookCover({
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
   const standIn = source === thumbnail ? undefined : thumbnail;
-  const fit = shape && shape.uri === source?.uri ? shape.fit : "cover";
+  // A preview may show another picture than the book's cover.
+  const address =
+    source && source === preview ? source.uri : (thumbnailUrl ?? coverUrl);
+  const key = coverKey(address ?? "");
+  const fit = shape?.key === key ? shape.fit : knownFit(key);
 
   return (
     <View
@@ -186,9 +197,11 @@ export function BookCover({
           // By default iOS shows only the middle of a stand-in, at its own size,
           // and the picture would jump when it comes.
           placeholderContentFit={fit}
-          onLoad={(event) =>
-            setShape({ uri: source.uri as string, fit: coverFit(event.source) })
-          }
+          onLoad={(event) => {
+            const loaded = coverFit(event.source);
+            rememberFit(key, loaded);
+            setShape({ key, fit: loaded });
+          }}
           style={StyleSheet.absoluteFill}
           onError={() => {
             onError?.();
