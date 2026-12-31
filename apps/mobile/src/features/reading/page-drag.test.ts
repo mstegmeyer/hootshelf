@@ -37,12 +37,13 @@ describe("typedPage", () => {
   it("gives the page to save", () => {
     expect(typedPage("150", book)).toEqual({ page: 150 });
     expect(typedPage("0120", book)).toEqual({ page: 120 });
-    expect(typedPage("0", { page: null, pageCount: 300 })).toEqual({ page: 0 });
+    expect(typedPage("0", book)).toEqual({ page: 0 });
   });
 
   it("keeps the old page for an empty field and for the same page", () => {
     expect(typedPage("", book)).toBe("unchanged");
     expect(typedPage("130", book)).toBe("unchanged");
+    expect(typedPage("0", { page: 0, pageCount: 300 })).toBe("unchanged");
   });
 
   it("tells the last page and one beyond it", () => {

@@ -1,5 +1,6 @@
 import { finishesBook } from "@hootshelf/core";
 
+/** The same as in `modules/touch-hold`, where iOS decides it for its own gestures. */
 const dragDistance = 7;
 
 /** Whether the bar takes a touch, rather than the list around it or a button. */
@@ -16,7 +17,7 @@ export const isNextTick = (place: number, lastTick: number, total: number) =>
 /** What a page typed where the reached one stands asks for. */
 export function typedPage(
   typed: string,
-  book: { page: number | null; pageCount: number | null },
+  book: { page: number; pageCount: number | null },
 ): { page: number } | "unchanged" | "last" | "beyond" {
   const page = Number(typed);
   if (typed === "" || page === book.page) return "unchanged";

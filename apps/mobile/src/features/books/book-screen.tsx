@@ -109,9 +109,7 @@ export function BookPage({
       <OpenActions book={book} />
     </>
   );
-  const yourReading = (
-    <YourReading book={book} inPane={inPane} onLeave={onLeave} />
-  );
+  const yourReading = <YourReading book={book} onLeave={onLeave} />;
   const household = (
     <>
       <HouseholdReading book={book} />

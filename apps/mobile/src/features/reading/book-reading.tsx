@@ -69,11 +69,9 @@ export function ProgressBar({ value }: { value: number }) {
  */
 export function YourReading({
   book,
-  inPane,
   onLeave,
 }: {
   book: BookDetail;
-  inPane: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -139,12 +137,7 @@ export function YourReading({
         <StatusRow status={current?.status} onPress={openStatuses} />
         {current && (
           <View style={styles.body}>
-            <StatusBody
-              book={book}
-              current={current}
-              inPane={inPane}
-              reachable={reachable}
-            />
+            <StatusBody book={book} current={current} reachable={reachable} />
             {data.onWishlist && <BuyLink book={book} />}
             {waiting.readings.has(current.id) && <WaitingMark />}
             <History earlier={data.earlier} />
@@ -242,12 +235,10 @@ function useClearStatus(onClear: () => void) {
 function StatusBody({
   book,
   current,
-  inPane,
   reachable,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  inPane: boolean;
   reachable: boolean;
 }) {
   const styles = useThemed(themedStyles);
@@ -282,7 +273,6 @@ function StatusBody({
             page={current.page}
             time={current.time}
             timeOnly={audiobookOnly(book)}
-            swipesBack={!inPane}
           />
           <StartDate
             bookId={book.id}
