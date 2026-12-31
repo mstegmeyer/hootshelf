@@ -304,5 +304,6 @@ export {
   writeTranscript,
 } from "./transcripts.ts";
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
+export { type Beside, placeWanted, type Wanted } from "./want-order.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";
