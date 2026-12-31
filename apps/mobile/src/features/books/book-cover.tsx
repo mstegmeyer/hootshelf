@@ -1,18 +1,12 @@
-import {
-  coverColorIndex,
-  coverFit,
-  coverTitleScale,
-  coverTones,
-  toneOf,
-} from "@hootshelf/core";
+import { coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { withoutTone } from "../../data/thumbnail-name.ts";
-import { coverCloths, lightColors } from "../../theme.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
+import { coverPlace } from "./cover-place.ts";
 import { thumbnailFile } from "./thumbnails.ts";
 
 // Cached images are keyed by the address on the server, not by the server
@@ -28,19 +22,6 @@ const failuresKept = 8;
 // For a picture that comes from the server. One that expo-image has kept shows
 // at once instead of fading in again.
 const fadeIn = { duration: 160, skipOnCacheHit: "all" } as const;
-
-export function coverColor(seed: string) {
-  return coverCloths[coverColorIndex(seed, coverCloths.length)];
-}
-
-/** The colours of a cover's place without its picture, and of text on it. */
-export function coverPlace(id: string, thumbnailUrl: string | null) {
-  const tone = toneOf(thumbnailUrl);
-  if (!tone)
-    return { backgroundColor: coverColor(id), color: lightColors.white };
-  const { spine, ink } = coverTones(tone);
-  return { backgroundColor: spine, color: ink };
-}
 
 const sizes = {
   grid: {

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { coverPlace } from "../books/book-cover.tsx";
+import { coverPlace } from "../books/cover-place.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { IconButton } from "./controls.tsx";
 import { closePlayer, togglePlay, usePlayerSession } from "./player-session.ts";

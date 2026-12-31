@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { coverColor } from "../books/book-cover.tsx";
+import { coverColor } from "../books/cover-place.ts";
 import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { useSharers } from "./shared-people.ts";

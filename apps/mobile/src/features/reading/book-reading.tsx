@@ -27,7 +27,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { coverColor } from "../books/book-cover.tsx";
+import { coverColor } from "../books/cover-place.ts";
 import { Section, sectionTitleStyle } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
