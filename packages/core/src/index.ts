@@ -71,6 +71,7 @@ export {
   isLeapYear,
   plannedCount,
 } from "./goal.ts";
+export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,
   highlightColours,
