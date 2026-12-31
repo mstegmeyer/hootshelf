@@ -27,6 +27,11 @@ export default {
   abandonedToast: {
     marked: "Gestopt met “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
+    openBook: "Boek openen",
+  },
   format: {
     question: "Hoe heb je het gelezen?",
     skip: "Overslaan",

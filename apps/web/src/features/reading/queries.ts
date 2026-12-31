@@ -109,3 +109,16 @@ export type HouseholdActivityEvent = Awaited<
 /** Refreshes everything that shows reading status, progress or figures. */
 export const refreshReading = (queryClient: QueryClient) =>
   invalidate(queryClient, "reading");
+
+/**
+ * Whether a book is still being read, by the newer of the two answers that say
+ * so: the page that is not open keeps its old one.
+ */
+export function isBeingRead(queryClient: QueryClient, bookId: string) {
+  const book = queryClient.getQueryState(myReadingQuery(bookId).queryKey);
+  const list = queryClient.getQueryState(currentQuery.queryKey);
+  if ((list?.dataUpdatedAt ?? 0) > (book?.dataUpdatedAt ?? 0)) {
+    return list?.data?.items.some((item) => item.book.id === bookId) ?? false;
+  }
+  return book?.data?.current?.status === "reading";
+}

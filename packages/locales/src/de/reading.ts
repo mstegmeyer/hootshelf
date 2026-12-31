@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "„{{title}}“ abgebrochen",
   },
+  notSavedToast: {
+    message:
+      "Nicht gespeichert für „{{title}}“: {{place}}. Ein Eintrag von heute ist weiter.",
+    openBook: "Buch öffnen",
+  },
   format: {
     question: "Wie hast du es gelesen?",
     skip: "Überspringen",

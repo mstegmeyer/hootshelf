@@ -15,19 +15,33 @@ type Given<State> = {
   saved(place: number): void;
   /** The entry was the last page: the book is read, which has its own undo. */
   finished(state: State): void;
+  /** Another entry would stay the latest, so this one was not sent. */
+  outranked(entry: Entry): void;
   toast(options: ToastOptions): void;
   errorMessage(error: Error): string;
   retryLabel: string;
 };
 
-type Move = {
+type Told = {
+  /** What happened, said at the bottom with "Undo" when the page was left. */
+  gone: string;
+  /**
+   * Whether another entry than the ones it replaces would stay the latest.
+   * In a hurry it answers with what is known already.
+   */
+  isOutranked(replaced: string[], isHurried?: true): Promise<boolean>;
+};
+
+type Move = Told & {
   entry: Entry;
-  /** The ids of the entries it takes the place of. */
+  /** The one before, until this one is sent and takes its place. */
+  before: Move | null;
+  /** The ids of the entries it still has to remove. */
   clears: string[];
   /** The entry its undo brings back. */
   restores: Entry | null;
   /** "over" once it can no longer be undone, or was. */
-  state: "saving" | "failed" | "saved" | "over";
+  state: "checking" | "saving" | "failed" | "saved" | "over";
   isRefreshed: boolean;
   isPressed: boolean;
   action: ReturnType<typeof createButtonAction>;
@@ -52,13 +66,39 @@ const nothing: View = {
 const amount = (place: Place) => ("page" in place ? place.page : place.time);
 
 /** What a move made after `before` replaces, and where its undo leads. */
-function following(before: Move | null): Pick<Move, "clears" | "restores"> {
-  if (!before || before.state === "over") return { clears: [], restores: null };
+function following(
+  before: Move | null,
+): Pick<Move, "before" | "clears" | "restores"> {
+  if (!before || before.state === "over") {
+    return { before, clears: [], restores: null };
+  }
   const { entry, clears, restores, state } = before;
+  // Nothing of it was sent, and now it never will be.
+  if (state === "checking") return { before: before.before, clears, restores };
   return {
+    before,
     // One that failed may have got as far as its entry.
-    clears: state === "saved" ? [entry.id] : [entry.id, ...clears],
+    clears: [entry.id, ...clears],
     restores: state === "failed" ? restores : entry,
+  };
+}
+
+/** A signal that can be given again and again: each reaches who waits by then. */
+function createSignal() {
+  let give = () => {};
+  let given = Promise.resolve();
+  const renew = () => {
+    given = new Promise((resolve) => {
+      give = resolve;
+    });
+  };
+  renew();
+  return {
+    next: () => given,
+    give() {
+      give();
+      renew();
+    },
   };
 }
 
@@ -76,10 +116,12 @@ export function createPlaceSaver<
   let last: Move | null = null;
   let view = nothing;
   let turn: Promise<unknown> = Promise.resolve();
+  const hurry = createSignal();
   const listeners = new Set<() => void>();
 
-  const inTurn = <T>(step: () => Promise<T>): Promise<T> => {
-    const answer = turn.then(step);
+  const inTurn = <T>(step: (hurried: Promise<void>) => Promise<T>) => {
+    const hurried = hurry.next();
+    const answer = Promise.race([turn, hurried]).then(() => step(hurried));
     turn = answer.catch(() => {});
     return answer;
   };
@@ -99,11 +141,13 @@ export function createPlaceSaver<
     for (const listener of listeners) listener();
   };
 
+  /** Puts another move in the last one's place, which says nothing any more. */
   const follow = (next: Move | null) => {
     const before = last;
     last = next;
-    // After it is no longer the last one, so that it says nothing any more.
+    before?.before?.action.leave();
     before?.action.leave();
+    show();
   };
 
   const refresh = (move: Move) =>
@@ -112,57 +156,105 @@ export function createPlaceSaver<
       if (move === last) show();
     });
 
-  const send = async (move: Move) => {
-    const answer = await given.add(move.entry);
-    if (answer.current?.status === "read") {
-      if (move === last) follow(null);
-      show();
-      given.finished(answer);
-      return;
-    }
-    for (const id of move.clears) await given.remove(id);
+  /** Adds an entry, then removes others. Answers when that finished the book. */
+  const exchange = async (
+    entry: Entry | null,
+    ids: string[],
+    hurried: Promise<void>,
+  ) => {
+    const requests: Promise<unknown>[] = [];
+    const send = <T>(request: Promise<T>) => {
+      requests.push(request);
+      return Promise.race([request, hurried]);
+    };
+    const state = entry && (await send(given.add(entry)));
+    if (state?.current?.status === "read") return state;
+    for (const id of ids) await send(given.remove(id));
+    await Promise.all(requests);
+    return null;
   };
 
-  const takeBack = async ({ entry, restores }: Move) => {
-    if (restores) await given.add(restores);
-    await given.remove(entry.id);
+  const put = async (move: Move, hurried: Promise<void>) => {
+    if (move.state === "checking") {
+      const isOutranked = await Promise.race([
+        move.isOutranked(move.clears),
+        hurried.then(() => move.isOutranked(move.clears, true)),
+      ]);
+      // Another one has followed in the meantime.
+      if (move !== last) return;
+      if (isOutranked) {
+        last = move.before;
+        move.action.leave();
+        show();
+        given.outranked(move.entry);
+        return;
+      }
+      move.before?.action.leave();
+      move.before = null;
+      move.state = "saving";
+    }
+    const finished = await exchange(move.entry, move.clears, hurried);
+    if (finished) {
+      if (move === last) {
+        // What it was typed into would be left for the question that follows,
+        // and send it again.
+        given.saved(amount(move.entry));
+        follow(null);
+      }
+      given.finished(finished);
+      return;
+    }
+    move.clears = [];
+  };
+
+  const takeBack = async (move: Move, hurried: Promise<void>) => {
+    const { entry, restores } = move;
+    // Until the undo is through, what it brings back would have to go again.
+    move.clears = restores ? [restores.id] : [];
+    await exchange(restores, [entry.id], hurried);
   };
 
   /** Runs a step of a move, which is in `failed` when it does not get through. */
   const run = async (
     move: Move,
-    step: (move: Move) => Promise<void>,
-    during: Move["state"],
+    step: typeof takeBack,
     failed: Move["state"],
   ) => {
-    move.state = during;
     try {
-      await inTurn(() => step(move));
+      await inTurn((hurried) => step(move, hurried));
     } catch (error) {
       move.state = failed;
+      // Some of it may have arrived.
+      void given.refresh();
       throw error;
     }
     refresh(move);
   };
 
-  const save = (entry: Entry, gone: string) => {
+  const save = (entry: Entry, told: Told) => {
     const move: Move = {
+      ...told,
       entry,
       ...following(last),
-      state: "saving",
+      state: "checking",
       isRefreshed: false,
       isPressed: false,
       action: createButtonAction({
         run: async () => {
-          await run(move, send, "saving", "failed");
+          if (move.state === "failed") move.state = "saving";
+          await run(move, put, "failed");
+          if (move.state !== "saving") return;
           move.state = "saved";
           if (move === last) given.saved(amount(entry));
         },
-        undo: () => run(move, takeBack, "over", "saved"),
+        undo: () => {
+          move.state = "over";
+          return run(move, takeBack, "saved");
+        },
         settled: () => {
           move.state = "over";
         },
-        gone,
+        gone: told.gone,
         toast: (options) => {
           if (move === last) given.toast(options);
         },
@@ -170,7 +262,7 @@ export function createPlaceSaver<
         retryLabel: given.retryLabel,
       }),
     };
-    follow(move);
+    last = move;
     move.action.subscribe(() => {
       if (move === last) show();
     });
@@ -187,16 +279,24 @@ export function createPlaceSaver<
       // The step has only just said whether it takes the move back.
       show();
     },
-    /** Gives up a move that failed. */
+    /** Gives up what failed: a move, or only its undo. */
     forget() {
+      const move = last;
+      if (!move) return;
+      const step = move.state === "failed" ? takeBack : put;
       follow(null);
-      show();
+      void inTurn((hurried) => step(move, hurried))
+        .catch(() => {})
+        .then(() => given.refresh());
     },
-    /** The ids of the entries that the next move would replace. */
-    replaces: () => following(last).clears,
     /** Resolves once everything sent so far is answered. */
     answered: () => turn,
+    /** Sends what waits at once: the browser's page goes away. */
+    hurry: hurry.give,
+    /** The page was left: a message takes over from the button. */
     leave: () => last?.action.leave(),
+    /** The book is no longer being read, so there is nothing left to undo. */
+    drop: () => follow(null),
     view: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);

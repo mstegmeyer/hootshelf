@@ -1,5 +1,6 @@
 import { actionTimes, outrankedBy, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
@@ -10,6 +11,7 @@ import { createPlaceSaver, type Entry, type Place } from "./place-saver";
 import {
   type CurrentReading,
   fetchMyReading,
+  isBeingRead,
   type MyReading,
   myReadingQuery,
   refreshReading,
@@ -21,12 +23,15 @@ const keysRest = 900;
 /** Leaving the page would cancel a save without this. */
 const lasting = { init: { keepalive: true } };
 
+type Entries = CurrentReading["entries"];
+
 /** The place of a book while it is moved and saved. */
 export function useMoves({
   book,
   inTime,
   place,
   placeText,
+  typed,
   onSaved,
   onOutranked,
 }: {
@@ -39,13 +44,17 @@ export function useMoves({
   inTime: boolean;
   place: number;
   placeText: (place: number) => string;
+  /** A place typed but not confirmed, which is saved when the page is left. */
+  typed: number | null;
   onSaved: (place: number) => void;
   /** Another entry would stay the latest, so nothing was saved. */
   onOutranked: (place: Place) => void;
 }) {
-  const { t } = useTranslation("common");
+  const bookId = book.id;
+  const { t } = useTranslation(["common", "reading"]);
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
+  const router = useRouter();
   const toast = useToast();
   const errorMessage = useErrorMessage();
 
@@ -77,6 +86,32 @@ export function useMoves({
     },
   });
 
+  const isHere = useRef(false);
+  const outranked = (entry: Entry) => {
+    // Another move has begun since, and is what counts now.
+    if (moved.current !== null) return;
+    const { location, resolvedLocation } = router.state;
+    // The page stays for a moment while the next one loads.
+    const isLeaving = location.pathname !== resolvedLocation?.pathname;
+    if (isHere.current && !isLeaving) return onOutranked(entry);
+    toast({
+      message: t("reading:notSavedToast.message", {
+        title: book.title,
+        place: placeText("page" in entry ? entry.page : entry.time),
+      }),
+      actions: [
+        {
+          label: t("reading:notSavedToast.openBook"),
+          onClick: () =>
+            void router.navigate({
+              to: "/books/$bookId",
+              params: { bookId: book.id },
+            }),
+        },
+      ],
+    });
+  };
+
   const given = {
     add: add.mutateAsync,
     remove: remove.mutateAsync,
@@ -84,6 +119,7 @@ export function useMoves({
     saved: onSaved,
     finished: (state: MyReading) =>
       void confirmFinished({ book, before: { status: "reading" }, state }),
+    outranked,
     toast,
     errorMessage,
     retryLabel: t("errors.retry"),
@@ -96,20 +132,25 @@ export function useMoves({
   const [isMoving, setIsMoving] = useState(false);
   // Beside the state, for the events that come before the next render.
   const moved = useRef<number | null>(null);
-  const turn = useRef(0);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const placeAt = (at: number): Place => (inTime ? { time: at } : { page: at });
+  const isUnderWay = saving.phase === "pressed" || saving.phase === "working";
+  const isSaving = isUnderWay && !saving.isUndoing;
   const hasFailed = saving.phase === "failed" && !saving.isUndoing;
   const shown = moving ?? saving.to ?? place;
   const standing = hasFailed ? place : (saving.to ?? place);
 
-  const known = useRef<CurrentReading["entries"]>([]);
-  const asked = useRef(Promise.resolve(known.current));
+  /** Whether a place is on its way already, or was refused. */
+  const isPending = (to: number) => to === saving.to && (isSaving || hasFailed);
+
+  const known = useRef<Entries>([]);
+  const asked = useRef<Promise<Entries | null>>(Promise.resolve(null));
   /** Asks for the entries when a move begins, to have them when it ends. */
   const ask = () => {
     const { queryKey } = myReadingQuery(book.id);
-    known.current = queryClient.getQueryData(queryKey)?.current?.entries ?? [];
+    const cached = queryClient.getQueryData(queryKey)?.current?.entries;
+    known.current = cached ?? known.current;
     asked.current = saver
       .answered()
       .then(() => fetchMyReading(book.id, AbortSignal.timeout(4000)))
@@ -118,67 +159,91 @@ export function useMoves({
           known.current = state.current?.entries ?? [];
           return known.current;
         },
-        () => known.current,
+        () => null,
       );
+  };
+
+  /** What can be compared with without an answer from the server. */
+  const atHand = (date: string, replaced: string[]) => {
+    const isExplained =
+      replaced.length > 0 ||
+      known.current.some(
+        (entry) => (inTime ? entry.time : entry.page) === place,
+      );
+    // The place shown may be from today, and further than the new one.
+    const today = { id: "", date, page: null, time: null, ...placeAt(place) };
+    return isExplained ? known.current : [...known.current, today];
   };
 
   const moveTo = (to: number) => {
     if (moved.current === null) ask();
     clearTimeout(rest.current);
-    turn.current += 1;
     moved.current = to;
     setMoving(to);
     setIsMoving(true);
   };
 
-  const settle = async (isLeaving = false) => {
+  const settle = () => {
     clearTimeout(rest.current);
     const to = moved.current;
     if (to === null) return;
-    turn.current += 1;
-    const own = turn.current;
+    moved.current = null;
+    setMoving(null);
     setIsMoving(false);
-    const handOver = () => {
-      moved.current = null;
-      setMoving(null);
-    };
+    if (hasFailed && to === saving.to) return saver.press();
     if (to === standing) {
-      handOver();
       if (hasFailed) saver.forget();
       return;
     }
-    const entries = isLeaving ? known.current : await asked.current;
-    if (own !== turn.current) return;
-    handOver();
 
     const date = todayIso();
-    const replaced = saver.replaces();
-    const outranking = outrankedBy(
-      entries.filter((entry) => !replaced.includes(entry.id)),
-      { date, page: inTime ? null : to, time: inTime ? to : null },
-      book,
-    );
-    if (outranking) {
-      if (!isLeaving) onOutranked(placeAt(to));
-      return;
-    }
+    const answer = asked.current;
     saver.save(
       { ...placeAt(to), id: randomId(), date },
-      t("action.about", { word: book.title, about: placeText(to) }),
+      {
+        gone: t("action.about", { word: book.title, about: placeText(to) }),
+        isOutranked: async (replaced, isHurried) => {
+          const entries =
+            (!isHurried && (await answer)) || atHand(date, replaced);
+          const others = entries.filter(({ id }) => !replaced.includes(id));
+          const entry = { page: null, time: null, ...placeAt(to), date };
+          return outrankedBy(others, entry, book) !== undefined;
+        },
+      },
     );
   };
-  const latest = useRef(settle);
-  latest.current = settle;
+
+  const settleAll = () => {
+    if (moved.current === null && typed !== null) {
+      if (typed !== standing && !isPending(typed)) moveTo(typed);
+    }
+    settle();
+  };
+  const latest = useRef({ settle, settleAll });
+  latest.current = { settle, settleAll };
 
   useEffect(() => {
-    const onHide = () => void latest.current(true);
+    isHere.current = true;
+    const onHide = () => {
+      if (isHere.current) latest.current.settleAll();
+      saver.hurry();
+    };
     window.addEventListener("pagehide", onHide);
     return () => {
-      window.removeEventListener("pagehide", onHide);
-      onHide();
-      saver.leave();
+      isHere.current = false;
+      if (isBeingRead(queryClient, bookId)) {
+        latest.current.settleAll();
+        saver.leave();
+      } else {
+        clearTimeout(rest.current);
+        saver.drop();
+      }
+      // What is still on its way may have to hurry yet.
+      void saver
+        .answered()
+        .then(() => window.removeEventListener("pagehide", onHide));
     };
-  }, [saver]);
+  }, [saver, queryClient, bookId]);
 
   return {
     /** The place to show, also one not saved yet. */
@@ -191,18 +256,19 @@ export function useMoves({
     /** The place of a move that has not been handed on, ahead of the render. */
     moved: () => moved.current,
     /** Saves the place moved to, if it is another one. */
-    settle: () => void settle(),
+    settle,
     /** The same, unless another key follows. */
     settleSoon: () => {
-      rest.current = setTimeout(() => void latest.current(), keysRest);
+      rest.current = setTimeout(() => latest.current.settle(), keysRest);
     },
     /** Gives up a move that could not be saved. */
     giveUp: () => {
       if (hasFailed) saver.forget();
     },
-    isSaving:
-      (saving.phase === "pressed" || saving.phase === "working") &&
-      !saving.isUndoing,
+    isPending,
+    tryAgain: () => {
+      if (hasFailed) saver.press();
+    },
     isUndoing: saving.isUndoing,
     /** Whether the button beside the place has something to say. */
     isSaid:

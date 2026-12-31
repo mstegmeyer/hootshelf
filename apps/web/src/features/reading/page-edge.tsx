@@ -99,6 +99,7 @@ export function PageEdge({
     inTime,
     place: reached,
     placeText,
+    typed: typed && !(total && Number(typed) > total) ? Number(typed) : null,
     onSaved: (place) => {
       if (typed !== null && Number(typed) === place) closeField();
     },
@@ -117,10 +118,14 @@ export function PageEdge({
     }
   }, [isSaid]);
 
-  const submit = () => {
+  const submit = ({ isConfirmed }: { isConfirmed: boolean }) => {
     if (typed === null) return;
     const to = Number(typed);
-    if (to === standing && moves.isSaving) return;
+    if (typed !== "" && moves.isPending(to)) {
+      // Leaving the field may be the way to the button that tries again.
+      if (isConfirmed) moves.tryAgain();
+      return;
+    }
     if (typed === "" || to === standing) {
       moves.giveUp();
       closeField();
@@ -191,14 +196,14 @@ export function PageEdge({
                     if (event.key === "Enter") {
                       // The number takes the focus and would open again.
                       event.preventDefault();
-                      submit();
+                      submit({ isConfirmed: true });
                     }
                     if (event.key === "Escape") {
                       moves.giveUp();
                       closeField();
                     }
                   }}
-                  onBlur={submit}
+                  onBlur={() => submit({ isConfirmed: false })}
                   className={cn(
                     // Within the spaces of the text around it.
                     "absolute -inset-x-0.5 top-0 -bottom-0.5 rounded-sm border-accent border-b-2 bg-surface text-center text-ink outline-offset-0",

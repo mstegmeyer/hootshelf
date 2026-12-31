@@ -269,6 +269,26 @@ test("the page is dragged and typed on its card", async ({ page }) => {
   await expect(dialog).toContainText(/Page 40 of 100 on .* stays/);
 });
 
+test("finishing on the card right after a drag keeps its own message", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Emma",
+    pageCount: 100,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await page.goto("/reading");
+  const reading = page.getByRole("region", { name: "Currently reading" });
+  await dragEdge(reading.getByRole("slider"), 1);
+  await expect(reading.getByRole("button", { name: "Undo" })).toBeVisible();
+  await reading.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(reading.getByRole("slider")).toHaveCount(0);
+  await expect(toasts(page)).toContainText("Marked “Emma” as read");
+  await expect(toasts(page)).not.toContainText("Page 99");
+});
+
 test("the Finished list shows the rating", async ({ page, isMobile }) => {
   const now = await stopClock(page);
   await setupAdmin(page);

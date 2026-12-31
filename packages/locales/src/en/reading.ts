@@ -25,6 +25,11 @@ const reading = {
   abandonedToast: {
     marked: "Gave up “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "Not saved for “{{title}}”: {{place}}. An entry from today is further on.",
+    openBook: "Open book",
+  },
   format: {
     question: "How did you read it?",
     skip: "Skip",

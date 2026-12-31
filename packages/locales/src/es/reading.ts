@@ -28,6 +28,11 @@ export default {
   abandonedToast: {
     marked: "Has abandonado “{{title}}”",
   },
+  notSavedToast: {
+    message:
+      "No se ha guardado para “{{title}}”: {{place}}. Una entrada de hoy está más avanzada.",
+    openBook: "Abrir libro",
+  },
   format: {
     question: "¿Cómo lo has leído?",
     skip: "Omitir",
