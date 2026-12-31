@@ -1,7 +1,10 @@
-import { setImmediate } from "node:timers/promises";
 import type { Clock } from "../action.ts";
 
 type Timer = { run: () => void; due: number };
+
+/** A real timer only runs once every promise that can go on has done so. */
+const promisesFinished = () =>
+  new Promise<void>((resolve) => setTimeout(resolve));
 
 /** A clock for tests, which only moves when it is told to. */
 export function fakeClock(): Clock & { advance(ms: number): Promise<void> } {
@@ -23,12 +26,12 @@ export function fakeClock(): Clock & { advance(ms: number): Promise<void> } {
     },
     async advance(ms) {
       const end = now + ms;
-      await setImmediate();
+      await promisesFinished();
       for (let timer = nextBy(end); timer; timer = nextBy(end)) {
         timers.delete(timer);
         now = timer.due;
         timer.run();
-        await setImmediate();
+        await promisesFinished();
       }
       now = end;
     },
