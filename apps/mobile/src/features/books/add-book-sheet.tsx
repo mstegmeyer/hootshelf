@@ -211,6 +211,7 @@ export function AddBookSheet() {
       />
       <SecondaryButton
         label={t("add.submit")}
+        busy={flow.isPending && intent === "add"}
         disabled={!complete || flow.isPending}
         onPress={() => createBook(payload(), "add")}
       />
@@ -454,6 +455,7 @@ function CandidateActions({
           />
           <SecondaryButton
             label={t("add.submit")}
+            busy={flow.isPending && intent === "add"}
             disabled={flow.isPending}
             onPress={() => onCreate({ ...payload, genreId }, "add")}
           />

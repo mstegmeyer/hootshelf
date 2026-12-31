@@ -115,7 +115,7 @@ export function UsersScreen() {
         {users.hasNextPage && (
           <SecondaryButton
             label={t("loadMore")}
-            disabled={users.isFetchingNextPage}
+            busy={users.isFetchingNextPage}
             onPress={() => users.fetchNextPage()}
           />
         )}

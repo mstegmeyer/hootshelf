@@ -91,7 +91,7 @@ export function ShareWishlistSheet() {
   const buttons = (label: string, onPress: () => void, busy = false) => {
     const LinkButton = homeOnly ? SecondaryButton : PrimaryButton;
     const linkButton = (
-      <LinkButton key="link" label={label} disabled={busy} onPress={onPress} />
+      <LinkButton key="link" label={label} busy={busy} onPress={onPress} />
     );
     return homeOnly
       ? [textButton(PrimaryButton), linkButton]

@@ -143,7 +143,7 @@ export function EbookUpload({
         <Text style={styles.label}>{t("upload.choose")}</Text>
         <SecondaryButton
           label={t("upload.chooseFile")}
-          disabled={upload.isPending}
+          busy={upload.isPending}
           onPress={choose}
         />
         <Text style={styles.hint}>{t("upload.hint")}</Text>
