@@ -23,7 +23,8 @@ export const buttonVariants = cva(
           "border border-control bg-surface font-medium text-ink hover:bg-ground hover:text-ink active:bg-ground",
         ghost:
           "font-medium text-ink hover:bg-sidebar hover:text-ink active:bg-sidebar",
-        danger: "px-0 font-semibold text-danger hover:underline",
+        danger:
+          "px-0 font-semibold text-danger hover:underline active:text-danger/80",
         dangerSolid:
           "bg-danger font-semibold text-on-accent hover:bg-danger/90 hover:text-on-accent active:bg-danger/90",
       },
