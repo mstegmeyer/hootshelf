@@ -222,7 +222,15 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
         not(sql`(${owned} or ${borrowed})`),
       ),
     )
-    .orderBy(asc(member.name), asc(member.id), desc(wantedAt), desc(reading.id))
+    // Not `wantedAt`: others' `wantOrder` only counts, so it cannot be compared
+    // with a moment. A wish without one goes below those that have one.
+    .orderBy(
+      asc(member.name),
+      asc(member.id),
+      desc(reading.wantOrder),
+      desc(reading.createdAt),
+      desc(reading.id),
+    )
     .all();
   type List = HouseholdWishlistsAnswer["items"][number];
   const lists = new Map<

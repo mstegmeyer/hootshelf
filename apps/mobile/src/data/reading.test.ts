@@ -1,4 +1,5 @@
 import { createTestApp } from "@hootshelf/server/test";
+import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { createApi } from "./api.ts";
 import { applyPull } from "./pull.ts";
@@ -13,7 +14,7 @@ import {
   listHouseholdWishlists,
   listWanted,
 } from "./reading.ts";
-import type { LocalDb } from "./schema.ts";
+import { copy, type LocalDb } from "./schema.ts";
 import {
   type Api,
   addAudiobooks,
@@ -440,6 +441,50 @@ describe("wanted books in an order of their own", () => {
     ).toEqual([
       ["Ben", ["Zoo", "Momo", "Dune", "Ada"]],
       ["Mara", ["Ada", "Dune", "Momo", "Zoo"]],
+    ]);
+  });
+
+  test("a book that becomes a wish on this phone goes below the ordered ones until the next sync", async () => {
+    const server = createTestApp();
+    const { admin, addMember } = await signInAdmin(server);
+    const mara = await addMember("Mara", "mara@example.com");
+    const ben = await addMember("Ben", "ben@example.com");
+    const books: string[] = [];
+    for (const title of ["Ada", "Emma", "Momo"]) {
+      const owned = title === "Emma" ? { copy: {} } : { wantToRead: true };
+      const { id } = await ok(
+        admin.api.books.$post({ json: { title, authors: [], ...owned } }),
+      );
+      books.push(id);
+      for (const { api } of [mara, ben]) {
+        await ok(
+          api.reading.books[":bookId"].$put({
+            param: { bookId: id },
+            json: { status: "want", date: "2026-12-31" },
+          }),
+        );
+      }
+    }
+    const [ada = "", emma = "", momo = ""] = books;
+    const db = localCopy();
+    await ok(
+      mara.api.reading.books[":bookId"]["want-place"].$put({
+        param: { bookId: ada },
+        json: { before: momo },
+      }),
+    );
+    await pullInto(db, admin.api);
+
+    db.delete(copy).where(eq(copy.bookId, emma)).run();
+
+    expect(
+      listHouseholdWishlists(db, admin.id).items.map((list) => [
+        list.user.name,
+        list.wishes.map((wish) => wish.book.title),
+      ]),
+    ).toEqual([
+      ["Ben", ["Momo", "Emma", "Ada"]],
+      ["Mara", ["Ada", "Momo", "Emma"]],
     ]);
   });
 });
