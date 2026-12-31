@@ -241,17 +241,39 @@ export const invalidate = (
     ),
   );
 
+/** Resolves once no cached data under `queryKey` is out of date. */
+const upToDate = (queryClient: QueryClient, queryKey: QueryKey) =>
+  new Promise<void>((resolve) => {
+    const cache = queryClient.getQueryCache();
+    const check = () => {
+      const isOutOfDate = cache
+        .findAll({ queryKey })
+        .some(({ state }) => state.data !== undefined && state.isInvalidated);
+      if (isOutOfDate) return;
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = cache.subscribe(check);
+    check();
+  });
+
 /**
  * `invalidate` after a held deletion, which may be sent when the thing's own
- * list is no longer on the screen. Fetches that list too, or it would show the
- * thing for a moment on the way back.
+ * `list` is no longer on the screen. Fetches that list too, or it would show
+ * the thing for a moment on the way back, and is not over before it is there:
+ * without a connection that can take a while, and the thing stays away.
+ *
+ * Every cached list under the key is fetched, so pass a narrow one: all of
+ * `queryKeys.library.all` would be each filter and suggestion used so far.
  */
-export const invalidateHeld = (
+export async function invalidateHeld(
   queryClient: QueryClient,
   group: InvalidationGroup,
   list: QueryKey,
-) =>
-  Promise.all([
+) {
+  await Promise.all([
     invalidate(queryClient, group),
     queryClient.refetchQueries({ queryKey: list, type: "inactive" }),
   ]);
+  await upToDate(queryClient, list);
+}

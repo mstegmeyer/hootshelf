@@ -1,5 +1,9 @@
 import { actionTimes, createHeldStore } from "@hootshelf/core";
-import { MutationObserver, type QueryClient } from "@tanstack/react-query";
+import {
+  MutationObserver,
+  notifyManager,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { type ToastOptions, useToast } from "../components/ui/toast";
 import { browserClock } from "./browser-clock";
@@ -25,7 +29,7 @@ export type HoldOptions = {
   keys: HeldKey[];
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
-   * that can be left at any moment. Browsers then refuse a body above 64 KB.
+   * that can be left at any moment.
    */
   send(init: RequestInit): Promise<unknown>;
   /** Fetches the lists again; until then the things stay away. */
@@ -40,6 +44,13 @@ type Shown = {
   errorMessage(error: Error): string;
 };
 
+/**
+ * Until the pages were told about new data, which happens a moment after it is
+ * there: a thing let go before that would come back for that moment.
+ */
+const pagesUpdated = () =>
+  new Promise<void>((resolve) => notifyManager.schedule(resolve));
+
 /** The app's deletions that wait, on top of the store that the phone shares. */
 export function createHeldDeletions(queryClient: QueryClient) {
   const store = createHeldStore(browserClock);
@@ -53,10 +64,7 @@ export function createHeldDeletions(queryClient: QueryClient) {
 
   return {
     ...store,
-    hold(
-      { keys, send, refresh, message }: HoldOptions,
-      { toast, errorMessage }: Shown,
-    ) {
+    hold({ keys, send, refresh, message }: HoldOptions, shown: Shown) {
       const end = performance.now() + actionTimes.held;
       for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
       let closeMessage: (() => void) | undefined;
@@ -68,14 +76,15 @@ export function createHeldDeletions(queryClient: QueryClient) {
           closeMessage?.();
           await request.mutate(() => send({ keepalive: true }));
           await refreshed();
+          await pagesUpdated();
         },
         failed: (error) => {
-          toast({ message: errorMessage(error), tone: "error" });
+          shown.toast({ message: shown.errorMessage(error), tone: "error" });
           void refreshed();
         },
       });
       if (isNew && message) {
-        closeMessage = toast({
+        closeMessage = shown.toast({
           message,
           undo: {
             ms: actionTimes.held,

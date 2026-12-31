@@ -1,3 +1,4 @@
+import { notifyManager, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToastOptions } from "../components/ui/toast";
 import { ApiError } from "./api";
@@ -16,7 +17,8 @@ const setup = () => {
   const signedOut = vi.fn();
   const reported = vi.fn();
   vi.stubGlobal("reportError", reported);
-  const deletions = createHeldDeletions(createAppQueryClient(signedOut));
+  const queryClient = createAppQueryClient(signedOut);
+  const deletions = createHeldDeletions(queryClient);
   const toasts: ToastOptions[] = [];
   const closeToast = vi.fn();
   const send = vi.fn(async (_init: RequestInit): Promise<unknown> => null);
@@ -33,7 +35,10 @@ const setup = () => {
       },
     );
   const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  /** Until a deletion was sent and the pages were told, which takes a timer. */
+  const passAll = () => pass(10_001);
   return {
+    queryClient,
     deletions,
     toasts,
     closeToast,
@@ -41,6 +46,7 @@ const setup = () => {
     refresh,
     hold,
     pass,
+    passAll,
     signedOut,
     reported,
   };
@@ -59,7 +65,30 @@ describe("sending", () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(deletions.keys().has("genre:1")).toBe(true);
     refreshed.resolve();
+    await pass(1);
+    expect(deletions.keys().size).toBe(0);
+  });
+
+  it("keeps the thing away until the pages show the new lists", async () => {
+    const { queryClient, deletions, hold, pass, passAll } = setup();
+    let genres = ["crime", "horror"];
+    const queryKey = ["genres"];
+    const list = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: async () => genres,
+    });
+    const shown: { genres: string[] | undefined; isHeld: boolean }[] = [];
+    // As `useQuery` subscribes a page.
+    list.subscribe(
+      notifyManager.batchCalls(({ data }) =>
+        shown.push({ genres: data, isHeld: deletions.keys().has("genre:1") }),
+      ),
+    );
     await pass(0);
+    hold({ refresh: () => queryClient.refetchQueries({ queryKey }) });
+    genres = ["horror"];
+    await passAll();
+    expect(shown.at(-1)).toEqual({ genres: ["horror"], isHeld: true });
     expect(deletions.keys().size).toBe(0);
   });
 
@@ -73,11 +102,11 @@ describe("sending", () => {
   });
 
   it("does not call a deletion refused when only the lists fail", async () => {
-    const { deletions, toasts, refresh, hold, pass, reported } = setup();
+    const { deletions, toasts, refresh, hold, passAll, reported } = setup();
     const broken = new Error("broken");
     refresh.mockRejectedValue(broken);
     hold();
-    await pass(10_000);
+    await passAll();
     expect(toasts).toEqual([]);
     expect(reported).toHaveBeenCalledExactlyOnceWith(broken);
     expect(deletions.keys().size).toBe(0);

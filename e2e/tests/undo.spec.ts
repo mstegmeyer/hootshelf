@@ -28,13 +28,24 @@ async function openGenres(page: Page) {
   await page.goto("/settings/genres");
 }
 
-async function deleteFantasy(page: Page) {
-  await fantasy(page).click();
+async function deleteGenre(page: Page, name: string) {
+  await genres(page)
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .click();
   await page
-    .getByRole("region", { name: "Fantasy" })
+    .getByRole("region", { name })
     .getByRole("button", { name: "Delete genre" })
     .press("Enter");
 }
+const deleteFantasy = (page: Page) => deleteGenre(page, "Fantasy");
+
+/** As when the page is left, but it stays and can be looked at. */
+const pretendToLeave = (page: Page) =>
+  page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
 
 /** Counts the deletions that the page sends. */
 function countDeletions(page: Page) {
@@ -44,6 +55,43 @@ function countDeletions(page: Page) {
       sent.push(new URL(request.url()).pathname);
   });
   return sent;
+}
+
+/** Holds back the list of genres, so that it is the last answer to come. */
+async function holdList(page: Page) {
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/v1/genres", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  return release.resolve;
+}
+
+/** Notes each time that "Fantasy" is drawn, however short. */
+async function watchFantasy(page: Page) {
+  await genres(page).evaluate((list) => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const names = [...list.querySelectorAll("button")].map(
+        (button) => button.textContent ?? "",
+      );
+      seen.push(...names.filter((name) => name.startsWith("Fantasy")));
+    }).observe(list, { childList: true, subtree: true });
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+}
+
+/** The field "Name" of another genre, with a new name being typed. */
+async function typeInHorror(page: Page) {
+  await genres(page)
+    .getByRole("button", { name: /^Horror/ })
+    .click();
+  const name = page.getByRole("region", { name: "Horror" }).getByLabel("Name");
+  await name.fill("Horror and");
+  await expect(name).toBeFocused();
+  return name;
 }
 
 async function signIn(page: Page, user: { email: string; password: string }) {
@@ -91,28 +139,43 @@ test("a deletion is sent once when its time is up, and never shows up again", as
   await page.clock.install();
   await openGenres(page);
   const sent = countDeletions(page);
-  const refreshed = Promise.withResolvers<void>();
   await deleteFantasy(page);
   await page.clock.fastForward(9_000);
   await expect(undo(page)).toBeVisible();
   expect(sent).toEqual([]);
 
-  await page.route("**/api/v1/genres", async (route) => {
-    await refreshed.promise;
-    await route.continue();
-  });
+  const releaseList = await holdList(page);
+  const seen = await watchFantasy(page);
   await page.clock.fastForward(1_000);
   await expect.poll(() => genreKeys(page)).not.toContain("fantasy");
   await expect(undo(page)).toHaveCount(0);
   await expect(fantasy(page)).toHaveCount(0);
   // The focus was on Undo, and goes on with the next genre.
-  await expect(
-    genres(page).getByRole("button", { name: /^Guide/ }),
-  ).toBeFocused();
-  refreshed.resolve();
-  await expect(genres(page).getByRole("listitem")).toHaveCount(23);
+  const next = genres(page).getByRole("button", { name: /^Guide/ });
+  await expect(next).toBeFocused();
+  releaseList();
+  await expect(genres(page).locator("li")).toHaveCount(23);
   await expect(fantasy(page)).toHaveCount(0);
+  await expect(next).toBeFocused();
+  expect(await seen()).toEqual([]);
   expect(sent).toHaveLength(1);
+});
+
+test("a deletion that ends leaves the focus where the user has gone", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openGenres(page);
+  await deleteFantasy(page);
+  await expect(undo(page)).toBeFocused();
+  const releaseList = await holdList(page);
+  await page.clock.fastForward(10_000);
+  await expect(undo(page)).toHaveCount(0);
+  const name = await typeInHorror(page);
+  releaseList();
+  await expect(genres(page).locator("li")).toHaveCount(23);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Horror and");
 });
 
 test("a refused deletion brings the thing back and says why", async ({
@@ -131,6 +194,29 @@ test("a refused deletion brings the thing back and says why", async ({
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText("Something went wrong");
   await expect(fantasy(page)).toBeFocused();
+});
+
+test("a deleted thing stays away while its list cannot be fetched", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openGenres(page);
+  await deleteFantasy(page);
+  await expect(undo(page)).toBeVisible();
+  await page.route("**/api/v1/genres", (route) => route.abort());
+  await page.clock.fastForward(10_000);
+  await expect.poll(() => genreKeys(page)).not.toContain("fantasy");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(async () => {
+    await page.clock.runFor(5_000);
+    await expect(retry).toBeVisible({ timeout: 100 });
+  }).toPass();
+  await expect(genres(page).locator("li")).toHaveCount(24);
+  await expect(fantasy(page)).toHaveCount(0);
+  await page.unroute("**/api/v1/genres");
+  await retry.click();
+  await expect(genres(page).locator("li")).toHaveCount(23);
+  await expect(fantasy(page)).toHaveCount(0);
 });
 
 test("a deletion waits while the user is on another page", async ({ page }) => {
@@ -174,12 +260,8 @@ test("a page that comes back with the Back button offers no Undo", async ({
   });
   await deleteFantasy(page);
   await expect(undo(page)).toBeVisible();
-  // The browsers of the tests keep no page, so the page is only told so.
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new PageTransitionEvent("pagehide", { persisted: true }),
-    ),
-  );
+  // The browsers of the tests keep no page.
+  await pretendToLeave(page);
   await expect(undo(page)).toHaveCount(0);
   await expect(fantasy(page)).toHaveCount(0);
   answer.resolve();

@@ -230,24 +230,53 @@ describe("invalidations", () => {
     expect(client.getQueryState(kept)?.isInvalidated).toBe(false);
   });
 
-  it("fetches a deleted thing's list again when no page shows it", async () => {
-    const client = new QueryClient();
-    const genres = vi.fn(async () => ["crime"]);
-    const report = vi.fn(async () => "report");
-    const statistics = queryKeys.statistics.members();
-    await client.prefetchQuery({
-      queryKey: queryKeys.genres.all,
-      queryFn: genres,
+  describe("after a held deletion", () => {
+    const list = queryKeys.genres.all;
+
+    it("fetches the thing's list again when no page shows it", async () => {
+      const client = new QueryClient();
+      const genres = vi.fn(async () => ["crime"]);
+      const report = vi.fn(async () => "report");
+      const statistics = queryKeys.statistics.members();
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      await client.prefetchQuery({ queryKey: statistics, queryFn: report });
+
+      await invalidateHeld(client, "genres", list);
+
+      expect(genres).toHaveBeenCalledTimes(2);
+      expect(client.getQueryState(list)?.isInvalidated).toBe(false);
+      expect(report).toHaveBeenCalledOnce();
+      expect(client.getQueryState(statistics)?.isInvalidated).toBe(true);
     });
-    await client.prefetchQuery({ queryKey: statistics, queryFn: report });
 
-    await invalidateHeld(client, "genres", queryKeys.genres.all);
+    it("is not over while the list still has the thing in it", async () => {
+      const client = new QueryClient();
+      const genres = vi.fn(async () => ["crime"]);
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      genres.mockRejectedValueOnce(new Error("offline"));
+      client.setDefaultOptions({ queries: { retry: false } });
+      const over = vi.fn();
+      const refreshed = invalidateHeld(client, "genres", list).then(over);
+      await vi.waitFor(() =>
+        expect(client.getQueryState(list)?.status).toBe("error"),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(over).not.toHaveBeenCalled();
 
-    expect(genres).toHaveBeenCalledTimes(2);
-    expect(client.getQueryState(queryKeys.genres.all)?.isInvalidated).toBe(
-      false,
-    );
-    expect(report).toHaveBeenCalledOnce();
-    expect(client.getQueryState(statistics)?.isInvalidated).toBe(true);
+      await client.refetchQueries({ queryKey: list });
+      await refreshed;
+      expect(over).toHaveBeenCalledOnce();
+    });
+
+    it("is over when the list is not kept any more", async () => {
+      const client = new QueryClient();
+      await invalidateHeld(client, "genres", list);
+      const genres = vi.fn(async () => ["crime"]);
+      await client.prefetchQuery({ queryKey: list, queryFn: genres });
+      genres.mockReturnValue(new Promise(() => {}));
+      const refreshed = invalidateHeld(client, "genres", list);
+      client.clear();
+      await refreshed;
+    });
   });
 });
