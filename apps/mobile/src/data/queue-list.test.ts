@@ -9,7 +9,12 @@ import {
   setReadingStatus,
   setReview,
 } from "./queue.ts";
-import { listRefused, queuedNext, waitingIds } from "./queue-list.ts";
+import {
+  listRefused,
+  queuedNext,
+  waitingCount,
+  waitingIds,
+} from "./queue-list.ts";
 import { getMyReading } from "./reading.ts";
 import { sync } from "./sync.ts";
 import { ok } from "./test/fixture.ts";
@@ -75,6 +80,10 @@ describe("what screens need", () => {
     expect(waitingIds(h.db, at(7), at(9)).progress).toEqual(
       new Set([first, second]),
     );
+    expect(waitingCount(h.db, at(4), at(9))).toBe(0);
+    expect(waitingCount(h.db, at(5), at(9))).toBe(1);
+    expect(waitingCount(h.db, at(7), at(9))).toBe(2);
+    expect(waitingCount(h.db)).toBe(2);
     expect(queuedNext(h.db, at(4), at(9))).toBe(at(5));
     expect(queuedNext(h.db, at(5), at(9))).toBe(at(7));
     expect(queuedNext(h.db, at(7), at(9))).toBeNull();
@@ -92,6 +101,8 @@ describe("what screens need", () => {
 
     expect(waitingIds(h.db, at(9), at(10)).progress).toEqual(new Set([early]));
     expect(waitingIds(h.db, at(9), at(12)).progress).toEqual(new Set());
+    expect(waitingCount(h.db, at(9), at(10))).toBe(1);
+    expect(waitingCount(h.db, at(9), at(12))).toBe(0);
     expect(queuedNext(h.db, at(9), at(10))).toBeNull();
     expect(queuedNext(h.db, at(9), at(12))).toBe(at(12));
   });

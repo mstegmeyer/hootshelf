@@ -10,11 +10,8 @@ import { useLocalData } from "../../use-local-data.ts";
 /** Most changes are sent within this time, and a mark would only flash up. */
 const markedAfter = 2000;
 
-/**
- * The read-throughs, progress entries, loans and copies with changes that have
- * been waiting to be sent for a while. For a whole list, not for each row.
- */
-export function useWaitingIds() {
+/** The moment up to which a change that still waits is marked, as it moves on. */
+export function useMarkedUntil() {
   const [until, setUntil] = useState(() => Date.now() - markedAfter);
   const next = useLocalData((db) => queuedNext(db, until, Date.now()));
   useEffect(() => {
@@ -25,6 +22,15 @@ export function useWaitingIds() {
     );
     return () => clearTimeout(timer);
   }, [next]);
+  return until;
+}
+
+/**
+ * The read-throughs, progress entries, loans and copies with changes that have
+ * been waiting to be sent for a while. For a whole list, not for each row.
+ */
+export function useWaitingIds() {
+  const until = useMarkedUntil();
   return useLocalData((db) => waitingIds(db, until, Date.now()));
 }
 

@@ -16,13 +16,27 @@ import { dataChanged } from "./version.ts";
 /** How often in a row the server may fail on a change before it counts as stuck. */
 export const stuckAfter = 3;
 
-/** How many changes wait to be sent. */
-export function waitingCount(db: LocalDb) {
+/**
+ * The changes made up to the moment `until`, and those later than `now`: the
+ * clock has been set back since, and nobody knows how long they wait.
+ */
+const madeUntil = (until: number, now: number) =>
+  or(lte(queuedChange.queuedAt, until), gt(queuedChange.queuedAt, now));
+
+/**
+ * How many changes wait to be sent; with `until` and `now` only those
+ * `madeUntil` that moment.
+ */
+export function waitingCount(
+  db: LocalDb,
+  until = Number.MAX_SAFE_INTEGER,
+  now = Number.MAX_SAFE_INTEGER,
+) {
   return (
     db
       .select({ n: count() })
       .from(queuedChange)
-      .where(eq(queuedChange.state, "waiting"))
+      .where(and(eq(queuedChange.state, "waiting"), madeUntil(until, now)))
       .get()?.n ?? 0
   );
 }
@@ -48,9 +62,8 @@ export function queuedNext(
  * The read-throughs, progress entries, loans and copies whose rows in the copy the
  * server has not confirmed: changes still waiting to be sent create or change
  * them, or a refused change did and no pull has brought the server's rows
- * since. A read-through counts when progress waits to be added to it. Changes
- * made after the moment `until` do not count, unless they are later than `now`:
- * the clock has been set back since, and nobody knows how long they wait.
+ * since. A read-through counts when progress waits to be added to it. Only
+ * changes `madeUntil` the moment count.
  */
 export function waitingIds(
   db: LocalDb,
@@ -73,9 +86,7 @@ export function waitingIds(
   const unconfirmed = db
     .select()
     .from(queuedChange)
-    .where(
-      or(lte(queuedChange.queuedAt, until), gt(queuedChange.queuedAt, now)),
-    )
+    .where(madeUntil(until, now))
     .orderBy(asc(queuedChange.seq))
     .all()
     .map(asChange)
