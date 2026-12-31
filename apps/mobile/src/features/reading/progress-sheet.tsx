@@ -54,6 +54,9 @@ export function ProgressSheet() {
     page?: string;
     time?: string;
   }>();
+  // The keyboard would push the sentence on why such a place does not count, and
+  // the place itself, out of sight.
+  const filledIn = page !== undefined || time !== undefined;
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
   const refusalMessage = useReadingRefusal();
@@ -223,7 +226,7 @@ export function ProgressSheet() {
             onChange={setNewTime}
             withSeconds
             large
-            autoFocus
+            autoFocus={!filledIn}
           />
           <Text style={styles.of}>
             {t("progress.of", { total: clock(duration) })}
@@ -240,7 +243,7 @@ export function ProgressSheet() {
               keyboardType="number-pad"
               maxLength={6}
               selectTextOnFocus
-              autoFocus
+              autoFocus={!filledIn}
               style={styles.pageInput}
             />
             {book.pageCount ? (
