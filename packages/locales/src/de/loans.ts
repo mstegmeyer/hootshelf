@@ -116,6 +116,8 @@ export default {
     text: "Die Ausleihe verschwindet auch aus dem Verlauf. Nutze das für eine versehentlich erfasste Ausleihe.",
     submit: "Ausleihe löschen",
   },
+  deleted: "Ausleihe von „{{title}}“ gelöscht",
+  loanOf: "Ausleihe von „{{title}}“",
   endBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn enden.",
   dueBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn fällig sein.",
   dueReminders: {

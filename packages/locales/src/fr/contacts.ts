@@ -22,6 +22,8 @@ export default {
     "Seules les personnes sans aucun prêt, en cours ou rendu, peuvent être supprimées.",
   inUse:
     "{{name}} figure encore dans des prêts. La suppression est impossible.",
+  hasLoans: "Il y a encore des prêts avec cette personne, en cours ou rendus.",
+  deleted: "Vous avez supprimé {{name}}",
   exists: "Une personne porte déjà ce nom.",
   picker: {
     find: "Chercher ou ajouter une personne",

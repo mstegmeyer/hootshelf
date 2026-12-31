@@ -116,6 +116,8 @@ export default {
     text: "Il prestito scomparirà anche dalla cronologia. Usa questa opzione per un prestito inserito per errore.",
     submit: "Elimina prestito",
   },
+  deleted: "Prestito di “{{title}}” eliminato",
+  loanOf: "Prestito di “{{title}}”",
   endBeforeStart: "Un prestito non può finire prima di iniziare.",
   dueBeforeStart: "Un prestito non può scadere prima di iniziare.",
   dueReminders: {

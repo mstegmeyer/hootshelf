@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
   DialogTrigger,
@@ -20,6 +19,8 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { type HeldKey, useHeld } from "../../lib/held";
+import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
@@ -121,14 +122,18 @@ export function ReturnDialog({
   );
 }
 
+export const heldLoan = (loan: Loan): HeldKey => `loan:${loan.id}`;
+
 /**
  * A loan row's menu: a reminder to copy for a book lent out, and
  * corrections (edit or delete the loan).
  */
 export function LoanMenu({ loan }: { loan: Loan }) {
   const { t } = useTranslation("loans");
+  const queryClient = useQueryClient();
   const toast = useToast();
-  const [dialog, setDialog] = useState<"edit" | "delete" | "reminder">();
+  const { hold } = useHeld();
+  const [dialog, setDialog] = useState<"edit" | "reminder">();
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
   };
@@ -137,6 +142,20 @@ export function LoanMenu({ loan }: { loan: Loan }) {
     name: loan.contact.name,
     title: loan.book.title,
   });
+
+  const remove = () =>
+    hold({
+      keys: [heldLoan(loan)],
+      name: t("loanOf", { title: loan.book.title }),
+      send: (init) =>
+        unwrap(api.loans[":id"].$delete({ param: { id: loan.id } }, { init })),
+      refresh: () =>
+        invalidateHeld(
+          queryClient,
+          "loans",
+          queryKeys.loans.list(loan.endedOn ? "returned" : loan.direction),
+        ),
+    });
 
   const copyReminder = async () => {
     try {
@@ -167,7 +186,7 @@ export function LoanMenu({ loan }: { loan: Loan }) {
           <DropdownMenuItem onSelect={() => setDialog("edit")}>
             {t("menu.edit")}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("delete")}>
+          <DropdownMenuItem onSelect={remove}>
             {t("menu.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -175,11 +194,6 @@ export function LoanMenu({ loan }: { loan: Loan }) {
       <EditLoanDialog
         loan={loan}
         open={dialog === "edit"}
-        onOpenChange={onOpenChange}
-      />
-      <DeleteLoanDialog
-        loan={loan}
-        open={dialog === "delete"}
         onOpenChange={onOpenChange}
       />
       {asksBack && (
@@ -345,58 +359,5 @@ function EditLoanForm({ loan, onDone }: { loan: Loan; onDone: () => void }) {
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function DeleteLoanDialog({ loan, open, onOpenChange }: DialogProps) {
-  const { t } = useTranslation(["loans", "common"]);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  const errorMessage = useErrorMessage();
-  const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () =>
-      unwrap(api.loans[":id"].$delete({ param: { id: loan.id } })),
-    onSuccess: async () => {
-      onOpenChange(false);
-      await refreshLoans(queryClient);
-    },
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={t("delete.title")}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <div id={textId} className="flex flex-col gap-5 text-sm">
-          <p>
-            <span className="font-semibold">{loan.book.title}</span> ·{" "}
-            {loan.direction === "lent"
-              ? t("lentToName", { name: loan.contact.name })
-              : t("borrowedFromName", { name: loan.contact.name })}
-          </p>
-          <p>{t("delete.text")}</p>
-        </div>
-        <FormError>
-          {remove.error ? errorMessage(remove.error) : undefined}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            pending={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("delete.submit")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

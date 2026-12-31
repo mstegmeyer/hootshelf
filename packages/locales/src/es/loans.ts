@@ -116,6 +116,8 @@ export default {
     text: "El préstamo desaparece también del historial. Úsalo si lo registraste por error.",
     submit: "Eliminar préstamo",
   },
+  deleted: "Préstamo de “{{title}}” eliminado",
+  loanOf: "Préstamo de “{{title}}”",
   endBeforeStart: "Un préstamo no puede terminar antes de empezar.",
   dueBeforeStart: "Un préstamo no puede vencer antes de empezar.",
   dueReminders: {

@@ -112,6 +112,8 @@ export default {
     text: "Le prêt disparaît aussi de l’historique. À utiliser pour un prêt saisi par erreur.",
     submit: "Supprimer le prêt",
   },
+  deleted: "Prêt de « {{title}} » supprimé",
+  loanOf: "Prêt de « {{title}} »",
   endBeforeStart: "Un prêt ne peut pas se terminer avant d’avoir commencé.",
   dueBeforeStart: "Le retour ne peut pas être prévu avant le début du prêt.",
   dueReminders: {

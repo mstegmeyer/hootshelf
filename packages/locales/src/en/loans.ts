@@ -110,6 +110,8 @@ const loans = {
     text: "The loan disappears from the history too. Use this for a loan entered by mistake.",
     submit: "Delete loan",
   },
+  deleted: "Loan of “{{title}}” deleted",
+  loanOf: "The loan of “{{title}}”",
   endBeforeStart: "A loan cannot end before it starts.",
   dueBeforeStart: "A loan cannot be due before it starts.",
   dueReminders: {

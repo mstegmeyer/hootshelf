@@ -21,6 +21,9 @@ export default {
   deleteText:
     "Je kunt alleen personen verwijderen die geen uitleningen hebben, ook geen teruggebrachte.",
   inUse: "{{name}} komt nog voor in uitleningen en kan niet worden verwijderd.",
+  hasLoans:
+    "Er zijn nog uitleningen met deze persoon, lopende of teruggebrachte.",
+  deleted: "{{name}} verwijderd",
   exists: "Er is al een persoon met deze naam.",
   picker: {
     find: "Persoon zoeken of toevoegen",

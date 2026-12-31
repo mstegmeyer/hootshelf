@@ -116,6 +116,8 @@ export default {
     text: "De uitlening verdwijnt ook uit de geschiedenis. Doe dit alleen als je de uitlening per ongeluk hebt ingevoerd.",
     submit: "Uitlening verwijderen",
   },
+  deleted: "Uitlening van “{{title}}” verwijderd",
+  loanOf: "Uitlening van “{{title}}”",
   endBeforeStart: "Een uitlening kan niet voor de begindatum eindigen.",
   dueBeforeStart:
     "De uiterste datum kan niet voor het begin van de uitlening liggen.",

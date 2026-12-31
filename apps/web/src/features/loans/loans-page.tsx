@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
+import { HeldRow } from "../../components/ui/held-row";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -22,7 +23,7 @@ import { BookCover } from "../books/book-cover";
 import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
 import { LendBookDialog } from "./lend-dialog";
-import { LoanMenu, ReturnDialog } from "./loan-dialogs";
+import { heldLoan, LoanMenu, ReturnDialog } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
 
 const useLoans = (list: LoanList) => useInfiniteQuery(loansQuery(list));
@@ -354,7 +355,14 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
         </thead>
         <tbody>
           {loans.map((loan) => (
-            <tr key={loan.id} className="border-border border-t">
+            <HeldRow
+              key={loan.id}
+              as="tr"
+              held={heldLoan(loan)}
+              label={t("deleted", { title: loan.book.title })}
+              className="border-border border-t"
+              slimClassName="px-4 py-1"
+            >
               <td className={td}>
                 <div className="flex items-center gap-3">
                   {list !== "returned" && (
@@ -408,7 +416,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
                   <LoanMenu loan={loan} />
                 </div>
               </td>
-            </tr>
+            </HeldRow>
           ))}
         </tbody>
       </table>
@@ -447,8 +455,10 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
   return (
     <ul className="@min-[832px]:hidden rounded-xl border border-border bg-surface">
       {loans.map((loan) => (
-        <li
+        <HeldRow
           key={loan.id}
+          held={heldLoan(loan)}
+          label={t("deleted", { title: loan.book.title })}
           className="flex items-center gap-3 border-border border-t py-2.5 pr-1.5 pl-3.5 first:border-t-0"
         >
           <Cover loan={loan} className="h-[54px] w-9" />
@@ -471,7 +481,7 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
             />
           )}
           <LoanMenu loan={loan} />
-        </li>
+        </HeldRow>
       ))}
     </ul>
   );

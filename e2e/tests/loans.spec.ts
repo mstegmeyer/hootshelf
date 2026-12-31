@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
 import {
   createMember,
@@ -20,6 +20,17 @@ async function showReturned(page: Page, isMobile: boolean) {
   if (isMobile) {
     await page.getByRole("button", { name: "Returned loans" }).click();
   }
+}
+
+const button = (scope: Page | Locator, name: string) =>
+  scope.getByRole("button", { name, exact: true });
+
+/** The titles in one of the server's lists of loans. */
+async function titlesOn(page: Page, list: "lent" | "borrowed" | "returned") {
+  const res = await page.request.get(`/api/v1/loans/${list}`);
+  expect(res.status()).toBe(200);
+  const { items } = await res.json();
+  return items.map((loan: { book: { title: string } }) => loan.book.title);
 }
 
 test("lending a copy from the book page shows it as lent in the library", async ({
@@ -508,6 +519,7 @@ test("a borrowed book is listed under borrowed and can be returned", async ({
 });
 
 test("correcting and deleting a loan", async ({ page }) => {
+  await page.clock.install();
   await setupAdmin(page);
   await createContact(page, "Sophie");
   const book = await createBook(page, { title: "Dune", copy: {} });
@@ -526,11 +538,22 @@ test("correcting and deleting a loan", async ({ page }) => {
     1,
   );
 
-  await lent.getByRole("button", { name: "More for Dune" }).click();
-  await page.getByRole("menuitem", { name: "Delete loan" }).click();
-  const remove = page.getByRole("dialog", { name: "Delete this loan?" });
-  await remove.getByRole("button", { name: "Delete loan" }).click();
-  await expect(remove).toBeHidden();
+  const remove = async () => {
+    await button(lent, "More for Dune").click();
+    await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  };
+  const undo = button(lent, "Undo: Loan of “Dune” deleted");
+  await remove();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(undo).toBeFocused();
+  await expect(lent.getByRole("link", { name: "Dune" })).toHaveCount(0);
+  await undo.click();
+  await expect(lent.getByRole("link", { name: "Dune" })).toBeVisible();
+  expect(await titlesOn(page, "lent")).toEqual(["Dune"]);
+
+  await remove();
+  await expect(undo).toBeVisible();
+  await page.clock.fastForward(10_000);
   await expect(lent.getByText("Nothing is lent out.")).toBeVisible();
 
   const res = await page.request.get(`/api/v1/books/${book.id}`);
@@ -560,22 +583,67 @@ test("the people card adds, renames and deletes people", async ({ page }) => {
   await rename.getByRole("button", { name: "Save" }).click();
   await expect(people.getByText("Toby", { exact: true })).toBeVisible();
 
-  await people.getByRole("button", { name: "More for Lena K." }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  const refused = page.getByRole("dialog", { name: "Delete Lena K.?" });
-  await refused.getByRole("button", { name: "Delete" }).click();
-  await expect(refused.getByRole("alert")).toHaveText(
-    "Lena K. still appears in loans and cannot be deleted.",
-  );
-  await refused.getByRole("button", { name: "Cancel" }).click();
+  const remove = async (name: string) => {
+    await button(people, `More for ${name}`).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  };
+  await remove("Toby");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const undo = button(people, "Undo: Toby deleted");
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(people.getByText("Toby", { exact: true })).toBeVisible();
+  await remove("Toby");
+  await expect(undo).toBeVisible();
+  await page.goto("about:blank");
+  await expect.poll(() => namesOf(page)).toEqual(["Lena K."]);
+});
 
-  await people.getByRole("button", { name: "More for Toby" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page
-    .getByRole("dialog", { name: "Delete Toby?" })
-    .getByRole("button", { name: "Delete" })
-    .click();
-  await expect(people.getByText("Toby", { exact: true })).toHaveCount(0);
+/** The people that are on the server. */
+async function namesOf(page: Page) {
+  const res = await page.request.get("/api/v1/contacts");
+  const { items } = await res.json();
+  return items.map((contact: { name: string }) => contact.name);
+}
+
+test("somebody with loans, also returned ones, is not deleted", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena K." });
+  const momo = await createBook(page, { title: "Momo", copy: {} });
+  const copyId = momo.copies[0]?.id ?? "";
+  const old = await lendCopy(page, copyId, { name: "Sophie" });
+  await returnLoan(page, old.id);
+  const tobias = await createContact(page, "Tobias");
+  await page.goto("/loans");
+
+  const people = page.getByRole("region", { name: "People" });
+  const remove = async (name: string) => {
+    await button(people, `More for ${name}`).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  };
+  for (const name of ["Lena K.", "Sophie"]) {
+    await remove(name);
+    await expect(toasts(page)).toContainText(
+      `${name} still appears in loans and cannot be deleted.`,
+    );
+    await expect(people.getByText(name, { exact: true })).toBeVisible();
+    await expect(people.getByText(`${name} deleted`)).toHaveCount(0);
+  }
+
+  // What the page does not know yet is told once the server has refused.
+  await remove("Tobias");
+  await expect(button(people, "Undo: Tobias deleted")).toBeVisible();
+  await lendCopy(page, copyId, { id: tobias.id });
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "Tobias could not be deleted. There are still loans with this person, open or returned.",
+  );
+  await expect(people.getByText("Tobias", { exact: true })).toBeVisible();
+  await expect(people.getByText("No open loans")).toHaveCount(1);
 });
 
 test("the loans page in German", async ({ page }) => {

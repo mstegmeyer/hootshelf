@@ -221,7 +221,7 @@ export const invalidations = {
     queryKeys.library.all,
     queryKeys.books.all,
   ],
-  /** A contact was added or renamed. */
+  /** A contact was added, renamed or deleted. */
   contacts: [queryKeys.contacts.all, queryKeys.loans.all],
   /** A transcript was uploaded or removed. */
   transcripts: [queryKeys.files.all, queryKeys.library.all],
