@@ -37,15 +37,18 @@ async function titlesOn(page: Page, list: "lent" | "borrowed" | "returned") {
 async function openLoans(page: Page, ...titles: string[]) {
   await setupAdmin(page);
   const lena = await createContact(page, "Lena K.");
-  const copyIds = [];
+  const copyIds: string[] = [];
+  const loanIds: string[] = [];
   for (const [index, title] of titles.entries()) {
     const book = await createBook(page, { title, copy: {} });
     const copyId = book.copies[0]?.id ?? "";
-    await lendCopy(page, copyId, { id: lena.id }, `2026-10-0${index + 1}`);
+    const day = `2026-10-0${index + 1}`;
+    const loan = await lendCopy(page, copyId, { id: lena.id }, day);
     copyIds.push(copyId);
+    loanIds.push(loan.id);
   }
   await page.goto("/loans");
-  return { lent: section(page, /^Lent out/), copyIds };
+  return { lent: section(page, /^Lent out/), copyIds, loanIds };
 }
 
 /** From the answer to the end of the check mark, when "Undo" shows. */
@@ -273,22 +276,140 @@ test("a returned book keeps its row while Undo is on offer", async ({
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
-test("a refused undo says why and can be tried again", async ({ page }) => {
-  const { lent, copyIds } = await openLoans(page, "Dune");
+/** Lets the next request to `url` fail as without a connection. */
+const failOnce = (page: Page, url: string) =>
+  page.route(url, (route) => route.abort(), { times: 1 });
+
+test("an undo that failed says why and can be tried again", async ({
+  page,
+}) => {
+  const { lent } = await openLoans(page, "Dune");
   await button(lent, "Mark returned: Dune").press("Enter");
   await expect(button(lent, "Undo: Dune")).toBeVisible();
-  const again = await lendCopy(page, copyIds[0] ?? "", { name: "Tobias" });
+  await failOnce(page, "**/api/v1/loans/*");
   await button(lent, "Undo: Dune").press("Enter");
   await expect(lent.getByRole("alert")).toHaveText(
-    "This copy is already lent out.",
+    "The server cannot be reached.",
   );
   await expect(button(lent, "Try again: Dune")).toBeFocused();
 
-  await returnLoan(page, again.id);
   await button(lent, "Try again: Dune").press("Enter");
   await expect(button(lent, "Undone: Dune")).toBeVisible();
   await expect(lent.getByRole("alert")).toHaveCount(0);
   expect(await titlesOn(page, "lent")).toEqual(["Dune"]);
+});
+
+test("an undo that can never work says why at the bottom and ends", async ({
+  page,
+  isMobile,
+}) => {
+  await page.clock.install();
+  const { lent, copyIds, loanIds } = await openLoans(page, "Dune", "Momo");
+  const tryAgain = page.getByRole("button", { name: /^Try again/ });
+  await showReturned(page, isMobile);
+  await button(lent, "Mark returned: Momo").press("Enter");
+  await expect(button(lent, "Returned: Momo")).toBeVisible();
+  await page.request.delete(`/api/v1/loans/${loanIds[1]}`);
+  await page.clock.fastForward(checkMark);
+  await button(lent, "Undo: Momo").press("Enter");
+  await expect(toasts(page)).toContainText("This loan no longer exists.");
+  await expect(page.getByRole("link", { name: "Momo" })).toHaveCount(0);
+  await expect(tryAgain).toHaveCount(0);
+  await expect(lent.getByRole("link", { name: "Dune" })).toBeFocused();
+
+  await page.goto("/loans");
+  await lent.getByRole("link", { name: "Dune" }).click();
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await button(copies, "Mark returned: Dune").click();
+  await expect(button(copies, "Returned: Dune")).toBeVisible();
+  await lendCopy(page, copyIds[0] ?? "", { name: "Tobias" });
+  await page.clock.fastForward(checkMark);
+  await button(copies, "Undo: Dune").click();
+  await expect(toasts(page)).toContainText("This copy is already lent out.");
+  await expect(copies.getByText(/^Tobias/).first()).toBeAttached();
+  await expect(button(copies, "Mark returned: Dune")).toBeVisible();
+  await expect(tryAgain).toHaveCount(0);
+});
+
+test("an undo tells when the copy was removed meanwhile", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const added = await page.request.post(`/api/v1/books/${book.id}/copies`, {
+    data: {},
+  });
+  expect(added.status()).toBe(201);
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  const row = copies.getByRole("listitem").filter({ hasText: "Undo" });
+  await button(copies, "Mark returned: Dune").click();
+  await row.getByRole("button", { name: /^More for/ }).click();
+  await page.getByRole("menuitem", { name: "Remove this copy" }).click();
+  await button(page.getByRole("dialog"), "Remove copy").click();
+  await button(toasts(page), "Undo").click();
+  await expect(toasts(page)).toContainText(
+    "This copy is no longer in the library.",
+  );
+  await expect(button(toasts(page), "Try again")).toHaveCount(0);
+});
+
+test("a failed return is forgotten once the book is back", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
+  await page.goto(`/books/${book.id}`);
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await failOnce(page, "**/api/v1/loans/*/return");
+  await button(copies, "Mark returned: Dune").click();
+  await expect(copies.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await copies.getByRole("button", { name: /^More for/ }).click();
+  await page
+    .getByRole("menuitem", { name: "Returned on another day…" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await button(dialog, "Mark returned").click();
+  await expect(button(copies, "Lend")).toBeVisible();
+  await expect(copies.getByRole("alert")).toHaveCount(0);
+
+  await button(copies, "Lend").click();
+  await button(dialog, "Lena K.").click();
+  await button(dialog, "Lend to Lena K.").click();
+  await expect(button(copies, "Mark returned: Dune")).toBeVisible();
+  await expect(copies.getByRole("alert")).toHaveCount(0);
+});
+
+test("a return that somebody else has recorded stays as it is", async ({
+  page,
+  isMobile,
+}) => {
+  await page.clock.install();
+  const { lent, loanIds } = await openLoans(page, "Dune", "Momo");
+  await expect(button(lent, "Mark returned: Dune")).toBeVisible();
+  await returnLoan(page, loanIds[0] ?? "", "2026-11-01");
+  await button(lent, "Mark returned: Dune").click();
+  await expect(button(lent, "Returned: Dune")).toBeVisible();
+  await page.clock.fastForward(checkMark);
+  await expect(lent.getByRole("link", { name: "Dune" })).toHaveCount(0);
+  await showReturned(page, isMobile);
+  const returned = section(page, /^Returned/);
+  await expect(
+    returned.getByText(/Nov 1, 2026/).filter({ visible: true }),
+  ).toHaveCount(1);
+
+  // The book page finds no loan at all by then.
+  await lent.getByRole("link", { name: "Momo" }).click();
+  const copies = page.getByRole("region", { name: "Copies and files" });
+  await expect(button(copies, "Mark returned: Momo")).toBeVisible();
+  await returnLoan(page, loanIds[1] ?? "", "2026-11-02");
+  await button(copies, "Mark returned: Momo").click();
+  await expect(button(copies, "Returned: Momo")).toBeVisible();
+  await expect(copies.getByText("On the shelf")).toBeAttached();
+  await expect(copies.getByRole("alert")).toHaveCount(0);
+  await page.clock.fastForward(checkMark);
+  await expect(button(copies, "Lend")).toBeVisible();
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
 test("a refused return says why beside its button", async ({ page }) => {
@@ -309,19 +430,27 @@ test("a returned book can be taken back from the next page", async ({
   page,
 }) => {
   const { lent, copyIds } = await openLoans(page, "Dune");
-  const library = page.getByRole("link", { name: "Library", exact: true });
-  await button(lent, "Mark returned: Dune").click();
-  await expect(button(lent, "Returned: Dune")).toBeVisible();
-  await library.click();
-  await expect(page).toHaveURL(/\/library$/);
-  await expect(toasts(page)).toContainText("Marked as returned");
-  const again = await lendCopy(page, copyIds[0] ?? "", { name: "Tobias" });
+  const returnAndLeave = async () => {
+    await page.getByRole("link", { name: "Loans", exact: true }).click();
+    await button(lent, "Mark returned: Dune").click();
+    await expect(button(lent, "Returned: Dune")).toBeVisible();
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(toasts(page)).toContainText("Marked as returned");
+  };
+  await returnAndLeave();
+  await failOnce(page, "**/api/v1/loans/*");
   await button(toasts(page), "Undo").click();
-  await expect(toasts(page)).toContainText("This copy is already lent out.");
-  await returnLoan(page, again.id);
+  await expect(toasts(page)).toContainText("The server cannot be reached.");
   await button(toasts(page), "Try again").click();
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
   await expect.poll(() => titlesOn(page, "lent")).toEqual(["Dune"]);
+
+  await returnAndLeave();
+  await lendCopy(page, copyIds[0] ?? "", { name: "Tobias" });
+  await button(toasts(page), "Undo").click();
+  await expect(toasts(page)).toContainText("This copy is already lent out.");
+  await expect(button(toasts(page), "Try again")).toHaveCount(0);
 });
 
 test("the message with Undo goes when its ring has run out", async ({

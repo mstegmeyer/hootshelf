@@ -1,11 +1,19 @@
 import { todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../../components/ui/action-button";
 import { type Action, useAction } from "../../components/ui/use-action";
-import { api, unwrap } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
+import { isNotFoundError } from "../../lib/query-client";
 import { refreshLoans } from "./queries";
 import { useLoanErrorMessage } from "./use-loan-error-message";
+
+/** The loan or its copy is gone, or the copy is lent to somebody else. */
+const isFinal = (error: Error) =>
+  isNotFoundError(error) ||
+  (error instanceof ApiError &&
+    (error.code === "copy_lent" || error.code === "conflict"));
 
 /**
  * Marks a loan returned, and takes that back while "Undo" is on offer. The
@@ -18,8 +26,11 @@ export function useReturn({
   onReturned,
   onOver,
 }: {
-  /** Looked up only on the press: a copy does not name its loan. */
-  loanId: () => Promise<string>;
+  /**
+   * Looked up only on the press: a copy does not name its loan. None when
+   * somebody else has marked it returned meanwhile.
+   */
+  loanId: () => Promise<string | undefined>;
   /** Today, if left out. */
   endedOn?: string;
   onReturned: () => void;
@@ -27,20 +38,33 @@ export function useReturn({
 }) {
   const { t } = useTranslation("loans");
   const queryClient = useQueryClient();
+  const loanErrorMessage = useLoanErrorMessage();
+  // The lists show what has become of the loan before the button goes.
+  const onError = (error: Error) =>
+    isFinal(error) ? refreshLoans(queryClient) : undefined;
   // Mutations, so that an expired session leads to the sign-in page. Without a
   // connection they fail at once, which the button can say.
   const giveBack = useMutation({
     networkMode: "always",
-    mutationFn: async () =>
-      unwrap(
+    onError,
+    /** The `id` of the loan if this has returned it, and not somebody else. */
+    mutationFn: async () => {
+      const id = await loanId();
+      if (!id) return undefined;
+      const day = endedOn ?? todayIso();
+      const loan = await unwrap(
         api.loans[":id"].return.$post({
-          param: { id: await loanId() },
-          json: { endedOn: endedOn ?? todayIso() },
+          param: { id },
+          json: { endedOn: day },
         }),
-      ),
+      );
+      // The server keeps the day of a loan that is returned already.
+      return loan.endedOn === day ? id : undefined;
+    },
   });
   const reopen = useMutation({
     networkMode: "always",
+    onError,
     mutationFn: (id: string) =>
       unwrap(
         api.loans[":id"].$patch({ param: { id }, json: { endedOn: null } }),
@@ -48,18 +72,21 @@ export function useReturn({
   });
   return useAction({
     run: async () => {
-      const loan = await giveBack.mutateAsync();
+      const returned = await giveBack.mutateAsync();
       onReturned();
       void refreshLoans(queryClient);
-      return loan;
+      return returned;
     },
-    undo: async (loan) => {
-      await reopen.mutateAsync(loan.id);
+    canUndo: (returned) => returned !== undefined,
+    undo: async (returned) => {
+      if (returned) await reopen.mutateAsync(returned);
       await refreshLoans(queryClient);
     },
     settled: onOver,
     gone: t("return.done"),
-    errorMessage: useLoanErrorMessage(),
+    isFinal,
+    errorMessage: (error) =>
+      isNotFoundError(error) ? t("loanGone") : loanErrorMessage(error),
   });
 }
 
@@ -75,6 +102,8 @@ export function ReturnButton({
   className?: string;
 }) {
   const { t } = useTranslation("loans");
+  // A row outlives its button, which must not come back with an old failure.
+  useLayoutEffect(() => action.leave, [action.leave]);
   return (
     <ActionButton
       action={action}

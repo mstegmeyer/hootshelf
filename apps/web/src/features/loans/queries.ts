@@ -25,13 +25,15 @@ export const loansQuery = (list: LoanList) =>
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
-/** The `id` of a copy's active loan, which the book page does not know. */
+/**
+ * The `id` of a copy's active loan, which the book page does not know. None
+ * when the copy has come back meanwhile.
+ */
 export const fetchCopyLoanId = async (copyId: string) => {
   const { items } = await unwrap(
     api.loans.lent.$get({ query: { copyId, limit: "1" } }),
   );
-  if (!items[0]) throw new Error("The copy is not lent out any more");
-  return items[0].id;
+  return items[0]?.id;
 };
 
 /** Refreshes everything that shows loans: lists, people, books and the library. */

@@ -11,6 +11,7 @@ export function useLoanErrorMessage() {
       if (error.code === "due_before_start") return t("dueBeforeStart");
       if (error.code === "ends_before_start") return t("endBeforeStart");
       if (error.code === "copy_lent") return t("lend.copyLent");
+      if (error.code === "conflict") return t("copyGone");
     }
     return errorMessage(error);
   };

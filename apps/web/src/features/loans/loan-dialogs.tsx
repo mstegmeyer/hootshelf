@@ -57,7 +57,7 @@ export function ReturnDialog({
 
 type ReturnFormProps = {
   /** Looked up only when the user confirms. */
-  loanId: () => Promise<string>;
+  loanId: () => Promise<string | undefined>;
   startedOn: string;
   onDone: () => void;
 };

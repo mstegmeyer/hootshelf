@@ -118,6 +118,8 @@ export default {
   },
   deleted: "Ausleihe von „{{title}}“ gelöscht",
   loanOf: "Ausleihe von „{{title}}“",
+  loanGone: "Diese Ausleihe gibt es nicht mehr.",
+  copyGone: "Dieses Exemplar ist nicht mehr in der Bibliothek.",
   endBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn enden.",
   dueBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn fällig sein.",
   dueReminders: {

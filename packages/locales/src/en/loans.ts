@@ -112,6 +112,8 @@ const loans = {
   },
   deleted: "Loan of “{{title}}” deleted",
   loanOf: "The loan of “{{title}}”",
+  loanGone: "This loan no longer exists.",
+  copyGone: "This copy is no longer in the library.",
   endBeforeStart: "A loan cannot end before it starts.",
   dueBeforeStart: "A loan cannot be due before it starts.",
   dueReminders: {

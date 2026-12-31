@@ -114,6 +114,8 @@ export default {
   },
   deleted: "Prêt de « {{title}} » supprimé",
   loanOf: "Prêt de « {{title}} »",
+  loanGone: "Ce prêt n’existe plus.",
+  copyGone: "Cet exemplaire n’est plus dans la bibliothèque.",
   endBeforeStart: "Un prêt ne peut pas se terminer avant d’avoir commencé.",
   dueBeforeStart: "Le retour ne peut pas être prévu avant le début du prêt.",
   dueReminders: {

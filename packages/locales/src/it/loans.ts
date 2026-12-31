@@ -118,6 +118,8 @@ export default {
   },
   deleted: "Prestito di “{{title}}” eliminato",
   loanOf: "Prestito di “{{title}}”",
+  loanGone: "Questo prestito non esiste più.",
+  copyGone: "Questa copia non è più nella biblioteca.",
   endBeforeStart: "Un prestito non può finire prima di iniziare.",
   dueBeforeStart: "Un prestito non può scadere prima di iniziare.",
   dueReminders: {

@@ -118,6 +118,8 @@ export default {
   },
   deleted: "Uitlening van “{{title}}” verwijderd",
   loanOf: "Uitlening van “{{title}}”",
+  loanGone: "Deze uitlening bestaat niet meer.",
+  copyGone: "Dit exemplaar staat niet meer in de bibliotheek.",
   endBeforeStart: "Een uitlening kan niet voor de begindatum eindigen.",
   dueBeforeStart:
     "De uiterste datum kan niet voor het begin van de uitlening liggen.",
