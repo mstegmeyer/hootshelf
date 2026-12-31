@@ -306,6 +306,7 @@ const themedStyles = themed((colors) =>
       marginRight: -10,
     },
     button: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -314,6 +315,6 @@ const themedStyles = themed((colors) =>
       borderRadius: 22,
     },
     pressed: { opacity: 0.6 },
-    buttonLabel: { fontSize: 15, fontWeight: "600" },
+    buttonLabel: { flexShrink: 1, fontSize: 15, fontWeight: "600" },
   }),
 );
