@@ -1,5 +1,4 @@
 import { randomUUID } from "expo-crypto";
-import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
 import {
   type Actor,
   LocalRefusal,
@@ -8,6 +7,7 @@ import {
 import type { LocalDb } from "../../data/schema.ts";
 import { localDb } from "../../local-db.ts";
 import { getSession } from "../session/session.ts";
+import { feel } from "../shell/feel.ts";
 import { refresh } from "./refresh.ts";
 
 /**
@@ -26,7 +26,7 @@ export function saveChange(
     if (error instanceof LocalRefusal) return error.code;
     throw error;
   }
-  impactAsync(ImpactFeedbackStyle.Light);
+  feel("press");
   refresh();
   return null;
 }

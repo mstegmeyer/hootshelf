@@ -1,6 +1,5 @@
 import { normalizeIsbn } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
-import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +25,7 @@ import {
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
+import { feel } from "../shell/feel.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { Problem } from "../shell/problem.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
@@ -120,7 +120,7 @@ export function ScanScreen() {
     (offline?.isbn13 != null && offline.bookId === null);
 
   const onCode = (code: string) => {
-    impactAsync(ImpactFeedbackStyle.Medium);
+    feel("press");
     if (showing) return;
     if (!isBookBarcode(code)) {
       setNotIsbn(true);

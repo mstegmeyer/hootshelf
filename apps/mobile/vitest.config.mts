@@ -24,6 +24,7 @@ export default defineConfig({
       "src/features/player/player-engine.test.ts",
       "src/features/player/player-session.test.ts",
       "src/features/shell/announce.test.ts",
+      "src/features/shell/feel.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/shell/picker-handover.test.ts",
       "src/features/reader/footer-bottom.test.ts",
