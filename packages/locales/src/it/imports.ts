@@ -172,7 +172,6 @@ export default {
     start_one: "Importa {{count}} voce",
     start_other: "Importa {{count}} voci",
     nothingChosen: "Nessuna voce selezionata",
-    importing: "Importazione della cronologia di lettura…",
     discard: "Ricomincia",
     doneSummary:
       "Voci di lettura importate: {{readings}} (nuovi libri: {{books}}, voci saltate: {{skipped}}).",

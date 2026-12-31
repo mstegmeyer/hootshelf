@@ -1,12 +1,37 @@
-import { type ComponentProps, useId } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type MouseEvent,
+  useId,
+} from "react";
 import { cn } from "../../lib/cn";
 
 const selectClass =
-  "h-10 min-w-0 rounded-lg border border-control bg-surface px-3 text-ink text-sm disabled:border-border-strong disabled:bg-sidebar disabled:text-ink-muted";
+  "h-10 min-w-0 rounded-lg border border-control bg-surface px-3 text-ink text-sm disabled:border-border-strong disabled:bg-sidebar disabled:text-ink-muted aria-disabled:border-border-strong aria-disabled:bg-sidebar aria-disabled:text-ink-muted";
 
-/** A native select styled like the text fields. */
-export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(selectClass, className)} {...props} />;
+const opensList = [" ", "Enter", "ArrowUp", "ArrowDown"];
+
+/**
+ * A native select styled like the text fields. While it is `blocked` it keeps
+ * its focus and its `value`, and its list stays shut.
+ */
+export function Select({
+  className,
+  blocked,
+  ...props
+}: ComponentProps<"select"> & { blocked?: boolean }) {
+  const still = blocked && {
+    "aria-disabled": true,
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+    onKeyDown: (event: KeyboardEvent) => {
+      if (opensList.includes(event.key)) event.preventDefault();
+    },
+    // Letters choose without the list, and phones may open it all the same.
+    onChange: () => {},
+  };
+  return (
+    <select className={cn(selectClass, className)} {...props} {...still} />
+  );
 }
 
 export function SelectField({

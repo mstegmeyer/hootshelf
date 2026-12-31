@@ -166,7 +166,6 @@ const imports = {
     start_one: "Import {{count}} entry",
     start_other: "Import {{count}} entries",
     nothingChosen: "Nothing chosen to import",
-    importing: "Importing reading history…",
     discard: "Start over",
     doneSummary:
       "Imported {{readings}} reading entries ({{books}} new books added, {{skipped}} skipped).",

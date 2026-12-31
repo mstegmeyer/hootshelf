@@ -173,7 +173,6 @@ export default {
     start_one: "Importar {{count}} entrada",
     start_other: "Importar {{count}} entradas",
     nothingChosen: "Nada elegido para importar",
-    importing: "Importando historial de lectura…",
     discard: "Empezar de nuevo",
     doneSummary:
       "Entradas de lectura importadas: {{readings}} (libros nuevos: {{books}}; omitidas: {{skipped}}).",

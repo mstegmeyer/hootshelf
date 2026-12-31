@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   CheckCircle2,
-  LoaderCircle,
   Search,
   Star,
   TriangleAlert,
@@ -13,7 +12,6 @@ import {
   type ChangeEvent,
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
@@ -99,7 +97,6 @@ export function ReadingImportPage() {
   const format = useFormat();
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
-  const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const stopLookupRef = useRef(false);
 
@@ -322,32 +319,26 @@ export function ReadingImportPage() {
 
           <input
             ref={fileInputRef}
-            id={fileInputId}
             type="file"
             accept=".csv,text/csv"
+            aria-label={t("readingHistory.chooseFile")}
+            hidden
             onChange={handleFileChange}
-            disabled={parsing || resuming}
-            className="sr-only"
           />
 
-          <div className="flex items-center gap-3">
-            <label
-              htmlFor={fileInputId}
-              className={cn(
-                buttonVariants(),
-                (parsing || resuming) && "pointer-events-none opacity-60",
-              )}
-            >
-              {parsing || resuming ? (
-                <LoaderCircle aria-hidden size={16} className="animate-spin" />
-              ) : (
-                <Upload aria-hidden size={16} />
-              )}
-              {parsing
-                ? t("readingHistory.parsing")
-                : t("readingHistory.chooseFile")}
-            </label>
-          </div>
+          <Button
+            pending={parsing || resuming}
+            onClick={() => fileInputRef.current?.click()}
+            className="self-start"
+          >
+            <Upload aria-hidden size={16} />
+            {t("readingHistory.chooseFile")}
+          </Button>
+          {parsing && (
+            <p role="status" className="text-ink-muted text-sm">
+              {t("readingHistory.parsing")}
+            </p>
+          )}
 
           <FormError>{error ?? undefined}</FormError>
         </section>
@@ -383,26 +374,19 @@ export function ReadingImportPage() {
               <Button
                 variant="secondary"
                 onClick={handleDiscard}
-                disabled={applying || lookingUp}
+                blocked={applying || lookingUp}
               >
                 {t("readingHistory.discard")}
               </Button>
               <Button
                 onClick={handleApply}
-                disabled={applying || lookingUp || chosenCount === 0}
+                disabled={chosenCount === 0}
+                pending={applying}
+                blocked={lookingUp}
               >
-                {applying && (
-                  <LoaderCircle
-                    aria-hidden
-                    size={16}
-                    className="animate-spin"
-                  />
-                )}
-                {applying
-                  ? t("readingHistory.importing")
-                  : chosenCount === 0
-                    ? t("readingHistory.nothingChosen")
-                    : t("readingHistory.start", { count: chosenCount })}
+                {chosenCount === 0
+                  ? t("readingHistory.nothingChosen")
+                  : t("readingHistory.start", { count: chosenCount })}
               </Button>
             </div>
           </div>
@@ -439,7 +423,7 @@ export function ReadingImportPage() {
                 <Button
                   variant="secondary"
                   onClick={runCatalogueLookup}
-                  disabled={applying}
+                  blocked={applying}
                 >
                   <Search aria-hidden size={16} />
                   {completedLookups > 0
@@ -602,7 +586,7 @@ export function ReadingImportPage() {
                                 title: displayTitle,
                               })}
                               value={action}
-                              disabled={applying || lookingUp}
+                              blocked={applying || lookingUp}
                               onChange={(event) =>
                                 setRowAction(
                                   row.index,
