@@ -37,15 +37,32 @@ const loansOf = (query: LoansResult) =>
   query.data?.pages.flatMap((page) => page.items) ?? [];
 const totalOf = (query: LoansResult) => query.data?.pages[0]?.total ?? 0;
 
+/** How late a click on "Undo" can come and still be meant for it. */
+const lateClickMs = 500;
+
 /** The loans just marked returned, which keep their row while "Undo" is on offer. */
 function useKept() {
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [justGone, setJustGone] = useState<Loan[]>([]);
   return {
     loans,
     has: ({ id }: Loan) => loans.some((loan) => loan.id === id),
-    keep: (loan: Loan) => setLoans((loans) => [...loans, loan]),
+    keep: (loan: Loan) =>
+      setLoans((loans) =>
+        loans.some(({ id }) => id === loan.id) ? loans : [...loans, loan],
+      ),
     letGo: ({ id }: Loan) =>
       setLoans((loans) => loans.filter((loan) => loan.id !== id)),
+    rowHasGone: (gone: Loan) => {
+      setJustGone((loans) => [...loans, gone]);
+      setTimeout(
+        () => setJustGone((loans) => loans.filter((loan) => loan !== gone)),
+        lateClickMs,
+      );
+    },
+    /** Whether another book may have moved under the pointer just now. */
+    hasMoved: (list: LoanList) =>
+      justGone.some(({ direction }) => direction === list),
   };
 }
 type Kept = ReturnType<typeof useKept>;
@@ -302,14 +319,17 @@ function useReturnFromRow(loan: Loan, kept: Kept) {
     onReturned: () => kept.keep(loan),
     onOver: () => {
       const row = place.current?.closest("li, tr");
-      if (!row?.contains(document.activeElement)) {
+      if (!row) {
         kept.letGo(loan);
         return;
       }
-      const beside = controlBeside(row);
+      const hadFocus = row.contains(document.activeElement);
+      const beside = hadFocus ? controlBeside(row) : undefined;
       flushSync(() => kept.letGo(loan));
       // After an undo the row stays.
-      if (!row.isConnected) beside?.focus({ preventScroll: true });
+      if (row.isConnected) return;
+      kept.rowHasGone(loan);
+      beside?.focus({ preventScroll: true });
     },
   });
   return { action, place };
@@ -438,7 +458,10 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
             <ReturnButton
               action={action}
               book={loan.book.title}
-              className="h-9 px-3.5"
+              className={cn(
+                "h-9 px-3.5",
+                kept.hasMoved(list) && "pointer-events-none",
+              )}
             />
           )}
           <LoanMenu loan={loan} disabled={kept.has(loan)} />
@@ -519,7 +542,10 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
           <ReturnButton
             action={action}
             book={loan.book.title}
-            className="@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3"
+            className={cn(
+              "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3",
+              kept.hasMoved(list) && "pointer-events-none",
+            )}
           />
         )}
         <div className="-col-end-1 row-start-1">

@@ -412,6 +412,55 @@ test("a return that somebody else has recorded stays as it is", async ({
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
+test("a click on Undo that comes too late does not return the next book", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { lent } = await openLoans(page, "Dune", "Momo", "Stoner");
+  await button(lent, "Mark returned: Stoner").click();
+  await expect(button(lent, "Returned: Stoner")).toBeVisible();
+  await page.clock.fastForward(checkMark);
+  const place = await button(lent, "Undo: Stoner").boundingBox();
+  if (!place) throw new Error("Undo is not on the page");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") sent.push(request.method());
+  });
+
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + undoTime);
+  await expect(lent.getByRole("link", { name: "Stoner" })).toHaveCount(0);
+  const next = await button(lent, "Mark returned: Momo").boundingBox();
+  expect(next?.y).toBeCloseTo(place.y, 0);
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+  // The keyboard goes where the focus is, which has not moved by itself.
+  await button(lent, "Mark returned: Dune").press("Enter");
+  await expect.poll(() => titlesOn(page, "lent")).toEqual(["Momo"]);
+  expect(sent).toEqual(["POST"]);
+
+  await page.clock.resume();
+  await page.clock.fastForward(500);
+  await button(lent, "Mark returned: Momo").click();
+  await expect(button(lent, "Returned: Momo")).toBeVisible();
+});
+
+test("a returned book stands once after a press in the other layout", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the window is resized");
+  await page.clock.install();
+  const { lent } = await openLoans(page, "Dune");
+  await button(lent, "Mark returned: Dune").click();
+  await expect(button(lent, "Returned: Dune")).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 900 });
+  await button(lent, "Mark returned: Dune").click();
+  await expect(button(lent, "Returned: Dune")).toBeVisible();
+  await expect(
+    lent.getByRole("link", { name: "Dune", includeHidden: true }),
+  ).toHaveCount(2);
+});
+
 test("a refused return says why beside its button", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
