@@ -108,20 +108,92 @@ test("a deletion can be taken back, and leaving the page sends it", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(fantasy(page)).toHaveCount(0);
   await expect(genres(page).getByText("Fantasy deleted")).toBeVisible();
-  const announced = page
-    .locator("[aria-live=polite]")
-    .filter({ hasText: "Fantasy deleted" });
-  await expect(announced).toHaveCount(1);
   await undo(page).click();
   await expect(fantasy(page)).toBeVisible();
   await expect(undo(page)).toHaveCount(0);
-  await expect(announced).toHaveCount(0);
   expect(await genreKeys(page)).toContain("fantasy");
 
   await deleteFantasy(page);
   await expect(undo(page)).toBeVisible();
   await page.goto("about:blank");
   await expect.poll(() => genreKeys(page)).not.toContain("fantasy");
+});
+
+/** Notes each text that comes into the lasting region for screen readers. */
+async function listen(page: Page) {
+  await genres(page).waitFor();
+  await page.evaluate(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    for (const region of document.querySelectorAll("p[aria-live=polite]")) {
+      new MutationObserver((changes) => {
+        const isNew = changes.some(({ addedNodes }) => addedNodes.length > 0);
+        if (isNew && region.textContent) heard.push(region.textContent);
+      }).observe(region, { childList: true, subtree: true });
+    }
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+}
+
+/** Deletes the first "Fantasy" while the focus is on something else. */
+async function deleteFromElsewhere(page: Page) {
+  await fantasy(page).first().click();
+  const remove = page.getByRole("button", { name: "Delete genre" });
+  await remove.waitFor();
+  const elsewhere = page.getByRole("button", { name: "Add genre" });
+  await elsewhere.focus();
+  await remove.evaluate((button: HTMLElement) => button.click());
+  await expect(remove).toHaveCount(0);
+  await expect(elsewhere).toBeFocused();
+}
+
+test("a deletion is read out once: by the button, or without its focus by the region", async ({
+  page,
+}) => {
+  await openGenres(page);
+  const heard = await listen(page);
+  await deleteFantasy(page);
+  // Its name says it.
+  await expect(undo(page)).toBeFocused();
+  await undo(page).click();
+  await expect(fantasy(page)).toBeFocused();
+  expect(await heard()).toEqual([]);
+
+  await deleteFromElsewhere(page);
+  await expect.poll(heard).toEqual(["Fantasy deleted"]);
+});
+
+test("nothing of a deletion is left to read on the next page", async ({
+  page,
+}) => {
+  await openGenres(page);
+  await deleteFromElsewhere(page);
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(
+    page.locator("[aria-live]").filter({ hasText: "Fantasy deleted" }),
+  ).toHaveCount(0);
+});
+
+test("two deletions that are called the same are both read out", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/genres", async (route) => {
+    const response = await route.fetch();
+    const { items } = await response.json();
+    const horror = items.find(
+      (genre: { key: string }) => genre.key === "horror",
+    );
+    horror.name = "Fantasy";
+    await route.fulfill({ response, json: { items } });
+  });
+  await openGenres(page);
+  const heard = await listen(page);
+  await deleteFromElsewhere(page);
+  await deleteFromElsewhere(page);
+  await expect(undo(page)).toHaveCount(2);
+  await expect.poll(heard).toEqual(["Fantasy deleted", "Fantasy deleted"]);
 });
 
 test("Undo takes the focus and gives it back to the row", async ({ page }) => {

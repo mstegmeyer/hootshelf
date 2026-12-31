@@ -79,14 +79,19 @@ export function HeldRow({
   useLayoutEffect(() => {
     if (shown.current === state) return;
     shown.current = state;
-    announce(state === "slim" ? label : "");
     const element = row.current;
     if (!element) return;
     // What had the focus is gone and has left it to the page or to the dialog
     // around the row. Anywhere else it is not ours to take.
     const isFocusFree = document.activeElement?.contains(element);
     if (state === "slim") {
-      if (!isFocusFree) return;
+      // Another layout of the same list says it.
+      if (!element.checkVisibility()) return;
+      if (!isFocusFree) {
+        announce(label);
+        return;
+      }
+      // Reads out the label too, which is part of the button's name.
       focusIn(element);
       // What was pressed can stand far from the row, such as in a panel below.
       bringIntoView(element);
