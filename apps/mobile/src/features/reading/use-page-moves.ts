@@ -22,7 +22,7 @@ import { announce, announceNow } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
-import { isSidewaysDrag } from "./page-drag.ts";
+import { createTouchSense } from "./page-drag.ts";
 import { createMoves, type Drawn } from "./page-moves.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { useFinish } from "./use-finish.ts";
@@ -136,24 +136,31 @@ export function usePageMoves({
   useEffect(() => moves.leave, [moves]);
   const view = useSyncExternalStore(moves.subscribe, moves.view);
 
-  const [{ panHandlers }] = useState(() =>
-    PanResponder.create({
+  const [{ panHandlers }] = useState(() => {
+    const sense = createTouchSense();
+    return PanResponder.create({
+      // Asked with every finger that lands, whoever takes the touch then.
+      onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
+        if (nativeEvent.touches.length === 1) sense.land();
+        return false;
+      },
       // The page's scroll view would take a touch beside the open field, and
       // nothing within it could have that touch any more.
       onStartShouldSetPanResponder: () => moves.view().typed !== null,
-      onMoveShouldSetPanResponder: (_event, gesture) => isSidewaysDrag(gesture),
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        sense.isSideways(gesture),
       onPanResponderTerminationRequest: () => !moves.view().held,
       onPanResponderGrant: () => {
         if (moves.view().typed === null) moves.grab();
       },
       onPanResponderMove: (_event, gesture) => {
-        if (!moves.view().held && isSidewaysDrag(gesture)) moves.grab();
+        if (!moves.view().held && sense.isSideways(gesture)) moves.grab();
         moves.drag(gesture.dx);
       },
       onPanResponderRelease: (_event, gesture) => moves.letGo(gesture.dx),
       onPanResponderTerminate: moves.cancel,
-    }),
-  );
+    });
+  });
 
   const { lastMove, moved, held, typed, problem } = view;
   const shown = moved ?? reached;

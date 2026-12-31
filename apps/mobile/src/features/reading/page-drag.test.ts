@@ -1,20 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { isNextTick, isSidewaysDrag, typedPage } from "./page-drag.ts";
+import { createTouchSense, isNextTick, typedPage } from "./page-drag.ts";
 
-describe("isSidewaysDrag", () => {
+describe("createTouchSense", () => {
+  /** Whether the bar has the touch after each move of one finger. */
+  const touch = (...moves: [dx: number, dy: number][]) => {
+    const sense = createTouchSense();
+    return moves.map(([dx, dy]) => sense.isSideways({ dx, dy }));
+  };
+
   it("leaves a tap and a short slip to what is under the finger", () => {
-    expect(isSidewaysDrag({ dx: 0, dy: 0 })).toBe(false);
-    expect(isSidewaysDrag({ dx: 6.9, dy: 0 })).toBe(false);
+    expect(touch([0, 0], [6.9, 0], [6.9, 6.9])).toEqual([false, false, false]);
   });
 
   it("takes a finger that went seven points to either side", () => {
-    expect(isSidewaysDrag({ dx: 7, dy: 2 })).toBe(true);
-    expect(isSidewaysDrag({ dx: -7, dy: -2 })).toBe(true);
+    expect(touch([7, 2])).toEqual([true]);
+    expect(touch([-7, -2])).toEqual([true]);
   });
 
   it("leaves a finger that goes rather up or down to the list", () => {
-    expect(isSidewaysDrag({ dx: 8, dy: 20 })).toBe(false);
-    expect(isSidewaysDrag({ dx: -8, dy: -8 })).toBe(false);
+    expect(touch([8, 20])).toEqual([false]);
+    expect(touch([-8, -8])).toEqual([false]);
+  });
+
+  it("stays with what the finger did first until the next touch", () => {
+    expect(touch([2, 9], [40, 9])).toEqual([false, false]);
+    expect(touch([9, 2], [9, 40])).toEqual([true, true]);
+
+    const sense = createTouchSense();
+    sense.isSideways({ dx: 0, dy: 9 });
+    sense.land();
+    expect(sense.isSideways({ dx: 9, dy: 0 })).toBe(true);
   });
 });
 
