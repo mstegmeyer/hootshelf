@@ -48,8 +48,7 @@ export default {
   noLocation: "Geen locatie",
   loadMore: "Meer laden",
   markReturned: "Markeren als teruggebracht",
-  returnedFor: "{{title}} markeren als teruggebracht",
-  returnedShort: "Teruggebracht",
+  returned: "Teruggebracht",
   markReturnedShort: "Is terug",
   return: {
     title: "Markeren als teruggebracht",
@@ -90,6 +89,7 @@ export default {
   },
   menu: {
     label: "Meer voor {{title}}",
+    returnedOn: "Op een andere dag teruggebracht…",
     edit: "Uitlening bewerken",
     copyReminder: "Herinnering kopiëren",
     shareReminder: "Herinnering delen",

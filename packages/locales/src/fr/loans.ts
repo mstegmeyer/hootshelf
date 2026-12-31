@@ -44,8 +44,7 @@ export default {
   noLocation: "Sans emplacement",
   loadMore: "Charger plus",
   markReturned: "Marquer comme rendu",
-  returnedFor: "Marquer {{title}} comme rendu",
-  returnedShort: "Rendu",
+  returned: "Rendu",
   markReturnedShort: "Rendu",
   return: {
     title: "Marquer comme rendu",
@@ -86,6 +85,7 @@ export default {
   },
   menu: {
     label: "Options pour {{title}}",
+    returnedOn: "Rendu un autre jour…",
     edit: "Modifier le prêt",
     copyReminder: "Copier le rappel",
     shareReminder: "Partager le rappel",

@@ -34,9 +34,13 @@ send.
 ## When a book is back
 
 "Mark returned" ends a loan. It then moves to "Returned loans", with the days it
-lasted. "Edit loan" in the "…" menu changes the person, the dates and the note.
-"Delete loan" there is for one entered by mistake: it disappears from the
-history too.
+lasted. In the web app one press is enough: the book is back today, and for a few
+seconds "Undo" takes that back. For another day, choose "Returned on another
+day…" in the "…" menu.
+
+"Edit loan" in the "…" menu changes the person, the dates and the note. "Delete
+loan" there is for one entered by mistake: it disappears from the history too. In
+the web app, "Undo" brings it back for ten seconds.
 
 ## People
 

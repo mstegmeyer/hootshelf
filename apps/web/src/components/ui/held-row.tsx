@@ -19,22 +19,20 @@ const focusIn = (element: Element) =>
   element.querySelector<HTMLElement>(controls)?.focus({ preventScroll: true });
 
 /**
- * For a row that is away: the next row, or the one before, or without any what
- * comes after the list, or before it.
+ * For a row that is away or about to go: the next row, or the one before, or
+ * without any what comes after the list, or before it.
  */
-const focusBeside = (row: Element) => {
+export const controlBeside = (row: Element) => {
   const place = row.closest("[role=dialog], main") ?? document;
   const all = [...place.querySelectorAll<HTMLElement>(controls)].filter(
-    (control) => control.checkVisibility(),
+    (control) => control.checkVisibility() && !row.contains(control),
   );
   const isAfter = (control: Element) =>
     row.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING;
   const after = all.filter(isAfter);
   const before = all.filter((control) => !isAfter(control)).reverse();
   const isInList = (control: Element) => row.parentElement?.contains(control);
-  const control =
-    after.find(isInList) ?? before.find(isInList) ?? after[0] ?? before[0];
-  control?.focus({ preventScroll: true });
+  return after.find(isInList) ?? before.find(isInList) ?? after[0] ?? before[0];
 };
 
 /** In the middle, clear of the bars at the edges of the screen. */
@@ -98,7 +96,7 @@ export function HeldRow({
     } else if (!undoHadFocus.current) {
       return;
     } else if (state === "gone") {
-      focusBeside(element);
+      controlBeside(element)?.focus({ preventScroll: true });
       focusLeftOn.current = document.activeElement;
     } else if (isFocusFree || document.activeElement === focusLeftOn.current) {
       focusIn(element);

@@ -48,8 +48,7 @@ export default {
   noLocation: "Kein Ort",
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
-  returnedFor: "{{title}} als zurückgegeben markieren",
-  returnedShort: "Zurückgegeben",
+  returned: "Zurückgegeben",
   markReturnedShort: "Zurückgeben",
   return: {
     title: "Als zurückgegeben markieren",
@@ -90,6 +89,7 @@ export default {
   },
   menu: {
     label: "Mehr zu {{title}}",
+    returnedOn: "An einem anderen Tag zurückgegeben…",
     edit: "Ausleihe bearbeiten",
     copyReminder: "Erinnerung kopieren",
     shareReminder: "Erinnerung teilen",

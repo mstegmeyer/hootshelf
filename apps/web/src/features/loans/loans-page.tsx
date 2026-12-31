@@ -9,12 +9,14 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
+import { ActionReason } from "../../components/ui/action-button";
 import { Button, buttonVariants } from "../../components/ui/button";
-import { HeldRow } from "../../components/ui/held-row";
+import { controlBeside, HeldRow } from "../../components/ui/held-row";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -22,9 +24,11 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
+import { withKept } from "./kept-loans";
 import { LendBookDialog } from "./lend-dialog";
-import { heldLoan, LoanMenu, ReturnDialog } from "./loan-dialogs";
+import { heldLoan, LoanMenu } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
+import { ReturnButton, useReturn } from "./return-button";
 
 const useLoans = (list: LoanList) => useInfiniteQuery(loansQuery(list));
 type LoansResult = ReturnType<typeof useLoans>;
@@ -32,6 +36,19 @@ type LoansResult = ReturnType<typeof useLoans>;
 const loansOf = (query: LoansResult) =>
   query.data?.pages.flatMap((page) => page.items) ?? [];
 const totalOf = (query: LoansResult) => query.data?.pages[0]?.total ?? 0;
+
+/** The loans just marked returned, which keep their row while "Undo" is on offer. */
+function useKept() {
+  const [loans, setLoans] = useState<Loan[]>([]);
+  return {
+    loans,
+    has: ({ id }: Loan) => loans.some((loan) => loan.id === id),
+    keep: (loan: Loan) => setLoans((loans) => [...loans, loan]),
+    letGo: ({ id }: Loan) =>
+      setLoans((loans) => loans.filter((loan) => loan.id !== id)),
+  };
+}
+type Kept = ReturnType<typeof useKept>;
 
 /** Opens the add dialog of the Library for a book someone lent us. */
 const addBorrowed = {
@@ -46,6 +63,7 @@ export function LoansPage() {
   const borrowed = useLoans("borrowed");
   const returned = useLoans("returned");
   const [showReturned, setShowReturned] = useState(false);
+  const kept = useKept();
 
   const summary = [
     t("summary.lent", { count: totalOf(lent) }),
@@ -89,11 +107,17 @@ export function LoansPage() {
             the People card wraps below them until they have room to spare
             beside it (from about 1565 px). */}
         <div className="flex min-w-0 flex-[999_1_960px] flex-col gap-3 md:gap-8">
-          <Section list="lent" title={t("sections.lent")} query={lent} />
+          <Section
+            list="lent"
+            title={t("sections.lent")}
+            query={lent}
+            kept={kept}
+          />
           <Section
             list="borrowed"
             title={t("sections.borrowed")}
             query={borrowed}
+            kept={kept}
             action={
               <Link
                 {...addBorrowed}
@@ -123,6 +147,7 @@ export function LoansPage() {
             list="returned"
             title={t("sections.returned")}
             query={returned}
+            kept={kept}
             className={cn(!showReturned && "max-md:hidden")}
           />
         </div>
@@ -136,17 +161,19 @@ function Section({
   list,
   title,
   query,
+  kept,
   action,
   className,
 }: {
   list: LoanList;
   title: string;
   query: LoansResult;
+  kept: Kept;
   action?: ReactNode;
   className?: string;
 }) {
   const { t } = useTranslation("loans");
-  const loans = loansOf(query);
+  const loans = withKept(list, loansOf(query), kept.loans, todayIso());
   const headingId = `loans-${list}`;
 
   return (
@@ -174,8 +201,8 @@ function Section({
         </p>
       ) : (
         <>
-          <LoanTable list={list} loans={loans} />
-          <LoanCards list={list} loans={loans} />
+          <LoanTable list={list} loans={loans} kept={kept} />
+          <LoanCards list={list} loans={loans} kept={kept} />
         </>
       )}
       <LoadMore list={query}>{t("loadMore")}</LoadMore>
@@ -267,34 +294,25 @@ function BookTitle({ loan, className }: { loan: Loan; className?: string }) {
   );
 }
 
-function MarkReturned({
-  loan,
-  label,
-  className,
-}: {
-  loan: Loan;
-  label: string;
-  className: string;
-}) {
-  const { t } = useTranslation("loans");
-  const text = useLoanText();
-  return (
-    <ReturnDialog
-      loanId={async () => loan.id}
-      startedOn={loan.startedOn}
-      book={loan.book.title}
-      who={text.who(loan)}
-      trigger={
-        <Button
-          variant="secondary"
-          aria-label={t("returnedFor", { title: loan.book.title })}
-          className={cn("whitespace-nowrap", className)}
-        >
-          {label}
-        </Button>
+/** The return of the loan in a row, which goes when that cannot be undone any more. */
+function useReturnFromRow(loan: Loan, kept: Kept) {
+  const place = useRef<HTMLDivElement>(null);
+  const action = useReturn({
+    loanId: async () => loan.id,
+    onReturned: () => kept.keep(loan),
+    onOver: () => {
+      const row = place.current?.closest("li, tr");
+      if (!row?.contains(document.activeElement)) {
+        kept.letGo(loan);
+        return;
       }
-    />
-  );
+      const beside = controlBeside(row);
+      flushSync(() => kept.letGo(loan));
+      // After an undo the row stays.
+      if (!row.isConnected) beside?.focus({ preventScroll: true });
+    },
+  });
+  return { action, place };
 }
 
 // The lists are tables from 832 px of their own width, which the lent table
@@ -310,9 +328,10 @@ const th = cn(
 );
 const td = cell;
 
-function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
+type LoanListProps = { list: LoanList; loans: Loan[]; kept: Kept };
+
+function LoanTable({ list, loans, kept }: LoanListProps) {
   const { t } = useTranslation("loans");
-  const text = useLoanText();
   if (loans.length === 0) return null;
 
   return (
@@ -355,68 +374,7 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
         </thead>
         <tbody>
           {loans.map((loan) => (
-            <HeldRow
-              key={loan.id}
-              as="tr"
-              held={heldLoan(loan)}
-              label={t("deleted", { title: loan.book.title })}
-              className="border-border border-t"
-              slimClassName="px-4 py-1"
-            >
-              <td className={td}>
-                <div className="flex items-center gap-3">
-                  {list !== "returned" && (
-                    <Cover loan={loan} className="h-12 w-8" />
-                  )}
-                  <div className="min-w-0">
-                    <BookTitle loan={loan} />
-                    <div className="text-[13px] text-ink-muted leading-[18px]">
-                      {text.byline(loan)}
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td className={cn(td, name)}>
-                {list === "returned" ? text.who(loan) : loan.contact.name}
-              </td>
-              <td className={cn(td, "whitespace-nowrap")}>
-                {list === "returned" ? (
-                  text.period(loan)
-                ) : (
-                  <>
-                    <div>{text.date(loan.startedOn)}</div>
-                    <div className="text-[13px] text-ink-muted leading-[18px]">
-                      {text.since(loan)}
-                    </div>
-                    {loan.dueOn && (
-                      <div className="text-[13px] text-ink-muted leading-[18px]">
-                        <Due loan={loan} />
-                      </div>
-                    )}
-                  </>
-                )}
-              </td>
-              {list === "lent" && (
-                <td className={cn(td, name)}>{text.place(loan)}</td>
-              )}
-              {list === "returned" && (
-                <td className={cn(td, "text-right tabular-nums")}>
-                  {text.days(loan)}
-                </td>
-              )}
-              <td className={td}>
-                <div className="flex items-center justify-end gap-1">
-                  {list !== "returned" && (
-                    <MarkReturned
-                      loan={loan}
-                      label={t("markReturned")}
-                      className="h-9 px-3.5"
-                    />
-                  )}
-                  <LoanMenu loan={loan} />
-                </div>
-              </td>
-            </HeldRow>
+            <LoanTableRow key={loan.id} list={list} loan={loan} kept={kept} />
           ))}
         </tbody>
       </table>
@@ -424,12 +382,93 @@ function LoanTable({ list, loans }: { list: LoanList; loans: Loan[] }) {
   );
 }
 
-function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
+type LoanRowProps = { list: LoanList; loan: Loan; kept: Kept };
+
+function LoanTableRow({ list, loan, kept }: LoanRowProps) {
   const { t } = useTranslation("loans");
   const text = useLoanText();
-  if (loans.length === 0) return null;
+  const { action, place } = useReturnFromRow(loan, kept);
 
-  const note = (loan: Loan) =>
+  return (
+    <HeldRow
+      as="tr"
+      held={heldLoan(loan)}
+      label={t("deleted", { title: loan.book.title })}
+      className="border-border border-t"
+      slimClassName="px-4 py-1"
+    >
+      <td className={td}>
+        <div className="flex items-center gap-3">
+          {list !== "returned" && <Cover loan={loan} className="h-12 w-8" />}
+          <div className="min-w-0">
+            <BookTitle loan={loan} />
+            <div className="text-[13px] text-ink-muted leading-[18px]">
+              {text.byline(loan)}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className={cn(td, name)}>
+        {list === "returned" ? text.who(loan) : loan.contact.name}
+      </td>
+      <td className={cn(td, "whitespace-nowrap")}>
+        {list === "returned" ? (
+          text.period(loan)
+        ) : (
+          <>
+            <div>{text.date(loan.startedOn)}</div>
+            <div className="text-[13px] text-ink-muted leading-[18px]">
+              {text.since(loan)}
+            </div>
+            {loan.dueOn && (
+              <div className="text-[13px] text-ink-muted leading-[18px]">
+                <Due loan={loan} />
+              </div>
+            )}
+          </>
+        )}
+      </td>
+      {list === "lent" && <td className={cn(td, name)}>{text.place(loan)}</td>}
+      {list === "returned" && (
+        <td className={cn(td, "text-right tabular-nums")}>{text.days(loan)}</td>
+      )}
+      <td className={td}>
+        <div ref={place} className="flex items-center justify-end gap-1">
+          {list !== "returned" && (
+            <ReturnButton
+              action={action}
+              book={loan.book.title}
+              className="h-9 px-3.5"
+            />
+          )}
+          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+        </div>
+        {/* Without a say in how wide the column is. */}
+        <div className="w-0 min-w-full pt-1 text-right empty:hidden">
+          <ActionReason action={action} />
+        </div>
+      </td>
+    </HeldRow>
+  );
+}
+
+function LoanCards({ list, loans, kept }: LoanListProps) {
+  if (loans.length === 0) return null;
+  return (
+    <ul className="@min-[832px]:hidden rounded-xl border border-border bg-surface">
+      {loans.map((loan) => (
+        <LoanCard key={loan.id} list={list} loan={loan} kept={kept} />
+      ))}
+    </ul>
+  );
+}
+
+function LoanCard({ list, loan, kept }: LoanRowProps) {
+  const { t } = useTranslation("loans");
+  const text = useLoanText();
+  const { action, place } = useReturnFromRow(loan, kept);
+
+  const note =
     list === "returned" ? (
       <>
         {loan.direction === "lent" ? (
@@ -453,36 +492,43 @@ function LoanCards({ list, loans }: { list: LoanList; loans: Loan[] }) {
     );
 
   return (
-    <ul className="@min-[832px]:hidden rounded-xl border border-border bg-surface">
-      {loans.map((loan) => (
-        <HeldRow
-          key={loan.id}
-          held={heldLoan(loan)}
-          label={t("deleted", { title: loan.book.title })}
-          className="flex items-center gap-3 border-border border-t py-2.5 pr-1.5 pl-3.5 first:border-t-0"
-        >
-          <Cover loan={loan} className="h-[54px] w-9" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <BookTitle loan={loan} className="truncate text-[15px] leading-5" />
-            <span className="truncate text-[13px] text-ink-muted leading-[18px]">
-              {note(loan)}
+    <HeldRow
+      held={heldLoan(loan)}
+      label={t("deleted", { title: loan.book.title })}
+      className="border-border border-t py-2.5 pr-1.5 pl-3.5 first:border-t-0"
+    >
+      {/* The button goes under the text where it would leave that no room, and
+          with large letters it gets the whole width. */}
+      <div
+        ref={place}
+        className="grid @min-[35rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5"
+      >
+        <Cover loan={loan} className="h-[54px] w-9" />
+        <div className="flex flex-col gap-0.5">
+          <BookTitle loan={loan} className="truncate text-[15px] leading-5" />
+          <span className="truncate text-[13px] text-ink-muted leading-[18px]">
+            {note}
+          </span>
+          {list !== "returned" && loan.dueOn && (
+            <span className="text-[13px] text-ink-muted leading-[18px]">
+              <Due loan={loan} />
             </span>
-            {list !== "returned" && loan.dueOn && (
-              <span className="text-[13px] text-ink-muted leading-[18px]">
-                <Due loan={loan} />
-              </span>
-            )}
-          </div>
-          {list !== "returned" && (
-            <MarkReturned
-              loan={loan}
-              label={t("returnedShort")}
-              className="h-11 rounded-[10px] px-3"
-            />
           )}
-          <LoanMenu loan={loan} />
-        </HeldRow>
-      ))}
-    </ul>
+        </div>
+        {list !== "returned" && (
+          <ReturnButton
+            action={action}
+            book={loan.book.title}
+            className="@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3"
+          />
+        )}
+        <div className="-col-end-1 row-start-1">
+          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+        </div>
+        <div className="@xs:col-start-2 -col-end-1 col-start-1 empty:hidden @min-[35rem]:text-right">
+          <ActionReason action={action} />
+        </div>
+      </div>
+    </HeldRow>
   );
 }

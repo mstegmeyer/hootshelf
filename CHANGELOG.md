@@ -12,6 +12,7 @@ Older versions are described on the
 
 - **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
 - **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
+- **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 
 ## 1.2.1
 

@@ -42,8 +42,7 @@ const loans = {
   noLocation: "No location",
   loadMore: "Load more",
   markReturned: "Mark returned",
-  returnedFor: "Mark {{title}} as returned",
-  returnedShort: "Returned",
+  returned: "Returned",
   markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",
@@ -84,6 +83,7 @@ const loans = {
   },
   menu: {
     label: "More for {{title}}",
+    returnedOn: "Returned on another day…",
     edit: "Edit loan",
     copyReminder: "Copy reminder",
     shareReminder: "Share reminder",

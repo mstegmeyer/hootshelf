@@ -1,54 +1,61 @@
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button, rowButton } from "../../components/ui/button";
 import { LendCopyDialog } from "../loans/lend-dialog";
-import { ReturnDialog } from "../loans/loan-dialogs";
-import { fetchCopyLoan } from "../loans/queries";
+import { fetchCopyLoanId } from "../loans/queries";
+import { ReturnButton, useReturn } from "../loans/return-button";
 import type { BookDetail, CopyDetail } from "./queries";
 
-/** Loan buttons in a copy's row: "Lend", or "Mark returned" while it is lent. */
+/** The return of a lent copy, for its `CopyLoanActions`. */
+export function useCopyReturn(copy: CopyDetail) {
+  const place = useRef<HTMLDivElement>(null);
+  const [canUndo, setCanUndo] = useState(false);
+  const action = useReturn({
+    loanId: () => fetchCopyLoanId(copy.id),
+    onReturned: () => setCanUndo(true),
+    onOver: () => {
+      if (!place.current?.contains(document.activeElement)) {
+        setCanUndo(false);
+        return;
+      }
+      flushSync(() => setCanUndo(false));
+      // "Lend" now, or the same button after an undo.
+      place.current.querySelector("button")?.focus();
+    },
+  });
+  return { action, canUndo, place };
+}
+
+/**
+ * Loan buttons in a copy's row: "Lend", or "Mark returned" while it is lent
+ * and until that cannot be undone any more.
+ */
 export function CopyLoanActions({
   book,
   copy,
+  giveBack: { action, canUndo, place },
 }: {
   book: BookDetail;
   copy: CopyDetail;
+  giveBack: ReturnType<typeof useCopyReturn>;
 }) {
   const { t } = useTranslation("loans");
-
-  if (!copy.loan) {
-    return (
-      <LendCopyDialog
-        book={book}
-        copy={copy}
-        trigger={
-          <Button variant="secondary" className={rowButton}>
-            {t("lend.submit")}
-          </Button>
-        }
-      />
-    );
-  }
-
   return (
-    <ReturnDialog
-      startedOn={copy.loan.startedOn}
-      book={book.title}
-      who={t("lentToName", { name: copy.loan.contactName })}
-      loanId={async () => {
-        const loan = await fetchCopyLoan(copy.id);
-        if (!loan) throw new Error("The copy is not lent out any more");
-        return loan.id;
-      }}
-      trigger={
-        <Button
-          variant="secondary"
-          aria-label={t("returnedFor", { title: book.title })}
-          className={rowButton}
-        >
-          <span className="md:hidden">{t("returnedShort")}</span>
-          <span className="hidden md:inline">{t("markReturned")}</span>
-        </Button>
-      }
-    />
+    <div ref={place} className="flex min-w-0">
+      {copy.loan || canUndo ? (
+        <ReturnButton action={action} book={book.title} className={rowButton} />
+      ) : (
+        <LendCopyDialog
+          book={book}
+          copy={copy}
+          trigger={
+            <Button variant="secondary" className={rowButton}>
+              {t("lend.submit")}
+            </Button>
+          }
+        />
+      )}
+    </div>
   );
 }

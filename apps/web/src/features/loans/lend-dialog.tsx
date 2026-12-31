@@ -14,15 +14,15 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
-import { ApiError, api, unwrap } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { householdQuery, myReadingQuery } from "../reading/queries";
-import { useLoanErrorMessage } from "./loan-dialogs";
 import { refreshLoans } from "./queries";
+import { useLoanErrorMessage } from "./use-loan-error-message";
 
 export function useCopyName() {
   const { t } = useTranslation("books");
@@ -106,12 +106,7 @@ function LendForm({
         onChange={(event) => setNote(event.target.value)}
         maxLength={500}
       />
-      <FormError>
-        {lend.error &&
-          (lend.error instanceof ApiError && lend.error.code === "copy_lent"
-            ? t("lend.copyLent")
-            : errorMessage(lend.error))}
-      </FormError>
+      <FormError>{lend.error && errorMessage(lend.error)}</FormError>
       <DialogFooter>
         <Button type="submit" disabled={!name} pending={lend.isPending}>
           {name ? t("lend.submitTo", { name }) : t("lend.submit")}

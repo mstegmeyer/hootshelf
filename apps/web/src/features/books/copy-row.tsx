@@ -1,11 +1,14 @@
 import { formatPath, fromIsoDate } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ActionReason } from "../../components/ui/action-button";
 import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { ReturnDialog } from "../loans/loan-dialogs";
+import { fetchCopyLoanId } from "../loans/queries";
 import { MoveCopyDialog, RemoveCopyDialog } from "./copy-dialogs";
-import { CopyLoanActions } from "./copy-loan-actions";
+import { CopyLoanActions, useCopyReturn } from "./copy-loan-actions";
 import { dangerItem, ListRow, rowDetail } from "./list-row";
 import type { BookDetail, CopyDetail } from "./queries";
 import { StatusLine } from "./status-line";
@@ -18,10 +21,11 @@ export function CopyRow({
   book: BookDetail;
   copy: CopyDetail;
 }) {
-  const { t } = useTranslation("books");
+  const { t } = useTranslation(["books", "loans"]);
   const format = useFormat();
-  const [dialog, setDialog] = useState<"move" | "remove">();
+  const [dialog, setDialog] = useState<"returnedOn" | "move" | "remove">();
   const close = () => setDialog(undefined);
+  const giveBack = useCopyReturn(copy);
   const place = copy.location ? (
     <StatusLine icon="location">{formatPath(copy.location.path)}</StatusLine>
   ) : (
@@ -59,9 +63,14 @@ export function CopyRow({
             {lent || t("copies.onShelf")}
           </span>
         }
-        action={<CopyLoanActions book={book} copy={copy} />}
+        action={<CopyLoanActions book={book} copy={copy} giveBack={giveBack} />}
+        reason={<ActionReason action={giveBack.action} />}
         menu={
-          !copy.loan && (
+          copy.loan ? (
+            <DropdownMenuItem onSelect={() => setDialog("returnedOn")}>
+              {t("loans:menu.returnedOn")}
+            </DropdownMenuItem>
+          ) : (
             <>
               <DropdownMenuItem onSelect={() => setDialog("move")}>
                 {t("copies.move")}
@@ -86,6 +95,16 @@ export function CopyRow({
           {lent && <span className="md:hidden">{lent}</span>}
         </span>
       </ListRow>
+      {copy.loan && (
+        <ReturnDialog
+          loanId={() => fetchCopyLoanId(copy.id)}
+          startedOn={copy.loan.startedOn}
+          book={book.title}
+          who={t("loans:lentToName", { name: copy.loan.contactName })}
+          open={dialog === "returnedOn"}
+          onOpenChange={(open) => !open && close()}
+        />
+      )}
       {dialog === "move" && (
         <MoveCopyDialog book={book} copy={copy} onClose={close} />
       )}

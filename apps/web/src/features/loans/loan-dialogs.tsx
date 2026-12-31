@@ -1,14 +1,14 @@
 import { loanChanges, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
 import {
   DropdownMenu,
@@ -18,122 +18,103 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
-import { ApiError, api, unwrap } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { type HeldKey, useHeld } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { type Loan, refreshLoans } from "./queries";
+import { useReturn } from "./return-button";
+import { useLoanErrorMessage } from "./use-loan-error-message";
 
-/** A loan's refusals that the person can fix in the form, in words. */
-export function useLoanErrorMessage() {
-  const { t } = useTranslation("loans");
-  const errorMessage = useErrorMessage();
-  return (error: Error) =>
-    error instanceof ApiError && error.code === "due_before_start"
-      ? t("dueBeforeStart")
-      : error instanceof ApiError && error.code === "ends_before_start"
-        ? t("endBeforeStart")
-        : errorMessage(error);
-}
-
-/**
- * "Mark returned": asks for the day the book came back, today by default.
- * `loanId` may be looked up only when the user confirms.
- */
+/** "Returned on another day…": asks for the day the book came back. */
 export function ReturnDialog({
-  loanId,
-  startedOn,
+  open,
+  onOpenChange,
   book,
   who,
-  trigger,
+  ...form
 }: {
-  loanId: () => Promise<string>;
-  startedOn: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** The book's title, shown under the dialog's title. */
   book: string;
   /** Who has the book, as "Lent to …" or "Borrowed from …". */
   who: string;
-  trigger: ReactNode;
-}) {
-  const { t } = useTranslation(["loans", "common"]);
-  const errorMessage = useErrorMessage();
-  const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [endedOn, setEndedOn] = useState(() => todayIso());
-  const toast = useToast();
-
-  const markReturned = useMutation({
-    mutationFn: async () =>
-      unwrap(
-        api.loans[":id"].return.$post({
-          param: { id: await loanId() },
-          json: { endedOn },
-        }),
-      ),
-    onSuccess: async () => {
-      await refreshLoans(queryClient);
-      toast({ message: t("return.done") });
-      setOpen(false);
-    },
-  });
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    markReturned.mutate();
-  };
-
+} & Omit<ReturnFormProps, "onDone">) {
+  const { t } = useTranslation("loans");
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        setEndedOn(todayIso());
-        markReturned.reset();
-      }}
-    >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={t("return.title")} layout="sheet">
         <p className="text-sm">
           <span className="font-semibold">{book}</span> · {who}
         </p>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field
-            label={t("return.returnedOn")}
-            type="date"
-            value={endedOn}
-            min={startedOn}
-            onChange={(event) => setEndedOn(event.target.value)}
-            autoFocus
-            required
-          />
-          <FormError>
-            {markReturned.error ? errorMessage(markReturned.error) : undefined}
-          </FormError>
-          <DialogFooter>
-            <Button type="submit" pending={markReturned.isPending}>
-              {t("markReturned")}
-            </Button>
-          </DialogFooter>
-        </form>
+        {open && <ReturnForm {...form} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+type ReturnFormProps = {
+  /** Looked up only when the user confirms. */
+  loanId: () => Promise<string>;
+  startedOn: string;
+  onDone: () => void;
+};
+
+function ReturnForm({ loanId, startedOn, onDone }: ReturnFormProps) {
+  const { t } = useTranslation("loans");
+  const [endedOn, setEndedOn] = useState(() => todayIso());
+  // Once the dialog has closed, the message at the bottom offers "Undo".
+  const action = useReturn({ loanId, endedOn, onReturned: onDone });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    action.press();
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Field
+        label={t("return.returnedOn")}
+        type="date"
+        value={endedOn}
+        min={startedOn}
+        onChange={(event) => setEndedOn(event.target.value)}
+        autoFocus
+        required
+      />
+      <ActionReason action={action} />
+      <DialogFooter>
+        <Button
+          type="submit"
+          pending={action.phase === "pressed" || action.phase === "working"}
+        >
+          {t("markReturned")}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
 export const heldLoan = (loan: Loan): HeldKey => `loan:${loan.id}`;
 
 /**
- * A loan row's menu: a reminder to copy for a book lent out, and
- * corrections (edit or delete the loan).
+ * A loan row's menu: a return on another day, a reminder to copy for a book
+ * lent out, and corrections (edit or delete the loan).
  */
-export function LoanMenu({ loan }: { loan: Loan }) {
+export function LoanMenu({
+  loan,
+  disabled,
+}: {
+  loan: Loan;
+  disabled?: boolean;
+}) {
   const { t } = useTranslation("loans");
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hold } = useHeld();
-  const [dialog, setDialog] = useState<"edit" | "reminder">();
+  const [dialog, setDialog] = useState<"returnedOn" | "edit" | "reminder">();
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
   };
@@ -173,11 +154,17 @@ export function LoanMenu({ loan }: { loan: Loan }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("menu.label", { title: loan.book.title })}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+          disabled={disabled}
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {!loan.endedOn && (
+            <DropdownMenuItem onSelect={() => setDialog("returnedOn")}>
+              {t("menu.returnedOn")}
+            </DropdownMenuItem>
+          )}
           {asksBack && (
             <DropdownMenuItem onSelect={() => void copyReminder()}>
               {t("menu.copyReminder")}
@@ -191,6 +178,20 @@ export function LoanMenu({ loan }: { loan: Loan }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {!loan.endedOn && (
+        <ReturnDialog
+          loanId={async () => loan.id}
+          startedOn={loan.startedOn}
+          book={loan.book.title}
+          who={
+            loan.direction === "lent"
+              ? t("lentToName", { name: loan.contact.name })
+              : t("borrowedFromName", { name: loan.contact.name })
+          }
+          open={dialog === "returnedOn"}
+          onOpenChange={onOpenChange}
+        />
+      )}
       <EditLoanDialog
         loan={loan}
         open={dialog === "edit"}

@@ -17,6 +17,7 @@ export function ListRow({
   name,
   badge,
   action,
+  reason,
   menu,
   menuRef,
   children,
@@ -25,6 +26,8 @@ export function ListRow({
   name: string;
   badge?: ReactNode;
   action?: ReactNode;
+  /** Why the button failed, in a line of its own so that nothing else moves. */
+  reason?: ReactNode;
   /** The items of the "…" menu. */
   menu?: ReactNode;
   /** The "…" itself, for what has to give focus back to it. */
@@ -63,6 +66,7 @@ export function ListRow({
           </DropdownMenu>
         )}
       </div>
+      <div className="basis-full text-right empty:hidden">{reason}</div>
     </li>
   );
 }
