@@ -13,7 +13,7 @@ export const actionTimes = {
 } as const;
 
 export type ActionPhase =
-  "idle" | "pressed" | "working" | "done" | "undo" | "failed";
+  "idle" | "pressed" | "working" | "done" | "undo" | "undone" | "failed";
 
 export type ActionView = { phase: ActionPhase; error: Error | null };
 
@@ -33,10 +33,13 @@ type ActionOptions<T> = {
   undoMs?: number;
 };
 
+const takesPress = (phase: ActionPhase) =>
+  phase === "idle" || phase === "undo" || phase === "failed";
+
 /**
  * What one button goes through from the press to the end of its undo. A press
- * while it is working or done does nothing, so a double click neither runs the
- * action twice nor takes it back.
+ * while it is working, done or undone does nothing, so a double click neither
+ * runs the action twice nor takes it back, nor runs it again after an undo.
  */
 export function createAction<T>({
   run,
@@ -93,6 +96,14 @@ export function createAction<T>({
     if (hasLeft) leave();
   };
 
+  const succeedUndo = (result: T) => {
+    offer = null;
+    show("undone");
+    timer = clock.set(finish, actionTimes.done);
+    settled?.(result);
+    if (hasLeft) leave();
+  };
+
   const fail = (error: Error) => {
     if (hasLeft) {
       finish();
@@ -122,8 +133,9 @@ export function createAction<T>({
 
   return {
     press() {
-      if (isUnderWay() || view.phase === "done") return;
-      if (offer) attempt(offer.undo, finish);
+      if (!takesPress(view.phase)) return;
+      const taken = offer;
+      if (taken) attempt(taken.undo, () => succeedUndo(taken.result));
       else attempt(run, succeed);
     },
     leave,

@@ -81,16 +81,29 @@ describe("pressing", () => {
 });
 
 describe("taking back", () => {
-  it("takes the action back", async () => {
+  it("takes the action back and says so, whatever is pressed meanwhile", async () => {
+    const run = vi.fn(async () => "loan");
     const undo = vi.fn(async () => {});
-    const { clock, calls, action } = setup(async () => "loan", undo);
+    const { clock, calls, action } = setup(run, undo);
     action.press();
     await clock.advance(1500);
     action.press();
+    action.press();
     await clock.advance(0);
     expect(undo).toHaveBeenCalledExactlyOnceWith("loan");
-    expect(calls.settled).toHaveBeenCalledOnce();
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+    expect(action.view().phase).toBe("undone");
+    action.press();
+    await clock.advance(1499);
+    expect(action.view().phase).toBe("undone");
+    expect(run).toHaveBeenCalledOnce();
+    await clock.advance(1);
     expect(action.view().phase).toBe("idle");
+    expect(calls.settled).toHaveBeenCalledOnce();
+    action.press();
+    await clock.advance(0);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(undo).toHaveBeenCalledOnce();
   });
 
   it("offers it for as long as it is told to", async () => {
@@ -120,7 +133,7 @@ describe("taking back", () => {
     expect(calls.settled).not.toHaveBeenCalled();
     undone.resolve();
     await clock.advance(0);
-    expect(action.view().phase).toBe("idle");
+    expect(action.view().phase).toBe("undone");
     expect(calls.settled).toHaveBeenCalledOnce();
   });
 
@@ -145,21 +158,7 @@ describe("taking back", () => {
     expect(run).toHaveBeenCalledOnce();
     expect(undo).toHaveBeenCalledTimes(2);
     expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
-    expect(action.view()).toEqual({ phase: "idle", error: null });
-  });
-
-  it("runs the action again after it was taken back", async () => {
-    const run = vi.fn(async () => "loan");
-    const undo = vi.fn(async () => {});
-    const { clock, action } = setup(run, undo);
-    action.press();
-    await clock.advance(1500);
-    action.press();
-    await clock.advance(0);
-    action.press();
-    await clock.advance(0);
-    expect(run).toHaveBeenCalledTimes(2);
-    expect(undo).toHaveBeenCalledOnce();
+    expect(action.view()).toEqual({ phase: "undone", error: null });
   });
 });
 
@@ -292,6 +291,22 @@ describe("leaving", () => {
     expect(action.view()).toEqual({ phase: "idle", error: null });
   });
 
+  it("offers nothing when the button goes away after the undo", async () => {
+    const { clock, calls, action } = setup(
+      async () => "loan",
+      async () => {},
+    );
+    action.press();
+    await clock.advance(1500);
+    action.press();
+    await clock.advance(0);
+    action.leave();
+    expect(action.view()).toEqual({ phase: "idle", error: null });
+    await clock.advance(60_000);
+    expect(calls.settled).toHaveBeenCalledOnce();
+    expect(calls.left).not.toHaveBeenCalled();
+  });
+
   it("settles an undo that finishes after the button went away", async () => {
     const undone = Promise.withResolvers<void>();
     const { clock, calls, action } = setup(
@@ -307,6 +322,7 @@ describe("leaving", () => {
     await clock.advance(0);
     expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
     expect(calls.left).not.toHaveBeenCalled();
+    expect(action.view().phase).toBe("idle");
   });
 
   it("settles the action when its undo fails after the button went away", async () => {
