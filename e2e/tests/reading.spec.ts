@@ -963,6 +963,49 @@ test("closing the question while the answer saves keeps it for the rating", asyn
   held.resolve();
 });
 
+test("finishing and the answer show that they are being saved", async ({
+  page,
+}) => {
+  const book = await openBookInTwoForms(page);
+  const answers = [
+    Promise.withResolvers<void>(),
+    Promise.withResolvers<void>(),
+  ];
+  let sent = 0;
+  await page.route("**/api/v1/reading/books/**", async (route) => {
+    if (route.request().method() !== "GET") await answers[sent++]?.promise;
+    await route.continue();
+  });
+  const finished = yourReading(page).getByRole("button", {
+    name: "Finished",
+    exact: true,
+  });
+  await finished.press("Enter");
+  await expect(finished).toHaveAttribute("aria-busy", "true");
+  await expect(finished).toBeFocused();
+  await finished.press("Enter");
+  answers[0]?.resolve();
+
+  const question = formatQuestion(page);
+  const print = question.getByRole("button", { name: /^Print/ });
+  const ebook = question.getByRole("button", { name: /^E-book/ });
+  const place = await ebook.getByText("E-book").boundingBox();
+  await ebook.press("Enter");
+  await expect(ebook).toHaveAttribute("aria-busy", "true");
+  await expect(ebook).toBeFocused();
+  // The ring takes the place of the icon and moves nothing.
+  expect(await ebook.getByText("E-book").boundingBox()).toEqual(place);
+  await expect(print).toHaveAttribute("aria-disabled", "true");
+  await expect(print).not.toHaveAttribute("aria-busy");
+  await print.press("Enter");
+
+  answers[1]?.resolve();
+  await expect(question).toBeHidden();
+  expect(sent).toBe(2);
+  const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+  expect((await res.json()).current.format).toBe("ebook");
+});
+
 test("a book in one form is not asked about", async ({ page }) => {
   await openBook(page);
   await statusButton(page, "Read").click();

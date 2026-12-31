@@ -230,6 +230,8 @@ export function YourReading({
             finish={
               <Button
                 variant="secondary"
+                pending={finish.isPending}
+                blocked={change.isPending}
                 onClick={() => choose("read")}
                 className="h-[38px] flex-[1_1_100px]"
               >
