@@ -17,10 +17,10 @@ your own password:
    shown in groups of four; type it with or without the spaces.
 
 The section lists your app passwords with the day each was last used. **Revoke**
-one when you no longer use the device. An app password keeps working after you
-change your password or an admin resets it, unless **Also revoke app passwords
-and API keys** is turned on there (see
-[Household members](Household-Members.md#changing-your-password)).
+one when you no longer use the device: it stops working at once, which cannot be
+undone. An app password keeps working after you change your password or an admin
+resets it, unless **Also revoke app passwords and API keys** is turned on there
+(see [Household members](Household-Members.md#changing-your-password)).
 
 Passwords created before Hootshelf could sync still download books, but cannot
 sync. Such a password is marked _Downloads only, cannot sync_; create a new one

@@ -83,6 +83,8 @@ export default {
   appPasswordDownloadOnly: "Solo per scaricare, non sincronizza",
   appPasswordUnknownBook: "{{date}}: inviato un libro sconosciuto",
   appPasswordRevoke: "Revoca",
+  revokeTitle: "Revocare “{{name}}”?",
+  revokeText: "Smetterà subito di funzionare.",
   appPasswordRevoked: "Password per le app revocata",
   assistantsTitle: "Assistenti e script",
   assistantsIntro:

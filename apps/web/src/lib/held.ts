@@ -52,7 +52,7 @@ type Shown = {
 };
 
 /** What somebody else has deleted meanwhile is gone, as was wished. */
-const ignoreGone = (error: Error) => {
+export const ignoreGone = (error: Error) => {
   if (!isNotFoundError(error)) throw error;
 };
 

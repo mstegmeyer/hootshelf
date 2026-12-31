@@ -12,9 +12,9 @@ own can do the same. Both sign in with an API key and act as you.
    and choose **Create**.
 3. Copy the key. It is shown only once.
 
-**Revoke** a key to end its access. A key keeps working after you change your
-password or an admin resets it, unless **Also revoke app passwords and API
-keys** is turned on there (see
+**Revoke** a key to end its access at once, which cannot be undone. A key keeps
+working after you change your password or an admin resets it, unless **Also
+revoke app passwords and API keys** is turned on there (see
 [Household members](Household-Members.md#changing-your-password)). Admins do not
 see your keys, so revoke a key you no longer use or that others may have seen.
 

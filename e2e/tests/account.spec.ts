@@ -132,6 +132,7 @@ test("the phone app's QR code shows for an address on the network", async ({
 
 test("creating and revoking an app password", async ({
   page,
+  request,
   context,
   baseURL,
 }, testInfo) => {
@@ -175,13 +176,87 @@ test("creating and revoking an app password", async ({
   await expect(card.getByRole("listitem")).toHaveCount(1);
   await expect(card.locator("code")).toHaveCount(0);
 
-  await card.getByRole("button", { name: "Revoke" }).click();
+  const basic = Buffer.from(`${admin.email}:${secret}`).toString("base64");
+  const catalogue = async () => {
+    const res = await request.get("/opds", {
+      headers: { authorization: `Basic ${basic}` },
+    });
+    return res.status();
+  };
+  expect(await catalogue()).toBe(200);
+  const revoke = card.getByRole("button", { name: "Revoke" });
+  const question = page.getByRole("dialog", { name: "Revoke “KOReader”?" });
+  await revoke.click();
+  await expect(question).toContainText("It stops working at once.");
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(revoke).toBeFocused();
+  expect(await catalogue()).toBe(200);
+
+  await revoke.click();
+  await question.getByRole("button", { name: "Revoke" }).click();
+  await expect(question).toBeHidden();
+  expect(await catalogue()).toBe(401);
   await expect(toasts(page)).toContainText("App password revoked");
   await expect(card).toContainText("No app passwords yet.");
 });
 
+test("a key that cannot be revoked says so in the window", async ({ page }) => {
+  await setupAdmin(page);
+  const names = ["Kindle", "Kobo"];
+  for (const name of names) {
+    const res = await page.request.post("/api/v1/account/app-passwords", {
+      data: { name },
+    });
+    expect(res.status()).toBe(201);
+  }
+  await page.goto("/settings/apps");
+  const items = page
+    .getByRole("region", { name: "E-readers" })
+    .getByRole("listitem");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/app-passwords/*", async (route) => {
+    await answer.promise;
+    await route.abort();
+  });
+  await items
+    .filter({ hasText: "Kindle" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  const question = page.getByRole("dialog", { name: "Revoke “Kindle”?" });
+  const revoke = question.getByRole("button", { name: "Revoke" });
+  await revoke.click();
+  await expect(revoke).toHaveAttribute("aria-busy", "true");
+  // Closed now, the window could not say how it went.
+  await question.getByRole("button", { name: "Close" }).click();
+  await expect(question).toBeVisible();
+  answer.resolve();
+  await expect(question.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await expect(revoke).not.toHaveAttribute("aria-busy");
+
+  // Revoked elsewhere in the meantime, which is what was wished.
+  await page.unroute("**/app-passwords/*");
+  await page.route("**/app-passwords/*", (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: "not_found", message: "gone" } },
+    }),
+  );
+  await revoke.click();
+  await expect(question).toBeHidden();
+  await expect(toasts(page)).toContainText("App password revoked");
+  // The row it was asked from is about to go.
+  await expect(
+    items.filter({ hasText: "Kobo" }).getByRole("button", { name: "Revoke" }),
+  ).toBeFocused();
+});
+
 test("creating and revoking an API key", async ({
   page,
+  request,
   context,
   baseURL,
 }, testInfo) => {
@@ -243,13 +318,33 @@ test("creating and revoking an API key", async ({
   await access.getByRole("radio", { name: "Read only" }).check();
   const second = await create();
   await expect(items).toHaveCount(2);
-  const revoke = (access: string) =>
+  const works = async (key: string) => {
+    const res = await request.get("/api/v1/genres", {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    return res.status();
+  };
+  const question = page.getByRole("dialog", { name: "Revoke “Claude”?" });
+  const ask = (access: string) =>
     items
       .filter({ hasText: access })
       .getByRole("button", { name: "Revoke" })
       .click();
+  const revoke = async (access: string) => {
+    await ask(access);
+    await question.getByRole("button", { name: "Revoke" }).click();
+    await expect(question).toBeHidden();
+  };
+
+  await ask("Read and write");
+  await expect(question).toContainText("It stops working at once.");
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  expect(await works(secret)).toBe(200);
 
   await revoke("Read and write");
+  expect(await works(secret)).toBe(401);
+  expect(await works(second)).toBe(200);
   await expect(toasts(page)).toContainText("API key revoked");
   await expect(items).toHaveCount(1);
   await expect(items).toContainText("Read only");
