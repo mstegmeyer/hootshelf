@@ -199,11 +199,13 @@ test("the genres page and the genre and format selects fit in German", async ({
   }
   await expectFieldsZoomFree(page);
   await page.getByRole("button", { name: "Genre löschen" }).click();
-  const confirm = page.getByRole("dialog", {
-    name: "Politik & Gesellschaft löschen?",
+  const undo = list.getByRole("button", {
+    name: "Rückgängig: Politik & Gesellschaft gelöscht",
   });
-  await expectInside(confirm);
-  await page.keyboard.press("Escape");
+  await expectInside(undo);
+  await expectInside(
+    list.getByRole("listitem").filter({ hasText: "Rückgängig" }),
+  );
 
   await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Buch hinzufügen" });
