@@ -27,7 +27,7 @@ export function Switch({
         if (!pending) onCheckedChange?.(checked);
       }}
     >
-      <Primitive.Thumb className="flex size-5 translate-x-0.5 items-center justify-center rounded-full bg-surface text-ink shadow-xs transition-transform data-[state=checked]:translate-x-[22px]">
+      <Primitive.Thumb className="flex size-5 translate-x-0.5 items-center justify-center rounded-full bg-surface text-ink shadow-xs transition-transform duration-(--d-snap) ease-snap data-[state=checked]:translate-x-[22px]">
         {pending && (
           <span className="flex scale-70 animate-ring-in" style={ringDelay}>
             <Ring phase="working" />

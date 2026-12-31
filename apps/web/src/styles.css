@@ -36,7 +36,11 @@
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 
-  /* The curves of springs, sampled. */
+  /*
+   * Everything that moves takes one of these curves, those of springs, sampled,
+   * with the time of its name (`--d-snap` and so on, below).
+   */
+  --ease-*: initial;
   /* biome-ignore format: a curve, not a list of numbers */
   --ease-snap: linear(
     0, 0.032, 0.112, 0.219, 0.338, 0.458, 0.571, 0.673, 0.762, 0.835, 0.895,
@@ -56,18 +60,27 @@
     0.991, 0.993, 0.995, 0.996, 0.997, 1
   );
 
+  /* Fades of colour and opacity, unless a class says otherwise. */
+  --default-transition-duration: var(--d-quick);
+
+  --animate-*: initial;
   --animate-ring-turn: ring-turn 900ms linear infinite;
   --animate-ring-close: ring-close var(--d-settle) var(--ease-settle);
-  --animate-ring-check: ring-check var(--d-settle) var(--ease-settle) 80ms
-    backwards;
+  --animate-ring-check: ring-check var(--d-settle) var(--ease-settle)
+    calc(var(--d-settle) * 0.15) backwards;
   --animate-ring-drain: ring-drain linear forwards;
   --animate-word-in: word-in var(--d-snap) var(--ease-snap);
-  --animate-pop: pop var(--d-bounce) var(--ease-bounce);
-  --animate-nudge: nudge 360ms;
-  --animate-toast-in: toast-in 200ms ease-out;
-  --animate-toast-out: toast-out 150ms ease-in forwards;
-  --animate-toast-swipe-out: toast-swipe-out 150ms ease-out forwards;
-  --animate-added: added 2s ease-out;
+  --animate-pop: pop var(--d-bounce) var(--ease-bounce), fade-in var(--d-quick);
+  --animate-nudge: nudge var(--d-snap);
+  --animate-toast-in:
+    toast-in var(--d-bounce) var(--ease-bounce), fade-in var(--d-quick);
+  /* One animation each: Radix removes the toast when the first one ends. */
+  --animate-toast-out: toast-out var(--d-quick) forwards;
+  --animate-toast-swipe-out: toast-swipe-out var(--d-snap) var(--ease-snap)
+    forwards;
+  /* Stays as long as a button says "Done", then fades. */
+  --animate-added: added var(--d-quick) 1500ms backwards;
+  --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
     to {
@@ -110,9 +123,13 @@
       translate: 0 9px;
     }
   }
-  @keyframes pop {
+  @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
       scale: 0.5;
     }
   }
@@ -134,7 +151,6 @@
   }
   @keyframes toast-in {
     from {
-      opacity: 0;
       transform: translateY(100%);
     }
   }
@@ -150,6 +166,11 @@
     to {
       opacity: 0;
       transform: translateY(100%);
+    }
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
     }
   }
 }
@@ -240,6 +261,20 @@
   --d-bounce: 600ms;
   --d-settle: 520ms;
   --d-quick: 160ms;
+}
+
+/*
+ * Whatever moves or changes its size is there at once; fades stay, and so does
+ * the ring of a button at work. Not 0, at which a transition has no end that
+ * anything could wait for.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --d-snap: 0.01ms;
+    --d-bounce: 0.01ms;
+    --d-settle: 0.01ms;
+    --animate-pulse: none;
+  }
 }
 
 :root[data-theme="light"] {

@@ -159,7 +159,7 @@ export function LoansPage() {
               aria-hidden
               size={18}
               className={cn(
-                "text-ink-muted transition-transform",
+                "text-ink-muted transition-transform duration-(--d-snap) ease-snap",
                 showReturned && "rotate-90",
               )}
             />

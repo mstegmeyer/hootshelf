@@ -60,9 +60,7 @@ export function ActionButton({
     done: <Ring phase="done" />,
     undo: <Ring phase="undo" ms={undoMs} />,
     undone: <Ring phase="done" />,
-    failed: (
-      <CircleAlert aria-hidden size={20} className="motion-safe:animate-pop" />
-    ),
+    failed: <CircleAlert aria-hidden size={20} className="animate-pop" />,
   };
   const faces: Face[] = undoMs
     ? ["idle", "done", "undo", "undone", "failed"]
@@ -81,7 +79,7 @@ export function ActionButton({
           phase === "pressed" && "motion-safe:scale-97",
           className,
           phase === "failed" &&
-            "border-danger bg-danger/15 text-danger hover:bg-danger/20 hover:text-danger active:bg-danger/20 motion-safe:animate-nudge",
+            "border-danger bg-danger/15 text-danger hover:bg-danger/20 hover:text-danger active:bg-danger/20 animate-nudge",
         )}
       >
         <span className="grid leading-4">
@@ -106,7 +104,7 @@ export function ActionButton({
                 <span
                   className={cn(
                     isShown && "transition-opacity duration-(--d-quick)",
-                    isShown && face !== "idle" && "motion-safe:animate-word-in",
+                    isShown && face !== "idle" && "animate-word-in",
                     (!isShown || ringOverWord) && "opacity-0",
                   )}
                 >

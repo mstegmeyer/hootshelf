@@ -421,7 +421,7 @@ function Progress({
         className="h-2 overflow-hidden rounded-full bg-sidebar"
       >
         <div
-          className="h-full bg-accent transition-[width]"
+          className="h-full bg-accent transition-[width] duration-(--d-settle) ease-settle"
           style={{ width: `${percent}%` }}
         />
       </div>

@@ -2,7 +2,7 @@ import { cn } from "../../lib/cn";
 
 const circles = {
   working: "[stroke-dashoffset:68]",
-  done: "motion-safe:animate-ring-close",
+  done: "animate-ring-close",
   undo: "animate-ring-drain",
 };
 
@@ -47,7 +47,7 @@ export function Ring({
           d="M7.5 12.4l3.1 3.1 6-6.6"
           pathLength={20}
           strokeDasharray={20}
-          className="motion-safe:animate-ring-check"
+          className="animate-ring-check"
         />
       )}
     </svg>
