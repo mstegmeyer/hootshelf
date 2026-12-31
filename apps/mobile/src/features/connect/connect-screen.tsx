@@ -270,7 +270,7 @@ function useStartSession() {
       // Changes of the person before that never reached the server would go
       // with their copy of the library, so they are only dropped on request.
       const previous = getSession().user;
-      const lost = unsent();
+      const lost = await unsent();
       if (
         previous !== null &&
         hasUnsent(lost) &&

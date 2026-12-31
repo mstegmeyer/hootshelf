@@ -37,6 +37,7 @@ export default defineConfig({
       "src/features/shell/use-action.test.ts",
       "src/features/reader/viewport.test.ts",
       "src/features/reading/progress-form.test.ts",
+      "src/features/sync/held.test.ts",
       "src/theme.test.ts",
     ],
     environment: "node",

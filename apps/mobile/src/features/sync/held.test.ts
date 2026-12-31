@@ -1,0 +1,471 @@
+import { actionTimes } from "@hootshelf/core";
+import { createTestApp } from "@hootshelf/server/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { listGenres } from "../../data/genres.ts";
+import type { LocalDb } from "../../data/schema.ts";
+import { type Fault, queueHousehold } from "../../data/test/fixture.ts";
+import type { Snack } from "../shell/snackbar.tsx";
+import type { HoldOptions } from "./held.ts";
+
+// Everything native is a stub; the session, the queue, the phone's copy, its
+// refreshes and the server are real.
+const phone = vi.hoisted(() => ({
+  db: undefined as unknown as LocalDb,
+  currentState: "active",
+  appState: new Set<(state: string) => void>(),
+  shown: [] as Snack[],
+  closeSnackbar: vi.fn(),
+  felt: [] as string[],
+}));
+
+vi.mock("react-native", () => ({
+  Alert: {},
+  AppState: {
+    get currentState() {
+      return phone.currentState;
+    },
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      phone.appState.add(listener);
+      return { remove: () => phone.appState.delete(listener) };
+    },
+  },
+}));
+vi.mock("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
+vi.mock("expo-file-system", () => ({}));
+vi.mock("expo-network", () => ({}));
+vi.mock("expo-secure-store", () => ({
+  AFTER_FIRST_UNLOCK: 0,
+  getItem: () => null,
+  setItem: () => {},
+}));
+vi.mock("../../local-db.ts", () => ({
+  databaseIsNew: false,
+  get localDb() {
+    return phone.db;
+  },
+}));
+vi.mock("../books/thumbnails.ts", () => ({
+  clearThumbnails: () => {},
+  downloadThumbnails: () => {},
+}));
+vi.mock("../downloads/downloads.ts", () => ({
+  downloadAutomatically: () => {},
+}));
+vi.mock("../downloads/files.ts", () => ({ clearDownloads: () => {} }));
+vi.mock("../downloads/kept-lines.ts", () => ({
+  keepLinesOfDownloads: () => {},
+}));
+vi.mock("../loans/reminders.ts", () => ({ cancelLoanReminders: () => {} }));
+vi.mock("../marks/export-marks.ts", () => ({ clearExports: () => {} }));
+vi.mock("../shell/feel.ts", () => ({
+  feel: (what: string) => phone.felt.push(what),
+}));
+vi.mock("../shell/snackbar.tsx", () => ({
+  showSnackbar: (snack: Snack) => {
+    phone.shown.push(snack);
+    return phone.closeSnackbar;
+  },
+}));
+
+const address = "http://server.test";
+
+beforeEach(() => {
+  // The held deletions and the session are kept in their modules.
+  vi.resetModules();
+  phone.currentState = "active";
+  phone.appState.clear();
+  phone.shown = [];
+  phone.felt = [];
+  phone.closeSnackbar.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** Lets the server in this process answer, for which no time passes. */
+const answered = async () => {
+  for (let turn = 0; turn < 50; turn++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+async function setup() {
+  const household = await queueHousehold(createTestApp());
+  const { admin, member, net, db } = household;
+  phone.db = db;
+  vi.stubGlobal("fetch", net.fetch);
+
+  const { heldDeletions } = await import("./held.ts");
+  const { refresh, refreshCopy } = await import("./refresh.ts");
+  const { queueChange } = await import("./save-change.ts");
+  const { callServer } = await import("../server/call.ts");
+  const session = await import("../session/session.ts");
+  const { unsent } = await import("../session/confirm-sign-out.ts");
+  const { removeBooks } = await import("../../data/queue.ts");
+  const version = await import("../../data/version.ts");
+
+  const signIn = ({ id, token }: { id: string; token: string }) =>
+    session.signedIn(address, token, {
+      id,
+      name: id,
+    } as import("../session/session.ts").User);
+  signIn(admin);
+  await refresh();
+
+  const genre = listGenres(db).find(({ key }) => key === "fantasy")?.id ?? "";
+  const key = `genre:${genre}` as const;
+  /** Whether the list of genres shows it. */
+  const isShown = () =>
+    listGenres(db).some(({ id }) => id === genre) &&
+    !heldDeletions.keys().has(key);
+  /** Whether the list showed it at any time from now on. */
+  const watch = () => {
+    let wasShown = isShown();
+    const look = () => {
+      wasShown ||= isShown();
+    };
+    heldDeletions.subscribe(look);
+    version.subscribe(look);
+    return () => wasShown;
+  };
+
+  const shown = {
+    undoLabel: "Undo",
+    errorMessage: (error: Error) => `Sorry: ${error.constructor.name}.`,
+    notDeleted: (name: string, reason: string) => `${name} stays. ${reason}`,
+  };
+  const deleteGenre = () =>
+    callServer((api) => api.genres[":id"].$delete({ param: { id: genre } }));
+  const holdGenre = (options: Partial<HoldOptions> = {}) =>
+    heldDeletions.hold(
+      {
+        keys: [key],
+        name: "Fantasy",
+        send: deleteGenre,
+        refresh: refreshCopy,
+        ...options,
+      },
+      shown,
+    );
+  /** A deletion that waits in the queue without a connection. */
+  const holdBook = (bookId: string, options: Partial<HoldOptions> = {}) =>
+    heldDeletions.hold(
+      {
+        keys: [`book:${bookId}`],
+        name: "Letters",
+        send: async () =>
+          queueChange((db, actor) =>
+            removeBooks(db, actor, { bookIds: [bookId] }),
+          ),
+        refresh: null,
+        ...options,
+      },
+      shown,
+    );
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  const pass = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await answered();
+  };
+  return {
+    ...household,
+    heldDeletions,
+    refresh,
+    session,
+    signIn,
+    unsent,
+    key,
+    isShown,
+    watch,
+    holdGenre,
+    holdBook,
+    /** The deletions that reached the server. */
+    sent: () =>
+      net.reached.filter(
+        (request) =>
+          request.startsWith("DELETE /api/v1/genres") ||
+          request.endsWith("/books/remove"),
+      ),
+    failDeletions: (fault: Fault) => {
+      net.fault = ({ method }) => (method === "DELETE" ? fault : undefined);
+    },
+    onServer: async () => {
+      const res = await member.api.genres.$get();
+      const { items } = await res.json();
+      return items.some(({ id }) => id === genre);
+    },
+    pass,
+    /** Until a deletion was sent, its row has closed and the copy is refreshed. */
+    passAll: async () => {
+      await pass(actionTimes.held);
+      await pass(1_000);
+    },
+    moveApp: async (state: "active" | "inactive" | "background") => {
+      phone.currentState = state;
+      for (const listener of [...phone.appState]) listener(state);
+      await answered();
+    },
+  };
+}
+
+describe("a held deletion", () => {
+  it("can be taken back for ten seconds, and nothing is sent", async () => {
+    const h = await setup();
+    h.holdGenre();
+    expect(h.isShown()).toBe(false);
+    await h.pass(actionTimes.held - 1);
+    expect(h.heldDeletions.phase(h.key)).toBe("held");
+    h.heldDeletions.undo(h.key);
+    expect(h.isShown()).toBe(true);
+    expect(phone.felt).toEqual(["press", "press"]);
+    await h.passAll();
+    expect(h.sent()).toEqual([]);
+  });
+
+  it("is sent once when its time is up, and never shows up again", async () => {
+    const h = await setup();
+    h.holdGenre();
+    const wasShown = h.watch();
+    await h.pass(actionTimes.held - 1);
+    expect(h.sent()).toEqual([]);
+    await h.pass(1);
+    expect(h.sent()).toHaveLength(1);
+    await h.passAll();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(wasShown()).toBe(false);
+    expect(await h.onServer()).toBe(false);
+    expect(h.sent()).toHaveLength(1);
+    expect(phone.shown).toEqual([]);
+  });
+
+  it("closes its row before the list loses it", async () => {
+    const h = await setup();
+    h.holdGenre();
+    const phases = [h.heldDeletions.phase(h.key)];
+    h.heldDeletions.subscribe(() => {
+      const phase = h.heldDeletions.phase(h.key);
+      if (phase !== phases.at(-1)) phases.push(phase);
+    });
+    const release = Promise.withResolvers<undefined>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : undefined;
+    await h.pass(actionTimes.held);
+    expect(phases).toEqual(["held", "sending"]);
+    release.resolve(undefined);
+    await answered();
+    expect(phases).toEqual(["held", "sending", "gone"]);
+    expect(listGenres(h.db).some(({ id }) => h.key.endsWith(id))).toBe(true);
+    await h.pass(1_000);
+    expect(phases).toEqual(["held", "sending", "gone", "none"]);
+  });
+
+  it("stays away until the phone's copy could be refreshed", async () => {
+    const h = await setup();
+    h.holdGenre();
+    const wasShown = h.watch();
+    h.net.fault = ({ method }) => (method === "DELETE" ? undefined : "fail");
+    await h.passAll();
+    expect(await h.onServer()).toBe(false);
+    expect(h.isShown()).toBe(false);
+    h.net.fault = () => undefined;
+    await h.refresh();
+    await answered();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(wasShown()).toBe(false);
+  });
+
+  it("knows how long it can still be taken back", async () => {
+    const h = await setup();
+    h.holdGenre();
+    await h.pass(4_000);
+    expect(h.heldDeletions.msLeft(h.key)).toBe(6_000);
+  });
+});
+
+describe("leaving the app", () => {
+  it("sends what is held once in the background, not while inactive", async () => {
+    const h = await setup();
+    h.holdGenre();
+    await h.moveApp("inactive");
+    expect(h.sent()).toEqual([]);
+    await h.moveApp("active");
+    expect(h.sent()).toEqual([]);
+    await h.moveApp("background");
+    expect(h.sent()).toHaveLength(1);
+    await h.moveApp("active");
+    await h.moveApp("background");
+    await h.passAll();
+    expect(h.sent()).toHaveLength(1);
+  });
+
+  it("writes a change for the queue before the app can be stopped", async () => {
+    const h = await setup();
+    const { waitingCount } = await import("../../data/queue-list.ts");
+    h.holdBook(h.books.letters);
+    void h.moveApp("background");
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
+  it("tells a failure when somebody is there to see it", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.failDeletions("fail");
+    await h.moveApp("background");
+    expect(h.isShown()).toBe(true);
+    expect(phone.shown).toEqual([]);
+    await h.moveApp("active");
+    expect(phone.shown).toEqual([
+      { message: "Fantasy stays. Sorry: Unreachable.", tone: "error" },
+    ]);
+    await h.moveApp("background");
+    await h.moveApp("active");
+    expect(phone.shown).toHaveLength(1);
+  });
+});
+
+describe("a refusal", () => {
+  it.each([
+    ["an error of the server", 500, "ApiError"],
+    ["no connection", "fail", "Unreachable"],
+    [
+      "a 404 that is not the API's",
+      new Response("", { status: 404 }),
+      "ApiError",
+    ],
+  ] as const)(
+    "brings the thing back after %s and says why",
+    async (_, fault, reason) => {
+      const h = await setup();
+      h.holdGenre();
+      h.failDeletions(fault);
+      await h.pass(actionTimes.held);
+      expect(h.isShown()).toBe(true);
+      expect(phone.shown).toEqual([
+        { message: `Fantasy stays. Sorry: ${reason}.`, tone: "error" },
+      ]);
+      expect(phone.felt).toEqual(["press", "failed"]);
+    },
+  );
+
+  it("comes in the feature's own words where it has some", async () => {
+    const h = await setup();
+    h.holdBook(h.books.hobbit, { errorMessage: () => "It is lent out." });
+    await h.pass(actionTimes.held);
+    expect(phone.shown).toMatchObject([
+      { message: "Letters stays. It is lent out." },
+    ]);
+  });
+
+  it("does not wait for an answer that never comes", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.failDeletions("hang");
+    await h.pass(actionTimes.held);
+    expect(h.isShown()).toBe(false);
+    await h.pass(10_000);
+    expect(h.isShown()).toBe(true);
+    expect(phone.shown).toHaveLength(1);
+  });
+
+  it("follows the server when only the answer was lost", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.failDeletions("drop");
+    await h.pass(actionTimes.held);
+    expect(await h.onServer()).toBe(false);
+    expect(h.isShown()).toBe(false);
+  });
+
+  it("is none when somebody else has deleted the thing already", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.holdBook(h.books.letters);
+    await h.admin.api.genres[":id"].$delete({
+      param: { id: h.key.slice("genre:".length) },
+    });
+    const { removeBooks } = await import("../../data/queue.ts");
+    removeBooks(h.db, h.actor, { bookIds: [h.books.letters] });
+    await h.passAll();
+    expect(phone.shown).toEqual([]);
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(h.isShown()).toBe(false);
+  });
+});
+
+describe("the session", () => {
+  it("is not left before the server has what was held", async () => {
+    const h = await setup();
+    h.holdGenre();
+    const lost = await h.unsent();
+    expect(h.sent()).toHaveLength(1);
+    expect(lost.changes).toBe(0);
+  });
+
+  it("is not left without counting a deletion that could not be sent", async () => {
+    const h = await setup();
+    h.holdBook(h.books.letters);
+    h.net.fault = () => "fail";
+    expect((await h.unsent()).changes).toBe(1);
+  });
+
+  it("takes nothing held to another person", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.holdBook(h.books.letters);
+    h.session.signOut();
+    h.signIn(h.member);
+    await h.passAll();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(h.sent()).toEqual([]);
+    expect(await h.onServer()).toBe(true);
+  });
+
+  it("keeps for the same person what was held when it expired", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.holdBook(h.books.letters);
+    h.session.sessionExpired();
+    await answered();
+    expect(h.sent()).toEqual([]);
+    expect(h.isShown()).toBe(true);
+    expect((await h.unsent()).changes).toBe(1);
+    h.signIn(h.admin);
+    await h.refresh();
+    expect(h.sent()).toEqual(["POST /api/v1/books/remove"]);
+  });
+});
+
+describe("a message at the bottom", () => {
+  it("offers Undo for as long, and brings everything back", async () => {
+    const h = await setup();
+    h.holdGenre({ keys: [h.key, "genre:other"], message: "2 genres deleted" });
+    h.holdGenre({ keys: [h.key, "genre:other"], message: "2 genres deleted" });
+    expect(phone.shown).toEqual([
+      {
+        message: "2 genres deleted",
+        undoMs: actionTimes.held,
+        action: { label: "Undo", onPress: expect.any(Function) },
+      },
+    ]);
+    phone.shown[0]?.action?.onPress();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(phone.felt).toEqual(["press", "press"]);
+    await h.passAll();
+    expect(h.sent()).toEqual([]);
+  });
+
+  it("closes the moment the deletion is sent, also for a screen reader", async () => {
+    const h = await setup();
+    h.holdGenre({ message: "Fantasy deleted" });
+    await h.pass(actionTimes.held - 1);
+    expect(phone.closeSnackbar).not.toHaveBeenCalled();
+    h.failDeletions("hang");
+    await h.pass(1);
+    expect(phone.closeSnackbar).toHaveBeenCalledOnce();
+    phone.shown[0]?.action?.onPress();
+    expect(h.isShown()).toBe(false);
+  });
+});

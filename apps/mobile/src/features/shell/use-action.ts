@@ -1,9 +1,4 @@
-import {
-  type ActionView,
-  actionTimes,
-  type Clock,
-  createAction,
-} from "@hootshelf/core";
+import { type ActionView, actionTimes, createAction } from "@hootshelf/core";
 import {
   useEffect,
   useLayoutEffect,
@@ -12,6 +7,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useErrorMessage } from "../server/call.ts";
+import { clock } from "./clock.ts";
 import { showSnackbar } from "./snackbar.tsx";
 
 type Undoable<T> = {
@@ -43,11 +39,6 @@ type Drawn<T> = {
   undoLabel: string;
   retryLabel: string;
   errorMessage(error: Error): string;
-};
-
-const clock: Clock = {
-  set: (run, ms) => setTimeout(run, ms),
-  clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
 };
 
 /**

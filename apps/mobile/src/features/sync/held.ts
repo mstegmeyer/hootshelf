@@ -1,0 +1,228 @@
+import { actionTimes, createHeldStore } from "@hootshelf/core";
+import { useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { AppState } from "react-native";
+import { LocalRefusal } from "../../data/queue.ts";
+import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
+import {
+  getSession,
+  onSessionChange,
+  onSessionReset,
+} from "../session/session.ts";
+import { clock } from "../shell/clock.ts";
+import { feel } from "../shell/feel.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
+
+export type HeldKind =
+  | "loan"
+  | "contact"
+  | "copy"
+  | "book"
+  | "file"
+  | "status"
+  | "entry"
+  | "genre"
+  | "series"
+  | "transcript"
+  | "wishlistLink";
+
+export type HeldKey = `${HeldKind}:${string}`;
+
+export type HoldOptions = {
+  /** The things that go, all of which an undo brings back. */
+  keys: HeldKey[];
+  /** What a refusal calls them, such as "Dune" or "3 books". */
+  name: string;
+  /**
+   * Calls the server, or makes a change with `queueChange`; `saveChange` would
+   * return a refusal instead of throwing it.
+   */
+  send(): Promise<unknown>;
+  /**
+   * Fetches the lists again after a call to the server; until then the things
+   * stay away. `refreshCopy` for those of the phone's copy. `null` for a change
+   * in the queue, which the copy has at once.
+   */
+  refresh: (() => Promise<unknown>) | null;
+  /** Said at the bottom with "Undo", for things without a `HeldRow`. */
+  message?: string;
+  /** Why it was refused, where `useErrorMessage` has no words of its own. */
+  errorMessage?(error: Error): string;
+};
+
+/**
+ * What has become of a thing: `held` while it can be taken back, `gone` once
+ * it is deleted and only the lists do not know yet.
+ */
+export type HeldPhase = "none" | "held" | "sending" | "gone";
+
+type Words = {
+  undoLabel: string;
+  errorMessage(error: Error): string;
+  notDeleted(name: string, reason: string): string;
+};
+
+/** In which a `HeldRow` closes, before its list is refreshed and loses it. */
+export const closingMs = 520;
+/** Not endless, because signing out waits for the answers. */
+const answerWaitMs = 10_000;
+
+const store = createHeldStore(clock);
+const listeners = new Set<() => void>();
+const endsAt = new Map<string, number>();
+const deleted = new Set<string>();
+const underWay = new Set<Promise<void>>();
+
+const changed = () => {
+  for (const listener of listeners) listener();
+};
+store.subscribe(changed);
+
+/** What somebody else has deleted meanwhile is gone, as was wished. */
+const isGone = (error: unknown) =>
+  (error instanceof LocalRefusal ? error.code : errorCode(error as Error)) ===
+  "not_found";
+
+async function request(send: () => Promise<unknown>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Unreachable()), answerWaitMs);
+  });
+  try {
+    await Promise.race([send(), late]);
+  } catch (error) {
+    if (!isGone(error)) throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What is sent on leaving the app fails while nobody can see why. */
+function whenActive(tell: () => void) {
+  if (AppState.currentState === "active") return tell();
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return;
+    subscription.remove();
+    tell();
+  });
+}
+
+function undo(...keys: HeldKey[]) {
+  const back = keys.filter((key) => store.undo(key));
+  if (back.length > 0) feel("press");
+}
+
+function hold(
+  { keys, name, send, refresh, message, errorMessage }: HoldOptions,
+  words: Words,
+) {
+  const end = performance.now() + actionTimes.held;
+  for (const key of keys) {
+    if (store.keys().has(key)) continue;
+    endsAt.set(key, end);
+    deleted.delete(key);
+  }
+  let closeMessage: (() => void) | undefined;
+  // An error passed on would count as a refusal of what just went well.
+  const refreshed = () => refresh?.().catch(console.error);
+  const isNew = store.hold({
+    keys,
+    send: async () => {
+      closeMessage?.();
+      const answer = request(send);
+      underWay.add(answer);
+      await answer.finally(() => underWay.delete(answer));
+      if (!refresh) return;
+      for (const key of keys) deleted.add(key);
+      changed();
+      await new Promise((resolve) => setTimeout(resolve, closingMs));
+      await refreshed();
+    },
+    failed: (error) => {
+      whenActive(() => {
+        feel("failed");
+        const reason = (errorMessage ?? words.errorMessage)(error);
+        showSnackbar({
+          message: words.notDeleted(name, reason),
+          tone: "error",
+        });
+      });
+      void refreshed();
+    },
+  });
+  if (!isNew) return;
+  feel("press");
+  if (message === undefined) return;
+  closeMessage = showSnackbar({
+    message,
+    undoMs: actionTimes.held,
+    action: { label: words.undoLabel, onPress: () => undo(...keys) },
+  });
+}
+
+/** The app's deletions that wait, on top of the store that the web shares. */
+export const heldDeletions = {
+  hold,
+  undo,
+  keys: store.keys,
+  phase(key: HeldKey): HeldPhase {
+    if (!store.keys().has(key)) return "none";
+    if (deleted.has(key)) return "gone";
+    return store.sending().has(key) ? "sending" : "held";
+  },
+  /** How long a held thing can still be taken back. */
+  msLeft: (key: HeldKey) => (endsAt.get(key) ?? 0) - performance.now(),
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+};
+
+/**
+ * Sends what is held, and waits for the answers but not for the lists. A change
+ * for the queue is in there before this returns.
+ */
+export async function flushHeld() {
+  void store.flush();
+  await Promise.allSettled(underWay);
+}
+
+// The system may stop the app at any time from then on. `inactive` is only the
+// Control Centre, a call or the app switcher.
+AppState.addEventListener("change", (state) => {
+  if (state === "background") void flushHeld();
+});
+
+// An expired session keeps its person, for whom the queue still takes changes.
+// What needs the server fails and is not deleted.
+onSessionChange(() => {
+  if (getSession().token === null) void flushHeld();
+});
+
+// Whoever comes next must not send it.
+onSessionReset(() => {
+  for (const key of store.keys()) store.undo(key);
+});
+
+/**
+ * Deletions that can be undone for ten seconds before they are sent. What is
+ * held has to leave its list at once: show it in a `HeldRow`, or leave out
+ * what it `has`. The phone's copy does not change until then.
+ */
+export function useHeld() {
+  const { t } = useTranslation("common");
+  const errorMessage = useErrorMessage();
+  const held = useSyncExternalStore(heldDeletions.subscribe, store.keys);
+  return {
+    has: (key: HeldKey) => held.has(key),
+    undo: (key: HeldKey) => undo(key),
+    hold: (options: HoldOptions) =>
+      hold(options, {
+        undoLabel: t("action.undo"),
+        errorMessage,
+        notDeleted: (name, reason) => t("errors.notDeleted", { name, reason }),
+      }),
+  };
+}

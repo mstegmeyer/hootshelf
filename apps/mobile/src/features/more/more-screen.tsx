@@ -1,4 +1,5 @@
 import { type Href, router, Stack } from "expo-router";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Linking,
@@ -62,8 +63,14 @@ export function MoreScreen() {
   const miniInset = useMiniPlayerInset();
   const { refreshing, onRefresh } = usePullToRefresh();
 
+  // Until the answers to held deletions are there, a second press would ask twice.
+  const isAsking = useRef(false);
   const askToSignOut = async () => {
-    if (user && (await confirmSignOut(user.name, unsent()))) signOut();
+    if (!user || isAsking.current) return;
+    isAsking.current = true;
+    const lost = await unsent();
+    isAsking.current = false;
+    if (await confirmSignOut(user.name, lost)) signOut();
   };
 
   const groups: { key: string; title?: string; entries: Entry[] }[] = [
