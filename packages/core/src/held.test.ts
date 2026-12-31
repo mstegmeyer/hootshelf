@@ -132,6 +132,31 @@ describe("undo", () => {
     expect(store.keys().size).toBe(0);
   });
 
+  it("takes back every deletion the thing is in, so that all of it is back", async () => {
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    store.hold({ keys: ["book:2", "book:3"], send, failed });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(store.undo("book:2")).toBe(true);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.keys().size).toBe(0);
+    await clock.advance(10_000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does not call a thing back that another deletion still takes away", async () => {
+    const sent = Promise.withResolvers<void>();
+    store.hold({ keys: ["book:1"], send: () => sent.promise, failed });
+    await clock.advance(5_000);
+    store.hold({ keys: ["book:1", "book:2"], send, failed });
+    await clock.advance(5_000);
+    expect(store.undo("book:1")).toBe(false);
+    expect([...store.keys()]).toEqual(["book:1"]);
+    sent.resolve();
+    await clock.advance(10_000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("leaves other things held", async () => {
     store.hold({ keys: ["book:1"], send, failed });
     store.hold({ keys: ["book:2"], send, failed });

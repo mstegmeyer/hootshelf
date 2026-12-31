@@ -30,9 +30,11 @@ export function createHeldStore(clock: Clock) {
     for (const listener of listeners) listener();
   };
 
-  const remove = (entry: Entry) => {
-    clock.clear(entry.timer);
-    entries.delete(entry);
+  const remove = (...removed: Entry[]) => {
+    for (const entry of removed) {
+      clock.clear(entry.timer);
+      entries.delete(entry);
+    }
     entriesChanged();
   };
 
@@ -71,14 +73,17 @@ export function createHeldStore(clock: Clock) {
       entries.add(entry);
       entriesChanged();
     },
-    /** Whether the thing is back; false once its deletion is being sent. */
+    /**
+     * Takes back every deletion that the thing is in. Whether it is back:
+     * false once a deletion of it is being sent.
+     */
     undo(key: string) {
-      const entry = [...entries].find(
+      const unsent = [...entries].filter(
         ({ held, isSent }) => !isSent && held.keys.includes(key),
       );
-      if (!entry) return false;
-      remove(entry);
-      return true;
+      if (unsent.length === 0) return false;
+      remove(...unsent);
+      return !keys.has(key);
     },
     /** Sends everything now, and waits for what is already being sent. */
     async flush({ leaving } = { leaving: false }) {
