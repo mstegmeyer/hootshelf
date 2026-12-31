@@ -7,8 +7,17 @@ import {
   type LookupFunction,
   type Server,
 } from "node:net";
+import os from "node:os";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { createTestApp } from "../../test/app.ts";
 import { isPublicIp, resolveBookUrl } from "./url.ts";
 
@@ -302,6 +311,56 @@ describe("resolveBookUrl", () => {
       resolveBookUrl("http://mail.example.test:25/", lookup),
     ).rejects.toMatchObject({ status: 400 });
     expect(lookup).not.toHaveBeenCalled();
+  });
+
+  describe("on a server whose own addresses are public ones", () => {
+    const ownAddress = (address: string, cidr: string | null) =>
+      ({
+        address,
+        cidr,
+        family: address.includes(":") ? "IPv6" : "IPv4",
+      }) as os.NetworkInterfaceInfo;
+    beforeEach(() => {
+      vi.spyOn(os, "networkInterfaces").mockReturnValue({
+        eth0: [
+          ownAddress("203.0.113.70", "203.0.113.70/26"),
+          ownAddress("2001:db8:1:200::5", "2001:db8:1:200::5/64"),
+          ownAddress("2001:db8:2:300::5", null),
+        ],
+      });
+      syncBuiltinESMExports();
+    });
+
+    it.each([
+      "203.0.113.70",
+      "203.0.113.100",
+      "2001:db8:1:200::99",
+      "2001:db8:1:2ff::1",
+      "2001:db8:2:300::99",
+      "::ffff:203.0.113.100",
+    ])("refuses %s, as itself and behind a name", async (address) => {
+      const host = address.includes(":") ? `[${address}]` : address;
+      await expect(
+        resolveBookUrl(`http://${host}:8080/`),
+      ).rejects.toMatchObject({ status: 400 });
+
+      answerLookupsWith([publicAddress, { address, family: 6 }]);
+      await expect(
+        resolveBookUrl("http://shop.example.test:8080/"),
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it.each(["203.0.113.10", "2001:db8:1:300::1"])(
+      "opens pages at %s, in another network",
+      async (address) => {
+        // The wrong family makes connecting to it fail at once.
+        const family = address.includes(":") ? 4 : 6;
+        answerLookupsWith([{ address, family }]);
+        expect(
+          await resolveBookUrl("http://shop.example.test/Der-Vorleser"),
+        ).toEqual({ isbn13: null, query: "Der Vorleser" });
+      },
+    );
   });
 
   describe.each(["http", "https"])("over %s", (scheme) => {

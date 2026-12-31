@@ -1,7 +1,8 @@
 import { lookup as dnsLookup } from "node:dns";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
-import { isIP, type LookupFunction } from "node:net";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+import { networkInterfaces } from "node:os";
 import { pipeline } from "node:stream";
 import { constants, createGunzip } from "node:zlib";
 import {
@@ -16,6 +17,9 @@ import { userAgent } from "./source.ts";
 const maxRedirects = 5;
 const maxHtmlBytes = 512 * 1024;
 const pageTimeoutMs = 8000;
+
+/** The IPv6 network that a provider usually gives a household. */
+const homePrefix = 56;
 
 const blockedSuffixes = [
   ".localhost",
@@ -77,6 +81,32 @@ export function isPublicIp(raw: string): boolean {
   return (first & 0xe000) === 0x2000; // 2000::/3, all public addresses
 }
 
+/**
+ * Tells the addresses of the networks that the server itself is in. With IPv6
+ * the devices at home have public ones, and only the router keeps the internet
+ * from them. Read for each request, as the networks change.
+ */
+function ownNetworks() {
+  const own = new BlockList();
+  const addresses = Object.values(networkInterfaces()).flatMap((a) => a ?? []);
+  for (const { address, family, cidr } of addresses) {
+    // Private ones are refused anyway, and the network of `::1` would take in
+    // every IPv4 address.
+    if (!isPublicIp(address)) continue;
+    const prefix = cidr ? Number(cidr.split("/")[1]) : 128;
+    if (family === "IPv4") own.addSubnet(address, Math.min(prefix, 32), "ipv4");
+    else own.addSubnet(address, Math.min(prefix, homePrefix), "ipv6");
+  }
+  return own;
+}
+
+function areAllowed(ips: string[]) {
+  const own = ownNetworks();
+  return ips.every(
+    (ip) => isPublicIp(ip) && !own.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4"),
+  );
+}
+
 function isBlockedHostname(hostname: string): boolean {
   const lower = hostname.toLowerCase().replace(/\.$/, "");
   if (!lower || lower === "localhost") return true;
@@ -94,7 +124,7 @@ function assertAllowedHost({ hostname, port }: URL): void {
   const isOtherService = port !== "" && Number(port) < 1024;
   if (
     isBlockedHostname(hostname) ||
-    (isIP(bare) && !isPublicIp(bare)) ||
+    (isIP(bare) && !areAllowed([bare])) ||
     isOtherService
   ) {
     throw hostNotAllowed();
@@ -102,14 +132,14 @@ function assertAllowedHost({ hostname, port }: URL): void {
 }
 
 /**
- * Looks a name up for a connection and refuses private addresses. A check
- * before the request would not do: the connection looks the name up again and
- * may get another answer.
+ * Looks a name up for a connection and refuses private addresses and those of
+ * the server's own networks. A check before the request would not do: the
+ * connection looks the name up again and may get another answer.
  */
 const lookupPublic: LookupFunction = (hostname, options, callback) => {
   dnsLookup(hostname, options, (error, address, family) => {
     const found = Array.isArray(address) ? address : [{ address }];
-    if (!error && !found.every((a) => isPublicIp(a.address))) {
+    if (!error && !areAllowed(found.map((a) => a.address))) {
       callback(hostNotAllowed(), []);
       return;
     }
