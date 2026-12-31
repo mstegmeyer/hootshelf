@@ -1,10 +1,11 @@
 import { isHomeOnlyAddress, wishlistText } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
+  type HostInstance,
   Pressable,
   Share,
   StyleSheet,
@@ -15,13 +16,18 @@ import { listWanted } from "../../data/reading.ts";
 import { linksAreOff } from "../../data/wishlist-links.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { callServer, errorCode } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
-import { AlertText, announce } from "../shell/announce.tsx";
+import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
+import { type HeldKey, heldDeletions, useHeld } from "../sync/held.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useWishlistLink, wishlistLinkKey } from "./queries.ts";
+
+/** Everybody has one link at most. */
+const ownLink: HeldKey = "wishlistLink:own";
 
 const share = (message: string) =>
   void Share.share({ message }).catch(() => {});
@@ -29,7 +35,6 @@ const share = (message: string) =>
 export function ShareWishlistSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["wishlist", "common"]);
-  const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const reachable = useServerReachable();
   const { wishlistLinks } = useSyncState();
@@ -37,36 +42,41 @@ export function ShareWishlistSheet() {
   const userId = user?.id ?? "";
   const books = useLocalData((db) => listWanted(db, userId, "wishlist")).items;
   const link = useWishlistLink();
-  const [switchedOff, setSwitchedOff] = useState(false);
+  const { has, hold } = useHeld();
+  const isOff = has(ownLink);
+  const linkText = useRef<HostInstance>(null);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: wishlistLinkKey });
   const create = useMutation({
     mutationFn: () => callServer((api) => api.reading["wishlist-link"].$post()),
     networkMode: "always",
-    onMutate: () => setSwitchedOff(false),
+    // When another device has switched the link off since, the deletion still
+    // held here would take the new one.
+    onMutate: () => heldDeletions.drop(ownLink),
     onSuccess: ({ token }) =>
       queryClient.setQueryData(wishlistLinkKey, { token }),
     onSettled: refresh,
   });
-  const switchOff = useMutation({
-    mutationFn: () =>
-      callServer((api) => api.reading["wishlist-link"].$delete()),
-    networkMode: "always",
-    onSuccess: () => {
-      queryClient.setQueryData(wishlistLinkKey, { token: null });
-      // The snackbar would be drawn behind the sheet.
-      setSwitchedOff(true);
-      announce(t("dialog.switchedOff"));
-    },
-    onError: (error) => Alert.alert(errorMessage(error)),
-    onSettled: refresh,
-  });
+  const switchOff = () =>
+    hold({
+      keys: [ownLink],
+      name: t("dialog.linkLabel"),
+      send: async () => {
+        await callServer((api) => api.reading["wishlist-link"].$delete());
+        queryClient.setQueryData(wishlistLinkKey, { token: null });
+      },
+      refresh,
+    });
 
-  const ask = (kind: "newLink" | "switchOff", confirm: () => void) =>
-    Alert.alert(t(`${kind}.title`), t(`${kind}.text`), [
+  const askForNewLink = () =>
+    Alert.alert(t("newLink.title"), t("newLink.text"), [
       { text: t("common:form.cancel"), style: "cancel" },
-      { text: t(`${kind}.action`), style: "destructive", onPress: confirm },
+      {
+        text: t("newLink.action"),
+        style: "destructive",
+        onPress: () => create.mutate(),
+      },
     ]);
 
   const token = reachable ? link.data?.token : undefined;
@@ -88,10 +98,14 @@ export function ShareWishlistSheet() {
     />
   );
   /** The button for the link and the list as text, the recommended one first. */
-  const buttons = (label: string, onPress: () => void, busy = false) => {
+  const buttons = (
+    label: string,
+    onPress: () => void,
+    state: { busy?: boolean; disabled?: boolean },
+  ) => {
     const LinkButton = homeOnly ? SecondaryButton : PrimaryButton;
     const linkButton = (
-      <LinkButton key="link" label={label} busy={busy} onPress={onPress} />
+      <LinkButton key="link" label={label} onPress={onPress} {...state} />
     );
     return homeOnly
       ? [textButton(PrimaryButton), linkButton]
@@ -120,19 +134,16 @@ export function ShareWishlistSheet() {
       title={t("share")}
       footer={
         <>
-          {switchedOff && (
-            <Text style={styles.done}>{t("dialog.switchedOff")}</Text>
-          )}
           {url
-            ? buttons(t("dialog.sendLink"), () =>
-                share(t("dialog.message", { url })),
+            ? buttons(
+                t("dialog.sendLink"),
+                () => share(t("dialog.message", { url })),
+                { disabled: isOff },
               )
             : reachable && link.data
-              ? buttons(
-                  t("dialog.create"),
-                  () => create.mutate(),
-                  create.isPending,
-                )
+              ? buttons(t("dialog.create"), () => create.mutate(), {
+                  busy: create.isPending,
+                })
               : textButton(PrimaryButton)}
           <Text style={styles.surprise}>{t("dialog.surprise")}</Text>
         </>
@@ -153,44 +164,58 @@ export function ShareWishlistSheet() {
         </View>
       ) : (
         <>
-          {url && (
-            <Text
-              selectable
-              numberOfLines={1}
-              accessibilityLabel={`${t("dialog.linkLabel")}, ${url}`}
-              style={styles.field}
+          {(url || isOff) && (
+            <HeldRow
+              held={ownLink}
+              label={t("dialog.switchedOff")}
+              nameRef={linkText}
+              slimStyle={[styles.rows, styles.slim]}
             >
-              {url}
-            </Text>
+              {url && (
+                <View style={styles.link}>
+                  <Text
+                    ref={linkText}
+                    selectable
+                    numberOfLines={1}
+                    accessibilityLabel={`${t("dialog.linkLabel")}, ${url}`}
+                    style={styles.field}
+                  >
+                    {url}
+                  </Text>
+                  {reach}
+                  {createFailed}
+                  <View style={styles.rows}>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={create.isPending}
+                      onPress={askForNewLink}
+                      style={({ pressed }) => [
+                        styles.row,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.rowText}>{t("newLink.action")}</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={switchOff}
+                      style={({ pressed }) => [
+                        styles.row,
+                        styles.rowLine,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.rowText, styles.danger]}>
+                        {t("switchOff.action")}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+            </HeldRow>
           )}
-          {reach}
-          {createFailed}
-          {url && (
-            <View style={styles.rows}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={create.isPending}
-                onPress={() => ask("newLink", () => create.mutate())}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <Text style={styles.rowText}>{t("newLink.action")}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                disabled={switchOff.isPending}
-                onPress={() => ask("switchOff", () => switchOff.mutate())}
-                style={({ pressed }) => [
-                  styles.row,
-                  styles.rowLine,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.rowText, styles.danger]}>
-                  {t("switchOff.action")}
-                </Text>
-              </Pressable>
-            </View>
-          )}
+          {!url && reach}
+          {!url && createFailed}
         </>
       )}
     </SheetContent>
@@ -230,21 +255,13 @@ const themedStyles = themed((colors) =>
     },
     error: { fontSize: 14, lineHeight: 20, color: colors.danger },
     failed: { gap: 8 },
-    done: {
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: 10,
-      overflow: "hidden",
-      fontSize: 15,
-      lineHeight: 20,
-      color: colors.onInk,
-      backgroundColor: colors.ink,
-    },
+    link: { gap: 18 },
     rows: {
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
     },
+    slim: { paddingHorizontal: 14 },
     row: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
     rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
     rowText: { fontSize: 16, lineHeight: 22, color: colors.accent },
