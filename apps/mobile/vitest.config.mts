@@ -35,6 +35,7 @@ export default defineConfig({
       "src/features/reader/search-store.test.ts",
       "src/features/shell/slider-math.test.ts",
       "src/features/shell/use-action.test.ts",
+      "src/features/shell/way-back.test.ts",
       "src/features/reader/viewport.test.ts",
       "src/features/reading/page-drag.test.ts",
       "src/features/reading/page-moves.test.ts",

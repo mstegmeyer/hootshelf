@@ -6,6 +6,7 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from "react-native";
+import { createWayBack } from "./way-back.ts";
 
 /** The props with which a page's scroll view keeps its text fields above the keyboard. */
 export function useAboveKeyboard() {
@@ -30,36 +31,25 @@ export function useAboveKeyboard() {
  * end would move under them. `scrollToOverflowEnabled` keeps it from that.
  */
 function useWayBack(ref: { current: ScrollViewInstance | null }) {
-  const at = useRef({ y: 0, end: 0 });
-  /** Where the page was touched last without a keyboard, perhaps at its end. */
-  const touchedAt = useRef(0);
-  const isTypedIn = useRef(false);
+  const [way] = useState(createWayBack);
   useEffect(() => {
     const hiding = Keyboard.addListener("keyboardWillHide", () => {
-      const end = Math.max(0, at.current.end, touchedAt.current);
-      if (isTypedIn.current && at.current.y > end) {
-        ref.current?.scrollTo({ y: end });
-      }
-      isTypedIn.current = false;
+      const y = way.closes();
+      if (y !== null) ref.current?.scrollTo({ y });
     });
     return () => hiding.remove();
-  }, [ref]);
+  }, [ref, way]);
   return {
     scrollToOverflowEnabled: true,
-    onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-      at.current = {
-        y: contentOffset.y,
-        end: contentSize.height - layoutMeasurement.height,
-      };
-    },
+    onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
+      way.scrolled(nativeEvent),
     scrollEventThrottle: 16,
+    onContentSizeChange: (_width: number, height: number) =>
+      way.resized(height),
     onTouchStart: () => {
-      if (!Keyboard.isVisible()) touchedAt.current = at.current.y;
+      if (!Keyboard.isVisible()) way.touched();
     },
-    onFocusCapture: () => {
-      isTypedIn.current = true;
-    },
+    onFocusCapture: way.focused,
   };
 }
 
