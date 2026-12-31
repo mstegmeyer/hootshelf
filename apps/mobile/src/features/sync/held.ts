@@ -40,11 +40,13 @@ export type HoldOptions = {
    */
   send(): Promise<unknown>;
   /**
-   * Gives the lists the new data after a call to the server. The things stay
-   * away until it resolves, which it may only do once the data is there:
-   * `refreshCopy` for lists of the phone's copy, `setQueryData` for those of
-   * React Query, whose refetches resolve without new data too when they fail.
-   * `null` for a change in the queue, which the copy has at once.
+   * Fetches what the server has after a call to it, and the things stay away
+   * until it resolves. It also runs after a refusal and after an answer that
+   * came too late, so it must never say itself that something is deleted.
+   * `refreshCopy` for lists of the phone's copy. For those of React Query
+   * `invalidateQueries`, which resolves when it fails too: there `send` takes
+   * the thing out of the query's data once the server has answered. `null` for
+   * a change in the queue, which the copy has at once.
    */
   refresh: (() => Promise<unknown>) | null;
   /** Said at the bottom with "Undo", for things without a `HeldRow`. */

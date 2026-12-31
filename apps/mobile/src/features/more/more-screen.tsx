@@ -301,10 +301,10 @@ function EntryRow({
     <Pressable
       accessibilityRole={url ? "link" : "button"}
       accessibilityLabel={label}
-      accessibilityState={{ busy }}
-      disabled={busy}
-      onPress={press}
-      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+      // Not the prop `disabled`: a screen reader or a keyboard would lose its place.
+      accessibilityState={{ busy, disabled: busy }}
+      onPress={busy ? undefined : press}
+      style={({ pressed }) => [rowStyle, pressed && !busy && styles.pressed]}
     >
       {content}
     </Pressable>
