@@ -61,7 +61,7 @@ export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Removing a copy or a file may answer after the page was left.
   const close = useCloseWhileOpen();
-  return <BookPage id={id} onLeave={close} />;
+  return <BookPage key={id} id={id} onLeave={close} />;
 }
 
 /**
