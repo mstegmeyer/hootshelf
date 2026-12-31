@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { coverTone } from "@hootshelf/core";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
+import { getMeta, setMeta } from "../../db/meta.ts";
 import { book } from "../../db/schema.ts";
 import { inTurn } from "../files/turns.ts";
 import { downloadCover } from "../metadata/service.ts";
@@ -185,4 +186,36 @@ export async function deleteCoverFiles(paths: Paths, coverPath: string) {
       force: true,
     });
   }
+}
+
+const coverTonesFilledKey = "cover_tones_filled";
+
+/**
+ * Finds the tones of the covers from before tones were kept. Only a finished
+ * run is remembered: after a stop the next start goes on with what is left.
+ */
+export async function fillCoverTonesOnce(db: Db, paths: Paths) {
+  if (getMeta(db, coverTonesFilledKey)) return;
+  const covers = db
+    .select({ bookId: book.id, coverPath: sql<string>`${book.coverPath}` })
+    .from(book)
+    .where(and(isNotNull(book.coverPath), isNull(book.coverTone)))
+    .all();
+  for (const { bookId, coverPath } of covers) {
+    const file = join(paths.coversDir, fileName(coverPath, "thumb"));
+    const tone = await withSharp(async (sharp) =>
+      toneOfThumbnail(sharp, await readFile(file)),
+    ).catch((error) => {
+      console.warn(`Tone of cover ${coverPath} not found: ${error}`);
+      return null;
+    });
+    if (!tone) continue;
+    db.update(book)
+      // For OPDS readers the book is as it was.
+      .set({ coverTone: tone, updatedAt: sql`${book.updatedAt}` })
+      // The book may have got another cover while this one was read.
+      .where(and(eq(book.id, bookId), eq(book.coverPath, coverPath)))
+      .run();
+  }
+  setMeta(db, coverTonesFilledKey, "1");
 }

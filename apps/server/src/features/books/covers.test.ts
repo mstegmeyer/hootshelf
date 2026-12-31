@@ -1,9 +1,11 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { toneOf } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import sharp, { type Color } from "sharp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { book, reading } from "../../db/schema.ts";
-import { removeCover, saveCover } from "./covers.ts";
+import { fillCoverTonesOnce, removeCover, saveCover } from "./covers.ts";
 import { createMatcher } from "./matches.ts";
 import { setup } from "./test-setup.ts";
 
@@ -38,15 +40,25 @@ async function covers() {
       .from(book)
       .where(eq(book.id, id))
       .get()?.coverTone;
+  const forgetTones = () => db.update(book).set({ coverTone: null }).run();
+  const fill = () => fillCoverTonesOnce(db, paths);
   const thumbnailOf = async (id: string): Promise<string> =>
     (await call(`/books/${id}`)).body.thumbnailUrl;
+  const breakThumbnail = (coverPath: string) =>
+    writeFileSync(
+      join(paths.coversDir, coverPath.replace(".jpg", "-thumb.jpg")),
+      "no image",
+    );
   const { id } = await addBook({ title: "Dune" });
   return {
     ...app,
     id,
     save,
     toneOfBook,
+    forgetTones,
+    fill,
     thumbnailOf,
+    breakThumbnail,
   };
 }
 
@@ -168,5 +180,78 @@ describe("a cover's tone", () => {
     }
     const dune = { title: "Dune", authors: [], isbns: [] };
     expectThumbnails(createMatcher(db, ben.id)(dune), "matches");
+  });
+});
+
+describe("filling the tones of older covers", () => {
+  it("takes them from the thumbnails and leaves the books as they were", async () => {
+    const { db, id, save, toneOfBook, forgetTones, fill, addBook } =
+      await covers();
+    const other = await addBook({ title: "Emma" });
+    await save(id, await picture(red));
+    await save(other.id, await picture(blue));
+    const tones = [toneOfBook(id), toneOfBook(other.id)];
+    forgetTones();
+    db.update(book).set({ updatedAt: 1000 }).run();
+
+    await fill();
+    expect([toneOfBook(id), toneOfBook(other.id)]).toEqual(tones);
+    expect(db.select({ updatedAt: book.updatedAt }).from(book).all()).toEqual([
+      { updatedAt: 1000 },
+      { updatedAt: 1000 },
+    ]);
+  });
+
+  it("skips a cover that cannot be read and runs only once", async () => {
+    const { id, save, toneOfBook, forgetTones, fill, addBook, breakThumbnail } =
+      await covers();
+    const broken = await addBook({ title: "Emma" });
+    breakThumbnail(await save(broken.id, await picture(blue)));
+    await save(id, await picture(red));
+    forgetTones();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await fill();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    expect(toneOfBook(broken.id)).toBeNull();
+    expectRed(toneOfBook(id));
+
+    forgetTones();
+    await fill();
+    expect(toneOfBook(id)).toBeNull();
+  });
+
+  it("goes on after a stop with the covers still without a tone", async () => {
+    const { db, id, save, toneOfBook, forgetTones, fill, addBook } =
+      await covers();
+    const other = await addBook({ title: "Emma" });
+    await save(id, await picture(red));
+    await save(other.id, await picture(red));
+    forgetTones();
+    const { update } = db;
+    let written = 0;
+    db.update = ((table: typeof book) => {
+      if (++written > 1) throw new Error("The database is closed");
+      return update.call(db, table);
+    }) as typeof update;
+    await expect(fill()).rejects.toThrow("closed");
+    db.update = update;
+    const tones = () => [toneOfBook(id), toneOfBook(other.id)];
+    expect(tones().filter(Boolean)).toHaveLength(1);
+
+    await fill();
+    tones().forEach(expectRed);
+  });
+
+  it("leaves a cover alone that is replaced meanwhile", async () => {
+    const { db, id, save, toneOfBook, forgetTones, fill } = await covers();
+    await save(id, await picture(red));
+    forgetTones();
+    const filling = fill();
+    const white = { coverPath: "white.jpg", coverTone: null };
+    db.update(book).set(white).run();
+    await filling;
+    expect(toneOfBook(id)).toBeNull();
   });
 });
