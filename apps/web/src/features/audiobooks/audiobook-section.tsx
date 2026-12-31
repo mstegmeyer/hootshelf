@@ -82,7 +82,7 @@ export function AddAudiobookDialog({
             <UploadError kind="audiobook" error={attach.error} />
             <DialogFooter>
               <Button
-                disabled={attach.isPending}
+                pending={attach.isPending}
                 onClick={() => attach.mutate({ id: staged.id, replace: true })}
               >
                 {t("section.replace")}

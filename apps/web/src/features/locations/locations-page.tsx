@@ -298,7 +298,7 @@ function EditLocationDialog({
           />
           <FormError>{save.error && errorMessage(save.error)}</FormError>
           <DialogFooter>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" pending={save.isPending}>
               {t("save")}
             </Button>
             <DialogClose asChild>
@@ -378,7 +378,7 @@ function DeleteLocationDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("deleteSubmit")}
@@ -452,7 +452,7 @@ function MoveBooksDialog({
           )}
           <FormError>{move.error && errorMessage(move.error)}</FormError>
           <DialogFooter>
-            <Button type="submit" disabled={move.isPending}>
+            <Button type="submit" pending={move.isPending}>
               {t("moveBooksSubmit")}
             </Button>
             <DialogClose asChild>

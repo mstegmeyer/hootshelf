@@ -117,7 +117,7 @@ export function RemoveBooksDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("remove.submit")}

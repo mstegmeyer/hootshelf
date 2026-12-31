@@ -78,7 +78,7 @@ export function RemoveFileDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate({ last })}
           >
             {submit}

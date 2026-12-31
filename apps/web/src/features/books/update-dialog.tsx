@@ -60,7 +60,7 @@ export function UpdateFromCatalogueDialog({
                 : errorMessage(update.error))}
         </FormError>
         <DialogFooter>
-          <Button disabled={update.isPending} onClick={() => update.mutate()}>
+          <Button pending={update.isPending} onClick={() => update.mutate()}>
             {t("update.submit")}
           </Button>
           <DialogClose asChild>

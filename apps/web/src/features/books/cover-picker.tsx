@@ -307,7 +307,7 @@ function Picker({
           <Button variant="ghost" onClick={onCancel}>
             {t("common:form.cancel")}
           </Button>
-          <Button onClick={use} disabled={pending || unchanged}>
+          <Button onClick={use} disabled={unchanged} pending={pending}>
             {t("covers.use")}
           </Button>
         </div>

@@ -217,7 +217,7 @@ function MoveDialog({
             {move.error ? errorMessage(move.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={move.isPending}>
+            <Button type="submit" pending={move.isPending}>
               {t("selection.moveSubmit")}
             </Button>
             <DialogClose asChild>
@@ -283,7 +283,7 @@ function GenreDialog({
             {change.error ? errorMessage(change.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={change.isPending}>
+            <Button type="submit" pending={change.isPending}>
               {t("selection.genreSubmit")}
             </Button>
             <DialogClose asChild>

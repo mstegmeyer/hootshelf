@@ -299,7 +299,7 @@ function ReviewForm({
         {outOfOrder ? t("refused.endsBeforeStart") : failure()}
       </FormError>
       <DialogFooter>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" pending={save.isPending}>
           {t("common:form.save")}
         </Button>
       </DialogFooter>

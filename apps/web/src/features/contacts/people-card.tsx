@@ -208,7 +208,11 @@ function NameForm({ submit, initial = "", hint, save, onDone }: NameFormProps) {
           : undefined}
       </FormError>
       <DialogFooter>
-        <Button type="submit" disabled={mutation.isPending || !name.trim()}>
+        <Button
+          type="submit"
+          disabled={!name.trim()}
+          pending={mutation.isPending}
+        >
           {submit}
         </Button>
       </DialogFooter>
@@ -265,7 +269,7 @@ function DeleteDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("delete")}

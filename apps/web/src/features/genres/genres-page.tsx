@@ -153,7 +153,7 @@ function AddGenreDialog({ onCreated }: { onCreated: (id: string) => void }) {
             {create.error ? genreErrorMessage(create.error) : undefined}
           </FormError>
           <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" pending={create.isPending}>
               {t("addSubmit")}
             </Button>
           </DialogFooter>
@@ -272,7 +272,7 @@ function DeleteGenreDialog({
         <DialogFooter>
           <Button
             variant="dangerSolid"
-            disabled={remove.isPending}
+            pending={remove.isPending}
             onClick={() => remove.mutate()}
           >
             {t("deleteSubmit")}
