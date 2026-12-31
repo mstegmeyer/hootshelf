@@ -593,6 +593,145 @@ describe("sync", () => {
     }
   });
 
+  describe("with wanted books in an order of their own", () => {
+    async function ordered() {
+      const app = await setup();
+      const person = async (name: string) => {
+        const email = `${name.toLowerCase()}@example.com`;
+        const password = "password123";
+        const { body } = await app.call("/users", "POST", {
+          name,
+          email,
+          password,
+        });
+        const { token } = await app.signIn(email, password);
+        const call = async (path: string, method: string, body: unknown) => {
+          const res = await app.request(`/api/v1${path}`, {
+            method,
+            token: token ?? "",
+            body,
+          });
+          expect(res.status, path).toBe(200);
+          return res.json();
+        };
+        return {
+          id: body.id as string,
+          call,
+          pull: async (format: number, have?: Record<string, string>) =>
+            (await call("/sync/pull", "POST", { format, have })) as Pull,
+        };
+      };
+      const mara = await person("Mara");
+      const ben = await person("Ben");
+      const wanted = async (title: string, owned = false) => {
+        const { id } = owned
+          ? await app.addBook({ title, copy: {} })
+          : await app.addBook({ title, wantToRead: true });
+        for (const { call } of [mara, ben]) {
+          await call(`/reading/books/${id}`, "PUT", {
+            status: "want",
+            date: "2026-12-31",
+          });
+        }
+        return id;
+      };
+      const books = {
+        ada: await wanted("Ada"),
+        emma: await wanted("Emma"),
+        momo: await wanted("Momo"),
+        shelf: await wanted("On the shelf", true),
+      };
+      const wantOrders = (pulled: Pull, userId: string) =>
+        new Map(
+          records(pulled.tables.reading)
+            .filter((row) => row.userId === userId)
+            .map((row) => [row.bookId, row.wantOrder as number | null]),
+        );
+      return { ...app, mara, ben, books, wantOrders };
+    }
+
+    const place = (
+      by: { call: (p: string, m: string, b: unknown) => Promise<unknown> },
+      bookId: string,
+      beside: object,
+    ) => by.call(`/reading/books/${bookId}/want-place`, "PUT", beside);
+
+    it("sends them from format 11 on, and nothing new to older apps", async () => {
+      const { db, mara, books, wantOrders } = await ordered();
+      const before: Record<string, Record<string, string>> = {};
+      for (const format of Object.keys(formats)) {
+        before[format] = hashes(await mara.pull(Number(format)));
+      }
+      const all = await mara.pull(11);
+      expect([...wantOrders(all, mara.id).values()]).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
+
+      await place(mara, books.ada, { before: books.momo });
+
+      const stored = db
+        .select()
+        .from(schema.reading)
+        .all()
+        .find((r) => r.userId === mara.id && r.bookId === books.ada);
+      expect(stored?.wantOrder).toEqual(expect.any(Number));
+      const pulled = await mara.pull(11, before[11]);
+      expect(sent(pulled)).toEqual(["reading"]);
+      expect(wantOrders(pulled, mara.id).get(books.ada)).toBe(
+        stored?.wantOrder,
+      );
+      for (const older of [3, 4, 5, 6, 7, 8, 9, 10]) {
+        expect(sent(await mara.pull(older, before[older])), `${older}`).toEqual(
+          [],
+        );
+      }
+    });
+
+    it("tells the others only how the wishes follow each other", async () => {
+      const { mara, ben, books, wantOrders } = await ordered();
+      const known = hashes(await ben.pull(11));
+      await place(mara, books.shelf, { after: books.ada });
+      expect(sent(await ben.pull(11, known))).toEqual([]);
+
+      await place(mara, books.ada, { before: books.momo });
+      const pulled = await ben.pull(11, known);
+
+      expect(sent(pulled)).toEqual(["reading"]);
+      expect(wantOrders(pulled, mara.id)).toEqual(
+        new Map([
+          [books.ada, 3],
+          [books.momo, 2],
+          [books.emma, 1],
+          [books.shelf, null],
+        ]),
+      );
+      expect([...wantOrders(pulled, ben.id).values()]).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    it("answers each person from their own hash while nothing changed", async () => {
+      const { mara, ben, books } = await ordered();
+      await place(mara, books.ada, { before: books.momo });
+      const ofMara = await mara.pull(11);
+      const ofBen = await ben.pull(11);
+      expect(ofMara.tables.reading?.hash).not.toBe(ofBen.tables.reading?.hash);
+      expect(ofMara.tables.book).toEqual(ofBen.tables.book);
+
+      expect(sent(await mara.pull(11, hashes(ofMara)))).toEqual([]);
+      expect(sent(await ben.pull(11, hashes(ofBen)))).toEqual([]);
+      const swapped = await ben.pull(11, hashes(ofMara));
+      expect(sent(swapped)).toEqual(["reading"]);
+      expect(swapped.tables.reading).toEqual(ofBen.tables.reading);
+    });
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
     for (const format of [1, 2, 12]) {
@@ -667,7 +806,7 @@ describe("sync", () => {
   it("reads only the tables a phone lacks while nothing changed", async () => {
     const { db, addBook } = await setup();
     await addBook({ ...dune, copy: {} });
-    const first = pullTables(db, 3);
+    const first = pullTables(db, "anyone", 3);
     const known = Object.fromEntries(
       Object.entries(first.tables).map(([name, { hash }]) => [name, hash]),
     );
@@ -678,12 +817,12 @@ describe("sync", () => {
         ([sql]) => /\bfrom "(\w+)"/.exec(sql)?.[1] ?? [],
       );
 
-    const upToDate = pullTables(db, 3, known);
+    const upToDate = pullTables(db, "anyone", 3, known);
     expect(tablesRead()).toEqual([]);
     expect(upToDate.tables.book).toEqual({ hash: known.book });
 
     const { book: _, ...withoutBook } = known;
-    const lacking = pullTables(db, 3, withoutBook);
+    const lacking = pullTables(db, "anyone", 3, withoutBook);
     expect(tablesRead()).toEqual(["book"]);
     expect(lacking.tables.book).toEqual(first.tables.book);
     expect(lacking.tables.copy).toEqual({ hash: known.copy });

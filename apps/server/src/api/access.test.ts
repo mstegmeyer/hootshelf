@@ -164,6 +164,7 @@ const openToWriteKeys = [
   "POST /api/v1/reading/books/:bookId/reopen",
   "PUT /api/v1/reading/books/:bookId/review",
   "PUT /api/v1/reading/books/:bookId/start-date",
+  "PUT /api/v1/reading/books/:bookId/want-place",
   "PUT /api/v1/reading/positions/:fileId",
   "PUT /api/v1/reading/wishes/:id/mark",
   "POST /api/v1/imports/reading",

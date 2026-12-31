@@ -35,6 +35,7 @@ export const errorHandling = {
   reading_changed: "screen",
   already_taken: "screen",
   wishlist_links_off: "screen",
+  not_wanted: "screen",
   not_reading: "generic",
   already_finished: "generic",
   not_finished: "generic",

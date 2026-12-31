@@ -198,6 +198,11 @@ export const reading = sqliteTable(
     endedOn: text("ended_on"),
     rating: integer("rating"),
     note: text("note"),
+    /**
+     * Where a wanted book stands, or null while it was never moved. Other
+     * people's are only numbers that put their wishes in order.
+     */
+    wantOrder: real("want_order"),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [

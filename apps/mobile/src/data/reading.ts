@@ -88,6 +88,9 @@ const epubFileId = sql<
   string | null
 >`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'epub' and ${bookFile.isProtected} = 0)`;
 
+/** The server's `wantedAt`: a wanted book's place, the highest on top. */
+const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
+
 const listColumns = {
   id: reading.id,
   status: reading.status,
@@ -110,11 +113,11 @@ const listColumns = {
   audiobookOnly: audiobookOnly.mapWith(Boolean),
 };
 
-/** The user's read-throughs matching `where`, newest first by `sortBy`. */
+/** The user's read-throughs matching `where`, highest `sortBy` first. */
 function readingList(
   db: LocalDb,
   where: SQL | undefined,
-  sortBy: typeof reading.createdAt | typeof reading.endedOn,
+  sortBy: typeof reading.createdAt | typeof wantedAt | typeof reading.endedOn,
   nullableSort = false,
 ): ReadingList {
   const orderBy = nullableSort
@@ -172,7 +175,7 @@ export function listCurrent(db: LocalDb, userId: string): CurrentReading {
 /**
  * Books the user wants to read. "Within reach" means the household owns a
  * copy or an e-book file or has borrowed the book; everything else is the
- * wishlist.
+ * wishlist. Both follow the one order the user gave their books.
  */
 export function listWanted(
   db: LocalDb,
@@ -187,7 +190,7 @@ export function listWanted(
       eq(reading.status, "want"),
       reach === "within" ? withinReach : not(withinReach),
     ),
-    reading.createdAt,
+    wantedAt,
   );
 }
 
@@ -219,12 +222,7 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
         not(sql`(${owned} or ${borrowed})`),
       ),
     )
-    .orderBy(
-      asc(member.name),
-      asc(member.id),
-      desc(reading.createdAt),
-      desc(reading.id),
-    )
+    .orderBy(asc(member.name), asc(member.id), desc(wantedAt), desc(reading.id))
     .all();
   type List = HouseholdWishlistsAnswer["items"][number];
   const lists = new Map<

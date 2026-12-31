@@ -32,6 +32,7 @@ import {
   setStartDate,
   setStatus,
 } from "./status.ts";
+import { setWantPlace } from "./want-place.ts";
 
 const IsoDate = z.iso.date().openapi({ description: "`YYYY-MM-DD`" });
 const PageCount = z.number().int().min(1).max(maxPages).optional().openapi({
@@ -297,13 +298,16 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Books the signed-in user wants to read",
       description:
-        "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else.",
+        "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else. Both follow one order, the one `want-place` changes.",
       request: {
         query: PaginationQuery.extend({
           reach: z.enum(["within", "wishlist"]),
         }),
       },
-      responses: { 200: json(ReadingPage, "Newest first"), ...errors },
+      responses: {
+        200: json(ReadingPage, "In the user's order, newly wanted ones first"),
+        ...errors,
+      },
     }),
     (c) => {
       const { reach, ...query } = c.req.valid("query");
@@ -596,6 +600,32 @@ export const readingRoutes = createRouter()
       const { bookId } = c.req.valid("param");
       const { id } = c.var.user;
       setStartDate(c.var.db, c.var.clock, id, bookId, c.req.valid("json").date);
+      return c.json(getMyReading(c.var.db, id, bookId), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "put",
+      path: "/books/{bookId}/want-place",
+      tags: ["Reading"],
+      summary: "Move a book on the list of books to read",
+      description:
+        "Puts the book right `before` or right `after` another one the signed-in user wants to read, by that book's id. The list runs from top to bottom, `before` being above, and is one order for the books within reach and the wishlist; the household and the wishlist's link show the wishes in it. A book wanted later goes on top. 409 `not_wanted` when either book is not on the user's list (any more); nothing moves then. Sending the same request again changes nothing.",
+      request: {
+        params: BookParams,
+        ...jsonBody(
+          z.union([
+            z.strictObject({ before: z.string() }),
+            z.strictObject({ after: z.string() }),
+          ]),
+        ),
+      },
+      responses: { 200: json(MyReading, "The book's reading"), ...errors },
+    }),
+    (c) => {
+      const { bookId } = c.req.valid("param");
+      const { id } = c.var.user;
+      setWantPlace(c.var.db, id, bookId, c.req.valid("json"));
       return c.json(getMyReading(c.var.db, id, bookId), 200);
     },
   )

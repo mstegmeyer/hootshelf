@@ -2,7 +2,8 @@ import { and, asc, desc, eq, not, or, type SQL, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Db } from "../../db/client.ts";
 import { book, reading, user } from "../../db/schema.ts";
-import { borrowed, owned } from "../reading/status.ts";
+import { borrowed, owned, type Tx } from "../reading/status.ts";
+import { wantedAt } from "../reading/want-place.ts";
 
 const firstIsbn = sql<
   string | null
@@ -14,7 +15,7 @@ const onWishlist = and(
   not(or(owned, borrowed) as SQL),
 );
 
-const select = (db: Db) =>
+const select = (db: Db | Tx) =>
   db
     .select({
       id: reading.id,
@@ -26,21 +27,17 @@ const select = (db: Db) =>
       coverPath: book.coverPath,
       coverTone: book.coverTone,
       isbn: firstIsbn,
+      wantOrder: reading.wantOrder,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
     .innerJoin(user, eq(user.id, reading.userId));
 
-/** Wishes by wisher's name, each one's most recently added first. */
-export function listWishes(db: Db, of: SQL) {
+/** Wishes by wisher's name, each one's in the order of their list. */
+export function listWishes(db: Db | Tx, of: SQL) {
   return select(db)
     .where(and(onWishlist, of))
-    .orderBy(
-      asc(user.name),
-      asc(user.id),
-      desc(reading.createdAt),
-      desc(reading.id),
-    )
+    .orderBy(asc(user.name), asc(user.id), desc(wantedAt), desc(reading.id))
     .all();
 }
 

@@ -29,6 +29,7 @@ export const errorCodes = [
   "reading_changed",
   "already_taken",
   "wishlist_links_off",
+  "not_wanted",
   "not_reading",
   "already_finished",
   "not_finished",

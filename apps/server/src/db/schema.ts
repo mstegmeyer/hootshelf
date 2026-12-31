@@ -462,6 +462,10 @@ export const reading = sqliteTable(
     // the household. The note's length is enforced in the API.
     rating: integer("rating"),
     note: text("note"),
+    // The moment a wanted book stands at since its reader moved it on their
+    // list; null while it stands where it was wanted. Real, so that there is
+    // room between two moments.
+    wantOrder: real("want_order"),
     createdAt: timestamp("created_at"),
     updatedAt: timestamp("updated_at").$onUpdateFn(() => Date.now()),
   },

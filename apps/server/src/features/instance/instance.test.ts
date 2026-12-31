@@ -86,6 +86,7 @@ describe("instance", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
   });
 

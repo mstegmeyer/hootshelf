@@ -25,6 +25,7 @@ import {
   localCopy,
   ok,
   pullInto,
+  signInAdmin,
   type TestApp,
 } from "./test/fixture.ts";
 
@@ -346,6 +347,100 @@ describe("reading parity", () => {
         ),
       );
     }
+  });
+});
+
+describe("wanted books in an order of their own", () => {
+  test("each phone shows its person's list and the others' wishes like the API", async () => {
+    const server = createTestApp();
+    const { admin, addMember } = await signInAdmin(server);
+    const mara = await addMember("Mara", "mara@example.com");
+    const ben = await addMember("Ben", "ben@example.com");
+    const people = [admin, mara, ben];
+    const books: string[] = [];
+    for (const title of ["Ada", "Emma", "Momo", "Dune", "Quiz", "Zoo"]) {
+      const { id } = await ok(
+        admin.api.books.$post({
+          json: { title, authors: [], wantToRead: true },
+        }),
+      );
+      books.push(id);
+    }
+    const [ada = "", emma = "", momo = "", dune = "", quiz = "", zoo = ""] =
+      books;
+    for (const { api } of [mara, ben]) {
+      for (const bookId of books) {
+        await ok(
+          api.reading.books[":bookId"].$put({
+            param: { bookId },
+            json: { status: "want", date: "2026-12-31" },
+          }),
+        );
+      }
+    }
+    for (const id of [emma, quiz]) {
+      await ok(
+        admin.api.books[":id"].copies.$post({ param: { id }, json: {} }),
+      );
+    }
+    const place = (
+      by: Api,
+      bookId: string,
+      json: { before: string } | { after: string },
+    ) =>
+      ok(
+        by.reading.books[":bookId"]["want-place"].$put({
+          param: { bookId },
+          json,
+        }),
+      );
+    await place(mara.api, ada, { before: zoo });
+    await place(mara.api, zoo, { after: momo });
+    await place(mara.api, emma, { before: ada });
+    await place(ben.api, quiz, { after: ada });
+    await place(ben.api, momo, { before: dune });
+
+    const copies = new Map<string, LocalDb>();
+    for (const person of people) {
+      const db = localCopy();
+      await pullInto(db, person.api);
+      copies.set(person.id, db);
+    }
+    const copyOf = ({ id }: { id: string }) => copies.get(id) ?? localCopy();
+    for (const person of people) {
+      const db = copyOf(person);
+      const { reading } = person.api;
+      for (const reach of ["within", "wishlist"] as const) {
+        expect(listWanted(db, person.id, reach), reach).toEqual(
+          await allPages((cursor) =>
+            ok(reading.want.$get({ query: { reach, cursor, limit } })),
+          ),
+        );
+      }
+      const wishlists = await ok(reading.household.wishlists.$get());
+      expect(listHouseholdWishlists(db, person.id)).toEqual({
+        items: wishlists.items.map(({ user, wishes }) => ({
+          user,
+          wishes: wishes.map(({ id, book }) => ({ id, book })),
+        })),
+      });
+    }
+
+    const titles = (list: { book: { title: string } }[]) =>
+      list.map(({ book }) => book.title);
+    const ofMara = (reach: "within" | "wishlist") =>
+      titles(listWanted(copyOf(mara), mara.id, reach).items);
+    expect(ofMara("wishlist")).toEqual(["Ada", "Dune", "Momo", "Zoo"]);
+    expect(ofMara("within")).toEqual(["Emma", "Quiz"]);
+    expect(
+      listHouseholdWishlists(copyOf(admin), admin.id).items.map((list) => [
+        list.user.name,
+        titles(list.wishes),
+      ]),
+    ).toEqual([
+      ["Ben", ["Zoo", "Momo", "Dune", "Ada"]],
+      ["Mara", ["Ada", "Dune", "Momo", "Zoo"]],
+    ]);
   });
 });
 

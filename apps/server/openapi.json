@@ -1614,6 +1614,7 @@
                   "reading_changed",
                   "already_taken",
                   "wishlist_links_off",
+                  "not_wanted",
                   "not_reading",
                   "already_finished",
                   "not_finished",
@@ -11516,6 +11517,10 @@
                           "description": "Whether the server keeps transcripts of audiobooks (`/files/{fileId}/transcript`); absent on older servers",
                           "type": "boolean"
                         },
+                        "wantOrder": {
+                          "description": "Whether a wanted book can be given a place (`/reading/books/{bookId}/want-place`); absent on older servers",
+                          "type": "boolean"
+                        },
                         "wishlistLinks": {
                           "description": "People without an account may open wishlists by link; an admin can turn this off",
                           "type": "boolean"
@@ -11536,7 +11541,8 @@
                         "readFormat",
                         "revokeKeys",
                         "coversByTitle",
-                        "reopenKeepsReview"
+                        "reopenKeepsReview",
+                        "wantOrder"
                       ],
                       "type": "object"
                     },
@@ -15088,6 +15094,116 @@
         "tags": ["Reading"]
       }
     },
+    "/api/v1/reading/books/{bookId}/want-place": {
+      "put": {
+        "description": "Puts the book right `before` or right `after` another one the signed-in user wants to read, by that book's id. The list runs from top to bottom, `before` being above, and is one order for the books within reach and the wishlist; the household and the wishlist's link show the wishes in it. A book wanted later goes on top. 409 `not_wanted` when either book is not on the user's list (any more); nothing moves then. Sending the same request again changes nothing.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "before": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["before"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "after": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["after"],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReading"
+                }
+              }
+            },
+            "description": "The book's reading"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Move a book on the list of books to read",
+        "tags": ["Reading"]
+      }
+    },
     "/api/v1/reading/current": {
       "get": {
         "responses": {
@@ -15881,7 +15997,7 @@
     },
     "/api/v1/reading/want": {
       "get": {
-        "description": "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else.",
+        "description": "`within`: the household owns a copy or a file (e-book or audiobook) or has borrowed the book. `wishlist`: everything else. Both follow one order, the one `want-place` changes.",
         "parameters": [
           {
             "description": "Opaque cursor from the previous page's `nextCursor`.",
@@ -15940,7 +16056,7 @@
                 }
               }
             },
-            "description": "Newest first"
+            "description": "In the user's order, newly wanted ones first"
           },
           "400": {
             "content": {
