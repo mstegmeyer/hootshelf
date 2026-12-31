@@ -1,4 +1,4 @@
-import { coverColorIndex, coverFit } from "@hootshelf/core";
+import { coverColorIndex, coverFit, coverTones, toneOf } from "@hootshelf/core";
 import { type ReactNode, useState } from "react";
 import { cn } from "../../lib/cn";
 
@@ -31,7 +31,7 @@ function fitTitle(title: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
-/** Cloth colours for books without a cover image. */
+/** Cloth colours for books without a cover image, or whose cover has no tone. */
 export const coverColors = [
   "#6e2f2a",
   "#8a5a1f",
@@ -53,6 +53,11 @@ export const coverColors = [
 
 export function coverColor(seed: string) {
   return coverColors[coverColorIndex(seed, coverColors.length)];
+}
+
+function placeColor(id: string, imageUrl: string | null) {
+  const tone = toneOf(imageUrl);
+  return tone ? coverTones(tone).spine : coverColor(id);
 }
 
 const sizes = {
@@ -80,7 +85,8 @@ const sizes = {
 };
 
 /**
- * The cover image, or a cloth-coloured stand-in showing title and author.
+ * The cover image, or a cloth-coloured stand-in showing title and author. Until
+ * the image is there, its place has the cover's own colour.
  * Decorative: the title is always shown as text next to it.
  */
 export function BookCover({
@@ -102,12 +108,20 @@ export function BookCover({
   children?: ReactNode;
 }) {
   const style = sizes[size];
-  // Kept with its address, since a list may show another book's cover here.
-  const [shape, setShape] = useState<{
-    url: string;
+  // Kept with its book and address, since a list may show another book's cover here.
+  const [shown, setShown] = useState<{
+    id: string;
+    url: string | null;
     fit: "cover" | "contain";
   }>();
-  const fit = shape?.url === imageUrl ? shape.fit : "cover";
+  const fit = shown?.url === imageUrl ? shown.fit : "cover";
+  // A new cover of the same book takes the old one's place when it is there.
+  const isShown = shown?.id === id;
+  const show = ({
+    naturalWidth: width,
+    naturalHeight: height,
+  }: HTMLImageElement) =>
+    setShown({ id, url: imageUrl, fit: coverFit({ width, height }) });
   return (
     <div
       className={cn(
@@ -117,25 +131,24 @@ export function BookCover({
         imageUrl && "p-0 md:p-0",
         className,
       )}
-      style={{ background: coverColor(id) }}
+      style={{ background: placeColor(id, imageUrl) }}
     >
       {imageUrl ? (
         <img
+          key={id}
+          // One that the browser still has shows at once instead of fading in again.
+          ref={(image) => {
+            if (!isShown && image?.complete && image.naturalWidth > 0)
+              show(image);
+          }}
           src={imageUrl}
           alt=""
           loading="lazy"
-          onLoad={(event) =>
-            setShape({
-              url: imageUrl,
-              fit: coverFit({
-                width: event.currentTarget.naturalWidth,
-                height: event.currentTarget.naturalHeight,
-              }),
-            })
-          }
+          onLoad={(event) => show(event.currentTarget)}
           className={cn(
-            "absolute inset-0 size-full",
+            "absolute inset-0 size-full transition-opacity duration-160",
             fit === "contain" ? "object-contain" : "object-cover",
+            !isShown && "opacity-0",
           )}
         />
       ) : (

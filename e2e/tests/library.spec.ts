@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import sharp from "sharp";
 import { buildPdf } from "../../apps/server/src/test/epub.ts";
 import {
   addFile,
@@ -48,6 +49,45 @@ test("a long one-word title is not cut on its placeholder cover", async ({
   await expect
     .poll(() => coverTitleLines(reading.getByRole("listitem")))
     .toBe(1);
+});
+
+test("a cover's place has the cover's colour until its picture is there", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const buffer = await sharp({
+    create: { width: 40, height: 60, channels: 3, background: "#c81e1e" },
+  })
+    .png()
+    .toBuffer();
+  const saved = await page.request.put(`/api/v1/books/${book.id}/cover`, {
+    multipart: { file: { name: "cover.png", mimeType: "image/png", buffer } },
+  });
+  expect(saved.ok()).toBe(true);
+  let letThrough = () => {};
+  const held = new Promise<void>((resolve) => {
+    letThrough = resolve;
+  });
+  await page.route("**/cover?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/library");
+  const picture = page.getByRole("link", { name: /Dune/ }).locator("img");
+  await expect(picture).toHaveCSS("opacity", "0");
+  const [red = 0, green = 255, blue = 255] = await picture.evaluate(
+    ({ parentElement }) =>
+      getComputedStyle(parentElement as Element)
+        .backgroundColor.match(/\d+/g)
+        ?.map(Number) ?? [],
+  );
+  expect(red).toBeGreaterThan(150);
+  expect(Math.max(green, blue)).toBeLessThan(80);
+
+  letThrough();
+  await expect(picture).toHaveCSS("opacity", "1");
 });
 
 /** Whether every line of a clamped title is shown. */
