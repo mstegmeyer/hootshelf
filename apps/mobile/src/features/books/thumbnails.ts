@@ -3,6 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 import { coverUrls } from "../../data/library.ts";
 import { book } from "../../data/schema.ts";
+import { thumbnailName } from "../../data/thumbnail-name.ts";
 import { dataChanged } from "../../data/version.ts";
 import { localDb } from "../../local-db.ts";
 import { excludeFromBackup } from "../downloads/backup";
@@ -11,10 +12,6 @@ import { excludeFromBackup } from "../downloads/backup";
 // cache, which iOS may empty and which forgets files after a week: offline,
 // the Library shows only what is here.
 const folder = new Directory(Paths.document, "thumbnails");
-
-// Every address carries the cover's version, so a file never goes stale.
-const fileName = (thumbnailUrl: string) =>
-  thumbnailUrl.replace(/[^\w.-]+/g, "_");
 
 let names: Set<string> | undefined;
 // Aborts the run in progress when the thumbnails are deleted.
@@ -37,7 +34,7 @@ function downloaded() {
 
 /** The thumbnail's file on the phone, or null when it is not downloaded. */
 export function thumbnailFile(thumbnailUrl: string): string | null {
-  const name = fileName(thumbnailUrl);
+  const name = thumbnailName(thumbnailUrl);
   return downloaded().has(name) ? new File(folder, name).uri : null;
 }
 
@@ -69,7 +66,7 @@ export async function downloadThumbnails(
       .where(isNotNull(book.coverPath))
       .all()) {
       const url = coverUrls(row.id, row.coverPath).thumbnailUrl;
-      if (url) wanted.set(fileName(url), url);
+      if (url) wanted.set(thumbnailName(url), url);
     }
     const have = downloaded();
     for (const name of have) {

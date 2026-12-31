@@ -2,6 +2,7 @@ import { coverColorIndex, coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { withoutTone } from "../../data/thumbnail-name.ts";
 import { coverCloths } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
@@ -147,7 +148,7 @@ export function BookCover({
       ? {
           uri: `${server}${url}`,
           headers: { Authorization: `Bearer ${token}` },
-          cacheKey: url,
+          cacheKey: withoutTone(url),
         }
       : null;
   const file = thumbnailUrl ? thumbnailFile(thumbnailUrl) : null;
