@@ -117,11 +117,6 @@ export default {
     title: "Herinnering voor {{name}}",
     label: "Tekst om te versturen",
   },
-  delete: {
-    title: "Deze uitlening verwijderen?",
-    text: "De uitlening verdwijnt ook uit de geschiedenis. Doe dit alleen als je de uitlening per ongeluk hebt ingevoerd.",
-    submit: "Uitlening verwijderen",
-  },
   deleted: "Uitlening van “{{title}}” verwijderd",
   loanOf: "Uitlening van “{{title}}”",
   loanGone: "Deze uitlening bestaat niet meer.",

@@ -6,9 +6,10 @@ import {
   todayIso,
 } from "@hootshelf/core";
 import { router, Stack } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  type HostInstance,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,7 +22,7 @@ import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { NoneBox, Rows, Section } from "../books/section.tsx";
+import { DeletableRows, NoneBox, Section } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
@@ -29,6 +30,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { openBook } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
@@ -39,7 +41,7 @@ import {
   useServerReachable,
 } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
-import { useLoanMenu } from "./loan-menu.ts";
+import { heldLoan, useLoanMenu } from "./loan-menu.ts";
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
@@ -151,17 +153,16 @@ function LoanSection({
       {items.length === 0 ? (
         <NoneBox text={t(`empty.${list}`)} />
       ) : (
-        <Rows>
-          {items.map((loan, index) => (
+        <DeletableRows>
+          {items.map((loan) => (
             <LoanRow
               key={loan.id}
               list={list}
               loan={loan}
-              first={index === 0}
               waiting={waiting.has(loan.id)}
             />
           ))}
-        </Rows>
+        </DeletableRows>
       )}
     </Section>
   );
@@ -170,12 +171,10 @@ function LoanSection({
 function LoanRow({
   list,
   loan,
-  first,
   waiting,
 }: {
   list: LoanList;
   loan: LoanItem;
-  first: boolean;
   waiting: boolean;
 }) {
   const colors = useColors();
@@ -184,6 +183,7 @@ function LoanRow({
   const format = useFormat();
   const openMenu = useLoanMenu();
   const open = () => openBook("/loans", loan.book.id);
+  const book = useRef<HostInstance>(null);
 
   const today = todayIso();
   const days = daysBetween(loan.startedOn, today);
@@ -231,81 +231,93 @@ function LoanRow({
     .join(", ");
 
   return (
-    <View style={[styles.row, !first && styles.line]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        onPress={open}
-        style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-      >
-        <BookCover
-          id={loan.book.id}
-          title={loan.book.title}
-          authors={loan.book.authors}
-          thumbnailUrl={loan.book.thumbnailUrl}
-          size="spine"
-          width={36}
-        />
-        <View style={styles.text}>
-          <Text style={styles.title} numberOfLines={1}>
-            {loan.book.title}
-          </Text>
-          {list === "returned" ? (
-            returnedLines.map((line, index) =>
-              // The row's label reads the sentence the pictogram stands for.
-              index === 0 && loan.direction === "lent" ? (
-                <StatusLine key={line} icon="lent" style={styles.note}>
-                  {loan.contact.name}
-                </StatusLine>
-              ) : (
-                <Text key={line} style={styles.note} numberOfLines={2}>
-                  {line}
-                </Text>
-              ),
-            )
-          ) : (
-            <>
-              <Text style={styles.note} numberOfLines={2}>
-                {`${prefix} · ${since}`}
-              </Text>
-              {due && (
-                <Text
-                  style={[styles.note, overdue && styles.overdue]}
-                  numberOfLines={2}
-                >
-                  {due}
-                </Text>
-              )}
-              {place && (
-                <Text style={styles.note} numberOfLines={2}>
-                  {place}
-                </Text>
-              )}
-            </>
-          )}
-          {waiting && <WaitingMark />}
-        </View>
-      </Pressable>
-      {list !== "returned" && (
+    <HeldRow
+      held={heldLoan(loan)}
+      label={t("deleted", { title: loan.book.title })}
+      nameRef={book}
+      slimStyle={[styles.row, styles.slim]}
+    >
+      <View style={styles.row}>
         <Pressable
+          ref={book}
           accessibilityRole="button"
-          accessibilityLabel={t("markReturned")}
-          onPress={() =>
-            router.push({ pathname: "/return", params: { loanId: loan.id } })
-          }
-          style={({ pressed }) => [
-            styles.returnButton,
-            pressed && styles.pressed,
-          ]}
+          accessibilityLabel={accessibilityLabel}
+          onPress={open}
+          style={({ pressed }) => [styles.book, pressed && styles.pressed]}
         >
-          <PlatformSymbol name="checkmark" size={20} color={colors.inkMuted} />
+          <BookCover
+            id={loan.book.id}
+            title={loan.book.title}
+            authors={loan.book.authors}
+            thumbnailUrl={loan.book.thumbnailUrl}
+            size="spine"
+            width={36}
+          />
+          <View style={styles.text}>
+            <Text style={styles.title} numberOfLines={1}>
+              {loan.book.title}
+            </Text>
+            {list === "returned" ? (
+              returnedLines.map((line, index) =>
+                // The row's label reads the sentence the pictogram stands for.
+                index === 0 && loan.direction === "lent" ? (
+                  <StatusLine key={line} icon="lent" style={styles.note}>
+                    {loan.contact.name}
+                  </StatusLine>
+                ) : (
+                  <Text key={line} style={styles.note} numberOfLines={2}>
+                    {line}
+                  </Text>
+                ),
+              )
+            ) : (
+              <>
+                <Text style={styles.note} numberOfLines={2}>
+                  {`${prefix} · ${since}`}
+                </Text>
+                {due && (
+                  <Text
+                    style={[styles.note, overdue && styles.overdue]}
+                    numberOfLines={2}
+                  >
+                    {due}
+                  </Text>
+                )}
+                {place && (
+                  <Text style={styles.note} numberOfLines={2}>
+                    {place}
+                  </Text>
+                )}
+              </>
+            )}
+            {waiting && <WaitingMark />}
+          </View>
         </Pressable>
-      )}
-      <MoreButton
-        label={t("menu.label", { title: loan.book.title })}
-        onPress={() => openMenu(loan)}
-      />
-    </View>
+        {list !== "returned" && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("markReturned")}
+            onPress={() =>
+              router.push({ pathname: "/return", params: { loanId: loan.id } })
+            }
+            style={({ pressed }) => [
+              styles.returnButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <PlatformSymbol
+              name="checkmark"
+              size={20}
+              color={colors.inkMuted}
+            />
+          </Pressable>
+        )}
+        <MoreButton
+          label={t("menu.label", { title: loan.book.title })}
+          onPress={() => openMenu(loan)}
+        />
+      </View>
+    </HeldRow>
   );
 }
 
@@ -320,9 +332,11 @@ const themedStyles = themed((colors) =>
       paddingLeft: 14,
       paddingRight: 4,
       paddingVertical: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
+    slim: { paddingRight: 14 },
     book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-    line: { borderTopWidth: 1, borderTopColor: colors.border },
     pressed: { opacity: 0.7 },
     returnButton: {
       width: 44,

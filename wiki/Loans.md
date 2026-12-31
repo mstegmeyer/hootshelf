@@ -39,8 +39,8 @@ seconds "Undo" takes that back. For another day, choose "Returned on another
 day…" in the "…" menu.
 
 "Edit loan" in the "…" menu changes the person, the dates and the note. "Delete
-loan" there is for one entered by mistake: it disappears from the history too. In
-the web app, "Undo" brings it back for ten seconds.
+loan" there is for one entered by mistake: it disappears from the history too. For
+ten seconds, "Undo" brings it back.
 
 ## People
 

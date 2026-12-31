@@ -46,6 +46,20 @@ export function Rows({ children }: { children: ReactNode }) {
 }
 
 /**
+ * `Rows` of things that can be deleted, each with the line above it: the card
+ * hides the topmost one, whichever row that belongs to. Drawn by all rows but
+ * the first, a line would stay at the top once that one has closed.
+ */
+export function DeletableRows({ children }: { children: ReactNode }) {
+  const styles = useThemed(themedStyles);
+  return (
+    <View style={[styles.rows, styles.clipped]}>
+      <View style={styles.underBorder}>{children}</View>
+    </View>
+  );
+}
+
+/**
  * A file in `Rows`: its icon, what it is, and its buttons on the same line
  * where they fit.
  */
@@ -150,6 +164,8 @@ const themedStyles = themed((colors) =>
       borderRadius: 12,
       backgroundColor: colors.surface,
     },
+    clipped: { overflow: "hidden" },
+    underBorder: { marginTop: -1 },
     none: {
       paddingHorizontal: 16,
       paddingVertical: 24,

@@ -113,11 +113,6 @@ const loans = {
     title: "Reminder for {{name}}",
     label: "Text to send",
   },
-  delete: {
-    title: "Delete this loan?",
-    text: "The loan disappears from the history too. Use this for a loan entered by mistake.",
-    submit: "Delete loan",
-  },
   deleted: "Loan of “{{title}}” deleted",
   loanOf: "The loan of “{{title}}”",
   loanGone: "This loan no longer exists.",

@@ -117,11 +117,6 @@ export default {
     title: "Erinnerung an {{name}}",
     label: "Text zum Weitergeben",
   },
-  delete: {
-    title: "Diese Ausleihe löschen?",
-    text: "Die Ausleihe verschwindet auch aus dem Verlauf. Nutze das für eine versehentlich erfasste Ausleihe.",
-    submit: "Ausleihe löschen",
-  },
   deleted: "Ausleihe von „{{title}}“ gelöscht",
   loanOf: "Ausleihe von „{{title}}“",
   loanGone: "Diese Ausleihe gibt es nicht mehr.",

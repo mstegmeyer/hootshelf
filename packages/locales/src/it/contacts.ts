@@ -17,9 +17,6 @@ export default {
   renameTitle: "Rinomina {{name}}",
   save: "Salva",
   delete: "Elimina",
-  deleteTitle: "Eliminare {{name}}?",
-  deleteText:
-    "Si possono eliminare solo le persone senza prestiti, né in corso né restituiti.",
   inUse: "{{name}} compare ancora nei prestiti: impossibile eliminare.",
   hasLoans:
     "Ci sono ancora prestiti con questa persona, in corso o restituiti.",

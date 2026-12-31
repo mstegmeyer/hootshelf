@@ -113,11 +113,6 @@ export default {
     title: "Rappel pour {{name}}",
     label: "Texte à envoyer",
   },
-  delete: {
-    title: "Supprimer ce prêt ?",
-    text: "Le prêt disparaît aussi de l’historique. À utiliser pour un prêt saisi par erreur.",
-    submit: "Supprimer le prêt",
-  },
   deleted: "Prêt de « {{title}} » supprimé",
   loanOf: "Prêt de « {{title}} »",
   loanGone: "Ce prêt n’existe plus.",
