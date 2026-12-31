@@ -91,10 +91,14 @@ export function Ring({
 function Arc({ share, color }: { share: SharedValue<number>; color: string }) {
   // Two neighbouring borders are half a circle that begins an eighth before the top.
   const half = { borderTopColor: color, borderRightColor: color };
+  // A half that is turned away ends right at the edge of its window, where
+  // Android lets its ends shine through.
   const right = useAnimatedStyle(() => ({
+    opacity: share.value > 0 ? 1 : 0,
     transform: [{ rotate: `${225 + 360 * Math.min(share.value, 0.5)}deg` }],
   }));
   const left = useAnimatedStyle(() => ({
+    opacity: share.value > 0.5 ? 1 : 0,
     transform: [{ rotate: `${45 + 360 * Math.max(share.value - 0.5, 0)}deg` }],
   }));
   return (
