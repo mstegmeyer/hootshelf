@@ -3,13 +3,15 @@ import {
   keepPreviousData,
   queryOptions,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
-import { invalidate, queryKeys } from "../../lib/query-keys";
+import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
+import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { apiFilters, type LibraryFilters } from "../library/search";
 
 /** Where lines are looked for: one audiobook, or the books the filters leave. */
@@ -48,6 +50,16 @@ export type TranscriptState = InferResponseType<
   200
 >;
 
+export const heldTranscript = (fileId: string): HeldKey =>
+  `transcript:${fileId}`;
+
+/** Leaves out the lines of a transcript whose removal is held. */
+export function useKeptHits() {
+  const { has } = useHeld();
+  return <Hit extends { fileId: string }>(hits: Hit[]) =>
+    hits.filter(({ fileId }) => !has(heldTranscript(fileId)));
+}
+
 /** An audiobook's tracks and whether it has a transcript. */
 export const transcriptQuery = (fileId: string) =>
   queryOptions({
@@ -55,6 +67,19 @@ export const transcriptQuery = (fileId: string) =>
     queryFn: () =>
       unwrap(api.files[":fileId"].transcript.$get({ param: { fileId } })),
   });
+
+/**
+ * An audiobook's transcript: null without one or while its removal is held,
+ * undefined until that is known.
+ */
+export function useTranscript(fileId: string | undefined) {
+  const { has } = useHeld();
+  const { data } = useQuery({
+    ...transcriptQuery(fileId ?? ""),
+    enabled: fileId !== undefined,
+  });
+  return fileId && has(heldTranscript(fileId)) ? null : data?.transcript;
+}
 
 /** The lines of the transcript made at `createdAt`; only an unfinished one gets more. */
 export const transcriptLinesQuery = (fileId: string, createdAt: number) =>
@@ -72,12 +97,17 @@ export function useSaveTranscript(fileId: string) {
   const { t } = useTranslation("transcripts");
   const queryClient = useQueryClient();
   const toast = useToast();
+  const sendRemoval = useSendRemoval();
   return useMutation({
-    mutationFn: (json: {
+    mutationFn: async (json: {
       createdAt: number;
       files: { name: string; text: string }[];
-    }) =>
-      unwrap(api.files[":fileId"].transcript.$put({ param: { fileId }, json })),
+    }) => {
+      await sendRemoval(fileId);
+      return unwrap(
+        api.files[":fileId"].transcript.$put({ param: { fileId }, json }),
+      );
+    },
     onSuccess: async () => {
       await invalidate(queryClient, "transcripts");
       toast({ message: t("saved") });
@@ -90,11 +120,44 @@ export function useSaveTranscript(fileId: string) {
   });
 }
 
-export function useRemoveTranscript(fileId: string) {
+/** Removes the transcript of an audiobook in a while, until when it can be undone. */
+export function useHoldRemoval() {
+  const { t } = useTranslation("transcripts");
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      unwrap(api.files[":fileId"].transcript.$delete({ param: { fileId } })),
-    onSuccess: () => invalidate(queryClient, "transcripts"),
-  });
+  const { hold } = useHeld();
+  return (
+    { fileId, title }: { fileId: string; title: string },
+    createdAt: number,
+  ) =>
+    hold({
+      keys: [heldTranscript(fileId)],
+      name: t("transcriptOf", { title }),
+      send: (init) =>
+        unwrap(
+          api.files[":fileId"].transcript.$delete(
+            { param: { fileId } },
+            { init },
+          ),
+        ),
+      refresh: () => {
+        // Under the key of the transcript, and not to be asked for again.
+        queryClient.removeQueries({
+          queryKey: queryKeys.files.transcriptLines(fileId, createdAt),
+        });
+        return invalidateHeld(
+          queryClient,
+          "transcripts",
+          queryKeys.files.transcript(fileId),
+        );
+      },
+    });
+}
+
+/**
+ * Sends the held removal of an audiobook's transcript, before anything that
+ * can give it another one: the removal would take that one too.
+ */
+export function useSendRemoval() {
+  const { send } = useHeldDeletions();
+  return (fileId: string) => send(heldTranscript(fileId));
 }

@@ -16,9 +16,8 @@ export default {
     "Es liegt nur in der Datenbank von Hootshelf: Neben den Audiodateien hat schon eine andere Datei den Namen, den es bräuchte, oder in den Ordner kann nicht geschrieben werden.",
   download: "Herunterladen (VTT)",
   remove: "Entfernen",
-  removeTitle: "Das Transkript entfernen?",
-  removeText:
-    "Dann kann niemand mehr in diesem Hörbuch nach einer Stelle suchen oder mitlesen. Das Hörbuch bleibt.",
+  removed: "Transkript entfernt",
+  transcriptOf: "Transkript von „{{title}}“",
   chosen: "Stimmt das so?",
   wholeBook: "Ganzes Hörbuch",
   lines_one: "{{formatted}} Zeile",

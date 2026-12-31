@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { isPhoneOrTablet } from "./can-transcribe";
+import { useSendRemoval } from "./queries";
 import {
   type Book,
   createTranscriber,
@@ -21,7 +22,7 @@ import { transcriberCalls } from "./transcriber-calls";
 
 const TranscriberContext = createContext<{
   state: TranscriberState;
-  start(book: Book): void;
+  start(book: Book): Promise<void>;
   stop(fileId: string): void;
 } | null>(null);
 
@@ -128,9 +129,12 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
 
   useStayingAwake(state.current !== null);
 
-  const start = (book: Book) => {
+  const sendRemoval = useSendRemoval();
+
+  const start = async (book: Book) => {
     // So that the browser does not throw the model away when space is short.
     void navigator.storage?.persist();
+    await sendRemoval(book.fileId);
     transcriber.start(book);
   };
 

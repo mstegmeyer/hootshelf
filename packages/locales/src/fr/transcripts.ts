@@ -16,9 +16,8 @@ export default {
     "Elle n’est que dans la base de données de Hootshelf : un autre fichier porte déjà, à côté de l’audio, le nom qu’il lui faudrait, ou il est impossible d’écrire dans le dossier.",
   download: "Télécharger (VTT)",
   remove: "Supprimer",
-  removeTitle: "Supprimer la transcription ?",
-  removeText:
-    "Plus personne ne pourra chercher une phrase dans ce livre audio ni en suivre le texte. Le livre audio est conservé.",
+  removed: "Transcription supprimée",
+  transcriptOf: "Transcription de « {{title}} »",
   chosen: "Est-ce correct ?",
   wholeBook: "Livre audio entier",
   lines_one: "{{formatted}} ligne",

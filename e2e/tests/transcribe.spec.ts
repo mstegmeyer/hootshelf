@@ -273,6 +273,41 @@ test.describe("on a computer", () => {
     await expect(dialog.getByRole("button", { name: "Done" })).toBeVisible();
   });
 
+  test("a transcript begun after a removal is not removed with the old one", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await page.clock.install();
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const dialog = await openTranscript(page, book.id);
+    await transcribe(dialog).click();
+    await finish(page, await startedWorker(page, 1), "Der Schnee lag tief.");
+    await dialog.getByRole("button", { name: "Done" }).click();
+
+    const changes: string[] = [];
+    page.on("request", (request) => {
+      if (/\/transcript(\/lines)?$/.test(request.url())) {
+        if (request.method() !== "GET") changes.push(request.method());
+      }
+    });
+    await rowAction(page, contentsRow(page, "Audiobook"), "Manage transcript");
+    await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: "Undo: Transcript removed" }),
+    ).toBeVisible();
+    await transcribe(dialog).click();
+    const second = await startedWorker(page, 2);
+    expect(second.message).toMatchObject({ from: 0 });
+    await finish(page, second, "Der Schnee lag hoch.");
+    await expect(dialog.getByText(/with Cohere .* 1 line$/)).toBeVisible();
+    expect(changes).toEqual(["DELETE", "POST"]);
+    await page.clock.fastForward(20_000);
+    await expect(dialog.getByText(/with Cohere .* 1 line$/)).toBeVisible();
+    expect(changes).toEqual(["DELETE", "POST"]);
+  });
+
   test("goes on after the page is loaded again, but not after Stop", async ({
     page,
     audiobookDir,
