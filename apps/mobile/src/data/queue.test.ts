@@ -2258,6 +2258,46 @@ describe("rating and a note", () => {
     await expectSynced(h);
   });
 
+  test("every way between reading, want and abandoned keeps the review", async () => {
+    const h = await setupReopened();
+    const { db, actor, bookId, current } = h;
+    const go = async (
+      status: "want" | "reading" | "abandoned",
+      review: object,
+    ) => {
+      setReadingStatus(db, actor, { bookId, status, date: "2026-11-24" });
+      expect(current()).toMatchObject({ status, ...review });
+      await expectSynced(h);
+      expect(current()).toMatchObject({ status, ...review });
+    };
+    const none = { rating: null, note: null };
+    await go("abandoned", lovely);
+    await go("reading", none);
+    await go("want", none);
+    await go("reading", none);
+    await go("abandoned", lovely);
+  });
+
+  test("removing the final entry keeps the review", async () => {
+    const h = await setupReopened();
+    const { db, actor, bookId, current } = h;
+    const log = () =>
+      logProgress(db, actor, {
+        bookId,
+        date: "2026-11-24",
+        page: 304,
+        pageCount: 304,
+      });
+    const progressId = log();
+    await expectSynced(h);
+    removeProgress(db, actor, { bookId, progressId });
+    expect(current()).toMatchObject(hidden);
+    await expectSynced(h);
+    log();
+    expect(current()).toMatchObject({ status: "read", ...lovely });
+    await expectSynced(h);
+  });
+
   test("a finish taken back before it is sent gives the kept review back", async () => {
     const h = await setupReopened();
     const { db, actor, bookId, readingId, current } = h;

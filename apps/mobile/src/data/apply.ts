@@ -90,12 +90,7 @@ function applyStatus(
     const endedOn = intent.status === "abandoned" ? intent.date : null;
     if (endsBeforeStart(startedOn, endedOn)) return;
     db.update(reading)
-      .set({
-        status: intent.status,
-        startedOn,
-        endedOn,
-        ...(intent.status === "abandoned" ? {} : noReview),
-      })
+      .set({ status: intent.status, startedOn, endedOn })
       .where(eq(reading.id, current.id))
       .run();
   }

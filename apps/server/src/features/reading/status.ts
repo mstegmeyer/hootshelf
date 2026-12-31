@@ -46,7 +46,7 @@ export type ActiveStatus = "want" | "reading" | "abandoned";
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** A review belongs to a finished or abandoned read-through only. */
-export const noReview = { rating: null, note: null };
+const noReview = { rating: null, note: null };
 
 export const readingChanged = () =>
   new ApiError(409, "reading_changed", "The reading changed in the meantime");
@@ -263,7 +263,9 @@ export function assertNotInFuture(clock: Clock, date: string | null) {
 
 /**
  * `date` is the day of the change in the reader's calendar, which starting to
- * read and abandoning record; `want` records none.
+ * read and abandoning record; `want` records none. A read-through that goes on
+ * keeps its review, hidden until it ends: a stale one can be changed then, a
+ * lost one not brought back.
  */
 export function setStatus(
   db: Db,
@@ -314,12 +316,7 @@ export function setStatus(
       const endedOn = status === "abandoned" ? date : null;
       assertDateOrder(startedOn, endedOn);
       tx.update(reading)
-        .set({
-          status,
-          startedOn,
-          endedOn,
-          ...(status === "abandoned" ? {} : noReview),
-        })
+        .set({ status, startedOn, endedOn })
         .where(eq(reading.id, current.id))
         .run();
     }

@@ -13719,7 +13719,7 @@
         "tags": ["Reading"]
       },
       "put": {
-        "description": "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
+        "description": "Starting to read sets the start date to `date` if it is empty; abandoning records `date`. On a finished book, `want` and `reading` start a new read-through and `abandoned` is refused with 409 `already_finished`. Between `want`, `reading` and `abandoned` a read-through keeps its rating and note, which no answer shows until it is finished or abandoned; `want` on an abandoned book starts a new one. Use `finish` to mark a book as read. Follows the rules for sending a change again: `id` names the read-through if this creates one, and with `ifCurrent` the change is already applied when that read-through is current and has `status`. A day later than the UTC date plus one day (what the earliest time zone has reached) is refused with 400 `day_in_future`. A `date` is not checked for `want`.",
         "parameters": [
           {
             "in": "path",
@@ -14184,7 +14184,7 @@
     },
     "/api/v1/reading/books/{bookId}/progress/{id}": {
       "delete": {
-        "description": "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date and review. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
+        "description": "One of the signed-in user's entries of the book, of any read-through; correcting an entry is deleting it and recording the right one. The read-through's `page` and `time` then follow the entries left. Deleting the final entry of the current read-through while it is `read` (dated its finish date, on the last page or at the end of the audio) gives it `reading` again, without its finish date; its rating and note stay, which no answer shows until it is finished or abandoned again. An entry that is not one of the user's for this book, or that is gone, is 404 `not_found`: by the rules for sending a change again, a client that sends the deletion twice takes that as done.",
         "parameters": [
           {
             "in": "path",
@@ -14382,7 +14382,7 @@
     },
     "/api/v1/reading/books/{bookId}/review": {
       "put": {
-        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that `reopen` puts back on `reading` keeps its rating and note, which no answer shows until it is finished or abandoned again. An abandoned one that is started again loses them, but keeps its `format`; one that `reopen` puts back on `want` loses all three. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
+        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that goes back to `reading` keeps its rating, note and `format`, and no answer shows the first two until it is finished or abandoned again. One that `reopen` puts back on `want` loses all three. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
         "parameters": [
           {
             "in": "path",

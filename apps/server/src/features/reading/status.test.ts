@@ -767,29 +767,32 @@ describe("reviews", () => {
   });
 
   it("forgets the review of a book that is wanted again", async () => {
-    const { addBook, setStatus, finish, call, db } = await setup();
+    const { addBook, finish, call, db } = await setup();
     const book = await addBook({ title: "Dune", copy: {} });
     await finish(book, "2026-03-01");
     await review(call, book, good);
     const wanted = await reopen(call, book, "want");
     expect(reviewOf(db, wanted.body.current.id)).toEqual(none);
-
-    const other = await addBook({ title: "Momo", copy: {} });
-    await finish(other, "2026-03-01");
-    await review(call, other, good);
-    await reopen(call, other, "reading");
-    const { current } = (await setStatus(other, "want")).body;
-    expect(reviewOf(db, current.id)).toEqual(none);
   });
 
-  it("drops the review when an abandoned book is taken up again", async () => {
-    const { addBook, setStatus, call, db } = await setup();
+  it("keeps the review of an abandoned book on every way back", async () => {
+    const { addBook, setStatus, finish, call } = await setup();
     const book = await addBook({ title: "Momo", copy: {} });
     await setStatus(book, "abandoned");
-    await review(call, book, { rating: 1, note: "Dull" });
-    const { current } = (await setStatus(book, "reading")).body;
-    expect(current.status).toBe("reading");
-    expect(reviewOf(db, current.id)).toEqual(none);
+    const { id } = (await review(call, book, good)).body.current;
+    for (const status of ["reading", "want", "reading"]) {
+      const { current } = (await setStatus(book, status)).body;
+      expect(current).toMatchObject({ id, status, ...none });
+    }
+    expect((await setStatus(book, "abandoned")).body.current).toMatchObject({
+      id,
+      ...good,
+    });
+    await setStatus(book, "reading");
+    expect((await finish(book, null)).body.current).toMatchObject({
+      id,
+      ...good,
+    });
   });
 
   it("reviews the read-through it names and keeps the others", async () => {

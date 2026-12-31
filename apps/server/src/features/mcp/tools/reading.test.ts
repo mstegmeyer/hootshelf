@@ -405,7 +405,6 @@ describe("log_progress", () => {
       const { data } = await log(id, {
         ...entry,
         correct: true,
-        confirmLoss: true,
       });
       expect(data.error.code).toBe("already_finished");
       expect(data.error.message).toContain("set_reading_status");
@@ -413,36 +412,24 @@ describe("log_progress", () => {
     expect(await state(id)).toEqual(before);
   });
 
-  it("asks before a correction that reopens a reviewed book", async () => {
-    const { add, set, log, state } = await setup();
+  it("keeps the review when a correction reopens the book", async () => {
+    const { add, set, log } = await setup();
     const id = await add();
     await set(id, "read", { rating: 4, note: "Good" });
-    const before = await state(id);
-    const asked = await log(id, { page: 212, correct: true });
-    expect(asked.data).toMatchObject({ done: false, reason: "would_lose" });
-    expect(asked.data.message).toContain(
-      "your rating (4), your note and the finish day (2020-03-01)",
-    );
-    expect(asked.data.message).toContain("confirmLoss: true");
-    expect(asked.data.lost).toEqual({
-      rating: 4,
-      note: "Good",
-      finishedOn: "2020-03-01",
-    });
-    expect(await state(id)).toEqual(before);
-    const { data } = await log(id, {
-      page: 212,
-      correct: true,
-      confirmLoss: true,
-    });
+    const { data } = await log(id, { page: 212, correct: true });
     expect(data.reading).toEqual({
       status: "reading",
       page: 212,
       format: "print",
     });
-    expect(data.notes).toContain(
-      'Removed: your rating (4), your note ("Good") and the finish day (2020-03-01).',
-    );
+    expect(data.notes).toEqual([
+      "The entry of 2020-03-01 (page 412) was replaced.",
+      "The book is being read again, no longer finished on 2020-03-01.",
+    ]);
+    expect((await set(id, "read")).data.reading).toMatchObject({
+      rating: 4,
+      note: "Good",
+    });
   });
 
   it("does not ask when a correction keeps the book finished", async () => {
@@ -601,16 +588,6 @@ describe("set_reading_status", () => {
   // Each would lose what the person cannot get back.
   it.each([
     {
-      name: "an abandoned book is read again",
-      before: abandoned,
-      change: ["reading", {}],
-      named:
-        "your rating (2), your note and the day it was given up (2020-03-01)",
-      removed:
-        'your rating (2), your note ("Slow") and the day it was given up (2020-03-01)',
-      after: { status: "reading", rating: undefined },
-    },
-    {
       name: "a finish is undone to reading",
       before: read,
       change: ["reading", { undoFinish: true }],
@@ -725,12 +702,15 @@ describe("set_reading_status", () => {
   it("removes what is there now, also when it changed after the question", async () => {
     const { add, set, send } = await setup();
     const id = await add();
-    await set(id, "abandoned", { rating: 2 });
-    await set(id, "reading");
+    await set(id, "read", { rating: 2 });
+    await set(id, "want", { undoFinish: true });
     await send(`/reading/books/${id}/review`, { note: "Written since" }, "PUT");
-    const { data } = await set(id, "reading", { confirmLoss: true });
+    const { data } = await set(id, "want", {
+      undoFinish: true,
+      confirmLoss: true,
+    });
     expect(data.notes).toContain(
-      'Removed: your rating (2), your note ("Written since") and the day it was given up (2020-03-01).',
+      'Removed: your rating (2), your note ("Written since"), the finish day (2020-03-01) and the entry at the end of the book (page 412).',
     );
   });
 
@@ -739,7 +719,7 @@ describe("set_reading_status", () => {
     async (status) => {
       const { add, set } = await setup();
       const id = await add();
-      await set(id, "abandoned");
+      await set(id, "abandoned", reviewed);
       const { data } = await set(id, status, { day: "2020-04-01" });
       expect(data.done).toBe(true);
       expect(data.notes).toContain("It was given up on 2020-03-01 before.");
