@@ -8,14 +8,12 @@ import {
   hasTabBarAccessory,
   MiniPlayerBar,
   MiniPlayerRow,
-  useTabBarsHeight,
 } from "../../features/player/mini-player.tsx";
 import {
   restorePlayer,
   usePlayerSession,
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
-import { SnackbarHost } from "../../features/shell/snackbar.tsx";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useStatus } from "../../features/sync/status.ts";
 import { localDb } from "../../local-db.ts";
@@ -33,7 +31,6 @@ export default function TabsLayout() {
     void restorePlayer();
   }, []);
   const playing = usePlayerSession() !== null;
-  const tabBarsHeight = useTabBarsHeight();
   const household = useLocalData(hasHousehold);
   const { lines, badgeColor } = useStatus();
   // More lists Household from the last known answer until the members have
@@ -115,7 +112,6 @@ export default function TabsLayout() {
         </NativeTabs.Trigger>
       </NativeTabs>
       {!hasTabBarAccessory && <MiniPlayerBar />}
-      <SnackbarHost bottom={tabBarsHeight} />
     </View>
   );
 }

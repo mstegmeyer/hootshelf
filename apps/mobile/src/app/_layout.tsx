@@ -9,6 +9,7 @@ import {
   ThemeProvider,
 } from "expo-router";
 import { StatusBar } from "react-native";
+import { useTabBarsHeight } from "../features/player/mini-player.tsx";
 import { useQuickActionsSync } from "../features/quick-actions/quick-actions.ts";
 import {
   isSignedIn,
@@ -17,6 +18,7 @@ import {
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
 import { sideSpace, useHeaderEdge } from "../features/shell/side-space.tsx";
+import { SnackbarHost } from "../features/shell/snackbar.tsx";
 import { syncWidget } from "../features/widget/widget.ts";
 import { darkColors, fonts } from "../theme.ts";
 import { themed, useIsDark, useThemed } from "../use-colors.ts";
@@ -302,7 +304,13 @@ export default function RootLayout() {
             <Stack.Screen name="connect" />
           </Stack.Protected>
         </Stack>
+        {signedIn && <Messages />}
       </ThemeProvider>
     </QueryClientProvider>
   );
+}
+
+/** Of its own, so that only this is drawn again when the mini player comes. */
+function Messages() {
+  return <SnackbarHost bottom={useTabBarsHeight()} />;
 }

@@ -89,8 +89,9 @@ export function useScreenReader() {
 }
 
 /**
- * Where `showSnackbar` draws: mounted once, in the tabs' layout, which passes
- * `bottom`, how far from the window's bottom the tab bars reach.
+ * Where `showSnackbar` draws: mounted once, after the app's outer stack, so that
+ * the pages pushed over the tabs do not hide it. `bottom` is how far from the
+ * window's bottom the tab bars reach.
  */
 export function SnackbarHost({ bottom }: { bottom: number }) {
   const styles = useThemed(themedStyles);
