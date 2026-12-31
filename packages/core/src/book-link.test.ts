@@ -184,4 +184,17 @@ describe("extractBookFromHtml", () => {
       query: "Klara und die Sonne",
     });
   });
+
+  it("compares a very long title and author in no time", () => {
+    const book = {
+      "@type": "Book",
+      name: "a".repeat(400_000),
+      author: `ab${"a".repeat(50_000)}`,
+    };
+    const start = performance.now();
+    extractBookFromHtml(
+      `<script type="application/ld+json">${JSON.stringify(book)}</script>`,
+    );
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });

@@ -21,6 +21,8 @@ export type ExtractedPageBook = {
 };
 
 const maxQueryLength = 200;
+/** What is read of a text that may hold more than the title. */
+const maxTextLength = 10 * maxQueryLength;
 const urlPattern = /https?:\/\/[^\s<>"{}|\\^`[\]]+/i;
 const trailingPunctuationChars = new Set([
   ".",
@@ -73,7 +75,7 @@ export function cleanBookQuery(raw: string): string | null {
     .replace(/\s+/g, " ")
     .trim()
     // The patterns below take minutes on a very long run of dashes or quotes.
-    .slice(0, 10 * maxQueryLength);
+    .slice(0, maxTextLength);
   if (!value) return null;
 
   for (const suffix of storeSuffixes) {
@@ -261,9 +263,13 @@ function scanJsonLdNode(node: unknown, found: JsonLdResult): void {
     }
   }
   if (!found.title && isBookLikeType(obj["@type"])) {
-    const name = typeof obj.name === "string" ? obj.name.trim() : "";
+    // Cut, as looking for a very long author in a very long name takes minutes.
+    const name =
+      typeof obj.name === "string"
+        ? obj.name.trim().slice(0, maxTextLength)
+        : "";
     if (name) {
-      const author = readAuthorName(obj.author);
+      const author = readAuthorName(obj.author)?.slice(0, maxTextLength);
       found.title =
         author && !name.toLowerCase().includes(author.toLowerCase())
           ? `${name} ${author}`
