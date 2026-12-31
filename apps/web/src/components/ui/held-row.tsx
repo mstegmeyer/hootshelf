@@ -13,10 +13,29 @@ import { type HeldKey, useHeldDeletions } from "../../lib/held";
 import { Button, rowButton } from "./button";
 import { Ring } from "./ring";
 
-const focusIn = (element: Element | null | undefined) =>
-  element
-    ?.querySelector<HTMLElement>("a[href], button")
-    ?.focus({ preventScroll: true });
+const controls = "a[href], button:not(:disabled)";
+
+const focusIn = (element: Element) =>
+  element.querySelector<HTMLElement>(controls)?.focus({ preventScroll: true });
+
+/**
+ * For a row that is away: the next row, or the one before, or without any what
+ * comes after the list, or before it.
+ */
+const focusBeside = (row: Element) => {
+  const place = row.closest("[role=dialog], main") ?? document;
+  const all = [...place.querySelectorAll<HTMLElement>(controls)].filter(
+    (control) => control.checkVisibility(),
+  );
+  const isAfter = (control: Element) =>
+    row.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING;
+  const after = all.filter(isAfter);
+  const before = all.filter((control) => !isAfter(control)).reverse();
+  const isInList = (control: Element) => row.parentElement?.contains(control);
+  const control =
+    after.find(isInList) ?? before.find(isInList) ?? after[0] ?? before[0];
+  control?.focus({ preventScroll: true });
+};
 
 /** In the middle, clear of the bars at the edges of the screen. */
 const bringIntoView = (element: Element) => {
@@ -41,6 +60,7 @@ export function HeldRow({
 }: {
   held: HeldKey;
   label: string;
+  /** As a "tr", its cells have to be direct children, which are counted. */
   as?: "li" | "div" | "tr";
   className?: string;
   /** For the slim row, such as the padding that `children` bring along. */
@@ -55,24 +75,27 @@ export function HeldRow({
   const row = useRef<HTMLElement | null>(null);
   const shown = useRef(state);
   const undoHadFocus = useRef(false);
+  const focusLeftOn = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (shown.current === state) return;
     shown.current = state;
     const element = row.current;
     if (!element) return;
+    // What had the focus is gone and has left it to the page or to the dialog
+    // around the row. Anywhere else it is not ours to take.
+    const isFocusFree = document.activeElement?.contains(element);
     if (state === "slim") {
-      // What was pressed is gone and has left the focus to the page or to the
-      // dialog around the row. Anywhere else it is not ours to take.
-      if (!document.activeElement?.contains(element)) return;
+      if (!isFocusFree) return;
       focusIn(element);
       // What was pressed can stand far from the row, such as in a panel below.
       bringIntoView(element);
-    } else if (undoHadFocus.current) {
-      focusIn(
-        state === "whole"
-          ? element
-          : (element.nextElementSibling ?? element.previousElementSibling),
-      );
+    } else if (!undoHadFocus.current) {
+      return;
+    } else if (state === "gone") {
+      focusBeside(element);
+      focusLeftOn.current = document.activeElement;
+    } else if (isFocusFree || document.activeElement === focusLeftOn.current) {
+      focusIn(element);
     }
   }, [state]);
 

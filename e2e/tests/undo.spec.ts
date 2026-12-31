@@ -178,6 +178,30 @@ test("a deletion that ends leaves the focus where the user has gone", async ({
   await expect(name).toHaveValue("Horror and");
 });
 
+test("a late refusal leaves the focus where the user has gone", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openGenres(page);
+  const refuse = Promise.withResolvers<void>();
+  await page.route("**/api/v1/genres/*", async (route) => {
+    await refuse.promise;
+    await route.fulfill({
+      status: 500,
+      json: { error: { code: "internal", message: "broken" } },
+    });
+  });
+  await deleteFantasy(page);
+  await expect(undo(page)).toBeFocused();
+  await page.clock.fastForward(10_000);
+  await expect(undo(page)).toHaveCount(0);
+  const name = await typeInHorror(page);
+  refuse.resolve();
+  await expect(fantasy(page)).toBeVisible();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Horror and");
+});
+
 test("a refused deletion brings the thing back and says why", async ({
   page,
 }) => {
@@ -196,6 +220,37 @@ test("a refused deletion brings the thing back and says why", async ({
     "Fantasy could not be deleted. Something went wrong. Please try again.",
   );
   await expect(fantasy(page)).toBeFocused();
+});
+
+test("the focus passes over rows that go at the same time", async ({
+  page,
+}) => {
+  await openGenres(page);
+  // No answer, so that the rows stay in the list.
+  await page.route("**/api/v1/genres/*", () => {});
+  await deleteGenre(page, "Guide");
+  await deleteFantasy(page);
+  await expect(undo(page)).toBeFocused();
+  await pretendToLeave(page);
+  await expect(undo(page)).toHaveCount(0);
+  await expect(
+    genres(page).getByRole("button", { name: /^Historical novel/ }),
+  ).toBeFocused();
+});
+
+test("the focus leaves a list that is empty then", async ({ page }) => {
+  await setupAdmin(page);
+  const res = await page.request.get("/api/v1/genres");
+  for (const genre of (await res.json()).items) {
+    if (genre.key === "fantasy") continue;
+    await page.request.delete(`/api/v1/genres/${genre.id}`);
+  }
+  await page.goto("/settings/genres");
+  await deleteFantasy(page);
+  await expect(undo(page)).toBeFocused();
+  await pretendToLeave(page);
+  await expect(page.getByText(/^No genres\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add genre" })).toBeFocused();
 });
 
 test("a deleted thing stays away while its list cannot be fetched", async ({
