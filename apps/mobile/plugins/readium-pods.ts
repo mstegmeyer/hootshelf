@@ -12,15 +12,55 @@ export const pageDrawn =
 
 const fixedWait = "try? await Task.sleep(seconds: 0.2)";
 
-const waitForPage = [
-  "readium_view = File.join(installer.sandbox.root, 'ReadiumNavigator/Sources/Navigator/EPUB/EPUBReflowableSpreadView.swift')",
-  "readium_source = File.read(readium_view)",
-  `unless readium_source.include?('${pageDrawn}')`,
-  `  raise 'withReadiumPods: the wait before going to a place not found in Readium' unless readium_source.include?('${fixedWait}')`,
-  "  File.chmod(0644, readium_view)",
-  `  File.write(readium_view, readium_source.sub('${fixedWait}', '${fixedWait}; _ = try? await webView.callAsyncJavaScript("${pageDrawn}", contentWorld: .page)'))`,
-  "end",
+/**
+ * A book's own scripts never run and it loads only its own files; what a policy
+ * cannot stop is blocked in the wrapper's `EPUBViewController.swift`. Readium's
+ * scripts do not come from the page, so the policy does not concern them, but in
+ * a book with fixed pages it calls `eval` to reach its own. Without a source
+ * beside it, `'unsafe-eval'` lets none of the book's scripts start.
+ */
+export const chapterPolicy = [
+  "default-src 'none'",
+  "script-src 'unsafe-eval'",
+  "style-src readium: 'unsafe-inline'",
+  "img-src readium: data:",
+  "font-src readium: data:",
+  "media-src readium: data:",
+  "frame-src readium:",
+  "object-src readium:",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join("; ");
+
+const acceptRanges = '"Accept-Ranges": "bytes",';
+
+const readiumChanges = [
+  {
+    what: "the wait before going to a place",
+    file: "EPUBReflowableSpreadView.swift",
+    from: fixedWait,
+    to: `${fixedWait}; _ = try? await webView.callAsyncJavaScript("${pageDrawn}", contentWorld: .page)`,
+  },
+  {
+    what: "the headers of a book's files",
+    file: "WebViewServer.swift",
+    from: acceptRanges,
+    to: `${acceptRanges} "Content-Security-Policy": "${chapterPolicy}",`,
+  },
 ];
+
+const rubyString = (text: string) =>
+  `'${text.replace(/[\\']/g, (character) => `\\${character}`)}'`;
+
+const changeReadium = readiumChanges.flatMap(({ what, file, from, to }) => [
+  `readium_file = File.join(installer.sandbox.root, 'ReadiumNavigator/Sources/Navigator/EPUB/${file}')`,
+  "readium_source = File.read(readium_file)",
+  `unless readium_source.include?(${rubyString(to)})`,
+  `  raise ${rubyString(`withReadiumPods: ${what} not found in Readium`)} unless readium_source.include?(${rubyString(from)})`,
+  "  File.chmod(0644, readium_file)",
+  `  File.write(readium_file, readium_source.sub(${rubyString(from)}) { ${rubyString(to)} })`,
+  "end",
+]);
 
 export function addReadiumPods(contents: string) {
   let podfile = contents;
@@ -56,7 +96,7 @@ load File.join(readium_dir, 'scripts/readium_post_install.rb')
     /^( *)react_native_post_install\([\s\S]*?\n\1\)\n/m,
     "the react_native_post_install call",
     (indent) =>
-      ["readium_post_install(installer)", ...waitForPage]
+      ["readium_post_install(installer)", ...changeReadium]
         .map((line) => `${indent}${line}\n`)
         .join(""),
   );
@@ -66,8 +106,7 @@ load File.join(readium_dir, 'scripts/readium_post_install.rb')
 /**
  * Links the e-book reader's iOS pods: Readium's podspecs live in their own
  * source, and the wrapper brings scripts that declare the pods and fix their
- * build settings. Readium is made to wait for a page to be drawn on the way, see
- * `pageDrawn`.
+ * build settings. Readium itself is changed on the way, see `readiumChanges`.
  */
 export const withReadiumPods: ConfigPlugin = (config) =>
   withPodfile(config, (config) => {

@@ -126,8 +126,94 @@ index 2f3fecec2da207f4b4726f0d2f20a8495dd05639..d83512d3997cb0253999aedc37d13fb1
  
      // Apply any pending decorations now that navigator is ready
      pendingDecorations?.let { applyDecorations(it) }
+diff --git a/android/src/main/java/com/reactnativereadium/reader/ChapterPolicy.kt b/android/src/main/java/com/reactnativereadium/reader/ChapterPolicy.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..afde05baf5bad10dc005d7eec45035c5851d2b7c
+--- /dev/null
++++ b/android/src/main/java/com/reactnativereadium/reader/ChapterPolicy.kt
+@@ -0,0 +1,80 @@
++package com.reactnativereadium.reader
++
++import android.net.Uri
++import android.webkit.WebResourceRequest
++import android.webkit.WebResourceResponse
++import androidx.fragment.app.Fragment
++import androidx.fragment.app.FragmentFactory
++import androidx.webkit.ProxyConfig
++import androidx.webkit.ProxyController
++import androidx.webkit.WebViewFeature
++import java.lang.reflect.InvocationTargetException
++import java.lang.reflect.Proxy
++import org.readium.r2.navigator.epub.EpubNavigatorFragment
++
++private const val BOOK = "readium_package"
++private const val ASSETS = "readium_assets"
++private const val SCRIPTS = "/readium/scripts/"
++
++// A policy cannot name Readium's hosts, because of the underscore. So it names the paths of
++// Readium's files on any host, and `isServed` keeps other hosts and the book out of these.
++private const val POLICY =
++  "default-src 'none'; " +
++    "script-src https://*$SCRIPTS; " +
++    "style-src 'self' 'unsafe-inline' https://*/readium/; " +
++    "img-src 'self' data:; " +
++    "font-src 'self' data: https://*/readium/ https://*/fonts/; " +
++    "media-src 'self' data:; " +
++    "frame-src 'self'; object-src 'self'; form-action 'none'; base-uri 'none'"
++
++private fun isServed(url: Uri) =
++  url.host == ASSETS || (url.host == BOOK && url.path?.startsWith(SCRIPTS) != true)
++
++/**
++ * Hootshelf: keeps a book's own scripts from running and the book from loading anything from
++ * the internet. Readium has no setting for either, so this takes the place of the listener that
++ * its web views ask for every file. After an upgrade that renames the listener, books do not open
++ * rather than open without the policy.
++ */
++class ChapterPolicyFactory(private val factory: FragmentFactory) : FragmentFactory() {
++  init {
++    // `<link rel="preconnect">` reaches a server although the policy forbids every address.
++    // Nothing else in the app uses a web view, so all of them get a proxy that is not there.
++    if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
++      val nowhere = ProxyConfig.Builder().addProxyRule("127.0.0.1:9").build()
++      ProxyController.getInstance().setProxyOverride(nowhere, Runnable::run) {}
++    }
++  }
++
++  override fun instantiate(classLoader: ClassLoader, className: String): Fragment =
++    factory.instantiate(classLoader, className).also {
++      if (it is EpubNavigatorFragment) restrict(it)
++    }
++
++  private fun restrict(navigator: EpubNavigatorFragment) {
++    val field = EpubNavigatorFragment::class.java.getDeclaredField("webViewListener")
++    field.isAccessible = true
++    val listener = field.get(navigator)
++    field.set(
++      navigator,
++      Proxy.newProxyInstance(field.type.classLoader, arrayOf(field.type)) { _, method, args ->
++        val request = args?.lastOrNull()
++        if (method.name == "shouldInterceptRequest" && !isServed((request as WebResourceRequest).url)) {
++          return@newProxyInstance WebResourceResponse(
++            "text/plain", "utf-8", 403, "Forbidden", emptyMap(), "".byteInputStream()
++          )
++        }
++        val result = try {
++          method.invoke(listener, *args.orEmpty())
++        } catch (e: InvocationTargetException) {
++          throw e.targetException
++        }
++        if (result is WebResourceResponse) {
++          result.responseHeaders =
++            result.responseHeaders.orEmpty() + ("Content-Security-Policy" to POLICY)
++        }
++        result
++      }
++    )
++  }
++}
 diff --git a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
-index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3a302c215 100644
+index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..3725e725ecd8de1708e43fffa7631c38a253cbb4 100644
 --- a/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 +++ b/android/src/main/java/com/reactnativereadium/reader/EpubReaderFragment.kt
 @@ -14,22 +14,34 @@ import androidx.fragment.app.commitNow
@@ -197,8 +283,12 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3
      private lateinit var userPreferences: EpubPreferences
  
      // Accessibility
-@@ -212,7 +249,30 @@ class EpubReaderFragment : VisualReaderFragment() {
-             navigatorFactory.createFragmentFactory(
+@@ -209,10 +246,33 @@ class EpubReaderFragment : VisualReaderFragment() {
+           ensureUserPreferencesInitialized()
+ 
+           childFragmentManager.fragmentFactory =
+-            navigatorFactory.createFragmentFactory(
++            ChapterPolicyFactory(navigatorFactory.createFragmentFactory(
                initialLocator = model.initialLocation,
                initialPreferences = userPreferences,
 +              paginationListener = object : EpubNavigatorFragment.PaginationListener {
@@ -228,7 +318,7 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3
                  if (selectionActions.isNotEmpty()) {
                    selectionActionModeCallback = customSelectionActionModeCallback
                  }
-@@ -227,6 +287,27 @@ class EpubReaderFragment : VisualReaderFragment() {
+@@ -227,8 +287,29 @@ class EpubReaderFragment : VisualReaderFragment() {
                  // (40dp portrait, 20dp landscape, Readium's own dimension);
                  // what it no longer does is guess at the window.
                  shouldApplyInsetsPadding = false
@@ -254,7 +344,10 @@ index 3a0ea4c96d507871b482836e6a2c775ecb5ead3f..b41fea7f942049191831dc75ae7688a3
 +                    }
 +                }
                }
-             )
+-            )
++            ))
+ 
+         setHasOptionsMenu(true)
  
 @@ -254,6 +335,17 @@ class EpubReaderFragment : VisualReaderFragment() {
          tapInputListener = tapListener
@@ -781,7 +874,7 @@ index 16800d7f0fca94366cf5529da93a50e6551e5dc7..5d13fcf2e1cb422a06b6b6b3ab03a7e8
 +  }
 +}
 diff --git a/ios/Reader/EPUB/EPUBViewController.swift b/ios/Reader/EPUB/EPUBViewController.swift
-index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f824e0bcb5e 100644
+index a512a19e8b41cc15b9331d3070119e0d2551e753..be9a5317cf202d3b8caf25411f64f1dab5fe3251 100644
 --- a/ios/Reader/EPUB/EPUBViewController.swift
 +++ b/ios/Reader/EPUB/EPUBViewController.swift
 @@ -1,6 +1,7 @@
@@ -792,7 +885,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
  
  struct SelectionActionData: Codable {
      let id: String
-@@ -13,8 +14,62 @@ protocol SelectionActionDelegate: AnyObject {
+@@ -13,8 +14,82 @@ protocol SelectionActionDelegate: AnyObject {
  
  class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
      private var selectionActionHandler: SelectionActionHandler?
@@ -841,6 +934,26 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
 +    (function(){var held=false;document.addEventListener("selectionchange",function(){var now=!getSelection().isCollapsed;if(held&&!now)webkit.messageHandlers.hootshelfSelectionEnded.postMessage(null);held=now})})()
 +    """#
 +
++    private static var ownFilesOnly: WKContentRuleList?
++
++    /// Hootshelf: lets a book load nothing but its own files, to be called before one opens. The
++    /// policy its pages come with (plugins/readium-pods.ts in the app) stops scripts, but neither
++    /// a refresh to another site nor `<link rel="preconnect">`.
++    static func prepareOwnFilesOnly() async throws {
++      if ownFilesOnly != nil { return }
++      let allowed = ["readium", "about", "data"].map {
++        #"{"trigger":{"url-filter":"^\#($0):"},"action":{"type":"ignore-previous-rules"}}"#
++      }
++      let rules = [#"{"trigger":{"url-filter":".*"},"action":{"type":"block"}}"#] + allowed
++      ownFilesOnly = try await WKContentRuleListStore.default().compileContentRuleList(
++        forIdentifier: "HootshelfOwnFilesOnly",
++        encodedContentRuleList: "[\(rules.joined(separator: ","))]")
++    }
++
++    fileprivate static func restrict(_ userContentController: WKUserContentController) {
++      if let ownFilesOnly { userContentController.add(ownFilesOnly) }
++    }
++
 +    /// Hootshelf: dragging a selection handle to the edge scrolls a page by part of its width,
 +    /// which every later page turn keeps.
 +    fileprivate func alignPage(_ webView: WKWebView) {
@@ -855,7 +968,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
      init(
        publication: Publication,
        locator: ReadiumShared.Locator?,
-@@ -39,17 +94,16 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -39,17 +114,16 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
          }
        }
  
@@ -878,7 +991,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
          )
        )
  
-@@ -96,18 +150,17 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -96,18 +170,17 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
          return
        }
  
@@ -907,7 +1020,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
      }
  
      internal func setUIColor(for theme: Theme) {
-@@ -124,7 +177,60 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
+@@ -124,7 +197,61 @@ class EPUBViewController: ReaderViewController, SelectionActionHandlerDelegate {
  
  }
  
@@ -928,6 +1041,7 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
 +
 +extension EPUBViewController: EPUBNavigatorDelegate {
 +  func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
++    Self.restrict(userContentController)
 +    userContentController.addUserScript(WKUserScript(
 +      source: Self.selectionEndScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 +    userContentController.add(SelectionEndHandler(self), name: "hootshelfSelectionEnded")
@@ -969,6 +1083,22 @@ index a512a19e8b41cc15b9331d3070119e0d2551e753..783cfecb9c00bbf2bbf9516c80af7f82
  
  extension EPUBViewController: UIGestureRecognizerDelegate {
  
+diff --git a/ios/Reader/ReaderService.swift b/ios/Reader/ReaderService.swift
+index c35558833696af15f41a0ea0fd9df09eef27348b..a7bc001670253935f9116429c166a83a84e815b4 100644
+--- a/ios/Reader/ReaderService.swift
++++ b/ios/Reader/ReaderService.swift
+@@ -117,6 +117,11 @@ final class ReaderService: Loggable {
+         },
+         receiveValue: { pub in
+           Task { @MainActor in
++            do {
++              try await EPUBViewController.prepareOwnFilesOnly()
++            } catch {
++              return onError(.openFailed(error))
++            }
+             guard let viewController = reader.getViewController(
+               for: pub,
+               bookId: bookId,
 diff --git a/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm b/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm
 index 3e287fa8138260f9931a329dcc560fc112cfeacb..5a95ff79812a549d0d140a0d2eb25ba41088c11c 100644
 --- a/nitrogen/generated/ios/c++/views/HybridReadiumViewComponent.mm

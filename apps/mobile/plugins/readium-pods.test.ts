@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { addReadiumPods, pageDrawn } from "./readium-pods.ts";
+import { addReadiumPods, chapterPolicy, pageDrawn } from "./readium-pods.ts";
 
 const podfile = `require File.join(x, "scripts/react_native_pods")
 target 'App' do
@@ -77,6 +77,21 @@ describe("Going to a place in a file", () => {
   test("gets that wait when the pods are installed", () => {
     expect(addReadiumPods(podfile)).toContain(
       `'try? await Task.sleep(seconds: 0.2); _ = try? await webView.callAsyncJavaScript("${pageDrawn}", contentWorld: .page)'`,
+    );
+  });
+});
+
+describe("A book's own files", () => {
+  test("bring no script and load nothing from the internet", () => {
+    expect(chapterPolicy).toContain("default-src 'none'");
+    expect(chapterPolicy).toContain("script-src 'unsafe-eval';");
+    expect(chapterPolicy).not.toMatch(/https?:|\*/);
+  });
+
+  test("get that policy when the pods are installed", () => {
+    const patched = addReadiumPods(podfile);
+    expect(patched).toContain(
+      `"Content-Security-Policy": "${chapterPolicy.replaceAll("'", "\\'")}",'`,
     );
   });
 });
