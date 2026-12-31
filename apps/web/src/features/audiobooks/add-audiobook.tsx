@@ -2,8 +2,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Headphones } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import {
+  Button,
+  PlainButton,
+  ringOverRowIcon,
+} from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import {
@@ -145,15 +150,17 @@ export function AddAudiobook({
                 key={item.name}
                 className="border-border border-t first:border-t-0"
               >
-                <button
-                  type="button"
-                  aria-disabled={busy}
+                <PlainButton
+                  pending={stage.isPending && stage.variables === item.name}
+                  blocked={busy}
                   onClick={() => {
-                    if (busy) return;
                     onChoose?.();
                     stage.mutate(item.name);
                   }}
-                  className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar aria-disabled:cursor-default aria-disabled:opacity-60"
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar",
+                    ringOverRowIcon,
+                  )}
                 >
                   <Headphones
                     aria-hidden
@@ -173,7 +180,7 @@ export function AddAudiobook({
                       ].join(" · ")}
                     </span>
                   </span>
-                </button>
+                </PlainButton>
               </li>
             ))}
           </ul>

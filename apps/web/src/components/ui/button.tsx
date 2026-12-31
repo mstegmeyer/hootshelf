@@ -11,7 +11,7 @@ const press =
 
 export const buttonVariants = cva(
   [
-    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm no-underline disabled:cursor-default disabled:opacity-60 aria-busy:cursor-progress",
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm no-underline disabled:cursor-default disabled:opacity-60",
     press,
   ],
   {
@@ -41,26 +41,27 @@ const ringDelay = {
   "--ring-delay": `${actionTimes.spinner}ms`,
 } as CSSProperties;
 
+/** For a `PlainButton` that starts with an icon of 20 px, followed by `gap-3`. */
+export const ringOverRowIcon = "[--ring-end:-32px] [--ring-start:0px]";
+
 /**
- * While it is `pending`, a button keeps its focus and its width and does
- * nothing, also for Enter in its form. If that takes a moment, a ring shows in
- * place of its icon, or of its text when it has none. A `blocked` button keeps
- * its focus and does nothing either, such as while another one saves, and dims
- * after the same moment.
+ * A button without a look of its own. While it is `pending`, it keeps its focus
+ * and its width and does nothing, also for Enter in its form. If that takes a
+ * moment, a ring shows in place of its icon, or of its text when it has none. A
+ * `blocked` button keeps its focus and does nothing either, such as while
+ * another one saves, and dims after the same moment.
  */
-export function Button({
+export function PlainButton({
   className,
-  variant,
   type = "button",
   pending,
   blocked,
   children,
   ...props
-}: ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    pending?: boolean;
-    blocked?: boolean;
-  }) {
+}: ComponentProps<"button"> & {
+  pending?: boolean;
+  blocked?: boolean;
+}) {
   const still = (pending || blocked) && {
     "aria-busy": pending || undefined,
     "aria-disabled": true,
@@ -71,23 +72,37 @@ export function Button({
     <button
       type={type}
       className={cn(
-        buttonVariants({ variant }),
+        "relative aria-busy:cursor-progress",
+        className,
         pending
           ? "group/pending animate-text-out has-[>svg]:animate-none [&>svg]:animate-icon-out"
           : blocked &&
               "cursor-default opacity-60 [transition:opacity_var(--d-quick)_var(--ring-delay)]",
-        className,
       )}
       {...props}
       {...still}
     >
       {pending && (
-        // Takes no room, the gap to an icon included: 20 px of ring, 8 px of gap.
-        <span className="absolute inset-0 flex animate-ring-in items-center justify-center group-has-[>svg]/pending:static group-has-[>svg]/pending:-mr-6.5 group-has-[>svg]/pending:-ml-0.5">
+        // Over an icon it takes no room, the gap included: 20 px of ring, and
+        // unless the button says otherwise 16 px of icon and `gap-2`.
+        <span className="absolute inset-0 flex animate-ring-in items-center justify-center group-has-[>svg]/pending:static group-has-[>svg]/pending:mr-[var(--ring-end,-26px)] group-has-[>svg]/pending:ml-[var(--ring-start,-2px)]">
           <Ring phase="working" />
         </span>
       )}
       {children}
     </button>
+  );
+}
+
+export function Button({
+  className,
+  variant,
+  ...props
+}: ComponentProps<typeof PlainButton> & VariantProps<typeof buttonVariants>) {
+  return (
+    <PlainButton
+      className={cn(buttonVariants({ variant }), className)}
+      {...props}
+    />
   );
 }

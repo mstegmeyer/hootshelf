@@ -6,7 +6,7 @@ import {
 import { Check } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import { Button, PlainButton } from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -20,7 +20,7 @@ import { BookCover } from "../books/book-cover";
 import type { ChangeMark, MarkAction } from "./queries";
 
 const textButton =
-  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover aria-disabled:cursor-default aria-disabled:opacity-60";
+  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover";
 
 /** One book of a wishlist, with what the reader of the list can do with it. */
 export function WishCard({
@@ -83,9 +83,7 @@ export function WishCard({
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
-  const run = (action: MarkAction) => {
-    if (!mutation.isPending) mutation.mutate(action);
-  };
+  const run = (action: MarkAction) => mutation.mutate(action);
   // Somebody else's gift needs no second buyer.
   const buy = isbn && mark !== "taken" && mark !== undefined;
 
@@ -120,17 +118,14 @@ export function WishCard({
             <span className="rounded-full bg-lent-tint px-3 py-1 font-semibold text-[13px] text-lent leading-[18px]">
               {t("mark.taken")}
             </span>
-            <button
-              type="button"
+            <PlainButton
               aria-label={t("mark.freeNamed", { title: book.title })}
-              aria-disabled={mutation.isPending}
-              onClick={() => {
-                if (!mutation.isPending) setAsking(true);
-              }}
+              pending={mutation.isPending}
+              onClick={() => setAsking(true)}
               className={textButton}
             >
               {t("mark.free")}
-            </button>
+            </PlainButton>
           </div>
         )}
         {mark === "mine" && (
@@ -139,15 +134,14 @@ export function WishCard({
               <Check aria-hidden size={14} />
               {t("mark.mine")}
             </span>
-            <button
-              type="button"
+            <PlainButton
               aria-label={t("mark.undoNamed", { title: book.title })}
-              aria-disabled={mutation.isPending}
+              pending={mutation.isPending}
               onClick={() => run("undo")}
               className={textButton}
             >
               {t("mark.undo")}
-            </button>
+            </PlainButton>
           </div>
         )}
         {raced && (

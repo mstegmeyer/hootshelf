@@ -2,7 +2,7 @@ import { isHomeOnlyAddress, wishlistText } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import { Button, PlainButton } from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -24,8 +24,7 @@ const body = "text-ink-nav text-sm leading-5";
 const muted = "text-ink-muted text-sm leading-5";
 const fieldClass =
   "w-full rounded-lg border border-control bg-surface px-3 text-sm";
-const textButton =
-  "min-h-11 cursor-pointer font-semibold text-sm aria-disabled:cursor-default aria-disabled:opacity-60";
+const textButton = "min-h-11 cursor-pointer font-semibold text-sm";
 
 export function ShareWishlistDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("wishlist");
@@ -204,26 +203,20 @@ function ShareWishlist() {
           {textFallback}
           {buttons(t("dialog.copyLink"), () => void copy("link", url), false)}
           <div className="flex flex-wrap justify-between gap-x-4 border-border border-t pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!create.isPending) setConfirming("newLink");
-              }}
-              aria-disabled={create.isPending}
+            <PlainButton
+              onClick={() => setConfirming("newLink")}
+              pending={create.isPending}
               className={cn(textButton, "text-accent")}
             >
               {t("newLink.action")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!switchOff.isPending) setConfirming("switchOff");
-              }}
-              aria-disabled={switchOff.isPending}
+            </PlainButton>
+            <PlainButton
+              onClick={() => setConfirming("switchOff")}
+              pending={switchOff.isPending}
               className={cn(textButton, "text-danger")}
             >
               {t("switchOff.action")}
-            </button>
+            </PlainButton>
           </div>
           {create.isError && failure(t("dialog.createFailed"))}
         </>

@@ -200,10 +200,15 @@ test("a link that saves keeps focus and sends once", async ({
   await ben.getByRole("button", { name: "I’ll get this one: Momo" }).click();
   const undo = ben.getByRole("button", { name: "Undo: Momo" });
   await expect(undo).toBeEnabled();
+  const width = (await undo.boundingBox())?.width;
   const { sent, release } = await holdChanges(ben, "**/api/v1/**");
 
   await undo.press("Enter");
+  await expect(undo).toHaveAttribute("aria-busy", "true");
   await expect(undo).toHaveAttribute("aria-disabled", "true");
+  // The ring has taken the place of the word.
+  await expect(undo).toHaveCSS("-webkit-text-fill-color", "rgba(0, 0, 0, 0)");
+  expect((await undo.boundingBox())?.width).toBe(width);
   await expect(undo).toBeFocused();
   await ben.keyboard.press("Enter");
 
