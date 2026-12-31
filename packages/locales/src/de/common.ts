@@ -39,6 +39,7 @@ export default {
     cancel: "Abbrechen",
     save: "Speichern",
     close: "Schließen",
+    done: "Fertig",
     chooseFile: "Datei wählen",
     noFileChosen: "Keine Datei gewählt",
     required: "Pflichtfeld",
