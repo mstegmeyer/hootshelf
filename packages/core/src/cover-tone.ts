@@ -6,8 +6,13 @@ type Lab = { lightness: number; a: number; b: number };
 const white = "#ffffff";
 const darkInk = "#14201b";
 
-/** How many degrees of the colour circle count as one hue. */
+/**
+ * How many degrees of the colour circle count as one hue. Neighbouring hues
+ * overlap by half: a colour on the edge of one lies in the middle of the next,
+ * or its shades would compete as two smaller halves.
+ */
 const hueWidth = 24;
+const hueStep = hueWidth / 2;
 
 /** How much of a cover one hue has to fill, so that stray pixels do not count. */
 const leastShare = 0.012;
@@ -116,17 +121,18 @@ function average(pixels: Weighed[]): Lab {
  * small picture of it. Null for a cover in black, white and grey.
  */
 export function coverTone(pixels: Uint8Array): string | null {
-  const hues: Weighed[][] = Array.from({ length: 360 / hueWidth }, () => []);
+  const steps: Weighed[][] = Array.from({ length: 360 / hueStep }, () => []);
   for (let at = 0; at < pixels.length; at += 3) {
     const [red = 0, green = 0, blue = 0] = pixels.subarray(at, at + 3);
     const colour = toLab([red, green, blue]);
     const weight = weightOf(colour);
     if (weight > 0) {
-      hues[Math.floor(hueOf(colour) / hueWidth)]?.push({ colour, weight });
+      steps[Math.floor(hueOf(colour) / hueStep)]?.push({ colour, weight });
     }
   }
 
-  const [main] = hues
+  const [main] = steps
+    .map((step, at) => step.concat(steps[(at + 1) % steps.length] ?? []))
     .filter((hue) => hue.length > (pixels.length / 3) * leastShare)
     .sort((one, other) => totalWeight(other) - totalWeight(one));
   if (!main) return null;

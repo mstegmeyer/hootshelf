@@ -15,6 +15,18 @@ const picture = (...areas: [count: number, colour: Rgb][]) =>
     ),
   );
 
+/** The same picture with each channel up to `most` brighter or darker. */
+function noisy(pixels: Uint8Array, most: number): Uint8Array {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  return pixels.map((value) =>
+    Math.min(255, Math.max(0, Math.round(value + (random() * 2 - 1) * most))),
+  );
+}
+
 const channels = (hex: string) =>
   [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as Rgb;
 
@@ -54,6 +66,20 @@ describe("coverTone", () => {
   it("takes the larger of two equally strong colours", () => {
     expect(coverTone(picture([70, blue], [30, red]))).toBe("#2846a0");
     expect(coverTone(picture([30, blue], [70, red]))).toBe("#c81e1e");
+  });
+
+  it.each<[string, Rgb, number, Rgb]>([
+    ["dark red with blue", [140, 25, 32], 65, blue],
+    ["brick with gold", [170, 42, 47], 60, [225, 170, 50]],
+    ["a red on both sides of 0 degrees with blue", [180, 30, 98], 60, blue],
+  ])("keeps the shades of one colour together: %s", (_, main, share, other) => {
+    const pixels = picture([share * 24, main], [(100 - share) * 24, other]);
+    for (const noise of [3, 8]) {
+      const tone = coverTone(noisy(pixels, noise)) ?? "";
+      channels(tone).forEach((value, at) => {
+        expect(Math.abs(value - (main[at] ?? 0)), tone).toBeLessThan(8);
+      });
+    }
   });
 
   it("prefers a strong colour to a larger pale one", () => {
