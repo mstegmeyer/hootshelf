@@ -257,3 +257,27 @@ test("the question stays while the save is under way", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
 });
+
+test("the page keeps the focus and takes no input while it saves", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route(api, async (route) => {
+    if (route.request().method() === "PUT") await answer.promise;
+    await route.continue();
+  });
+  await openPage(page);
+  await radio(page, "No author folders").check();
+  await save(page).press("Enter");
+  const other = radio(page, "Author / Title");
+  await expect(other).toHaveAttribute("aria-disabled", "true");
+  await expect(save(page)).toBeFocused();
+  await other.press("Space");
+  await expect(other).toBeFocused();
+  await expect(other).not.toBeChecked();
+
+  answer.resolve();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(radio(page, "No author folders")).toBeChecked();
+});

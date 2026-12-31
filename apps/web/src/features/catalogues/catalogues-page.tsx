@@ -214,7 +214,7 @@ function GoogleBooksKeySection({
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            disabled={update.isPending}
+            blocked={update.isPending}
             onClick={() => {
               update.reset();
               setEditing(true);
@@ -224,7 +224,7 @@ function GoogleBooksKeySection({
           </Button>
           <Button
             variant="danger"
-            disabled={update.isPending}
+            pending={update.isPending}
             onClick={removeKey}
             className="px-2"
           >
@@ -253,13 +253,17 @@ function GoogleBooksKeySection({
             {update.error ? errorMessage(update.error) : undefined}
           </FormError>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={update.isPending || !draft.trim()}>
+            <Button
+              type="submit"
+              disabled={!draft.trim()}
+              pending={update.isPending}
+            >
               {t("keySave")}
             </Button>
             {editing && (
               <Button
                 variant="secondary"
-                disabled={update.isPending}
+                blocked={update.isPending}
                 onClick={() => {
                   setEditing(false);
                   setDraft("");
@@ -410,15 +414,14 @@ export function CataloguesPage() {
         title={t("title")}
         actions={
           <Button
-            disabled={testMutation.isPending || query.isPending}
+            pending={
+              testMutation.isPending && testMutation.variables === undefined
+            }
+            blocked={testMutation.isPending || query.isPending}
             onClick={() => testMutation.mutate(undefined)}
           >
-            <RefreshCw
-              aria-hidden
-              size={16}
-              className={cn(testMutation.isPending && "animate-spin")}
-            />
-            {testMutation.isPending ? t("testing") : t("test")}
+            <RefreshCw aria-hidden size={16} />
+            {t("test")}
           </Button>
         }
       />
