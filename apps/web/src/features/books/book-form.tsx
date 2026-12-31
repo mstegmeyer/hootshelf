@@ -19,7 +19,7 @@ import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
 import { BookCover } from "./book-cover";
-import { coverPreview } from "./cover-file";
+import { coverPreview, coverTypes } from "./cover-file";
 import { LanguageSelect, otherLanguage } from "./language-select";
 
 export type BookFormValues = {
@@ -303,7 +303,7 @@ export function BookForm({
           <div className="flex min-w-0 flex-col gap-1.5">
             <FileButton
               label={t("form.cover")}
-              accept="image/*"
+              accept={coverTypes}
               onChange={chooseCover}
               fileName={cover?.name}
               invalid={coverRefused}

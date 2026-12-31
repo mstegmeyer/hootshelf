@@ -7587,7 +7587,7 @@
         "tags": ["Books"]
       },
       "put": {
-        "description": "Replaces the cover, also in the book's EPUB. Any common image format up to 10 MB, 413 `file_too_large` beyond; a file that is no readable image gives 400 `invalid_image`.",
+        "description": "Replaces the cover, also in the book's EPUB. A JPEG, PNG, WebP or GIF of up to 10 MB and 50 megapixels, 413 `file_too_large` beyond; a file that is no readable image gives 400 `invalid_image`.",
         "parameters": [
           {
             "in": "path",

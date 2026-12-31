@@ -854,7 +854,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
       path: "/{id}/cover",
       tags: ["Books"],
       summary: "Upload a cover image",
-      description: `Replaces the cover, also in the book's EPUB. Any common image format up to ${maxCoverBytes / 1024 / 1024} MB, 413 \`file_too_large\` beyond; a file that is no readable image gives 400 \`invalid_image\`.`,
+      description: `Replaces the cover, also in the book's EPUB. A JPEG, PNG, WebP or GIF of up to ${maxCoverBytes / 1024 / 1024} MB and 50 megapixels, 413 \`file_too_large\` beyond; a file that is no readable image gives 400 \`invalid_image\`.`,
       middleware: [
         limitBody(maxCoverBytes + multipartAllowance, coverTooLarge),
         requireRoom,

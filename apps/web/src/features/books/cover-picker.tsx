@@ -16,7 +16,7 @@ import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useBookErrorMessage } from "./book-form";
-import { coverPreview } from "./cover-file";
+import { coverPreview, coverTypes } from "./cover-file";
 import { coversQuery } from "./queries";
 
 /** A catalogue's cover, or an image of the user's own. */
@@ -288,7 +288,7 @@ function Picker({
         <input
           ref={input}
           type="file"
-          accept="image/*"
+          accept={coverTypes}
           hidden
           aria-label={t("covers.upload")}
           onChange={(event: ChangeEvent<HTMLInputElement>) => {

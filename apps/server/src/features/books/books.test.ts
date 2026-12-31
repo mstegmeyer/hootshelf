@@ -189,6 +189,25 @@ describe("covers", () => {
     expect(res.status).toBe(400);
   });
 
+  it("rejects drawings and images with too many pixels", async () => {
+    const { app, token, addBook } = await setup();
+    const book = await addBook({ title: "Dune" });
+    const drawing =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"/>';
+    const huge = await sharp({
+      create: { width: 8193, height: 6144, channels: 3, background: "red" },
+    })
+      .png()
+      .toBuffer();
+    for (const image of [drawing, new Uint8Array(huge)]) {
+      const res = await uploadCover(app, token, book.id, new Blob([image]));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "invalid_image" },
+      });
+    }
+  });
+
   it("refuses a cover over 10 MB before reading it", async () => {
     const { app, token, addBook } = await setup();
     const book = await addBook({ title: "Dune" });

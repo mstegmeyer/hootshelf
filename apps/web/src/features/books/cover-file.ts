@@ -1,3 +1,6 @@
+/** The image types the server takes, for a file input's `accept`. */
+export const coverTypes = "image/jpeg,image/png,image/webp,image/gif";
+
 /** Whether the file claims to be an image: the cheap check before decoding. */
 export function isImageFile(file: { type: string }) {
   return file.type.startsWith("image/");

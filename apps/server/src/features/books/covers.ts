@@ -6,7 +6,9 @@ import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book } from "../../db/schema.ts";
+import { inTurn } from "../files/turns.ts";
 import { downloadCover } from "../metadata/service.ts";
+import { imageTypeOf } from "../uploads/image-type.ts";
 
 export { coverUrls } from "@hootshelf/queries";
 
@@ -15,9 +17,47 @@ export type CoverSize = "full" | "thumb";
 const fileName = (coverPath: string, size: CoverSize) =>
   size === "full" ? coverPath : coverPath.replace(/\.jpg$/, "-thumb.jpg");
 
+/** Most pixels of an image: phones take pictures of up to 50 megapixels. */
+export const maxCoverPixels = 8192 * 6144;
+const timeoutSeconds = 30;
+
+const invalidImage = () =>
+  new ApiError(400, "invalid_image", "The file is not a readable image");
+
+/**
+ * Makes the stored sizes of a cover, for one image at a time: the image
+ * library works on the few threads that Node also reads and writes files with.
+ */
+const resized = (image: Uint8Array) =>
+  inTurn("cover-image", async () => {
+    // Loaded with the first cover: the image library takes about 6 MB, which a
+    // server that stores no cover never needs.
+    const { default: sharp } = await import("sharp");
+    const source = sharp(image, { limitInputPixels: maxCoverPixels })
+      .rotate()
+      .timeout({ seconds: timeoutSeconds });
+    const full = await source
+      .clone()
+      .resize({
+        width: 1200,
+        height: 1800,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    const thumb = await source
+      .clone()
+      .resize({ width: 320, withoutEnlargement: true })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+    return { full, thumb };
+  });
+
 /**
  * Stores an uploaded image as the book's cover, re-encoded as JPEG, together
  * with a small thumbnail for the library grid. Replaces any previous cover.
+ * 400 `invalid_image` for all but JPEG, PNG, WebP and GIF.
  */
 export async function saveCover(
   db: Db,
@@ -32,35 +72,10 @@ export async function saveCover(
     .get();
   if (!row) throw new ApiError(404, "not_found", "Book not found");
 
-  // Loaded with the first cover: the image library takes about 6 MB, which a
-  // server that stores no cover never needs.
-  const { default: sharp } = await import("sharp");
-  let full: Buffer;
-  let thumb: Buffer;
-  try {
-    const source = sharp(image).rotate();
-    full = await source
-      .clone()
-      .resize({
-        width: 1200,
-        height: 1800,
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .jpeg({ quality: 85 })
-      .toBuffer();
-    thumb = await source
-      .clone()
-      .resize({ width: 320, withoutEnlargement: true })
-      .jpeg({ quality: 80 })
-      .toBuffer();
-  } catch {
-    throw new ApiError(
-      400,
-      "invalid_image",
-      "The file is not a readable image",
-    );
-  }
+  if (!imageTypeOf(image)) throw invalidImage();
+  const { full, thumb } = await resized(image).catch(() => {
+    throw invalidImage();
+  });
 
   const dir = paths.coversDir;
   await mkdir(dir, { recursive: true });
