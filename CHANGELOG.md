@@ -6,6 +6,33 @@ the release notes on GitHub. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md
 Older versions are described on the
 [releases page](https://github.com/mstegmeyer/hootshelf/releases).
 
+## 1.2.1
+
+### Highlights
+
+- **Security:** this version closes several holes. Update your server and the phone apps soon ([details](https://github.com/mstegmeyer/hootshelf/security/advisories)).
+
+### Fixed
+
+- Large or specially made files, covers, shop pages and reading histories no longer hold up the server.
+- Links to shops no longer reach other devices in your server's network.
+- E-books load nothing from other servers and run no scripts, in the web app and the phone apps.
+- Phone apps: a link from outside opens only what it is meant to, and asks before it leads to another server.
+- Phone apps: other apps can no longer see or control what you listen to.
+
+### Good to know
+
+- Covers can be JPEG, PNG, WebP or GIF pictures.
+- The phone apps now say when your server's address is not encrypted ([how to set up HTTPS](https://github.com/mstegmeyer/hootshelf/wiki/Reverse-Proxy)).
+
+### App stores: English
+
+This version makes the app safer. E-books can no longer run scripts or load anything from the internet. A link from outside opens only what it is meant to, and the app asks before it connects to another server. Other apps can no longer see or control what you listen to. The app also tells you when the connection to your server is not encrypted.
+
+### App stores: Deutsch
+
+Diese Version macht die App sicherer. E-Books können keine Skripte mehr ausführen und nichts aus dem Internet laden. Ein Link von außen öffnet nur noch, wofür er gedacht ist, und die App fragt nach, bevor sie sich mit einem anderen Server verbindet. Andere Apps sehen und steuern nicht mehr, was du hörst. Außerdem sagt dir die App, wenn die Verbindung zu deinem Server nicht verschlüsselt ist.
+
 ## 1.2.0
 
 ### Highlights
