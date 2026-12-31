@@ -1,4 +1,5 @@
 import { gunzipSync } from "node:zlib";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { book, bookFile, contact, copy, loan } from "../../db/schema.ts";
 import { bareBook } from "../../test/books.ts";
@@ -11,7 +12,7 @@ type Shelves = {
     id: string;
     bookId: string;
     locationId: string | null;
-    lent: { name: string } | null;
+    lent: { loanId: string; name: string; dueOn: string | null } | null;
   }[];
   files: { id: string; bookId: string; format: string; createdAt: number }[];
 };
@@ -21,6 +22,13 @@ type LibraryItem = {
   lentTo: string | null;
   copyIds: string[];
   files: { id: string; createdAt: number }[];
+};
+
+type Loan = {
+  id: string;
+  dueOn: string | null;
+  copy: { id: string; locationPath: string[] };
+  contact: { name: string };
 };
 
 async function setup() {
@@ -186,18 +194,21 @@ describe("the shelves", () => {
     expect(wrong.status).toBe(400);
   });
 
-  it("sort the books as the Library does", async () => {
+  it("sort and filter the books as the Library does", async () => {
     const app = await setup();
     const { id: seriesId } = (
       await app.call("/series", "POST", { name: "Mixed" })
     ).body;
+    const genreId = (await app.call("/genres")).body.items[0].id;
+    const books: Awaited<ReturnType<typeof app.addBook>>[] = [];
     for (const [title, author, seriesPosition] of [
       ["Momo", "Michael Ende", 2],
       ["Dune", "Frank Herbert", 3],
       ["Anonymous tales", undefined, 1],
     ] as const) {
       const authors = author ? [author] : [];
-      await app.addBook({ title, authors, seriesId, seriesPosition });
+      const added = { title, authors, seriesId, seriesPosition };
+      books.push(await app.addBook(added));
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
     expect(await app.titles("sort=author")).toEqual([
@@ -218,22 +229,76 @@ describe("the shelves", () => {
     ]) {
       expect(await app.titles(query), query).toEqual(await listed(query));
     }
+
+    const [momo, dune, tales] = books.map(({ id, copies }) => ({
+      id,
+      copyId: copies[0]?.id ?? "",
+    }));
+    if (!momo || !dune || !tales) throw new Error("The books are missing");
+    const place = { locationId: app.study.id };
+    await app.call(`/books/${dune.id}/copies`, "POST", place);
+    app.lend(dune.id, dune.copyId);
+    app.lend(tales.id, tales.copyId);
+    await app.call(`/books/${momo.id}/copies/${momo.copyId}`, "PATCH", place);
+    await app.call(`/books/${momo.id}`, "PATCH", {
+      genreId,
+      isbns: ["9783522202107"],
+    });
+    app.db
+      .update(book)
+      .set({ coverPath: "a.jpg" })
+      .where(eq(book.id, momo.id))
+      .run();
+    app.addFile(bareBook(app.db, { title: "Emma" }), "epub");
+    app.addFile(momo.id, "audio");
+    for (const [query, expected] of [
+      ["availability=shelf", ["Emma", "Dune", "Momo"]],
+      ["availability=lent", ["Anonymous tales"]],
+      ["format=print", ["Anonymous tales", "Dune", "Momo"]],
+      ["format=ebook", ["Emma"]],
+      ["format=audiobook", ["Momo"]],
+      ["missing=cover", ["Emma", "Anonymous tales", "Dune"]],
+      ["missing=isbn", ["Emma", "Anonymous tales", "Dune"]],
+      [`genre=${genreId}`, ["Momo"]],
+      ["genre=none", ["Emma", "Anonymous tales", "Dune"]],
+      ["locationId=none", ["Anonymous tales", "Dune"]],
+    ] as const) {
+      expect(await listed(query), query).toEqual(expected);
+      expect(await app.titles(query), query).toEqual(expected);
+    }
   });
 
   it("tell a member what the Library tells them, and filter by their own reading", async () => {
     const app = await setup();
-    const { addBook, addFile, lend, read, request, shelves, titles } = app;
-    const dune = await addBook({ title: "Dune" });
+    const { addBook, addFile, call, read, request, shelves, titles } = app;
+    const dune = await addBook({
+      title: "Dune",
+      copy: { locationId: app.shelf.id },
+    });
     const emma = await addBook({ title: "Emma" });
+    const momo = await addBook({ title: "Momo" });
     addFile(emma.id, "audio");
-    lend(dune.id, dune.copies[0]?.id ?? "");
+    for (const [lent, name, dueOn] of [
+      [dune, "Lena", "2026-12-01"],
+      [momo, "Tom", null],
+    ] as const) {
+      await call("/loans/lent", "POST", {
+        copyId: lent.copies[0]?.id,
+        contact: { name },
+        startedOn: "2026-11-01",
+        dueOn,
+      });
+    }
     read(dune.id, "want");
     const ben = await app.signInMember();
 
     const { books, copies, files } = await shelves("", ben);
     expect(await shelves()).toEqual({ books, copies, files });
-    const library = await request("/api/v1/books", { token: ben });
-    const { items } = (await library.json()) as { items: LibraryItem[] };
+    const itemsForBen = async <Item>(path: string) => {
+      const res = await request(`/api/v1${path}`, { token: ben });
+      return ((await res.json()) as { items: Item[] }).items;
+    };
+    const items = await itemsForBen<LibraryItem>("/books");
     expect(
       items.map(({ id, lentTo, copyIds, files }) => ({
         id,
@@ -251,12 +316,39 @@ describe("the shelves", () => {
           .map((f) => ({ id: f.id, createdAt: f.createdAt })),
       })),
     );
-    expect(items.map((b) => b.lentTo).sort()).toEqual(["Lena K.", null]);
+    expect(items.map((b) => b.lentTo).sort()).toEqual(["Lena", "Tom", null]);
+
+    const loans = await itemsForBen<Loan>("/loans/lent");
+    const places = await itemsForBen<{ id: string; path: string[] }>(
+      "/locations",
+    );
+    expect(loans).toHaveLength(2);
+    expect(
+      new Map(
+        copies.flatMap(({ id, locationId, lent }) => {
+          const path = places.find((p) => p.id === locationId)?.path ?? [];
+          return lent ? [[id, { ...lent, path }]] : [];
+        }),
+      ),
+    ).toEqual(
+      new Map(
+        loans.map(({ id, dueOn, copy, contact }) => [
+          copy.id,
+          {
+            loanId: id,
+            name: contact.name,
+            dueOn,
+            path: copy.locationPath,
+          },
+        ]),
+      ),
+    );
     expect(await titles("reading=want")).toEqual(["Dune"]);
     expect(await titles("reading=want", ben)).toEqual([]);
     expect(await titles("reading=none&sort=title", ben)).toEqual([
       "Dune",
       "Emma",
+      "Momo",
     ]);
   });
 
