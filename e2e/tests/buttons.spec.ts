@@ -87,6 +87,8 @@ test("a refused save says why and can be tried again", async ({ page }) => {
 });
 
 test("a press at the very edge of a button counts", async ({ page }) => {
+  // With reduced motion a pressed button keeps its size.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await setupAdmin(page);
   await page.goto("/settings/genres");
   const add = page.getByRole("button", { name: "Add genre" });

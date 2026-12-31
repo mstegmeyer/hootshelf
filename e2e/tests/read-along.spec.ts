@@ -2,6 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { importAudiobook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 
+// The text glides from line to line, which must not pass for a hand's scrolling.
+test.use({ reducedMotion: "no-preference" });
+
 const isDesktop = () => test.info().project.name === "desktop";
 
 const bar = (page: Page) =>
