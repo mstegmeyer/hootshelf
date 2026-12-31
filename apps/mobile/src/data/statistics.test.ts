@@ -543,6 +543,12 @@ describe("statistics at the size of a real household", () => {
       (db: LocalDb) => readInMonth(db, { year: 2026, month: 6, unit: "pages" }),
       (db: LocalDb) => listMembers(db),
     ];
+    let listened = 0;
+    large((db) => {
+      listened =
+        statistics(db, undefined, 2026, "2026-11-23")?.listened.length ?? 0;
+    });
+    expect(listened).toBe(400);
     for (const query of queries) {
       const many = large(query);
       expect(many.statements).toBe(small(query).statements);

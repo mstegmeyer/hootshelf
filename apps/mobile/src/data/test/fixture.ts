@@ -660,7 +660,8 @@ const tableOf = (records: Row[]) => ({
 /**
  * A pull bringing a household of `size` books, for measuring queries at the
  * size of a real library: nested places, series, one or two copies per book,
- * some e-books and loans, and readings with progress for both members.
+ * some e-books and loans, and readings with progress for both members, every
+ * fifth book's in time.
  */
 export function largeLibrary(size: number): PullResponse {
   const users = ["user-1", "user-2"];
@@ -709,6 +710,7 @@ export function largeLibrary(size: number): PullResponse {
       ...foldedColumns(title, authors, sortAs, narrators),
       description: "A book",
       pageCount: i % 10 === 0 ? null : 100 + (i % 500),
+      duration: i % 5 === 0 ? 36_000_000 : null,
       publishedYear: 1950 + (i % 70),
       language: "en",
       coverPath: i % 2 ? `${id}.jpg` : null,
@@ -780,7 +782,8 @@ export function largeLibrary(size: number): PullResponse {
           id: `progress-${i}-${u}-${p}`,
           readingId,
           date: `2026-02-0${p + 1}`,
-          page: 10 * (p + 1),
+          page: i % 5 === 0 ? null : 10 * (p + 1),
+          time: i % 5 === 0 ? 3_600_000 * (p + 1) : null,
         });
       }
     }
