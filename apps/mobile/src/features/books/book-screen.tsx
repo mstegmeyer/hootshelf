@@ -25,6 +25,7 @@ import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import {
   largeTextScale,
@@ -84,6 +85,7 @@ export function BookPage({
   const book = useLocalData((db) => getBook(db, id, userId));
   const miniInset = useMiniPlayerInset();
   const ebookUpload = useEbookUpload(id, book?.files ?? []);
+  const aboveKeyboard = useAboveKeyboard();
 
   if (!book) {
     return (
@@ -127,6 +129,7 @@ export function BookPage({
     <>
       {!inPane && <BookToolbar book={book} />}
       <ScrollView
+        {...aboveKeyboard}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
       >

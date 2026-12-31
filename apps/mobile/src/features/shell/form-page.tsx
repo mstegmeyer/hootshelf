@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 import { sectionTitleStyle } from "../books/section.tsx";
+import { useAboveKeyboard } from "./above-keyboard.ts";
 import { AlertText } from "./announce.tsx";
 import { readableColumn } from "./layout.ts";
 import { PageScroll } from "./page-scroll.tsx";
@@ -9,21 +10,12 @@ import { PageScroll } from "./page-scroll.tsx";
 /** A pushed page of cards with text fields, which stay above the keyboard. */
 export function FormPage({ children }: { children: ReactNode }) {
   const styles = useThemed(themedStyles);
-  // Whenever the keyboard's frame changes, which iOS also reports as the app
-  // comes back to the front, automaticallyAdjustKeyboardInsets scrolls to at
-  // least 0, which is under the title bar. Not limited while the page is above
-  // that; further down, the limit takes it back to its end as the keyboard
-  // closes.
-  const [aboveZero, setAboveZero] = useState(true);
+  const aboveKeyboard = useAboveKeyboard();
   return (
     <PageScroll
+      {...aboveKeyboard}
       contentContainerStyle={styles.content}
-      automaticallyAdjustKeyboardInsets
-      scrollToOverflowEnabled={aboveZero}
-      onScroll={(event) => setAboveZero(event.nativeEvent.contentOffset.y < 0)}
-      scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
     >
       {children}
     </PageScroll>
