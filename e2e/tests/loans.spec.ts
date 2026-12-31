@@ -345,7 +345,10 @@ test("an undo tells when the copy was removed meanwhile", async ({ page }) => {
   await button(copies, "Mark returned: Dune").click();
   await row.getByRole("button", { name: /^More for/ }).click();
   await page.getByRole("menuitem", { name: "Remove this copy" }).click();
-  await button(page.getByRole("dialog"), "Remove copy").click();
+  await expect(copies.getByText("Copy removed")).toBeVisible();
+  await page.request.delete(
+    `/api/v1/books/${book.id}/copies/${book.copies[0]?.id}`,
+  );
   await button(toasts(page), "Undo").click();
   await expect(toasts(page)).toContainText(
     "This copy is no longer in the library.",

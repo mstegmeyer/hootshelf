@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
@@ -277,6 +277,53 @@ test("removing a file", async ({ page, ebookDir }) => {
   await expect(dialog).toBeHidden();
   await expect(section).toHaveCount(0);
   expect(existsSync(join(ebookDir, files[0]?.path ?? ""))).toBe(false);
+});
+
+test("the entry of a missing file goes without a question, and comes back with Undo", async ({
+  page,
+  ebookDir,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const { files } = await addFile(page, book.id, pdf());
+  await rm(join(ebookDir, files[0]?.path ?? ""));
+  await page.goto(`/books/${book.id}`);
+
+  const file = contentsRow(page, "E-book · PDF");
+  const removed = contentsRow(page, "Missing file removed");
+  await expect(file).toContainText("Missing from the library folder");
+  await rowAction(page, file, "Remove from catalogue");
+  await expect(removed).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await removed.getByRole("button").click();
+  await expect(file).toBeVisible();
+
+  await rowAction(page, file, "Remove from catalogue");
+  await page.clock.fastForward(10_000);
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(1);
+  await expect(contentsRow(page, "Copy")).toBeVisible();
+});
+
+test("a missing file that was replaced before its entry is gone stays", async ({
+  page,
+  ebookDir,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const { files } = await addFile(page, book.id, pdf());
+  await rm(join(ebookDir, files[0]?.path ?? ""));
+  await page.goto(`/books/${book.id}`);
+  const file = contentsRow(page, "E-book · PDF");
+  await rowAction(page, file, "Remove from catalogue");
+  await expect(contentsRow(page, "Missing file removed")).toBeVisible();
+  await addFile(page, book.id, pdf("Another"));
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "The file stays because it was replaced in the meantime.",
+  );
+  await expect(file).toBeVisible();
 });
 
 test("removing the last file says that the book stays when a copy was added since", async ({

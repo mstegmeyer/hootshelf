@@ -52,12 +52,16 @@ export const attachUpload = (
  * Deletes a file of a book, unless it was replaced since `createdAt`; the book
  * goes with its last file.
  */
-export const removeFile = (fileId: string, createdAt: number) =>
+export const removeFile = (
+  fileId: string,
+  createdAt: number,
+  init?: RequestInit,
+) =>
   unwrap(
-    api.files[":fileId"].$delete({
-      param: { fileId },
-      query: { createdAt: String(createdAt) },
-    }),
+    api.files[":fileId"].$delete(
+      { param: { fileId }, query: { createdAt: String(createdAt) } },
+      { init },
+    ),
   );
 
 /** The languages the library's books are in, each with how many have it. */

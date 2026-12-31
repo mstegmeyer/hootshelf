@@ -16,8 +16,10 @@ import { SelectField } from "../../components/ui/select";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { queryKeys } from "../../lib/query-keys";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
+import { heldBook } from "../books/removal";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { householdQuery, myReadingQuery } from "../reading/queries";
@@ -198,7 +200,10 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
       ),
     enabled: query !== "",
   });
-  const items = results.data?.items ?? [];
+  const { has } = useHeld();
+  const items = (results.data?.items ?? []).filter(
+    (item) => !has(heldBook(item.id)),
+  );
 
   return (
     <div className="flex flex-col gap-3">

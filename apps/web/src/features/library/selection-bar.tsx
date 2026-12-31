@@ -15,7 +15,8 @@ import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { usePlayer } from "../audiobooks/player";
-import type { Removable } from "../books/removal";
+import { useHoldBooks } from "../books/hold-removal";
+import { needsQuestion, type Removable } from "../books/removal";
 import { RemoveBooksDialog } from "../books/remove-books-dialog";
 import { GenreSelect } from "../genres/genre-select";
 import { LocationSelect } from "../locations/location-select";
@@ -47,6 +48,7 @@ export function SelectionBar({
 }) {
   const { t } = useTranslation("library");
   const { playing } = usePlayer();
+  const holdBooks = useHoldBooks();
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   useEffect(() => {
@@ -61,6 +63,15 @@ export function SelectionBar({
   const none = bookIds.length === 0;
   const openChange = (which: Dialogs) => (open: boolean) =>
     setDialog(open ? which : null);
+
+  const remove = () => {
+    if (needsQuestion(books)) {
+      setDialog("remove");
+      return;
+    }
+    holdBooks(books);
+    onDone();
+  };
 
   return (
     <>
@@ -97,7 +108,7 @@ export function SelectionBar({
             </Button>
             <Button
               disabled={none}
-              onClick={() => setDialog("remove")}
+              onClick={remove}
               className="disabled:opacity-50"
             >
               {t("selection.remove")}

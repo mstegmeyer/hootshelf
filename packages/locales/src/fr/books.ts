@@ -152,10 +152,9 @@ export default {
     removed: "Fichier supprimé",
     stays: "Le fichier est conservé, car il a été remplacé entre-temps.",
     missing: "Absent du dossier de la bibliothèque",
-    missingTitle: "Retirer le fichier manquant ?",
-    missingText:
-      "Le fichier n’est plus dans le dossier de la bibliothèque. Cette action le retire du catalogue.",
     removeMissing: "Retirer du catalogue",
+    missingRemoved: "Fichier manquant retiré",
+    missingOf: "Fichier manquant de « {{title}} »",
     protected:
       "Protégé contre la copie : le titre, les auteurs et la couverture n’y sont pas inscrits.",
     uploading: "Envoi en cours…",
@@ -247,6 +246,8 @@ export default {
     removedCopy: "Exemplaire retiré",
     removedBook: "« {{title}} » retiré de la bibliothèque",
     removeLent: "Cet exemplaire est prêté et ne peut donc pas être retiré.",
+    copyOf: "Exemplaire de « {{title}} »",
+    lentOut: "Il est prêté. Vous pourrez le retirer une fois rendu.",
   },
   remove: {
     action: "Retirer de la bibliothèque…",
@@ -281,6 +282,7 @@ export default {
     add: "Ajouter",
     newVersion: "Envoyer une nouvelle version",
     more: "Plus pour {{name}}",
+    lastRemoved: "{{removed}}. Le livre quitte ainsi la bibliothèque.",
   },
   details: {
     title: "Informations",

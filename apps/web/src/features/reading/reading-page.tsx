@@ -25,11 +25,13 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ListenButton } from "../audiobooks/listen-button";
 import { BookCover } from "../books/book-cover";
+import { heldBook } from "../books/removal";
 import { ReadButton } from "../reader/read-button";
 import { PaceIcon } from "../statistics/goal-card";
 import { GoalDialog } from "../statistics/goal-dialog";
@@ -473,6 +475,10 @@ function WantSection({
   const { t: tWishlist } = useTranslation("wishlist");
   const list = useInfiniteQuery(wantQuery(reach));
   const isCleared = useIsCleared();
+  const { has } = useHeld();
+  // Gone from the library, a book is within reach only if it is borrowed.
+  const isLeavingReach = ({ book, borrowedFrom }: ReadingItem) =>
+    reach === "within" && !borrowedFrom && has(heldBook(book.id));
   const [expanded, setExpanded] = useState(false);
   const [sharing, setSharing] = useState(false);
   const isDesktop = useDesktop();
@@ -497,7 +503,8 @@ function WantSection({
   }
   const items = pages
     .flatMap((page) => page.items)
-    .filter(({ id }) => !isCleared({ id, status: "want" }));
+    .filter(({ id }) => !isCleared({ id, status: "want" }))
+    .filter((item) => !isLeavingReach(item));
   if (!first || (upNext && items.length === 0)) return null;
 
   // An empty list is still shared while a link to it is on.

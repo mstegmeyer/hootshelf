@@ -11,8 +11,9 @@ import { Button } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
+import { useHeld } from "../../lib/held";
 import { useDesktop } from "../../lib/use-desktop";
-import { removableItem } from "../books/removal";
+import { heldBook, removableItem } from "../books/removal";
 import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { SeriesHeading } from "../series/series-heading";
@@ -64,7 +65,10 @@ export function LibraryPage() {
   const counts = summary.data ?? { books: 0, locations: 0, lentOut: 0 };
   const { data: locations = [] } = useQuery(locationsQuery);
   const books = useInfiniteQuery(libraryQuery(filters));
-  const items = books.data?.pages.flatMap((page) => page.items) ?? [];
+  const { has } = useHeld();
+  const items = (books.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter((item) => !has(heldBook(item.id)));
   const total = books.data?.pages[0]?.total ?? 0;
 
   const sentinel = useRef<HTMLDivElement>(null);
@@ -173,7 +177,7 @@ export function LibraryPage() {
         <QueryError error={books.error} onRetry={() => void books.refetch()} />
       )}
 
-      {books.isSuccess && items.length === 0 && (
+      {books.isSuccess && items.length === 0 && !hasNextPage && (
         <EmptyState>
           {hasFilters(filters) ? (
             <>
@@ -231,7 +235,7 @@ export function LibraryPage() {
         ))}
 
       <div ref={sentinel} />
-      {items.length > 0 && (
+      {(items.length > 0 || hasNextPage) && (
         <div className="mt-6 flex flex-col items-center gap-3">
           <p
             aria-live="polite"
@@ -269,13 +273,15 @@ export function LibraryPage() {
 function Suggestions({ q }: { q: string }) {
   const { t } = useTranslation("library");
   const headingId = useId();
+  const { has } = useHeld();
   const { data } = useQuery(suggestionsQuery(q));
-  if (!data?.items.length) return null;
+  const items = data?.items.filter((item) => !has(heldBook(item.id))) ?? [];
+  if (items.length === 0) return null;
   return (
     <section aria-labelledby={headingId} className="my-2">
       <p id={headingId}>{t("didYouMean")}</p>
       <ul className="mt-1 flex flex-col items-center gap-1">
-        {data.items.map((item) => (
+        {items.map((item) => (
           <li key={item.id}>
             <Link
               to="/books/$bookId"

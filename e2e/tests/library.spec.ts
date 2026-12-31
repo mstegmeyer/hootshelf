@@ -1,6 +1,13 @@
-import type { Locator } from "@playwright/test";
-import { createBook, createCopy, createLocation } from "../catalogue.ts";
+import type { Locator, Page } from "@playwright/test";
+import { buildPdf } from "../../apps/server/src/test/epub.ts";
+import {
+  addFile,
+  createBook,
+  createCopy,
+  createLocation,
+} from "../catalogue.ts";
 import { expect, setLanguage, setupAdmin, test } from "../fixtures.ts";
+import { lendCopy } from "../loans.ts";
 import { choose, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -480,59 +487,55 @@ test("several books move to another place and take a genre in one go", async ({
   await expect(books).toContainText(["Emma", "Dune"]);
 });
 
+const listed = (page: Page) =>
+  page.getByRole("list", { name: "Books" }).getByRole("listitem");
+
+/** Removes the selected books, none of which has a file to ask about. */
+async function removeSelected(page: Page, ...titles: string[]) {
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  for (const title of titles) {
+    await page.getByRole("checkbox", { name: title }).check();
+  }
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "Remove…" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
 test("a copy added since the list was loaded keeps its book when the selection is removed", async ({
   page,
 }) => {
+  await page.clock.install();
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/library");
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  await expect(books).toHaveCount(2);
+  await expect(listed(page)).toHaveCount(2);
   await createCopy(page, dune.id);
-
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Dune" }).check();
-  await page.getByRole("checkbox", { name: "Emma" }).check();
-  await page
-    .getByRole("region", { name: "Selected books" })
-    .getByRole("button", { name: "Remove…" })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Remove 2 books from the library?" })
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
+  await removeSelected(page, "Dune", "Emma");
+  await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
-    "Removed 1 book from the library. “Dune” stays in the library because it was modified in the meantime.",
+    "“Dune” stays in the library because it was modified in the meantime.",
   );
-  await expect(books).toHaveCount(1);
-  await expect(books).toContainText(["Dune"]);
+  await expect(listed(page)).toHaveText([/Dune/]);
 
   const momo = await createBook(page, { title: "Momo", copy: {} });
   await page.goto("/library");
-  await expect(books).toHaveCount(2);
+  await expect(listed(page)).toHaveCount(2);
   await createCopy(page, dune.id);
   await createCopy(page, momo.id);
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Dune" }).check();
-  await page.getByRole("checkbox", { name: "Momo" }).check();
-  await page
-    .getByRole("region", { name: "Selected books" })
-    .getByRole("button", { name: "Remove…" })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Remove 2 books from the library?" })
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
+  await removeSelected(page, "Dune", "Momo");
+  await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
     /^2 books stay in the library because they were modified in the meantime\./,
   );
-  await expect(books).toHaveCount(2);
+  await expect(listed(page)).toHaveCount(2);
 });
 
 test("selected books leave the library in one step and stay in the reading histories", async ({
   page,
 }) => {
+  await page.clock.install();
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await createCopy(page, dune.id);
@@ -540,30 +543,129 @@ test("selected books leave the library in one step and stay in the reading histo
   await setStatus(page.request, emma.id, "reading");
   await createBook(page, { title: "Ulysses", copy: {} });
   await page.goto("/library");
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  await expect(books).toHaveCount(3);
-  const bar = page.getByRole("region", { name: "Selected books" });
-
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Dune" }).check();
-  await page.getByRole("checkbox", { name: "Emma" }).check();
-  await bar.getByRole("button", { name: "Remove…" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Remove 2 books from the library?",
+  await expect(listed(page)).toHaveCount(3);
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/books/remove")) sent.push(request.url());
   });
-  await expect(dialog).toContainText(
-    "Removes 2 books from the library. Also removed: 3 copies.",
-  );
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+
+  await removeSelected(page, "Dune", "Emma");
+  await expect(listed(page)).toHaveText([/Ulysses/]);
   await expect(toasts(page)).toContainText("Removed 2 books from the library.");
-  await expect(bar).toHaveCount(0);
-  await expect(books).toHaveCount(1);
-  await expect(books).toContainText(["Ulysses"]);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(listed(page)).toHaveCount(3);
+
+  await removeSelected(page, "Dune", "Emma");
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("1 of 1 shown")).toBeVisible();
+  await expect(listed(page)).toHaveText([/Ulysses/]);
+  expect(sent).toHaveLength(1);
 
   await page.goto("/reading");
   await expect(
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("Emma");
+});
+
+test("a lent book among several removed ones brings them all back", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  await removeSelected(page, "Dune", "Emma");
+  await expect(listed(page)).toHaveCount(0);
+  await lendCopy(page, emma.copies[0]?.id ?? "", { name: "Lena" });
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "2 books could not be deleted. “Emma” is lent out. It can be removed once it is back.",
+  );
+  await expect(listed(page)).toHaveCount(2);
+});
+
+test("a selection with a file asks before it is removed", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await addFile(page, emma.id, {
+    name: "emma.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(buildPdf()),
+  });
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  await page.getByRole("checkbox", { name: "Emma" }).check();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "Remove…" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Remove 2 books from the library?",
+  });
+  await expect(dialog).toContainText("Also removed: 2 copies and 1 e-book.");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(toasts(page)).toContainText("Removed 2 books from the library.");
+  await expect(page.getByText("Your library is empty.")).toBeVisible();
+});
+
+test("the rest of a long library loads when all the books shown are removed", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  for (let i = 1; i <= 31; i += 1) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  // The next books only come once this is let go.
+  const more = Promise.withResolvers<void>();
+  await page.route(/\/api\/v1\/books\?.*cursor=/, async (route) => {
+    await more.promise;
+    await route.continue();
+  });
+  await page.goto("/library");
+  await expect(listed(page)).toHaveCount(30);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await bar.getByRole("button", { name: "Remove…" }).click();
+  await expect(listed(page)).toHaveCount(0);
+  await expect(page.getByText("Your library is empty.")).toHaveCount(0);
+  more.resolve();
+  await expect(listed(page)).toHaveText([/Book 1/]);
+});
+
+test("a removed book is not suggested, lent or wanted any more", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const potter = "Harry Potter";
+  const book = await createBook(page, { title: potter, copy: {} });
+  await setStatus(page.request, book.id, "want");
+  await createBook(page, { title: "Dune", copy: {} });
+  const link = page.getByRole("link", { name: potter });
+  await page.goto("/library?q=harry+poter");
+  const suggestions = page.getByRole("region", { name: "Did you mean:" });
+  await expect(suggestions.getByRole("link")).toHaveText([potter]);
+
+  await suggestions.getByRole("link").click();
+  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await expect(page).toHaveURL(/q=harry/);
+  await expect(page.getByText("No books match")).toBeVisible();
+  await expect(link).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Currently reading" }),
+  ).toBeVisible();
+  await expect(link).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Loans", exact: true }).click();
+  await page.getByRole("button", { name: "Lend a book" }).click();
+  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  await dialog.getByRole("searchbox").fill("harry");
+  await expect(dialog.getByText("No book on the shelf matches.")).toBeVisible();
 });
 
 test("searching the place filter", async ({ page, isMobile }) => {

@@ -152,10 +152,9 @@ export default {
     removed: "Datei gelöscht",
     stays: "Die Datei bleibt, weil sie in der Zwischenzeit ersetzt wurde.",
     missing: "Fehlt im Bibliotheksordner",
-    missingTitle: "Fehlende Datei entfernen?",
-    missingText:
-      "Die Datei ist nicht mehr im Bibliotheksordner. Sie wird hiermit aus dem Katalog entfernt.",
     removeMissing: "Aus dem Katalog entfernen",
+    missingRemoved: "Fehlende Datei entfernt",
+    missingOf: "Fehlende Datei von „{{title}}“",
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",
@@ -248,6 +247,8 @@ export default {
     removedBook: "„{{title}}“ aus der Bibliothek entfernt",
     removeLent:
       "Dieses Exemplar ist verliehen und kann deshalb nicht entfernt werden.",
+    copyOf: "Exemplar von „{{title}}“",
+    lentOut: "Es ist verliehen. Sobald es zurück ist, lässt es sich entfernen.",
   },
   remove: {
     action: "Aus der Bibliothek entfernen …",
@@ -282,6 +283,7 @@ export default {
     add: "Hinzufügen",
     newVersion: "Neue Version hochladen",
     more: "Mehr zu {{name}}",
+    lastRemoved: "{{removed}}. Das Buch verlässt damit die Bibliothek.",
   },
   details: {
     title: "Angaben",

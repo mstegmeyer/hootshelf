@@ -1,3 +1,5 @@
+import type { HeldKey } from "../../lib/held";
+
 /** A book about to be removed from the library, as far as the dialog tells. */
 export type Removable = {
   id: string;
@@ -36,6 +38,30 @@ export function removableBook(book: {
     ebook: book.files.some((file) => file.format !== "audio"),
     audiobook: book.files.some((file) => file.format === "audio"),
   };
+}
+
+/** Whether files would be deleted from the disk, which nothing brings back. */
+export const needsQuestion = (books: Removable[]) =>
+  books.some((book) => book.files.length > 0);
+
+export const heldBook = (bookId: string): HeldKey => `book:${bookId}`;
+export const heldCopy = (copyId: string): HeldKey => `copy:${copyId}`;
+export const heldFile = (fileId: string): HeldKey => `file:${fileId}`;
+
+/**
+ * Of the copies and files of a book that all go, the one `held` last: the book
+ * leaves the library with it. Nothing while one of them stays.
+ */
+export function lastToGo(
+  book: { copies: { id: string }[]; files: { id: string }[] },
+  held: ReadonlySet<string>,
+) {
+  const contents = new Set<string>([
+    ...book.copies.map((copy) => heldCopy(copy.id)),
+    ...book.files.map((file) => heldFile(file.id)),
+  ]);
+  const going = [...held].filter((key) => contents.has(key));
+  return going.length === contents.size ? going.at(-1) : undefined;
 }
 
 /** What goes with the books: their copies, e-books and audiobooks. */

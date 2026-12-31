@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { AccountMenu } from "../../components/shell/account-menu";
 import { QueryError } from "../../components/shell/error-states";
@@ -11,6 +11,7 @@ import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { useGenreName } from "../genres/queries";
@@ -27,6 +28,7 @@ import { CopiesAndFiles } from "./copies-and-files";
 import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { EditBookDialog } from "./edit-book-dialog";
 import { FormatIcon } from "./format-icon";
+import { useHoldBooks } from "./hold-removal";
 import {
   type BookDetail,
   bookQuery,
@@ -35,8 +37,9 @@ import {
   refreshCatalogue,
   uploadCover,
 } from "./queries";
-import { removableBook } from "./removal";
+import { heldBook, needsQuestion, removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
+import { RemovedBook } from "./removed-book";
 import { sectionTitle } from "./section-title";
 
 /** The dialog the book page shows. */
@@ -52,14 +55,22 @@ export function BookPage() {
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);
+  const holdBooks = useHoldBooks();
+  // The page stays as it was until the library has taken its place.
+  const [isLeaving, setIsLeaving] = useState(false);
+  const isRemoved = useHeld().has(heldBook(bookId)) && !isLeaving;
+  const title = useFocusOnReturn(isRemoved);
 
+  const toLibrary = (
+    <Link {...back} className="mt-2 inline-block font-semibold">
+      {t("page.backToLibrary")}
+    </Link>
+  );
   if (error instanceof ApiError && error.status === 404) {
     return (
       <EmptyState>
         <p>{t("page.notFound")}</p>
-        <Link {...back} className="mt-2 inline-block font-semibold">
-          {t("page.backToLibrary")}
-        </Link>
+        {toLibrary}
       </EmptyState>
     );
   }
@@ -67,6 +78,20 @@ export function BookPage() {
     return <QueryError error={error} onRetry={() => void refetch()} />;
   }
   if (!book) return null;
+  if (isRemoved) return <RemovedBook book={book}>{toLibrary}</RemovedBook>;
+
+  const leave = () =>
+    navigate({ to: "/library", search: lastLibraryFilters(), replace: true });
+  const books = [removableBook(book)];
+  const remove = () => {
+    if (needsQuestion(books)) {
+      setDialog("remove");
+      return;
+    }
+    setIsLeaving(true);
+    holdBooks(books);
+    void leave();
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -102,6 +127,7 @@ export function BookPage() {
 
       <div className="grid items-start gap-6 md:gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_1fr] xl:gap-x-10">
         <BookHeader
+          titleRef={title}
           book={book}
           onEdit={() => setDialog("edit")}
           onChooseCover={() => setDialog("cover")}
@@ -120,7 +146,7 @@ export function BookPage() {
           <Details book={book} />
           <button
             type="button"
-            onClick={() => setDialog("remove")}
+            onClick={remove}
             className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
           >
             {t("remove.action")}
@@ -138,26 +164,35 @@ export function BookPage() {
         onOpenChange={dialogOpenChange("edit")}
       />
       <RemoveBooksDialog
-        books={[removableBook(book)]}
+        books={books}
         open={dialog === "remove"}
         onOpenChange={dialogOpenChange("remove")}
-        onRemoved={() =>
-          navigate({
-            to: "/library",
-            search: lastLibraryFilters(),
-            replace: true,
-          })
-        }
+        onRemoved={leave}
       />
     </div>
   );
 }
 
+/** For the title: gives it the focus that was on "Undo" in the book's place. */
+function useFocusOnReturn(isRemoved: boolean) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const wasRemoved = useRef(isRemoved);
+  useLayoutEffect(() => {
+    if (wasRemoved.current && document.activeElement === document.body) {
+      title.current?.focus({ preventScroll: true });
+    }
+    wasRemoved.current = isRemoved;
+  }, [isRemoved]);
+  return title;
+}
+
 function BookHeader({
+  titleRef,
   book,
   onEdit,
   onChooseCover,
 }: {
+  titleRef: Ref<HTMLHeadingElement>;
   book: BookDetail;
   onEdit: () => void;
   onChooseCover: () => void;
@@ -199,7 +234,11 @@ function BookHeader({
         </CoverButton>
       </div>
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1 break-words pt-1 md:gap-2.5 md:pt-0">
-        <h1 className="font-semibold font-serif text-2xl leading-[29px] [overflow-wrap:anywhere] md:text-[34px] md:leading-10">
+        <h1
+          ref={titleRef}
+          tabIndex={-1}
+          className="font-semibold font-serif text-2xl leading-[29px] outline-none [overflow-wrap:anywhere] md:text-[34px] md:leading-10"
+        >
           {book.title}
         </h1>
         {book.subtitle && (

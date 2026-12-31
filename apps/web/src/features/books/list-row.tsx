@@ -6,13 +6,19 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { HeldRow } from "../../components/ui/held-row";
+import type { HeldKey } from "../../lib/held";
 import { FormatIcon } from "./format-icon";
+
+const row =
+  "flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-border border-t py-3 pr-2 pl-3.5 first:border-t-0 md:pr-3 md:pl-4";
 
 /**
  * One row of "Copies and files": its format, what it is, its status, the one
  * button for it and the "…" with the rest.
  */
 export function ListRow({
+  held,
   format,
   name,
   badge,
@@ -22,6 +28,8 @@ export function ListRow({
   menuRef,
   children,
 }: {
+  /** What its removal is held as, and says while it can be undone. */
+  held?: { key: HeldKey; label: string };
   format: "print" | "ebook" | "audiobook";
   name: string;
   badge?: ReactNode;
@@ -36,8 +44,8 @@ export function ListRow({
   children: ReactNode;
 }) {
   const { t } = useTranslation("books");
-  return (
-    <li className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-border border-t py-3 pr-2 pl-3.5 first:border-t-0 md:pr-3 md:pl-4">
+  const content = (
+    <>
       <FormatIcon
         format={format}
         size={22}
@@ -67,7 +75,13 @@ export function ListRow({
         )}
       </div>
       <div className="basis-full text-right empty:hidden">{reason}</div>
-    </li>
+    </>
+  );
+  if (!held) return <li className={row}>{content}</li>;
+  return (
+    <HeldRow held={held.key} label={held.label} className={row}>
+      {content}
+    </HeldRow>
   );
 }
 

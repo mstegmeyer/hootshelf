@@ -1,17 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { Pill } from "../../components/ui/pill";
-import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { LocationSelect } from "../locations/location-select";
@@ -193,75 +190,6 @@ export function MoveCopyDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function RemoveCopyDialog({
-  book,
-  copy,
-  onClose,
-}: {
-  book: BookDetail;
-  copy: CopyDetail;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["books", "common"]);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  const errorMessage = useErrorMessage();
-  const done = useCopiesChanged(onClose);
-  const navigate = useNavigate();
-  const toast = useToast();
-  const last = book.copies.length === 1 && book.files.length === 0;
-  const remove = useMutation({
-    mutationFn: (_: { last: boolean }) =>
-      unwrap(
-        api.books[":id"].copies[":copyId"].$delete({
-          param: { id: book.id, copyId: copy.id },
-        }),
-      ),
-    onSuccess: async ({ bookKept, bookInLibrary }, { last }) => {
-      if (!bookKept) await navigate({ to: "/library", replace: true });
-      toast({
-        message: !bookKept
-          ? t("copies.removedBook", { title: book.title })
-          : last && bookInLibrary
-            ? t("remove.stays", { title: book.title })
-            : t("copies.removedCopy"),
-      });
-      await done();
-    },
-  });
-
-  return (
-    <Dialog open onOpenChange={closeOn(onClose)}>
-      <DialogContent
-        title={t("copies.removeTitle")}
-        describedBy={textId}
-        initialFocus={cancel}
-      >
-        <p id={textId} className="text-sm">
-          {last ? t("copies.removeLast") : t("copies.removeOne")}
-        </p>
-        <FormError>
-          {remove.error ? errorMessage(remove.error) : undefined}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            pending={remove.isPending}
-            onClick={() => remove.mutate({ last })}
-          >
-            {t("copies.removeSubmit")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -7,10 +7,12 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { ReturnDialog } from "../loans/loan-dialogs";
 import { fetchCopyLoanId } from "../loans/queries";
-import { MoveCopyDialog, RemoveCopyDialog } from "./copy-dialogs";
+import { MoveCopyDialog } from "./copy-dialogs";
 import { CopyLoanActions, useCopyReturn } from "./copy-loan-actions";
+import { useHoldContents } from "./hold-removal";
 import { dangerItem, ListRow, rowDetail } from "./list-row";
 import type { BookDetail, CopyDetail } from "./queries";
+import { heldCopy } from "./removal";
 import { StatusLine } from "./status-line";
 
 /** A copy: where it is or who has it, lending, and in "…" moving and removal. */
@@ -23,9 +25,11 @@ export function CopyRow({
 }) {
   const { t } = useTranslation(["books", "loans"]);
   const format = useFormat();
-  const [dialog, setDialog] = useState<"returnedOn" | "move" | "remove">();
+  const [dialog, setDialog] = useState<"returnedOn" | "move">();
   const close = () => setDialog(undefined);
   const giveBack = useCopyReturn(copy);
+  const { heldLabel, removeCopy } = useHoldContents(book);
+  const held = heldCopy(copy.id);
   const place = copy.location ? (
     <StatusLine icon="location">{formatPath(copy.location.path)}</StatusLine>
   ) : (
@@ -47,6 +51,7 @@ export function CopyRow({
   return (
     <>
       <ListRow
+        held={{ key: held, label: heldLabel(held, t("copies.removedCopy")) }}
         format="print"
         name={
           copy.format ? t(`copies.formats.${copy.format}`) : t("copies.copy")
@@ -77,7 +82,7 @@ export function CopyRow({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className={dangerItem}
-                onSelect={() => setDialog("remove")}
+                onSelect={() => removeCopy(copy)}
               >
                 {t("copies.remove")}
               </DropdownMenuItem>
@@ -107,9 +112,6 @@ export function CopyRow({
       )}
       {dialog === "move" && (
         <MoveCopyDialog book={book} copy={copy} onClose={close} />
-      )}
-      {dialog === "remove" && (
-        <RemoveCopyDialog book={book} copy={copy} onClose={close} />
       )}
     </>
   );

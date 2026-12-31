@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import {
   bookContents,
@@ -198,6 +199,14 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await expect(copies.getByText("Room › New shelf")).toBeVisible();
 });
 
+/** What has taken the place of a copy that is about to go. */
+const removedCopy = (page: Page, text = "Copy removed") =>
+  bookContents(page).getByRole("listitem").filter({ hasText: text });
+const leavesWithIt = "Copy removed. The book leaves the library with it.";
+
+const isOnServer = async (page: Page, bookId: string) =>
+  (await page.request.get(`/api/v1/books/${bookId}`)).status() === 200;
+
 test("removing the last copy of a book without history deletes it", async ({
   page,
 }) => {
@@ -207,42 +216,112 @@ test("removing the last copy of a book without history deletes it", async ({
   await page.getByRole("link", { name: /Dune/ }).click();
 
   await rowAction(page, bookContents(page), "Remove this copy");
-  const dialog = page.getByRole("dialog", { name: "Remove this copy?" });
-  await expect(dialog).toContainText("It is the last copy");
-  const confirm = dialog.getByRole("button", { name: "Remove copy" });
-  await expect(confirm).toHaveClass(/bg-danger/);
-  await confirm.click();
+  await expect(removedCopy(page)).toContainText(leavesWithIt);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const undo = bookContents(page).getByRole("button", { name: /^Undo/ });
+  await expect(undo).toBeFocused();
+  await undo.press("Enter");
+  await expect(contentsRow(page, "Copy")).toBeVisible();
+  await expect(removedCopy(page)).toHaveCount(0);
 
-  await expect(page).toHaveURL(/\/library$/);
+  await rowAction(page, bookContents(page), "Remove this copy");
+  await expect(undo).toBeVisible();
+  expect(await isOnServer(page, book.id)).toBe(true);
+  await page.goto("/library");
+  await expect.poll(() => isOnServer(page, book.id)).toBe(false);
+  await page.reload();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
+});
+
+test("the page of a book that leaves with its last copy leads to the library", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await rowAction(page, bookContents(page), "Remove this copy");
+  await expect(removedCopy(page)).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page).toHaveURL(/\/library$/);
   await expect(toasts(page)).toContainText("Removed “Dune” from the library");
-  const res = await page.request.get(`/api/v1/books/${book.id}`);
-  expect(res.status()).toBe(404);
+  await expect(
+    page.getByRole("list", { name: "Books" }).getByRole("listitem"),
+  ).toContainText(["Emma"]);
+});
+
+test("only the copy removed last takes the book with it", async ({ page }) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const cellar = await createLocation(page, "Cellar");
+  const attic = await createLocation(page, "Attic");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: cellar.id },
+  });
+  await createCopy(page, book.id, { locationId: attic.id });
+  await page.goto(`/books/${book.id}`);
+  const rows = bookContents(page).getByRole("listitem");
+  const row = (place: string) => rows.filter({ hasText: place });
+
+  await rowAction(page, row("Cellar"), "Remove this copy");
+  await expect(removedCopy(page)).toHaveCount(1);
+  await expect(removedCopy(page, leavesWithIt)).toHaveCount(0);
+  await rowAction(page, row("Attic"), "Remove this copy");
+  await expect(rows).toHaveText([/^Copy removedUndo$/, /leaves the library/]);
+
+  await rows.first().getByRole("button").click();
+  await expect(rows).toHaveText([/Cellar/, /^Copy removedUndo$/]);
+  await page.clock.fastForward(10_000);
+  await expect(rows).toHaveText([/Cellar/]);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
 test("removing the last copy says that the book stays when another was added since", async ({
   page,
 }) => {
+  await page.clock.install();
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await setStatus(page.request, book.id, "abandoned");
   await page.goto(`/books/${book.id}`);
   await rowAction(page, bookContents(page), "Remove this copy");
-  const dialog = page.getByRole("dialog", { name: "Remove this copy?" });
-  await expect(dialog).toContainText("It is the last copy");
+  await expect(removedCopy(page)).toContainText(leavesWithIt);
   await createCopy(page, book.id);
-  await dialog.getByRole("button", { name: "Remove copy" }).click();
+  await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
     "“Dune” stays in the library because it was modified in the meantime.",
   );
-  await expect(dialog).toBeHidden();
+  await expect(removedCopy(page)).toHaveCount(0);
   await expect(contentsRow(page, "Copy")).toHaveCount(1);
   await dismissToast(page);
 
   // Now it stays in the reading history only.
   await rowAction(page, bookContents(page), "Remove this copy");
-  await dialog.getByRole("button", { name: "Remove copy" }).click();
-  await expect(toasts(page)).toContainText("Copy removed");
+  await expect(removedCopy(page)).toContainText(leavesWithIt);
+  await page.clock.fastForward(10_000);
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(book.id));
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
+
+test("a copy that is lent out before it is gone comes back", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await rowAction(page, bookContents(page), "Remove this copy");
+  await expect(removedCopy(page)).toBeVisible();
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "The copy of “Dune” could not be deleted. It is lent out and can be removed once it is back.",
+  );
+  await expect(contentsRow(page, "Copy")).toContainText("Lena");
 });
 
 test("entering a taken ISBN by hand refuses it and links to that book", async ({
@@ -567,61 +646,118 @@ test("Escape closes a question over the edit form as soon as it has focus, keepi
   await expect(title).toHaveValue("Half a title");
 });
 
-test("a book leaves the library with all its copies in one step", async ({
+const libraryBooks = (page: Page) =>
+  page.getByRole("list", { name: "Books" }).getByRole("listitem");
+
+/** Removes the book of the page, which has no files to ask about. */
+async function removeBook(page: Page) {
+  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test("books without files are removed without a question and come back with Undo", async ({
   page,
 }) => {
+  await page.clock.install();
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await createCopy(page, dune.id);
-  const emma = await createBook(page, { title: "Emma", copy: {} });
-  await lendCopy(page, emma.copies[0]?.id ?? "", { name: "Lena" });
-
-  await page.goto(`/books/${emma.id}`);
-  await page.getByRole("button", { name: "Remove from library…" }).click();
-  let dialog = page.getByRole("dialog", {
-    name: "Remove this book from the library?",
-  });
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toHaveText(
-    "“Emma” is lent out. It can be removed once it is back.",
-  );
-  await page.keyboard.press("Escape");
+  await createBook(page, { title: "Emma", copy: {} });
 
   await page.goto(`/books/${dune.id}`);
-  await page.getByRole("button", { name: "Remove from library…" }).click();
-  dialog = page.getByRole("dialog", {
-    name: "Remove this book from the library?",
-  });
-  await expect(dialog).toContainText(
-    "Removes 1 book from the library. Also removed: 2 copies.",
-  );
-  await expect(dialog).toContainText("Reading histories are kept");
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(toasts(page)).toContainText("Removed 1 book from the library.");
-  await expect(page).toHaveURL(/\/library/);
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  await expect(books).toHaveCount(1);
-  await expect(books).toContainText(["Emma"]);
+  await removeBook(page);
+  await expect(libraryBooks(page)).toHaveText([/Emma/]);
+  await expect(toasts(page)).toContainText("Removed “Dune” from the library");
+  // Counted until it is gone for good.
+  await expect(page.getByText("1 of 2 shown")).toBeVisible();
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(libraryBooks(page)).toHaveText([/Emma/, /Dune/]);
+  await page.clock.fastForward(20_000);
+  expect(await isOnServer(page, dune.id)).toBe(true);
+
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await removeBook(page);
+  await expect(libraryBooks(page)).toHaveText([/Emma/]);
+  await page.clock.fastForward(10_000);
+  await expect.poll(() => isOnServer(page, dune.id)).toBe(false);
+  await expect(page.getByText("1 of 1 shown")).toBeVisible();
+  await expect(libraryBooks(page)).toHaveText([/Emma/]);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
-test("a copy added while the removal is confirmed keeps the book", async ({
+test("a removal that the server refuses brings the book back", async ({
   page,
 }) => {
+  await page.clock.install();
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${dune.id}`);
-  await page.getByRole("button", { name: "Remove from library…" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Remove this book from the library?",
-  });
-  await expect(dialog).toContainText("Also removed: 1 copy.");
+  await removeBook(page);
+  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena" });
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "Dune could not be deleted. A copy is lent out. It can be removed once it is back.",
+  );
+  await expect(libraryBooks(page)).toHaveText([/Dune/]);
+});
+
+test("a copy added before the removal is sent keeps the book", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${dune.id}`);
+  await removeBook(page);
   await createCopy(page, dune.id);
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
     /^“Dune” stays in the library because it was modified in the meantime\./,
   );
-  await expect(page).toHaveURL(/\/library/);
+  await expect(libraryBooks(page)).toHaveText([/Dune/]);
+});
+
+test("the page of a book that is about to go only offers to undo that", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, dune.id, "reading");
+  // One page of the book lies behind the one it is removed from.
+  await page.goto(`/books/${dune.id}`);
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Dune" }).first().click();
+  await removeBook(page);
+
+  const main = page.getByRole("main");
+  const undo = main.getByRole("button", { name: /^Undo/ });
+  const openAgain = async () => {
+    await page.getByRole("link", { name: "Reading", exact: true }).click();
+    await page.getByRole("link", { name: "Dune" }).first().click();
+    await expect(page).toHaveURL(new RegExp(dune.id));
+  };
+  await openAgain();
+  await expect(main).toContainText("Removed “Dune” from the library");
+  await expect(main.getByRole("button")).toHaveCount(1);
+  await expect(bookContents(page)).toHaveCount(0);
+  await undo.click();
+  const title = page.getByRole("heading", { name: "Dune", level: 1 });
+  await expect(title).toBeFocused();
+  await expect(contentsRow(page, "Copy")).toBeVisible();
+  // It has nothing left to undo.
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+  await removeBook(page);
+  await openAgain();
+  await expect(undo).toBeVisible();
+  await page.request.delete(`/api/v1/reading/books/${dune.id}`);
+  await page.clock.fastForward(10_000);
+  await expect(undo).toHaveCount(0);
   await expect(
-    page.getByRole("list", { name: "Books" }).getByRole("listitem"),
-  ).toContainText(["Dune"]);
+    main.getByText("This book is not in the library any more."),
+  ).toBeVisible();
+  await expect(title).toHaveCount(0);
 });
