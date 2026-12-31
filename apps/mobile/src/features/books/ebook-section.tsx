@@ -137,7 +137,6 @@ export function EbookRow({
   file,
   upload,
   showRead,
-  first,
   reachable,
   onLeave,
 }: {
@@ -145,7 +144,6 @@ export function EbookRow({
   file: BookFile;
   upload: EbookUpload;
   showRead: boolean;
-  first: boolean;
   reachable: boolean;
   onLeave: () => void;
 }) {
@@ -238,7 +236,6 @@ export function EbookRow({
 
   return (
     <FileLine
-      first={first}
       icon={<FileStatusIcon kind="ebook" download={fileDownload} />}
       title={t("ebook.name", { format: file.format.toUpperCase() })}
       details={

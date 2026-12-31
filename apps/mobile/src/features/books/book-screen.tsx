@@ -4,9 +4,11 @@ import {
   useNavigation,
   usePathname,
 } from "expo-router";
+import { useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
+  type HostInstance,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +34,7 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { TextButton } from "../shell/form-controls.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import {
   largeTextScale,
   readableColumn,
@@ -39,6 +42,7 @@ import {
 } from "../shell/layout.ts";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
@@ -50,7 +54,9 @@ import { CoverPencil } from "./cover-pencil.tsx";
 import { useDescription } from "./description.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
+import { removalOf, useHoldBook } from "./hold-removal.ts";
 import { OpenActions } from "./open-actions.tsx";
+import { heldBook } from "./removal.ts";
 import { Section } from "./section.tsx";
 import { sourceNames } from "./source-names.ts";
 
@@ -419,9 +425,10 @@ function Details({ book }: { book: BookDetail }) {
 }
 
 /**
- * "Remove from library…": asks as the web does, then removes the book with
- * all its copies and files, offline too. A book somebody has read or
- * borrowed stays in the reading histories.
+ * "Remove from library…": removes the book with all its copies and files,
+ * offline too. As on the web, it asks only when files are deleted with it, and
+ * otherwise offers "Undo", also here for whoever opens the book again. A book
+ * somebody has read or borrowed stays in the reading histories.
  */
 function RemoveBook({
   book,
@@ -433,6 +440,8 @@ function RemoveBook({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
+  const hold = useHoldBook();
+  const button = useRef<HostInstance>(null);
   const copies = book.copies.length;
   const ebook = book.files.some((file) => file.format !== "audio");
   const audiobook = book.files.some((file) => file.format === "audio");
@@ -448,22 +457,18 @@ function RemoveBook({
     .filter(Boolean)
     .join(" ");
 
+  const tellLent = () =>
+    showSnackbar({
+      message: t("remove.lent", { title: book.title }),
+      tone: "error",
+    });
   const remove = () => {
     const refused = saveChange((db, actor) =>
-      removeBooks(db, actor, {
-        bookIds: [book.id],
-        only: {
-          copyIds: book.copies.map((copy) => copy.id),
-          files: book.files.map(({ id, createdAt }) => ({ id, createdAt })),
-        },
-      }),
+      removeBooks(db, actor, removalOf(book)),
     );
-    if (refused === "copy_lent") {
-      Alert.alert(t("remove.lent", { title: book.title }));
-    } else {
-      // Removed, or already gone from the copy.
-      onLeave();
-    }
+    if (refused === "copy_lent") tellLent();
+    // Removed, or already gone from the copy.
+    else onLeave();
   };
   const confirm = () =>
     Alert.alert(
@@ -475,10 +480,28 @@ function RemoveBook({
       ],
     );
 
+  const press = () => {
+    if (book.copies.some((copy) => copy.loan)) return tellLent();
+    if (book.files.length > 0) return confirm();
+    hold(book);
+    onLeave();
+  };
+
   return (
-    <View style={styles.remove}>
-      <TextButton label={t("remove.action")} danger onPress={confirm} />
-    </View>
+    <HeldRow
+      held={heldBook(book.id)}
+      label={t("copies.removedBook", { title: book.title })}
+      nameRef={button}
+    >
+      <View style={styles.remove}>
+        <TextButton
+          ref={button}
+          label={t("remove.action")}
+          danger
+          onPress={press}
+        />
+      </View>
+    </HeldRow>
   );
 }
 

@@ -285,6 +285,7 @@ export function RowButton({
 
 /** A button that is only its words in the accent colour. */
 export function TextButton({
+  ref,
   label,
   accessibilityLabel = label,
   disabled = false,
@@ -292,6 +293,7 @@ export function TextButton({
   color,
   onPress,
 }: {
+  ref?: Ref<HostInstance>;
   label: string;
   accessibilityLabel?: string;
   disabled?: boolean;
@@ -303,6 +305,7 @@ export function TextButton({
   const styles = useThemed(themedStyles);
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}

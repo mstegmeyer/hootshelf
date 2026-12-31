@@ -10,6 +10,7 @@ export default defineConfig({
       "src/features/books/book-href.test.ts",
       "src/features/books/cover-options.test.ts",
       "src/features/books/cover-place.test.ts",
+      "src/features/books/removal.test.ts",
       "src/features/books/share-file.test.ts",
       "src/features/books/source-names.test.ts",
       "src/features/connect/server.test.ts",
