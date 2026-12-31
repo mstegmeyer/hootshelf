@@ -25,13 +25,14 @@ const setup = () => {
   const refresh = vi.fn(async (): Promise<unknown> => null);
   const hold = (options: Partial<HoldOptions> = {}) =>
     deletions.hold(
-      { keys: ["genre:1"], send, refresh, ...options },
+      { keys: ["genre:1"], name: "Crime", send, refresh, ...options },
       {
         toast: (options) => {
           toasts.push(options);
           return closeToast;
         },
         errorMessage: (error) => `Refused: ${error.message}`,
+        notDeleted: (name, reason) => `${name} stays. ${reason}`,
       },
     );
   const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -92,6 +93,16 @@ describe("sending", () => {
     expect(deletions.keys().size).toBe(0);
   });
 
+  it("counts as done when the thing is gone already", async () => {
+    const { deletions, toasts, send, refresh, hold, passAll } = setup();
+    send.mockRejectedValue(new ApiError(404, "not_found", "Not found"));
+    hold();
+    await passAll();
+    expect(toasts).toEqual([]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(deletions.keys().size).toBe(0);
+  });
+
   it("starts before the page is gone when it is left", async () => {
     const { deletions, send, hold } = setup();
     hold();
@@ -114,16 +125,30 @@ describe("sending", () => {
 });
 
 describe("a refusal", () => {
-  it("says why and shows the thing as the server has it now", async () => {
+  it("names the thing and says why, and shows it as the server has it", async () => {
     const { deletions, toasts, send, refresh, hold, pass } = setup();
     send.mockRejectedValue(new Error("lent"));
     // Trying to reach a server that is away must not hold up the reason.
     refresh.mockReturnValue(new Promise(() => {}));
     hold();
     await pass(10_000);
-    expect(toasts).toEqual([{ message: "Refused: lent", tone: "error" }]);
+    expect(toasts).toEqual([
+      { message: "Crime stays. Refused: lent", tone: "error" },
+    ]);
     expect(refresh).toHaveBeenCalledOnce();
     expect(deletions.keys().size).toBe(0);
+  });
+
+  it("can be put into the feature's own words", async () => {
+    const { toasts, send, hold, pass } = setup();
+    send.mockRejectedValue(new ApiError(409, "copy_lent", "lent"));
+    const errorMessage = (error: Error) =>
+      error instanceof ApiError && error.code === "copy_lent"
+        ? "It is lent out."
+        : "";
+    hold({ errorMessage });
+    await pass(10_000);
+    expect(toasts).toMatchObject([{ message: "Crime stays. It is lent out." }]);
   });
 
   it("leads to the sign-in page when the session has expired", async () => {

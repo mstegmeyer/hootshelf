@@ -192,6 +192,7 @@ function GenrePanel({
   const remove = () => {
     hold({
       keys: [heldKey(genre)],
+      name: genre.label,
       send: (init) =>
         unwrap(
           api.genres[":id"].$delete({ param: { id: genre.id } }, { init }),

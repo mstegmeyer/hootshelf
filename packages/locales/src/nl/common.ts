@@ -74,6 +74,7 @@ export default {
   errors: {
     generic: "Er ging iets mis. Probeer het opnieuw.",
     network: "De server is niet bereikbaar.",
+    notDeleted: "{{name}}: verwijderen is mislukt. {{reason}}",
     dayInFuture: "De datum mag niet in de toekomst liggen.",
     retry: "Opnieuw proberen",
     pageTitle: "Er ging iets mis",

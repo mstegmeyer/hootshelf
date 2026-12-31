@@ -192,7 +192,9 @@ test("a refused deletion brings the thing back and says why", async ({
   await deleteFantasy(page);
   await expect(undo(page)).toBeFocused();
   await page.clock.fastForward(10_000);
-  await expect(toasts(page)).toContainText("Something went wrong");
+  await expect(toasts(page)).toContainText(
+    "Fantasy could not be deleted. Something went wrong. Please try again.",
+  );
   await expect(fantasy(page)).toBeFocused();
 });
 

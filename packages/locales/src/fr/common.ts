@@ -74,6 +74,7 @@ export default {
   errors: {
     generic: "Une erreur s’est produite. Veuillez réessayer.",
     network: "Le serveur est injoignable.",
+    notDeleted: "{{name}} : suppression impossible. {{reason}}",
     dayInFuture: "La date ne peut pas être dans le futur.",
     retry: "Réessayer",
     pageTitle: "Une erreur s’est produite",

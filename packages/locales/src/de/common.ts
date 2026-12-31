@@ -74,6 +74,7 @@ export default {
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuche es noch einmal.",
     network: "Der Server ist nicht erreichbar.",
+    notDeleted: "{{name}}: Löschen fehlgeschlagen. {{reason}}",
     dayInFuture: "Ein Tag darf nicht in der Zukunft liegen.",
     retry: "Erneut versuchen",
     pageTitle: "Etwas ist schiefgelaufen",

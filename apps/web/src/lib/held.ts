@@ -5,7 +5,9 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { createContext, useContext, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import { type ToastOptions, useToast } from "../components/ui/toast";
+import { ApiError } from "./api";
 import { browserClock } from "./browser-clock";
 import { useErrorMessage } from "./use-error-message";
 
@@ -27,6 +29,8 @@ export type HeldKey = `${HeldKind}:${string}`;
 export type HoldOptions = {
   /** The things that go, all of which an undo brings back. */
   keys: HeldKey[];
+  /** What a refusal calls them, such as "Dune" or "3 books". */
+  name: string;
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
    * that can be left at any moment.
@@ -36,12 +40,20 @@ export type HoldOptions = {
   refresh(): Promise<unknown>;
   /** Said at the bottom with "Undo", for things whose place is gone. */
   message?: string;
+  /** Why it was refused, where `useErrorMessage` has no words of its own. */
+  errorMessage?(error: Error): string;
 };
 
 type Shown = {
   /** Returns how to close it. */
   toast(options: ToastOptions): () => void;
   errorMessage(error: Error): string;
+  notDeleted(name: string, reason: string): string;
+};
+
+/** What somebody else has deleted meanwhile is gone, as was wished. */
+const ignoreGone = (error: Error) => {
+  if (!(error instanceof ApiError && error.status === 404)) throw error;
 };
 
 /**
@@ -59,12 +71,15 @@ export function createHeldDeletions(queryClient: QueryClient) {
   // a connection it fails at once: signing out waits for it.
   const request = new MutationObserver(queryClient, {
     networkMode: "always",
-    mutationFn: (send: () => Promise<unknown>) => send(),
+    mutationFn: (send: () => Promise<unknown>) => send().catch(ignoreGone),
   });
 
   return {
     ...store,
-    hold({ keys, send, refresh, message }: HoldOptions, shown: Shown) {
+    hold(
+      { keys, name, send, refresh, message, errorMessage }: HoldOptions,
+      shown: Shown,
+    ) {
       const end = performance.now() + actionTimes.held;
       for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
       let closeMessage: (() => void) | undefined;
@@ -79,7 +94,11 @@ export function createHeldDeletions(queryClient: QueryClient) {
           await pagesUpdated();
         },
         failed: (error) => {
-          shown.toast({ message: shown.errorMessage(error), tone: "error" });
+          const reason = (errorMessage ?? shown.errorMessage)(error);
+          shown.toast({
+            message: shown.notDeleted(name, reason),
+            tone: "error",
+          });
           void refreshed();
         },
       });
@@ -117,6 +136,7 @@ export function useHeldDeletions() {
  */
 export function useHeld() {
   const { subscribe, keys, undo, hold } = useHeldDeletions();
+  const { t } = useTranslation("common");
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const held = useSyncExternalStore(subscribe, keys);
@@ -125,6 +145,11 @@ export function useHeld() {
     undo: (key: HeldKey) => {
       undo(key);
     },
-    hold: (options: HoldOptions) => hold(options, { toast, errorMessage }),
+    hold: (options: HoldOptions) =>
+      hold(options, {
+        toast,
+        errorMessage,
+        notDeleted: (name, reason) => t("errors.notDeleted", { name, reason }),
+      }),
   };
 }
