@@ -16,6 +16,7 @@ Older versions are described on the
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
+- **Web app:** drag the bar or type the number to update the page you have reached, and take it back with Undo.
 
 ## 1.2.1
 
