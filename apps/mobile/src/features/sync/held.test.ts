@@ -1,5 +1,10 @@
 import { actionTimes } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
+import {
+  notifyManager,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listGenres } from "../../data/genres.ts";
 import type { LocalDb } from "../../data/schema.ts";
@@ -169,6 +174,8 @@ async function setup() {
   const pass = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
     await answered();
+    // The moment in which React Query tells its pages.
+    await vi.advanceTimersByTimeAsync(0);
   };
   return {
     ...household,
@@ -272,9 +279,47 @@ describe("a held deletion", () => {
     expect(h.isShown()).toBe(false);
     h.net.fault = () => undefined;
     await h.refresh();
-    await answered();
+    await h.pass(0);
     expect(h.heldDeletions.keys().size).toBe(0);
     expect(wasShown()).toBe(false);
+  });
+
+  it("stays away until a page of React Query has the new data", async () => {
+    const h = await setup();
+    const client = new QueryClient();
+    const links = ["own"];
+    const page = new QueryObserver(client, {
+      queryKey: ["links"],
+      queryFn: async () => [...links],
+    });
+    let shown: string[] = [];
+    let wasShown = false;
+    const look = () => {
+      wasShown ||=
+        shown.includes("own") &&
+        !h.heldDeletions.keys().has("wishlistLink:own");
+    };
+    // As `useQuery` does it, which tells its page a moment after the data is there.
+    page.subscribe(
+      notifyManager.batchCalls(({ data = [] }) => {
+        shown = data;
+        look();
+      }),
+    );
+    await h.pass(10);
+    expect(shown).toEqual(["own"]);
+
+    h.holdGenre({
+      keys: ["wishlistLink:own"],
+      send: async () => links.pop(),
+      refresh: () => client.invalidateQueries({ queryKey: ["links"] }),
+    });
+    wasShown = false;
+    h.heldDeletions.subscribe(look);
+    await h.passAll();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    expect(shown).toEqual([]);
+    expect(wasShown).toBe(false);
   });
 
   it("knows how long it can still be taken back", async () => {

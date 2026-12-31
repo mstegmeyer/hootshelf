@@ -1,4 +1,5 @@
 import { actionTimes, createHeldStore } from "@hootshelf/core";
+import { notifyManager } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
@@ -39,9 +40,11 @@ export type HoldOptions = {
    */
   send(): Promise<unknown>;
   /**
-   * Fetches the lists again after a call to the server; until then the things
-   * stay away. `refreshCopy` for those of the phone's copy. `null` for a change
-   * in the queue, which the copy has at once.
+   * Gives the lists the new data after a call to the server. The things stay
+   * away until it resolves, which it may only do once the data is there:
+   * `refreshCopy` for lists of the phone's copy, `setQueryData` for those of
+   * React Query, whose refetches resolve without new data too when they fail.
+   * `null` for a change in the queue, which the copy has at once.
    */
   refresh: (() => Promise<unknown>) | null;
   /** Said at the bottom with "Undo", for things without a `HeldRow`. */
@@ -82,6 +85,14 @@ store.subscribe(changed);
 const isGone = (error: unknown) =>
   (error instanceof LocalRefusal ? error.code : errorCode(error as Error)) ===
   "not_found";
+
+/**
+ * Until the pages of React Query were told about new data, which happens a
+ * moment after it is there: a thing let go before that would come back for that
+ * moment.
+ */
+const pagesUpdated = () =>
+  new Promise<void>((resolve) => notifyManager.schedule(resolve));
 
 async function request(send: () => Promise<unknown>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,6 +148,7 @@ function hold(
       changed();
       await new Promise((resolve) => setTimeout(resolve, closingMs));
       await refreshed();
+      await pagesUpdated();
     },
     failed: (error) => {
       whenActive(() => {
