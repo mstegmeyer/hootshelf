@@ -275,6 +275,8 @@ test("signing out sends what is held first", async ({ page }) => {
   await openGenres(page);
   await deleteFantasy(page);
   await expect(undo(page)).toBeVisible();
+  // Only the deletion is worth waiting for, not the list without it.
+  await holdList(page);
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);

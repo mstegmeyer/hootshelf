@@ -103,6 +103,29 @@ describe("sending", () => {
     expect(deletions.keys().size).toBe(0);
   });
 
+  it("lets signing out wait for the answers, not for the lists", async () => {
+    const { deletions, send, refresh, hold, pass } = setup();
+    const answers = [
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+    ];
+    for (const { promise } of answers) send.mockReturnValueOnce(promise);
+    refresh.mockReturnValue(new Promise(() => {}));
+    const flushed = vi.fn();
+    hold();
+    await pass(10_000);
+    hold({ keys: ["genre:2"] });
+    void deletions.flush().then(flushed);
+    await pass(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    answers[1]?.resolve();
+    await pass(0);
+    expect(flushed).not.toHaveBeenCalled();
+    answers[0]?.resolve();
+    await pass(0);
+    expect(flushed).toHaveBeenCalledOnce();
+  });
+
   it("starts before the page is gone when it is left", async () => {
     const { deletions, send, hold } = setup();
     hold();

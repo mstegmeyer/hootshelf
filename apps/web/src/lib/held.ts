@@ -73,9 +73,15 @@ export function createHeldDeletions(queryClient: QueryClient) {
     networkMode: "always",
     mutationFn: (send: () => Promise<unknown>) => send().catch(ignoreGone),
   });
+  const underWay = new Set<Promise<unknown>>();
 
   return {
     ...store,
+    /** Sends what is held, and waits for the answers but not for the lists. */
+    async flush(options?: { leaving: boolean }) {
+      void store.flush(options);
+      await Promise.allSettled(underWay);
+    },
     hold(
       { keys, name, send, refresh, message, errorMessage }: HoldOptions,
       shown: Shown,
@@ -89,7 +95,9 @@ export function createHeldDeletions(queryClient: QueryClient) {
         keys,
         send: async () => {
           closeMessage?.();
-          await request.mutate(() => send({ keepalive: true }));
+          const answer = request.mutate(() => send({ keepalive: true }));
+          underWay.add(answer);
+          await answer.finally(() => underWay.delete(answer));
           await refreshed();
           await pagesUpdated();
         },
