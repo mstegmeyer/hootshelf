@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useSelectedOnFocus } from "../shell/selected-on-focus.ts";
 
 type Parts = { hours: string; minutes: string; seconds: string };
 
@@ -42,6 +43,7 @@ export function TimeFields({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const [parts, setParts] = useState(() => partsOf(value));
+  const selectedHours = useSelectedOnFocus(parts.hours);
 
   useEffect(() => {
     if (value !== fromParts(parts)) setParts(partsOf(value));
@@ -74,6 +76,7 @@ export function TimeFields({
         {units.map(({ key, name, unit }, index) => (
           <View key={key} style={[styles.unit, large && styles.unitLarge]}>
             <TextInput
+              {...(key === "hours" && selectedHours)}
               accessibilityLabel={`${label}, ${name}`}
               value={parts[key]}
               onChangeText={(text) => change(key, text)}

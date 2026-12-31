@@ -30,6 +30,7 @@ import {
   SecondaryButton,
 } from "../shell/form-controls.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
+import { useSelectedOnFocus } from "../shell/selected-on-focus.ts";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { saveChange } from "../sync/save-change.ts";
@@ -88,6 +89,7 @@ export function ProgressSheet() {
     time === undefined ? lastTime : Number(time),
   );
   const [newPage, setNewPage] = useState(page ?? String(lastPage ?? ""));
+  const selectedPage = useSelectedOnFocus(newPage);
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(() => toIsoDate(new Date()));
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -237,12 +239,12 @@ export function ProgressSheet() {
           <Text style={styles.label}>{t("progress.page")}</Text>
           <View style={styles.pageLine}>
             <TextInput
+              {...selectedPage}
               accessibilityLabel={t("progress.page")}
               value={newPage}
               onChangeText={setNewPage}
               keyboardType="number-pad"
               maxLength={6}
-              selectTextOnFocus
               autoFocus={!filledIn}
               style={styles.pageInput}
             />
