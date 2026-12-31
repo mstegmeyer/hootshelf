@@ -29,6 +29,9 @@ async function holdChanges(page: Page, url: string) {
   return { sent, release: release.resolve };
 }
 
+// WebKit on Linux keeps the colour of the text in it, elsewhere it is black.
+const seeThrough = /^rgba\(.*, 0\)$/;
+
 test("a saving button keeps focus and width and sends once", async ({
   page,
 }) => {
@@ -51,7 +54,7 @@ test("a saving button keeps focus and width and sends once", async ({
   await expect(save).toHaveAttribute("aria-disabled", "true");
   await expect(save).toBeFocused();
   // The ring has taken the place of the word.
-  await expect(save).toHaveCSS("-webkit-text-fill-color", "rgba(0, 0, 0, 0)");
+  await expect(save).toHaveCSS("-webkit-text-fill-color", seeThrough);
   expect((await save.boundingBox())?.width).toBe(width);
   await page.keyboard.press("Enter");
   await name.press("Enter");
@@ -207,7 +210,7 @@ test("a link that saves keeps focus and sends once", async ({
   await expect(undo).toHaveAttribute("aria-busy", "true");
   await expect(undo).toHaveAttribute("aria-disabled", "true");
   // The ring has taken the place of the word.
-  await expect(undo).toHaveCSS("-webkit-text-fill-color", "rgba(0, 0, 0, 0)");
+  await expect(undo).toHaveCSS("-webkit-text-fill-color", seeThrough);
   expect((await undo.boundingBox())?.width).toBe(width);
   await expect(undo).toBeFocused();
   await ben.keyboard.press("Enter");
