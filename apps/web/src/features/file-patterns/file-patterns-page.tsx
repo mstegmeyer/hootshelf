@@ -124,6 +124,8 @@ function PatternsForm({
             onClick={onSave}
             pending={check.isPending || save.isPending}
             blocked={!canSave}
+            // Dims at once: nothing is under way that might soon be over.
+            className={canSave ? undefined : "transition-none!"}
           >
             {t("common:form.save")}
           </Button>
