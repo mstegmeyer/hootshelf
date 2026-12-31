@@ -664,6 +664,62 @@ test.describe("a hostile EPUB", () => {
     }).toPass({ timeout: 5000 });
     expect(shown).toEqual([]);
   });
+
+  test("loads nothing from other servers", async ({
+    page,
+    context,
+    policyViolations,
+  }) => {
+    // Unlike the event for a request, this leaves out what the policy stops.
+    const asked: string[] = [];
+    await context.route("http://*.elsewhere.test/**", (route) => {
+      asked.push(route.request().url());
+      return route.abort();
+    });
+    const at = (kind: string) => `http://${kind}.elsewhere.test/x`;
+
+    const first = await openEpub(page, "Letters Home", {
+      text: `<link rel="stylesheet" href="${at("sheet")}"/>
+        <link rel="stylesheet" href="../style.css"/>
+        <h1>Letters home</h1>
+        <p style="background-image: url(${at("inline")})">First letter</p>
+        <img alt="" src="${at("image")}"/>
+        <img alt="" srcset="${at("srcset")} 1x"/>
+        <video poster="${at("poster")}" src="${at("video")}"/>
+        <audio src="${at("audio")}" preload="auto"/>
+        <svg xmlns="http://www.w3.org/2000/svg"><image href="${at("drawing")}" width="9" height="9"/></svg>`,
+      files: [
+        {
+          id: "style",
+          href: "style.css",
+          type: "text/css",
+          text: `@import url(${at("import")});
+            @font-face { font-family: Spy; src: url(${at("font")}); }
+            h1 { font-family: Spy; background: url(${at("background")}); color: rgb(1, 2, 3); }`,
+        },
+      ],
+    });
+    await expect(first.getByRole("heading")).toHaveCSS("color", "rgb(1, 2, 3)");
+
+    await expect(async () => {
+      const violations = policyViolations.join();
+      for (const kind of [
+        "sheet",
+        "inline",
+        "image",
+        "srcset",
+        "poster",
+        "video",
+        "audio",
+        "drawing",
+        "import",
+        "font",
+        "background",
+      ])
+        expect(violations).toContain(`${kind}.elsewhere.test`);
+    }).toPass({ timeout: 5000 });
+    expect(asked).toEqual([]);
+  });
 });
 
 /** Counts the progress the reader logs; leaving the book sends what is pending. */

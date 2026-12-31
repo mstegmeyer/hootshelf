@@ -28,8 +28,7 @@ export async function lookUpForClient(
     );
   }
   const match = createMatcher(db, userId);
-  const shown = (candidate: Candidate) =>
-    withGuesses(db, catalogues, match, candidate);
+  const shown = (candidate: Candidate) => withGuesses(db, match, candidate);
   return {
     foundBy: found.foundBy,
     match: found.match && shown(found.match),

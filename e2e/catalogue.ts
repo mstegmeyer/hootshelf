@@ -179,3 +179,9 @@ export async function startAudiobookUpload(page: Page, files: string[]) {
 export async function fixtureSize(name: string) {
   return (await stat(join(audiobookFixtures, name))).size;
 }
+
+/** The address of the catalogue's cover whose preview has this `src`. */
+export const coverBehind = (src: string | null) =>
+  new URL(src ?? "", "http://localhost").searchParams
+    .get("url")
+    ?.replace(/-M\.jpg$/, "-L.jpg");

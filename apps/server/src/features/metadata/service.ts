@@ -199,16 +199,13 @@ export async function searchBooks(
   return results.slice(0, maxResults);
 }
 
-/** The DNB's cover service answers browsers with a bot check. */
-export const needsServer = ({ dnbCovers }: Catalogues, coverUrl: string) =>
-  !!dnbCovers && coverUrl.startsWith(dnbCovers);
-
-/** The cover as a client can show it before the server has stored it. */
-export function previewOf(catalogues: Catalogues, coverUrl: string | null) {
-  return coverUrl && needsServer(catalogues, coverUrl)
-    ? `/api/v1/metadata/cover?${new URLSearchParams({ url: coverUrl })}`
-    : coverUrl;
-}
+/**
+ * The cover as a client can show it before the server has stored it. Always
+ * through the server: the web app's content policy allows no other address, and
+ * the DNB's cover service answers browsers with a bot check.
+ */
+export const previewOf = (coverUrl: string) =>
+  `/api/v1/metadata/cover?${new URLSearchParams({ url: coverUrl })}`;
 
 export function isAllowedCoverUrl(catalogues: Catalogues, url: URL) {
   if (url.protocol !== "https:" && url.protocol !== "http:") return false;

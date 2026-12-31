@@ -70,6 +70,9 @@ describe("a shared wishlist's page", () => {
 });
 
 describe("security headers", () => {
+  const pagePolicy =
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; frame-src blob:; object-src blob:; form-action 'self'; base-uri 'none'";
+
   it("come with API responses, errors and the web app", async () => {
     const { app } = production();
     for (const path of [
@@ -82,9 +85,7 @@ describe("security headers", () => {
       expect(res.headers.get("x-content-type-options"), path).toBe("nosniff");
       expect(res.headers.get("x-frame-options"), path).toBe("DENY");
       expect(res.headers.get("referrer-policy"), path).toBe("same-origin");
-      expect(res.headers.get("content-security-policy"), path).toBe(
-        "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
-      );
+      expect(res.headers.get("content-security-policy"), path).toBe(pagePolicy);
     }
   });
 
@@ -97,9 +98,7 @@ describe("security headers", () => {
       "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
     );
     for (const path of ["/assets/index-abc123.js", "/"]) {
-      expect(await policy(path), path).toBe(
-        "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
-      );
+      expect(await policy(path), path).toBe(pagePolicy);
     }
   });
 });

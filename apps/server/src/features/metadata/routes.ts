@@ -16,8 +16,8 @@ import { findCovers } from "./covers.ts";
 import { withGuesses } from "./guesses.ts";
 import {
   downloadCover,
+  isAllowedCoverUrl,
   lookupIsbn,
-  needsServer,
   searchBooks,
 } from "./service.ts";
 import { sourceNames } from "./source.ts";
@@ -39,7 +39,7 @@ export const Candidate = z
     }),
     coverPreviewUrl: z.string().nullable().openapi({
       description:
-        "Where a client loads `coverUrl` from before the book is added: a full address, or a path on this server for a cover only the server can fetch",
+        "Where a client loads `coverUrl` from before the book is added: a path on this server, or a full address from servers before 1.2.1",
     }),
     sources: z.array(z.enum(sourceNames)),
     matches: z.array(BookMatch).openapi({
@@ -92,7 +92,8 @@ const CoverChoice = z
         "Sent as `coverUrl` to `POST /books` or as `url` to `POST /books/{id}/cover/choose`",
     }),
     previewUrl: z.string().openapi({
-      description: "A full address, or a path on this server",
+      description:
+        "A path on this server, or a full address from servers before 1.2.1",
     }),
     source: z.enum(sourceNames),
     sameEdition: z.boolean().openapi({
@@ -143,12 +144,7 @@ export const metadataRoutes = createRouter()
         );
       }
       return c.json(
-        withGuesses(
-          c.var.db,
-          catalogues,
-          createMatcher(c.var.db, c.var.user.id),
-          result,
-        ),
+        withGuesses(c.var.db, createMatcher(c.var.db, c.var.user.id), result),
         200,
       );
     },
@@ -175,9 +171,7 @@ export const metadataRoutes = createRouter()
       const result = await searchBooks(catalogues, c.req.valid("query").q);
       if (result === "unavailable") throw unavailableError();
       const match = createMatcher(c.var.db, c.var.user.id);
-      const items = result.map((found) =>
-        withGuesses(c.var.db, catalogues, match, found),
-      );
+      const items = result.map((found) => withGuesses(c.var.db, match, found));
       return c.json({ items }, 200);
     },
   )
@@ -261,7 +255,7 @@ export const metadataRoutes = createRouter()
     async (c) => {
       const { url } = c.req.valid("query");
       const catalogues = resolveCatalogues(c.var.db, c.var.config.catalogues);
-      if (!needsServer(catalogues, url)) {
+      if (!isAllowedCoverUrl(catalogues, new URL(url))) {
         throw new ApiError(404, "not_found", "Not a cover of this route");
       }
       const cover = await downloadCover(catalogues, url).catch((error) => {

@@ -400,12 +400,11 @@ async function lookupRowInCatalogues(
 function attachCandidateToRow(
   db: Db,
   userId: string,
-  catalogues: Catalogues,
   row: ReadingImportRow,
   found: Candidate,
 ): ReadingImportRow {
   const match = createMatcher(db, userId);
-  const enriched = withGuesses(db, catalogues, match, found);
+  const enriched = withGuesses(db, match, found);
   const bestMatch = toImportMatch(
     db,
     userId,
@@ -486,7 +485,7 @@ export async function lookupReadingImportBatch(
     const updated: ReadingImportRow =
       result === "not_found"
         ? { ...row, lookupState: "not_found" }
-        : attachCandidateToRow(db, userId, catalogues, row, result);
+        : attachCandidateToRow(db, userId, row, result);
 
     session.rows[rowIndex] = updated;
     updatedRows.push(updated);

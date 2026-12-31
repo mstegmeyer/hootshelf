@@ -624,7 +624,7 @@ export async function getUpload(
         format: staged.format,
         size: staged.size,
         isProtected: staged.epub?.isProtected ?? false,
-        candidate: candidate && withGuesses(db, catalogues, match, candidate),
+        candidate: candidate && withGuesses(db, match, candidate),
         coverUrl: staged.epub?.cover ? coverUrlOf(id) : null,
       },
     };

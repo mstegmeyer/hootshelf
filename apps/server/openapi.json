@@ -1491,7 +1491,7 @@
             "type": "string"
           },
           "previewUrl": {
-            "description": "A full address, or a path on this server",
+            "description": "A path on this server, or a full address from servers before 1.2.1",
             "type": "string"
           },
           "publishedYear": {
@@ -2791,7 +2791,7 @@
             "type": "array"
           },
           "coverPreviewUrl": {
-            "description": "Where a client loads `coverUrl` from before the book is added: a full address, or a path on this server for a cover only the server can fetch",
+            "description": "Where a client loads `coverUrl` from before the book is added: a path on this server, or a full address from servers before 1.2.1",
             "nullable": true,
             "type": "string"
           },

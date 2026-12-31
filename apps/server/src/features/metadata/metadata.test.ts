@@ -42,6 +42,8 @@ const requestedUrls = () =>
 
 const dnbCovers = "https://portal.dnb.de/opac/mvb/cover";
 const dnbCoverUrl = (isbn: string) => `${dnbCovers}?isbn=${isbn}`;
+const previewUrl = (url: string) =>
+  `/api/v1/metadata/cover?${new URLSearchParams({ url })}`;
 
 /** The settings of the catalogues for most tests. */
 const env = { GOOGLE_BOOKS_API_KEY: "test-key", DNB_COVERS_URL: dnbCovers };
@@ -81,7 +83,7 @@ describe("ISBN lookup", () => {
       publisher: "Diogenes",
       language: "de",
       coverUrl: dnbCoverUrl("9783257229530"),
-      coverPreviewUrl: `/api/v1/metadata/cover?${new URLSearchParams({ url: dnbCoverUrl("9783257229530") })}`,
+      coverPreviewUrl: previewUrl(dnbCoverUrl("9783257229530")),
       sources: ["dnb", "googlebooks"],
       matches: [],
       genreId: expect.any(String),
@@ -217,14 +219,16 @@ describe("ISBN lookup", () => {
     );
   });
 
-  it("falls back to the cover of another edition, which a browser can preview", async () => {
+  it("falls back to the cover of another edition", async () => {
     const get = await signedIn();
     stubSources();
     const res = await get("/isbn/9781409150541");
     expect(await res.json()).toMatchObject({
       title: "Deal Breaker",
       coverUrl: "https://covers.openlibrary.org/b/id/8739250-L.jpg",
-      coverPreviewUrl: "https://covers.openlibrary.org/b/id/8739250-L.jpg",
+      coverPreviewUrl: previewUrl(
+        "https://covers.openlibrary.org/b/id/8739250-L.jpg",
+      ),
       sources: ["openlibrary"],
     });
   });
@@ -876,7 +880,7 @@ describe("covers to choose from", () => {
     expect(incomplete).toBe(false);
     expect(items[0]).toEqual({
       url: coverUrl(3198415),
-      previewUrl: coverUrl(3198415, "M"),
+      previewUrl: previewUrl(coverUrl(3198415, "M")),
       source: "openlibrary",
       sameEdition: false,
       publishedYear: 2002,
@@ -901,14 +905,14 @@ describe("covers to choose from", () => {
     ).toHaveLength(1);
   });
 
-  it("names each catalogue's cover and leads a DNB cover through the server", async () => {
+  it("names each catalogue's cover", async () => {
     const get = await signedIn();
     stubSources();
     const { items } = await (await get("/covers?isbns=9783257229530")).json();
     const url = dnbCoverUrl("9783257229530");
     expect(items[0]).toMatchObject({
       url,
-      previewUrl: `/api/v1/metadata/cover?${new URLSearchParams({ url })}`,
+      previewUrl: previewUrl(url),
       source: "dnb",
       sameEdition: true,
     });
@@ -1039,7 +1043,10 @@ describe("covers to choose from", () => {
 describe("a cover through the server", () => {
   const path = (url: string) => `/cover?${new URLSearchParams({ url })}`;
 
-  it("delivers the DNB's image", async () => {
+  it.each([
+    dnbCoverUrl("9783257229530"),
+    "https://covers.openlibrary.org/b/id/8739250-M.jpg",
+  ])("delivers %s", async (url) => {
     const get = await signedIn();
     vi.stubGlobal(
       "fetch",
@@ -1048,7 +1055,7 @@ describe("a cover through the server", () => {
           new Response("image", { headers: { "content-type": "image/jpeg" } }),
       ),
     );
-    const res = await get(path(dnbCoverUrl("9783257229530")));
+    const res = await get(path(url));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(await res.text()).toBe("image");
@@ -1057,7 +1064,7 @@ describe("a cover through the server", () => {
   it("asks nobody for any other address", async () => {
     const get = await signedIn();
     stubSources();
-    const res = await get(path("https://covers.openlibrary.org/b/id/1-L.jpg"));
+    const res = await get(path("https://covers.example.com/b/id/1-L.jpg"));
     expect(res.status).toBe(404);
     expect(fetch).not.toHaveBeenCalled();
   });

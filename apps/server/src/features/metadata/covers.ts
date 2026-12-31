@@ -58,7 +58,7 @@ export async function findCovers(
     if (choices.has(url)) return;
     choices.set(url, {
       url,
-      previewUrl: smallerPreview(previewOf(catalogues, url) ?? url),
+      previewUrl: previewOf(smallerPreview(url)),
       source,
       sameEdition,
       publishedYear: about.publishedYear,

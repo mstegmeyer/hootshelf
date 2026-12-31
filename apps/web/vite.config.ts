@@ -23,8 +23,8 @@ const gzipAssets: Plugin = {
  * The reader shows an EPUB as pages of the app's own origin, and only this
  * policy keeps a book's scripts from running there: `securityHeaders` and
  * `transcriberPolicy` in `apps/server/src/app.ts`, sent in `pnpm dev` too. The
- * nonce lets Vite's own inline script run; `wasm-unsafe-eval` is for the
- * transcriber's worker.
+ * nonce lets Vite's own inline script run; `wasm-unsafe-eval` and Hugging Face
+ * are for the transcriber's worker.
  */
 const contentSecurityPolicy: Plugin = {
   name: "content-security-policy",
@@ -35,7 +35,19 @@ const contentSecurityPolicy: Plugin = {
       html: { cspNonce: nonce },
       server: {
         headers: {
-          "content-security-policy": `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'; frame-src blob:; object-src blob:; base-uri 'none'`,
+          "content-security-policy": [
+            "default-src 'self'",
+            `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
+            "style-src 'self' 'unsafe-inline' blob:",
+            "img-src 'self' blob: data:",
+            "font-src 'self' blob: data:",
+            "media-src 'self' blob:",
+            "connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co",
+            "frame-src blob:",
+            "object-src blob:",
+            "form-action 'self'",
+            "base-uri 'none'",
+          ].join("; "),
         },
       },
     };

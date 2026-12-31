@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { createBook, createLocation } from "../catalogue.ts";
+import { coverBehind, createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import {
   dnbOnlyIsbn,
@@ -187,9 +187,7 @@ test("the cover chosen while adding is the added book's", async ({ page }) => {
     (sent) => sent.method() === "POST" && sent.url().endsWith("/api/v1/books"),
   );
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  expect((await request).postDataJSON().coverUrl).toBe(
-    image?.replace(/-M\.jpg$/, "-L.jpg"),
-  );
+  expect((await request).postDataJSON().coverUrl).toBe(coverBehind(image));
   await expect(dialog).toBeHidden();
   expect((await bookWithIsbn(page, editionsIsbn)).coverUrl).not.toBeNull();
 });

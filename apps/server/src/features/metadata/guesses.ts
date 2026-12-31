@@ -1,6 +1,5 @@
 import { fold } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
-import type { Catalogues } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { genre, series } from "../../db/schema.ts";
 import type { createMatcher } from "../books/matches.ts";
@@ -46,7 +45,6 @@ export function genreIdOf(
  */
 export function withGuesses(
   db: Db,
-  catalogues: Catalogues,
   match: ReturnType<typeof createMatcher>,
   found: Candidate,
 ) {
@@ -60,7 +58,7 @@ export function withGuesses(
   const hasIsbnMatch = matches.some((m) => m.reason === "isbn");
   return {
     ...candidate,
-    coverPreviewUrl: previewOf(catalogues, found.coverUrl),
+    coverPreviewUrl: found.coverUrl && previewOf(found.coverUrl),
     matches,
     genreId: hasIsbnMatch ? null : genreIdOf(db, categories, found.subtitle),
     format: guessBinding(bindings),

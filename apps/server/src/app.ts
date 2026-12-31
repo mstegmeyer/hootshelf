@@ -131,10 +131,22 @@ const codeForStatus: Record<number, ErrorCode> = {
 const securityHeaders = {
   // The reader shows an EPUB as `blob:` pages of the app's own origin. They
   // inherit this policy, and it alone keeps a book's scripts from running with
-  // the session of whoever reads it. A book embeds only its own files, so it
-  // cannot pass off another site's page as Hootshelf.
-  "content-security-policy":
-    "script-src 'self'; frame-src blob:; object-src blob:; base-uri 'none'",
+  // the session of whoever reads it. A book loads only its own files, so it
+  // cannot pass off another site's page as Hootshelf, nor tell another server
+  // that it is being read.
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' blob:",
+    "img-src 'self' blob: data:",
+    "font-src 'self' blob: data:",
+    "media-src 'self' blob:",
+    "connect-src 'self' blob:",
+    "frame-src blob:",
+    "object-src blob:",
+    "form-action 'self'",
+    "base-uri 'none'",
+  ].join("; "),
   // A file is only ever what its Content-Type says, never sniffed as a page.
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",

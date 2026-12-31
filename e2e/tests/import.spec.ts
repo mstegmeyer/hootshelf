@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { coverBehind } from "../catalogue.ts";
 import {
   contentsRow,
   expect,
@@ -354,7 +355,7 @@ test("a book no catalogue finds is looked up by the ISBN entered, and gets the c
   await page.getByRole("button", { name: "Import 1 book" }).first().click();
   expect((await request).postDataJSON().items[0].details).toMatchObject({
     isbns: ["9781409150541"],
-    coverUrl: image?.replace(/-M\.jpg$/, "-L.jpg"),
+    coverUrl: coverBehind(image),
   });
   await expect(page.getByText("1 book imported.")).toBeVisible();
 });
