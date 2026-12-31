@@ -499,6 +499,47 @@ describe("the session", () => {
   });
 });
 
+describe("signing in", () => {
+  it("is not over before what was held has its answer", async () => {
+    const h = await setup();
+    const { startSession } = await import("../connect/start-session.ts");
+    h.holdGenre();
+    const release = Promise.withResolvers<undefined>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : undefined;
+    await h.pass(actionTimes.held);
+    h.session.sessionExpired();
+
+    let isOver = false;
+    const { id, token } = h.admin;
+    const started = startSession(
+      address,
+      async () => ({
+        ok: true,
+        token,
+        user: { id } as import("../session/session.ts").User,
+      }),
+      async () => true,
+    ).then((problem) => {
+      isOver = true;
+      return problem;
+    });
+    await answered();
+    expect(isOver).toBe(false);
+    release.resolve(undefined);
+    expect(await started).toBe(null);
+    expect(h.session.getSession().token).toBe(token);
+  });
+
+  it("says why it was refused", async () => {
+    const { startSession } = await import("../connect/start-session.ts");
+    const refused = async () => ({ ok: false, error: "invalid" }) as const;
+    expect(await startSession(address, refused, async () => true)).toBe(
+      "invalid",
+    );
+  });
+});
+
 describe("a message at the bottom", () => {
   it("offers Undo for as long, and brings everything back", async () => {
     const h = await setup();
