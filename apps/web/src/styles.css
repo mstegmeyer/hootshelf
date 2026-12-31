@@ -75,8 +75,7 @@
   --animate-nudge: nudge var(--d-snap);
   --animate-toast-in:
     toast-in var(--d-bounce) var(--ease-bounce), fade-in var(--d-quick);
-  /* One animation each: Radix removes the toast when the first one ends. */
-  --animate-toast-out: toast-out var(--d-quick) forwards;
+  --animate-toast-out: fade-out var(--d-quick) forwards;
   --animate-toast-swipe-out: toast-swipe-out var(--d-snap) var(--ease-snap)
     forwards;
   --animate-scrim-in: fade-in var(--d-quick);
@@ -191,11 +190,6 @@
   @keyframes toast-in {
     from {
       transform: translateY(100%);
-    }
-  }
-  @keyframes toast-out {
-    to {
-      opacity: 0;
     }
   }
   @keyframes toast-swipe-out {

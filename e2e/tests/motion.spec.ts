@@ -2,8 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook, createLocation } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
-import { finishBook } from "../reading.ts";
-import { toasts } from "../toast.ts";
+import { finishBook, setStatus } from "../reading.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 test.use({ reducedMotion: "no-preference" });
 
@@ -468,6 +468,85 @@ test("the question before input is lost leaves together with its window", async 
   await expect(addBookWindow(page)).toHaveCount(0);
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
   await expect(addBook(page)).toBeFocused();
+});
+
+test("a message leaves under the one that follows", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/statistics");
+  const saveGoal = async (button: string, books: string) => {
+    await page.getByRole("button", { name: button }).click();
+    await goalWindow(page).getByLabel("Books").fill(books);
+    await goalWindow(page).getByRole("button", { name: "Save" }).click();
+  };
+  await saveGoal("Set goal", "10");
+  const message = toasts(page).getByRole("listitem");
+  await expect(message).toContainText("Reading goal saved.");
+  await standsStill(page);
+  const place = await middle(message);
+
+  await holdLeaving(page);
+  await saveGoal("Edit goal", "12");
+  const old = toasts(page).locator("[data-leaving]");
+  await expect(old).toHaveCount(1);
+  await expectSamePlace(await middle(old), place);
+  await expect(message).toHaveCount(1);
+  await expect.poll(() => middle(message)).toEqual(place);
+  const isOnTop = (element: Element, { x, y }: typeof place) =>
+    element.contains(document.elementFromPoint(x, y));
+  expect(await message.evaluate(isOnTop, place)).toBe(true);
+
+  await dismissToast(page);
+  await expect(message).toHaveCount(0);
+  await expect(old).toHaveCount(2);
+});
+
+test("a message that leaves takes nothing back any more", async ({ page }) => {
+  await setupAdmin(page);
+  const { id } = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, id, "reading");
+  await page.goto(`/books/${id}`);
+  await page.getByRole("button", { name: "Abandoned", exact: true }).click();
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await standsStill(page);
+  const { x, y } = await middle(undo);
+  const changes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") changes.push(request.url());
+  });
+
+  await holdLeaving(page);
+  await dismissToast(page);
+  await expect(toasts(page).locator("[data-leaving]")).toContainText("Undo");
+  await page.mouse.click(x, y);
+  await page.keyboard.press("Enter");
+  await expect(toasts(page).locator("[data-leaving]")).toHaveCount(1);
+  expect(changes).toEqual([]);
+});
+
+test("a message that is swiped goes on from where the finger left it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/statistics");
+  await setGoal(page).click();
+  await goalWindow(page).getByLabel("Books").fill("10");
+  await goalWindow(page).getByRole("button", { name: "Save" }).click();
+  const message = toasts(page).getByRole("listitem");
+  await expect(message).toBeVisible();
+  await standsStill(page);
+  const { x, y } = await middle(message);
+  const swiped = holdAt(page, "toast-swipe-out", 0);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 30, { steps: 5 });
+  await page.mouse.move(x, y + 60, { steps: 5 });
+  await page.mouse.up();
+  await swiped;
+  await expectSamePlace(await middle(toasts(page).locator("[data-leaving]")), {
+    x,
+    y: y + 60,
+  });
 });
 
 test("a message takes a click while it is still arriving", async ({ page }) => {

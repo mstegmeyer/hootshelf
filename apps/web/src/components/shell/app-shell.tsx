@@ -209,7 +209,7 @@ function Shell() {
           "md:in-[body:has([data-read-along])]:mb-read-along",
           // Above it in the longest language, or "Undo" would cover "Remove".
           "in-[body:has([data-selection-bar])]:mb-36",
-          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
+          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start",
         )}
       />
       <AddBookDialog

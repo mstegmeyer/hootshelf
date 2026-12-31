@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { leaves } from "./leaves";
 import { Ring } from "./ring";
 
 export type ToastOptions = {
@@ -78,6 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {shown && (
           <Primitive.Root
             key={shown.id}
+            ref={leaves}
             // Radix would wait while the pointer is on it, which the undo does not.
             duration={shown.undo ? Number.POSITIVE_INFINITY : shown.duration}
             onOpenChange={(open) => {
@@ -87,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               // The buttons go under the message when they leave it too little room.
               "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-on-ink leading-5 shadow-lg",
               "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=cancel]:duration-(--d-snap) data-[swipe=cancel]:ease-snap",
-              "data-[state=open]:animate-toast-in data-[state=closed]:animate-toast-out data-[swipe=end]:animate-toast-swipe-out",
+              "animate-toast-in data-leaving:animate-toast-out data-leaving:data-[swipe=end]:animate-toast-swipe-out",
               shown.tone === "error" && "bg-danger",
             )}
           >
@@ -157,7 +159,8 @@ export function ToastViewport({ className }: { className?: string }) {
     <Primitive.Viewport
       label={t("toast.region")}
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-[60] mx-auto flex w-full max-w-[480px] flex-col p-4 outline-none",
+        // One that leaves and the next one share a place.
+        "pointer-events-none fixed inset-x-0 z-[60] mx-auto grid w-full max-w-[480px] grid-cols-1 items-end p-4 outline-none *:[grid-area:1/1]",
         className,
       )}
     />
