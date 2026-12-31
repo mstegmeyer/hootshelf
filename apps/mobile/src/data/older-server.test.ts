@@ -12,7 +12,7 @@ import {
 import { listRefused, waitingCount } from "./queue-list.ts";
 import { listWanted } from "./reading.ts";
 import { reading } from "./schema.ts";
-import { sync } from "./sync.ts";
+import { sync, syncState } from "./sync.ts";
 import {
   addCover,
   addPdf,
@@ -73,6 +73,8 @@ test("the app connects, sends every kind of change and gets the library back", a
   expect(waitingCount(h.db)).toBeGreaterThan(0);
 
   expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+  // Without it "Not finished yet" asks before a rating or a note is lost.
+  expect(syncState(h.db).reopenKeepsReview).toBe(!olderServer);
   expect(listRefused(h.db)).toEqual([]);
   expect(waitingCount(h.db)).toBe(0);
   expect(tablesOf(h.db)).toEqual(await h.serverTables());

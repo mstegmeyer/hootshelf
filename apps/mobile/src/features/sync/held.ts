@@ -190,6 +190,11 @@ function hold(
 export const heldDeletions = {
   hold,
   undo,
+  /**
+   * As `undo`, for something new that takes the place of the deletion: what
+   * was pressed is that, not "Undo". False while the deletion is being sent.
+   */
+  drop: store.undo,
   keys: store.keys,
   phase(key: HeldKey): HeldPhase {
     if (!store.keys().has(key)) return "none";

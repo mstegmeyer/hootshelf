@@ -17,6 +17,7 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { useIsCleared } from "./clear-status.ts";
 import { openBook } from "./open-book.ts";
 import { PageEdge } from "./page-edge.tsx";
 
@@ -49,7 +50,10 @@ export function CurrentReading() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
-  const { items } = useLocalData((db) => listCurrent(db, userId));
+  const isCleared = useIsCleared();
+  const items = useLocalData((db) => listCurrent(db, userId)).items.filter(
+    ({ id }) => !isCleared({ id, status: "reading" }),
+  );
   const waiting = useWaitingIds().readings;
 
   return (

@@ -12,12 +12,14 @@ import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
 import { saveChange } from "../sync/save-change.ts";
+import { dropClearing } from "./clear-status.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
 /** Starts reading the book; answers whether that was saved. */
 export function useStartReadThrough() {
   const refusalMessage = useReadingRefusal();
   return (bookId: string) => {
+    dropClearing(bookId);
     const refused = saveChange((db, actor) =>
       setReadingStatus(db, actor, {
         bookId,

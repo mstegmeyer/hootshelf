@@ -1,4 +1,9 @@
-import { router, useLocalSearchParams, usePathname } from "expo-router";
+import {
+  router,
+  useLocalSearchParams,
+  useNavigation,
+  usePathname,
+} from "expo-router";
 import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
@@ -59,9 +64,17 @@ import { sourceNames } from "./source-names.ts";
  */
 export function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  // Removing a copy or a file may answer after the page was left.
-  const close = useCloseWhileOpen();
-  return <BookPage key={id} id={id} onLeave={close} />;
+  const navigation = useNavigation();
+  return (
+    <BookPage
+      key={id}
+      id={id}
+      onLeave={() => {
+        // Otherwise it would close the page that was opened over this one.
+        if (navigation.isFocused()) router.back();
+      }}
+    />
+  );
 }
 
 /**
@@ -72,7 +85,7 @@ export function BookScreen() {
 export function BookPage({
   id,
   inPane = false,
-  onLeave,
+  onLeave: close,
 }: {
   id: string;
   inPane?: boolean;
@@ -80,6 +93,8 @@ export function BookPage({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
+  // The server answers a deletion long after it was pressed.
+  const onLeave = useCloseWhileOpen(close);
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));

@@ -5,6 +5,7 @@ import { listContacts } from "./contacts.ts";
 import { getBook, listLibrary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
+  correctReadingStatus,
   editLoan,
   finishBook,
   isRemovableEntry,
@@ -223,6 +224,75 @@ describe("each kind of change", () => {
       shows(h);
     },
   );
+});
+
+describe("another status after clearing one", () => {
+  const today = "2026-11-20";
+  const start = "2026-11-01";
+  const cases = [
+    { from: "want", to: "reading", started: null, startedOn: today },
+    { from: "want", to: "abandoned", started: null, startedOn: null },
+    { from: "reading", to: "want", started: start, startedOn: start },
+    { from: "reading", to: "abandoned", started: start, startedOn: start },
+    { from: "read", to: "want", started: start, startedOn: start },
+    { from: "read", to: "reading", started: start, startedOn: start },
+    { from: "read", to: "abandoned", started: start, startedOn: start },
+    { from: "read", to: "want", started: null, startedOn: null },
+    { from: "read", to: "reading", started: null, startedOn: today },
+    { from: "read", to: "abandoned", started: null, startedOn: null },
+    { from: "abandoned", to: "want", started: start, startedOn: start },
+    { from: "abandoned", to: "reading", started: start, startedOn: start },
+    { from: "abandoned", to: "want", started: null, startedOn: null },
+    { from: "abandoned", to: "reading", started: null, startedOn: today },
+  ] as const;
+
+  test.each(cases)(
+    "turns the read-through from $from, started $started, into $to",
+    async ({ from, to, started, startedOn }) => {
+      const h = await setup();
+      // Dune is being read since the start, Momo has no status yet.
+      const bookId = started ? h.books.dune : h.books.momo;
+      const current = () => getMyReading(h.db, h.admin.id, bookId);
+      if (from === "read") {
+        finishBook(h.db, h.actor, { bookId, date: today });
+      } else if (from !== current()?.current?.status) {
+        setReadingStatus(h.db, h.actor, { bookId, status: from, date: today });
+      }
+      await expectSynced(h);
+      const before = current()?.current;
+      expect(before).toMatchObject({ status: from, startedOn: started });
+      h.net.fault = () => "fail";
+
+      correctReadingStatus(h.db, h.actor, { bookId, status: to, date: today });
+      const corrected = {
+        current: { id: before?.id, status: to, startedOn },
+        earlier: [],
+      };
+      expect(current()).toMatchObject(corrected);
+      await expectSynced(h);
+      expect(current()).toMatchObject(corrected);
+      expect(listRefused(h.db)).toEqual([]);
+    },
+  );
+
+  test("keeps the rating of a book that is read on, also without its start", async () => {
+    const h = await setup();
+    const bookId = h.books.momo;
+    const readingId = finishBook(h.db, h.actor, { bookId, date: today });
+    setReview(h.db, h.actor, { bookId, readingId, rating: 4 });
+    correctReadingStatus(h.db, h.actor, {
+      bookId,
+      status: "reading",
+      date: today,
+    });
+    finishBook(h.db, h.actor, { bookId, date: today });
+    await expectSynced(h);
+    expect(getMyReading(h.db, h.admin.id, bookId)?.current).toMatchObject({
+      status: "read",
+      startedOn: today,
+      rating: 4,
+    });
+  });
 });
 
 describe("undoing a finish", () => {

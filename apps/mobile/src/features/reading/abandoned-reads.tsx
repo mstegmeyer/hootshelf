@@ -10,6 +10,7 @@ import { Rows, Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
+import { dropClearing, useIsCleared } from "./clear-status.ts";
 import { ReadRow } from "./read-row.tsx";
 import { useSaveFromList } from "./refusal.ts";
 
@@ -18,10 +19,14 @@ export function AbandonedReads() {
   const { t } = useTranslation("reading");
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
-  const { items, total } = useLocalData((db) => listAbandoned(db, userId));
+  const isCleared = useIsCleared();
+  const items = useLocalData((db) => listAbandoned(db, userId)).items.filter(
+    ({ id }) => !isCleared({ id, status: "abandoned" }),
+  );
   const waiting = useWaitingIds().readings;
   const save = useSaveFromList();
-  const pickUp = (bookId: string) =>
+  const pickUp = (bookId: string) => {
+    dropClearing(bookId);
     save((db, actor) =>
       setReadingStatus(db, actor, {
         bookId,
@@ -29,6 +34,7 @@ export function AbandonedReads() {
         date: toIsoDate(new Date()),
       }),
     );
+  };
 
   const gotTo = ({ page, time, book }: ReadingItem) => {
     if (time !== null) {
@@ -44,7 +50,7 @@ export function AbandonedReads() {
 
   return (
     <Section title={t("abandoned.title")}>
-      {total === 0 ? (
+      {items.length === 0 ? (
         <Text style={styles.empty}>{t("abandoned.empty")}</Text>
       ) : (
         <Rows>

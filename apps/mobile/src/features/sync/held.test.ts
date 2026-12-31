@@ -469,6 +469,79 @@ describe("a refusal", () => {
   });
 });
 
+describe("clearing a status", () => {
+  /** Dune, which is being read, and how its status is cleared. */
+  async function setupClearing() {
+    const h = await setup();
+    const { getMyReading } = await import("../../data/reading.ts");
+    const { clearStatus, clearingKey, dropClearing, statusKey } = await import(
+      "../reading/clear-status.ts"
+    );
+    const queue = await import("../../data/queue.ts");
+    const bookId = h.books.dune;
+    const current = () => getMyReading(h.db, h.admin.id, bookId)?.current;
+    return {
+      ...h,
+      bookId,
+      current,
+      queue,
+      dropClearing,
+      clear: () => {
+        const seen = current();
+        if (!seen) throw new Error("Dune has no status");
+        h.heldDeletions.hold(
+          {
+            keys: [statusKey(seen), clearingKey(bookId)],
+            name: "Your status",
+            send: () => clearStatus(bookId, seen),
+            refresh: null,
+          },
+          { undoLabel: "", errorMessage: () => "", notDeleted: () => "" },
+        );
+      },
+      serverStatus: async () => {
+        const param = { bookId };
+        const res = await h.admin.api.reading.books[":bookId"].$get({ param });
+        return (await res.json()).current?.status;
+      },
+    };
+  }
+
+  it("first sends the change that made the status", async () => {
+    const h = await setupClearing();
+    const today = "2026-11-20";
+    h.net.fault = () => "fail";
+    h.queue.finishBook(h.db, h.actor, { bookId: h.bookId, date: today });
+    h.clear();
+    h.net.fault = () => undefined;
+    await h.pass(actionTimes.held);
+    expect(phone.shown).toEqual([]);
+    expect(await h.serverStatus()).toBeUndefined();
+  });
+
+  it("is taken back by a new status without being felt as an undo", async () => {
+    const h = await setupClearing();
+    h.clear();
+    expect(phone.felt).toEqual(["press"]);
+    expect(h.dropClearing(h.bookId)).toBe(true);
+    expect(phone.felt).toEqual(["press"]);
+    expect(h.dropClearing(h.bookId)).toBe(false);
+    await h.pass(actionTimes.held);
+    expect(await h.serverStatus()).toBe("reading");
+  });
+
+  it("leaves a status alone that somebody set meanwhile", async () => {
+    const h = await setupClearing();
+    h.clear();
+    await h.admin.api.reading.books[":bookId"].$put({
+      param: { bookId: h.bookId },
+      json: { status: "abandoned", date: "2026-11-20" },
+    });
+    await h.pass(actionTimes.held);
+    expect(await h.serverStatus()).toBe("abandoned");
+  });
+});
+
 describe("the session", () => {
   it("is not left before the server has what was held", async () => {
     const h = await setup();

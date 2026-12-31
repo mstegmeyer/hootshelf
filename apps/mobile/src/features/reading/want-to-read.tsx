@@ -13,6 +13,7 @@ import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useWishlistLink } from "../wishlist/queries.ts";
+import { useIsCleared } from "./clear-status.ts";
 import { openBook } from "./open-book.ts";
 
 // The screen's margin and the web's grid: columns at least as wide as a
@@ -80,11 +81,21 @@ function CoverGrid({ items }: { items: ReadingItem[] }) {
   );
 }
 
+/** The total still counts what is cleared but can be brought back. */
+function useWanted(reach: "within" | "wishlist") {
+  const userId = useSession().user?.id ?? "";
+  const { items, total } = useLocalData((db) => listWanted(db, userId, reach));
+  const isCleared = useIsCleared();
+  return {
+    items: items.filter(({ id }) => !isCleared({ id, status: "want" })),
+    total,
+  };
+}
+
 /** The first row of the books on the list that are within reach. */
 export function UpNext() {
   const { t } = useTranslation("reading");
-  const userId = useSession().user?.id ?? "";
-  const { items } = useLocalData((db) => listWanted(db, userId, "within"));
+  const { items } = useWanted("within");
   const { columns } = useColumns();
   if (items.length === 0) return null;
   return (
@@ -98,8 +109,7 @@ export function UpNext() {
 export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
-  const userId = useSession().user?.id ?? "";
-  const { items, total } = useLocalData((db) => listWanted(db, userId, reach));
+  const { items, total } = useWanted(reach);
   const { columns } = useColumns();
   const [expanded, setExpanded] = useState(false);
   const key = reach === "within" ? "want" : "wishlist";
@@ -153,7 +163,7 @@ export function WantSection({ reach }: { reach: "within" | "wishlist" }) {
   return (
     <Section title={t(`${key}.title`)} aside={shareButton || count}>
       {shareButton && count}
-      {total === 0 ? (
+      {items.length === 0 ? (
         <Text style={styles.empty}>{t(`${key}.empty`)}</Text>
       ) : (
         <CoverGrid items={expanded ? items : items.slice(0, columns)} />

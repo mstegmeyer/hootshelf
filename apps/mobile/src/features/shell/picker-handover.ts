@@ -40,8 +40,6 @@ export type PickRequest = { title: string } & (
   | {
       kind: "status";
       value: ReadingStatus | undefined;
-      /** The status is being cleared already. */
-      clearing: boolean;
       onPick: (choice: StatusChoice) => void;
     }
   | {

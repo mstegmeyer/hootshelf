@@ -7,13 +7,20 @@ import {
   reachedPercent,
   toIsoDate,
 } from "@hootshelf/core";
-import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
+  correctReadingStatus,
   finishBook,
   type RefusalCode,
   reopenBook,
@@ -27,23 +34,32 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/cover-place.ts";
 import { Section, sectionTitleStyle } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
-import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
+import { HeldRow } from "../shell/held-row.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
-import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { heldDeletions, useHeld } from "../sync/held.ts";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
+import {
+  clearingKey,
+  dropClearing,
+  statusKey,
+  useHoldClearing,
+  useIsCleared,
+} from "./clear-status.ts";
 import { EditButton } from "./edit-button.tsx";
 import { PageEdge } from "./page-edge.tsx";
 import { useReadingRefusal } from "./refusal.ts";
@@ -77,7 +93,6 @@ export function YourReading({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
-  const errorMessage = useErrorMessage();
   const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
@@ -85,34 +100,37 @@ export function YourReading({
   const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const finish = useFinish({ from: "page", onLeave });
-  const clear = useMutation({
-    mutationFn: () =>
-      callServer((api) =>
-        api.reading.books[":bookId"].$delete({
-          param: { bookId: book.id },
-          query: {},
-        }),
-      ),
-    onSuccess: ({ bookKept }) => {
-      if (!bookKept) onLeave();
-      refresh();
-    },
-  });
-  const clearStatus = useClearStatus(() => clear.mutate());
+  const holdClearing = useHoldClearing(book, onLeave);
   const notFinished = useNotFinished(book, setRefusal);
+  const statusRow = useRef<HostInstance>(null);
+  const current = data?.current ?? null;
+  const isCleared = useIsCleared();
+  const shown = current && !isCleared(current) ? current : null;
+  // The one that was cleared is another one by now, or was set again.
+  const isOutdated = useHeld().has(clearingKey(book.id)) && shown !== null;
+  useEffect(() => {
+    if (isOutdated) dropClearing(book.id);
+  }, [isOutdated, book.id]);
   if (!data) return null;
-  const { current } = data;
 
   const choose = (status: ReadingStatus) => {
-    if (status === current?.status) return;
+    // Not `current`: the sheet may have stayed open while a clearing was sent.
+    const seen = getMyReading(localDb, userId, book.id)?.current ?? null;
+    const wasCleared =
+      seen !== null && heldDeletions.keys().has(statusKey(seen));
+    // The clearing goes, unless it is being sent, which is waited for.
+    if (wasCleared && !dropClearing(book.id)) return;
+    if (status === seen?.status) return;
     if (status === "read") {
-      setRefusal(finish(book, current && { status: current.status }).refused);
+      setRefusal(finish(book, seen && { status: seen.status }).refused);
       return;
     }
-    const date = toIsoDate(new Date());
+    const input = { bookId: book.id, status, date: toIsoDate(new Date()) };
     setRefusal(
       saveChange((db, actor) =>
-        setReadingStatus(db, actor, { bookId: book.id, status, date }),
+        wasCleared
+          ? correctReadingStatus(db, actor, input)
+          : setReadingStatus(db, actor, input),
       ),
     );
   };
@@ -121,44 +139,56 @@ export function YourReading({
     pick({
       kind: "status",
       title: t("book.status"),
-      value: current?.status,
-      clearing: clear.isPending,
+      value: shown?.status,
       onPick: (choice) => {
         if (choice !== "clear" && choice !== "notFinished") choose(choice);
-        else if (!current) return;
-        else if (choice === "clear") clearStatus(current);
-        else notFinished(current);
+        else if (!shown) return;
+        else if (choice === "clear") holdClearing(shown);
+        else notFinished(shown);
       },
     });
 
   return (
     <Section title={t("book.title")}>
       <View style={styles.card}>
-        <StatusRow status={current?.status} onPress={openStatuses} />
+        <StatusRow
+          ref={statusRow}
+          status={shown?.status}
+          onPress={openStatuses}
+        />
         {current && (
-          <View style={styles.body}>
-            <StatusBody book={book} current={current} reachable={reachable} />
-            {data.onWishlist && <BuyLink book={book} />}
-            {waiting.readings.has(current.id) && <WaitingMark />}
-            <History earlier={data.earlier} />
-            {!reachable && <NeedsServerHint />}
-          </View>
+          <HeldRow
+            held={statusKey(current)}
+            label={t("book.cleared")}
+            // What comes back below it has no name of its own.
+            nameRef={statusRow}
+            slimStyle={styles.body}
+          >
+            <View style={styles.body}>
+              <StatusBody book={book} current={current} reachable={reachable} />
+              {data.onWishlist && <BuyLink book={book} />}
+              {waiting.readings.has(current.id) && <WaitingMark />}
+              <History earlier={data.earlier} />
+              {!reachable && <NeedsServerHint />}
+            </View>
+          </HeldRow>
         )}
       </View>
-      {current?.status === "read" && (
+      {shown?.status === "read" && (
         <Text style={styles.info}>{t("review.visible")}</Text>
       )}
       <RefusalText message={refusal && refusalMessage(refusal)} />
-      <RefusalText message={clear.error && errorMessage(clear.error)} />
     </Section>
   );
 }
 
 /** "Status" and the current one in words; pressing it lists the statuses. */
 function StatusRow({
+  ref,
   status,
   onPress,
 }: {
+  ref: RefObject<HostInstance | null>;
   status: ReadingStatus | undefined;
   onPress: () => void;
 }) {
@@ -168,6 +198,7 @@ function StatusRow({
   const name = status ? t(`statuses.${status}`) : t("book.notSet");
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={t("book.status")}
       accessibilityValue={{ text: name }}
@@ -190,46 +221,6 @@ function StatusRow({
       </View>
     </Pressable>
   );
-}
-
-/**
- * Clearing the status, after the system's confirmation unless it loses no
- * more than a plain status, as the web asks.
- */
-function useClearStatus(onClear: () => void) {
-  const { t } = useTranslation(["reading", "common"]);
-  const format = useFormat();
-
-  return (current: CurrentReading) => {
-    const ask =
-      current.page !== null ||
-      current.time !== null ||
-      current.startedOn !== null ||
-      current.status === "read" ||
-      current.status === "abandoned";
-    if (!ask) return onClear();
-    const removed = [
-      t("book.clearStatus", { status: t(`statuses.${current.status}`) }),
-      current.startedOn &&
-        t("book.started", { date: format.day(current.startedOn) }),
-      current.page !== null && t("book.clearProgress", { page: current.page }),
-      current.status === "read" &&
-        (current.endedOn
-          ? t("book.finishedOn", { date: format.day(current.endedOn) })
-          : t("book.finishedUndated")),
-      current.status === "abandoned" &&
-        current.endedOn &&
-        t("book.stoppedOn", { date: format.day(current.endedOn) }),
-    ].filter((item) => typeof item === "string");
-    Alert.alert(
-      t("book.clearTitle"),
-      [t("book.clearText"), ...removed.map((item) => `• ${item}`)].join("\n"),
-      [
-        { text: t("common:form.cancel"), style: "cancel" },
-        { text: t("book.clear"), style: "destructive", onPress: onClear },
-      ],
-    );
-  };
 }
 
 function StatusBody({
@@ -353,8 +344,9 @@ function Review({
 }
 
 /**
- * Puts a finished book back to Reading: at once, with Undo, unless a rating or
- * a note would go with it, which the system's confirmation asks about.
+ * Puts a finished book back to Reading: at once, with Undo, unless the server
+ * would remove a rating or a note with it, which the system's confirmation
+ * asks about.
  */
 function useNotFinished(
   book: BookDetail,
@@ -362,9 +354,11 @@ function useNotFinished(
 ) {
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
+  const { reopenKeepsReview } = useSyncState();
 
   return (current: CurrentReading) => {
-    const losesReview = current.rating !== null || current.note !== null;
+    const losesReview =
+      !reopenKeepsReview && (current.rating !== null || current.note !== null);
     const reopen = () => {
       const refused = saveChange((db, actor) =>
         reopenBook(db, actor, { bookId: book.id }),
@@ -378,6 +372,7 @@ function useNotFinished(
         action: {
           label: t("finishedToast.undo"),
           onPress: () => {
+            dropClearing(book.id);
             const again = saveChange((db, actor) =>
               finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
             );
