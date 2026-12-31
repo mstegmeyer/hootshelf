@@ -28,6 +28,7 @@ export default defineConfig({
       "src/features/shell/feel.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/shell/picker-handover.test.ts",
+      "src/features/shell/press-guard.test.ts",
       "src/features/reader/footer-bottom.test.ts",
       "src/features/reader/anchor.test.ts",
       "src/features/reader/moves.test.ts",

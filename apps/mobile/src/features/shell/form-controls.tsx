@@ -19,6 +19,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { createPressGuard } from "./press-guard.ts";
 import { Ring } from "./ring.tsx";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
@@ -98,6 +99,7 @@ export function SpringPressable({
   const still = useReducedMotion();
   const ignoresPress = busy || resting;
   const [pressed, setPressed] = useState(false);
+  const [guard] = useState(createPressGuard);
   const pressedIn = useAnimatedStyle(() => ({
     transform: [
       { scale: withSpring(pressed && !still ? 0.97 : 1, buttonSpring) },
@@ -111,9 +113,17 @@ export function SpringPressable({
       // `false` would overwrite the state above, which knows more.
       disabled={(disabled && !ignoresPress) || undefined}
       // Asked only now, so that the press that starts the work is still seen.
-      onPressIn={() => setPressed(!ignoresPress)}
-      onPressOut={() => setPressed(false)}
-      onPress={ignoresPress ? undefined : onPress}
+      onPressIn={() => {
+        setPressed(!ignoresPress);
+        guard.fingerDown(ignoresPress);
+      }}
+      onPressOut={() => {
+        setPressed(false);
+        guard.fingerUp();
+      }}
+      onPress={
+        ignoresPress ? undefined : () => guard.letsThrough() && onPress()
+      }
       style={[style, pressed && pressedStyle, pressedIn]}
     >
       {children}
