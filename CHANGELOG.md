@@ -10,7 +10,7 @@ Older versions are described on the
 
 ### Highlights
 
-- **Web app:** a button shows when saving takes a moment, and the keyboard stays where it was.
+- **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
 
 ## 1.2.1
 
