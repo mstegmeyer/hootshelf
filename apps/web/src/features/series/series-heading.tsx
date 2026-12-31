@@ -1,10 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
@@ -15,9 +15,11 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
-import { ApiError } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
+import { useHeld } from "../../lib/held";
+import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { type Series, useDeleteSeries, useRenameSeries } from "./queries";
+import { heldSeries, type Series, useRenameSeries } from "./queries";
 
 /** The name of the series the library is filtered by, with rename and delete. */
 export function SeriesHeading({
@@ -28,8 +30,31 @@ export function SeriesHeading({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation("series");
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
-  const close = () => setDialog(null);
+  const queryClient = useQueryClient();
+  const { has, hold } = useHeld();
+  const errorMessage = useErrorMessage();
+  const [renaming, setRenaming] = useState(false);
+
+  const remove = () => {
+    hold({
+      keys: [heldSeries(series)],
+      name: series.name,
+      send: (init) =>
+        unwrap(
+          api.series[":id"].$delete({ param: { id: series.id } }, { init }),
+        ),
+      refresh: () =>
+        invalidateHeld(queryClient, "series", queryKeys.series.all),
+      message: t("deleted", { name: series.name }),
+      errorMessage: (error) =>
+        error instanceof ApiError && error.code === "series_not_empty"
+          ? t("notEmpty")
+          : errorMessage(error),
+    });
+    onDeleted();
+  };
+
+  if (has(heldSeries(series))) return null;
 
   return (
     <div className="mb-4 flex items-center gap-1 md:mb-6">
@@ -44,26 +69,18 @@ export function SeriesHeading({
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => setDialog("rename")}>
+          <DropdownMenuItem onSelect={() => setRenaming(true)}>
             {t("rename")}
           </DropdownMenuItem>
           {series.bookCount === 0 && (
-            <DropdownMenuItem onSelect={() => setDialog("delete")}>
-              {t("delete")}
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={remove}>{t("delete")}</DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
       <RenameDialog
         series={series}
-        open={dialog === "rename"}
-        onClose={close}
-      />
-      <DeleteDialog
-        series={series}
-        open={dialog === "delete"}
-        onClose={close}
-        onDeleted={onDeleted}
+        open={renaming}
+        onClose={() => setRenaming(false)}
       />
     </div>
   );
@@ -119,63 +136,6 @@ function RenameDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DeleteDialog({
-  series,
-  open,
-  onClose,
-  onDeleted,
-}: {
-  series: Series;
-  open: boolean;
-  onClose: () => void;
-  onDeleted: () => void;
-}) {
-  const { t } = useTranslation(["series", "common"]);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const errorMessage = useErrorMessage();
-  const remove = useDeleteSeries(series.id, () => {
-    onClose();
-    onDeleted();
-  });
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-        remove.reset();
-      }}
-    >
-      <DialogContent
-        title={t("deleteTitle", { name: series.name })}
-        initialFocus={cancel}
-      >
-        <FormError>
-          {remove.error &&
-            (remove.error instanceof ApiError &&
-            remove.error.code === "series_not_empty"
-              ? t("notEmpty")
-              : errorMessage(remove.error))}
-        </FormError>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            pending={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            {t("deleteSubmit")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
