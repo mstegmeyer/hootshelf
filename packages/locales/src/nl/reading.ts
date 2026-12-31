@@ -19,6 +19,10 @@ export default {
   showAll: "Alles tonen",
   showLess: "Minder tonen",
   loadMore: "Meer laden",
+  movedToast: {
+    page: "“{{title}}” staat op pagina {{page}}",
+    time: "“{{title}}” staat op {{time}}",
+  },
   finishedToast: {
     marked: "“{{title}}” gemarkeerd als gelezen",
     markedOnly: "“{{title}}” gemarkeerd als gelezen. {{reason}}",
@@ -32,10 +36,6 @@ export default {
     message:
       "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
     openBook: "Boek openen",
-  },
-  movedToast: {
-    page: "“{{title}}” staat op pagina {{page}}",
-    time: "“{{title}}” staat op {{time}}",
   },
   format: {
     question: "Hoe heb je het gelezen?",

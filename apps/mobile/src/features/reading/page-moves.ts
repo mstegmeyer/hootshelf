@@ -28,7 +28,9 @@ export type Drawn = {
   openSheet(place?: Place): void;
   isStillAt(move: Move): boolean;
   /** Offers to undo the move although the page is no longer in front. */
-  tellGone(move: Move): void;
+  tellGone(move: Move, takeBack: () => void): void;
+  /** Says that another entry stays the latest, for a page no longer in front. */
+  tellNotSaved(place: Place): void;
   tick(): void;
 };
 
@@ -91,7 +93,10 @@ export function createMoves(first: Drawn) {
   const save = (to: Place, isLeaving: boolean) => {
     const saved = now.save(to, view.lastMove);
     if (saved === null) {
-      if (!isLeaving) openSheet(to);
+      if (!isLeaving) return openSheet(to);
+      // Takes the place of the message about the move before.
+      show({ lastMove: null });
+      now.tellNotSaved(to);
     } else if ("refused" in saved) {
       show({ problem: saved.refused });
     } else {
@@ -124,7 +129,11 @@ export function createMoves(first: Drawn) {
     const { lastMove } = view;
     if (!lastMove) return;
     show({ lastMove: null });
-    if (now.isStillAt(lastMove)) now.tellGone(lastMove);
+    if (!now.isStillAt(lastMove)) return;
+    now.tellGone(lastMove, () => {
+      // Pages read since are in the same entry, and would go with it.
+      if (now.isStillAt(lastMove)) now.undo(lastMove);
+    });
   };
 
   return {

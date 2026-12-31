@@ -22,6 +22,7 @@ import { announce, announceNow } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
+import { goToBook } from "./open-book.ts";
 import { createTouchSense } from "./page-drag.ts";
 import { createMoves, type Drawn } from "./page-moves.ts";
 import { useReadingRefusal } from "./refusal.ts";
@@ -112,7 +113,7 @@ export function usePageMoves({
       const current = getMyReading(localDb, userId, book.id)?.current;
       return current?.status === "reading" && isAt(current, move.to);
     },
-    tellGone: (move) =>
+    tellGone: (move, takeBack) =>
       showSnackbar({
         message:
           "page" in move.to
@@ -121,11 +122,19 @@ export function usePageMoves({
                 title: book.title,
                 time: clock(move.to.time),
               }),
-        action: {
-          label: t("common:action.undo"),
-          onPress: () => undo(move),
-        },
+        action: { label: t("common:action.undo"), onPress: takeBack },
         undoMs: actionTimes.undo,
+      }),
+    tellNotSaved: (to) =>
+      showSnackbar({
+        message: t("notSavedToast.message", {
+          title: book.title,
+          place: placeText("page" in to ? to.page : to.time),
+        }),
+        action: {
+          label: t("notSavedToast.openBook"),
+          onPress: () => goToBook(book.id),
+        },
       }),
     tick: () => feel("tick"),
   };

@@ -20,6 +20,10 @@ export default {
   showAll: "Mostrar todo",
   showLess: "Mostrar menos",
   loadMore: "Cargar más",
+  movedToast: {
+    page: "“{{title}}” está en la página {{page}}",
+    time: "“{{title}}” está en {{time}}",
+  },
   finishedToast: {
     marked: "“{{title}}” marcado como leído",
     markedOnly: "“{{title}}” marcado como leído. {{reason}}",
@@ -33,10 +37,6 @@ export default {
     message:
       "No se ha guardado para “{{title}}”: {{place}}. Una entrada de hoy está más avanzada.",
     openBook: "Abrir libro",
-  },
-  movedToast: {
-    page: "“{{title}}” está en la página {{page}}",
-    time: "“{{title}}” está en {{time}}",
   },
   format: {
     question: "¿Cómo lo has leído?",

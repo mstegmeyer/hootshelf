@@ -26,7 +26,8 @@ function book(changed: Partial<Drawn> = {}) {
     undo: vi.fn(),
     openSheet: vi.fn(),
     isStillAt: vi.fn(() => true),
-    tellGone: vi.fn(),
+    tellGone: vi.fn((_move: Move, _takeBack: () => void) => {}),
+    tellNotSaved: vi.fn(),
     tick: vi.fn(),
   };
   const drawn: Drawn = {
@@ -319,7 +320,9 @@ describe("another page in front", () => {
     blur();
     expect(moves.view().lastMove).toBeNull();
     moves.leave();
-    expect(tellGone).toHaveBeenCalledExactlyOnceWith(moveTo({ page: 120 }));
+    expect(tellGone.mock.calls.map(([move]) => move)).toEqual([
+      moveTo({ page: 120 }),
+    ]);
   });
 
   it("saves what is typed or stepped first", () => {
@@ -347,13 +350,43 @@ describe("another page in front", () => {
     expect(tellGone).toHaveBeenCalledOnce();
   });
 
-  it("gets no sheet for a place below another entry", () => {
-    const { moves, openSheet, tellGone } = book({ save: () => null });
+  it("takes the move back only while the book is still there", () => {
+    const { moves, undo, tellGone, isStillAt } = book();
+    moves.grab();
+    moves.letGo(20);
+    moves.leave();
+    const takeBack = tellGone.mock.calls[0]?.[1];
+    // A page turned since has raised the same entry, which Undo would remove.
+    isStillAt.mockReturnValue(false);
+    takeBack?.();
+    expect(undo).not.toHaveBeenCalled();
+    isStillAt.mockReturnValue(true);
+    takeBack?.();
+    expect(undo).toHaveBeenCalledExactlyOnceWith(moveTo({ page: 120 }));
+  });
+
+  it("is told of a place below another entry, and gets no sheet", () => {
+    const { moves, openSheet, tellNotSaved } = book({ save: () => null });
     moves.open();
     moves.type("50");
     moves.leave();
+    moves.step("ArrowRight");
+    moves.leave();
     expect(openSheet).not.toHaveBeenCalled();
+    expect(tellNotSaved.mock.calls).toEqual([[{ page: 50 }], [{ page: 101 }]]);
+  });
+
+  it("hears of that place rather than of the move before it", () => {
+    const { moves, save, tellGone, tellNotSaved } = book();
+    moves.grab();
+    moves.letGo(20);
+    save.mockReturnValue(null as never);
+    moves.open();
+    moves.type("50");
+    moves.leave();
+    expect(tellNotSaved).toHaveBeenCalledOnce();
     expect(tellGone).not.toHaveBeenCalled();
+    expect(moves.view().lastMove).toBeNull();
   });
 
   it("gets no message when the book has moved on since", () => {
