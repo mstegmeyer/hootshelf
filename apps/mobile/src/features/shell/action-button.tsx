@@ -14,7 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useErrorMessage } from "../server/call.ts";
-import { type ActionWord, actionWord } from "./action-word.ts";
+import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
 import { feel } from "./feel.ts";
 import { buttonSpring, SpringPressable } from "./form-controls.tsx";
@@ -35,9 +35,9 @@ const wordIn = FadeInDown.springify()
   .withInitialValues({ opacity: 0, transform: [{ translateY: 9 }] });
 
 /**
- * A button that says how its action went and then offers to take it back. It
- * is as wide as its longest word from the start, so it never moves what
- * stands beside it.
+ * A button that says how its action went and then offers to take it back, if
+ * the action has an undo. It is as wide as its longest word from the start, so
+ * it never moves what stands beside it.
  */
 export function ActionButton({
   action,
@@ -106,10 +106,10 @@ export function ActionButton({
       onPress={action.press}
     >
       <View>
-        {Object.entries(texts).map(([each, text]) => (
+        {possibleWords(action.undoMs !== undefined).map((each) => (
           <View key={each} style={[styles.word, styles.onlyWidth]}>
             <View style={styles.mark} />
-            <Text style={labelStyle}>{text}</Text>
+            <Text style={labelStyle}>{texts[each]}</Text>
           </View>
         ))}
         <LayoutAnimationConfig skipEntering>
@@ -139,7 +139,7 @@ function Mark({
 }: {
   word: ActionWord;
   working: boolean;
-  undoMs: number;
+  undoMs?: number;
   icon?: SymbolName;
   color: string;
 }) {

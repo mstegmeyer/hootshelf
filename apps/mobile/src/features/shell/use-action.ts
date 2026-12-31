@@ -20,6 +20,7 @@ type Undoable<T> = {
    * The last one given is used even when a later render gives none.
    */
   undo(result: T): Promise<unknown>;
+  undoMs?: number;
   /** What the message at the bottom says, with "Undo", once the button is gone. */
   gone?: string;
 };
@@ -28,14 +29,13 @@ export type ActionOptions<T> = {
   run(): Promise<T>;
   /** The data is final: the offer to undo is over or was used, or there is none. */
   settled?(result: T): void;
-  undoMs?: number;
-} & (Undoable<T> | { undo?: undefined; gone?: undefined });
+} & (Undoable<T> | { [Key in keyof Undoable<T>]?: undefined });
 
 /** What `useAction` returns, for `ActionButton` to draw. */
 export type ButtonAction = ActionView & {
   press(): void;
-  /** How long the undo is on offer. */
-  undoMs: number;
+  /** How long the undo is on offer; missing when there is none. */
+  undoMs?: number;
 };
 
 type Drawn<T> = {
@@ -62,7 +62,8 @@ export function createButtonAction<T>(first: Drawn<T>) {
     if (next.options.undo) undoable = next.options;
   };
   drawn(first);
-  const undoMs = first.options.undoMs ?? actionTimes.undo;
+  const undoMs =
+    first.options.undo && (first.options.undoMs ?? actionTimes.undo);
 
   const undoFromMessage = (undo: () => Promise<void>) => {
     undo().catch((error) =>

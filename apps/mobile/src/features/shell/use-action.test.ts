@@ -135,6 +135,11 @@ describe("what it was last drawn with", () => {
       actionTimes.undo,
     );
   });
+
+  it("has no time for an undo that there is not", () => {
+    const action = createButtonAction(drawnWith({ run: async () => "loan" }));
+    expect(action.undoMs).toBeUndefined();
+  });
 });
 
 describe("a `settled` that throws", () => {
