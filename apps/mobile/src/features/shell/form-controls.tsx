@@ -133,7 +133,7 @@ export function SpringPressable({
 }
 
 /** Whether something has been under way long enough to say so. */
-function useTakesLong(busy: boolean) {
+export function useTakesLong(busy: boolean) {
   const [long, setLong] = useState(false);
   useEffect(() => {
     if (!busy) return;
