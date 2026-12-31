@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
-import { type HeldKey, useHeld } from "../../lib/held";
+import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import type { CurrentReading } from "./queries";
 
@@ -51,6 +51,16 @@ const ignoreChanged = (error: Error) => {
 export function useIsCleared() {
   const { has } = useHeld();
   return (read: Seen | null) => read !== null && has(statusKey(read));
+}
+
+/**
+ * Takes the clearings of a book back, for whatever sets its status: that can
+ * become the cleared one again, which would then go although it is new.
+ * False while one is being sent.
+ */
+export function useDropClearing() {
+  const { undo } = useHeldDeletions();
+  return (bookId: string) => undo(clearingKey(bookId));
 }
 
 /** Clears the status of a book in a while, until when it can be undone. */

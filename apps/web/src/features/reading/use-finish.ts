@@ -11,7 +11,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { fetchBook } from "../books/queries";
-import { useClearStatus } from "./clear-status";
+import { useClearStatus, useDropClearing } from "./clear-status";
 import { formatsOf, useFormatQuestion } from "./format-question";
 import { type CurrentReading, type MyReading, refreshReading } from "./queries";
 import { useReviewDialog } from "./review";
@@ -30,6 +30,7 @@ export function useConfirmFinished() {
   const { t } = useTranslation("reading");
   const queryClient = useQueryClient();
   const clearStatus = useClearStatus();
+  const dropClearing = useDropClearing();
   const toast = useToast();
   const openReview = useReviewDialog();
   const askFormat = useFormatQuestion();
@@ -40,6 +41,7 @@ export function useConfirmFinished() {
     plan: NonNullable<UndoFinish>,
     finishedId: string,
   ) => {
+    dropClearing(bookId);
     try {
       if (plan.kind === "reopen") {
         await unwrap(
@@ -141,9 +143,11 @@ export function useFinish() {
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
   const sendRemoved = useSendRemoved();
+  const dropClearing = useDropClearing();
 
   return useMutation({
     mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
+      dropClearing(book.id);
       await sendRemoved(book.id);
       return unwrap(
         api.reading.books[":bookId"].finish.$post({
