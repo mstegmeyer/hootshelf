@@ -173,6 +173,27 @@ describe("flush", () => {
     expect(store.keys().size).toBe(0);
   });
 
+  it("waits for the other things when a callback throws", async () => {
+    const sent = Promise.withResolvers<void>();
+    const flushed = vi.fn();
+    store.hold({
+      keys: ["copy:1"],
+      send: () => Promise.reject(new Error("lent")),
+      failed: () => {
+        throw new Error("no toast");
+      },
+    });
+    store.hold({ keys: ["loan:1"], send: () => sent.promise, failed });
+    store.flush().then(flushed, flushed);
+    await clock.advance(0);
+    expect(flushed).not.toHaveBeenCalled();
+    expect([...store.keys()]).toEqual(["loan:1"]);
+    sent.resolve();
+    await clock.advance(0);
+    expect(flushed).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(store.keys().size).toBe(0);
+  });
+
   it("waits for what is already being sent", async () => {
     const sent = Promise.withResolvers<void>();
     const send = vi.fn(() => sent.promise);

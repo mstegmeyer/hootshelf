@@ -82,7 +82,10 @@ export function createHeldStore(clock: Clock) {
     },
     /** Sends everything now, and waits for what is already being sent. */
     async flush({ leaving } = { leaving: false }) {
-      await Promise.all([...entries].map((entry) => sendOnce(entry, leaving)));
+      // Settled, because a `failed` that throws must not end the wait early.
+      await Promise.allSettled(
+        [...entries].map((entry) => sendOnce(entry, leaving)),
+      );
     },
     keys: () => keys,
     subscribe(listener: () => void) {
