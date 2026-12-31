@@ -132,7 +132,8 @@ function useTakesLong(busy: boolean) {
       setLong(false);
     };
   }, [busy]);
-  return long;
+  // The timer's state ends one drawing after the work.
+  return busy && long;
 }
 
 type FormButtonProps = {
