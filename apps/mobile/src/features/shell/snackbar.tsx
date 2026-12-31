@@ -1,5 +1,5 @@
 import { actionTimes } from "@hootshelf/core";
-import { useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
@@ -50,15 +50,23 @@ const rise = () => {
   };
 };
 
-let present: ((snack: Snack) => void) | undefined;
+type Shown = { snack: Snack; id: number; closed: boolean };
+
+const closing = (id: number) => (messages: Shown[]) =>
+  messages.map((message) =>
+    message.id === id ? { ...message, closed: true } : message,
+  );
+
+let present: ((snack: Snack) => () => void) | undefined;
 
 /**
  * Shows a short message above the tab bar and the mini player, in place of
  * the one shown before, as long as its undo is on offer or for six seconds;
- * while a screen reader is on it stays until dismissed.
+ * while a screen reader is on it stays until dismissed. Returns a function
+ * that closes this message earlier, and does nothing once it is gone.
  */
-export function showSnackbar(snack: Snack) {
-  present?.(snack);
+export function showSnackbar(snack: Snack): () => void {
+  return present?.(snack) ?? (() => {});
 }
 
 export function useScreenReader() {
@@ -86,8 +94,8 @@ export function useScreenReader() {
  */
 export function SnackbarHost({ bottom }: { bottom: number }) {
   const styles = useThemed(themedStyles);
-  // The last one is shown, those before it are on their way out.
-  const [messages, setMessages] = useState<(Snack & { id: number })[]>([]);
+  // The last one is shown, those before it and closed ones are on their way out.
+  const [messages, setMessages] = useState<Shown[]>([]);
   const screenReader = useScreenReader();
   const insets = useSafeAreaInsets();
 
@@ -95,16 +103,14 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
     let id = 0;
     present = (snack) => {
       id += 1;
-      const message = { ...snack, id };
+      const message = { snack, id, closed: false };
       setMessages((before) => [...before, message]);
+      return () => setMessages(closing(message.id));
     };
     return () => {
       present = undefined;
     };
   }, []);
-
-  const remove = (snack: Snack) =>
-    setMessages((before) => before.filter((message) => message !== snack));
 
   return (
     <View
@@ -121,10 +127,11 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
       {messages.map((message, index) => (
         <Message
           key={message.id}
-          snack={message}
-          replaced={index < messages.length - 1}
+          id={message.id}
+          snack={message.snack}
+          leaves={message.closed || index < messages.length - 1}
           screenReader={screenReader}
-          onGone={remove}
+          setMessages={setMessages}
         />
       ))}
     </View>
@@ -136,22 +143,23 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
  * only then can it be told to take no more touches.
  */
 function Message({
+  id,
   snack,
-  replaced,
+  leaves,
   screenReader,
-  onGone,
+  setMessages,
 }: {
+  id: number;
   snack: Snack;
-  /** A newer message has come. */
-  replaced: boolean;
+  /** It was closed, or a newer message has come. */
+  leaves: boolean;
   screenReader: boolean;
-  onGone: (snack: Snack) => void;
+  setMessages: Dispatch<SetStateAction<Shown[]>>;
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
-  const [closed, setClosed] = useState(false);
-  const leaves = closed || replaced;
+  const close = () => setMessages(closing(id));
   // Large words need the whole width, so the buttons may go under them.
   const wrapped =
     useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
@@ -163,18 +171,21 @@ function Message({
   useEffect(() => {
     if (leaves || screenReader) return;
     const timer = setTimeout(
-      () => setClosed(true),
+      () => setMessages(closing(id)),
       snack.undoMs ?? actionTimes.undo,
     );
     return () => clearTimeout(timer);
-  }, [snack, leaves, screenReader]);
+  }, [id, snack, leaves, screenReader, setMessages]);
 
   useEffect(() => {
     if (!leaves) return;
     // The fade runs on another thread and may begin after this timer.
-    const timer = setTimeout(() => onGone(snack), 2 * leaving.duration);
+    const timer = setTimeout(
+      () => setMessages((before) => before.filter((one) => one.id !== id)),
+      2 * leaving.duration,
+    );
     return () => clearTimeout(timer);
-  }, [snack, leaves, onGone]);
+  }, [id, leaves, setMessages]);
 
   const fading = useAnimatedStyle(() => ({
     opacity: withTiming(leaves ? 0 : 1, leaving),
@@ -219,7 +230,7 @@ function Message({
                 endsAfter={screenReader ? undefined : snack.undoMs}
                 onPress={() => {
                   if (leaves) return;
-                  setClosed(true);
+                  close();
                   action.onPress();
                 }}
               />
@@ -228,7 +239,7 @@ function Message({
               <SnackButton
                 label={t("toast.close")}
                 color={actionColor}
-                onPress={() => setClosed(true)}
+                onPress={close}
               />
             )}
           </View>
