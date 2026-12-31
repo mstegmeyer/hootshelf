@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   editLoan,
   finishBook,
@@ -9,11 +9,15 @@ import {
   setReadingStatus,
   setReview,
 } from "./queue.ts";
-import { listRefused, waitingIds } from "./queue-list.ts";
+import { listRefused, queuedNext, waitingIds } from "./queue-list.ts";
 import { getMyReading } from "./reading.ts";
 import { sync } from "./sync.ts";
 import { ok } from "./test/fixture.ts";
 import { expectSynced, setup } from "./test/queue-setup.ts";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("what screens need", () => {
   test("marks what waits to be sent until it is sent", async () => {
@@ -49,6 +53,29 @@ describe("what screens need", () => {
       loans: new Set(),
       copies: new Set(),
     });
+  });
+
+  test("tells apart what waits since a moment and what came later", async () => {
+    const h = await setup();
+    const at = (seconds: number) => Date.UTC(2026, 10, 20, 10, 0, seconds);
+    const log = (seconds: number, page: number) => {
+      vi.useFakeTimers({ toFake: ["Date"], now: at(seconds) });
+      return logProgress(h.db, h.actor, {
+        bookId: h.books.dune,
+        date: "2026-11-20",
+        page,
+      });
+    };
+    expect(queuedNext(h.db, at(0))).toBeNull();
+    const first = log(5, 200);
+    const second = log(7, 210);
+
+    expect(waitingIds(h.db, at(4)).progress).toEqual(new Set());
+    expect(waitingIds(h.db, at(5)).progress).toEqual(new Set([first]));
+    expect(waitingIds(h.db, at(7)).progress).toEqual(new Set([first, second]));
+    expect(queuedNext(h.db, at(4))).toBe(at(5));
+    expect(queuedNext(h.db, at(5))).toBe(at(7));
+    expect(queuedNext(h.db, at(7))).toBeNull();
   });
 
   test("lists a refused change with what was typed into it", async () => {
