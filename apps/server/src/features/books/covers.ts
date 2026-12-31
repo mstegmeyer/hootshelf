@@ -203,7 +203,7 @@ export async function fillCoverTonesOnce(db: Db, paths: Paths) {
     .where(and(isNotNull(book.coverPath), isNull(book.coverTone)))
     .all();
   let read = 0;
-  let unreadable = 0;
+  const unreadable: string[] = [];
   for (const { bookId, coverPath } of covers) {
     const file = join(paths.coversDir, fileName(coverPath, "thumb"));
     // The book may get another cover, or go, before this one is read.
@@ -211,10 +211,8 @@ export async function fillCoverTonesOnce(db: Db, paths: Paths) {
     const tone = await withSharp(async (sharp) =>
       toneOfThumbnail(sharp, await readFile(file)),
     ).catch((error) => {
-      if (db.select({ id: book.id }).from(book).where(hasItStill).get()) {
-        console.warn(`Tone of cover ${coverPath} not found: ${error}`);
-        unreadable++;
-      }
+      if (db.select({ id: book.id }).from(book).where(hasItStill).get())
+        unreadable.push(`Tone of cover ${coverPath} not found: ${error}`);
       return undefined;
     });
     if (tone !== undefined) read++;
@@ -225,6 +223,12 @@ export async function fillCoverTonesOnce(db: Db, paths: Paths) {
       .where(hasItStill)
       .run();
   }
-  if (unreadable > 0 && read === 0) return;
+  if (unreadable.length > 0 && read === 0) {
+    console.warn(
+      `None of the covers without a tone (${unreadable.length}) could be read, the next start tries again. ${unreadable[0]}`,
+    );
+    return;
+  }
+  for (const warning of unreadable) console.warn(warning);
   setMeta(db, coverTonesFilledKey, "1");
 }

@@ -281,18 +281,20 @@ describe("filling the tones of older covers", () => {
 
   it("tries again at the next start when it could read none of them", async () => {
     const { id, save, toneOfBook, forgetTones, fill, ...app } = await covers();
+    const other = await app.addBook({ title: "Emma" });
+    app.breakThumbnail(await save(other.id, await picture(blue)));
     const coverPath = await save(id, await picture(red));
     const thumbnail = readFileSync(app.thumbnailFile(coverPath));
     app.breakThumbnail(coverPath);
     forgetTones();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await fill();
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    expect(warn.mock.calls).toEqual([[expect.stringContaining("(2)")]]);
     expect(toneOfBook(id)).toBeNull();
 
     writeFileSync(app.thumbnailFile(coverPath), thumbnail);
     await fill();
+    warn.mockRestore();
     expectRed(toneOfBook(id));
   });
 });
