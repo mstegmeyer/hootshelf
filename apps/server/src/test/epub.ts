@@ -190,6 +190,40 @@ export function epubWithEntries(title: string, extra: number) {
 }
 
 /**
+ * An EPUB whose table of contents names one stored entry of `bytes` bytes
+ * `times` times, each time with an unpacked size of 0.
+ */
+export function epubWithSharedEntry(
+  title: string,
+  bytes: number,
+  times: number,
+) {
+  const nameOf = (index: number) =>
+    `OEBPS/shared/${String(index).padStart(5, "0")}`;
+  const zip = Buffer.from(
+    zipSync({
+      ...unzipSync(buildEpub({ title })),
+      [nameOf(0)]: [new Uint8Array(bytes), { level: 0 }],
+    }),
+  );
+  const end = zip.length - 22;
+  const directory = zip.readUInt32LE(end + 16);
+  const record = zip.subarray(zip.lastIndexOf(nameOf(0)) - 46, end);
+  const copies = Array.from({ length: times - 1 }, (_, index) => {
+    const copy = Buffer.from(record);
+    copy.writeUInt32LE(0, 24);
+    copy.write(nameOf(index + 1), 46);
+    return copy;
+  });
+  const tail = Buffer.from(zip.subarray(end));
+  const count = zip.readUInt16LE(end + 10) + copies.length;
+  tail.writeUInt16LE(count, 8);
+  tail.writeUInt16LE(count, 10);
+  tail.writeUInt32LE(end - directory + copies.length * record.length, 12);
+  return new Uint8Array(Buffer.concat([zip.subarray(0, end), ...copies, tail]));
+}
+
+/**
  * A ZIP bomb: an EPUB with one more entry of `unpacked` zero bytes, deflated
  * honestly at about 1000 to 1 without holding the zeros in memory.
  */

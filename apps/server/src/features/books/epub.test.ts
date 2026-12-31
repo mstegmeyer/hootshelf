@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEpub,
   epubWithEntries,
+  epubWithSharedEntry,
   image,
   zipBombEpub,
 } from "../../test/epub.ts";
@@ -207,6 +208,15 @@ describe("ZIP bombs", () => {
     const epub = zipBombEpub("Bomb", maxUnpackedBytes + 1024 * 1024);
     expect(epub.length).toBeLessThan(1024 * 1024);
     expect(() => readEpub(epub)).toThrow("Too large when unpacked");
+  });
+
+  it("refuses an EPUB whose entries share their bytes", () => {
+    const megabyte = 1024 * 1024;
+    expect(readEpub(epubWithSharedEntry("Fine", megabyte, 1)).title).toBe(
+      "Fine",
+    );
+    const epub = epubWithSharedEntry("Shared", megabyte, 3);
+    expect(() => readEpub(epub)).toThrow("Entries larger than the file");
   });
 });
 

@@ -91,16 +91,22 @@ function open(bytes: Uint8Array): Epub {
   const stored = new Set<string>();
   let files: Record<string, Uint8Array>;
   let count = 0;
+  let packed = 0;
   let unpacked = 0;
   try {
     files = unzipSync(bytes, {
-      // Runs before each entry is inflated, with the size its header gives,
-      // which bounds the memory fflate allocates for it.
+      // Runs before each entry is unpacked. fflate allocates the size that the
+      // header gives for an inflated entry, the packed one for a stored entry.
       filter: (file) => {
         count += 1;
-        unpacked += file.originalSize;
+        packed += file.size;
+        unpacked += Math.max(file.size, file.originalSize);
         if (count > maxEntries) {
           throw new EpubError(`More than ${maxEntries} entries`);
+        }
+        // Only entries that share their bytes add up to more.
+        if (packed > bytes.length) {
+          throw new EpubError("Entries larger than the file");
         }
         if (unpacked > maxUnpackedBytes) {
           throw new EpubError("Too large when unpacked");
