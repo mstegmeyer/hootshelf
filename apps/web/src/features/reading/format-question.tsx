@@ -103,11 +103,12 @@ function FormatChoices({
           <button
             key={value}
             type="button"
-            disabled={save.isPending}
-            onClick={() =>
-              save.mutate(value, { onSuccess: () => onClose(value) })
-            }
-            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar disabled:cursor-default disabled:opacity-60"
+            aria-disabled={save.isPending}
+            onClick={() => {
+              if (save.isPending) return;
+              save.mutate(value, { onSuccess: () => onClose(value) });
+            }}
+            className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border px-3.5 py-2 text-left hover:bg-sidebar aria-disabled:cursor-default aria-disabled:opacity-60"
           >
             <FormatIcon format={value} size={20} />
             <span className="flex min-w-0 flex-col">

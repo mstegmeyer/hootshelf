@@ -60,7 +60,7 @@ export function EbookUpload({
         label={t("upload.choose")}
         hint={t("upload.hint")}
         accept={ebookTypes}
-        disabled={upload.isPending}
+        pending={upload.isPending}
         fileName={chosen}
         onChange={(event) => {
           const file = event.target.files?.[0];

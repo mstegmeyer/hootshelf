@@ -20,7 +20,7 @@ import { BookCover } from "../books/book-cover";
 import type { ChangeMark, MarkAction } from "./queries";
 
 const textButton =
-  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover disabled:cursor-default disabled:opacity-60";
+  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover aria-disabled:cursor-default aria-disabled:opacity-60";
 
 /** One book of a wishlist, with what the reader of the list can do with it. */
 export function WishCard({
@@ -83,7 +83,9 @@ export function WishCard({
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
-  const run = (action: MarkAction) => mutation.mutate(action);
+  const run = (action: MarkAction) => {
+    if (!mutation.isPending) mutation.mutate(action);
+  };
   // Somebody else's gift needs no second buyer.
   const buy = isbn && mark !== "taken" && mark !== undefined;
 
@@ -106,7 +108,7 @@ export function WishCard({
         {mark === null && (
           <Button
             aria-label={t("mark.takeNamed", { title: book.title })}
-            disabled={mutation.isPending}
+            pending={mutation.isPending}
             onClick={() => run("take")}
             className="mt-1 h-11"
           >
@@ -121,8 +123,10 @@ export function WishCard({
             <button
               type="button"
               aria-label={t("mark.freeNamed", { title: book.title })}
-              disabled={mutation.isPending}
-              onClick={() => setAsking(true)}
+              aria-disabled={mutation.isPending}
+              onClick={() => {
+                if (!mutation.isPending) setAsking(true);
+              }}
               className={textButton}
             >
               {t("mark.free")}
@@ -138,7 +142,7 @@ export function WishCard({
             <button
               type="button"
               aria-label={t("mark.undoNamed", { title: book.title })}
-              disabled={mutation.isPending}
+              aria-disabled={mutation.isPending}
               onClick={() => run("undo")}
               className={textButton}
             >

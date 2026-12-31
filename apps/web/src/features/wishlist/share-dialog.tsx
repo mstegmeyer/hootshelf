@@ -25,7 +25,7 @@ const muted = "text-ink-muted text-sm leading-5";
 const fieldClass =
   "w-full rounded-lg border border-control bg-surface px-3 text-sm";
 const textButton =
-  "min-h-11 cursor-pointer font-semibold text-sm disabled:cursor-default disabled:opacity-60";
+  "min-h-11 cursor-pointer font-semibold text-sm aria-disabled:cursor-default aria-disabled:opacity-60";
 
 export function ShareWishlistDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("wishlist");
@@ -118,7 +118,7 @@ function ShareWishlist() {
       <Button
         key="link"
         variant={homeOnly ? "secondary" : "primary"}
-        disabled={pending}
+        pending={pending}
         onClick={onClick}
       >
         {label}
@@ -206,16 +206,20 @@ function ShareWishlist() {
           <div className="flex flex-wrap justify-between gap-x-4 border-border border-t pt-2">
             <button
               type="button"
-              onClick={() => setConfirming("newLink")}
-              disabled={create.isPending}
+              onClick={() => {
+                if (!create.isPending) setConfirming("newLink");
+              }}
+              aria-disabled={create.isPending}
               className={cn(textButton, "text-accent")}
             >
               {t("newLink.action")}
             </button>
             <button
               type="button"
-              onClick={() => setConfirming("switchOff")}
-              disabled={switchOff.isPending}
+              onClick={() => {
+                if (!switchOff.isPending) setConfirming("switchOff");
+              }}
+              aria-disabled={switchOff.isPending}
               className={cn(textButton, "text-danger")}
             >
               {t("switchOff.action")}

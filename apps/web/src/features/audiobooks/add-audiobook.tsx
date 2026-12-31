@@ -79,14 +79,14 @@ export function AddAudiobook({
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
-            disabled={busy}
+            blocked={busy}
             onClick={() => filesInput.current?.click()}
           >
             {t("add.chooseFiles")}
           </Button>
           <Button
             variant="secondary"
-            disabled={busy}
+            blocked={busy}
             onClick={() => folderInput.current?.click()}
           >
             {t("add.chooseFolder")}
@@ -147,12 +147,13 @@ export function AddAudiobook({
               >
                 <button
                   type="button"
-                  disabled={busy}
+                  aria-disabled={busy}
                   onClick={() => {
+                    if (busy) return;
                     onChoose?.();
                     stage.mutate(item.name);
                   }}
-                  className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar disabled:opacity-60"
+                  className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar aria-disabled:cursor-default aria-disabled:opacity-60"
                 >
                   <Headphones
                     aria-hidden

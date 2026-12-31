@@ -7,7 +7,8 @@ import { buttonVariants } from "./button";
  * Picks a file. The browser's own input is visually hidden but stays the
  * focusable control (keyboard and screen readers see a file field named
  * `label`); a label styled as the secondary button opens it, and the chosen
- * file's name is shown beside it.
+ * file's name is shown beside it. While it is `pending` it opens nothing, but
+ * keeps the focus.
  */
 export function FileButton({
   label,
@@ -15,7 +16,7 @@ export function FileButton({
   fileName,
   onChange,
   invalid,
-  disabled,
+  pending,
   accept,
 }: {
   label: string;
@@ -24,7 +25,7 @@ export function FileButton({
   fileName?: string | null;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   invalid?: boolean;
-  disabled?: boolean;
+  pending?: boolean;
   accept?: string;
 }) {
   const { t } = useTranslation("common");
@@ -42,7 +43,10 @@ export function FileButton({
           id={id}
           type="file"
           accept={accept}
-          disabled={disabled}
+          aria-disabled={pending}
+          onClick={(event) => {
+            if (pending) event.preventDefault();
+          }}
           aria-labelledby={`${id}-label`}
           aria-describedby={`${id}-name${hint ? ` ${id}-hint` : ""}`}
           aria-invalid={invalid || undefined}
@@ -55,7 +59,7 @@ export function FileButton({
             buttonVariants({ variant: "secondary" }),
             "peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-2",
             invalid && "border-danger",
-            disabled && "pointer-events-none opacity-60",
+            pending && "pointer-events-none opacity-60",
           )}
         >
           {t("form.chooseFile")}
