@@ -22,6 +22,7 @@ export {
   suggestBooks,
 } from "./library.ts";
 export { loadLocations, pathsOf, withDescendants } from "./locations.ts";
+export { libraryShelves } from "./shelves.ts";
 export {
   finishedIn,
   finishedUndated,

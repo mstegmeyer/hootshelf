@@ -111,6 +111,7 @@ export type LibrarySource = LocationSource & {
       contactId: string;
       startedOn: string;
       endedOn: string | null;
+      dueOn: string | null;
     }
   >;
   reading: TableWith<
@@ -704,11 +705,14 @@ export function coverUrls(
   };
 }
 
-/** Copies (of these books, or all) with the person each is lent to now. */
+/**
+ * Copies (of these books, given by their ids or a select of them, or all) with
+ * the person each is lent to now.
+ */
 export function copiesWithLoans(
   db: Database,
   source: LibrarySource,
-  bookIds?: string[],
+  bookIds?: string[] | SQLWrapper,
 ) {
   const { contact, copy, loan } = source;
   return db
@@ -718,8 +722,10 @@ export function copiesWithLoans(
       locationId: copy.locationId,
       format: copy.format,
       note: copy.note,
+      loanId: loan.id,
       contactName: contact.name,
       lentSince: loan.startedOn,
+      dueOn: loan.dueOn,
     })
     .from(copy)
     .leftJoin(loan, and(eq(loan.copyId, copy.id), isActiveLend(source)))

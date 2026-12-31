@@ -121,6 +121,12 @@ export const libraryFacets = (
   filters: queries.LibraryFilters,
 ) => queries.libraryFacets(db, librarySource, userId, filters);
 
+export const libraryShelves = (
+  db: Db,
+  userId: string,
+  query: queries.LibraryFilters & { sort?: queries.LibrarySort },
+) => queries.libraryShelves(db, librarySource, userId, query);
+
 export const suggestBooks = (db: Db, userId: string, q: string) =>
   queries.suggestBooks(db, librarySource, userId, q);
 

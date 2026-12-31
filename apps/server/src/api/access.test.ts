@@ -181,6 +181,7 @@ const openToAllKeys = [
   "GET /api/v1/books/facets",
   "GET /api/v1/books/known",
   "GET /api/v1/books/languages",
+  "GET /api/v1/books/shelves",
   "GET /api/v1/books/suggestions",
   "GET /api/v1/books/summary",
   "GET /api/v1/contacts",

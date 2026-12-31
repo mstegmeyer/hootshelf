@@ -169,6 +169,7 @@ describe("a cover's tone", () => {
     };
     for (const path of [
       "/books",
+      "/books/shelves",
       "/reading/current",
       "/reading/household/current",
       "/reading/household/activity",
