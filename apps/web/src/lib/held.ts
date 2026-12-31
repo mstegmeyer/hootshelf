@@ -116,6 +116,12 @@ export function createHeldDeletions(queryClient: QueryClient) {
         },
       });
       if (isNew && message) {
+        const isOver = () => !keys.some((key) => store.keys().has(key));
+        const stop = store.subscribe(() => {
+          if (!isOver()) return;
+          stop();
+          closeMessage?.();
+        });
         closeMessage = shown.toast({
           message,
           undo: {

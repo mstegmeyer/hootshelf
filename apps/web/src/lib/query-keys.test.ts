@@ -324,6 +324,21 @@ describe("invalidations", () => {
       expect(client.getQueryState(search)?.isInvalidated).toBe(true);
     });
 
+    it("leaves out the lists with more filters than an exact one", async () => {
+      const client = createClient();
+      const all = queryKeys.library.books({});
+      const books = vi.fn(async () => ["Dune"]);
+      const found = vi.fn(async () => ["Dune"]);
+      await client.prefetchQuery({ queryKey: all, queryFn: books });
+      await client.prefetchQuery({
+        queryKey: queryKeys.library.books({ q: "dune" }),
+        queryFn: found,
+      });
+      await invalidateHeld(client, "booksRemoved", all, { exact: true });
+      expect(books).toHaveBeenCalledTimes(2);
+      expect(found).toHaveBeenCalledOnce();
+    });
+
     it("is over when the list is not kept any more", async () => {
       const client = new QueryClient();
       await invalidateHeld(client, "genres", list);

@@ -205,6 +205,16 @@ describe("a message at the bottom", () => {
     expect(toasts).toHaveLength(1);
   });
 
+  it("goes when all of it was taken back elsewhere", () => {
+    const { deletions, closeToast, hold } = setup();
+    hold({ keys: ["genre:1"] });
+    hold({ keys: ["book:1", "book:2"], message: "2 books removed" });
+    deletions.undo("genre:1");
+    expect(closeToast).not.toHaveBeenCalled();
+    deletions.undo("book:2");
+    expect(closeToast).toHaveBeenCalledOnce();
+  });
+
   it("goes the moment the deletion is sent, and is too late from then on", async () => {
     const { deletions, toasts, closeToast, send, hold, pass } = setup();
     send.mockReturnValue(new Promise(() => {}));
