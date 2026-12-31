@@ -14,7 +14,9 @@ type Face = Exclude<ActionPhase, "pressed" | "working">;
 /**
  * A button that says how it went and then offers to take it back. All its
  * words lie on top of each other, so from the start it is as wide as the
- * longest and never moves what stands beside it. Put an `ActionReason` near it.
+ * longest and never moves what stands beside it. After a failure it only says
+ * "Try again": the page has to put an `ActionReason` beside or under it, which
+ * shows the reason and is all that a screen reader says about the failure.
  */
 export function ActionButton({
   action,
@@ -22,15 +24,15 @@ export function ActionButton({
   words,
   variant,
   className,
-  "aria-label": label,
+  about,
 }: {
   action: Action;
   icon?: ReactNode;
   words: { idle: string; done: string };
   variant?: ComponentProps<typeof Button>["variant"];
   className?: string;
-  /** Tells the button from others like it until it is pressed. */
-  "aria-label"?: string;
+  /** The thing it acts on, such as a book's title, for one of several alike. */
+  about?: string;
 }) {
   const { t } = useTranslation("common");
   const { phase, undoMs } = action;
@@ -45,6 +47,9 @@ export function ActionButton({
     undone: t("action.undone"),
     failed: t("errors.retry"),
   };
+  const spoken = about
+    ? t("action.about", { word: word[shown], about })
+    : word[shown];
   const workingRing = phase === "working" && (
     <span className="absolute flex animate-ring-in">
       <Ring phase="working" />
@@ -66,7 +71,7 @@ export function ActionButton({
     <>
       <Button
         variant={variant}
-        aria-label={shown === "idle" ? label : undefined}
+        aria-label={about && spoken}
         aria-busy={isUnderWay || undefined}
         aria-disabled={isUnderWay || isOver || undefined}
         onClick={action.press}
@@ -113,7 +118,7 @@ export function ActionButton({
         </span>
       </Button>
       <span role="status" className="sr-only">
-        {(isOver || phase === "failed") && word[shown]}
+        {isOver && spoken}
       </span>
     </>
   );
