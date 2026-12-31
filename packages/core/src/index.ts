@@ -1,3 +1,10 @@
+export {
+  type ActionPhase,
+  type ActionView,
+  actionTimes,
+  type Clock,
+  createAction,
+} from "./action.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export {
