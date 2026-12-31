@@ -78,6 +78,18 @@ describe("pressing", () => {
     expect(action.view()).toEqual({ phase: "done", error: null });
     expect(calls.failedAway).not.toHaveBeenCalled();
   });
+
+  it("fails when the action throws before it has a promise", async () => {
+    const { clock, action } = setup(() => {
+      throw new Error("no address");
+    });
+    action.press();
+    await clock.advance(60_000);
+    expect(action.view()).toEqual({
+      phase: "failed",
+      error: new Error("no address"),
+    });
+  });
 });
 
 describe("taking back", () => {
@@ -357,4 +369,39 @@ it("tells its listeners about each step and keeps its view in between", async ()
   unsubscribe();
   action.press();
   expect(seen).toHaveLength(3);
+});
+
+describe("a listener that acts at once", () => {
+  it("does not get stuck when it presses on undo", async () => {
+    const { clock, calls, action } = setup(
+      async () => "loan",
+      async () => {},
+    );
+    let presses = 0;
+    action.subscribe(() => {
+      if (action.view().phase !== "undo") return;
+      presses += 1;
+      action.press();
+    });
+    action.press();
+    await clock.advance(60_000);
+    expect(presses).toBe(1);
+    expect(action.view().phase).toBe("idle");
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+  });
+
+  it.each([
+    ["with an undo", async () => {}, 1],
+    ["without an undo", undefined, 0],
+  ])("settles once when it leaves on done, %s", async (_, undo, offers) => {
+    const { clock, calls, action } = setup(async () => "loan", undo);
+    action.subscribe(() => {
+      if (action.view().phase === "done") action.leave();
+    });
+    action.press();
+    await clock.advance(60_000);
+    expect(action.view().phase).toBe("idle");
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+    expect(calls.left).toHaveBeenCalledTimes(offers);
+  });
 });

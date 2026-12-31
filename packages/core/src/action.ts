@@ -33,6 +33,9 @@ type ActionOptions<T> = {
   undoMs?: number;
 };
 
+/** What happens by itself when a phase has lasted long enough. */
+type Next = { run: () => void; after: number };
+
 const takesPress = (phase: ActionPhase) =>
   phase === "idle" || phase === "undo" || phase === "failed";
 
@@ -58,8 +61,14 @@ export function createAction<T>({
 
   const isUnderWay = () => view.phase === "pressed" || view.phase === "working";
 
-  const show = (phase: ActionPhase, error: Error | null = null) => {
+  const show = (
+    phase: ActionPhase,
+    next?: Next,
+    error: Error | null = null,
+  ) => {
     clock.clear(timer);
+    // Before the listeners, which may press or leave at once.
+    timer = next && clock.set(next.run, next.after);
     view = { phase, error };
     for (const listener of listeners) listener();
   };
@@ -83,23 +92,18 @@ export function createAction<T>({
     });
   };
 
-  const offerUndo = () => {
-    show("undo");
-    timer = clock.set(finish, undoMs);
-  };
+  const offerUndo = () => show("undo", { run: finish, after: undoMs });
 
   const succeed = (result: T) => {
     if (undo) offer = { result, undo: () => undo(result) };
-    show("done");
-    timer = clock.set(offer ? offerUndo : finish, actionTimes.done);
-    if (!offer) settled?.(result);
+    show("done", { run: undo ? offerUndo : finish, after: actionTimes.done });
+    if (!undo) settled?.(result);
     if (hasLeft) leave();
   };
 
   const succeedUndo = (result: T) => {
     offer = null;
-    show("undone");
-    timer = clock.set(finish, actionTimes.done);
+    show("undone", { run: finish, after: actionTimes.done });
     settled?.(result);
     if (hasLeft) leave();
   };
@@ -109,7 +113,7 @@ export function createAction<T>({
       finish();
       failedAway?.(error);
     } else {
-      show("failed", error);
+      show("failed", undefined, error);
     }
   };
 
@@ -119,8 +123,10 @@ export function createAction<T>({
   ) => {
     // React's StrictMode leaves and comes back: a button that is pressed is there.
     hasLeft = false;
-    show("pressed");
-    timer = clock.set(() => show("working"), actionTimes.spinner);
+    show("pressed", {
+      run: () => show("working"),
+      after: actionTimes.spinner,
+    });
     let answer: Answer;
     try {
       answer = await step();
