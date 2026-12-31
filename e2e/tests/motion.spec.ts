@@ -72,10 +72,19 @@ async function watchMotion(page: Page) {
   return seen;
 }
 
-/** Until then a step may leave the page before its motion was seen. */
+/**
+ * Until then a step may leave the page before its motion was seen. The ring of
+ * an undo does not count: what it belongs to goes when it has run out.
+ */
 const standsStill = (page: Page) =>
   page.waitForFunction(() =>
-    document.getAnimations().every(({ playState }) => playState !== "running"),
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== "running" ||
+          (animation as CSSAnimation).animationName === "ring-drain",
+      ),
   );
 
 /** Goes through windows, a message, a bar, a switch, a chevron and a mark. */
