@@ -6,6 +6,12 @@ the release notes on GitHub. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md
 Older versions are described on the
 [releases page](https://github.com/mstegmeyer/hootshelf/releases).
 
+## 1.3.0
+
+### Highlights
+
+- **Web app:** a button shows when saving takes a moment, and the keyboard stays where it was.
+
 ## 1.2.1
 
 ### Highlights
