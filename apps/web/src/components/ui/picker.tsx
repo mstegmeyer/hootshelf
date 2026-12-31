@@ -11,6 +11,7 @@ import {
 import { cn } from "../../lib/cn";
 import { useDesktop } from "../../lib/use-desktop";
 import { Dialog, DialogContent, DialogTrigger } from "./dialog";
+import { leaves } from "./leaves";
 
 /**
  * What a picker opens: a popover under its trigger, at phone width a sheet at
@@ -57,6 +58,7 @@ export function PickerPopup({
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          ref={leaves}
           aria-label={title}
           align={align}
           sideOffset={6}
@@ -67,7 +69,7 @@ export function PickerPopup({
             event.preventDefault();
             next.focus();
           }}
-          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg"
+          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg"
         >
           {children}
         </Popover.Content>

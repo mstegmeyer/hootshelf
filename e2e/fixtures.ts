@@ -92,6 +92,7 @@ export async function stopInstance(server: ChildProcess, dataDir: string) {
  * data and may run in any order. `ebookDir` and `audiobookDir` are that server's e-book and audiobook folders.
  * A test fails when a page breaks the server's Content-Security-Policy, unless
  * it sets `breaksPolicy`: then it fails when none does.
+ * What closes is gone at once, unless a test asks for motion or sets `fadesOut`.
  */
 export const test = base.extend<{
   instance: { url: string; ebookDir: string; audiobookDir: string };
@@ -101,6 +102,8 @@ export const test = base.extend<{
   breaksPolicy: boolean;
   policyViolations: string[];
   noRouterReload: undefined;
+  fadesOut: boolean;
+  goneAtOnce: undefined;
 }>({
   instanceEnv: [{}, { option: true }],
   instance: async ({ instanceEnv }, use) => {
@@ -148,6 +151,25 @@ export const test = base.extend<{
       browser.on("context", markReloaded);
       await use(undefined);
       browser.off("context", markReloaded);
+    },
+    { auto: true },
+  ],
+  fadesOut: [false, { option: true }],
+  // A closed window stays in sight for a moment, also with reduced motion, and
+  // a text that is on the page too would be found twice.
+  goneAtOnce: [
+    async ({ browser, fadesOut }, use) => {
+      const cutFades = (context: BrowserContext) =>
+        context.addInitScript(() => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(
+            "@media (prefers-reduced-motion: reduce) { [data-leaving] { animation: none } }",
+          );
+          document.adoptedStyleSheets.push(sheet);
+        });
+      if (!fadesOut) browser.on("context", cutFades);
+      await use(undefined);
+      browser.off("context", cutFades);
     },
     { auto: true },
   ],

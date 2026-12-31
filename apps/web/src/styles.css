@@ -79,6 +79,15 @@
   --animate-toast-out: toast-out var(--d-quick) forwards;
   --animate-toast-swipe-out: toast-swipe-out var(--d-snap) var(--ease-snap)
     forwards;
+  --animate-scrim-in: fade-in var(--d-quick);
+  --animate-scrim-out: fade-out var(--d-quick) forwards;
+  --animate-window-in:
+    window-in var(--d-settle) var(--ease-settle), fade-in var(--d-quick);
+  --animate-window-out: window-out var(--d-quick) forwards;
+  --animate-sheet-in: sheet-in var(--d-settle) var(--ease-settle);
+  --animate-sheet-out: sheet-out var(--d-quick) forwards;
+  --animate-menu-in:
+    menu-in var(--d-snap) var(--ease-snap), fade-in var(--d-quick);
   --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
@@ -125,6 +134,37 @@
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes window-in {
+    from {
+      scale: 0.92;
+    }
+  }
+  @keyframes window-out {
+    to {
+      opacity: 0;
+      scale: 0.92;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      translate: 0 100%;
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      translate: 0 100%;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      scale: 0.82;
     }
   }
   @keyframes pop {
@@ -275,6 +315,12 @@
     --d-settle: 0.01ms;
     /* Runs for as long as it waits, so with a short time it would flicker. */
     --animate-pulse: none;
+    /* Of windows and menus the fade is left. */
+    --animate-window-in: fade-in var(--d-quick);
+    --animate-window-out: fade-out var(--d-quick) forwards;
+    --animate-sheet-in: fade-in var(--d-quick);
+    --animate-sheet-out: fade-out var(--d-quick) forwards;
+    --animate-menu-in: fade-in var(--d-quick);
   }
 }
 
