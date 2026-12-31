@@ -210,11 +210,17 @@ export function BatchPage<
             <Button
               variant="secondary"
               className="mt-4"
-              onClick={checkAgain}
+              // Not `checkAgain`: clearing the list would take the button away.
+              onClick={() => void items.refetch()}
               pending={items.isFetching}
             >
               {t("checkAgain")}
             </Button>
+            {items.error && !items.isFetching && (
+              <div className="mt-3">
+                <FormError>{errorMessage(items.error)}</FormError>
+              </div>
+            )}
           </EmptyState>
         ) : (
           <>
