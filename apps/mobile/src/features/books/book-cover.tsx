@@ -159,6 +159,7 @@ export function BookCover({
   const source = [preview, fromServer(coverUrl), thumbnail].find(
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
+  const standIn = source === thumbnail ? undefined : thumbnail;
 
   return (
     <View
@@ -177,9 +178,9 @@ export function BookCover({
       {source?.uri ? (
         <Image
           source={source}
-          placeholder={source === thumbnail ? undefined : thumbnail}
+          placeholder={standIn}
           recyclingKey={id}
-          transition={coverTransition(file)}
+          transition={coverTransition(file, standIn)}
           contentFit={shape?.uri === source.uri ? shape.fit : "cover"}
           onLoad={(event) =>
             setShape({ uri: source.uri as string, fit: coverFit(event.source) })

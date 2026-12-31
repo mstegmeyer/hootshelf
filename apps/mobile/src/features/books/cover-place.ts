@@ -18,9 +18,11 @@ export function coverPlace(id: string, thumbnailUrl: string | null) {
 const fadeIn = { duration: 160, skipOnCacheHit: "all" } as const;
 
 /**
- * How a cover's picture appears: a thumbnail stored on the phone at once, also
- * when it stands in for the full cover. With a transition Android would fade
- * the stand-in in, and let the place show through when the full cover comes.
+ * How a cover's picture appears: it fades in only over the place's colour. A
+ * thumbnail stored on the phone shows at once, and so does whatever follows a
+ * stand-in, as Android would let the place show through between the two.
  */
-export const coverTransition = (storedThumbnail: string | null) =>
-  storedThumbnail ? null : fadeIn;
+export const coverTransition = (
+  storedThumbnail: string | null,
+  standIn: object | null | undefined,
+) => (storedThumbnail || standIn ? null : fadeIn);

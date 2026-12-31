@@ -25,14 +25,22 @@ describe("a cover's place without its picture", () => {
 });
 
 describe("the change to a cover's picture", () => {
-  it("fades in what comes from the server, once", () => {
-    expect(coverTransition(null)).toEqual({
+  const file = "file:///thumbnails/dune.jpg";
+  const fromServer = { uri: `https://books.example${thumbnail}` };
+
+  it("fades in over the place's colour, once", () => {
+    expect(coverTransition(null, undefined)).toEqual({
       duration: 160,
       skipOnCacheHit: "all",
     });
   });
 
-  it("does not fade over a thumbnail stored on the phone", () => {
-    expect(coverTransition("file:///thumbnails/dune.jpg")).toBeNull();
+  it("shows a thumbnail stored on the phone at once", () => {
+    expect(coverTransition(file, undefined)).toBeNull();
+  });
+
+  it("does not fade where a thumbnail stands in, stored or not", () => {
+    expect(coverTransition(file, { uri: file })).toBeNull();
+    expect(coverTransition(null, fromServer)).toBeNull();
   });
 });
