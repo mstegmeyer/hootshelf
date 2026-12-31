@@ -427,10 +427,25 @@ class CarAudioService : MediaLibraryService() {
   }
 
   private inner class LibraryCallback : MediaLibrarySession.Callback {
+    /**
+     * The service is open to every app, as Android Auto needs it. Only the car, the system and
+     * the apps it trusts with media, such as Bluetooth and the Assistant, may see the library.
+     *
+     * `isAutomotiveController` is left out on purpose: it compares only names that belong to cars
+     * with Android built in, and on a phone any app can call itself that.
+     */
+    private fun isWelcome(session: MediaSession, controller: MediaSession.ControllerInfo) =
+      controller.packageName == packageName ||
+        controller.isTrusted ||
+        session.isMediaNotificationController(controller) ||
+        session.isAutoCompanionController(controller)
+
     override fun onConnect(
       session: MediaSession,
       controller: MediaSession.ControllerInfo,
     ): MediaSession.ConnectionResult {
+      if (!isWelcome(session, controller)) return MediaSession.ConnectionResult.reject()
+
       val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
         .buildUpon()
         .add(SessionCommand(ACTION_SKIP_BACK, Bundle.EMPTY))
