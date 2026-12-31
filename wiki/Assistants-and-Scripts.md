@@ -137,8 +137,8 @@ Check what an assistant did, and correct it in the web app:
 - **A person added by mistake:** delete them under **People** on the Loans page,
   once no loan names them.
 - **Progress:** **Update progress** on the book's page, in the web app the pencil
-  above the bar, lists what was logged, and you can remove an entry there. On a book marked as read, take that back
-  first (next point).
+  above the bar, lists what was logged, and you can remove an entry there. On a
+  book marked as read, take that back first (next point).
 - **A book marked as read:** **Not finished yet** in the "…" menu of the
   **Reading** card. Change a rating or note under
   **Rating, note, format and dates**.

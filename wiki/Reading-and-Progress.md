@@ -30,9 +30,9 @@ another day or type a time.
 Your progress is the latest entry: the one on the last day, and on that day
 the one furthest into the book. A page before today's entry would not count, so
 the web app opens "Update progress" instead of saving it. There, the entries of
-the current read-through are under "Logged so far". To correct a wrong one, remove it
-there and log the right one. Removing the last page of a finished book makes it a book you are
-reading again.
+the current read-through are under "Logged so far". To correct a wrong one,
+remove it there and log the right one. Removing the last page of a finished book
+makes it a book you are reading again.
 
 When you finish a book that you have in more than one form, for example on paper
 and as an EPUB file, Hootshelf asks **How did you read it?** Your answer counts in
