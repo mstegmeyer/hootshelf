@@ -182,16 +182,38 @@ export const audioGroupsAfter = (importDir: string, after: string) =>
     folder: (path) => path > after || after.startsWith(path),
   });
 
+const untagged: Tags = {
+  title: null,
+  album: null,
+  artists: [],
+  narrators: [],
+  year: null,
+  description: null,
+  genres: [],
+  duration: 0,
+  hasPicture: false,
+  tone: {},
+};
+
 /**
- * The groups as far as names tell them, without a look into any file: those of
- * one folder that only tags tell apart are one, and no size is known.
+ * The groups as far as names tell them, without a look into any file, so good
+ * for counting alone. An M4B's file name stands in for its title, which makes
+ * a book in several M4Bs several groups. Other files' names tell no book, so a
+ * folder with audio files directly in it is one group with everything below
+ * it, unless M4Bs in there have different names.
  */
 export const audioGroupsByName = (importDir: string, list: ListFolder) =>
   groupsIn(
     importDir,
     "",
     { key: () => true, folder: () => true },
-    { list, read: async (_, path) => [{ path, size: 0, tags: null }] },
+    {
+      list,
+      read: async (_, path) => {
+        const title = isM4b(path) ? posix.parse(path).name : null;
+        return [{ path, size: 0, tags: title ? { ...untagged, title } : null }];
+      },
+    },
   );
 
 /** The group that `groupsIn` yields with this key, if any. */

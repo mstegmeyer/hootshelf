@@ -390,7 +390,7 @@ export const uploadsRoutes = createRouter()
       summary: "Count the books in the import folders",
       middleware: [requireAdmin] as const,
       description:
-        "Admins only. How many items `GET /uploads/import-batch` and `GET /uploads/import-audiobooks` have, told by the names of files and folders alone, so that it answers quickly: audiobooks in one folder that only their tags tell apart count as one. A folder that is missing or cannot be read holds nothing.",
+        "Admins only. How many items `GET /uploads/import-batch` and `GET /uploads/import-audiobooks` have, estimated from the names of files and folders alone, so that it answers quickly. A folder with audio files directly in it counts as one audiobook together with its subfolders, unless M4Bs in there have different names: then each M4B directly in it counts as one, even when they are parts of one book, and each subfolder is looked at by itself. An import folder that is missing or cannot be read holds nothing.",
       responses: {
         200: json(
           z.object({ ebooks: z.number().int(), audiobooks: z.number().int() }),
