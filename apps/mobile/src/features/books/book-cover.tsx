@@ -139,10 +139,12 @@ export function BookCover({
     if (reachable) setFailed((urls) => (urls.length > 0 ? [] : urls));
   }, [reachable]);
 
+  // Without the tone, so that a picture on screen is not shown anew when its
+  // tone arrives.
   const fromServer = (url: string | null | undefined): ImageSource | null =>
     url && reachable && server && token
       ? {
-          uri: `${server}${url}`,
+          uri: `${server}${withoutTone(url)}`,
           headers: { Authorization: `Bearer ${token}` },
           cacheKey: withoutTone(url),
         }
