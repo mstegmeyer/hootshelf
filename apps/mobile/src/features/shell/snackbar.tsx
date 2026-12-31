@@ -9,7 +9,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import Animated, { withSpring, withTiming } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
@@ -41,20 +45,6 @@ const rise = () => {
       transform: [
         { translateY: withSpring(0, rising) },
         { scale: withSpring(1, rising) },
-      ],
-    },
-  };
-};
-
-const leave = () => {
-  "worklet";
-  return {
-    initialValues: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
-    animations: {
-      opacity: withTiming(0, leaving),
-      transform: [
-        { translateY: withTiming(14, leaving) },
-        { scale: withTiming(0.92, leaving) },
       ],
     },
   };
@@ -95,52 +85,30 @@ export function useScreenReader() {
  * `bottom`, how far from the window's bottom the tab bars reach.
  */
 export function SnackbarHost({ bottom }: { bottom: number }) {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("common");
-  const [shown, setShown] = useState<Snack & { id: number }>();
+  // The last one is shown, those before it are on their way out.
+  const [messages, setMessages] = useState<(Snack & { id: number })[]>([]);
   const screenReader = useScreenReader();
   const insets = useSafeAreaInsets();
-  // Large words need the whole width, so the buttons may go under them.
-  const wrapped =
-    useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
 
   useEffect(() => {
     let id = 0;
     present = (snack) => {
       id += 1;
-      setShown({ ...snack, id });
+      const message = { ...snack, id };
+      setMessages((before) => [...before, message]);
     };
     return () => {
       present = undefined;
     };
   }, []);
 
-  useEffect(() => {
-    if (shown) AccessibilityInfo.announceForAccessibility(shown.message);
-  }, [shown]);
-
-  useEffect(() => {
-    if (!shown || screenReader) return;
-    const timer = setTimeout(
-      () => setShown(undefined),
-      shown.undoMs ?? actionTimes.undo,
-    );
-    return () => clearTimeout(timer);
-  }, [shown, screenReader]);
-
-  const action = shown?.action;
-  const failed = shown?.tone === "error";
-  const color = failed ? colors.onAccent : colors.onInk;
-  const actionColor = failed ? colors.onAccent : colors.accentTintLight;
+  const remove = (snack: Snack) =>
+    setMessages((before) => before.filter((message) => message !== snack));
 
   return (
     <View
-      // A message on its way out must not take a touch meant for the page.
-      pointerEvents={shown ? "box-none" : "none"}
-      // Otherwise the platform makes this view only once nothing is shown, too
-      // late to hold the message that leaves.
-      collapsable={false}
+      pointerEvents="box-none"
       style={[
         styles.place,
         {
@@ -150,52 +118,123 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
         },
       ]}
     >
-      {shown && (
-        <Animated.View
-          key={shown.id}
-          entering={rise}
-          exiting={leave}
-          pointerEvents="box-none"
-          style={styles.moving}
-        >
-          <View style={[styles.snackbar, failed && styles.failed, wrapped]}>
-            <View style={styles.message}>
-              {failed && (
-                <PlatformSymbol
-                  name="exclamationmark.circle"
-                  size={20}
-                  color={color}
-                />
-              )}
-              <Text style={[styles.text, { color }]}>{shown.message}</Text>
-            </View>
-            {(action || screenReader) && (
-              <View style={[styles.buttons, wrapped]}>
-                {action && (
-                  <SnackButton
-                    label={action.label}
-                    color={actionColor}
-                    // While a screen reader is on the offer does not run out.
-                    endsAfter={screenReader ? undefined : shown.undoMs}
-                    onPress={() => {
-                      setShown(undefined);
-                      action.onPress();
-                    }}
-                  />
-                )}
-                {screenReader && (
-                  <SnackButton
-                    label={t("toast.close")}
-                    color={actionColor}
-                    onPress={() => setShown(undefined)}
-                  />
-                )}
-              </View>
+      {messages.map((message, index) => (
+        <Message
+          key={message.id}
+          snack={message}
+          replaced={index < messages.length - 1}
+          screenReader={screenReader}
+          onGone={remove}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * One message, which closes by itself. It stays mounted while it fades, since
+ * only then can it be told to take no more touches.
+ */
+function Message({
+  snack,
+  replaced,
+  screenReader,
+  onGone,
+}: {
+  snack: Snack;
+  /** A newer message has come. */
+  replaced: boolean;
+  screenReader: boolean;
+  onGone: (snack: Snack) => void;
+}) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("common");
+  const [closed, setClosed] = useState(false);
+  const leaves = closed || replaced;
+  // Large words need the whole width, so the buttons may go under them.
+  const wrapped =
+    useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
+
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(snack.message);
+  }, [snack]);
+
+  useEffect(() => {
+    if (leaves || screenReader) return;
+    const timer = setTimeout(
+      () => setClosed(true),
+      snack.undoMs ?? actionTimes.undo,
+    );
+    return () => clearTimeout(timer);
+  }, [snack, leaves, screenReader]);
+
+  useEffect(() => {
+    if (!leaves) return;
+    // The fade runs on another thread and may begin after this timer.
+    const timer = setTimeout(() => onGone(snack), 2 * leaving.duration);
+    return () => clearTimeout(timer);
+  }, [snack, leaves, onGone]);
+
+  const fading = useAnimatedStyle(() => ({
+    opacity: withTiming(leaves ? 0 : 1, leaving),
+    transform: [
+      { translateY: withTiming(leaves ? 14 : 0, leaving) },
+      { scale: withTiming(leaves ? 0.92 : 1, leaving) },
+    ],
+  }));
+
+  const { action } = snack;
+  const failed = snack.tone === "error";
+  const color = failed ? colors.onAccent : colors.onInk;
+  const actionColor = failed ? colors.onAccent : colors.accentTintLight;
+
+  return (
+    <Animated.View
+      entering={rise}
+      pointerEvents="box-none"
+      style={styles.moving}
+    >
+      <Animated.View
+        pointerEvents={leaves ? "none" : "auto"}
+        style={[styles.snackbar, failed && styles.failed, wrapped, fading]}
+      >
+        <View style={styles.message}>
+          {failed && (
+            <PlatformSymbol
+              name="exclamationmark.circle"
+              size={20}
+              color={color}
+            />
+          )}
+          <Text style={[styles.text, { color }]}>{snack.message}</Text>
+        </View>
+        {(action || screenReader) && (
+          <View style={[styles.buttons, wrapped]}>
+            {action && (
+              <SnackButton
+                label={action.label}
+                color={actionColor}
+                // While a screen reader is on the offer does not run out.
+                endsAfter={screenReader ? undefined : snack.undoMs}
+                onPress={() => {
+                  if (leaves) return;
+                  setClosed(true);
+                  action.onPress();
+                }}
+              />
+            )}
+            {screenReader && (
+              <SnackButton
+                label={t("toast.close")}
+                color={actionColor}
+                onPress={() => setClosed(true)}
+              />
             )}
           </View>
-        </Animated.View>
-      )}
-    </View>
+        )}
+      </Animated.View>
+    </Animated.View>
   );
 }
 
