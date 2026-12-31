@@ -42,6 +42,7 @@ import {
   maxPieceBytes,
   uploadCover,
 } from "./service.ts";
+import { countWaiting } from "./waiting.ts";
 
 const ImportItem = z
   .object({
@@ -380,6 +381,25 @@ export const uploadsRoutes = createRouter()
       },
     }),
     async (c) => c.json({ items: await listImport(c.var.paths) }, 200),
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/waiting",
+      tags: ["Uploads"],
+      summary: "Count the books in the import folders",
+      middleware: [requireAdmin] as const,
+      description:
+        "Admins only. How many items `GET /uploads/import-batch` and `GET /uploads/import-audiobooks` have, told by the names of files and folders alone, so that it answers quickly: audiobooks in one folder that only their tags tell apart count as one. A folder that is missing or cannot be read holds nothing.",
+      responses: {
+        200: json(
+          z.object({ ebooks: z.number().int(), audiobooks: z.number().int() }),
+          "The counts",
+        ),
+        ...errors,
+      },
+    }),
+    async (c) => c.json(await countWaiting(c.var.paths), 200),
   )
   .openapi(
     createRoute({

@@ -8,6 +8,7 @@ import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { assertNotInLibrary, caseless } from "../files/common.ts";
+import { listFolder } from "../files/listing.ts";
 import { maxTranscriptBytes } from "../transcripts/store.ts";
 import {
   coverOf,
@@ -71,14 +72,15 @@ export const uploadEntry = (folder: string): Entry => ({
 });
 
 /** Every file below `folder`, hidden ones and `.part` files too. */
-export async function filesIn(folder: string, prefix = ""): Promise<string[]> {
-  const entries = await readdir(join(folder, prefix), {
-    withFileTypes: true,
-  }).catch(() => [] as Dirent[]);
+export async function filesIn(
+  folder: string,
+  prefix = "",
+  list = listFolder,
+): Promise<string[]> {
   const found: string[] = [];
-  for (const entry of entries) {
+  for (const entry of await list(join(folder, prefix))) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) found.push(...(await filesIn(folder, path)));
+    if (entry.isDirectory()) found.push(...(await filesIn(folder, path, list)));
     else if (entry.isFile()) found.push(path);
   }
   return found;

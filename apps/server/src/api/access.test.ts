@@ -97,6 +97,7 @@ const closedToKeys = [
   "DELETE /api/v1/books/:id/cover",
   "DELETE /api/v1/books/:id/copies/:copyId",
   "DELETE /api/v1/marks/:id",
+  "GET /api/v1/uploads/waiting",
   "GET /api/v1/uploads/import-batch",
   "GET /api/v1/uploads/import-batch/cover",
   "GET /api/v1/uploads/import-batch/lookup",

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { lstat, open, readdir, readFile, stat } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { unzipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp } from "../../test/app.ts";
@@ -90,6 +90,10 @@ async function setup() {
     expect(res.status).toBe(200);
     return ((await res.json()) as { results: Result[] }).results;
   };
+  const waiting = async (as = token) => {
+    const res = await app.request("/api/v1/uploads/waiting", { token: as });
+    return { status: res.status, body: await res.json() };
+  };
   const getBook = async (id: string) =>
     (await (await app.request(`/api/v1/books/${id}`, { token })).json()) as {
       title: string;
@@ -106,7 +110,7 @@ async function setup() {
       series: { name: string; books: { id: string; position: number }[] };
       files: { format: string }[];
     };
-  return { ...app, token, importDir, put, propose, apply, getBook };
+  return { ...app, token, importDir, put, propose, apply, waiting, getBook };
 }
 
 /** An EPUB, a PDF, a Calibre book of two formats, and a file the library has. */
@@ -994,5 +998,93 @@ describe("the e-book batch of the import folder", () => {
       (await res.json()) as { items: { title: string }[] }
     ).items.map((b) => b.title);
     expect(titles.sort()).toEqual(["Manual", "Owned"]);
+  });
+});
+
+describe("what waits in the import folders", () => {
+  const audio = "no audio, which only opening it would tell";
+
+  it("counts by file names, for admins", async () => {
+    const app = await setup();
+    app.put("Dune.epub", "");
+    app.put("Dune.pdf", "");
+    app.put("Shelf/Emma.pdf", "");
+    app.put("Calibre/The Two Towers (3)/The Two Towers.epub", "");
+    app.put("Calibre/The Two Towers (3)/Towers.pdf", "");
+    app.put("Calibre/The Two Towers (3)/metadata.opf", "");
+    app.put("notes.txt", "");
+    app.put(".hidden/secret.epub", "");
+    for (const track of ["01 one.mp3", "02 two.mp3"]) {
+      copyFixture("01 one.mp3", join(app.paths.importDir, "Momo", track));
+    }
+    expect(await app.waiting()).toEqual({
+      status: 200,
+      body: { ebooks: 3, audiobooks: 1 },
+    });
+
+    await app.request("/api/v1/users", {
+      method: "POST",
+      token: app.token,
+      body: { name: "Ben", email: "ben@example.com", password: "password123" },
+    });
+    const { token } = await app.signIn("ben@example.com", "password123");
+    expect((await app.waiting(token ?? "")).status).toBe(403);
+  });
+
+  it("lists each folder once and opens no file", async () => {
+    const app = await setup();
+    const { importDir } = app.paths;
+    const putAudio = (path: string, content = audio) => {
+      mkdirSync(dirname(join(importDir, path)), { recursive: true });
+      writeFileSync(join(importDir, path), content);
+    };
+    app.put("Shelf/Emma.pdf", "");
+    putAudio("Single.m4b");
+    putAudio("Novels/Persuasion.epub", "");
+    putAudio("Ann/Saga/One/01.mp3");
+    putAudio("Ann/Saga/Two/CD 1/01.mp3");
+    putAudio("Ann/Saga/Two/CD 2/01.mp3");
+    putAudio("Ann/Saga/Two/cover.jpg");
+
+    const disk = [readdir, open, readFile, stat, lstat].map((asked) =>
+      vi.mocked(asked).mockClear(),
+    );
+    expect((await app.waiting()).body).toEqual({ ebooks: 2, audiobooks: 3 });
+
+    const [listed, ...opened] = disk.map(({ mock }) =>
+      mock.calls.map(([path]) => resolve(String(path))).sort(),
+    );
+    expect(listed).toEqual(
+      [
+        app.importDir,
+        join(app.importDir, "Shelf"),
+        importDir,
+        join(importDir, "Novels"),
+        ...["", "Saga", "Saga/One", "Saga/Two", "Saga/Two/CD 1"].map((path) =>
+          join(importDir, "Ann", path),
+        ),
+        join(importDir, "Ann/Saga/Two/CD 2"),
+      ].sort(),
+    );
+    expect(opened.flat()).toEqual([]);
+  });
+
+  it("is nothing without the folders, or when they cannot be listed", async () => {
+    const app = await setup();
+    const nothing = { status: 200, body: { ebooks: 0, audiobooks: 0 } };
+    expect(await app.waiting()).toEqual(nothing);
+    for (const folder of [app.importDir, app.paths.importDir]) {
+      mkdirSync(dirname(folder), { recursive: true });
+      writeFileSync(folder, "a file in the folder's place");
+    }
+    expect(await app.waiting()).toEqual(nothing);
+  });
+
+  it("counts an e-book once when both are one folder", async () => {
+    const app = await setup();
+    app.put("Dune.epub", "");
+    app.put("Momo/01.mp3", audio);
+    symlinkSync(app.importDir, app.paths.importDir);
+    expect((await app.waiting()).body).toEqual({ ebooks: 1, audiobooks: 1 });
   });
 });

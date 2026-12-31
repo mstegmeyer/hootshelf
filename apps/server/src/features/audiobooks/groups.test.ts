@@ -7,7 +7,12 @@ import {
   copyWithAlbum,
   copyWithToneTags,
 } from "../../test/audio.ts";
-import { audioGroupsAfter, findAudioGroup } from "./groups.ts";
+import { listFolder } from "../files/listing.ts";
+import {
+  audioGroupsAfter,
+  audioGroupsByName,
+  findAudioGroup,
+} from "./groups.ts";
 
 let importDir: string;
 beforeEach(() => {
@@ -184,6 +189,38 @@ describe("the audiobooks of the import folder", () => {
     for (const [index, [, key]] of all.entries()) {
       expect(await groups(key as string)).toEqual(all.slice(index + 1));
     }
+  });
+});
+
+describe("the audiobooks that names alone tell", () => {
+  it("are the same, but for the books of one folder", async () => {
+    put("Ann/Emma/01.mp3", "Emma");
+    put("Ann/Emma/02.mp3", "Emma");
+    put("Dune/CD 1/01.mp3", "Dune (Disc 1)");
+    put("Dune/CD 2/01.mp3", "Dune (Disc 2)");
+    put("Herbert/Dune.m4b", "Dune");
+    copyFixture("book.m4b", join(importDir, "Herbert/Messiah/Messiah.aax"));
+    put("Single.m4b", "Single");
+    const same = [
+      ["folder", "Ann/Emma/"],
+      ["folder", "Dune/"],
+      ["file", "Herbert/Dune.m4b"],
+      ["file", "Single.m4b"],
+    ];
+    const byName = async () => {
+      const found = [];
+      for await (const group of audioGroupsByName(importDir, listFolder)) {
+        found.push([group.kind, group.key]);
+      }
+      return found;
+    };
+    expect(await byName()).toEqual(same);
+    expect((await groups()).map(([kind, key]) => [kind, key])).toEqual(same);
+
+    put("Two/a.m4b", "Emma");
+    put("Two/b.m4b", "Dune");
+    expect(await byName()).toEqual([...same, ["folder", "Two/"]]);
+    expect(await groups()).toHaveLength(same.length + 2);
   });
 });
 
