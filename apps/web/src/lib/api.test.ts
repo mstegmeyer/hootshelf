@@ -1,5 +1,9 @@
-import { expect, it } from "vitest";
-import { ApiError, unwrap } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api, unwrap } from "./api";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const respond = (status: number, body?: unknown) =>
   Promise.resolve(
@@ -42,5 +46,44 @@ it("throws an internal error when the body is not the API's error", async () => 
     code: "internal",
     message: "502",
     details: {},
+  });
+});
+
+describe("a request that has to outlive the page", () => {
+  const setup = () => {
+    const answers: (() => void)[] = [];
+    const fetch = vi.fn(
+      (_url: string, _init: RequestInit) =>
+        new Promise<Response>((resolve) =>
+          answers.push(() => resolve(new Response("{}"))),
+        ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const remove = (books: number) =>
+      api.books.remove.$post(
+        { json: { bookIds: Array(books).fill(crypto.randomUUID()) } },
+        { init: { keepalive: true } },
+      );
+    const kept = () => fetch.mock.calls.map(([, init]) => init.keepalive);
+    return { answers, remove, kept };
+  };
+
+  it("goes without `keepalive` when browsers would refuse it", async () => {
+    const { answers, remove, kept } = setup();
+    const large = remove(2000);
+    expect(kept()).toEqual([false]);
+    answers[0]?.();
+    await large;
+  });
+
+  it("counts what else is on its way", async () => {
+    const { answers, remove, kept } = setup();
+    const first = remove(1000);
+    void remove(1000);
+    expect(kept()).toEqual([true, false]);
+    answers[0]?.();
+    await first;
+    void remove(1000);
+    expect(kept()).toEqual([true, false, true]);
   });
 });
