@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useIsBeside } from "../shell/pane-width.tsx";
 import { Ring } from "../shell/ring.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { TouchHold } from "../shell/touch-hold";
@@ -201,6 +202,7 @@ function PageField({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "common"]);
+  const isBeside = useIsBeside();
   const field = useRef<TextInputInstance>(null);
   // `autoFocus` alone does not select the number on iOS, where only being asked
   // to take the focus heeds `selectTextOnFocus`. Typing would add to it.
@@ -231,8 +233,12 @@ function PageField({
           onBlur={onLeave}
           keyboardType="number-pad"
           // On an iPhone this puts a bar with the button above the number pad,
-          // which has no return key.
-          inputAccessoryViewButtonLabel={t("common:form.done")}
+          // which has no return key. Not with another page beside this one, which
+          // React Native would scroll by the keyboard's height because of the bar;
+          // a tap elsewhere saves there too.
+          inputAccessoryViewButtonLabel={
+            isBeside ? undefined : t("common:form.done")
+          }
           maxLength={6}
           selectTextOnFocus
           autoFocus
