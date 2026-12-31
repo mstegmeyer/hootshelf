@@ -1,6 +1,7 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 import type { LibraryFilters } from "../features/library/search";
 import type { LoanList } from "../features/loans/queries";
+import { isNotFoundError } from "./query-client";
 
 /**
  * Every TanStack Query key in the web app. Each feature owns a root key
@@ -241,20 +242,37 @@ export const invalidate = (
     ),
   );
 
-/** Resolves once no cached data under `queryKey` is out of date. */
+/**
+ * Whether old data waits for an answer. After a 404 there is nothing to wait
+ * for, and what is switched off does not ask.
+ */
+const isOutOfDate = (query: Query) =>
+  query.state.data !== undefined &&
+  query.state.isInvalidated &&
+  !isNotFoundError(query.state.error) &&
+  !query.isDisabled();
+
+/**
+ * Resolves once nothing under `queryKey` is out of date, and at the latest with
+ * the next answer: what fails for good must not hold up the rest for ever.
+ */
 const upToDate = (queryClient: QueryClient, queryKey: QueryKey) =>
   new Promise<void>((resolve) => {
     const cache = queryClient.getQueryCache();
-    const check = () => {
-      const isOutOfDate = cache
-        .findAll({ queryKey })
-        .some(({ state }) => state.data !== undefined && state.isInvalidated);
-      if (isOutOfDate) return;
+    const cached = () => cache.findAll({ queryKey });
+    if (!cached().some(isOutOfDate)) {
+      resolve();
+      return;
+    }
+    const unsubscribe = cache.subscribe((event) => {
+      const isAnswer =
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        cached().includes(event.query);
+      if (!isAnswer && cached().some(isOutOfDate)) return;
       unsubscribe();
       resolve();
-    };
-    const unsubscribe = cache.subscribe(check);
-    check();
+    });
   });
 
 /**

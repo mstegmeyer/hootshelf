@@ -7,8 +7,8 @@ import {
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { type ToastOptions, useToast } from "../components/ui/toast";
-import { ApiError } from "./api";
 import { browserClock } from "./browser-clock";
+import { isNotFoundError } from "./query-client";
 import { useErrorMessage } from "./use-error-message";
 
 export type HeldKind =
@@ -53,7 +53,7 @@ type Shown = {
 
 /** What somebody else has deleted meanwhile is gone, as was wished. */
 const ignoreGone = (error: Error) => {
-  if (!(error instanceof ApiError && error.status === 404)) throw error;
+  if (!isNotFoundError(error)) throw error;
 };
 
 /**

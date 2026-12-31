@@ -23,6 +23,10 @@ export function isUnauthorizedError(error: unknown): boolean {
   );
 }
 
+/** True when the server does not have the thing, or not any more. */
+export const isNotFoundError = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 404;
+
 /**
  * Creates the app's QueryClient with 4xx no-retry and global 401 unauthorized handling.
  */
