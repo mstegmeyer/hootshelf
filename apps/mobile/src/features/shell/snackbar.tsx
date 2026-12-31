@@ -286,11 +286,8 @@ const themedStyles = themed((colors) =>
       paddingVertical: 5,
       borderRadius: 27,
       backgroundColor: colors.ink,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.18,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 2 },
-      elevation: 4,
+      // Unlike `elevation`, this fades with the message on Android. 2e is 18 %.
+      boxShadow: `0 2px 16px ${colors.shadow}2e`,
     },
     failed: { backgroundColor: colors.danger },
     wrapped: { flexWrap: "wrap" },
