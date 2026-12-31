@@ -161,6 +161,22 @@ describe("users", () => {
     });
   });
 
+  it("does not reset the password of whoever asks", async () => {
+    const { request, setupAdmin, signIn } = createTestApp();
+    const token = await setupAdmin();
+    const { items } = await (await request("/api/v1/users", { token })).json();
+    const [admin] = items;
+
+    const res = await request(`/api/v1/users/${admin.id}/password`, {
+      method: "PUT",
+      token,
+      body: { password: "new-password" },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "own_account" } });
+    expect((await signIn(admin.email, "new-password")).res.status).toBe(401);
+  });
+
   it("resets a password and ends the user's sessions", async () => {
     const { request, setupAdmin, signIn } = createTestApp();
     const token = await setupAdmin();

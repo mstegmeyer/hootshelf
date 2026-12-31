@@ -9,15 +9,17 @@ import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { SwitchSetting } from "../shell/switch-setting.tsx";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { type ListedUser, useListedUser } from "./listed-user.ts";
 import { PasswordField, SignInDetailsSheet } from "./sign-in-details.tsx";
 
 /** A new password for another user, who is then signed out everywhere. */
 export function ResetPasswordSheet() {
-  const { id, name, email } = useLocalSearchParams<{
-    id: string;
-    name: string;
-    email: string;
-  }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const user = useListedUser(id);
+  return user ? <ResetPassword user={user} /> : null;
+}
+
+function ResetPassword({ user: { id, name, email } }: { user: ListedUser }) {
   const { t } = useTranslation(["users", "common"]);
   const errorMessage = useErrorMessage();
   const reachable = useServerReachable();

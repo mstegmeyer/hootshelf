@@ -19617,7 +19617,7 @@
     },
     "/api/v1/users/{id}/password": {
       "put": {
-        "description": "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`.",
+        "description": "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`, one's own account 409 `own_account`: `PUT /account/password` changes that and asks for the current password.",
         "parameters": [
           {
             "in": "path",

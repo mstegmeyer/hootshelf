@@ -28,15 +28,7 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
-
-type ListedUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: "admin" | "member";
-};
-
-const usersKey = ["users"];
+import { type ListedUser, usersKey } from "./listed-user.ts";
 
 /**
  * Everyone who can sign in, from the server: the phone's copy has no users.
@@ -189,7 +181,7 @@ function useUserMenu() {
           onPress: () =>
             router.push({
               pathname: "/reset-password",
-              params: { id: user.id, name: user.name, email: user.email },
+              params: { id: user.id },
             }),
         },
         {

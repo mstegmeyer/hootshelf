@@ -138,7 +138,7 @@ export const usersRoutes = router
       tags: ["Users"],
       summary: "Reset a user's password",
       description:
-        "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`.",
+        "Also ends all of the user's sessions, and with `revokeKeys` deletes their API keys and app passwords. A password shorter than 8 characters gives 400 `password_too_short`, one's own account 409 `own_account`: `PUT /account/password` changes that and asks for the current password.",
       request: {
         params: UserParams,
         body: {
@@ -162,6 +162,7 @@ export const usersRoutes = router
         c.var.db,
         c.var.auth,
         c.req.raw.headers,
+        c.var.user.id,
         id,
         password,
         c.var.config.demo,

@@ -115,6 +115,7 @@ export async function setPassword(
   db: Db,
   auth: Auth,
   headers: Headers,
+  actorId: string,
   userId: string,
   password: string,
   demo: boolean,
@@ -122,6 +123,13 @@ export async function setPassword(
 ) {
   const target = findUser(db, userId);
   assertChangeable(demo, target.email);
+  if (userId === actorId) {
+    throw new ApiError(
+      409,
+      "own_account",
+      "Change your own password with PUT /account/password",
+    );
+  }
   await auth.api.setUserPassword({
     body: { userId, newPassword: password },
     headers,
