@@ -12,11 +12,7 @@ export function FormPage({ children }: { children: ReactNode }) {
   const styles = useThemed(themedStyles);
   const aboveKeyboard = useAboveKeyboard();
   return (
-    <PageScroll
-      {...aboveKeyboard}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
+    <PageScroll {...aboveKeyboard} contentContainerStyle={styles.content}>
       {children}
     </PageScroll>
   );

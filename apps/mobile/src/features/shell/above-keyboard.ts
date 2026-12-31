@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect, useNavigation, useRoute } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   type NativeScrollEvent,
@@ -8,24 +9,101 @@ import {
 
 /** The props with which a page's scroll view keeps its text fields above the keyboard. */
 export function useAboveKeyboard() {
-  // Whenever the keyboard's frame changes, which iOS also reports as the app
-  // comes back to the front, automaticallyAdjustKeyboardInsets scrolls to at
-  // least 0, which is under the title bar. Not limited while the page is above
-  // that; further down, the limit takes it back to its end as the keyboard
-  // closes.
-  const [aboveZero, setAboveZero] = useState(true);
   const ref = useRef<ScrollViewInstance>(null);
   const covered = useCoveredHeight(ref);
   return {
     ref,
     style: { marginBottom: covered },
-    automaticallyAdjustKeyboardInsets: true,
-    scrollToOverflowEnabled: aboveZero,
-    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setAboveZero(event.nativeEvent.contentOffset.y < 0),
-    scrollEventThrottle: 16,
+    automaticallyAdjustKeyboardInsets: useOnceKeyboardCloses(useIsShown()),
+    ...useWayBack(ref),
+    // A button works with the first tap, also while something is typed.
+    keyboardShouldPersistTaps: "handled",
     keyboardDismissMode: "interactive",
   } as const;
+}
+
+/**
+ * Takes the page back to its end on iOS when a keyboard for one of its own
+ * fields closes, below which it could be scrolled until then. React Native
+ * would do so with every keyboard, a sheet's too, whenever its frame changes,
+ * and does not know the title bar and the tab bar: a page at its top or its
+ * end would move under them. `scrollToOverflowEnabled` keeps it from that.
+ */
+function useWayBack(ref: { current: ScrollViewInstance | null }) {
+  const at = useRef({ y: 0, end: 0 });
+  /** Where the page was touched last without a keyboard, perhaps at its end. */
+  const touchedAt = useRef(0);
+  const isTypedIn = useRef(false);
+  useEffect(() => {
+    const hiding = Keyboard.addListener("keyboardWillHide", () => {
+      const end = Math.max(0, at.current.end, touchedAt.current);
+      if (isTypedIn.current && at.current.y > end) {
+        ref.current?.scrollTo({ y: end });
+      }
+      isTypedIn.current = false;
+    });
+    return () => hiding.remove();
+  }, [ref]);
+  return {
+    scrollToOverflowEnabled: true,
+    onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+      at.current = {
+        y: contentOffset.y,
+        end: contentSize.height - layoutMeasurement.height,
+      };
+    },
+    scrollEventThrottle: 16,
+    onTouchStart: () => {
+      if (!Keyboard.isVisible()) touchedAt.current = at.current.y;
+    },
+    onFocusCapture: () => {
+      isTypedIn.current = true;
+    },
+  };
+}
+
+/**
+ * Whether the page is the one its tab shows, perhaps under a sheet. React
+ * Native also scrolls the pages behind it while a number pad with a "Done" bar
+ * is open, and not always back to where they were.
+ */
+function useIsShown() {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  const [isShown, setIsShown] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsShown(true);
+      return () => {
+        const pages = navigation.getState();
+        const tabs = navigation.getParent()?.getState();
+        // A page over the tabs, with nothing behind it that types numbers.
+        if (!pages || !tabs) return;
+        setIsShown(
+          pages.routes[pages.index]?.key === key &&
+            tabs.routes[tabs.index]?.state?.key === pages.key,
+        );
+      };
+    }, [navigation, key]),
+  );
+  return isShown;
+}
+
+/** Follows `wanted` only while no keyboard is up: a page that made room for one has to see it close. */
+function useOnceKeyboardCloses(wanted: boolean) {
+  const [value, setValue] = useState(wanted);
+  useEffect(() => {
+    if (!Keyboard.isVisible()) {
+      setValue(wanted);
+      return;
+    }
+    const hidden = Keyboard.addListener("keyboardDidHide", () =>
+      setValue(wanted),
+    );
+    return () => hidden.remove();
+  }, [wanted]);
+  return value;
 }
 
 /**
