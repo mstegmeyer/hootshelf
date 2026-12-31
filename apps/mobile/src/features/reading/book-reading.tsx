@@ -1,5 +1,6 @@
 import {
   actionTimes,
+  audiobookOnly,
   clock,
   firstLine,
   isSameDay,
@@ -35,7 +36,6 @@ import { callServer, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { RowButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
@@ -44,6 +44,8 @@ import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
+import { EditButton } from "./edit-button.tsx";
+import { PageEdge } from "./page-edge.tsx";
 import { useReadingRefusal } from "./refusal.ts";
 import { StarPicker, Stars } from "./stars.tsx";
 import { statusIcons } from "./status-icons.ts";
@@ -67,12 +69,11 @@ export function ProgressBar({ value }: { value: number }) {
  */
 export function YourReading({
   book,
-  canOpen,
+  inPane,
   onLeave,
 }: {
   book: BookDetail;
-  /** The header has a Read or Listen button, which stays the only filled one. */
-  canOpen: boolean;
+  inPane: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -141,7 +142,7 @@ export function YourReading({
             <StatusBody
               book={book}
               current={current}
-              canOpen={canOpen}
+              inPane={inPane}
               reachable={reachable}
             />
             {data.onWishlist && <BuyLink book={book} />}
@@ -241,12 +242,12 @@ function useClearStatus(onClear: () => void) {
 function StatusBody({
   book,
   current,
-  canOpen,
+  inPane,
   reachable,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  canOpen: boolean;
+  inPane: boolean;
   reachable: boolean;
 }) {
   const styles = useThemed(themedStyles);
@@ -274,21 +275,19 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <PageReached page={current.page} time={current.time} book={book} />
+          {/* Keyed, as a pane shows one book after the other. */}
+          <PageEdge
+            key={book.id}
+            book={book}
+            page={current.page}
+            time={current.time}
+            timeOnly={audiobookOnly(book)}
+            swipesBack={!inPane}
+          />
           <StartDate
             bookId={book.id}
             startedOn={current.startedOn}
             reachable={reachable}
-          />
-          <RowButton
-            primary={!canOpen}
-            label={t("book.updateProgress")}
-            onPress={() =>
-              router.push({
-                pathname: "/progress",
-                params: { bookId: book.id },
-              })
-            }
           />
         </>
       );
@@ -360,35 +359,6 @@ function Review({
       {current.note && <Text style={styles.note}>{current.note}</Text>}
       <RefusalText message={refusal && refusalMessage(refusal)} />
     </View>
-  );
-}
-
-function EditButton({
-  label,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.edit, pressed && styles.pressed]}
-    >
-      <PlatformSymbol
-        name="pencil"
-        size={20}
-        color={disabled ? colors.control : colors.accent}
-      />
-    </Pressable>
   );
 }
 
@@ -637,14 +607,6 @@ const themedStyles = themed((colors) =>
       columnGap: 12,
     },
     dateText: { flexShrink: 1 },
-    edit: {
-      width: 44,
-      height: 44,
-      // The pencil, not its touch area, lines up with the card's edge.
-      marginRight: -12,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     note: { fontSize: 15, lineHeight: 22, color: colors.ink },
     progress: { gap: 8 },
     progressLine: {

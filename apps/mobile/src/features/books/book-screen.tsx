@@ -45,7 +45,7 @@ import { CoverPencil } from "./cover-pencil.tsx";
 import { useDescription } from "./description.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
-import { OpenActions, useOpenableFiles } from "./open-actions.tsx";
+import { OpenActions } from "./open-actions.tsx";
 import { Section } from "./section.tsx";
 import { sourceNames } from "./source-names.ts";
 
@@ -109,7 +109,9 @@ export function BookPage({
       <OpenActions book={book} />
     </>
   );
-  const yourReading = <Reading book={book} onLeave={onLeave} />;
+  const yourReading = (
+    <YourReading book={book} inPane={inPane} onLeave={onLeave} />
+  );
   const household = (
     <>
       <HouseholdReading book={book} />
@@ -348,14 +350,6 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
         )}
       </Text>
     </Pressable>
-  );
-}
-
-/** Your reading, whose button is filled only when the header has none. */
-function Reading({ book, onLeave }: { book: BookDetail; onLeave: () => void }) {
-  const { audio, ebook } = useOpenableFiles(book);
-  return (
-    <YourReading book={book} canOpen={!!(audio || ebook)} onLeave={onLeave} />
   );
 }
 
