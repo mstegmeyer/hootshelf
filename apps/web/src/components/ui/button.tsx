@@ -41,7 +41,7 @@ const ringDelay = {
   "--ring-delay": `${actionTimes.spinner}ms`,
 } as CSSProperties;
 
-/** For a `PlainButton` that starts with an icon of 20 px, followed by `gap-3`. */
+/** For a `PlainButton` that starts with an icon of about 20 px and `gap-3`. */
 export const ringOverRowIcon = "[--ring-end:-32px] [--ring-start:0px]";
 
 /**

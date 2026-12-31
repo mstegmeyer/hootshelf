@@ -9,7 +9,11 @@ import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button } from "../../components/ui/button";
+import {
+  Button,
+  PlainButton,
+  ringOverRowIcon,
+} from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -30,7 +34,7 @@ import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
 import { useTranscriber } from "./transcriber-provider";
 
 const actionRow =
-  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2 aria-disabled:cursor-default aria-disabled:opacity-60";
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2";
 
 function ActionItem({ children }: { children: ReactNode }) {
   return (
@@ -95,9 +99,7 @@ export function TranscriptDialog({
     },
   });
 
-  const pick = () => {
-    if (!read.isPending) input.current?.click();
-  };
+  const pick = () => input.current?.click();
 
   const refusal = (refused: TranscriptRefusal, tracks: number) => {
     switch (refused.reason) {
@@ -320,15 +322,14 @@ export function TranscriptDialog({
             </ActionItem>
           )}
           <ActionItem>
-            <button
-              type="button"
-              className={actionRow}
-              aria-disabled={read.isPending}
+            <PlainButton
+              className={cn(actionRow, ringOverRowIcon)}
+              pending={read.isPending}
               onClick={pick}
             >
               <Upload aria-hidden size={18} />
               {t("uploadAnother")}
-            </button>
+            </PlainButton>
           </ActionItem>
           <ActionItem>
             <button
