@@ -615,6 +615,26 @@ async function removeSelected(page: Page, ...titles: string[]) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+for (const how of ["mouse", "keyboard"]) {
+  test(`a window with a focused field gives the focus back, by ${how}`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    await createBook(page, { title: "Dune", copy: {} });
+    await page.goto("/library");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Dune" }).check();
+    const open = page.getByRole("button", { name: "Move…", exact: true });
+    const move = page.getByRole("dialog", { name: "Move books" });
+    if (how === "mouse") await open.click();
+    else await open.press("Enter");
+    await expect(move.getByLabel("Move to")).toBeFocused();
+    await move.getByRole("button", { name: "Cancel" }).click();
+    await expect(move).toBeHidden();
+    await expect(open).toBeFocused();
+  });
+}
+
 test("a copy added since the list was loaded keeps its book when the selection is removed", async ({
   page,
 }) => {

@@ -5,6 +5,7 @@ import {
   createContext,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useId,
   useRef,
@@ -122,6 +123,11 @@ export function DialogContent({
     focused: null,
     pressed: null,
   });
+  // Always the same, else `leaves` would run at every render.
+  const attach = useCallback((window: HTMLElement | null) => {
+    opener.current = { focused: null, pressed: pressedControl() };
+    return growFromPressed(window);
+  }, []);
   const [confirming, setConfirming] = useState(false);
   const isOpen = useContext(OpenContext);
   const discard = () => {
@@ -139,7 +145,7 @@ export function DialogContent({
         className="fixed inset-0 z-50 animate-scrim-in bg-scrim/40 data-leaving:animate-scrim-out"
       />
       <Primitive.Content
-        ref={growFromPressed}
+        ref={attach}
         aria-describedby={describedBy}
         onEscapeKeyDown={(event) => {
           const target = event.target;
@@ -180,12 +186,13 @@ export function DialogContent({
         onFocusOutside={(event) => {
           if (dirty) event.preventDefault();
         }}
+        // Not called when a field with `autoFocus` has the focus already.
         onOpenAutoFocus={(event) => {
           const focused = document.activeElement;
-          const pressed = pressedControl();
+          const { pressed } = opener.current;
           // Safari focuses not the button that is clicked, but the page around it.
           const isAround = pressed && focused?.contains(pressed);
-          opener.current = { focused: isAround ? pressed : focused, pressed };
+          opener.current.focused = isAround ? pressed : focused;
           if (!initialFocus?.current) return;
           event.preventDefault();
           initialFocus.current.focus();
