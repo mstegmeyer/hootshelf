@@ -28,6 +28,7 @@ import { reapplyWaiting, takeForSending } from "./queue-send.ts";
 import { asChange } from "./queue-types.ts";
 import {
   getMyReading,
+  householdReading,
   listAbandoned,
   listCurrent,
   listFinished,
@@ -2191,7 +2192,8 @@ describe("rating and a note", () => {
     await expectSynced(h);
   });
 
-  test("a reopen takes the review away, as on the server", async () => {
+  /** A book marked as read too early: read again, with the review it got. */
+  async function setupReopened() {
     const h = await setup();
     const { db, actor } = h;
     const bookId = h.books.momo;
@@ -2209,11 +2211,79 @@ describe("rating and a note", () => {
       readingId,
       undo: { kind: "reopen", status: "reading" },
     });
-    expect(getMyReading(db, h.admin.id, bookId)?.current).toMatchObject({
-      status: "reading",
-      rating: null,
-      note: null,
+    const current = () => getMyReading(db, h.admin.id, bookId)?.current;
+    return { ...h, bookId, readingId, current };
+  }
+  const lovely = { rating: 5, note: "Lovely" };
+  const hidden = { status: "reading", rating: null, note: null };
+
+  test("a reopen keeps the review out of sight until the book is finished", async () => {
+    const h = await setupReopened();
+    const { db, actor, bookId, current } = h;
+    const outOfSight = () => {
+      expect(current()).toMatchObject(hidden);
+      expect(householdReading(db, "somebody else", bookId)).toMatchObject({
+        items: [hidden],
+      });
+      const { items } = listCurrent(db, h.admin.id);
+      expect(items.find((item) => item.book.id === bookId)).toMatchObject({
+        rating: null,
+        note: null,
+      });
+    };
+    outOfSight();
+    await expectSynced(h);
+    outOfSight();
+
+    finishBook(db, actor, { bookId, date: "2026-11-24" });
+    expect(current()).toMatchObject({ status: "read", ...lovely });
+    await expectSynced(h);
+    expect(current()).toMatchObject({ status: "read", ...lovely });
+  });
+
+  test("a book wanted again forgets the review", async () => {
+    const h = await setupReopened();
+    const { db, actor, bookId, readingId, current } = h;
+    finishBook(db, actor, { bookId, date: "2026-11-24" });
+    await expectSynced(h);
+    undoFinishBook(db, actor, {
+      bookId,
+      readingId,
+      undo: { kind: "reopen", status: "want" },
     });
+    await expectSynced(h);
+    finishBook(db, actor, { bookId, date: "2026-11-25" });
+    expect(current()).toMatchObject({ rating: null, note: null });
+    await expectSynced(h);
+  });
+
+  test("a finish taken back before it is sent gives the kept review back", async () => {
+    const h = await setupReopened();
+    const { db, actor, bookId, readingId, current } = h;
+    await expectSynced(h);
+    const before = tablesOf(db);
+
+    finishBook(db, actor, { bookId, date: "2026-11-24" });
+    setReview(db, actor, { bookId, readingId, rating: 1, note: "Hm" });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(tablesOf(db)).toEqual(before);
+
+    const progressId = logProgress(db, actor, {
+      bookId,
+      date: "2026-11-24",
+      page: 304,
+      pageCount: 304,
+    });
+    expect(current()).toMatchObject({ status: "read", ...lovely });
+    removeProgress(db, actor, { bookId, progressId });
+    expect(waitingCount(db)).toBe(0);
+    expect(tablesOf(db)).toEqual(before);
     await expectSynced(h);
   });
 

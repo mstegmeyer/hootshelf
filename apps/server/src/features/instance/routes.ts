@@ -104,6 +104,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether `/metadata/covers` takes a title without ISBNs; absent on older servers",
                   }),
+                  reopenKeepsReview: z.boolean().openapi({
+                    description:
+                      "Whether `/reading/books/{bookId}/reopen` with `reading` keeps the rating and the note; absent on older servers, which forget them",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -148,6 +152,7 @@ export function createInstanceRoutes() {
               readFormat: true,
               revokeKeys: true,
               coversByTitle: true,
+              reopenKeepsReview: true,
             },
             ...(c.var.config.demo && {
               demo: {

@@ -4,6 +4,7 @@ import {
   latestDay,
   ownedFormats,
   type ReadFormat,
+  shownReview,
   startsNewReadThrough,
 } from "@hootshelf/core";
 import {
@@ -206,8 +207,7 @@ export function getMyReading(db: Db, userId: string, bookId: string) {
           status: current.status,
           startedOn: current.startedOn,
           endedOn: current.endedOn,
-          rating: current.rating,
-          note: current.note,
+          ...shownReview(current),
           format: current.format,
           createdAt: current.createdAt,
           page: latest?.page ?? null,
@@ -504,7 +504,9 @@ export function finish(
 /**
  * Undoes finishing: the current read-through, which must be read, gets
  * `status` again, loses its finish date and the final entry finishing added.
- * On `want` it loses its format too, or the next finish would keep that guess.
+ * On `reading` it keeps its review, hidden until it is finished again. On
+ * `want` it loses that and its format too, or the next finish would keep that
+ * guess.
  */
 export function reopen(
   db: Db,
@@ -533,8 +535,7 @@ export function reopen(
       .set({
         status,
         endedOn: null,
-        ...noReview,
-        ...(status === "want" && { format: null }),
+        ...(status === "want" && { ...noReview, format: null }),
       })
       .where(eq(reading.id, current.id))
       .run();

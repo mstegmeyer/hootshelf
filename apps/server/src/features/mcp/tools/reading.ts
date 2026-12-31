@@ -175,7 +175,12 @@ function lossOfStatus(
   };
   if (current.status === "read") {
     if (undoFinish) {
-      return { ...reviewOf(current), finishedOn, finalEntries: finalEntries() };
+      return {
+        // Going on reading keeps it for when the book is finished.
+        ...(status === "want" && reviewOf(current)),
+        finishedOn,
+        finalEntries: finalEntries(),
+      };
     }
     // The API refuses to abandon a finished book, so nothing is at stake.
     if (status === "abandoned") return {};
@@ -229,7 +234,7 @@ export const setReadingStatus = defineTool({
         .boolean()
         .default(false)
         .describe(
-          "Only with want or reading: take back that the book was marked read, with its finish day, rating and note",
+          "Only with want or reading: take back that the book was marked read, with its finish day. With want the rating and note go too; with reading they are kept, out of sight, until the book is read",
         ),
       confirmLoss: z
         .boolean()
@@ -291,11 +296,10 @@ export const setReadingStatus = defineTool({
       );
     }
 
+    // With the review kept from before a finish was undone, which shows only now.
+    const marked = state.current;
     if (rating !== undefined || note !== undefined) {
-      const seen = state.current && {
-        id: state.current.id,
-        status: state.current.status,
-      };
+      const seen = marked && { id: marked.id, status: marked.status };
       const before = loss.finishedOn
         ? ` (the finish day was ${loss.finishedOn} before)`
         : "";
@@ -315,8 +319,16 @@ export const setReadingStatus = defineTool({
       notes.push("A new read-through began; the earlier one stays.");
     }
     if (needsSay(loss)) notes.push(removed(loss));
-    if (rating !== undefined && current?.rating && rating !== current.rating) {
-      notes.push(`The rating was ${current.rating} before.`);
+    if (
+      loss.note === undefined &&
+      note !== undefined &&
+      marked?.note &&
+      note.trim() !== marked.note
+    ) {
+      notes.push(removed({ note: marked.note }));
+    }
+    if (rating !== undefined && marked?.rating && rating !== marked.rating) {
+      notes.push(`The rating was ${marked.rating} before.`);
     }
     const endedOn = current?.endedOn;
     if (current?.status === "abandoned" && endedOn) {

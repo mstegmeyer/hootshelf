@@ -615,10 +615,20 @@ describe("set_reading_status", () => {
       before: read,
       change: ["reading", { undoFinish: true }],
       named:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
+      removed:
+        "the finish day (2020-03-01) and the entry at the end of the book (page 412)",
+      after: { status: "reading", rating: undefined, endedOn: undefined },
+    },
+    {
+      name: "a finish is undone to want",
+      before: read,
+      change: ["want", { undoFinish: true }],
+      named:
         "your rating (2), your note, the finish day (2020-03-01) and the entry at the end of the book (page 412)",
       removed:
         'your rating (2), your note ("Slow"), the finish day (2020-03-01) and the entry at the end of the book (page 412)',
-      after: { status: "reading", rating: undefined, endedOn: undefined },
+      after: { status: "want", rating: undefined, endedOn: undefined },
     },
     {
       name: "a finish with only a day is undone",
@@ -735,6 +745,26 @@ describe("set_reading_status", () => {
       expect(data.notes).toContain("It was given up on 2020-03-01 before.");
     },
   );
+
+  it("names the review from before a finish was undone when a new one replaces it", async () => {
+    const { add, set } = await setup();
+    const id = await add();
+    const undo = () =>
+      set(id, "reading", { undoFinish: true, confirmLoss: true });
+    await set(id, "read", { rating: 2, note: "Slow" });
+    expect((await undo()).data.reading.rating).toBeUndefined();
+    const again = await set(id, "read");
+    expect(again.data.reading).toMatchObject({ rating: 2, note: "Slow" });
+    expect(again.data.notes).toEqual([]);
+
+    await undo();
+    const { data } = await set(id, "read", { rating: 4, note: "Better" });
+    expect(data.reading).toMatchObject({ rating: 4, note: "Better" });
+    expect(data.notes).toEqual([
+      'Removed: your note ("Slow").',
+      "The rating was 2 before.",
+    ]);
+  });
 
   it("says when the day was not saved", async () => {
     const { add, set } = await setup();

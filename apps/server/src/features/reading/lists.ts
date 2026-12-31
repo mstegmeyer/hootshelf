@@ -1,3 +1,4 @@
+import { shownReview } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -73,6 +74,7 @@ const toItem = ({
   ...rest
 }: ListRow) => ({
   ...rest,
+  ...shownReview(rest),
   book: {
     id: bookId,
     title,

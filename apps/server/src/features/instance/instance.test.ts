@@ -85,6 +85,7 @@ describe("instance", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
   });
 

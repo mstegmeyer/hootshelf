@@ -59,6 +59,7 @@ import {
   type Change,
   type ContactInput,
   type Intents,
+  type Kept,
   type NewChange,
   type Of,
   type Refs,
@@ -414,17 +415,25 @@ function prepareProgress(
       title: found.title,
       readingId: current.id,
       progressId: id,
-      ...(finishes
-        ? { finishes: true as const, ...keptFormatOf(current) }
-        : {}),
+      ...(finishes ? { finishes: true as const, ...keptOf(current) } : {}),
     },
     dependsOn: progressParent(tx, actor.userId, found.id),
   };
 }
 
-/** The format a finish has to give back when it is taken back before it is sent. */
-const keptFormatOf = (current: { format: ReadFormat | null } | undefined) =>
-  current?.format ? { keptFormat: current.format } : {};
+/** What a finish has to give back when it is taken back before it is sent. */
+const keptOf = (current: Current): Kept => ({
+  ...(current?.format && { keptFormat: current.format }),
+  ...(current &&
+    (current.rating !== null || current.note !== null) && {
+      keptReview: { rating: current.rating, note: current.note },
+    }),
+});
+
+const givenBack = ({ keptFormat, keptReview }: Kept) => ({
+  format: keptFormat ?? null,
+  ...(keptReview ?? noReview),
+});
 
 /** The tables a change writes to, with `book` when it saves a total on it. */
 const tablesWith = (
@@ -695,7 +704,7 @@ export function removeProgress(
       deleteEntry(tx, actor.userId, found, entry);
       if (takesFinishBack) {
         tx.update(reading)
-          .set({ format: finishing.refs.keptFormat ?? null })
+          .set(givenBack(finishing.refs))
           .where(eq(reading.id, entry.readingId))
           .run();
       }
@@ -799,7 +808,7 @@ export function finishBook(
         title: found.title,
         readingId: current?.id ?? id,
         progressId: actor.newId(),
-        ...keptFormatOf(current),
+        ...keptOf(current),
       },
       dependsOn: readingParent(tx, actor.userId, found.id),
     };
@@ -828,7 +837,8 @@ const reopening = (
 
 /**
  * Puts a finished book that is not finished yet back to being read, as the
- * server's `reopen`: its finish date, rating and note go.
+ * server's `reopen`: its finish date goes, its rating and note show again
+ * once it is finished.
  */
 export function reopenBook(
   db: LocalDb,
@@ -932,8 +942,7 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
       .set({
         status: intent.ifCurrent.status,
         endedOn: null,
-        format: refs.keptFormat ?? null,
-        ...noReview,
+        ...givenBack(refs),
       })
       .where(eq(reading.id, refs.readingId))
       .run();

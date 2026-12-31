@@ -100,6 +100,8 @@ export type SyncState = {
   revokeKeys: boolean;
   /** The server searches covers by title for a book without ISBNs. */
   coversByTitle: boolean;
+  /** Reading a finished book on keeps its rating and note on the server. */
+  reopenKeepsReview: boolean;
 };
 
 const stateKey = "sync";
@@ -118,6 +120,7 @@ const unknownState: SyncState = {
   readFormat: false,
   revokeKeys: false,
   coversByTitle: false,
+  reopenKeepsReview: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -480,6 +483,7 @@ async function checkInstance(
     readFormat: info.capabilities.readFormat ?? false,
     revokeKeys: info.capabilities.revokeKeys ?? false,
     coversByTitle: info.capabilities.coversByTitle ?? false,
+    reopenKeepsReview: info.capabilities.reopenKeepsReview ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,

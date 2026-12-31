@@ -379,8 +379,7 @@ function applyReopen(db: LocalDb, { intent, refs, userId }: Of<"reopen">) {
     .set({
       status: intent.status,
       endedOn: null,
-      ...noReview,
-      ...(intent.status === "want" && { format: null }),
+      ...(intent.status === "want" && { ...noReview, format: null }),
     })
     .where(eq(reading.id, current.id))
     .run();

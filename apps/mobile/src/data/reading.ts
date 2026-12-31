@@ -3,7 +3,7 @@
 // rules mirror apps/server/src/features/reading/; the parity tests
 // in reading.test.ts compare the two.
 
-import { zoneShifts } from "@hootshelf/core";
+import { shownReview, zoneShifts } from "@hootshelf/core";
 import {
   and,
   asc,
@@ -140,6 +140,7 @@ function readingList(
         ...rest
       }) => ({
         ...rest,
+        ...shownReview(rest),
         book: {
           id: bookId,
           title,
@@ -345,6 +346,7 @@ export function getMyReading(
   return {
     current: {
       ...current,
+      ...shownReview(current),
       page: latest?.page ?? null,
       time: latest?.time ?? null,
       entries,
@@ -386,6 +388,7 @@ export function householdReading(
     .map(({ userId: id, name, ...status }) => ({
       user: { id, name },
       ...status,
+      ...shownReview(status),
     }));
   return { items };
 }

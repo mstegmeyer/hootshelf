@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageRating, firstLine } from "./review.ts";
+import { averageRating, firstLine, shownReview } from "./review.ts";
 
 describe("averageRating", () => {
   it("is null without a rating", () => {
@@ -22,4 +22,25 @@ describe("firstLine", () => {
     expect(firstLine("One line")).toBe("One line");
     expect(firstLine("  \n ")).toBe("");
   });
+});
+
+describe("shownReview", () => {
+  const review = { rating: 4, note: "Good" };
+
+  it.each(["read", "abandoned"] as const)(
+    "shows on a book that is %s",
+    (status) => {
+      expect(shownReview({ status, ...review })).toEqual(review);
+    },
+  );
+
+  it.each(["want", "reading"] as const)(
+    "is hidden while it is %s",
+    (status) => {
+      expect(shownReview({ status, ...review })).toEqual({
+        rating: null,
+        note: null,
+      });
+    },
+  );
 });

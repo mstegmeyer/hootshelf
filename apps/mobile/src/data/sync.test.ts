@@ -1691,6 +1691,7 @@ describe("what the runs found", () => {
       readFormat: false,
       revokeKeys: false,
       coversByTitle: false,
+      reopenKeepsReview: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1713,6 +1714,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
 
     h.net.fault = () => "fail";
@@ -1732,6 +1734,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1749,6 +1752,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
 
     const offeringNewerFormat = {
@@ -1780,6 +1784,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1797,6 +1802,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
 
     h.net.fault = (request) =>
@@ -1817,6 +1823,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1841,6 +1848,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
 
     await expectSynced(h);
@@ -1859,6 +1867,7 @@ describe("what the runs found", () => {
       readFormat: true,
       revokeKeys: true,
       coversByTitle: true,
+      reopenKeepsReview: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

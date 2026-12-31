@@ -11052,6 +11052,10 @@
                           "description": "Whether a read has a format (`print`, `ebook`, `audiobook`) that `/reading/books/{bookId}/review` takes; absent on older servers",
                           "type": "boolean"
                         },
+                        "reopenKeepsReview": {
+                          "description": "Whether `/reading/books/{bookId}/reopen` with `reading` keeps the rating and the note; absent on older servers, which forget them",
+                          "type": "boolean"
+                        },
                         "revokeKeys": {
                           "description": "Whether setting a password takes `revokeKeys`; absent on older servers",
                           "type": "boolean"
@@ -11079,7 +11083,8 @@
                         "transcripts",
                         "readFormat",
                         "revokeKeys",
-                        "coversByTitle"
+                        "coversByTitle",
+                        "reopenKeepsReview"
                       ],
                       "type": "object"
                     },
@@ -14249,7 +14254,7 @@
     },
     "/api/v1/reading/books/{bookId}/reopen": {
       "post": {
-        "description": "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `want` it forgets its `format` too. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "description": "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `reading` it keeps its rating and note, which no answer shows until it is finished or abandoned again; back on `want` it forgets them and its `format`. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
         "parameters": [
           {
             "in": "path",
@@ -14360,7 +14365,7 @@
     },
     "/api/v1/reading/books/{bookId}/review": {
       "put": {
-        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its `format` unless `reopen` puts it back on `want`. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
+        "description": "Sets `rating`, `note`, `format` or several of them of the current read-through, or of `readingId`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is `read` or `abandoned` has a review, otherwise 409 `not_finished`; one that `reopen` puts back on `reading` keeps its rating and note, which no answer shows until it is finished or abandoned again. An abandoned one that is started again loses them, but keeps its `format`; one that `reopen` puts back on `want` loses all three. Without `readingId`, `ifCurrent` names the current read-through the client saw, and another one gives 409 `reading_changed`; a `readingId` that is not one of the user's for this book (any more) gives 409 `reading_changed`. Sending the same review again changes nothing.",
         "parameters": [
           {
             "in": "path",

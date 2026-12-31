@@ -231,7 +231,12 @@ export {
   endsBeforeStart,
   type ReadingDates,
 } from "./reading-dates.ts";
-export { averageRating, firstLine, maxReviewNote } from "./review.ts";
+export {
+  averageRating,
+  firstLine,
+  maxReviewNote,
+  shownReview,
+} from "./review.ts";
 export { placeAfterPause } from "./rewind.ts";
 export { safeName, unknownAuthor } from "./safe-name.ts";
 export { type SearchStatus, searchStatus } from "./search-status.ts";

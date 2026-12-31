@@ -1,3 +1,4 @@
+import { shownReview } from "@hootshelf/core";
 import { and, asc, desc, eq, ne, type SQL, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import { decodeCursor, toPage } from "../../api/pagination.ts";
@@ -32,6 +33,7 @@ export function householdReading(db: Db, userId: string, bookId: string) {
     .map(({ userId: id, name, ...status }) => ({
       user: { id, name },
       ...status,
+      ...shownReview(status),
     }));
 }
 

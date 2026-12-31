@@ -511,7 +511,7 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Undo marking the book as read",
       description:
-        "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `want` it forgets its `format` too. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
+        "Gives the current read-through `status` again in place of `read`, forgets its finish date and deletes the final progress entry that `finish` added (dated the finish date, on the last page or at the end of the audio); earlier entries stay. Back on `reading` it keeps its rating and note, which no answer shows until it is finished or abandoned again; back on `want` it forgets them and its `format`. Only while the current read-through is read, otherwise 409 `not_finished`. Follows the rules for sending a change again: with `ifCurrent` the change is already applied when that read-through is current and has `status`.",
       request: {
         params: BookParams,
         ...jsonBody(
@@ -537,7 +537,7 @@ export const readingRoutes = createRouter()
       path: "/books/{bookId}/review",
       tags: ["Reading"],
       summary: "Rate a finished book, write a note and set the format",
-      description: `Sets \`rating\`, \`note\`, \`format\` or several of them of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that stops being finished or abandoned (reopened, started again) loses its rating and note, but keeps its \`format\` unless \`reopen\` puts it back on \`want\`. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
+      description: `Sets \`rating\`, \`note\`, \`format\` or several of them of the current read-through, or of \`readingId\`; a field left out stays as it is, so that a client changing one never sends back an outdated copy of the other. null clears one, and a blank note is none. The note is visible to the household. Only a read-through that is \`read\` or \`abandoned\` has a review, otherwise 409 \`not_finished\`; one that \`reopen\` puts back on \`reading\` keeps its rating and note, which no answer shows until it is finished or abandoned again. An abandoned one that is started again loses them, but keeps its \`format\`; one that \`reopen\` puts back on \`want\` loses all three. Without \`readingId\`, \`ifCurrent\` names the current read-through the client saw, and another one gives 409 \`reading_changed\`; a \`readingId\` that is not one of the user's for this book (any more) gives 409 \`reading_changed\`. Sending the same review again changes nothing.`,
       request: {
         params: BookParams,
         ...jsonBody(

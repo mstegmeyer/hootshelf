@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { Db } from "../../db/client.ts";
 import {
   bookFile,
   book as bookRow,
@@ -682,27 +683,80 @@ describe("reviews", () => {
     );
   });
 
-  it("drops the review when the reading is reopened or taken up again", async () => {
-    const { addBook, setStatus, finish, call, state } = await setup();
+  const reviewOf = (db: Db, id: string | undefined) =>
+    db
+      .select({ rating: reading.rating, note: reading.note })
+      .from(reading)
+      .where(eq(reading.id, id ?? ""))
+      .get();
+  const good = { rating: 4, note: "Good" };
+  const none = { rating: null, note: null };
+
+  it("keeps the review of a book that is not finished yet, and shows it again once it is", async () => {
+    const { addBook, finish, call, state, db } = await setup();
     const book = await addBook({ title: "Dune", copy: {} });
     await finish(book, "2026-03-01");
-    await review(call, book, { rating: 4, note: "Good" });
-    await reopen(call, book, "reading");
-    expect((await state(book)).current).toMatchObject({
+    await review(call, book, good);
+
+    const reopened = await reopen(call, book, "reading");
+    expect(reopened.body.current).toMatchObject({
       status: "reading",
-      rating: null,
-      note: null,
+      endedOn: null,
+      ...none,
     });
+    expect(reviewOf(db, reopened.body.current.id)).toEqual(good);
+
+    await finish(book, "2026-03-05");
+    expect((await state(book)).current).toMatchObject({
+      status: "read",
+      endedOn: "2026-03-05",
+      ...good,
+    });
+  });
+
+  it("shows nobody the rating of a book that is being read", async () => {
+    const { addBook, finish, call, addMember } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, good);
+    const ben = await addMember("Ben", "ben@example.com");
+    const others = async () =>
+      (await ben.call(`/reading/books/${book}/household`)).body.items;
+    const average = async () =>
+      (await call("/statistics?year=2026&today=2026-12-31")).body.averageRating;
+    expect(await others()).toMatchObject([{ status: "read", ...good }]);
+    expect(await average()).toBe(4);
+
+    await reopen(call, book, "reading");
+    expect(await others()).toMatchObject([{ status: "reading", ...none }]);
+    expect((await call("/reading/current")).body.items).toMatchObject([none]);
+    expect(await average()).toBeNull();
+  });
+
+  it("forgets the review of a book that is wanted again", async () => {
+    const { addBook, setStatus, finish, call, db } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await finish(book, "2026-03-01");
+    await review(call, book, good);
+    const wanted = await reopen(call, book, "want");
+    expect(reviewOf(db, wanted.body.current.id)).toEqual(none);
 
     const other = await addBook({ title: "Momo", copy: {} });
-    await setStatus(other, "abandoned");
-    await review(call, other, { rating: 1, note: "Dull" });
-    await setStatus(other, "reading");
-    expect((await state(other)).current).toMatchObject({
-      status: "reading",
-      rating: null,
-      note: null,
-    });
+    await finish(other, "2026-03-01");
+    await review(call, other, good);
+    await reopen(call, other, "reading");
+    const { current } = (await setStatus(other, "want")).body;
+    expect(reviewOf(db, current.id)).toEqual(none);
+  });
+
+  it("drops the review when an abandoned book is taken up again", async () => {
+    const { addBook, setStatus, call, db } = await setup();
+    const book = await addBook({ title: "Momo", copy: {} });
+    await setStatus(book, "abandoned");
+    await review(call, book, { rating: 1, note: "Dull" });
+    const { current } = (await setStatus(book, "reading")).body;
+    expect(current.status).toBe("reading");
+    expect(reviewOf(db, current.id)).toEqual(none);
   });
 
   it("reviews the read-through it names and keeps the others", async () => {
