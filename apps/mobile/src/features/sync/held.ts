@@ -94,13 +94,17 @@ const isGone = (error: unknown) =>
 const pagesUpdated = () =>
   new Promise<void>((resolve) => notifyManager.schedule(resolve));
 
-async function request(send: () => Promise<unknown>) {
+async function request(send: () => Promise<unknown>, answeredLate: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Unreachable()), answerWaitMs);
-  });
   try {
-    await Promise.race([send(), late]);
+    const answer = send();
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Unreachable());
+        answer.then(answeredLate, answeredLate);
+      }, answerWaitMs);
+    });
+    await Promise.race([answer, late]);
   } catch (error) {
     if (!isGone(error)) throw error;
   } finally {
@@ -140,7 +144,8 @@ function hold(
     keys,
     send: async () => {
       closeMessage?.();
-      const answer = request(send);
+      // Too late it may still have deleted the thing that is back in its list.
+      const answer = request(send, () => void refreshed());
       underWay.add(answer);
       await answer.finally(() => underWay.delete(answer));
       if (!refresh) return;

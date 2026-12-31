@@ -415,6 +415,22 @@ describe("a refusal", () => {
     expect(phone.shown).toHaveLength(1);
   });
 
+  it("follows the server when the answer comes too late", async () => {
+    const h = await setup();
+    h.holdGenre();
+    const release = Promise.withResolvers<undefined>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : undefined;
+    await h.pass(actionTimes.held);
+    await h.pass(10_000);
+    expect(h.isShown()).toBe(true);
+    release.resolve(undefined);
+    await answered();
+    expect(await h.onServer()).toBe(false);
+    expect(h.isShown()).toBe(false);
+    expect(phone.shown).toHaveLength(1);
+  });
+
   it("follows the server when only the answer was lost", async () => {
     const h = await setup();
     h.holdGenre();
