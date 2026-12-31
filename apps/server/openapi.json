@@ -1842,8 +1842,17 @@
                 },
                 "type": "array"
               },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
               "id": {
                 "type": "string"
+              },
+              "pageCount": {
+                "nullable": true,
+                "type": "integer"
               },
               "thumbnailUrl": {
                 "nullable": true,
@@ -1853,7 +1862,14 @@
                 "type": "string"
               }
             },
-            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "pageCount",
+              "duration"
+            ],
             "type": "object"
           },
           "endedOn": {
@@ -1865,6 +1881,13 @@
             "enum": ["print", "ebook", "audiobook", null],
             "nullable": true,
             "type": "string"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null when not rated",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           },
           "readingId": {
             "type": "string"
@@ -1882,7 +1905,14 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book", "endedOn", "format"],
+        "required": [
+          "readingId",
+          "user",
+          "book",
+          "endedOn",
+          "format",
+          "rating"
+        ],
         "type": "object"
       },
       "Genre": {
@@ -2627,6 +2657,92 @@
           "locationPath",
           "lentTo",
           "reading"
+        ],
+        "type": "object"
+      },
+      "ListenedRead": {
+        "properties": {
+          "book": {
+            "properties": {
+              "authors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "narrators": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "thumbnailUrl": {
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "narrators",
+              "duration"
+            ],
+            "type": "object"
+          },
+          "endedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "readingId": {
+            "type": "string"
+          },
+          "startedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": ["want", "reading", "read", "abandoned"],
+            "type": "string"
+          },
+          "time": {
+            "description": "Milliseconds listened in the year",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "user": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "name"],
+            "type": "object"
+          }
+        },
+        "required": [
+          "readingId",
+          "user",
+          "book",
+          "status",
+          "startedOn",
+          "endedOn",
+          "time"
         ],
         "type": "object"
       },
@@ -3908,6 +4024,13 @@
           "goal": {
             "$ref": "#/components/schemas/GoalProgress"
           },
+          "listened": {
+            "description": "The read-throughs that `timeListened` adds up, finished or not, each with its part of it, most first",
+            "items": {
+              "$ref": "#/components/schemas/ListenedRead"
+            },
+            "type": "array"
+          },
           "memberGoals": {
             "description": "In the household view, each member who has set a goal for the year, sorted by name; empty when `userId` is given",
             "items": {
@@ -3970,6 +4093,7 @@
           "pagesPerDay",
           "timeListened",
           "timePerDay",
+          "listened",
           "notInLibrary",
           "averageRating",
           "booksPerMonth",
@@ -4211,8 +4335,17 @@
                 },
                 "type": "array"
               },
+              "duration": {
+                "description": "Milliseconds; null when not known",
+                "nullable": true,
+                "type": "integer"
+              },
               "id": {
                 "type": "string"
+              },
+              "pageCount": {
+                "nullable": true,
+                "type": "integer"
               },
               "thumbnailUrl": {
                 "nullable": true,
@@ -4222,7 +4355,14 @@
                 "type": "string"
               }
             },
-            "required": ["id", "title", "authors", "thumbnailUrl"],
+            "required": [
+              "id",
+              "title",
+              "authors",
+              "thumbnailUrl",
+              "pageCount",
+              "duration"
+            ],
             "type": "object"
           },
           "format": {
@@ -4230,6 +4370,13 @@
             "enum": ["print", "ebook", "audiobook", null],
             "nullable": true,
             "type": "string"
+          },
+          "rating": {
+            "description": "Stars, 1 to 5; null when not rated",
+            "maximum": 5,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           },
           "readingId": {
             "type": "string"
@@ -4247,7 +4394,7 @@
             "type": "object"
           }
         },
-        "required": ["readingId", "user", "book", "format"],
+        "required": ["readingId", "user", "book", "format", "rating"],
         "type": "object"
       },
       "Upload": {

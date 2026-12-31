@@ -1,4 +1,5 @@
 import type { ReadFormat } from "@hootshelf/core";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { bookFile, reading, readingProgress, user } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
@@ -67,6 +68,7 @@ async function setup() {
         })
         .run();
     }
+    return row.id;
   };
   const stats = async (year: number, userId?: string, today = clientToday()) =>
     (
@@ -394,6 +396,110 @@ describe("time listened", () => {
   });
 });
 
+describe("the books listened to", () => {
+  const minutes = (n: number) => n * 60_000;
+  type Listened = {
+    readingId: string;
+    user: { id: string };
+    time: number;
+  };
+
+  it("have the time of their year alone, with whose read-through it is", async () => {
+    const { app, mara, readThrough, stats, call } = await setup();
+    const { body: book } = await call("/books", "POST", {
+      title: "Dune",
+      authors: ["Frank Herbert"],
+      narrators: ["Simon Vance"],
+      duration: minutes(1200),
+      copy: {},
+    });
+    const id = readThrough(mara, book.id, "reading", null, [
+      ["2025-12-30", { time: minutes(30) }],
+      ["2026-01-02", { time: minutes(120) }],
+    ]);
+    app.db
+      .update(reading)
+      .set({ startedOn: "2025-12-28" })
+      .where(eq(reading.id, id))
+      .run();
+
+    expect((await stats(2026, mara)).listened).toEqual([
+      {
+        readingId: id,
+        user: { id: mara, name: "Admin" },
+        book: {
+          id: book.id,
+          title: "Dune",
+          authors: ["Frank Herbert"],
+          narrators: ["Simon Vance"],
+          duration: minutes(1200),
+          thumbnailUrl: null,
+        },
+        status: "reading",
+        startedOn: "2025-12-28",
+        endedOn: null,
+        time: minutes(90),
+      },
+    ]);
+    expect((await stats(2025, mara)).listened).toMatchObject([
+      { readingId: id, time: minutes(30) },
+    ]);
+    expect((await stats(2024, mara)).listened).toEqual([]);
+  });
+
+  it("are those of the person asked for, or everyone's, and add up to `timeListened`", async () => {
+    const { mara, ben, addBook, readThrough, stats } = await setup();
+    const audio = await addBook(null, true, minutes(600));
+    const both = await addBook(300, true, minutes(600));
+    const finished = readThrough(mara, audio, "read", "2026-05-09");
+    const again = readThrough(mara, audio, "abandoned", "2026-07-01", [
+      ["2026-06-20", { time: minutes(45) }],
+    ]);
+    const mixed = readThrough(mara, both, "read", "2026-03-04", [
+      ["2026-03-01", 30],
+      ["2026-03-02", { time: minutes(300) }],
+      ["2026-03-04", 300],
+    ]);
+    readThrough(mara, both, "read", "2026-08-01");
+    readThrough(mara, await addBook(200), "read", "2026-08-02", [
+      ["2026-08-02", 200],
+    ]);
+    readThrough(mara, audio, "read", null);
+    readThrough(ben, both, "reading", null, [
+      ["2026-02-01", { time: 0 }],
+      ["2026-02-02", 100],
+    ]);
+    const bens = readThrough(ben, audio, "reading", null, [
+      ["2025-12-31", { time: minutes(10) }],
+      ["2026-01-01", { time: minutes(400) }],
+    ]);
+
+    const times = async (userId?: string) => {
+      const { listened, timeListened } = await stats(2026, userId);
+      expect(
+        listened.reduce((sum: number, { time }: Listened) => sum + time, 0),
+      ).toBe(timeListened);
+      return listened.map(({ readingId, user, time }: Listened) => [
+        readingId,
+        user.id,
+        time,
+      ]);
+    };
+    expect(await times(mara)).toEqual([
+      [finished, mara, minutes(600)],
+      [mixed, mara, minutes(240)],
+      [again, mara, minutes(45)],
+    ]);
+    expect(await times(ben)).toEqual([[bens, ben, minutes(390)]]);
+    expect(await times()).toEqual([
+      [finished, mara, minutes(600)],
+      [bens, ben, minutes(390)],
+      [mixed, mara, minutes(240)],
+      [again, mara, minutes(45)],
+    ]);
+  });
+});
+
 describe("books finished in a month", () => {
   it("lists exactly the reads behind each bar, for a user and the household", async () => {
     const { mara, ben, addBook, readThrough, stats, call } = await setup();
@@ -428,9 +534,12 @@ describe("books finished in a month", () => {
           title: "Book",
           authors: [],
           thumbnailUrl: null,
+          pageCount: 200,
+          duration: null,
         },
         endedOn: "2025-02-14",
         format: null,
+        rating: null,
       },
       expect.objectContaining({
         user: { id: mara, name: "Admin" },
@@ -444,6 +553,45 @@ describe("books finished in a month", () => {
       april.body.items.map((item: { endedOn: string }) => item.endedOn),
     ).toEqual(["2025-04-20", "2025-04-03"]);
   });
+
+  it.each([
+    ["in a year", "2025-02-01", "finished?year=2025"],
+    ["without a date", null, "finished/undated?"],
+  ])(
+    "tells the rating, pages and length of a book finished %s",
+    async (_, endedOn, path) => {
+      const { mara, ben, addBook, readThrough, call } = await setup();
+      const full = await addBook(320, true, 3_600_000);
+      const bare = await addBook(null);
+      readThrough(mara, full, "read", endedOn, [], 4);
+      readThrough(ben, bare, "read", endedOn);
+
+      const { body } = await call(`/statistics/${path}`);
+      expect(body.items).toHaveLength(2);
+      expect(body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            user: { id: mara, name: "Admin" },
+            rating: 4,
+            book: expect.objectContaining({
+              id: full,
+              pageCount: 320,
+              duration: 3_600_000,
+            }),
+          }),
+          expect.objectContaining({
+            user: { id: ben, name: "Ben" },
+            rating: null,
+            book: expect.objectContaining({
+              id: bare,
+              pageCount: null,
+              duration: null,
+            }),
+          }),
+        ]),
+      );
+    },
+  );
 
   it("rejects an unknown user and a month outside 1 to 12", async () => {
     const { call } = await setup();

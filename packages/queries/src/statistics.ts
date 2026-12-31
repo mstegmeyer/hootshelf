@@ -17,6 +17,7 @@ import {
   like,
   type SQL,
 } from "drizzle-orm";
+import type { ReadingStatus } from "./library.ts";
 import type { Database, TableWith } from "./tables.ts";
 
 /** What the server and the phone each bring: their tables, and what differs between them. */
@@ -29,6 +30,7 @@ export type StatisticsSource = {
       id: string;
       title: string;
       authors: string[];
+      narrators: string[];
       coverPath: string | null;
       coverTone: string | null;
       genreId: string | null;
@@ -46,7 +48,8 @@ export type StatisticsSource = {
       id: string;
       userId: string;
       bookId: string;
-      status: string;
+      status: ReadingStatus;
+      startedOn: string | null;
       endedOn: string | null;
       rating: number | null;
       format: ReadFormat | null;
@@ -309,8 +312,11 @@ function finishedReads(
       authors: book.authors,
       coverPath: book.coverPath,
       coverTone: book.coverTone,
+      pageCount: book.pageCount,
+      duration: book.duration,
       endedOn: reading.endedOn,
       format: reading.format,
+      rating: reading.rating,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
@@ -321,9 +327,14 @@ function finishedReads(
     .map((row) => ({
       readingId: row.readingId,
       user: { id: row.userId, name: row.userName },
-      book: listedBook(source, row),
+      book: {
+        ...listedBook(source, row),
+        pageCount: row.pageCount,
+        duration: row.duration,
+      },
       endedOn: row.endedOn,
       format: row.format,
+      rating: row.rating,
     }));
 }
 
@@ -407,12 +418,67 @@ export function finishedUndated(
     source,
     userId ? eq(reading.userId, userId) : undefined,
     isNull(reading.endedOn),
-  ).map(({ readingId, user, book, format }) => ({
-    readingId,
-    user,
-    book,
-    format,
-  }));
+  ).map(({ endedOn: _, ...read }) => read);
+}
+
+/** What each read-through adds to the bars of `unit` on the days that begin with `prefix`. */
+function amountPerRead(
+  reached: ReturnType<typeof reachedByDate>,
+  unit: Unit,
+  prefix: string,
+) {
+  const amounts = new Map<string, number>();
+  for (const day of reached) {
+    if (day.unit !== unit || !day.date.startsWith(prefix) || day.n === 0)
+      continue;
+    amounts.set(day.readingId, (amounts.get(day.readingId) ?? 0) + day.n);
+  }
+  return amounts;
+}
+
+/** The read-throughs that `times` has milliseconds for, most first. */
+function listenedReads(
+  db: Database,
+  source: StatisticsSource,
+  times: Map<string, number>,
+) {
+  const { person, book, reading } = source;
+  return db
+    .select({
+      readingId: reading.id,
+      userId: person.id,
+      userName: person.name,
+      bookId: book.id,
+      title: book.title,
+      authors: book.authors,
+      narrators: book.narrators,
+      duration: book.duration,
+      coverPath: book.coverPath,
+      coverTone: book.coverTone,
+      status: reading.status,
+      startedOn: reading.startedOn,
+      endedOn: reading.endedOn,
+    })
+    .from(reading)
+    .innerJoin(book, eq(book.id, reading.bookId))
+    .innerJoin(person, eq(person.id, reading.userId))
+    .where(inArray(reading.id, [...times.keys()]))
+    .orderBy(asc(book.title), asc(reading.id))
+    .all()
+    .map((row) => ({
+      readingId: row.readingId,
+      user: { id: row.userId, name: row.userName },
+      book: {
+        ...listedBook(source, row),
+        narrators: row.narrators,
+        duration: row.duration,
+      },
+      status: row.status,
+      startedOn: row.startedOn,
+      endedOn: row.endedOn,
+      time: times.get(row.readingId) ?? 0,
+    }))
+    .sort((a, b) => b.time - a.time);
 }
 
 /**
@@ -434,16 +500,14 @@ export function readInMonth(
 ) {
   if (userId && !isMember(db, source, userId)) return null;
   const { person, book, reading } = source;
-  const prefix = datePrefix(year, month);
-  const amounts = new Map<string, number>();
-  for (const day of reachedByDate(
-    progressEntries(db, source, userId),
-    finishedBooks(db, source, userId),
-  )) {
-    if (day.unit !== unit || !day.date.startsWith(prefix)) continue;
-    amounts.set(day.readingId, (amounts.get(day.readingId) ?? 0) + day.n);
-  }
-  const counted = [...amounts].filter(([, n]) => n > 0).map(([id]) => id);
+  const amounts = amountPerRead(
+    reachedByDate(
+      progressEntries(db, source, userId),
+      finishedBooks(db, source, userId),
+    ),
+    unit,
+    datePrefix(year, month),
+  );
   const rows = db
     .select({
       readingId: reading.id,
@@ -461,7 +525,7 @@ export function readInMonth(
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
     .innerJoin(person, eq(person.id, reading.userId))
-    .where(inArray(reading.id, counted))
+    .where(inArray(reading.id, [...amounts.keys()]))
     .orderBy(asc(book.title), asc(book.id), asc(person.id))
     .all();
   const items = new Map<
@@ -587,6 +651,11 @@ export function statistics(
     pagesPerDay: days ? Math.round(pagesRead / days) : 0,
     timeListened,
     timePerDay: days ? Math.round(timeListened / days) : 0,
+    listened: listenedReads(
+      db,
+      source,
+      amountPerRead(reached, "time", datePrefix(year)),
+    ),
     notInLibrary: finished.filter((read) => !read.inLibrary).length,
     averageRating: averageRating(finished.map((read) => read.rating)),
     booksPerMonth,

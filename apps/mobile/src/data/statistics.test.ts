@@ -391,6 +391,18 @@ describe("the books behind the other bars", () => {
         }
       }
     }
+    expect(
+      finishedIn(db, { year: 2026 })?.items.map(({ user, rating }) => [
+        user.id,
+        rating,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [admin.id, 5],
+        [admin.id, null],
+        [member.id, 2],
+      ]),
+    );
     expect(finishedUndated(db, "unknown")).toBeNull();
     expect(
       readInMonth(db, {
@@ -488,6 +500,19 @@ describe("statistics parity with listening time", () => {
       36_000_000, 10_800_000, 3_400_000, 18_000_000,
     ]);
     expect(mine?.timeListened).toBe(68_200_000);
+    expect(
+      mine?.listened.map(({ book, status, startedOn, endedOn, time }) => [
+        book.title,
+        status,
+        startedOn,
+        endedOn,
+        time,
+      ]),
+    ).toEqual([
+      ["Audio Only", "read", "2026-02-01", "2026-02-10", 36_000_000],
+      ["Late Audio", "read", null, "2026-05-10", 18_000_000],
+      ["Both Totals", "reading", "2026-03-01", null, 14_200_000],
+    ]);
   });
 });
 
