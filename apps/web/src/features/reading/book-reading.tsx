@@ -39,7 +39,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { useHeld, useHeldDeletions } from "../../lib/held";
+import { useHeld } from "../../lib/held";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
@@ -50,6 +50,7 @@ import {
   type Seen,
   statusKey,
   useClearStatus,
+  useDropClearing,
   useHoldClearing,
   useIsCleared,
 } from "./clear-status";
@@ -101,14 +102,14 @@ export function YourReading({
 
   const clearStatus = useClearStatus();
   const holdClearing = useHoldClearing(book);
-  const { undo } = useHeldDeletions();
+  const dropClearing = useDropClearing();
   const isCleared = useIsCleared()(current);
   // The one that was cleared is another one by now, or was set again.
   const isOutdated =
     useHeld().has(clearingKey(book.id)) && current !== null && !isCleared;
   useEffect(() => {
-    if (isOutdated) undo(clearingKey(book.id));
-  }, [isOutdated, undo, book.id]);
+    if (isOutdated) dropClearing(book.id);
+  }, [isOutdated, dropClearing, book.id]);
   const menu = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -120,13 +121,21 @@ export function YourReading({
       }),
     );
 
+  const putStartDate = (date: string | null) =>
+    unwrap(
+      api.reading.books[":bookId"]["start-date"].$put({
+        param,
+        json: { date },
+      }),
+    );
+
   /**
-   * Whoever clears a status and then picks another corrects it: turns what was
-   * cleared into that one, where `putStatus` could start a new read-through
-   * and keep the false finish.
+   * Turns the read-through that was seen into `status`, as if it had never
+   * been the other one: `putStatus` alone could start a new one beside it.
+   * For whoever clears a status and then picks another, and for an undo.
    */
   const correctStatus = async (
-    { id, status: seen }: Seen,
+    { id, status: seen, startedOn }: Seen & Pick<CurrentReading, "startedOn">,
     status: Exclude<Status, "read">,
   ) => {
     const isBeingRead: Seen = { id, status: "reading" };
@@ -140,11 +149,16 @@ export function YourReading({
           },
         }),
       );
-      return status === "abandoned" ? putStatus(status, isBeingRead) : reopened;
+      if (status === "abandoned") return putStatus(status, isBeingRead);
+      return status === "reading" && startedOn === null
+        ? putStartDate(todayIso())
+        : reopened;
     }
     if (seen === "abandoned" && status === "want") {
       await putStatus("reading", { id, status: seen });
-      return putStatus(status, isBeingRead);
+      const wanted = await putStatus(status, isBeingRead);
+      // Being read in between gave it today's.
+      return startedOn === null ? putStartDate(null) : wanted;
     }
     return putStatus(status, { id, status: seen });
   };
@@ -152,33 +166,22 @@ export function YourReading({
   /** Offers to take back giving up the book, as finishing one does. */
   const offerUndoAbandon = (
     before: Pick<CurrentReading, "status"> | null,
-    abandonedId: string | undefined,
+    abandoned: CurrentReading | null,
   ) => {
     const plan = undoFinish(before);
-    if (!plan || !abandonedId) return;
+    if (!plan || !abandoned) return;
     toast({
       message: t("abandonedToast.marked", { title: book.title }),
       undo: {
         ms: actionTimes.undo,
         onClick: () =>
           void (async () => {
+            dropClearing(book.id);
             try {
               if (plan.kind === "reopen") {
-                await unwrap(
-                  api.reading.books[":bookId"].$put({
-                    param,
-                    json: {
-                      status: plan.status,
-                      date: todayIso(),
-                      ifCurrent: { id: abandonedId, status: "abandoned" },
-                    },
-                  }),
-                );
+                await correctStatus(abandoned, plan.status);
               } else {
-                await clearStatus(book.id, {
-                  id: abandonedId,
-                  status: "abandoned",
-                });
+                await clearStatus(book.id, abandoned);
               }
             } catch (error) {
               toast({ message: errorMessage(error as Error), tone: "error" });
@@ -195,13 +198,13 @@ export function YourReading({
       cleared,
     }: {
       status: Exclude<Status, "read">;
-      cleared: Seen | null;
+      cleared: CurrentReading | null;
     }) => {
       const before = current;
       const state = await (cleared
         ? correctStatus(cleared, status)
         : putStatus(status));
-      if (status === "abandoned") offerUndoAbandon(before, state.current?.id);
+      if (status === "abandoned") offerUndoAbandon(before, state.current);
     },
     onSuccess: () => refreshReading(queryClient),
     // Half of a correction may have been saved.
@@ -219,7 +222,7 @@ export function YourReading({
   const choose = (status: Status, byFinished = false) => {
     if (pending) return;
     // The clearing goes, unless it is being sent, which is waited for as well.
-    if (isCleared && !undo(clearingKey(book.id))) return;
+    if (isCleared && !dropClearing(book.id)) return;
     if (status === current?.status) return;
     setIsFinishedPressed(byFinished);
     if (status === "read") {

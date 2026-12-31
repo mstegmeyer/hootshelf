@@ -789,7 +789,7 @@ function AbandonedSection() {
         }),
       ),
     onSuccess: () => refreshReading(queryClient),
-    onError: (error) => toast({ message: errorMessage(error) }),
+    onError: (error) => toast({ message: errorMessage(error), tone: "error" }),
   });
   const pages = list.data?.pages ?? [];
   const first = pages[0];

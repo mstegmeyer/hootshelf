@@ -56,11 +56,22 @@ function deletionsOf(page: Page) {
   });
   return sent;
 }
+async function readingOf(page: Page, bookId: string) {
+  const res = await page.request.get(`/api/v1/reading/books/${bookId}`);
+  return res.json();
+}
 /** The status of the current read-through and of the earlier ones. */
 async function readThroughs(page: Page, bookId: string) {
-  const res = await page.request.get(`/api/v1/reading/books/${bookId}`);
-  const { current, earlier } = await res.json();
+  const { current, earlier } = await readingOf(page, bookId);
   return [current, ...earlier].map((read) => read?.status);
+}
+/** On the phone the lists of the Reading page are tabs. */
+async function openList(page: Page, isMobile: boolean, name: string) {
+  if (!isMobile) return;
+  await page
+    .getByRole("group", { name: "Reading lists" })
+    .getByRole("button", { name, exact: true })
+    .click();
 }
 /** Notes which of `texts` are in the page from now on, however short. */
 async function watchFor(page: Page, ...texts: string[]) {
@@ -649,6 +660,40 @@ test("abandoning a book can be undone", async ({ page }) => {
   );
 });
 
+test("abandoning a wanted book can be undone", async ({ page }) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "want");
+  await page.reload();
+  await statusButton(page, "Abandoned").click();
+  await toasts(page).getByRole("button", { name: /^Undo/ }).click();
+  await expect(statusButton(page, "Want to read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await readThroughs(page, book.id)).toEqual(["want"]);
+  expect((await readingOf(page, book.id)).current.startedOn).toBeNull();
+});
+
+test("an abandoned book that cannot be picked up says so", async ({
+  page,
+  isMobile,
+}) => {
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "abandoned");
+  await page.route(`**/api/v1/reading/books/${book.id}`, (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { code: "internal", message: "broken" } },
+    }),
+  );
+  await page.goto("/reading");
+  await openList(page, isMobile, "Abandoned");
+  await page.getByRole("button", { name: "Pick up again" }).click();
+  await expect(toasts(page).locator(".bg-danger")).toContainText(
+    "Something went wrong",
+  );
+});
+
 test("a finish after abandoning offers no undo", async ({ page }) => {
   const book = await openBook(page);
   await setStatus(page.request, book.id, "abandoned");
@@ -816,6 +861,10 @@ for (const [seen, name, status] of [
     await expect(yourReading(page)).not.toContainText("before");
     // Changed, with no other one beside it.
     expect(await readThroughs(page, book.id)).toEqual([status]);
+    // As without the mistake.
+    expect((await readingOf(page, book.id)).current.startedOn).toBe(
+      status === "reading" ? today() : null,
+    );
     const statistics = await page.request.get(
       `/api/v1/statistics?year=${today().slice(0, 4)}&today=${today()}`,
     );
@@ -875,6 +924,30 @@ test("a finish undone from its toast is no longer cleared", async ({
   await sendDeletions(page);
   await expect(statusMenu(page)).toBeVisible();
   expect(await readThroughs(page, book.id)).toEqual(["read"]);
+});
+
+test("a finish undone away from the book is no longer cleared", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "reading");
+  await page.reload();
+  const sent = deletionsOf(page);
+  await yourReading(page)
+    .getByRole("button", { name: "Finished", exact: true })
+    .click();
+  const undoFinish = toasts(page).getByRole("button", { name: /^Undo/ });
+  await expect(undoFinish).toBeVisible();
+  await clearStatus(page);
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await undoFinish.click();
+  const current = page.getByRole("region", { name: "Currently reading" });
+  await current.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(current).toContainText("You are not reading anything");
+  await sendDeletions(page);
+  expect(await readThroughs(page, book.id)).toEqual(["read"]);
+  expect(sent).toEqual([]);
 });
 
 for (const [first, second, left] of [
@@ -1012,12 +1085,7 @@ for (const [name, empty] of [
     await clearStatus(page);
     await page.getByRole("link", { name: "Reading", exact: true }).click();
     const list = name === "Read" ? "Finished" : name;
-    if (isMobile) {
-      await page
-        .getByRole("group", { name: "Reading lists" })
-        .getByRole("button", { name: list, exact: true })
-        .click();
-    }
+    await openList(page, isMobile, list);
     const section = page.getByRole("region", { name: list, exact: true });
     await expect(section).toContainText(empty);
     await expect(section.getByText("Dune")).toHaveCount(0);
