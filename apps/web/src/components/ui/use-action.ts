@@ -7,6 +7,11 @@ import { useToast } from "./toast";
 
 export type Action = ActionView & {
   press(): void;
+  /**
+   * For a button that goes away while the hook stays: what `useAction` does
+   * when both go. The button starts over the next time.
+   */
+  leave(): void;
   /** How long the undo is on offer, in milliseconds; missing when there is none. */
   undoMs?: number;
   errorMessage?(error: Error): string;
@@ -36,6 +41,7 @@ export function useAction<T>(options: ActionOptions<T>): Action {
   return {
     ...view,
     press: action.press,
+    leave: action.leave,
     undoMs: action.undoMs,
     errorMessage,
   };

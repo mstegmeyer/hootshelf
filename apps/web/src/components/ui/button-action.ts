@@ -4,6 +4,8 @@ import type { ToastOptions } from "./toast";
 
 type Undoable<T> = {
   undo(result: T): Promise<unknown>;
+  /** Whether this result can be taken back; if not, only "done" shows. */
+  canUndo?(result: T): boolean;
   undoMs?: number;
   /** What happened, said at the bottom with "Undo" when the button is gone. */
   gone?: string;
@@ -16,9 +18,14 @@ export type ActionOptions<T> = {
   settled?(result: T): void;
   /** Why it failed, where `useErrorMessage` has no words of its own. */
   errorMessage?(error: Error): string;
+  /**
+   * Whether trying again cannot help. The button starts over then, and the
+   * reason comes at the bottom.
+   */
+  isFinal?(error: Error): boolean;
 } & (Undoable<T> | NotUndoable);
 
-type Given<T> = Pick<ActionOptions<T>, "run" | "settled"> &
+type Given<T> = Pick<ActionOptions<T>, "run" | "settled" | "isFinal"> &
   Partial<Undoable<T>> & {
     toast(options: ToastOptions): void;
     errorMessage(error: Error): string;
@@ -35,19 +42,23 @@ export function createButtonAction<T>(first: Given<T>) {
   let given = first;
   const undoMs = first.undo && (first.undoMs ?? actionTimes.undo);
 
+  const isFinal = (error: Error) => given.isFinal?.(error) ?? false;
   const takeBack = (undo: () => Promise<void>) =>
-    void undo().catch((error: Error) =>
+    void undo().catch((error: Error) => {
+      const retry = { label: given.retryLabel, onClick: () => takeBack(undo) };
       given.toast({
         message: given.errorMessage(error),
         tone: "error",
         duration: undoMs,
-        actions: [{ label: given.retryLabel, onClick: () => takeBack(undo) }],
-      }),
-    );
+        actions: isFinal(error) ? undefined : [retry],
+      });
+    });
 
   const action = createAction<T>({
     run: () => given.run(),
     undo: first.undo && (async (result) => given.undo?.(result)),
+    canUndo: (result) => given.canUndo?.(result) ?? true,
+    isFinal,
     settled: (result) => {
       // An error passed on would count as a failure of what just went well.
       try {
@@ -73,8 +84,8 @@ export function createButtonAction<T>(first: Given<T>) {
     ...action,
     undoMs,
     update(next: Given<T>) {
-      const { undo, gone } = next.undo ? next : given;
-      given = { ...next, undo, gone };
+      const { undo, canUndo, gone } = next.undo ? next : given;
+      given = { ...next, undo, canUndo, gone };
     },
   };
 }

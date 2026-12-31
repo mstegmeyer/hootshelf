@@ -24,6 +24,7 @@ const render = (
     phase,
     error: phase === "failed" ? new Error("offline") : null,
     press: () => {},
+    leave: () => {},
     undoMs: 6000,
     errorMessage,
   };

@@ -64,6 +64,22 @@ describe("when the button is gone", () => {
     expect(toasts).toHaveLength(2);
   });
 
+  it("does not offer to try again what was refused for good", async () => {
+    const { action, toasts, pass, clickToast } = setup({
+      undo: () => Promise.reject(new Error("gone")),
+      isFinal: ({ message }) => message === "gone",
+    });
+    action.press();
+    await pass(0);
+    action.leave();
+    await clickToast();
+    expect(toasts[1]).toMatchObject({
+      message: "Refused: gone",
+      tone: "error",
+    });
+    expect(toasts[1]?.actions).toBeUndefined();
+  });
+
   it("tells a failure, also when nothing else is said", async () => {
     const { action, toasts, pass } = setup({
       run: () => Promise.reject(new Error("offline")),
