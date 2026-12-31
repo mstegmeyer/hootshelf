@@ -1,5 +1,11 @@
 import { actionTimes } from "@hootshelf/core";
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useEffect,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
@@ -15,6 +21,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FullWindowOverlay } from "react-native-screens";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
 import { Ring } from "./ring.tsx";
@@ -89,6 +96,21 @@ export function useScreenReader() {
 }
 
 /**
+ * iOS presents sheets, the reader and the scanner over the app's root view,
+ * where a message would be behind them. Each message has one of its own: it is
+ * laid over what is open when it is mounted, not over what opens later.
+ */
+function OverSheets({ children }: { children: ReactNode }) {
+  if (process.env.EXPO_OS !== "ios") return children;
+  return (
+    // As a modal it would keep VoiceOver from everything below.
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>
+      {children}
+    </FullWindowOverlay>
+  );
+}
+
+/**
  * Where `showSnackbar` draws: mounted once, after the app's outer stack, so that
  * the pages pushed over the tabs do not hide it. `bottom` is how far from the
  * window's bottom the tab bars reach.
@@ -113,30 +135,29 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
     };
   }, []);
 
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.place,
-        {
-          bottom: bottom + 8,
-          left: Math.max(insets.left, 12),
-          right: Math.max(insets.right, 12),
-        },
-      ]}
-    >
-      {messages.map((message, index) => (
+  return messages.map((message, index) => (
+    <OverSheets key={message.id}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.place,
+          {
+            bottom: bottom + 8,
+            left: Math.max(insets.left, 12),
+            right: Math.max(insets.right, 12),
+          },
+        ]}
+      >
         <Message
-          key={message.id}
           id={message.id}
           snack={message.snack}
           leaves={message.closed || index < messages.length - 1}
           screenReader={screenReader}
           setMessages={setMessages}
         />
-      ))}
-    </View>
-  );
+      </View>
+    </OverSheets>
+  ));
 }
 
 /**
