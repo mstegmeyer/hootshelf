@@ -33,6 +33,11 @@ import { Ring } from "./ring.tsx";
 type HeldRowProps = {
   held: HeldKey;
   label: string;
+  /**
+   * The first element in `children` that has a name for a screen reader, which
+   * goes there after "Undo": a text, or the `Pressable` around it.
+   */
+  nameRef: RefObject<HostInstance | null>;
   /** For the slim row, such as the padding and the line that `children` bring along. */
   slimStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -49,7 +54,7 @@ export function HeldRow(props: HeldRowProps) {
   return <Row key={props.held} {...props} />;
 }
 
-function Row({ held, label, slimStyle, children }: HeldRowProps) {
+function Row({ held, label, nameRef, slimStyle, children }: HeldRowProps) {
   const styles = useThemed(themedStyles);
   const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
     heldDeletions.phase(held),
@@ -63,7 +68,6 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
     if (phase !== "none") heldDeletions.keepHeight(held, height);
   }, [phase, held, height]);
 
-  const row = useRef<HostInstance>(null);
   const undoButton = useRef<HostInstance>(null);
   const shown = useRef(phase);
   const navigation = useNavigation();
@@ -78,9 +82,15 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
       (before === "held" && phase === "none");
     if (!isPressed || !navigation.isFocused()) return;
     // The name of "Undo" says what was deleted, so nothing announces it too.
-    const next = phase === "held" ? undoButton.current : row.current;
-    if (next) AccessibilityInfo.sendAccessibilityEvent(next, "focus");
-  }, [phase, navigation]);
+    const next = phase === "held" ? undoButton : nameRef;
+    // A frame later, because React Native tells the screen reader at once, but
+    // draws what is new only after this.
+    const frame = requestAnimationFrame(() => {
+      if (!next.current) return;
+      AccessibilityInfo.sendAccessibilityEvent(next.current, "focus");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [phase, navigation, nameRef]);
 
   const slim = (
     <View style={[styles.slim, slimStyle, { minHeight: Math.max(height, 44) }]}>
@@ -98,10 +108,7 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
   );
   if (phase === "gone") return <Closing from={height}>{slim}</Closing>;
   return (
-    <View
-      ref={row}
-      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
-    >
+    <View onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
       {phase === "none" ? children : slim}
     </View>
   );
