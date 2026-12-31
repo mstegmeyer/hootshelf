@@ -54,6 +54,7 @@ export function HeldRow({
   as: Row = "li",
   className,
   slimClassName,
+  focusAfter,
   children,
 }: {
   held: HeldKey;
@@ -63,6 +64,8 @@ export function HeldRow({
   className?: string;
   /** For the slim row, such as the padding that `children` bring along. */
   slimClassName?: string;
+  /** Takes the focus from "Undo", in place of the row or the next one. */
+  focusAfter?: () => HTMLElement | null;
   children: ReactNode;
 }) {
   const { subscribe, keys, sending, announce } = useHeldDeletions();
@@ -96,12 +99,14 @@ export function HeldRow({
     } else if (!undoHadFocus.current) {
       return;
     } else if (state === "gone") {
-      controlBeside(element)?.focus({ preventScroll: true });
+      const next = focusAfter ? focusAfter() : controlBeside(element);
+      next?.focus({ preventScroll: true });
       focusLeftOn.current = document.activeElement;
     } else if (isFocusFree || document.activeElement === focusLeftOn.current) {
-      focusIn(element);
+      if (focusAfter) focusAfter()?.focus({ preventScroll: true });
+      else focusIn(element);
     }
-  }, [state, label, announce]);
+  }, [state, label, announce, focusAfter]);
 
   const slim = state === "slim" && (
     <div

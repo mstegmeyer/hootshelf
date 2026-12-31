@@ -39,8 +39,9 @@ be unknown, and a tap on the chosen form clears it.
 
 Finished too early? **Not finished yet** puts the book back to Reading. In the
 web app it is in the "···" menu of the Reading card, in the phone apps below the
-statuses when you tap **Status**. It removes the finish date, your rating and
-your note, and asks first when there is a rating or a note to lose.
+statuses when you tap **Status**. It removes the finish date. Nobody sees your
+rating and your note while you read on, and both are back once you finish the
+book.
 
 ## The Household page
 

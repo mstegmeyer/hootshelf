@@ -140,8 +140,8 @@ Check what an assistant did, and correct it in the web app:
 - **A book marked as read:** **Not finished yet** in the "…" menu of the
   **Reading** card. Change a rating or note under
   **Rating, note, format and dates**.
-- **Another wrong status:** **Clear status** in the same menu. Where more than
-  the status would go, it lists that first.
+- **Another wrong status:** **Clear status** in the same menu. For ten seconds,
+  **Undo** in the card brings it back with everything that belongs to it.
 
 ## What the assistant's company sees
 

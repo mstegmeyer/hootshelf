@@ -1,16 +1,17 @@
 import {
+  actionTimes,
   type ReadFormat,
   todayIso,
   type UndoFinish,
   undoFinish,
 } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { fetchBook } from "../books/queries";
+import { useClearStatus } from "./clear-status";
 import { formatsOf, useFormatQuestion } from "./format-question";
 import { type CurrentReading, type MyReading, refreshReading } from "./queries";
 import { useReviewDialog } from "./review";
@@ -27,7 +28,7 @@ type Before = Pick<CurrentReading, "status"> | null;
 export function useConfirmFinished() {
   const { t } = useTranslation("reading");
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const clearStatus = useClearStatus();
   const toast = useToast();
   const openReview = useReviewDialog();
   const askFormat = useFormatQuestion();
@@ -38,12 +39,11 @@ export function useConfirmFinished() {
     plan: NonNullable<UndoFinish>,
     finishedId: string,
   ) => {
-    const param = { bookId };
     try {
       if (plan.kind === "reopen") {
         await unwrap(
           api.reading.books[":bookId"].reopen.$post({
-            param,
+            param: { bookId },
             json: {
               status: plan.status,
               ifCurrent: { id: finishedId, status: "read" },
@@ -51,18 +51,10 @@ export function useConfirmFinished() {
           }),
         );
       } else {
-        const { bookKept } = await unwrap(
-          api.reading.books[":bookId"].$delete({ param, query: {} }),
-        );
-        if (
-          !bookKept &&
-          router.state.location.pathname === `/books/${bookId}`
-        ) {
-          await router.navigate({ to: "/reading", replace: true });
-        }
+        await clearStatus(bookId);
       }
     } catch (error) {
-      toast({ message: errorMessage(error as Error) });
+      toast({ message: errorMessage(error as Error), tone: "error" });
     }
     await refreshReading(queryClient);
   };
@@ -74,41 +66,39 @@ export function useConfirmFinished() {
     format: ReadFormat | null,
   ) => {
     const plan = undoFinish(before);
-    const undoAction = plan &&
-      finished && {
-        label: t("finishedToast.undo"),
-        onClick: () => void undo(book.id, plan, finished.id),
-      };
+    const offer =
+      plan && finished
+        ? {
+            ms: actionTimes.undo,
+            onClick: () => void undo(book.id, plan, finished.id),
+          }
+        : undefined;
     const message = t("finishedToast.marked", { title: book.title });
     toast({
       message,
-      actions: [
-        ...(finished
-          ? [
-              {
-                label: t("finishedToast.rate"),
-                // Every action closes the toast: it comes back with "Undo"
-                // when the dialog closes, saved or not.
-                onClick: () =>
-                  openReview(
-                    {
-                      bookId: book.id,
-                      readingId: finished.id,
-                      rating: finished.rating,
-                      note: finished.note,
-                      startedOn: finished.startedOn,
-                      endedOn: finished.endedOn,
-                      format,
-                    },
-                    undoAction
-                      ? () => toast({ message, actions: [undoAction] })
-                      : undefined,
-                  ),
-              },
-            ]
-          : []),
-        ...(undoAction ? [undoAction] : []),
-      ],
+      undo: offer,
+      actions: finished
+        ? [
+            {
+              label: t("finishedToast.rate"),
+              // Every action closes the toast: it comes back with "Undo"
+              // when the dialog closes, saved or not.
+              onClick: () =>
+                openReview(
+                  {
+                    bookId: book.id,
+                    readingId: finished.id,
+                    rating: finished.rating,
+                    note: finished.note,
+                    startedOn: finished.startedOn,
+                    endedOn: finished.endedOn,
+                    format,
+                  },
+                  offer ? () => toast({ message, undo: offer }) : undefined,
+                ),
+            },
+          ]
+        : undefined,
     });
   };
 

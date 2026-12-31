@@ -5,7 +5,7 @@ import {
   percent,
   todayIso,
 } from "@hootshelf/core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,15 +17,19 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
+import { HeldRow } from "../../components/ui/held-row";
 import { Segmented } from "../../components/ui/segmented";
 import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
+import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { ProgressBar } from "./progress-bar";
-import { myReadingQuery, refreshReading } from "./queries";
+import { refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
+import { entryKeys, useLogged } from "./use-logged";
 
 /**
  * Logs progress on a book, or finishes it: with "I finished the book" or by
@@ -65,25 +69,17 @@ export function ProgressDialog({
   // The main field takes the cursor when the dialog opens, not when the
   // unit changes, so the cursor stays on the unit's choice.
   const [unitChanged, setUnitChanged] = useState(false);
-  const [newPage, setNewPage] = useState("");
-  const [newTime, setNewTime] = useState<number | null>(null);
+  const [typedPage, setTypedPage] = useState<string>();
+  const [typedTime, setTypedTime] = useState<number | null>();
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
   const [entriesOpen, setEntriesOpen] = useState(false);
   const [noted, setNoted] = useState(false);
 
-  const reading = useQuery({ ...myReadingQuery(book.id), enabled: open });
-  const entries = reading.data?.current?.entries ?? [];
-  const remove = useMutation({
-    mutationFn: (id: string) =>
-      unwrap(
-        api.reading.books[":bookId"].progress[":id"].$delete({
-          param: { bookId: book.id, id },
-        }),
-      ),
-    // Also after a 404: the entry is gone either way.
-    onSettled: () => refreshReading(queryClient),
-  });
+  const { hold } = useHeld();
+  const { entries, logged, ...last } = useLogged(book.id, { page, time }, open);
+  const newPage = typedPage ?? String(last.page ?? "");
+  const newTime = typedTime === undefined ? last.time : typedTime;
   const place: ReachedTranslate = (key, values) => t(key, values);
   const placeOf = (entry: { page: number | null; time: number | null }) =>
     reachedText(
@@ -94,6 +90,21 @@ export function ProgressDialog({
       },
       place,
     );
+
+  const remove = (id: string, name: string) =>
+    hold({
+      keys: entryKeys(book.id, id),
+      name,
+      send: (init) =>
+        unwrap(
+          api.reading.books[":bookId"].progress[":id"].$delete(
+            { param: { bookId: book.id, id } },
+            { init },
+          ),
+        ),
+      refresh: () =>
+        invalidateHeld(queryClient, "reading", queryKeys.reading.book(book.id)),
+    });
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
@@ -133,16 +144,15 @@ export function ProgressDialog({
   const openChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
-    setUnit(time === null ? "page" : "time");
+    setUnit(last.time === null ? "page" : "time");
     setUnitChanged(false);
-    setNewPage(page === null ? "" : String(page));
-    setNewTime(time);
+    setTypedPage(undefined);
+    setTypedTime(undefined);
     setTotalPages("");
     setDate(todayIso());
     setEntriesOpen(false);
     setNoted(false);
     save.reset();
-    remove.reset();
   };
 
   const reached = Number(newPage);
@@ -158,7 +168,7 @@ export function ProgressDialog({
     save.mutate("save");
   };
 
-  const since = reached - (page ?? 0);
+  const since = reached - (last.page ?? 0);
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
   const timeReached = newTime ?? 0;
@@ -169,7 +179,7 @@ export function ProgressDialog({
     date &&
     (inTime ? newTime !== null : newPage !== "")
       ? outrankedBy(
-          entries,
+          logged,
           {
             date,
             page: inTime ? null : reached,
@@ -215,7 +225,7 @@ export function ProgressDialog({
                 <TimeField
                   label={t("progress.time")}
                   value={newTime}
-                  onChange={setNewTime}
+                  onChange={setTypedTime}
                   withSeconds
                   size="large"
                   autoFocus={!unitChanged}
@@ -244,7 +254,7 @@ export function ProgressDialog({
                   aria-describedby={beyondLastPage ? errorId : undefined}
                   autoFocus={!unitChanged}
                   value={newPage}
-                  onChange={(event) => setNewPage(event.target.value)}
+                  onChange={(event) => setTypedPage(event.target.value)}
                   // Typing 450 replaces 412 instead of adding to it.
                   onFocus={(event) => event.currentTarget.select()}
                   className="h-16 w-[132px] rounded-xl border border-control bg-surface px-3.5 font-semibold font-serif text-4xl text-ink tabular-nums"
@@ -280,9 +290,9 @@ export function ProgressDialog({
                 {t("progress.percent", {
                   percent: percent(timeReached, duration),
                 })}
-                {time !== null &&
-                  newTime > time &&
-                  ` · ${t("progress.sinceTime", { amount: format.length(newTime - time) })}`}
+                {last.time !== null &&
+                  newTime > last.time &&
+                  ` · ${t("progress.sinceTime", { amount: format.length(newTime - last.time) })}`}
               </span>
             </div>
           )}
@@ -293,7 +303,7 @@ export function ProgressDialog({
                 {t("progress.percent", {
                   percent: percent(reached, pageCount),
                 })}
-                {page !== null &&
+                {last.page !== null &&
                   since > 0 &&
                   ` · ${t("progress.since", { count: since })}`}
               </span>
@@ -327,7 +337,7 @@ export function ProgressDialog({
                   {t("progress.entries")}
                 </span>
                 <span className="flex items-center gap-1.5 text-ink-muted">
-                  {t("progress.entryCount", { count: entries.length })}
+                  {t("progress.entryCount", { count: logged.length })}
                   <ChevronDown
                     aria-hidden
                     size={16}
@@ -341,11 +351,13 @@ export function ProgressDialog({
                 </p>
                 <ul className="flex max-h-48 flex-col divide-y divide-border overflow-y-auto rounded-xl border border-border">
                   {entries.map((entry) => {
-                    const text = placeOf(entry);
+                    const text = placeOf(entry) ?? "";
                     const day = format.date(fromIsoDate(entry.date));
                     return (
-                      <li
+                      <HeldRow
                         key={entry.id}
+                        held={entryKeys(book.id, entry.id)[0]}
+                        label={t("progress.entryRemoved", { place: text })}
                         className="flex items-center justify-between gap-3 py-1 pr-1.5 pl-3.5"
                       >
                         <span className="flex flex-col text-sm leading-5">
@@ -359,15 +371,11 @@ export function ProgressDialog({
                             place: text,
                             date: day,
                           })}
-                          pending={
-                            remove.isPending && remove.variables === entry.id
-                          }
-                          blocked={remove.isPending}
-                          onClick={() => remove.mutate(entry.id)}
+                          onClick={() => remove(entry.id, text)}
                         >
                           <Trash2 aria-hidden size={16} />
                         </Button>
-                      </li>
+                      </HeldRow>
                     );
                   })}
                 </ul>
@@ -379,9 +387,7 @@ export function ProgressDialog({
               ? t("refused.beyondEnd", { total: format.length(duration) })
               : save.error
                 ? errorMessage(save.error)
-                : remove.error
-                  ? errorMessage(remove.error)
-                  : undefined}
+                : undefined}
           </FormError>
           <DialogFooter>
             <Button

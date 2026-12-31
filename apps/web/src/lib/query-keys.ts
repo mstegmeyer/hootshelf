@@ -281,6 +281,10 @@ const upToDate = (queryClient: QueryClient, queryKey: QueryKey) =>
  * the thing for a moment on the way back, and is not over before it is there:
  * without a connection that can take a while, and the thing stays away.
  *
+ * A page that goes with the thing has to be left in `send`: its own list
+ * answers 404 then, which ends the wait, and the page would show the thing or
+ * an error for a moment.
+ *
  * Every cached list under the key is fetched, so pass a narrow one: all of
  * `queryKeys.library.all` would be each filter and suggestion used so far.
  */

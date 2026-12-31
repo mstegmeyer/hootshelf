@@ -25,6 +25,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
+import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -37,6 +38,7 @@ import { statisticsQuery } from "../statistics/queries";
 import { wishlistLinkQuery } from "../wishlist/queries";
 import { ShareWishlistDialog } from "../wishlist/share-dialog";
 import { placeTranslate, Reached } from "./book-reading";
+import { statusKey } from "./clear-status";
 import { ProgressDialog } from "./progress-dialog";
 import {
   abandonedQuery,
@@ -286,6 +288,7 @@ function CurrentlyReading() {
   const format = useFormat();
   const current = useQuery(currentQuery);
   const finish = useFinish();
+  const { has } = useHeld();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const add = <AddBookLink describedBy="current-title" own="borrowed" start />;
@@ -301,14 +304,15 @@ function CurrentlyReading() {
   }
   const { data } = current;
   if (!data) return null;
+  const items = data.items.filter(({ book }) => !has(statusKey(book.id)));
 
   return (
     <Section id="current-title" title={t("current.title")} aside={add}>
-      {data.items.length === 0 ? (
+      {items.length === 0 ? (
         <p className={muted}>{t("current.empty")}</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] gap-3 md:gap-4">
-          {data.items.map((item) => (
+          {items.map((item) => (
             <li
               key={item.id}
               className="flex gap-3.5 rounded-xl border border-border bg-surface p-3.5 md:gap-5 md:p-5"
@@ -341,6 +345,7 @@ function CurrentlyReading() {
                 )}
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
                   <Reached
+                    bookId={item.book.id}
                     page={item.page}
                     time={item.time}
                     pageCount={item.book.pageCount}
