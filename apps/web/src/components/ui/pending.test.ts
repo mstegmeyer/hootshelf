@@ -14,6 +14,7 @@ const switchedOff =
 const inMenus = [
   "/src/features/books/copies-and-files.tsx: disabled={ebookUpload.pending}",
   "/src/features/books/ebook-section.tsx: disabled={upload.pending}",
+  "/src/features/reader/reader-page.tsx: disabled={pending}",
 ];
 
 it("nothing is `disabled` while it saves, which would drop the focus", () => {

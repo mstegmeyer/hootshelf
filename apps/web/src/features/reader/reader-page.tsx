@@ -475,7 +475,6 @@ export function ReaderPage() {
   // Held here and not in the menu, which is gone before the start has succeeded.
   const start = useStartReading(bookId ?? "");
   const startFromMenu = () => {
-    if (start.isPending) return;
     const finished = readingStatus === "read";
     start.mutate(undefined, {
       onSuccess: () => {
@@ -823,7 +822,7 @@ export function ReaderPage() {
             (readingStatus === "read" || readingStatus === "abandoned") && (
               <StartMenu
                 status={readingStatus}
-                isStarting={start.isPending}
+                pending={start.isPending}
                 onStart={startFromMenu}
               />
             )}
@@ -1204,11 +1203,11 @@ export function ReaderPage() {
 
 function StartMenu({
   status,
-  isStarting,
+  pending,
   onStart,
 }: {
   status: "read" | "abandoned";
-  isStarting: boolean;
+  pending: boolean;
   onStart: () => void;
 }) {
   const { t } = useTranslation(["reader", "reading"]);
@@ -1222,7 +1221,7 @@ function StartMenu({
         <MoreHorizontal aria-hidden size={20} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem aria-disabled={isStarting} onSelect={onStart}>
+        <DropdownMenuItem disabled={pending} onSelect={onStart}>
           {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
         </DropdownMenuItem>
       </DropdownMenuContent>
