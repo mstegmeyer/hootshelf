@@ -38,7 +38,8 @@
 
   /*
    * Everything that moves takes one of these curves, those of springs, sampled,
-   * with the time of its name (`--d-snap` and so on, below).
+   * with the time of its name (`--d-snap` and so on, below). Only `nudge` has
+   * none: how it shakes is in its keyframes.
    */
   --ease-*: initial;
   /* biome-ignore format: a curve, not a list of numbers */
@@ -78,8 +79,6 @@
   --animate-toast-out: toast-out var(--d-quick) forwards;
   --animate-toast-swipe-out: toast-swipe-out var(--d-snap) var(--ease-snap)
     forwards;
-  /* Stays as long as a button says "Done", then fades. */
-  --animate-added: added var(--d-quick) 1500ms backwards;
   --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
@@ -175,11 +174,12 @@
   }
 }
 
-/* Inline, because the button sets --ring-delay, which :root does not know. */
+/* Inline, because the elements set these delays, which :root does not know. */
 @theme inline {
   --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
+  --animate-added: added var(--d-quick) var(--added-for) backwards;
 }
 
 /*
@@ -273,6 +273,7 @@
     --d-snap: 0.01ms;
     --d-bounce: 0.01ms;
     --d-settle: 0.01ms;
+    /* Runs for as long as it waits, so with a short time it would flicker. */
     --animate-pulse: none;
   }
 }
