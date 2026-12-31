@@ -328,6 +328,19 @@ describe("a held deletion", () => {
     await h.pass(4_000);
     expect(h.heldDeletions.msLeft(h.key)).toBe(6_000);
   });
+
+  it("knows how high its row was as long as it is held", async () => {
+    const h = await setup();
+    h.holdGenre();
+    h.heldDeletions.keepHeight(h.key, 92);
+    await h.pass(4_000);
+    expect(h.heldDeletions.height(h.key)).toBe(92);
+    h.heldDeletions.undo(h.key);
+    expect(h.heldDeletions.height(h.key)).toBe(0);
+    h.heldDeletions.keepHeight(h.key, 92);
+    h.holdGenre();
+    expect(h.heldDeletions.height(h.key)).toBe(0);
+  });
 });
 
 describe("leaving the app", () => {

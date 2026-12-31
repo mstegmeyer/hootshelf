@@ -73,8 +73,15 @@ const answerWaitMs = 10_000;
 const store = createHeldStore(clock);
 const listeners = new Set<() => void>();
 const endsAt = new Map<string, number>();
+const heights = new Map<string, number>();
 const deleted = new Set<string>();
 const underWay = new Set<Promise<void>>();
+
+store.subscribe(() => {
+  for (const key of heights.keys()) {
+    if (!store.keys().has(key)) heights.delete(key);
+  }
+});
 
 const changed = () => {
   for (const listener of listeners) listener();
@@ -189,6 +196,14 @@ export const heldDeletions = {
   },
   /** How long a held thing can still be taken back. */
   msLeft: (key: HeldKey) => (endsAt.get(key) ?? 0) - performance.now(),
+  /**
+   * How high the row of a held thing was, for one that is mounted again
+   * meanwhile; 0 when that is not known.
+   */
+  height: (key: HeldKey) => heights.get(key) ?? 0,
+  keepHeight(key: HeldKey, height: number) {
+    if (store.keys().has(key)) heights.set(key, height);
+  },
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

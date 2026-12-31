@@ -52,7 +52,13 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
   const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
     heldDeletions.phase(held),
   );
-  const [height, setHeight] = useState(0);
+  // One that was gone before this was mounted has nothing left to close.
+  const [height, setHeight] = useState(() =>
+    phase === "gone" ? 0 : heldDeletions.height(held),
+  );
+  useEffect(() => {
+    if (phase !== "none") heldDeletions.keepHeight(held, height);
+  }, [phase, held, height]);
 
   const row = useRef<HostInstance>(null);
   const undoButton = useRef<HostInstance>(null);
