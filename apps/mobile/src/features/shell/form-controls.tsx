@@ -1,16 +1,25 @@
-import type { ReactNode, Ref } from "react";
+import { actionTimes } from "@hootshelf/core";
+import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Pressable,
+  type StyleProp,
   StyleSheet,
   Text,
   TextInput,
   type TextInputInstance,
   type TextInputProps,
+  type TextStyle,
   View,
+  type ViewStyle,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  withSpring,
+} from "react-native-reanimated";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { Ring } from "./ring.tsx";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 export function Field({
@@ -55,88 +64,158 @@ export function Field({
   );
 }
 
-export function PrimaryButton({
+/** How a button or a switch follows the finger. */
+export const buttonSpring = { mass: 1, stiffness: 1400, damping: 67 };
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * A button that gives way under the finger. It stays enabled while `busy` and
+ * only ignores presses, so that a screen reader or a keyboard keeps its place.
+ */
+export function SpringPressable({
   label,
-  accessibilityLabel = label,
-  symbol,
   busy = false,
   disabled = false,
-  danger = false,
+  style,
+  pressedStyle,
   onPress,
+  children,
 }: {
+  /** What a screen reader says. */
+  label: string;
+  busy?: boolean;
+  disabled?: boolean;
+  style: StyleProp<ViewStyle>;
+  pressedStyle: StyleProp<ViewStyle>;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const still = useReducedMotion();
+  const [pressed, setPressed] = useState(false);
+  const pressedIn = useAnimatedStyle(() => ({
+    transform: [
+      { scale: withSpring(pressed && !still ? 0.97 : 1, buttonSpring) },
+    ],
+  }));
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      // `false` would overwrite the state above, which says more while busy.
+      disabled={(disabled && !busy) || undefined}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      onPress={busy ? undefined : onPress}
+      style={[style, pressed && pressedStyle, pressedIn]}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+/** Whether something has been under way long enough to say so. */
+function useTakesLong(busy: boolean) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setLong(true), actionTimes.spinner);
+    return () => {
+      clearTimeout(timer);
+      setLong(false);
+    };
+  }, [busy]);
+  return long;
+}
+
+type FormButtonProps = {
   label: string;
   accessibilityLabel?: string;
   /** Before the label. */
   symbol?: SymbolName;
   busy?: boolean;
   disabled?: boolean;
-  danger?: boolean;
   onPress: () => void;
+};
+
+/** While busy, the ring takes the symbol's place, or the label's without one. */
+function FormButton({
+  label,
+  accessibilityLabel = label,
+  symbol,
+  busy = false,
+  disabled = false,
+  color,
+  style,
+  pressedStyle,
+  labelStyle,
+  onPress,
+}: FormButtonProps & {
+  color: string;
+  style?: StyleProp<ViewStyle>;
+  pressedStyle: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }) {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
+  const ring = useTakesLong(busy) && <Ring phase="working" color={color} />;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || busy, busy }}
-      disabled={disabled || busy}
-      onPress={onPress}
-      style={({ pressed }) => [
+    <SpringPressable
+      label={accessibilityLabel}
+      busy={busy}
+      disabled={disabled}
+      style={[
         styles.button,
         symbol !== undefined && styles.withSymbol,
-        danger && styles.danger,
-        pressed && (danger ? styles.pressedDanger : styles.buttonPressed),
-        disabled && styles.buttonDisabled,
+        style,
+        disabled && !busy && styles.buttonDisabled,
       ]}
+      pressedStyle={pressedStyle}
+      onPress={onPress}
     >
-      {busy ? (
-        <ActivityIndicator color={colors.onAccent} />
-      ) : (
-        <>
-          {symbol && (
-            <PlatformSymbol name={symbol} size={18} color={colors.onAccent} />
-          )}
-          <Text style={styles.buttonLabel}>{label}</Text>
-        </>
-      )}
-    </Pressable>
+      {symbol &&
+        (ring || <PlatformSymbol name={symbol} size={18} color={color} />)}
+      <Text
+        style={[
+          styles.buttonLabel,
+          labelStyle,
+          ring && !symbol && styles.unseen,
+        ]}
+      >
+        {label}
+      </Text>
+      {ring && !symbol && <View style={styles.overLabel}>{ring}</View>}
+    </SpringPressable>
   );
 }
 
-export function SecondaryButton({
-  label,
-  accessibilityLabel = label,
-  disabled = false,
-  symbol,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel?: string;
-  /** Before the label. */
-  symbol?: SymbolName;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
+export function PrimaryButton({
+  danger = false,
+  ...button
+}: FormButtonProps & { danger?: boolean }) {
+  const colors = useColors();
   const styles = useThemed(themedStyles);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        styles.secondary,
-        symbol !== undefined && styles.withSymbol,
-        pressed && styles.secondaryPressed,
-        disabled && styles.buttonDisabled,
-      ]}
-    >
-      {symbol && <PlatformSymbol name={symbol} size={18} />}
-      <Text style={[styles.buttonLabel, styles.secondaryLabel]}>{label}</Text>
-    </Pressable>
+    <FormButton
+      {...button}
+      color={colors.onAccent}
+      style={danger && styles.danger}
+      pressedStyle={danger ? styles.pressedDanger : styles.buttonPressed}
+    />
+  );
+}
+
+export function SecondaryButton(button: FormButtonProps) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  return (
+    <FormButton
+      {...button}
+      color={colors.ink}
+      style={styles.secondary}
+      pressedStyle={styles.secondaryPressed}
+      labelStyle={styles.secondaryLabel}
+    />
   );
 }
 
@@ -265,6 +344,12 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.surface,
     },
     withSymbol: { flexDirection: "row", gap: 8 },
+    unseen: { opacity: 0 },
+    overLabel: {
+      ...StyleSheet.absoluteFill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     secondaryPressed: { backgroundColor: colors.ground },
     secondaryLabel: { fontWeight: "500", color: colors.ink },
     rowButton: {
