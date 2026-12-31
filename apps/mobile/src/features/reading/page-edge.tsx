@@ -68,6 +68,11 @@ export function PageEdge({
   const [before = "", after = ""] = placeText(gap).split(gap);
   const number = inTime ? clock(shown) : String(shown);
   const isRoomy = barWidth >= roomyWidth * fontScale;
+  // Large text needs less of it, and "Undo" may stand right under the number.
+  const slop = {
+    top: Math.max(0, target - lineHeight * fontScale - reach.bottom),
+    bottom: reach.bottom,
+  };
 
   const Strip = total > 0 ? TouchHold : View;
   return (
@@ -106,6 +111,7 @@ export function PageEdge({
                 accessibilityValue={{ text: words }}
                 // A time takes three fields, which the sheet has.
                 onPress={inTime ? moves.toSheet : moves.open}
+                hitSlop={slop}
                 style={({ pressed }) => [
                   styles.number,
                   pressed && styles.pressed,
@@ -134,14 +140,13 @@ export function PageEdge({
                   about: book.title,
                 })}
                 onPress={moves.undo}
+                hitSlop={slop}
                 style={({ pressed }) => [
                   styles.undo,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={styles.ring}>
-                  <Ring phase="undo" color={colors.accent} />
-                </View>
+                <Ring phase="undo" color={colors.accent} />
                 <Text style={styles.undoText}>{t("common:action.undo")}</Text>
               </Pressable>
             ) : (
@@ -210,7 +215,7 @@ function PageField({
   return (
     <View style={styles.typing}>
       <Text style={styles.place}>{before.trim()}</Text>
-      <View style={styles.field}>
+      <View>
         <Text
           accessible={false}
           importantForAccessibility="no"
@@ -233,6 +238,7 @@ function PageField({
           autoFocus
           style={styles.input}
         />
+        <View style={styles.underline} />
       </View>
       <Text style={styles.place}>{after.trim()}</Text>
     </View>
@@ -241,71 +247,59 @@ function PageField({
 
 const lineHeight = 22;
 const target = process.env.EXPO_OS === "android" ? 48 : 44;
-// How far touches count beyond the line, mostly above it: the bar is below.
-const below = 8;
-const above = target - lineHeight - below;
+/** How far touches count beyond the line, mostly above it: the bar is below. */
+const reach = { top: target - lineHeight - 8, bottom: 8 };
 const beside = 12;
-/** Taller for the finger only: what is around it stays where it was. */
-const reach = {
-  marginTop: -above,
-  paddingTop: above,
-  marginBottom: -below,
-  paddingBottom: below,
-};
 
 const themedStyles = themed((colors) => {
+  // All of one height, so that the line keeps its own whatever stands in it,
+  // and centred. By their baselines, or with margins of their own, React Native
+  // places them wrongly until the second layout, and what is below jumps.
+  const text = { lineHeight, fontVariant: ["tabular-nums"] } as const;
   const place = {
+    ...text,
     fontSize: 15,
-    lineHeight,
     fontWeight: "600",
     color: colors.ink,
-    fontVariant: ["tabular-nums"],
   } as const;
   return StyleSheet.create({
     strip: {
-      ...reach,
+      marginTop: -reach.top,
+      paddingTop: reach.top,
+      marginBottom: -reach.bottom,
+      paddingBottom: reach.bottom,
       marginHorizontal: -beside,
       paddingHorizontal: beside,
       gap: 8,
     },
     line: { flexDirection: "row", alignItems: "center", columnGap: 12 },
-    // By the baseline: centred in a row that wraps, a child is placed as if it
-    // had no margins, which those of `reach` would push off the line.
     words: {
       flex: 1,
       flexDirection: "row",
       flexWrap: "wrap",
-      alignItems: "baseline",
+      alignItems: "center",
       columnGap: 12,
     },
-    number: { ...reach, flexShrink: 1 },
+    number: { flexShrink: 1 },
     pressed: { opacity: 0.5 },
     place,
     percent: {
+      ...text,
       marginLeft: "auto",
       fontSize: 14,
-      lineHeight: 20,
       color: colors.inkMuted,
-      fontVariant: ["tabular-nums"],
     },
     pencil: { marginVertical: (lineHeight - 44) / 2 },
     undo: {
-      ...reach,
-      // Its smaller letters sit lower in their line, which would grow by it.
-      marginBottom: -below - 1,
       flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
     },
-    // Its lower edge counts as a baseline, and would make the line taller.
-    ring: { marginVertical: -2 },
     undoText: {
-      // Its baseline is the button's then, not the ring's lower edge.
-      alignSelf: "baseline",
+      ...text,
       flexShrink: 1,
       fontSize: 14.5,
-      lineHeight,
       fontWeight: "600",
       color: colors.accent,
     },
@@ -313,15 +307,18 @@ const themedStyles = themed((colors) => {
       flexShrink: 1,
       flexDirection: "row",
       flexWrap: "wrap",
-      alignItems: "baseline",
+      alignItems: "center",
       columnGap: 4,
     },
-    field: {
-      marginBottom: -2,
-      borderBottomWidth: 2,
-      borderBottomColor: colors.accent,
-    },
     widest: { opacity: 0 },
+    underline: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: -2,
+      height: 2,
+      backgroundColor: colors.accent,
+    },
     input: {
       ...StyleSheet.absoluteFill,
       padding: 0,
