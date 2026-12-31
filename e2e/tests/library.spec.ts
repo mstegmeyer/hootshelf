@@ -125,6 +125,37 @@ test("a cover waits for its picture after another one was removed", async ({
   await expect(picture).toHaveCSS("opacity", "1");
 });
 
+test("a cover that was loaded before shows at once", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await saveCover(page, book.id, "#c81e1e");
+  let fades = 0;
+  await page.exposeFunction("countFade", () => fades++);
+  await page.addInitScript(() => {
+    document.addEventListener("transitionrun", ({ target }) => {
+      if (target instanceof HTMLImageElement)
+        (window as unknown as { countFade: () => void }).countFade();
+    });
+  });
+  const open = (name: string) =>
+    page
+      .getByRole("link", { name, exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+
+  await page.goto("/library");
+  const picture = page.getByRole("link", { name: /Dune/ }).locator("img");
+  await expect(picture).toHaveCSS("opacity", "1");
+  await expect.poll(() => fades).toBe(1);
+
+  await open("Loans");
+  await expect(picture).toHaveCount(0);
+  await open("Library");
+  await expect(picture).toHaveCSS("opacity", "1");
+  expect(fades).toBe(1);
+});
+
 /** Whether every line of a clamped title is shown. */
 function showsInFull(title: Locator) {
   return title.evaluate(
