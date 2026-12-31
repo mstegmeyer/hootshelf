@@ -37,7 +37,8 @@ export const buttonVariants = cva(
 export const rowButton =
   "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
-const ringDelay = {
+/** For what shows with `animate-ring-in`: not before it takes a moment. */
+export const ringDelay = {
   "--ring-delay": `${actionTimes.spinner}ms`,
 } as CSSProperties;
 

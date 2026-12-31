@@ -27,6 +27,7 @@ export default {
     offline:
       "No tienes conexión. Conéctate al servidor para ver o cambiar el enlace.",
     switchedOff: "Enlace desactivado",
+    goingOff: "Tu enlace se desactivará enseguida",
     linksOff:
       "Aquí los enlaces a listas de deseos están desactivados. Puedes seguir enviando tu lista como texto, y tu hogar la ve en la página “Hogar”.",
   },

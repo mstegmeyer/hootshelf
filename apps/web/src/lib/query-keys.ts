@@ -230,6 +230,8 @@ export const invalidations = {
   contacts: [queryKeys.contacts.all, queryKeys.loans.all],
   /** A transcript was uploaded or removed. */
   transcripts: [queryKeys.files.all, queryKeys.library.all],
+  /** One's own link to the wishlist was switched off. */
+  wishlistLink: [queryKeys.reading.wishlistLink()],
   /** A yearly reading goal was set, changed or removed. */
   statistics: [queryKeys.statistics.all],
 } as const satisfies Record<string, readonly QueryKey[]>;

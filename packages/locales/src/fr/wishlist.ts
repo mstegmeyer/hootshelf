@@ -27,6 +27,7 @@ export default {
     offline:
       "Vous êtes hors ligne. Connectez-vous au serveur pour voir ou modifier le lien.",
     switchedOff: "Lien désactivé",
+    goingOff: "Votre lien va bientôt être désactivé",
     linksOff:
       "Les liens vers les listes d’envies sont désactivés ici. Vous pouvez toujours envoyer votre liste sous forme de texte, et votre foyer la voit sur la page « Foyer ».",
   },

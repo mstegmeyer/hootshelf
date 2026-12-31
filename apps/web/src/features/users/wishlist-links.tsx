@@ -3,15 +3,8 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-} from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { Switch } from "../../components/ui/switch";
 import { instanceQuery } from "../../lib/session";
@@ -31,7 +24,6 @@ export function WishlistLinks() {
   });
   const readOnly = Boolean(instance.demo);
   const enabled = instance.capabilities.wishlistLinks;
-  const [confirming, setConfirming] = useState(false);
   const allow = useMutation({
     mutationFn: allowWishlistLinks,
     networkMode: "always",
@@ -52,7 +44,6 @@ export function WishlistLinks() {
     },
   });
   const id = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
 
   return (
     <Section
@@ -69,73 +60,17 @@ export function WishlistLinks() {
           </p>
         </div>
         <Switch
-          ref={toggle}
           id={id}
           aria-describedby={`${id}-hint`}
           checked={allow.isPending ? allow.variables : enabled}
+          pending={allow.isPending}
           disabled={readOnly}
-          onCheckedChange={(checked) => {
-            // Ignored while saving: disabling would drop the keyboard focus.
-            if (allow.isPending) return;
-            if (checked) allow.mutate(true);
-            else setConfirming(true);
-          }}
+          onCheckedChange={(checked) => allow.mutate(checked)}
         />
       </div>
       <FormError>
         {allow.error ? errorMessage(allow.error) : undefined}
       </FormError>
-      {confirming && (
-        <ConfirmSwitchOff
-          closeFocus={() => toggle.current}
-          onClose={() => setConfirming(false)}
-          onConfirm={() => allow.mutate(false)}
-        />
-      )}
     </Section>
-  );
-}
-
-function ConfirmSwitchOff({
-  closeFocus,
-  onClose,
-  onConfirm,
-}: {
-  closeFocus: () => HTMLElement | null;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useTranslation(["users", "common"]);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const textId = useId();
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={t("wishlistLinks.offTitle")}
-        describedBy={textId}
-        initialFocus={cancel}
-        closeFocus={closeFocus}
-      >
-        <p id={textId} className="text-sm">
-          {t("wishlistLinks.offText")}
-        </p>
-        <DialogFooter>
-          <Button
-            variant="dangerSolid"
-            onClick={() => {
-              onConfirm();
-              onClose();
-            }}
-          >
-            {t("wishlistLinks.offAction")}
-          </Button>
-          <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
-              {t("common:form.cancel")}
-            </Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

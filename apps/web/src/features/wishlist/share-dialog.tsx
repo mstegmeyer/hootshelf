@@ -9,10 +9,12 @@ import {
   DialogContent,
   DialogFooter,
 } from "../../components/ui/dialog";
+import { HeldRow } from "../../components/ui/held-row";
 import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
+import { type HeldKey, useHeld } from "../../lib/held";
+import { invalidateHeld } from "../../lib/query-keys";
 import { instanceQuery, sessionQuery } from "../../lib/session";
-import { useErrorMessage } from "../../lib/use-error-message";
 import {
   createWishlistLink,
   removeWishlistLink,
@@ -25,6 +27,8 @@ const muted = "text-ink-muted text-sm leading-5";
 const fieldClass =
   "w-full rounded-lg border border-control bg-surface px-3 text-sm";
 const textButton = "min-h-11 cursor-pointer font-semibold text-sm";
+
+const ownLink: HeldKey = "wishlistLink:own";
 
 export function ShareWishlistDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("wishlist");
@@ -41,7 +45,8 @@ function ShareWishlist() {
   const { t } = useTranslation("wishlist");
   const { t: tCommon } = useTranslation("common");
   const toast = useToast();
-  const errorMessage = useErrorMessage();
+  const { has, hold } = useHeld();
+  const isGoing = has(ownLink);
   const queryClient = useQueryClient();
   // Asked again on every opening: an admin may have turned links off or on.
   const { data: instance } = useQuery({ ...instanceQuery, staleTime: 0 });
@@ -51,12 +56,10 @@ function ShareWishlist() {
   // Loaded up front: a browser only writes to the clipboard right on a click.
   const books = useQuery(wishlistBooksQuery);
   const [failedCopy, setFailedCopy] = useState<"link" | "text">();
-  const [confirming, setConfirming] = useState<"newLink" | "switchOff">();
+  const [confirming, setConfirming] = useState(false);
   const linkField = useRef<HTMLInputElement>(null);
   const linkId = useId();
 
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: wishlistLinkQuery.queryKey });
   const create = useMutation({
     mutationFn: createWishlistLink,
     networkMode: "always",
@@ -64,18 +67,17 @@ function ShareWishlist() {
       queryClient.setQueryData(wishlistLinkQuery.queryKey, { token }),
     onError: () =>
       queryClient.invalidateQueries({ queryKey: instanceQuery.queryKey }),
-    onSettled: refresh,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: wishlistLinkQuery.queryKey }),
   });
-  const switchOff = useMutation({
-    mutationFn: removeWishlistLink,
-    networkMode: "always",
-    onSuccess: () => {
-      queryClient.setQueryData(wishlistLinkQuery.queryKey, { token: null });
-      toast({ message: t("dialog.switchedOff") });
-    },
-    onError: (error) => toast({ message: errorMessage(error) }),
-    onSettled: refresh,
-  });
+  const switchOff = () =>
+    hold({
+      keys: [ownLink],
+      name: t("dialog.linkLabel"),
+      send: removeWishlistLink,
+      refresh: () =>
+        invalidateHeld(queryClient, "wishlistLink", wishlistLinkQuery.queryKey),
+    });
 
   const token = link.data?.token;
   const url = token ? `${window.location.origin}/wish/${token}` : null;
@@ -111,29 +113,16 @@ function ShareWishlist() {
       {t("dialog.copyText")}
     </Button>
   );
-  /** The button for the link and the list as text, the recommended one first. */
-  const buttons = (label: string, onClick: () => void, pending: boolean) => {
-    const linkButton = (
-      <Button
-        key="link"
-        variant={homeOnly ? "secondary" : "primary"}
-        pending={pending}
-        onClick={onClick}
-      >
-        {label}
-      </Button>
-    );
-    return (
-      <>
-        <DialogFooter>
-          {homeOnly
-            ? [copyText(true), linkButton]
-            : [linkButton, copyText(false)]}
-        </DialogFooter>
-        {surprise}
-      </>
-    );
-  };
+  const linkButton = !isGoing && (
+    <Button
+      key="link"
+      variant={homeOnly ? "secondary" : "primary"}
+      pending={!url && create.isPending}
+      onClick={() => (url ? void copy("link", url) : create.mutate())}
+    >
+      {url ? t("dialog.copyLink") : t("dialog.create")}
+    </Button>
+  );
   const reach = homeOnly && (
     <p className="rounded-lg bg-lent-tint px-3 py-2 text-lent text-sm leading-5">
       {t("dialog.homeOnly")}
@@ -144,6 +133,7 @@ function ShareWishlist() {
       {message}
     </p>
   );
+  const createFailed = create.isError && failure(t("dialog.createFailed"));
   const textFallback = failedCopy === "text" && text && (
     <>
       {failure(t("dialog.textNotCopied"))}
@@ -183,77 +173,75 @@ function ShareWishlist() {
           </Button>
           {surprise}
         </div>
-      ) : url ? (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={linkId} className="font-semibold text-[13px]">
-              {t("dialog.linkLabel")}
-            </label>
-            <input
-              id={linkId}
-              ref={linkField}
-              readOnly
-              value={url}
-              onFocus={(event) => event.currentTarget.select()}
-              className={cn(fieldClass, "h-11 truncate")}
-            />
-            {failedCopy === "link" && failure(t("dialog.linkNotCopied"))}
-          </div>
-          {reach}
-          {textFallback}
-          {buttons(t("dialog.copyLink"), () => void copy("link", url), false)}
-          <div className="flex flex-wrap justify-between gap-x-4 border-border border-t pt-2">
-            <PlainButton
-              onClick={() => setConfirming("newLink")}
-              pending={create.isPending}
-              className={cn(textButton, "text-accent")}
-            >
-              {t("newLink.action")}
-            </PlainButton>
-            <PlainButton
-              onClick={() => setConfirming("switchOff")}
-              pending={switchOff.isPending}
-              className={cn(textButton, "text-danger")}
-            >
-              {t("switchOff.action")}
-            </PlainButton>
-          </div>
-          {create.isError && failure(t("dialog.createFailed"))}
-        </>
       ) : (
         link.data && (
           <>
+            {url && (
+              <HeldRow
+                as="div"
+                held={ownLink}
+                label={t("dialog.goingOff")}
+                className="flex flex-col gap-1.5"
+              >
+                <label htmlFor={linkId} className="font-semibold text-[13px]">
+                  {t("dialog.linkLabel")}
+                </label>
+                <input
+                  id={linkId}
+                  ref={linkField}
+                  readOnly
+                  value={url}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className={cn(fieldClass, "h-11 truncate")}
+                />
+                {failedCopy === "link" && failure(t("dialog.linkNotCopied"))}
+              </HeldRow>
+            )}
             {reach}
             {textFallback}
-            {create.isError && failure(t("dialog.createFailed"))}
-            {buttons(
-              t("dialog.create"),
-              () => create.mutate(),
-              create.isPending,
+            {!url && createFailed}
+            {/* The recommended one first. */}
+            <DialogFooter>
+              {homeOnly
+                ? [copyText(true), linkButton]
+                : [linkButton, copyText(false)]}
+            </DialogFooter>
+            {surprise}
+            {url && !isGoing && (
+              <div className="flex flex-wrap justify-between gap-x-4 border-border border-t pt-2">
+                <PlainButton
+                  onClick={() => setConfirming(true)}
+                  pending={create.isPending}
+                  className={cn(textButton, "text-accent")}
+                >
+                  {t("newLink.action")}
+                </PlainButton>
+                <PlainButton
+                  onClick={switchOff}
+                  className={cn(textButton, "text-danger")}
+                >
+                  {t("switchOff.action")}
+                </PlainButton>
+              </div>
             )}
+            {url && createFailed}
           </>
         )
       )}
       {confirming && (
-        <ConfirmDialog
-          kind={confirming}
-          onClose={() => setConfirming(undefined)}
-          onConfirm={() => {
-            if (confirming === "newLink") create.mutate();
-            else switchOff.mutate();
-          }}
+        <NewLinkDialog
+          onClose={() => setConfirming(false)}
+          onConfirm={() => create.mutate()}
         />
       )}
     </>
   );
 }
 
-function ConfirmDialog({
-  kind,
+function NewLinkDialog({
   onClose,
   onConfirm,
 }: {
-  kind: "newLink" | "switchOff";
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -264,12 +252,12 @@ function ConfirmDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        title={t(`${kind}.title`)}
+        title={t("newLink.title")}
         describedBy={warning}
         initialFocus={cancel}
       >
         <p id={warning} className={body}>
-          {t(`${kind}.text`)}
+          {t("newLink.text")}
         </p>
         <DialogFooter>
           <Button
@@ -279,7 +267,7 @@ function ConfirmDialog({
               onClose();
             }}
           >
-            {t(`${kind}.action`)}
+            {t("newLink.action")}
           </Button>
           <DialogClose asChild>
             <Button ref={cancel} variant="secondary">

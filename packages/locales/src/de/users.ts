@@ -55,10 +55,6 @@ export default {
     label: "Personen ohne Konto dürfen Wunschlisten öffnen",
     hint: "Dafür muss der Server von außerhalb eures Zuhauses erreichbar sein.",
     demo: "In der Demo können die Einstellungen zum Teilen nicht geändert werden.",
-    offTitle: "Links zu Wunschlisten ausschalten?",
-    offText:
-      "Bereits verschickte Links funktionieren erst wieder, wenn das eingeschaltet ist. Bis dahin bietet „Wunschliste teilen“ die Liste als Text an.",
-    offAction: "Ausschalten",
   },
   defaultLanguage: {
     title: "Sprache für neue Benutzer",

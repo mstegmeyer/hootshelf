@@ -29,8 +29,8 @@ export const wishlistLinkQuery = queryOptions({
 export const createWishlistLink = () =>
   unwrap(api.reading["wishlist-link"].$post());
 
-export const removeWishlistLink = () =>
-  unwrap(api.reading["wishlist-link"].$delete());
+export const removeWishlistLink = (init: RequestInit) =>
+  unwrap(api.reading["wishlist-link"].$delete({}, { init }));
 
 export const allowWishlistLinks = (enabled: boolean) =>
   unwrap(api.reading["wishlist-link"].setting.$put({ json: { enabled } }));

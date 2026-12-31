@@ -54,10 +54,6 @@ export default {
     label: "Mensen zonder account mogen verlanglijsten openen",
     hint: "Daarvoor moet de server van buiten jullie huis bereikbaar zijn.",
     demo: "In de demo kun je de instellingen voor delen niet wijzigen.",
-    offTitle: "Links naar verlanglijsten uitzetten?",
-    offText:
-      "Eerder verstuurde links werken niet totdat je dit weer aanzet. Tot die tijd biedt “Verlanglijst delen” de lijst als tekst aan.",
-    offAction: "Uitzetten",
   },
   defaultLanguage: {
     title: "Taal voor nieuwe gebruikers",
