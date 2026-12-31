@@ -24,7 +24,7 @@ type ActionOptions<T> = {
   canUndo?(result: T): boolean;
   /**
    * Whether trying again cannot help. The button does not offer it then but
-   * starts over, and `failedAway` has to tell why.
+   * starts over after a moment, and `failedAway` has to tell why.
    */
   isFinal?(error: Error): boolean;
   /** The data is final: the offer to undo is over or was used, or there is none. */
@@ -67,6 +67,7 @@ export function createAction<T>({
   let view: ActionView = { phase: "idle", error: null };
   let timer: unknown;
   let hasLeft = false;
+  let isResting = false;
   type Offer = { result: T; isOpen: boolean; undo(): Promise<unknown> };
   let offer: Offer | null = null;
 
@@ -128,9 +129,18 @@ export function createAction<T>({
     if (hasLeft) leave();
   };
 
+  /** A second click on what has just ended must not start it over. */
+  const rest = () => {
+    isResting = true;
+    clock.set(() => {
+      isResting = false;
+    }, actionTimes.done);
+  };
+
   const fail = (error: Error) => {
     if (hasLeft || isFinal(error)) {
       finish();
+      if (isFinal(error)) rest();
       failedAway?.(error);
     } else {
       show("failed", undefined, error);
@@ -159,7 +169,7 @@ export function createAction<T>({
 
   return {
     press() {
-      if (!takesPress(view.phase)) return;
+      if (isResting || !takesPress(view.phase)) return;
       const taken = offer;
       if (taken) attempt(taken.undo, () => succeedUndo(taken.result));
       else attempt(run, succeed);

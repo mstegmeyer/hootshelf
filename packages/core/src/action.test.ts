@@ -456,6 +456,12 @@ describe("a failure for good", () => {
     expect(action.view()).toEqual({ phase: "idle", error: null });
     expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
     expect(calls.failedAway).toHaveBeenCalledExactlyOnceWith(gone);
+    // The second click of a double click on "Undo".
+    await clock.advance(1499);
+    action.press();
+    await clock.advance(0);
+    expect(run).toHaveBeenCalledOnce();
+    await clock.advance(1);
     action.press();
     await clock.advance(0);
     expect(run).toHaveBeenCalledTimes(2);
