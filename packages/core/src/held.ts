@@ -24,9 +24,14 @@ export function createHeldStore(clock: Clock) {
   const listeners = new Set<() => void>();
   const entries = new Set<Entry>();
   let keys: ReadonlySet<string> = new Set();
+  let sending: ReadonlySet<string> = new Set();
+
+  const keysOf = (some: Entry[]) =>
+    new Set(some.flatMap((entry) => entry.held.keys));
 
   const entriesChanged = () => {
-    keys = new Set([...entries].flatMap((entry) => entry.held.keys));
+    keys = keysOf([...entries]);
+    sending = keysOf([...entries].filter((entry) => entry.isSent));
     for (const listener of listeners) listener();
   };
 
@@ -55,14 +60,18 @@ export function createHeldStore(clock: Clock) {
       // Before `send` is called, which may undo or flush.
       entry.isSent = true;
       entry.answered = deliver(entry, leaving);
+      entriesChanged();
     }
     return entry.answered;
   };
 
   return {
-    /** Does nothing when all of it is held already, as after a double click. */
+    /**
+     * Does nothing, and returns false, when all of it is held already, as
+     * after a double click.
+     */
     hold(held: Held) {
-      if (held.keys.every((key) => keys.has(key))) return;
+      if (held.keys.every((key) => keys.has(key))) return false;
       const entry: Entry = {
         held,
         timer: null,
@@ -72,6 +81,7 @@ export function createHeldStore(clock: Clock) {
       entry.timer = clock.set(() => sendOnce(entry, false), actionTimes.held);
       entries.add(entry);
       entriesChanged();
+      return true;
     },
     /**
      * Takes back every deletion that the thing is in. Whether it is back:
@@ -93,6 +103,8 @@ export function createHeldStore(clock: Clock) {
       );
     },
     keys: () => keys,
+    /** Those whose deletion is being sent, which no undo brings back. */
+    sending: () => sending,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

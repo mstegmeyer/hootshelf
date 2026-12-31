@@ -65,6 +65,30 @@ describe("holding", () => {
     expect(store.keys().size).toBe(0);
   });
 
+  it("tells what is being sent, which no undo brings back", async () => {
+    const sent = Promise.withResolvers<void>();
+    store.hold({ keys: ["loan:1"], send: () => sent.promise, failed });
+    store.hold({ keys: ["loan:2"], send, failed });
+    store.undo("loan:2");
+    await clock.advance(9_999);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const none = store.sending();
+    expect(none.size).toBe(0);
+    await clock.advance(1);
+    expect([...store.sending()]).toEqual(["loan:1"]);
+    expect(store.sending()).not.toBe(none);
+    expect(listener).toHaveBeenCalledOnce();
+    sent.resolve();
+    await clock.advance(0);
+    expect(store.sending().size).toBe(0);
+  });
+
+  it("says whether it holds something new", () => {
+    expect(store.hold({ keys: ["loan:1"], send, failed })).toBe(true);
+    expect(store.hold({ keys: ["loan:1"], send, failed })).toBe(false);
+  });
+
   it("holds things that are only partly held already", async () => {
     store.hold({ keys: ["book:1"], send, failed });
     store.hold({ keys: ["book:1", "book:2"], send, failed });
@@ -250,8 +274,9 @@ it("tells its listeners when the held things change and keeps the set in between
   expect(listener).toHaveBeenCalledOnce();
   await clock.advance(1);
   expect(store.keys()).not.toBe(held);
-  expect(listener).toHaveBeenCalledTimes(2);
+  // Once when it is sent, once when it is answered.
+  expect(listener).toHaveBeenCalledTimes(3);
   unsubscribe();
   store.hold({ keys: ["loan:3"], send, failed });
-  expect(listener).toHaveBeenCalledTimes(2);
+  expect(listener).toHaveBeenCalledTimes(3);
 });
