@@ -3,7 +3,7 @@ import {
   type QueryKey,
   useQueryClient,
 } from "@tanstack/react-query";
-import { LoaderCircle, RefreshCw, Undo2 } from "lucide-react";
+import { RefreshCw, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -296,12 +296,11 @@ export function FetchButton({
       className="size-10 shrink-0 p-0 text-accent hover:text-accent-hover"
       aria-label={label}
       title={label}
-      disabled={isFetching || isDisabled}
+      pending={isFetching}
+      blocked={isDisabled}
       onClick={isFetched ? onRevert : onFetch}
     >
-      {isFetching ? (
-        <LoaderCircle aria-hidden size={18} className="animate-spin" />
-      ) : isFetched ? (
+      {isFetched ? (
         <Undo2 aria-hidden size={18} />
       ) : (
         <RefreshCw aria-hidden size={18} />

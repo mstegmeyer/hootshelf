@@ -364,7 +364,7 @@ function Activity() {
               {activity.hasNextPage && (
                 <Button
                   variant="secondary"
-                  disabled={activity.isFetchingNextPage}
+                  pending={activity.isFetchingNextPage}
                   onClick={() => void activity.fetchNextPage()}
                   className="self-center"
                 >

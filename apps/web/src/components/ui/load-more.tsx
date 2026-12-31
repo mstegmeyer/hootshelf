@@ -19,7 +19,7 @@ export function LoadMore({
   return (
     <Button
       variant="secondary"
-      disabled={list.isFetchingNextPage}
+      pending={list.isFetchingNextPage}
       onClick={() => list.fetchNextPage()}
       className={className}
     >

@@ -211,7 +211,7 @@ export function BatchPage<
               variant="secondary"
               className="mt-4"
               onClick={checkAgain}
-              disabled={items.isFetching}
+              pending={items.isFetching}
             >
               {t("checkAgain")}
             </Button>
