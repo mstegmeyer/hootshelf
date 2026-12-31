@@ -50,6 +50,7 @@ export function CurrentReading() {
   const { t } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
   const { items } = useLocalData((db) => listCurrent(db, userId));
+  const waiting = useWaitingIds().readings;
 
   return (
     <Section title={t("current.title")}>
@@ -58,7 +59,11 @@ export function CurrentReading() {
       ) : (
         <View style={styles.list}>
           {items.map((item) => (
-            <CurrentCard key={item.id} item={item} />
+            <CurrentCard
+              key={item.id}
+              item={item}
+              waiting={waiting.has(item.id)}
+            />
           ))}
         </View>
       )}
@@ -66,7 +71,14 @@ export function CurrentReading() {
   );
 }
 
-function CurrentCard({ item }: { item: ReadingItem }) {
+function CurrentCard({
+  item,
+  waiting,
+}: {
+  item: ReadingItem;
+  /** Whether it has changes that wait to be sent. */
+  waiting: boolean;
+}) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation([
     "reading",
@@ -89,7 +101,6 @@ function CurrentCard({ item }: { item: ReadingItem }) {
   const progress = downloaded ? null : transfer;
   const cannotStart = !downloaded && !reachable && !listening;
   const comesFirst = progress !== null && file?.format !== "audio";
-  const waiting = useWaitingIds();
   const [pressed, setPressed] = useState(false);
 
   return (
@@ -137,7 +148,7 @@ function CurrentCard({ item }: { item: ReadingItem }) {
               timeOnly={item.book.audiobookOnly}
             />
           </View>
-          {waiting.readings.has(item.id) && (
+          {waiting && (
             <View {...onlyDrawn}>
               <WaitingMark />
             </View>

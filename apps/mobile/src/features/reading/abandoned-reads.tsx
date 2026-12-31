@@ -9,6 +9,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
+import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { ReadRow } from "./read-row.tsx";
 import { useSaveFromList } from "./refusal.ts";
 
@@ -18,6 +19,7 @@ export function AbandonedReads() {
   const format = useFormat();
   const userId = useSession().user?.id ?? "";
   const { items, total } = useLocalData((db) => listAbandoned(db, userId));
+  const waiting = useWaitingIds().readings;
   const save = useSaveFromList();
   const pickUp = (bookId: string) =>
     save((db, actor) =>
@@ -51,6 +53,7 @@ export function AbandonedReads() {
               key={item.id}
               item={item}
               first={index === 0}
+              waiting={waiting.has(item.id)}
               meta={[
                 item.endedOn &&
                   t("book.stoppedOn", { date: format.day(item.endedOn) }),

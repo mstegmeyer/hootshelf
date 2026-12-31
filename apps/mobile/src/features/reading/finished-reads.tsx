@@ -10,6 +10,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { Pill } from "../library/pill.tsx";
 import { useSession } from "../session/session.ts";
+import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { ReadRow } from "./read-row.tsx";
 
 const collapsedRows = 6;
@@ -28,6 +29,7 @@ export function FinishedReads() {
     useLocalData((db) => statistics(db, userId, thisYear, todayIso))?.years ??
     [];
   const { items, total } = useLocalData((db) => listFinished(db, userId, year));
+  const waiting = useWaitingIds().readings;
   const years = [...new Set([thisYear, year, ...knownYears])]
     .filter((y) => y !== "undated")
     .sort((a, b) => Number(b) - Number(a));
@@ -77,6 +79,7 @@ export function FinishedReads() {
                   key={item.id}
                   item={item}
                   first={index === 0}
+                  waiting={waiting.has(item.id)}
                   meta={[
                     item.endedOn
                       ? format.day(item.endedOn)

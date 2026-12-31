@@ -64,6 +64,7 @@ function LoanLists() {
   const lent = useLocalData((db) => listLoans(db, "lent", { today }));
   const borrowed = useLocalData((db) => listLoans(db, "borrowed", { today }));
   const returned = useLocalData((db) => listLoans(db, "returned"));
+  const waiting = useWaitingIds().loans;
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
@@ -84,8 +85,8 @@ function LoanLists() {
             t("summary.borrowed", { count: borrowed.total }),
           ].join(" · ")}
         </Text>
-        <LoanSection list="lent" items={lent.items} />
-        <LoanSection list="borrowed" items={borrowed.items} />
+        <LoanSection list="lent" items={lent.items} waiting={waiting} />
+        <LoanSection list="borrowed" items={borrowed.items} waiting={waiting} />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showReturned }}
@@ -95,14 +96,29 @@ function LoanLists() {
           <Text style={styles.toggleText}>{t("showReturned")}</Text>
           <Chevron direction={showReturned ? "down" : "right"} />
         </Pressable>
-        {showReturned && <LoanSection list="returned" items={returned.items} />}
+        {showReturned && (
+          <LoanSection
+            list="returned"
+            items={returned.items}
+            waiting={waiting}
+          />
+        )}
         <PeopleCard />
       </ScrollView>
     </>
   );
 }
 
-function LoanSection({ list, items }: { list: LoanList; items: LoanItem[] }) {
+function LoanSection({
+  list,
+  items,
+  waiting,
+}: {
+  list: LoanList;
+  items: LoanItem[];
+  /** The loans with changes that wait to be sent. */
+  waiting: Set<string>;
+}) {
   const { t } = useTranslation("loans");
   const reachable = useServerReachable();
   return (
@@ -142,6 +158,7 @@ function LoanSection({ list, items }: { list: LoanList; items: LoanItem[] }) {
               list={list}
               loan={loan}
               first={index === 0}
+              waiting={waiting.has(loan.id)}
             />
           ))}
         </Rows>
@@ -154,16 +171,17 @@ function LoanRow({
   list,
   loan,
   first,
+  waiting,
 }: {
   list: LoanList;
   loan: LoanItem;
   first: boolean;
+  waiting: boolean;
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
-  const waiting = useWaitingIds().loans.has(loan.id);
   const openMenu = useLoanMenu();
   const open = () => openBook("/loans", loan.book.id);
 
