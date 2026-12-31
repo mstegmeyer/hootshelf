@@ -105,7 +105,7 @@ export function ActionButton({
       }
       onPress={action.press}
     >
-      <View>
+      <View style={styles.words}>
         {possibleWords(action.undoMs !== undefined).map((each) => (
           <View key={each} style={[styles.word, styles.onlyWidth]}>
             <View style={styles.mark} />
@@ -186,6 +186,8 @@ const themedStyles = themed((colors) =>
     },
     secondaryPressed: { backgroundColor: colors.ground },
     failed: { borderColor: colors.danger, backgroundColor: colors.surface },
+    // Otherwise a word that wraps takes the whole width and its mark comes on top.
+    words: { maxWidth: "100%" },
     word: {
       flexDirection: "row",
       alignItems: "center",
