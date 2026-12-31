@@ -13543,13 +13543,30 @@
     },
     "/api/v1/reading/books/{bookId}": {
       "delete": {
-        "description": "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened.",
+        "description": "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened. `readingId` and `status` name the current read-through the client saw, and another one, or another status of it, gives 409 `reading_changed`.",
         "parameters": [
           {
             "in": "path",
             "name": "bookId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "readingId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": ["want", "reading", "read", "abandoned"],
               "type": "string"
             }
           }

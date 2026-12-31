@@ -1909,6 +1909,7 @@ describe("pages reached in the reader", () => {
     await ok(
       h.admin.api.reading.books[":bookId"].$delete({
         param: { bookId: h.books.dune },
+        query: {},
       }),
     );
     h.net.fault = () => undefined;

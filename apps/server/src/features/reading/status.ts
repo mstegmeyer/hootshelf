@@ -597,17 +597,24 @@ export function setReview(
 /**
  * Removes the current read-through with its progress, so an earlier one
  * becomes current again. Deletes the book when nothing refers to it any more.
+ * With `seen`, only that read-through while it has that status: a client may
+ * wait before it sends this, and what came since then stays.
  */
 export async function clearStatus(
   db: Db,
   paths: Paths,
   userId: string,
   bookId: string,
+  seen: { readingId?: string; status?: string } = {},
 ) {
   const { kept, coverPath } = db.transaction((tx) => {
     findBook(db, bookId);
     const [current] = readThroughs(db, userId, bookId);
     if (!current) throw new ApiError(404, "not_found", "No reading status");
+    const { readingId = current.id, status = current.status } = seen;
+    if (readingId !== current.id || status !== current.status) {
+      throw readingChanged();
+    }
     tx.delete(reading).where(eq(reading.id, current.id)).run();
     return deleteUnreferencedBook(tx, bookId);
   });

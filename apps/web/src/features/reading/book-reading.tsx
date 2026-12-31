@@ -91,7 +91,7 @@ export function YourReading({
 
   const clearStatus = async () => {
     const { bookKept } = await unwrap(
-      api.reading.books[":bookId"].$delete({ param }),
+      api.reading.books[":bookId"].$delete({ param, query: {} }),
     );
     if (!bookKept) await navigate({ to: "/reading", replace: true });
   };

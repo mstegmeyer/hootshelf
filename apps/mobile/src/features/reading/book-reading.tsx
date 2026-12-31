@@ -88,7 +88,10 @@ export function YourReading({
   const clear = useMutation({
     mutationFn: () =>
       callServer((api) =>
-        api.reading.books[":bookId"].$delete({ param: { bookId: book.id } }),
+        api.reading.books[":bookId"].$delete({
+          param: { bookId: book.id },
+          query: {},
+        }),
       ),
     onSuccess: ({ bookKept }) => {
       if (!bookKept) onLeave();

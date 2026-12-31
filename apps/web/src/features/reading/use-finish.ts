@@ -52,7 +52,7 @@ export function useConfirmFinished() {
         );
       } else {
         const { bookKept } = await unwrap(
-          api.reading.books[":bookId"].$delete({ param }),
+          api.reading.books[":bookId"].$delete({ param, query: {} }),
         );
         if (
           !bookKept &&

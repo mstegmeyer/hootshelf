@@ -403,8 +403,14 @@ export const readingRoutes = createRouter()
       tags: ["Reading"],
       summary: "Clear the reading status",
       description:
-        "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened.",
-      request: { params: BookParams },
+        "Removes the current read-through with its progress; an earlier one becomes current again. Deletes the book when nothing else refers to it; `bookKept` tells which happened. `readingId` and `status` name the current read-through the client saw, and another one, or another status of it, gives 409 `reading_changed`.",
+      request: {
+        params: BookParams,
+        query: z.object({
+          readingId: z.string().optional(),
+          status: Status.optional(),
+        }),
+      },
       responses: {
         200: json(z.object({ bookKept: z.boolean() }), "Cleared"),
         ...errors,
@@ -412,8 +418,9 @@ export const readingRoutes = createRouter()
     }),
     async (c) => {
       const { bookId } = c.req.valid("param");
+      const { db, paths, user } = c.var;
       return c.json(
-        await clearStatus(c.var.db, c.var.paths, c.var.user.id, bookId),
+        await clearStatus(db, paths, user.id, bookId, c.req.valid("query")),
         200,
       );
     },

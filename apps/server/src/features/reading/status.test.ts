@@ -526,6 +526,39 @@ describe("clearing the status", () => {
     await ben.setStatus(book, "reading");
     expect((await clear(book)).body).toEqual({ bookKept: true });
   });
+
+  it("leaves a reading alone that is no longer the one that was seen", async () => {
+    const { addBook, setStatus, finish, state, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await setStatus(book, "want");
+    const wanted = (await state(book)).current?.id;
+    const clearSeen = (status: string) =>
+      call(
+        `/reading/books/${book}?readingId=${wanted}&status=${status}`,
+        "DELETE",
+      );
+
+    await setStatus(book, "reading");
+    const refused = await clearSeen("want");
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("reading_changed");
+    expect((await state(book)).current?.status).toBe("reading");
+
+    await finish(book, today());
+    await setStatus(book, "reading");
+    expect((await clearSeen("reading")).status).toBe(409);
+    expect((await state(book)).earlier).toHaveLength(1);
+  });
+
+  it("clears the reading that was seen", async () => {
+    const { addBook, setStatus, state, call } = await setup();
+    const book = await addBook({ title: "Dune", copy: {} });
+    await setStatus(book, "reading");
+    const id = (await state(book)).current?.id;
+    const path = `/reading/books/${book}?readingId=${id}&status=reading`;
+    expect((await call(path, "DELETE")).body).toEqual({ bookKept: true });
+    expect((await call(path, "DELETE")).status).toBe(404);
+  });
 });
 
 describe("listening time", () => {
