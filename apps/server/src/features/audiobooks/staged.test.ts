@@ -44,6 +44,30 @@ describe("import entries", () => {
     expect(vi.mocked(caseless).mock.calls.length).toBeLessThan(60);
   });
 
+  it.each([
+    ["is no transcript when its cues cannot be read", "x --> y\nText\n", false],
+    ["may have cues without text", "x --> y\n\n00:01 --> 00:02\n \n", true],
+    [
+      "is read in no time with a long line of arrows",
+      "-->".repeat(40_000),
+      true,
+    ],
+  ])("a VTT file %s", async (_, cues, isTranscript) => {
+    const { db, paths } = createTestApp();
+    const at = (name: string) => join(paths.importDir, "Set", name);
+    copyFixture("01 one.mp3", at("01.mp3"));
+    copyFixture("02 two.mp3", at("02.mp3"));
+    writeFileSync(at("01.vtt"), "WEBVTT\n\n00:00.500 --> 00:00.900\nx\n");
+    writeFileSync(at("02.vtt"), `WEBVTT\n\n${cues}`);
+    const entry = await importEntry(paths, "Set");
+    const start = performance.now();
+
+    const staged = await readStaged(db, entry);
+
+    expect(staged.transcript !== null).toBe(isTranscript);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("refuses names that leave the import folder", async () => {
     const { audiobookDir, paths } = createTestApp();
     writeFileSync(join(audiobookDir, "outside.mp3"), "x");

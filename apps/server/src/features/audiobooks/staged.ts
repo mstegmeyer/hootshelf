@@ -180,6 +180,14 @@ export async function coverImageIn(folder: string) {
   return image ? join(folder, image) : null;
 }
 
+/** Whether a line that looks like a cue's timing has text below it. */
+function hasCueWithText(vtt: string) {
+  const lines = vtt.split("\n");
+  return lines.some(
+    (line, i) => line.includes("-->") && !!lines[i + 1]?.trim(),
+  );
+}
+
 /**
  * The transcript in the VTT files beside the tracks, when there is one for
  * every track and all can be read; else null, and they are files like others.
@@ -236,8 +244,7 @@ async function transcriptBeside(
     if ("refused" in read) return null;
     // Cues that have text but cannot be read would be lost with the file.
     const isUnread = read.parts.some(
-      ({ lines }, i) =>
-        lines === 0 && /-->.*\r?\n[ \t]*\S/.test(texts[i]?.text ?? ""),
+      ({ lines }, i) => lines === 0 && hasCueWithText(texts[i]?.text ?? ""),
     );
     return isUnread ? null : { files, sha256, lines: read.lines };
   } catch {
