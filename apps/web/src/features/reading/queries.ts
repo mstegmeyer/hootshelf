@@ -8,8 +8,13 @@ import {
 import { api, unwrap } from "../../lib/api";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
-const fetchMyReading = (bookId: string) =>
-  unwrap(api.reading.books[":bookId"].$get({ param: { bookId } }));
+export const fetchMyReading = (bookId: string, signal?: AbortSignal) =>
+  unwrap(
+    api.reading.books[":bookId"].$get(
+      { param: { bookId } },
+      { init: { signal } },
+    ),
+  );
 
 export type MyReading = Awaited<ReturnType<typeof fetchMyReading>>;
 export type CurrentReading = NonNullable<MyReading["current"]>;

@@ -38,9 +38,9 @@ import { GoalDialog } from "../statistics/goal-dialog";
 import { statisticsQuery } from "../statistics/queries";
 import { wishlistLinkQuery } from "../wishlist/queries";
 import { ShareWishlistDialog } from "../wishlist/share-dialog";
-import { placeTranslate, Reached } from "./book-reading";
+import { placeTranslate } from "./book-reading";
 import { useIsCleared } from "./clear-status";
-import { ProgressDialog } from "./progress-dialog";
+import { CurrentPlace } from "./current-place";
 import {
   abandonedQuery,
   currentQuery,
@@ -347,12 +347,10 @@ function CurrentlyReading() {
                   <OutsideBadge borrowedFrom={item.borrowedFrom} />
                 )}
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
-                  <Reached
-                    bookId={item.book.id}
+                  <CurrentPlace
+                    book={item.book}
                     page={item.page}
                     time={item.time}
-                    pageCount={item.book.pageCount}
-                    duration={item.book.duration}
                   />
                   <div className="mt-1 flex flex-wrap gap-2">
                     {item.book.audiobookFileId && (
@@ -377,24 +375,6 @@ function CurrentlyReading() {
                         className="h-9 px-3 md:px-3.5"
                       />
                     )}
-                    <ProgressDialog
-                      book={item.book}
-                      page={item.page}
-                      time={item.time}
-                      timeOnly={item.book.audiobookOnly}
-                      trigger={
-                        <Button
-                          variant={
-                            item.book.audiobookFileId || item.book.epubFileId
-                              ? "secondary"
-                              : "primary"
-                          }
-                          className="h-9 px-3 md:px-3.5"
-                        >
-                          {t("book.updateProgress")}
-                        </Button>
-                      }
-                    />
                     <Button
                       variant="secondary"
                       pending={

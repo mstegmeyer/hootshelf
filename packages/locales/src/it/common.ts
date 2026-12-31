@@ -44,6 +44,7 @@ export default {
     required: "Obbligatorio",
   },
   action: {
+    saved: "Salvato",
     undo: "Annulla",
     undone: "Annullato",
     about: "{{word}}: {{about}}",

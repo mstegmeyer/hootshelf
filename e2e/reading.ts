@@ -1,4 +1,9 @@
-import { type APIRequestContext, expect } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 // Seeding helpers for reading: they call the API as the user signed in to
 // `request` (`page.request` after `setupAdmin`, or `signIn` below).
@@ -86,4 +91,45 @@ export async function signIn(
 export function today(now = new Date()) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** The places of the current read-through's entries, the latest first. */
+export async function loggedPlaces(request: APIRequestContext, bookId: string) {
+  const res = await request.get(`/api/v1/reading/books/${bookId}`);
+  expect(res.status()).toBe(200);
+  const { current } = await res.json();
+  return (
+    current.entries as { page: number | null; time: number | null }[]
+  ).map(({ page, time }) => page ?? time);
+}
+
+/** Holds the bar of a place reached and moves it by a share of its width. */
+export async function holdEdge(bar: Locator, share: number) {
+  const page = bar.page();
+  await bar.scrollIntoViewIfNeeded();
+  const box = await bar.boundingBox();
+  if (!box) throw new Error("the bar is not on the page");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + share * box.width, y, { steps: 5 });
+  return { x, y };
+}
+
+/** Drags the bar of a place reached by a share of its width. */
+export async function dragEdge(bar: Locator, share: number) {
+  await holdEdge(bar, share);
+  await bar.page().mouse.up();
+}
+
+/** What is sent to log or remove progress from now on, such as "POST 90". */
+export function watchProgress(page: Page) {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (!/\/progress(\/|$)/.test(new URL(request.url()).pathname)) return;
+    const { page: reached, time } = request.postDataJSON() ?? {};
+    sent.push([request.method(), reached ?? time].join(" ").trim());
+  });
+  return sent;
 }

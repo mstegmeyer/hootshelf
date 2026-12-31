@@ -11,6 +11,7 @@ import {
 } from "../fixtures.ts";
 import {
   addProgress,
+  dragEdge,
   finishBook,
   rateBook,
   setStatus,
@@ -228,6 +229,44 @@ test("finishing a book from its card can be undone", async ({ page }) => {
     `/api/v1/statistics?year=${year}&today=${today()}`,
   );
   expect((await statistics.json()).allTime).toBe(0);
+});
+
+test("the page is dragged and typed on its card", async ({ page }) => {
+  await setupAdmin(page);
+  for (const title of ["Middlemarch", "Emma"]) {
+    const book = await createBook(page, { title, pageCount: 100, copy: {} });
+    await setStatus(page.request, book.id, "reading", "2026-01-01");
+    await addProgress(page.request, book.id, today(), 25);
+  }
+  await page.goto("/reading");
+  const reading = page.getByRole("region", { name: "Currently reading" });
+  const cardOf = (title: string) =>
+    reading.getByRole("listitem").filter({ hasText: title });
+  const card = cardOf("Emma");
+  const undo = card.getByRole("button", { name: "Undo" });
+
+  await dragEdge(card.getByRole("slider", { name: "Page: Emma" }), 0.25);
+  await expect(card).toContainText("Page 50 of 100");
+  await expect(card).toContainText("50%");
+  await undo.click();
+  await expect(card).toContainText("Page 25 of 100");
+
+  await card.getByRole("button", { name: /^I am on page/ }).click();
+  await page.keyboard.type("40");
+  await page.keyboard.press("Enter");
+  // Not the undo from before, which is on its way out.
+  await expect(card.getByRole("status")).toHaveText("Saved");
+  await expect(undo).toBeVisible();
+  await expect(card).toContainText("Page 40 of 100");
+  await expect(cardOf("Middlemarch")).toContainText("Page 25 of 100");
+
+  // Once its undo is over, that entry from today stays.
+  await expect(undo).toBeHidden({ timeout: 10_000 });
+  await dragEdge(card.getByRole("slider"), -0.1);
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog).toContainText("Emma");
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("30");
+  await expect(dialog).toContainText(/Page 40 of 100 on .* stays/);
 });
 
 test("the Finished list shows the rating", async ({ page, isMobile }) => {

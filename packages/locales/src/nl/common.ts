@@ -44,6 +44,7 @@ export default {
     required: "Verplicht",
   },
   action: {
+    saved: "Opgeslagen",
     undo: "Ongedaan maken",
     undone: "Ongedaan gemaakt",
     about: "{{word}}: {{about}}",

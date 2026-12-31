@@ -24,6 +24,8 @@
   --color-segment: #eceee9;
   --color-chip: #e6e9e3;
   --color-border-strong: #c9cdc7;
+  /* What is held to drag a bar; the same in the dark set. */
+  --color-knob: #f4a93b;
   /*
    * Dims the page behind a dialog. Not overridden in the dark set: a fill of
    * the ink colour would lighten the dark page instead.

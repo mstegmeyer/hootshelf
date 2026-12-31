@@ -8,14 +8,13 @@ import {
 } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
-  DialogTrigger,
 } from "../../components/ui/dialog";
 import { Field, FormError } from "../../components/ui/field";
 import { HeldRow } from "../../components/ui/held-row";
@@ -26,6 +25,7 @@ import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import type { Place } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
@@ -43,7 +43,9 @@ export function ProgressDialog({
   page,
   time,
   timeOnly,
-  trigger,
+  start,
+  onClose,
+  closeFocus,
 }: {
   book: {
     id: string;
@@ -57,7 +59,11 @@ export function ProgressDialog({
   time: number | null;
   /** The book is only an audiobook: it has no pages to choose. */
   timeOnly: boolean;
-  trigger: ReactNode;
+  /** What is filled in instead of the place reached so far. */
+  start?: Place;
+  onClose: () => void;
+  /** What takes the focus when the dialog closes. */
+  closeFocus: () => HTMLElement;
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const errorMessage = useErrorMessage();
@@ -65,13 +71,25 @@ export function ProgressDialog({
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
   const pageId = useId();
-  const [open, setOpen] = useState(false);
-  const [unit, setUnit] = useState<"page" | "time">("page");
+  const { entries, logged, ...last } = useLogged(book.id, { page, time }, true);
+  const [unit, setUnit] = useState<"page" | "time">(
+    start
+      ? "page" in start
+        ? "page"
+        : "time"
+      : last.time === null
+        ? "page"
+        : "time",
+  );
   // The main field takes the cursor when the dialog opens, not when the
   // unit changes, so the cursor stays on the unit's choice.
   const [unitChanged, setUnitChanged] = useState(false);
-  const [typedPage, setTypedPage] = useState<string>();
-  const [typedTime, setTypedTime] = useState<number | null>();
+  const [typedPage, setTypedPage] = useState(
+    start && "page" in start ? String(start.page) : undefined,
+  );
+  const [typedTime, setTypedTime] = useState<number | null | undefined>(
+    start && "time" in start ? start.time : undefined,
+  );
   const [totalPages, setTotalPages] = useState("");
   const [date, setDate] = useState(todayIso);
   const [entriesOpen, setEntriesOpen] = useState(false);
@@ -80,7 +98,6 @@ export function ProgressDialog({
   const { hold } = useHeld();
   const sendRemoved = useSendRemoved();
   const summary = useRef<HTMLElement>(null);
-  const { entries, logged, ...last } = useLogged(book.id, { page, time }, open);
   const newPage = typedPage ?? String(last.page ?? "");
   const newTime = typedTime === undefined ? last.time : typedTime;
   const place: ReachedTranslate = (key, values) => t(key, values);
@@ -135,7 +152,7 @@ export function ProgressDialog({
     },
     onSuccess: async (state) => {
       await refreshReading(queryClient);
-      setOpen(false);
+      onClose();
       // "I finished the book", or the last page, which finishes it too.
       if (state.current?.status === "read") {
         void confirmFinished({
@@ -146,20 +163,6 @@ export function ProgressDialog({
       }
     },
   });
-
-  const openChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) return;
-    setUnit(last.time === null ? "page" : "time");
-    setUnitChanged(false);
-    setTypedPage(undefined);
-    setTypedTime(undefined);
-    setTotalPages("");
-    setDate(todayIso());
-    setEntriesOpen(false);
-    setNoted(false);
-    save.reset();
-  };
 
   const reached = Number(newPage);
   const { duration } = book;
@@ -202,9 +205,12 @@ export function ProgressDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={openChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={t("progress.title")} layout="sheet">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        title={t("progress.title")}
+        layout="sheet"
+        closeFocus={closeFocus}
+      >
         <p className="-mt-4 text-ink-muted text-sm leading-5">{book.title}</p>
         <form noValidate onSubmit={submit} className="flex flex-col gap-[18px]">
           {duration !== null && !timeOnly && (

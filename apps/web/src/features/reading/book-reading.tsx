@@ -54,10 +54,10 @@ import {
   useHoldClearing,
   useIsCleared,
 } from "./clear-status";
+import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
 import { ProgressBar } from "./progress-bar";
-import { ProgressDialog } from "./progress-dialog";
 import {
   type CurrentReading,
   householdQuery,
@@ -84,14 +84,7 @@ const cardTitle =
   "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4";
 
 /** The "Reading" card of the book page. */
-export function YourReading({
-  book,
-  canOpen,
-}: {
-  book: BookDetail;
-  /** The header has a Read or Listen button, which stays the only filled one. */
-  canOpen: boolean;
-}) {
+export function YourReading({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["reading", "reader"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
@@ -304,7 +297,6 @@ export function YourReading({
           <StatusBody
             book={book}
             current={current}
-            canOpen={canOpen}
             finish={
               <Button
                 variant="secondary"
@@ -312,7 +304,7 @@ export function YourReading({
                 pending={finish.isPending && isFinishedPressed}
                 blocked={pending}
                 onClick={() => choose("read", true)}
-                className="h-[38px] flex-[1_1_100px]"
+                className="h-[38px]"
               >
                 {t("book.finished")}
               </Button>
@@ -366,12 +358,10 @@ function StatusMenu({
 function StatusBody({
   book,
   current,
-  canOpen,
   finish,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  canOpen: boolean;
   /** The "Finished" button. */
   finish: ReactNode;
 }) {
@@ -390,31 +380,13 @@ function StatusBody({
     case "reading":
       return (
         <>
-          <Reached
-            bookId={book.id}
+          <CurrentPlace
+            book={{ ...book, audiobookOnly: audiobookOnly(book) }}
             page={current.page}
             time={current.time}
-            pageCount={book.pageCount}
-            duration={book.duration}
           />
           <StartDate bookId={book.id} startedOn={current.startedOn} />
-          <div className="flex flex-wrap gap-2">
-            <ProgressDialog
-              book={book}
-              page={current.page}
-              time={current.time}
-              timeOnly={audiobookOnly(book)}
-              trigger={
-                <Button
-                  variant={canOpen ? "secondary" : "primary"}
-                  className="h-[38px] flex-[1_1_140px]"
-                >
-                  {t("book.updateProgress")}
-                </Button>
-              }
-            />
-            {finish}
-          </div>
+          {finish}
         </>
       );
     case "read":
@@ -521,7 +493,7 @@ export function placeTranslate(t: TFunction<"reading">): ReachedTranslate {
   return (key, values) => t(key, values);
 }
 
-export function Reached({
+function Reached({
   bookId,
   pageCount,
   duration,

@@ -44,6 +44,7 @@ export default {
     required: "Pflichtfeld",
   },
   action: {
+    saved: "Gespeichert",
     undo: "Rückgängig",
     undone: "Rückgängig gemacht",
     about: "{{word}}: {{about}}",

@@ -42,6 +42,7 @@ const common = {
     required: "Required",
   },
   action: {
+    saved: "Saved",
     undo: "Undo",
     undone: "Undone",
     about: "{{word}}: {{about}}",

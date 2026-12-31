@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook, createLocation } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
-import { finishBook, setStatus } from "../reading.ts";
+import { finishBook, holdEdge, setStatus } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 test.use({ reducedMotion: "no-preference" });
@@ -213,6 +213,39 @@ test("everything moves by the same few times", async ({ page, isMobile }) => {
         : motion.ms !== quick,
     ),
   ).toEqual([]);
+});
+
+test("the bar of a page reached moves by the same few times", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 300,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  const seen = await watchMotion(page);
+  await page.goto(`/books/${book.id}`);
+  const bar = page.getByRole("slider");
+  await holdEdge(bar, 0.3);
+  await standsStill(page);
+  expect(byName(seen)).toMatchObject({
+    pop: { ms: 600, delay: 0 },
+    "height of slider": { ms: 370, delay: 0 },
+  });
+  await page.mouse.up();
+  await standsStill(page);
+
+  await page.getByRole("button", { name: /^I am on page/ }).click();
+  await page.keyboard.type("30");
+  await page.keyboard.press("Enter");
+  await expect(bar).toHaveAttribute("aria-valuenow", "30");
+  await standsStill(page);
+  expect(byName(seen)).toMatchObject({
+    "width of slider": { ms: 520, delay: 0 },
+    "left of slider": { ms: 520, delay: 0 },
+  });
 });
 
 /** Stops the next animation of this name `at` ms after its start. */
