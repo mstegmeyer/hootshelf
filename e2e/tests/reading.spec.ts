@@ -741,20 +741,113 @@ test("closing the tab during a save sends the page set after it", async ({
     .toEqual([91, 60]);
 });
 
-test("a page before the one shown is not sent when the tab closes", async ({
+test("a page that would not count is not sent when the tab closes", async ({
   page,
 }) => {
   const { book, sent } = await openAtPage60(page, today());
-  await page.goto("/reading");
-  const bar = page.getByRole("slider", { name: "Page: Dune" });
-  await expect(bar).toBeVisible();
   await page.route(`**/api/v1/reading/books/${book.id}`, () => {});
-  await bar.focus();
+  await edge(page).focus();
   await page.keyboard.press("ArrowLeft");
   await page.goto("about:blank");
   await page.waitForTimeout(500);
   expect(sent).toEqual([]);
   expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
+test("a refused page is told once when the next page takes its time", async ({
+  page,
+}) => {
+  await openAtPage60(page, today());
+  await page.evaluate(() => {
+    const seen = new Set<Element>();
+    new MutationObserver(() => {
+      for (const toast of document.querySelectorAll("li[data-state=open]")) {
+        seen.add(toast);
+      }
+      document.body.dataset.toasts = String(seen.size);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const loaded = Promise.withResolvers<void>();
+  await page.route("**/assets/*.js", async (route) => {
+    await loaded.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("30");
+  await page.getByRole("link", { name: "Loans", exact: true }).first().click();
+  await expect(toasts(page)).toContainText("Not saved for “Dune”");
+  // The old page is still there, and is not left with a page nobody saves.
+  await expect(numberButton(page)).toHaveText("60");
+  await expect(numberField(page)).toHaveCount(0);
+
+  loaded.resolve();
+  await expect(yourReading(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(page.locator("body")).toHaveAttribute("data-toasts", "1");
+});
+
+test("without the entries a page is sent instead of refused unchecked", async ({
+  page,
+}) => {
+  const { book, sent } = await openAtPage60(page);
+  await page.goto("/reading");
+  const number = page.getByRole("button", { name: /^I am on page/ });
+  const loggedPlace = `**/api/v1/reading/books/${book.id}`;
+  await page.route(loggedPlace, (route) => route.fulfill({ status: 500 }));
+  await number.click();
+  await page.keyboard.type("50");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent).toEqual(["POST 50"]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(number).toHaveText("50");
+
+  await number.click();
+  await page.keyboard.type("40");
+  await page
+    .getByRole("link", { name: "Library", exact: true })
+    .first()
+    .click();
+  await expect(toasts(page)).toContainText("Dune: Page 40 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([40, 60]);
+});
+
+test("without the entries a page is sent when the tab closes", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  await page.goto("/reading");
+  await page.route(`**/api/v1/reading/books/${book.id}`, () => {});
+  await page.getByRole("slider", { name: "Page: Dune" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.goto("about:blank");
+  await expect
+    .poll(() => loggedPlaces(page.request, book.id))
+    .toEqual([59, 60]);
+});
+
+test("a typed page is not taken for a time that came in between", async ({
+  page,
+}) => {
+  const book = await openBook(page, { pageCount: 300, duration: hours(10) });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, "2026-01-10", 60);
+  await page.reload();
+  const sent = watchProgress(page);
+  await numberButton(page).click();
+  await page.keyboard.type("30");
+  // Listened on the phone in the meantime.
+  await addTimeProgress(page.request, book.id, "2026-01-20", hours(3));
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(yourReading(page)).toContainText("3:00:00 of 10:00:00");
+  await page
+    .getByRole("link", { name: "Library", exact: true })
+    .first()
+    .click();
+  await expect(yourReading(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
 });
 
 test("a page typed but not confirmed is saved on the way back", async ({

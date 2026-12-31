@@ -47,8 +47,11 @@ export function useMoves({
   /** A place typed but not confirmed, which is saved when the page is left. */
   typed: number | null;
   onSaved: (place: number) => void;
-  /** Another entry would stay the latest, so nothing was saved. */
-  onOutranked: (place: Place) => void;
+  /**
+   * Another entry would stay the latest, so nothing was saved. When the page
+   * is being left, a message says so.
+   */
+  onOutranked: (place: Place, isLeaving: boolean) => void;
 }) {
   const bookId = book.id;
   const { t } = useTranslation(["common", "reading"]);
@@ -92,8 +95,10 @@ export function useMoves({
     if (moved.current !== null) return;
     const { location, resolvedLocation } = router.state;
     // The page stays for a moment while the next one loads.
-    const isLeaving = location.pathname !== resolvedLocation?.pathname;
-    if (isHere.current && !isLeaving) return onOutranked(entry);
+    const isLeaving =
+      !isHere.current || location.pathname !== resolvedLocation?.pathname;
+    onOutranked(entry, isLeaving);
+    if (!isLeaving) return;
     toast({
       message: t("reading:notSavedToast.message", {
         title: book.title,
@@ -145,7 +150,7 @@ export function useMoves({
   const isPending = (to: number) => to === saving.to && (isSaving || hasFailed);
 
   const known = useRef<Entries>([]);
-  const asked = useRef<Promise<Entries | null>>(Promise.resolve(null));
+  const asked = useRef(Promise.resolve(known.current));
   /** Asks for the entries when a move begins, to have them when it ends. */
   const ask = () => {
     const { queryKey } = myReadingQuery(book.id);
@@ -159,20 +164,10 @@ export function useMoves({
           known.current = state.current?.entries ?? [];
           return known.current;
         },
-        () => null,
+        // Not a guess: a place that would not count does no harm on the
+        // server, while refusing one that would count loses it.
+        () => known.current,
       );
-  };
-
-  /** What can be compared with without an answer from the server. */
-  const atHand = (date: string, replaced: string[]) => {
-    const isExplained =
-      replaced.length > 0 ||
-      known.current.some(
-        (entry) => (inTime ? entry.time : entry.page) === place,
-      );
-    // The place shown may be from today, and further than the new one.
-    const today = { id: "", date, page: null, time: null, ...placeAt(place) };
-    return isExplained ? known.current : [...known.current, today];
   };
 
   const moveTo = (to: number) => {
@@ -203,8 +198,7 @@ export function useMoves({
       {
         gone: t("action.about", { word: book.title, about: placeText(to) }),
         isOutranked: async (replaced, isHurried) => {
-          const entries =
-            (!isHurried && (await answer)) || atHand(date, replaced);
+          const entries = isHurried ? known.current : await answer;
           const others = entries.filter(({ id }) => !replaced.includes(id));
           const entry = { page: null, time: null, ...placeAt(to), date };
           return outrankedBy(others, entry, book) !== undefined;

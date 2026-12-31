@@ -94,19 +94,21 @@ export function PageEdge({
     if (hadFocus) number.current?.focus();
   };
 
+  const isWithinBook = !total || Number(typed) <= total;
+
   const moves = useMoves({
     book,
     inTime,
     place: reached,
     placeText,
-    typed: typed && !(total && Number(typed) > total) ? Number(typed) : null,
+    typed: typed && !inTime && isWithinBook ? Number(typed) : null,
     onSaved: (place) => {
       if (typed !== null && Number(typed) === place) closeField();
     },
-    onOutranked: (place) => {
+    onOutranked: (place, isLeaving) => {
       closeField();
       const opener = typed === null ? bar.current : number.current;
-      if (opener) onOpenDialog(opener, place);
+      if (opener && !isLeaving) onOpenDialog(opener, place);
     },
   });
   const { shown, standing, isSaid, action } = moves;
@@ -131,7 +133,7 @@ export function PageEdge({
       closeField();
       return;
     }
-    if (total && to > total) {
+    if (!isWithinBook) {
       setIsBeyond(true);
       return;
     }
