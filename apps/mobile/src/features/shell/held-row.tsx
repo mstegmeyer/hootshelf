@@ -14,6 +14,7 @@ import {
   type StyleProp,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -26,6 +27,7 @@ import Animated, {
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { closingMs, type HeldKey, heldDeletions } from "../sync/held.ts";
 import { RowButton } from "./form-controls.tsx";
+import { ordinaryTextScale } from "./layout.ts";
 import { Ring } from "./ring.tsx";
 
 type HeldRowProps = {
@@ -52,6 +54,7 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
   const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
     heldDeletions.phase(held),
   );
+  const isLargeText = useWindowDimensions().fontScale > ordinaryTextScale;
   // One that was gone before this was mounted has nothing left to close.
   const [height, setHeight] = useState(() =>
     phase === "gone" ? 0 : heldDeletions.height(held),
@@ -81,8 +84,16 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
 
   const slim = (
     <View style={[styles.slim, slimStyle, { minHeight: Math.max(height, 44) }]}>
-      <Text style={styles.label}>{label}</Text>
-      {phase === "held" && <Undo ref={undoButton} held={held} label={label} />}
+      {/* The name of "Undo" has all of it. */}
+      <Text style={styles.label} numberOfLines={isLargeText ? undefined : 2}>
+        {label}
+      </Text>
+      <Undo
+        ref={undoButton}
+        held={held}
+        label={label}
+        isOffered={phase === "held"}
+      />
     </View>
   );
   if (phase === "gone") return <Closing from={height}>{slim}</Closing>;
@@ -96,30 +107,41 @@ function Row({ held, label, slimStyle, children }: HeldRowProps) {
   );
 }
 
+/** Unseen once it is too late, so that the words beside it do not move. */
 function Undo({
   ref,
   held,
   label,
+  isOffered,
 }: {
   ref: RefObject<HostInstance | null>;
   held: HeldKey;
   label: string;
+  isOffered: boolean;
 }) {
   const colors = useColors();
+  const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   // Less than the full time after scrolling or coming back to the screen.
   const [ms] = useState(() => heldDeletions.msLeft(held));
   return (
-    <RowButton
-      ref={ref}
-      label={t("action.undo")}
-      accessibilityLabel={t("action.about", {
-        word: t("action.undo"),
-        about: label,
-      })}
-      icon={<Ring phase="undo" ms={ms} color={colors.ink} />}
-      onPress={() => heldDeletions.undo(held)}
-    />
+    <View
+      accessibilityElementsHidden={!isOffered}
+      importantForAccessibility={isOffered ? "auto" : "no-hide-descendants"}
+      pointerEvents={isOffered ? "auto" : "none"}
+      style={[styles.undo, !isOffered && styles.unseen]}
+    >
+      <RowButton
+        ref={ref}
+        label={t("action.undo")}
+        accessibilityLabel={t("action.about", {
+          word: t("action.undo"),
+          about: label,
+        })}
+        icon={<Ring phase="undo" ms={ms} color={colors.ink} />}
+        onPress={() => heldDeletions.undo(held)}
+      />
+    </View>
   );
 }
 
@@ -155,6 +177,7 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
+      alignContent: "center",
       columnGap: 12,
     },
     label: {
@@ -165,6 +188,8 @@ const themedStyles = themed((colors) =>
       lineHeight: 20,
       color: colors.inkMuted,
     },
+    undo: { flexShrink: 1 },
+    unseen: { opacity: 0 },
     closing: { overflow: "hidden" },
   }),
 );
