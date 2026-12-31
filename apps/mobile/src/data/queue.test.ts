@@ -2420,6 +2420,33 @@ describe("removing a progress entry", () => {
     expect(h.net.reached.some((url) => url.includes("/progress"))).toBe(false);
   });
 
+  test("just logged leaves the copy and the queue as they were, by page and by time", async () => {
+    const server = createTestApp();
+    const h = await queueHousehold(server);
+    const { only } = await addAudiobooks(server, h);
+    await pullInto(h.db, h.admin.api);
+    setReadingStatus(h.db, h.actor, {
+      bookId: only,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    await expectSynced(h);
+    const before = tablesOf(h.db);
+    for (const entry of [
+      { bookId: h.books.dune, page: 520 },
+      { bookId: only, time: 5 },
+    ]) {
+      const progressId = logProgress(h.db, h.actor, {
+        ...entry,
+        date: "2026-11-20",
+      });
+      expect(tablesOf(h.db)).not.toEqual(before);
+      removeProgress(h.db, h.actor, { bookId: entry.bookId, progressId });
+      expect(tablesOf(h.db)).toEqual(before);
+      expect(waitingCount(h.db)).toBe(0);
+    }
+  });
+
   test("the reader logged today goes with its waiting change, and reading on starts a new one", async () => {
     const h = await setup();
     logPageReached(h.db, h.actor, {
