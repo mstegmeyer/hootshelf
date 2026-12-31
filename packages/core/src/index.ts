@@ -159,6 +159,7 @@ export {
   type PlayerBook,
   parseOpenPlayer,
 } from "./open-player.ts";
+export { dragged, stepped } from "./page-edge.ts";
 export {
   type Chapter,
   certainChapterAt,
