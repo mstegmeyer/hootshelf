@@ -2,6 +2,7 @@ import { actionTimes } from "@hootshelf/core";
 import { type ReactNode, type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  type HostInstance,
   Pressable,
   type StyleProp,
   StyleSheet,
@@ -238,6 +239,7 @@ export function SecondaryButton(button: FormButtonProps) {
 
 /** A small button in a row or card, as the web's buttons at phone width. */
 export function RowButton({
+  ref,
   label,
   accessibilityLabel = label,
   primary = false,
@@ -246,6 +248,7 @@ export function RowButton({
   role = "button",
   onPress,
 }: {
+  ref?: Ref<HostInstance>;
   label: string;
   accessibilityLabel?: string;
   primary?: boolean;
@@ -259,6 +262,7 @@ export function RowButton({
   const styles = useThemed(themedStyles);
   return (
     <Pressable
+      ref={ref}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}

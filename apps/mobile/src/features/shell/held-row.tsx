@@ -1,0 +1,164 @@
+import { useNavigation } from "expo-router";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AccessibilityInfo,
+  type HostInstance,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { closingMs, type HeldKey, heldDeletions } from "../sync/held.ts";
+import { RowButton } from "./form-controls.tsx";
+import { Ring } from "./ring.tsx";
+
+type HeldRowProps = {
+  held: HeldKey;
+  label: string;
+  /** For the slim row, such as the padding and the line that `children` bring along. */
+  slimStyle?: StyleProp<ViewStyle>;
+  children: ReactNode;
+};
+
+/**
+ * A row of a list, or while its deletion is `held` a slim one that says so in
+ * `label` and offers "Undo". The slim row is as high as the one it stands for,
+ * so that no other row moves under a finger, neither now nor when the thing
+ * comes back. Only when it is deleted does the row close.
+ */
+export function HeldRow(props: HeldRowProps) {
+  // A list that uses its rows again gives them another thing.
+  return <Row key={props.held} {...props} />;
+}
+
+function Row({ held, label, slimStyle, children }: HeldRowProps) {
+  const styles = useThemed(themedStyles);
+  const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
+    heldDeletions.phase(held),
+  );
+  const [height, setHeight] = useState(0);
+
+  const row = useRef<HostInstance>(null);
+  const undoButton = useRef<HostInstance>(null);
+  const shown = useRef(phase);
+  const navigation = useNavigation();
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = phase;
+    // What was pressed is gone, and with it the screen reader's place. When
+    // time or the server changes the row, the place may be anywhere and stays,
+    // as it does for the same row on a page that is not in front.
+    const isPressed =
+      (before === "none" && phase === "held") ||
+      (before === "held" && phase === "none");
+    if (!isPressed || !navigation.isFocused()) return;
+    // The name of "Undo" says what was deleted, so nothing announces it too.
+    const next = phase === "held" ? undoButton.current : row.current;
+    if (next) AccessibilityInfo.sendAccessibilityEvent(next, "focus");
+  }, [phase, navigation]);
+
+  const slim = (
+    <View style={[styles.slim, slimStyle, { minHeight: Math.max(height, 44) }]}>
+      <Text style={styles.label}>{label}</Text>
+      {phase === "held" && <Undo ref={undoButton} held={held} label={label} />}
+    </View>
+  );
+  if (phase === "gone") return <Closing from={height}>{slim}</Closing>;
+  return (
+    <View
+      ref={row}
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+    >
+      {phase === "none" ? children : slim}
+    </View>
+  );
+}
+
+function Undo({
+  ref,
+  held,
+  label,
+}: {
+  ref: RefObject<HostInstance | null>;
+  held: HeldKey;
+  label: string;
+}) {
+  const colors = useColors();
+  const { t } = useTranslation("common");
+  // Less than the full time after scrolling or coming back to the screen.
+  const [ms] = useState(() => heldDeletions.msLeft(held));
+  return (
+    <RowButton
+      ref={ref}
+      label={t("action.undo")}
+      accessibilityLabel={t("action.about", {
+        word: t("action.undo"),
+        about: label,
+      })}
+      icon={<Ring phase="undo" ms={ms} color={colors.ink} />}
+      onPress={() => heldDeletions.undo(held)}
+    />
+  );
+}
+
+/** Lets the rows below move up calmly over a row that is no more. */
+function Closing({ from, children }: { from: number; children: ReactNode }) {
+  const styles = useThemed(themedStyles);
+  const share = useSharedValue(1);
+  useEffect(() => {
+    share.value = withTiming(0, {
+      duration: closingMs,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [share]);
+  const closing = useAnimatedStyle(() => ({
+    height: from * share.value,
+    opacity: share.value,
+  }));
+  return (
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.closing, closing]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    // The button goes below where large words leave no room beside them.
+    slim: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 12,
+    },
+    label: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 120,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.inkMuted,
+    },
+    closing: { overflow: "hidden" },
+  }),
+);
