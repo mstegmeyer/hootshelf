@@ -75,7 +75,7 @@ export function Button({
     >
       {pending && (
         // Takes no room, the gap to an icon included: 20 px of ring, 8 px of gap.
-        <span className="absolute flex animate-ring-in group-has-[>svg]/pending:static group-has-[>svg]/pending:-mr-6.5 group-has-[>svg]/pending:-ml-0.5">
+        <span className="absolute inset-0 flex animate-ring-in items-center justify-center group-has-[>svg]/pending:static group-has-[>svg]/pending:-mr-6.5 group-has-[>svg]/pending:-ml-0.5">
           <Ring phase="working" />
         </span>
       )}
