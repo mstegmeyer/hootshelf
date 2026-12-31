@@ -57,8 +57,14 @@ const exported = <T extends Source>(source: T, columns: ColumnName<T>[]) => {
  */
 type Projection = Record<string, ReturnType<typeof exported>>;
 
+/** The table as an older format has it, with the `added` columns at the end. */
+const extended = <T extends Source>(
+  older: { source: T; columns: string[] },
+  added: ColumnName<T>[],
+) => exported(older.source, [...(older.columns as ColumnName<T>[]), ...added]);
+
 /** The 1.0 compatibility line; later formats start from it. */
-const format3: Projection = {
+const format3 = {
   member: exported(user, ["id", "name"]),
   genre: exported(genre, ["id", "key", "name"]),
   book: exported(book, [
@@ -151,7 +157,7 @@ const format3: Projection = {
   ]),
 };
 
-const format4: Projection = {
+const format4 = {
   ...format3,
   reading: exported(reading, [
     "id",
@@ -166,7 +172,7 @@ const format4: Projection = {
   ]),
 };
 
-const format5: Projection = {
+const format5 = {
   ...format4,
   series: exported(series, ["id", "name", "foldedName", "createdAt"]),
   book: exported(book, [
@@ -193,7 +199,7 @@ const format5: Projection = {
   ]),
 };
 
-const format6: Projection = {
+const format6 = {
   ...format5,
   readingGoal: exported(readingGoal, [
     "id",
@@ -204,7 +210,7 @@ const format6: Projection = {
   ]),
 };
 
-const format7: Projection = {
+const format7 = {
   ...format6,
   loan: exported(loan, [
     "id",
@@ -219,7 +225,7 @@ const format7: Projection = {
   ]),
 };
 
-const format9: Projection = {
+const format9 = {
   ...format7,
   book: exported(book, [
     "id",
@@ -246,7 +252,7 @@ const format9: Projection = {
   ]),
 };
 
-const format10: Projection = {
+const format10 = {
   ...format9,
   reading: exported(reading, [
     "id",
@@ -270,6 +276,11 @@ const format10: Projection = {
   ]),
 };
 
+const format11 = {
+  ...format10,
+  book: extended(format10.book, ["coverTone"]),
+};
+
 export const formats: Record<number, Projection> = {
   3: format3,
   // Adds the reading's rating and note.
@@ -289,6 +300,8 @@ export const formats: Record<number, Projection> = {
   9: format9,
   // Adds how a book was read and which progress entries the app logged.
   10: format10,
+  // Adds the cover's tone.
+  11: format11,
 };
 
 const hidden = <T extends SQLiteTable>(
@@ -320,8 +333,6 @@ export const neverExported = [
   // Bumped by every write to the row, even one that leaves the other columns
   // as they were, which would resend the whole table for nothing.
   hidden(book, ["updatedAt"]),
-  // Phones show their own cloth colours until a format brings them the tone.
-  hidden(book, ["coverTone"]),
   hidden(reading, ["updatedAt"]),
   hidden(bookFile, ["uploadSha256"]),
   hidden(audioTrack, ["transcriptSha256"]),

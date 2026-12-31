@@ -1,3 +1,4 @@
+import { toneOf } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
@@ -59,6 +60,7 @@ import {
   wipe,
 } from "./sync.ts";
 import {
+  addCover,
   addPdf,
   localCopy,
   ok,
@@ -1555,6 +1557,41 @@ describe("sync formats", () => {
       vi.setSystemTime(Date.now() + instanceCacheTtlMs);
       expect(await sync(h.db, server)).toEqual({ status: "synced" });
       expect(formatOfDune()).toBe("print");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("shows covers without a tone from a server that sends none, and loads the tones once it does", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const h = await setup();
+      let formats = [8, 9, 10];
+      const server = {
+        ...h.server,
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          return pathOf(request) === "/api/v1/instance"
+            ? Response.json({
+                setupRequired: false,
+                version: "1.2.1",
+                syncFormats: formats,
+                capabilities: {},
+              })
+            : h.net.fetch(request);
+        },
+      };
+      await addCover(h.admin.api, h.books.dune, "green");
+      const coverOfDune = () => getBook(h.db, h.books.dune)?.coverUrl ?? null;
+
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(syncState(h.db).format).toBe(10);
+      expect(coverOfDune()).toContain("/cover?v=");
+      expect(toneOf(coverOfDune())).toBeNull();
+      formats = [8, 9, 10, 11];
+      vi.setSystemTime(Date.now() + instanceCacheTtlMs);
+      expect(await sync(h.db, server)).toEqual({ status: "synced" });
+      expect(toneOf(coverOfDune())).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }

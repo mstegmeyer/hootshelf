@@ -693,7 +693,7 @@ export function suggestBooks(
 export function coverUrls(
   bookId: string,
   coverPath: string | null,
-  coverTone?: string | null,
+  coverTone: string | null,
 ) {
   if (!coverPath) return { coverUrl: null, thumbnailUrl: null };
   const cover = `/api/v1/books/${bookId}/cover`;

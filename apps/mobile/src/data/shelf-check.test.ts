@@ -1,5 +1,7 @@
+import { toneOf } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
+import { getBook } from "./library.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
 import { copy, emptyLocalDb, prepareLocalDb } from "./schema.ts";
 import {
@@ -15,7 +17,7 @@ import {
   undoMoves,
 } from "./shelf-check.ts";
 import { sync } from "./sync.ts";
-import { ok, pullInto } from "./test/fixture.ts";
+import { addCover, ok, pullInto } from "./test/fixture.ts";
 import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
 import { keepToAdd } from "./to-add.ts";
 import { subscribe } from "./version.ts";
@@ -117,6 +119,16 @@ describe("an open check", () => {
     expect(listChecks(h.db)).toEqual([
       { locationId: room, name: "Living room", found: 1, total: 2 },
     ]);
+  });
+
+  test("shows the covers as the Library does", async () => {
+    const { h, room, emma } = await withShelf();
+    await addCover(h.admin.api, emma.id, "green");
+    await pullInto(h.db, h.admin.api);
+    startCheck(h.db, { locationId: room, inside: true }, 1);
+    const row = getCheck(h.db, room)?.rows.find((r) => r.book?.id === emma.id);
+    expect(toneOf(row?.book?.thumbnailUrl ?? null)).not.toBeNull();
+    expect(row?.book?.thumbnailUrl).toBe(getBook(h.db, emma.id)?.thumbnailUrl);
   });
 
   test("is one per place, and starting it again keeps its scans", async () => {

@@ -569,9 +569,33 @@ describe("sync", () => {
     }
   });
 
+  it("sends a cover's tone from format 11 on, and nothing new to older apps", async () => {
+    const { db, addBook, pull } = await setup();
+    await addBook({ ...dune, copy: {} });
+    db.update(schema.book).set({ coverPath: "a.jpg" }).run();
+    const known = async (format: number) =>
+      hashes(await pull(undefined, format));
+    const before = Object.fromEntries(
+      await Promise.all(
+        Object.keys(formats).map(async (format) => [
+          format,
+          await known(Number(format)),
+        ]),
+      ),
+    );
+
+    db.update(schema.book).set({ coverTone: "#d4321f" }).run();
+    const { tables } = await pull(undefined, 11);
+    expect(records(tables.book)).toMatchObject([{ coverTone: "#d4321f" }]);
+    expect(sent(await pull(before[11], 11))).toEqual(["book"]);
+    for (const older of [3, 4, 5, 6, 7, 8, 9, 10]) {
+      expect(sent(await pull(before[older], older)), `${older}`).toEqual([]);
+    }
+  });
+
   it("refuses formats 1, 2 and any other format it does not know", async () => {
     const { call } = await setup();
-    for (const format of [1, 2, 11]) {
+    for (const format of [1, 2, 12]) {
       const res = await call("/sync/pull", "POST", { format });
       expect(res.status, `format ${format}`).toBe(400);
       expect(res.body).toMatchObject({

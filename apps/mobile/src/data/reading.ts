@@ -104,6 +104,7 @@ const listColumns = {
   pageCount: book.pageCount,
   duration: book.duration,
   coverPath: book.coverPath,
+  coverTone: book.coverTone,
   audiobookFileId,
   epubFileId,
   audiobookOnly: audiobookOnly.mapWith(Boolean),
@@ -134,6 +135,7 @@ function readingList(
         pageCount,
         duration,
         coverPath,
+        coverTone,
         audiobookFileId,
         epubFileId,
         audiobookOnly,
@@ -147,7 +149,7 @@ function readingList(
           authors,
           pageCount,
           duration,
-          ...coverUrls(bookId, coverPath),
+          ...coverUrls(bookId, coverPath, coverTone),
           audiobookFileId,
           epubFileId,
           audiobookOnly,
@@ -205,6 +207,7 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(reading)
     .innerJoin(book, eq(book.id, reading.bookId))
@@ -243,7 +246,8 @@ export function listHouseholdWishlists(db: LocalDb, userId: string) {
         id: row.bookId,
         title: row.title,
         authors: row.authors,
-        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath, row.coverTone)
+          .thumbnailUrl,
       },
     });
   }
@@ -408,6 +412,7 @@ type ActivityRow = {
   title: string | null;
   authors: string | null;
   coverPath: string | null;
+  coverTone: string | null;
   bookCount: number;
   rating: number | null;
   note: string | null;
@@ -420,6 +425,7 @@ type AddedPreviewRow = {
   title: string;
   authors: string;
   coverPath: string | null;
+  coverTone: string | null;
 };
 
 /**
@@ -545,6 +551,7 @@ export function listHouseholdActivity(
       "book"."title" as "title",
       "book"."authors" as "authors",
       "book"."cover_path" as "coverPath",
+      "book"."cover_tone" as "coverTone",
       "a"."book_count" as "bookCount",
       "a"."rating" as "rating",
       "a"."note" as "note"
@@ -563,6 +570,7 @@ export function listHouseholdActivity(
         "book"."title" as "title",
         "book"."authors" as "authors",
         "book"."cover_path" as "coverPath",
+        "book"."cover_tone" as "coverTone",
         row_number() over (
           partition by "book"."created_by", ${day}
           order by "book"."created_at" desc, "book"."id" desc
@@ -570,7 +578,7 @@ export function listHouseholdActivity(
       from "book"
       where "book"."created_by" is not null
     )
-    select "userId", "day", "id", "title", "authors", "coverPath"
+    select "userId", "day", "id", "title", "authors", "coverPath", "coverTone"
     from ranked
     where "rn" <= ${addedPreviewLimit}
     order by "userId", "day", "rn"
@@ -584,7 +592,8 @@ export function listHouseholdActivity(
       id: row.id,
       title: row.title,
       authors: JSON.parse(row.authors) as string[],
-      thumbnailUrl: coverUrls(row.id, row.coverPath).thumbnailUrl,
+      thumbnailUrl: coverUrls(row.id, row.coverPath, row.coverTone)
+        .thumbnailUrl,
     });
     previews.set(key, list);
   }
@@ -598,8 +607,11 @@ export function listHouseholdActivity(
               id: row.bookId ?? "",
               title: row.title ?? "",
               authors: JSON.parse(row.authors ?? "[]") as string[],
-              thumbnailUrl: coverUrls(row.bookId ?? "", row.coverPath)
-                .thumbnailUrl,
+              thumbnailUrl: coverUrls(
+                row.bookId ?? "",
+                row.coverPath,
+                row.coverTone,
+              ).thumbnailUrl,
             },
           ];
     const [first] = books;
@@ -644,6 +656,7 @@ export function listHouseholdCurrent(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(reading)
     .innerJoin(member, eq(member.id, reading.userId))
@@ -659,7 +672,8 @@ export function listHouseholdCurrent(
         id: row.bookId,
         title: row.title,
         authors: row.authors,
-        thumbnailUrl: coverUrls(row.bookId, row.coverPath).thumbnailUrl,
+        thumbnailUrl: coverUrls(row.bookId, row.coverPath, row.coverTone)
+          .thumbnailUrl,
       },
     }));
   return { items };

@@ -1,6 +1,8 @@
+import { toneOf } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { expect, test } from "vitest";
 import { checkServer, signIn } from "../features/connect/server.ts";
+import { getBook } from "./library.ts";
 import {
   positionToOpen,
   savePosition,
@@ -10,8 +12,10 @@ import {
 import { listRefused, waitingCount } from "./queue-list.ts";
 import { sync } from "./sync.ts";
 import {
+  addCover,
   addPdf,
   localCopy,
+  ok,
   pullInto,
   type TestServer,
   tablesOf,
@@ -62,6 +66,7 @@ test("the app connects, sends every kind of change and gets the library back", a
   ).toMatchObject({ found: true });
 
   const h = await sampleHousehold(server);
+  await addCover(h.admin.api, h.books.dune, "green");
   for (const queue of Object.values(samples)) await queue(h);
   expect(waitingCount(h.db)).toBeGreaterThan(0);
 
@@ -69,6 +74,13 @@ test("the app connects, sends every kind of change and gets the library back", a
   expect(listRefused(h.db)).toEqual([]);
   expect(waitingCount(h.db)).toBe(0);
   expect(tablesOf(h.db)).toEqual(await h.serverTables());
+
+  const param = { id: h.books.dune };
+  const { coverUrl } = await ok(h.admin.api.books[":id"].$get({ param }));
+  expect(coverUrl).toContain("/cover?v=");
+  expect(getBook(h.db, h.books.dune)?.coverUrl).toBe(coverUrl);
+  if (olderServer) expect(toneOf(coverUrl)).toBeNull();
+  else expect(toneOf(coverUrl)).not.toBeNull();
 
   const file = await addPdf(h.admin.api, h.books.dune);
   await pullInto(h.db, h.admin.api);

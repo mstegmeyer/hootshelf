@@ -66,6 +66,7 @@ export function listLoans(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
       copyId: copy.id,
       format: copy.format,
       locationId: copy.locationId,
@@ -96,7 +97,7 @@ export function listLoans(
       id: row.bookId,
       title: row.title,
       authors: row.authors,
-      ...coverUrls(row.bookId, row.coverPath),
+      ...coverUrls(row.bookId, row.coverPath, row.coverTone),
     },
     copy: row.copyId
       ? {

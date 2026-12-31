@@ -304,17 +304,26 @@ export async function addPdf(api: Api, bookId: string) {
   return book.files.find((file) => file.format === "pdf")?.id ?? "";
 }
 
-// Grey: the phone's copy has no tones yet, so the address of a coloured cover
-// would differ from the server's.
-const png = () =>
-  new File(
-    [
-      Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNoaGgAAAMEAYEezv+mAAAAAElFTkSuQmCC",
-        "base64",
-      ),
-    ],
-    "cover.png",
+const covers = {
+  green:
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  // Has no tone.
+  grey: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNoaGgAAAMEAYEezv+mAAAAAElFTkSuQmCC",
+};
+
+/** Gives the book a cover of one colour. */
+export const addCover = (
+  api: Api,
+  bookId: string,
+  colour: keyof typeof covers,
+) =>
+  ok(
+    api.books[":id"].cover.$put({
+      param: { id: bookId },
+      form: {
+        file: new File([Buffer.from(covers[colour], "base64")], "cover.png"),
+      },
+    }),
   );
 
 /**
@@ -449,12 +458,6 @@ export async function buildLibrary(server: TestApp) {
     copy: { locationId: shelf, format: "hardcover" },
   });
   await addPdf(api, momo.id);
-  await ok(
-    api.books[":id"].cover.$put({
-      param: { id: momo.id },
-      form: { file: png() },
-    }),
-  );
   const ebook = await add({
     title: "Ebook Only",
     authors: ["Cory Doctorow"],
@@ -471,6 +474,11 @@ export async function buildLibrary(server: TestApp) {
     { title: "Wish List Book", authors: ["Wanda Want"], wantToRead: true },
     member.api,
   );
+  // One in every list that shows covers, and one without a tone.
+  for (const { id } of [momo, dune, hobbit, wanted]) {
+    await addCover(api, id, "green");
+  }
+  await addCover(api, messiah.id, "grey");
 
   const newSeries = async (name: string) =>
     (await ok(api.series.$post({ json: { name } }))).id;

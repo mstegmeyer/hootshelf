@@ -77,6 +77,7 @@ function seedBook(
       publishedYear: null,
       language: "en",
       coverPath: input.coverPath ?? null,
+      coverTone: input.coverPath ? "#d4321f" : null,
       sources: [],
       genreId: null,
       seriesId: null,
@@ -664,7 +665,7 @@ describe("queryCarLibrary", () => {
     ]);
     expect(snapshot.downloaded[0]?.subtitle).toBe("25%");
     expect(snapshot.downloaded[0]?.coverPath).toBe(
-      "file:///api/v1/books/b-apfel/cover?size=thumb&v=apfel.jpg",
+      "file:///api/v1/books/b-apfel/cover?size=thumb&v=apfel.jpg&c=d4321f",
     );
     expect(snapshot.downloaded[1]?.subtitle).toBe("Bob · 50%");
     expect(snapshot.downloaded[1]?.positionMs).toBe(50_000);

@@ -61,11 +61,15 @@ export async function downloadThumbnails(
   try {
     const wanted = new Map<string, string>();
     for (const row of localDb
-      .select({ id: book.id, coverPath: book.coverPath })
+      .select({
+        id: book.id,
+        coverPath: book.coverPath,
+        coverTone: book.coverTone,
+      })
       .from(book)
       .where(isNotNull(book.coverPath))
       .all()) {
-      const url = coverUrls(row.id, row.coverPath).thumbnailUrl;
+      const url = coverUrls(row.id, row.coverPath, row.coverTone).thumbnailUrl;
       if (url) wanted.set(thumbnailName(url), url);
     }
     const have = downloaded();

@@ -18,7 +18,7 @@ export type PullRequest = InferRequestType<
 export type PullResponse = InferResponseType<Api["sync"]["pull"]["$post"], 200>;
 
 /** The sync format the local tables are made for. */
-export const syncFormat = 10;
+export const syncFormat = 11;
 /** The oldest the app still takes: its books come without narrators. */
 export const oldestSyncFormat = 8;
 /** From here on a server keeps narrators. */
@@ -26,7 +26,7 @@ export const narratorsFormat = 9;
 
 /** The newest format that the app and a server offering `formats` both know. */
 export const sharedFormat = (formats: unknown[]) =>
-  [syncFormat, narratorsFormat, oldestSyncFormat].find((format) =>
+  [syncFormat, 10, narratorsFormat, oldestSyncFormat].find((format) =>
     formats.includes(format),
   );
 

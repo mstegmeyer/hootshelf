@@ -352,7 +352,9 @@ describe("library parity", () => {
         { id: books.quiz, position: null, inLibrary: true },
       ],
     });
-    expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=/);
+    // With and without a tone.
+    expect(getBook(db, books.momo)?.coverUrl).toMatch(/cover\?v=.+&c=/);
+    expect(getBook(db, books.messiah)?.coverUrl).toMatch(/cover\?v=[^&]+$/);
     expect(getBook(db, books.ebook)?.files).toHaveLength(1);
 
     const res = await admin.api.books[":id"].$get({

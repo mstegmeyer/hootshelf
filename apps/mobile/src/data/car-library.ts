@@ -305,6 +305,7 @@ export function queryCarLibrary(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
       how: download.how,
     })
     .from(bookFile)
@@ -358,7 +359,11 @@ export function queryCarLibrary(
     const subtitle = needsConnection(db, row.fileId, options.connected)
       ? options.strings.needsConnection
       : byline;
-    const { thumbnailUrl } = coverUrls(row.bookId, row.coverPath);
+    const { thumbnailUrl } = coverUrls(
+      row.bookId,
+      row.coverPath,
+      row.coverTone,
+    );
     const item: CarBook = {
       bookId: row.bookId,
       fileId: row.fileId,
