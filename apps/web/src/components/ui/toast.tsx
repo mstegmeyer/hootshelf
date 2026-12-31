@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { CircleAlert, X } from "lucide-react";
 import { Toast as Primitive } from "radix-ui";
 import {
   createContext,
@@ -9,26 +9,32 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { Ring } from "./ring";
 
 export type ToastOptions = {
   message: string;
-  /** Buttons in the toast, such as "Undo"; clicking one also closes the toast. */
+  /** Buttons in the toast, such as "Rate"; clicking one also closes the toast. */
   actions?: { label: string; onClick: () => void }[];
+  /** "Undo" with a ring that shows how long it is on offer; the toast stays as long. */
+  undo?: { ms: number; onClick: () => void };
+  /** Something failed, which must not look like a success. */
+  tone?: "error";
   /** In milliseconds; 6 s by default. */
   duration?: number;
 };
 
 type Shown = ToastOptions & { id: number };
 
-const ToastContext = createContext<((toast: ToastOptions) => void) | null>(
-  null,
-);
+const ToastContext = createContext<
+  ((toast: ToastOptions) => () => void) | null
+>(null);
 
 /**
  * Shows a short confirmation at the bottom of the screen:
- * `toast({ message, actions?, duration? })`. A new toast replaces the one
- * shown. Works from anywhere inside `ToastProvider`, also after the calling
- * component has gone, such as a dialog that closed.
+ * `toast({ message, actions?, undo?, tone?, duration? })`, and returns how to
+ * close it early. A new toast replaces the one shown. Works from anywhere
+ * inside `ToastProvider`, also after the calling component has gone, such as a
+ * dialog that closed.
  */
 export function useToast() {
   const toast = useContext(ToastContext);
@@ -36,16 +42,27 @@ export function useToast() {
   return toast;
 }
 
+const actionClass =
+  "h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-on-ink/10";
+
 let nextId = 0;
 
 /** Holds the one toast shown; place `ToastViewport` somewhere inside. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState<Shown | null>(null);
-  const toast = useCallback((options: ToastOptions) => {
-    nextId += 1;
-    setShown({ ...options, id: nextId });
+  const close = useCallback((id: number) => {
+    setShown((current) => (current?.id === id ? null : current));
   }, []);
+  const toast = useCallback(
+    (options: ToastOptions) => {
+      nextId += 1;
+      const id = nextId;
+      setShown({ ...options, id });
+      return () => close(id);
+    },
+    [close],
+  );
 
   return (
     <ToastContext.Provider value={toast}>
@@ -58,21 +75,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {shown && (
           <Primitive.Root
             key={shown.id}
-            duration={shown.duration}
+            duration={shown.undo?.ms ?? shown.duration}
             onOpenChange={(open) => {
-              if (!open) {
-                setShown((current) =>
-                  current?.id === shown.id ? null : current,
-                );
-              }
+              if (!open) close(shown.id);
             }}
             className={cn(
               // The buttons go under the message when they leave it too little room.
               "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-on-ink leading-5 shadow-lg",
               "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform",
               "motion-safe:data-[state=open]:animate-toast-in motion-safe:data-[state=closed]:animate-toast-out motion-safe:data-[swipe=end]:animate-toast-swipe-out",
+              shown.tone === "error" && "bg-danger",
             )}
           >
+            {shown.tone === "error" && (
+              <CircleAlert aria-hidden size={20} className="shrink-0" />
+            )}
             <Primitive.Description className="min-w-0 flex-1 basis-40 py-1.5">
               {shown.message}
             </Primitive.Description>
@@ -82,11 +99,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={action.label}
                   altText={action.label}
                   onClick={action.onClick}
-                  className="h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-on-ink/10"
+                  className={actionClass}
                 >
                   {action.label}
                 </Primitive.Action>
               ))}
+              {shown.undo && (
+                <Primitive.Action
+                  altText={t("action.undo")}
+                  onClick={shown.undo.onClick}
+                  className={cn(actionClass, "flex items-center gap-2")}
+                >
+                  <Ring phase="undo" ms={shown.undo.ms} />
+                  {t("action.undo")}
+                </Primitive.Action>
+              )}
               <Primitive.Close
                 aria-label={t("toast.close")}
                 className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
