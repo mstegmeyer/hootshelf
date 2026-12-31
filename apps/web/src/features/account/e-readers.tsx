@@ -126,7 +126,7 @@ export function EReaders() {
                   onChange={() => create.reset()}
                 />
               </div>
-              <Button type="submit" disabled={create.isPending}>
+              <Button type="submit" pending={create.isPending}>
                 {t("appPasswordCreate")}
               </Button>
             </div>
@@ -196,7 +196,8 @@ export function EReaders() {
                   </div>
                   <Button
                     variant="secondary"
-                    disabled={revoke.isPending}
+                    pending={revoke.isPending && revoke.variables === item.id}
+                    blocked={revoke.isPending}
                     onClick={() => revoke.mutate(item.id)}
                   >
                     <Trash2 aria-hidden size={14} />

@@ -389,7 +389,11 @@ function CurrentlyReading() {
                     />
                     <Button
                       variant="secondary"
-                      disabled={finish.isPending}
+                      pending={
+                        finish.isPending &&
+                        finish.variables.book.id === item.book.id
+                      }
+                      blocked={finish.isPending}
                       onClick={() =>
                         finish.mutate(
                           {
@@ -828,7 +832,10 @@ function AbandonedSection() {
                 <td className={cn(td, "text-right")}>
                   <Button
                     variant="secondary"
-                    disabled={pickUp.isPending}
+                    pending={
+                      pickUp.isPending && pickUp.variables === item.book.id
+                    }
+                    blocked={pickUp.isPending}
                     onClick={() => pickUp.mutate(item.book.id)}
                     className="h-9 whitespace-nowrap px-3.5"
                   >

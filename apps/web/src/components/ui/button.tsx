@@ -44,19 +44,25 @@ const ringDelay = {
 /**
  * While it is `pending`, a button keeps its focus and its width and does
  * nothing, also for Enter in its form. If that takes a moment, a ring shows in
- * place of its icon, or of its text when it has none.
+ * place of its icon, or of its text when it has none. A `blocked` button keeps
+ * its focus and does nothing either, such as while another one saves, and dims
+ * after the same moment.
  */
 export function Button({
   className,
   variant,
   type = "button",
   pending,
+  blocked,
   children,
   ...props
 }: ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { pending?: boolean }) {
-  const busy = pending && {
-    "aria-busy": true,
+  VariantProps<typeof buttonVariants> & {
+    pending?: boolean;
+    blocked?: boolean;
+  }) {
+  const still = (pending || blocked) && {
+    "aria-busy": pending || undefined,
     "aria-disabled": true,
     onClick: (event: MouseEvent) => event.preventDefault(),
     style: { ...props.style, ...ringDelay },
@@ -66,12 +72,14 @@ export function Button({
       type={type}
       className={cn(
         buttonVariants({ variant }),
-        pending &&
-          "group/pending animate-text-out has-[>svg]:animate-none [&>svg]:animate-icon-out",
+        pending
+          ? "group/pending animate-text-out has-[>svg]:animate-none [&>svg]:animate-icon-out"
+          : blocked &&
+              "cursor-default opacity-60 [transition:opacity_var(--d-quick)_var(--ring-delay)]",
         className,
       )}
       {...props}
-      {...busy}
+      {...still}
     >
       {pending && (
         // Takes no room, the gap to an icon included: 20 px of ring, 8 px of gap.

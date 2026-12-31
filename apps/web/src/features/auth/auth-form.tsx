@@ -10,6 +10,7 @@ export function AuthForm({
   intro,
   submitLabel,
   pending,
+  blocked,
   error,
   onSubmit,
   children,
@@ -20,6 +21,8 @@ export function AuthForm({
   intro: string;
   submitLabel: string;
   pending: boolean;
+  /** Somebody is being signed in by another button. */
+  blocked?: boolean;
   error?: string;
   onSubmit: (data: FormData) => void;
   children: ReactNode;
@@ -54,7 +57,8 @@ export function AuthForm({
             <FormError>{error}</FormError>
             <Button
               type="submit"
-              disabled={pending}
+              pending={pending}
+              blocked={blocked}
               className="mt-1 h-[50px] rounded-xl text-base"
             >
               {submitLabel}

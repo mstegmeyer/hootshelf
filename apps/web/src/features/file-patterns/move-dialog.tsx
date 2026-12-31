@@ -72,11 +72,11 @@ export function MoveDialog({
           )}
           <FormError>{error}</FormError>
           <DialogFooter>
-            <Button disabled={saving} onClick={onConfirm}>
+            <Button pending={saving} onClick={onConfirm}>
               {t("move.confirm")}
             </Button>
             <DialogClose asChild>
-              <Button variant="secondary" disabled={saving}>
+              <Button variant="secondary" blocked={saving}>
                 {t("common:form.cancel")}
               </Button>
             </DialogClose>
