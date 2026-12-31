@@ -13,3 +13,14 @@ export function coverPlace(id: string, thumbnailUrl: string | null) {
   const { spine, ink } = coverTones(tone);
   return { backgroundColor: spine, color: ink };
 }
+
+// A picture that expo-image has kept shows at once instead of fading in again.
+const fadeIn = { duration: 160, skipOnCacheHit: "all" } as const;
+
+/**
+ * How a cover's picture appears: a thumbnail stored on the phone at once, also
+ * when it stands in for the full cover. With a transition Android would fade
+ * the stand-in in, and let the place show through when the full cover comes.
+ */
+export const coverTransition = (storedThumbnail: string | null) =>
+  storedThumbnail ? null : fadeIn;

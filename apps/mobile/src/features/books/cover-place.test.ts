@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coverCloths } from "../../theme.ts";
-import { coverColor, coverPlace } from "./cover-place.ts";
+import { coverColor, coverPlace, coverTransition } from "./cover-place.ts";
 
 const thumbnail = "/api/v1/books/dune/cover?size=thumb&v=a.jpg";
 
@@ -21,5 +21,18 @@ describe("a cover's place without its picture", () => {
     expect(coverCloths).toContain(cloth.backgroundColor);
     expect(coverPlace("dune", thumbnail)).toEqual(cloth);
     expect(coverPlace("dune", null)).toEqual(cloth);
+  });
+});
+
+describe("the change to a cover's picture", () => {
+  it("fades in what comes from the server, once", () => {
+    expect(coverTransition(null)).toEqual({
+      duration: 160,
+      skipOnCacheHit: "all",
+    });
+  });
+
+  it("does not fade over a thumbnail stored on the phone", () => {
+    expect(coverTransition("file:///thumbnails/dune.jpg")).toBeNull();
   });
 });

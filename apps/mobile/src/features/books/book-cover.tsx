@@ -6,7 +6,7 @@ import { withoutTone } from "../../data/thumbnail-name.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
-import { coverPlace } from "./cover-place.ts";
+import { coverPlace, coverTransition } from "./cover-place.ts";
 import { thumbnailFile } from "./thumbnails.ts";
 
 // Cached images are keyed by the address on the server, not by the server
@@ -18,10 +18,6 @@ onSessionReset(() => {
 
 // Enough for the few addresses one cover tries at a time.
 const failuresKept = 8;
-
-// For a picture that comes from the server. One that expo-image has kept shows
-// at once instead of fading in again.
-const fadeIn = { duration: 160, skipOnCacheHit: "all" } as const;
 
 const sizes = {
   grid: {
@@ -181,8 +177,7 @@ export function BookCover({
           source={source}
           placeholder={source === thumbnail ? undefined : thumbnail}
           recyclingKey={id}
-          // A file of the phone is there at once, also when scrolled back to.
-          transition={source.uri === file ? null : fadeIn}
+          transition={coverTransition(file)}
           contentFit={shape?.uri === source.uri ? shape.fit : "cover"}
           onLoad={(event) =>
             setShape({ uri: source.uri as string, fit: coverFit(event.source) })
