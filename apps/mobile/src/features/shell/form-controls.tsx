@@ -237,12 +237,16 @@ export function SecondaryButton(button: FormButtonProps) {
   );
 }
 
-/** A small button in a row or card, as the web's buttons at phone width. */
+/**
+ * A small button in a row or card, as the web's buttons at phone width. While
+ * `busy` it stays enabled and only ignores presses, as `SpringPressable`.
+ */
 export function RowButton({
   ref,
   label,
   accessibilityLabel = label,
   primary = false,
+  busy = false,
   disabled = false,
   icon,
   role = "button",
@@ -252,6 +256,7 @@ export function RowButton({
   label: string;
   accessibilityLabel?: string;
   primary?: boolean;
+  busy?: boolean;
   disabled?: boolean;
   /** A pictogram before the words. */
   icon?: ReactNode;
@@ -259,26 +264,45 @@ export function RowButton({
   role?: "button" | "link";
   onPress: () => void;
 }) {
+  const colors = useColors();
   const styles = useThemed(themedStyles);
+  const showsRing = useTakesLong(busy);
   return (
     <Pressable
       ref={ref}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      // `false` would overwrite the state above, which knows more.
+      disabled={(disabled && !busy) || undefined}
+      onPress={busy ? undefined : onPress}
       style={({ pressed }) => [
         styles.rowButton,
         primary ? styles.rowPrimary : styles.secondary,
-        pressed && (primary ? styles.buttonPressed : styles.secondaryPressed),
-        disabled && styles.buttonDisabled,
+        pressed &&
+          !busy &&
+          (primary ? styles.buttonPressed : styles.secondaryPressed),
+        disabled && !busy && styles.buttonDisabled,
       ]}
     >
       {icon}
-      <Text style={[styles.rowButtonLabel, primary && styles.rowPrimaryLabel]}>
+      <Text
+        style={[
+          styles.rowButtonLabel,
+          primary && styles.rowPrimaryLabel,
+          showsRing && styles.unseen,
+        ]}
+      >
         {label}
       </Text>
+      {showsRing && (
+        <View style={styles.overLabel}>
+          <Ring
+            phase="working"
+            color={primary ? colors.onAccent : colors.ink}
+          />
+        </View>
+      )}
     </Pressable>
   );
 }
