@@ -25,7 +25,6 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
-import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useDesktop } from "../../lib/use-desktop";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -38,7 +37,7 @@ import { statisticsQuery } from "../statistics/queries";
 import { wishlistLinkQuery } from "../wishlist/queries";
 import { ShareWishlistDialog } from "../wishlist/share-dialog";
 import { placeTranslate, Reached } from "./book-reading";
-import { statusKey } from "./clear-status";
+import { useIsCleared } from "./clear-status";
 import { ProgressDialog } from "./progress-dialog";
 import {
   abandonedQuery,
@@ -288,7 +287,7 @@ function CurrentlyReading() {
   const format = useFormat();
   const current = useQuery(currentQuery);
   const finish = useFinish();
-  const { has } = useHeld();
+  const isCleared = useIsCleared();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const add = <AddBookLink describedBy="current-title" own="borrowed" start />;
@@ -304,7 +303,9 @@ function CurrentlyReading() {
   }
   const { data } = current;
   if (!data) return null;
-  const items = data.items.filter(({ book }) => !has(statusKey(book.id)));
+  const items = data.items.filter(
+    ({ id }) => !isCleared({ id, status: "reading" }),
+  );
 
   return (
     <Section id="current-title" title={t("current.title")} aside={add}>
@@ -407,7 +408,10 @@ function CurrentlyReading() {
                           },
                           {
                             onError: (error) =>
-                              toast({ message: errorMessage(error) }),
+                              toast({
+                                message: errorMessage(error),
+                                tone: "error",
+                              }),
                           },
                         )
                       }
@@ -468,6 +472,7 @@ function WantSection({
   const { t } = useTranslation("reading");
   const { t: tWishlist } = useTranslation("wishlist");
   const list = useInfiniteQuery(wantQuery(reach));
+  const isCleared = useIsCleared();
   const [expanded, setExpanded] = useState(false);
   const [sharing, setSharing] = useState(false);
   const isDesktop = useDesktop();
@@ -490,9 +495,11 @@ function WantSection({
       </Section>
     );
   }
-  if (!first || (upNext && first.total === 0)) return null;
+  const items = pages
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "want" }));
+  if (!first || (upNext && items.length === 0)) return null;
 
-  const items = pages.flatMap((page) => page.items);
   // An empty list is still shared while a link to it is on.
   const share = key === "wishlist" && (first.total > 0 || link?.token) && (
     <button
@@ -542,7 +549,7 @@ function WantSection({
     >
       {buttonsBeside && <p>{total}</p>}
       {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
-      {first.total === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
+      {items.length === 0 && <p className={muted}>{t(`${key}.empty`)}</p>}
       <ul
         ref={ref}
         aria-labelledby={id}
@@ -639,8 +646,11 @@ function FinishedSection() {
     enabled: !!session,
   });
   const list = useInfiniteQuery(finishedQuery(year));
+  const isCleared = useIsCleared();
   const first = list.data?.pages[0];
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = (list.data?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "read" }));
   const years = [...new Set([thisYear, year, ...(stats?.years ?? [])])]
     .filter((y) => y !== "undated")
     .sort((a, b) => Number(b) - Number(a));
@@ -676,7 +686,7 @@ function FinishedSection() {
     >
       {list.isError ? (
         <QueryError error={list.error} onRetry={() => void list.refetch()} />
-      ) : first?.total === 0 ? (
+      ) : first && items.length === 0 ? (
         <p className={muted}>
           {year === "undated"
             ? t("finished.emptyUndated")
@@ -769,6 +779,7 @@ function AbandonedSection() {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const list = useInfiniteQuery(abandonedQuery);
+  const isCleared = useIsCleared();
   const pickUp = useMutation({
     mutationFn: (bookId: string) =>
       unwrap(
@@ -790,11 +801,13 @@ function AbandonedSection() {
     );
   }
   if (!first) return null;
-  const items = pages.flatMap((page) => page.items);
+  const items = pages
+    .flatMap((page) => page.items)
+    .filter(({ id }) => !isCleared({ id, status: "abandoned" }));
 
   return (
     <Section id="abandoned-title" title={t("abandoned.title")}>
-      {first.total === 0 ? (
+      {items.length === 0 ? (
         <p className={muted}>{t("abandoned.empty")}</p>
       ) : (
         <>

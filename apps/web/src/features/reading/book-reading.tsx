@@ -16,7 +16,13 @@ import {
   CircleStop,
   MoreHorizontal,
 } from "lucide-react";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
@@ -39,7 +45,14 @@ import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
 import { StatusLine } from "../books/status-line";
 import { BuyLink } from "./buy-link";
-import { statusKey, useClearStatus, useHoldClearing } from "./clear-status";
+import {
+  clearingKey,
+  type Seen,
+  statusKey,
+  useClearStatus,
+  useHoldClearing,
+  useIsCleared,
+} from "./clear-status";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
 import { ProgressBar } from "./progress-bar";
@@ -89,17 +102,52 @@ export function YourReading({
   const clearStatus = useClearStatus();
   const holdClearing = useHoldClearing(book);
   const { undo } = useHeldDeletions();
-  const isCleared = useHeld().has(statusKey(book.id));
+  const isCleared = useIsCleared()(current);
+  // The one that was cleared is another one by now, or was set again.
+  const isOutdated =
+    useHeld().has(clearingKey(book.id)) && current !== null && !isCleared;
+  useEffect(() => {
+    if (isOutdated) undo(clearingKey(book.id));
+  }, [isOutdated, undo, book.id]);
   const menu = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
-  const putStatus = (status: Exclude<Status, "read">) =>
+  const putStatus = (status: Exclude<Status, "read">, ifCurrent?: Seen) =>
     unwrap(
       api.reading.books[":bookId"].$put({
         param,
-        json: { status, date: todayIso() },
+        json: { status, date: todayIso(), ifCurrent },
       }),
     );
+
+  /**
+   * Whoever clears a status and then picks another corrects it: turns what was
+   * cleared into that one, where `putStatus` could start a new read-through
+   * and keep the false finish.
+   */
+  const correctStatus = async (
+    { id, status: seen }: Seen,
+    status: Exclude<Status, "read">,
+  ) => {
+    const isBeingRead: Seen = { id, status: "reading" };
+    if (seen === "read") {
+      const reopened = await unwrap(
+        api.reading.books[":bookId"].reopen.$post({
+          param,
+          json: {
+            status: status === "want" ? "want" : "reading",
+            ifCurrent: { id, status: seen },
+          },
+        }),
+      );
+      return status === "abandoned" ? putStatus(status, isBeingRead) : reopened;
+    }
+    if (seen === "abandoned" && status === "want") {
+      await putStatus("reading", { id, status: seen });
+      return putStatus(status, isBeingRead);
+    }
+    return putStatus(status, { id, status: seen });
+  };
 
   /** Offers to take back giving up the book, as finishing one does. */
   const offerUndoAbandon = (
@@ -127,7 +175,10 @@ export function YourReading({
                   }),
                 );
               } else {
-                await clearStatus(book.id);
+                await clearStatus(book.id, {
+                  id: abandonedId,
+                  status: "abandoned",
+                });
               }
             } catch (error) {
               toast({ message: errorMessage(error as Error), tone: "error" });
@@ -139,12 +190,22 @@ export function YourReading({
   };
 
   const change = useMutation({
-    mutationFn: async (status: Exclude<Status, "read">) => {
+    mutationFn: async ({
+      status,
+      cleared,
+    }: {
+      status: Exclude<Status, "read">;
+      cleared: Seen | null;
+    }) => {
       const before = current;
-      const state = await putStatus(status);
+      const state = await (cleared
+        ? correctStatus(cleared, status)
+        : putStatus(status));
       if (status === "abandoned") offerUndoAbandon(before, state.current?.id);
     },
     onSuccess: () => refreshReading(queryClient),
+    // Half of a correction may have been saved.
+    onError: () => void refreshReading(queryClient),
   });
   const finish = useFinish();
   const [isFinishedPressed, setIsFinishedPressed] = useState(false);
@@ -158,7 +219,7 @@ export function YourReading({
   const choose = (status: Status, byFinished = false) => {
     if (pending) return;
     // The clearing goes, unless it is being sent, which is waited for as well.
-    if (isCleared && !undo(statusKey(book.id))) return;
+    if (isCleared && !undo(clearingKey(book.id))) return;
     if (status === current?.status) return;
     setIsFinishedPressed(byFinished);
     if (status === "read") {
@@ -166,10 +227,11 @@ export function YourReading({
       finish.mutate({ book, before: current });
     } else {
       finish.reset();
-      change.mutate(status);
+      change.mutate({ status, cleared: isCleared ? current : null });
     }
   };
 
+  const shown = isCleared ? null : current;
   return (
     <section
       aria-labelledby="your-reading-title"
@@ -184,13 +246,13 @@ export function YourReading({
         >
           {t("book.title")}
         </h2>
-        {current && !isCleared && (
+        {shown && (
           <StatusMenu
             trigger={menu}
-            current={current}
+            current={shown}
             book={book}
             onClear={() => {
-              if (!pending) holdClearing(current);
+              if (!pending) holdClearing(shown);
             }}
           />
         )}
@@ -208,16 +270,16 @@ export function YourReading({
               <>
                 <Icon aria-hidden className="size-[18px] shrink-0" />
                 <span className="min-w-0">
-                  {status === "reading" && current?.status === "read"
+                  {status === "reading" && shown?.status === "read"
                     ? t("reader:readAgain")
                     : t(`statuses.${status}`)}
                 </span>
               </>
             ),
-            disabled: status === "abandoned" && current?.status === "read",
+            disabled: status === "abandoned" && shown?.status === "read",
           };
         })}
-        value={isCleared ? undefined : current?.status}
+        value={shown?.status}
         onChange={choose}
       />
       <FormError>
@@ -230,7 +292,7 @@ export function YourReading({
       {current && (
         <HeldRow
           as="div"
-          held={statusKey(book.id)}
+          held={statusKey(current)}
           label={t("book.cleared")}
           // Not one of the statuses, which the next Enter would set.
           focusAfter={() => menu.current ?? title.current}

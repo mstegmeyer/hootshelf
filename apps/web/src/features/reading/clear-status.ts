@@ -6,10 +6,17 @@ import { type HeldKey, useHeld } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import type { CurrentReading } from "./queries";
 
-type Seen = Pick<CurrentReading, "id" | "status">;
+export type Seen = Pick<CurrentReading, "id" | "status">;
 
-/** The key of a book whose status is cleared while that can be undone. */
-export const statusKey = (bookId: string): HeldKey => `status:${bookId}`;
+/**
+ * The key of a read-through that is cleared while that can be undone. With
+ * its status: what became of it since then is not what was cleared.
+ */
+export const statusKey = ({ id, status }: Seen): HeldKey =>
+  `status:${id}:${status}`;
+
+/** The key of every clearing of a book, also of a status it no longer has. */
+export const clearingKey = (bookId: string): HeldKey => `status:${bookId}`;
 
 /**
  * Clears the status of a book, with `seen` only while it is that one. A book
@@ -40,6 +47,12 @@ const ignoreChanged = (error: Error) => {
   }
 };
 
+/** Tells of a read-through whether it counts as cleared. */
+export function useIsCleared() {
+  const { has } = useHeld();
+  return (read: Seen | null) => read !== null && has(statusKey(read));
+}
+
 /** Clears the status of a book in a while, until when it can be undone. */
 export function useHoldClearing(book: { id: string; title: string }) {
   const { t } = useTranslation("reading");
@@ -48,7 +61,7 @@ export function useHoldClearing(book: { id: string; title: string }) {
   const clearStatus = useClearStatus();
   return (seen: Seen) =>
     hold({
-      keys: [statusKey(book.id)],
+      keys: [statusKey(seen), clearingKey(book.id)],
       name: t("book.statusOf", { title: book.title }),
       send: (init) => clearStatus(book.id, seen, init).catch(ignoreChanged),
       refresh: () =>

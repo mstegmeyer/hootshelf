@@ -271,7 +271,7 @@ test("a failed finish says so", async ({ page }) => {
   const reading = page.getByRole("region", { name: "Currently reading" });
 
   await reading.getByRole("button", { name: "Finished", exact: true }).click();
-  await expect(toasts(page)).toContainText(
+  await expect(toasts(page).locator(".bg-danger")).toContainText(
     "Something went wrong. Please try again.",
   );
   await expect(reading).toContainText("Middlemarch");

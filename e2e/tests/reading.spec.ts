@@ -56,6 +56,12 @@ function deletionsOf(page: Page) {
   });
   return sent;
 }
+/** The status of the current read-through and of the earlier ones. */
+async function readThroughs(page: Page, bookId: string) {
+  const res = await page.request.get(`/api/v1/reading/books/${bookId}`);
+  const { current, earlier } = await res.json();
+  return [current, ...earlier].map((read) => read?.status);
+}
 /** Notes which of `texts` are in the page from now on, however short. */
 async function watchFor(page: Page, ...texts: string[]) {
   await page.evaluate((texts) => {
@@ -252,6 +258,72 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await entries.getByText("Logged so far").click();
   await expect(entries.getByRole("listitem")).toHaveCount(2);
 });
+
+test("Enter after the last entry has gone saves nothing", async ({ page }) => {
+  await page.clock.install();
+  const book = await openBook(page, { pageCount: 300 });
+  await setStatus(page.request, book.id, "reading", "2026-01-01");
+  await addProgress(page.request, book.id, "2026-01-10", 60);
+  await page.reload();
+  await yourReading(page)
+    .getByRole("button", { name: "Update progress" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  const entries = dialog.getByRole("group", { name: "Logged so far" });
+  await entries.getByText("Logged so far").click();
+  const remove = entries.getByRole("button", { name: /^Remove Page 60/ });
+  const undo = entries.getByRole("button", { name: /^Undo/ });
+  await remove.press("Enter");
+  await undo.press("Enter");
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  await expect(undo).toBeFocused();
+
+  const posted: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST") posted.push(request.url());
+  });
+  await sendDeletions(page);
+  await expect(undo).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(entries).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  expect(posted).toEqual([]);
+});
+
+for (const from of ["the dialog", "the card"]) {
+  test(`finishing from ${from} outlives a removed entry at the end`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const book = await openBook(page, { duration: hours(10) });
+    await setStatus(page.request, book.id, "reading", "2026-01-01");
+    await addTimeProgress(page.request, book.id, today(), hours(10));
+    await page.reload();
+    const card = yourReading(page);
+    await card.getByRole("button", { name: "Update progress" }).click();
+    const dialog = page.getByRole("dialog", { name: "Update progress" });
+    await dialog.getByText("Logged so far").click();
+    await dialog.getByRole("button", { name: /^Remove/ }).click();
+    const removed = page.waitForResponse(
+      (response) => response.request().method() === "DELETE",
+    );
+    if (from === "the dialog") {
+      await dialog.getByRole("button", { name: "I finished the book" }).click();
+    } else {
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await card.getByRole("button", { name: "Finished", exact: true }).click();
+    }
+    await expect(statusButton(page, "Read")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await sendDeletions(page);
+    await removed;
+    expect(await readThroughs(page, book.id)).toEqual(["read"]);
+  });
+}
 
 test("a removed entry counts no more on the Reading page either", async ({
   page,
@@ -714,6 +786,116 @@ test("choosing a status takes the clearing back", async ({ page }) => {
   expect(sent).toEqual([]);
 });
 
+for (const [seen, name, status] of [
+  ["Read", "Want to read", "want"],
+  ["Read", "Reading", "reading"],
+  ["Read", "Abandoned", "abandoned"],
+  ["Abandoned", "Want to read", "want"],
+  ["Abandoned", "Reading", "reading"],
+  ["Abandoned", "Read", "read"],
+] as const) {
+  test(`${seen} by mistake becomes ${name} after clearing`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const book = await openBook(page);
+    await statusButton(page, seen).click();
+    await expect(statusButton(page, seen)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await clearStatus(page);
+    // The buttons of a book without a status.
+    await expectNoStatus(page);
+    await statusButton(page, name).press("Enter");
+    await expect(statusButton(page, name)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await sendDeletions(page);
+    await expect(yourReading(page)).not.toContainText("before");
+    // Changed, with no other one beside it.
+    expect(await readThroughs(page, book.id)).toEqual([status]);
+    const statistics = await page.request.get(
+      `/api/v1/statistics?year=${today().slice(0, 4)}&today=${today()}`,
+    );
+    expect((await statistics.json()).allTime).toBe(status === "read" ? 1 : 0);
+  });
+}
+
+test("a correction that stops halfway shows what the server has", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const book = await openBook(page);
+  await finishBook(page.request, book.id, today());
+  await page.reload();
+  await page.route(`**/api/v1/reading/books/${book.id}`, (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({
+          status: 500,
+          json: { error: { code: "internal", message: "broken" } },
+        })
+      : route.continue(),
+  );
+  await clearStatus(page);
+  await statusButton(page, "Abandoned").press("Enter");
+  await expect(yourReading(page)).toContainText("Something went wrong");
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("a finish undone from its toast is no longer cleared", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const book = await openBook(page);
+  await setStatus(page.request, book.id, "reading");
+  await page.reload();
+  const card = yourReading(page);
+  const finished = card.getByRole("button", { name: "Finished", exact: true });
+  await finished.click();
+  const undoFinish = toasts(page).getByRole("button", { name: /^Undo/ });
+  await expect(undoFinish).toBeVisible();
+  await clearStatus(page);
+  await undoFinish.click();
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card).not.toContainText("Status cleared");
+  // The same status as the cleared one, but set since then.
+  await finished.click();
+  await expect(statusButton(page, "Read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await sendDeletions(page);
+  await expect(statusMenu(page)).toBeVisible();
+  expect(await readThroughs(page, book.id)).toEqual(["read"]);
+});
+
+for (const [first, second, left] of [
+  ["Read", "Read again", ["reading", "read"]],
+  ["Abandoned", "Want to read", ["want", "abandoned"]],
+] as const) {
+  test(`the undo of ${first} leaves alone what was set since`, async ({
+    page,
+  }) => {
+    const book = await openBook(page);
+    await statusButton(page, first).click();
+    const undo = toasts(page).getByRole("button", { name: /^Undo/ });
+    await expect(undo).toBeVisible();
+    await statusButton(page, second).click();
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(left);
+    await undo.click();
+    await expect(toasts(page).locator(".bg-danger")).toBeVisible();
+    expect(await readThroughs(page, book.id)).toEqual(left);
+  });
+}
+
 test("a status set elsewhere outlives a clearing from before", async ({
   page,
 }) => {
@@ -814,6 +996,33 @@ test("a cleared book leaves the books being read at once", async ({ page }) => {
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("You are not reading anything at the moment.");
 });
+
+for (const [name, empty] of [
+  ["Want to read", "Nothing on your list is within reach."],
+  ["Read", "No books finished in"],
+  ["Abandoned", "You have not abandoned any books."],
+] as const) {
+  test(`a cleared book leaves the list of ${name} at once`, async ({
+    page,
+    isMobile,
+  }) => {
+    await page.clock.install();
+    await openBook(page);
+    await statusButton(page, name).click();
+    await clearStatus(page);
+    await page.getByRole("link", { name: "Reading", exact: true }).click();
+    const list = name === "Read" ? "Finished" : name;
+    if (isMobile) {
+      await page
+        .getByRole("group", { name: "Reading lists" })
+        .getByRole("button", { name: list, exact: true })
+        .click();
+    }
+    const section = page.getByRole("region", { name: list, exact: true });
+    await expect(section).toContainText(empty);
+    await expect(section.getByText("Dune")).toHaveCount(0);
+  });
+}
 
 test("a wishlist book links to the buy page until the household owns it", async ({
   page,
