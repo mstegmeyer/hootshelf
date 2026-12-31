@@ -8,23 +8,28 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Catalogues, Paths } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
-import { bookIdentifier, reading } from "../../db/schema.ts";
+import { book, bookIdentifier, reading } from "../../db/schema.ts";
 import type { Deps } from "../../deps.ts";
 import { storeCoverFromUrl } from "../books/covers.ts";
 import { findBook } from "../books/find.ts";
 import {
+  booksByTitleAndAuthor,
   createMatcher,
+  describeMatches,
   type Match,
   type MatchReason,
   sameTitleAndAuthor,
+  titleAndAuthorKey,
 } from "../books/matches.ts";
 import { createBook, type ReadingStatus, unique } from "../books/service.ts";
 import { resolveCatalogues } from "../catalogues/service.ts";
+import { inTurn } from "../files/turns.ts";
 import { withGuesses } from "../metadata/guesses.ts";
 import { lookupIsbn, searchBooks } from "../metadata/service.ts";
 import type { Candidate, SourceName } from "../metadata/source.ts";
@@ -35,6 +40,8 @@ const defaultLookupBatch = 10;
 const maxLookupBatch = 25;
 const lookupDelayMs = 200;
 const coversAtOnce = 4;
+/** How long the rows of an import may hold up other requests at a time. */
+const partMs = 50;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -252,23 +259,48 @@ function toImportMatch(
   };
 }
 
-function buildInitialRows(
+/** Goes through the items in parts, between which other requests get their turn. */
+async function inParts<T>(items: T[], handle: (part: Iterable<T>) => void) {
+  let next = 0;
+  function* part() {
+    const start = performance.now();
+    do yield items[next++] as T;
+    while (next < items.length && performance.now() - start < partMs);
+  }
+  while (next < items.length) {
+    handle(part());
+    await setImmediate();
+  }
+}
+
+async function buildInitialRows(
   db: Db,
   userId: string,
   parsedRows: ParsedRow[],
-): ReadingImportRow[] {
-  const match = createMatcher(db, userId);
-  return parsedRows.map((row, index) => {
-    const best = sureMatch(match(row), row);
-    const matched = toImportMatch(db, userId, best, row.status, row.endedOn);
-    return {
-      ...row,
-      index,
-      match: matched,
-      candidate: null,
-      lookupState: matched ? "skipped" : "pending",
-    };
+): Promise<ReadingImportRow[]> {
+  const byTitle = booksByTitleAndAuthor(db);
+  const rows: ReadingImportRow[] = [];
+  await inParts(parsedRows, (part) => {
+    for (const row of part) {
+      const withIsbn = findExistingBookByIsbns(db, row.isbns);
+      const bookId = withIsbn ?? byTitle.get(titleAndAuthorKey(row) ?? "");
+      const reason: MatchReason = withIsbn ? "isbn" : "title_author";
+      const [found] = describeMatches(
+        db,
+        userId,
+        new Map(bookId ? [[bookId, reason]] : []),
+      );
+      const matched = toImportMatch(db, userId, found, row.status, row.endedOn);
+      rows.push({
+        ...row,
+        index: rows.length,
+        match: matched,
+        candidate: null,
+        lookupState: matched ? "skipped" : "pending",
+      });
+    }
   });
+  return rows;
 }
 
 /**
@@ -281,7 +313,7 @@ export async function createReadingImport(
   csv: string,
 ): Promise<ReadingImportPreview> {
   const parsed = parseReadingCsv(csv);
-  const rows = buildInitialRows(db, userId, parsed.rows);
+  const rows = await buildInitialRows(db, userId, parsed.rows);
   const session: StoredSession = {
     id: randomUUID(),
     userId,
@@ -547,16 +579,16 @@ function findExistingBookByIsbns(
     .get()?.bookId;
 }
 
-function applyInTransaction(
+async function applyDecisions(
   db: Db,
   clock: Clock,
   userId: string,
   session: StoredSession,
   decisions: ApplyRowDecision[],
-): {
+): Promise<{
   result: ApplyResult;
   coversToFetch: Array<{ bookId: string; coverUrl: string }>;
-} {
+}> {
   const seenIndices = new Set<number>();
   for (const decision of decisions) {
     if (
@@ -578,6 +610,7 @@ function applyInTransaction(
         `Row ${decision.index} requires a bookId when action is "match"`,
       );
     }
+    if (decision.action === "match") findBook(db, decision.bookId as string);
   }
 
   let createdBooks = 0;
@@ -587,16 +620,17 @@ function applyInTransaction(
   let skipped = 0;
   const coversToFetch: Array<{ bookId: string; coverUrl: string }> = [];
 
-  db.transaction(() => {
-    const matchLibrary = createMatcher(db, userId);
-    const createdByIsbn = new Map<string, string>();
-    const createdByTitleAuthor: Array<{
-      title: string;
-      authors: string[];
-      bookId: string;
-    }> = [];
+  const libraryByTitle = booksByTitleAndAuthor(db);
+  const createdByIsbn = new Map<string, string>();
+  const createdByTitle = new Map<string, string>();
+  // Someone may have removed a book since the part of the import that found it.
+  const isInLibrary = (id: string | undefined) =>
+    id !== undefined &&
+    db.select({ id: book.id }).from(book).where(eq(book.id, id)).get() !==
+      undefined;
 
-    for (const decision of decisions) {
+  const applyPart = (part: Iterable<ApplyRowDecision>) => {
+    for (const decision of part) {
       if (decision.action === "skip") {
         skipped += 1;
         continue;
@@ -623,25 +657,20 @@ function applyInTransaction(
             ? candidate.authors
             : row.authors;
 
-        // Reuse a book created earlier in this batch or already in the library by ISBN.
-        const fromBatchIsbn = allIsbns
-          .map((isbn) => createdByIsbn.get(isbn))
-          .find((id): id is string => id !== undefined);
-        const fromBatchTitle = createdByTitleAuthor.find((entry) =>
-          sameTitleAndAuthor(entry, { title, authors }),
-        )?.bookId;
-        // A row without any ISBN is matched by title and author, so applying
-        // the same file again does not create its book twice.
-        const fromLibrary =
+        // Reuse a book created earlier in this import or already in the library.
+        // Only a row without any ISBN is matched with the library by title and
+        // author, so applying the same file again does not create its book twice.
+        const key = titleAndAuthorKey({ title, authors }) ?? "";
+        const known = [
+          ...allIsbns.map((isbn) => createdByIsbn.get(isbn)),
+          createdByTitle.get(key),
           allIsbns.length > 0
             ? findExistingBookByIsbns(db, allIsbns)
-            : sureMatch(matchLibrary({ isbns: [], title, authors }), {
-                title,
-                authors,
-              })?.book.id;
+            : libraryByTitle.get(key),
+        ].find(isInLibrary);
 
-        if (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) {
-          bookId = (fromBatchIsbn ?? fromBatchTitle ?? fromLibrary) as string;
+        if (known !== undefined) {
+          bookId = known;
         } else {
           const seriesInput = candidate?.series
             ? candidate.series.id
@@ -675,7 +704,7 @@ function applyInTransaction(
           );
           createdBooks += 1;
           for (const isbn of allIsbns) createdByIsbn.set(isbn, bookId);
-          createdByTitleAuthor.push({ title, authors, bookId });
+          if (key) createdByTitle.set(key, bookId);
           if (candidate?.coverUrl) {
             coversToFetch.push({ bookId, coverUrl: candidate.coverUrl });
           }
@@ -714,7 +743,8 @@ function applyInTransaction(
       importedIds.add(inserted.id);
       createdReadings += 1;
     }
-  });
+  };
+  await inParts(decisions, (part) => db.transaction(() => applyPart(part)));
 
   return {
     result: { createdBooks, createdReadings, skipped },
@@ -745,11 +775,13 @@ export async function importCoversStored() {
 }
 
 /**
- * Applies the user's confirmed row decisions in a single database transaction
- * (never creating copies) and removes the preview. The covers of the new books
- * are downloaded afterwards, without the answer waiting for them: many take
- * longer than a proxy waits, and the import would look failed (see
- * `importCoversStored`).
+ * Applies the user's confirmed row decisions (never creating copies) and
+ * removes the preview. The rows are written in parts, each in a transaction:
+ * when one fails, the preview stays and applying it again goes on after the
+ * parts before. Imports take turns, so that none misses the books another is
+ * creating. The covers of the new books are downloaded afterwards, without the
+ * answer waiting for them: many take longer than a proxy waits, and the import
+ * would look failed (see `importCoversStored`).
  */
 export async function applyReadingImport(
   { db, paths, clock, config }: Pick<Deps, "db" | "paths" | "clock" | "config">,
@@ -757,16 +789,13 @@ export async function applyReadingImport(
   id: string,
   decisions: ApplyRowDecision[],
 ): Promise<ApplyResult> {
-  const session = await readSession(paths, id, userId);
-  const { result, coversToFetch } = applyInTransaction(
-    db,
-    clock,
-    userId,
-    session,
-    decisions,
-  );
-  // A preview can be applied once: a second apply answers 404.
-  await rm(sessionPath(paths, id), { force: true });
+  const { result, coversToFetch } = await inTurn("reading-import", async () => {
+    const session = await readSession(paths, id, userId);
+    const applied = await applyDecisions(db, clock, userId, session, decisions);
+    // A preview can be applied once: a second apply answers 404.
+    await rm(sessionPath(paths, id), { force: true });
+    return applied;
+  });
 
   if (coversToFetch.length > 0) {
     const catalogues = resolveCatalogues(db, config.catalogues);

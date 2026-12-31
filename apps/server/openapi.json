@@ -10791,7 +10791,7 @@
     },
     "/api/v1/imports/reading/{id}/apply": {
       "post": {
-        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user in one transaction. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
+        "description": "Writes the confirmed books (without copies) and reading entries for the signed-in user. When it fails midway, the rows before stay and the preview can be applied again. Existing reading entries with the same book, status and end date are skipped. The covers of new books are downloaded after the answer.",
         "parameters": [
           {
             "in": "path",

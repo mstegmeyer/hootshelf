@@ -1,5 +1,6 @@
 import { maxReviewNote, normalizeIsbn } from "@hootshelf/core";
 import { ApiError } from "../../api/errors.ts";
+import { authorsOf, bookLimits, cut } from "../books/limits.ts";
 import type { ReadingStatus } from "../books/service.ts";
 import { parseCsv } from "./csv.ts";
 
@@ -253,7 +254,7 @@ export function parseReadingCsv(csv: string): ParsedImport {
     const row = grid[i];
     if (!row || row.every((value) => value.trim() === "")) continue;
 
-    const title = cell(row, "title")?.trim() ?? "";
+    const title = cut(cell(row, "title"), bookLimits.title);
     if (!title) {
       skippedRows += 1;
       continue;
@@ -264,7 +265,7 @@ export function parseReadingCsv(csv: string): ParsedImport {
       const additional = (cell(row, "additional authors") ?? "")
         .split(",")
         .map((a) => a.trim());
-      const authors = uniqueStrings([primary, ...additional]);
+      const authors = authorsOf(uniqueStrings([primary, ...additional]));
       const isbns = uniqueStrings(
         [
           parseIsbnCell(cell(row, "isbn13")),
@@ -304,8 +305,8 @@ export function parseReadingCsv(csv: string): ParsedImport {
         }),
       });
     } else {
-      const authors = uniqueStrings(
-        (cell(row, "authors") ?? "").split(",").map((a) => a.trim()),
+      const authors = authorsOf(
+        uniqueStrings((cell(row, "authors") ?? "").split(",")),
       );
       const isbn = parseIsbnCell(cell(row, "isbn/uid"));
       const isbns = isbn ? [isbn] : [];

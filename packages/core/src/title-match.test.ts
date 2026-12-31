@@ -4,6 +4,7 @@ import {
   mayBeSameBook,
   searchQuery,
   sharesMainTitle,
+  withoutBrackets,
 } from "./title-match.ts";
 
 const found = (
@@ -159,5 +160,25 @@ it("reads a title of many spaces and brackets in no time", () => {
   const title = `A${" ".repeat(50_000)}(${" ".repeat(50_000)}B`;
   const start = performance.now();
   searchQuery(file(title));
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+it.each([
+  ["The Mistake (Off-Campus Book 2) (German Edition)", "The Mistake"],
+  ["Emma [Annotated] ** ", "Emma"],
+  ["Emma* (1)", "Emma*"],
+  ["Emma *", "Emma *"],
+  ["Emma (1) more", "Emma (1) more"],
+  ["Emma (a (b))", "Emma (a (b))"],
+  ["Emma 1)", "Emma 1)"],
+  ["(500) (Days)", "(500)"],
+  ["", ""],
+])("takes the brackets off the end of '%s'", (title, bare) => {
+  expect(withoutBrackets(title)).toBe(bare);
+});
+
+it("takes thousands of brackets off a title in no time", () => {
+  const start = performance.now();
+  expect(withoutBrackets(`A${"()".repeat(50_000)}`)).toBe("A");
   expect(performance.now() - start).toBeLessThan(500);
 });

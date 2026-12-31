@@ -194,6 +194,16 @@ describe("CSV parsing (Goodreads & StoryGraph)", () => {
     expect(parseReadingCsv(csv).rows[0]?.isbns).toEqual([]);
   });
 
+  it("cuts titles and authors to what a book takes", () => {
+    const authors = Array.from({ length: 30 }, (_, i) => `Author ${i}`);
+    const { rows } = parseReadingCsv(
+      `Title,Authors,Read Status\n${"T".repeat(1000)},"${"A".repeat(300)},${authors.join(",")}",read`,
+    );
+    expect(rows[0]?.title).toHaveLength(500);
+    expect(rows[0]?.authors).toHaveLength(20);
+    expect(rows[0]?.authors[0]).toHaveLength(200);
+  });
+
   it("rejects an unrecognised CSV with unsupported_import_format", () => {
     expect(() => parseReadingCsv("ColA,ColB\n1,2")).toThrowError(
       /not a recognised/i,
@@ -546,6 +556,88 @@ describe("POST /api/v1/imports/reading & apply", () => {
     });
     expect(failed.status).toBe(502);
     expect(failed.body.error.code).toBe("metadata_unavailable");
+  });
+});
+
+describe("a long import", () => {
+  const csvOf = (titles: string[]) =>
+    `Title,Authors,Read Status\n${titles.map((title) => `${title},Mara,read`).join("\n")}`;
+  const createAll = (rows: { index: number }[]) => ({
+    rows: rows.map(({ index }) => ({ index, action: "create" })),
+  });
+
+  it("lets other requests have their turn", async () => {
+    const { call } = await setup();
+    const csv = csvOf(Array.from({ length: 2000 }, (_, i) => `Book ${i}`));
+    let turns = 0;
+    const timer = setInterval(() => {
+      turns += 1;
+    });
+    const { body } = await call("/imports/reading", "POST", { csv });
+    turns = 0;
+    const applied = await call(
+      `/imports/reading/${body.id}/apply`,
+      "POST",
+      createAll(body.rows),
+    );
+    clearInterval(timer);
+
+    expect(applied.body.createdBooks).toBe(2000);
+    expect(turns).toBeGreaterThan(2);
+  });
+
+  it("can be applied again when it failed midway", async () => {
+    const { db, call } = await setup();
+    const other = await call("/books", "POST", {
+      title: "Other",
+      authors: ["Ben"],
+      copy: {},
+    });
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(Array.from({ length: 101 }, (_, i) => `Book ${i}`)),
+    });
+    // Every look at the time finds the part's time used up: one row per part.
+    let time = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      time += 1000;
+      return time;
+    });
+    const countBooks = () => db.select().from(book).all().length;
+
+    const failing = call(`/imports/reading/${body.id}/apply`, "POST", {
+      rows: [
+        ...createAll(body.rows).rows.slice(0, 100),
+        { index: 100, action: "match", bookId: other.body.id },
+      ],
+    });
+    while (countBooks() < 2) await new Promise((done) => setTimeout(done));
+    db.delete(copy).run();
+    db.delete(book).where(eq(book.id, other.body.id)).run();
+    expect((await failing).status).toBe(404);
+    expect(countBooks()).toBe(100);
+
+    const again = await call(
+      `/imports/reading/${body.id}/apply`,
+      "POST",
+      createAll(body.rows),
+    );
+    expect(again.body).toEqual({
+      createdBooks: 1,
+      createdReadings: 1,
+      skipped: 100,
+    });
+  });
+
+  it("is applied once when it is sent twice", async () => {
+    const { db, call } = await setup();
+    const { body } = await call("/imports/reading", "POST", {
+      csv: csvOf(["First", "Second"]),
+    });
+    const send = () =>
+      call(`/imports/reading/${body.id}/apply`, "POST", createAll(body.rows));
+    const answers = await Promise.all([send(), send()]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 404]);
+    expect(db.select().from(book).all()).toHaveLength(2);
   });
 });
 

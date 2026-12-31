@@ -40,15 +40,19 @@ const sameFirstAuthor = (a: Named, b: Named) =>
   comparableName(a.authors[0]) === comparableName(b.authors[0]);
 
 /**
- * Whether two books are the same book, e.g. other editions of it: their
- * titles and first authors match, ignoring case, accents, punctuation,
- * spacing and the order of the author's names.
+ * What only the same book has in common, e.g. other editions of it: title and
+ * first author, ignoring case, accents, punctuation, spacing and the order of
+ * the author's names. Null without a title.
  */
+export const titleAndAuthorKey = ({ title, authors }: Named) => {
+  const plain = plainText(title);
+  return plain ? `${plain}\n${comparableName(authors[0])}` : null;
+};
+
+/** Whether two books are the same book by `titleAndAuthorKey`. */
 export const sameTitleAndAuthor = (a: Named, b: Named) => {
-  const title = plainText(a.title);
-  return (
-    title.length > 0 && title === plainText(b.title) && sameFirstAuthor(a, b)
-  );
+  const key = titleAndAuthorKey(a);
+  return key !== null && key === titleAndAuthorKey(b);
 };
 
 const sameButForBrackets = (a: Named, b: Named) =>
@@ -146,6 +150,24 @@ export function createMatcher(db: Db, userId: string) {
     }
     return describeMatches(db, userId, found);
   };
+}
+
+/**
+ * The library's books by their `titleAndAuthorKey`, the oldest of several. For
+ * comparing many at once: `createMatcher` reads all books of an author each time.
+ */
+export function booksByTitleAndAuthor(db: Db) {
+  const ids = new Map<string, string>();
+  const books = db
+    .select({ id: book.id, title: book.title, authors: book.authors })
+    .from(book)
+    .orderBy(asc(book.createdAt), asc(book.id))
+    .all();
+  for (const { id, title, authors } of books) {
+    const key = titleAndAuthorKey({ title, authors });
+    if (key !== null && !ids.has(key)) ids.set(key, id);
+  }
+  return ids;
 }
 
 /** What the household has of each of the `found` books, in their order. */

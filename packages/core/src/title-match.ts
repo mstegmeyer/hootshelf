@@ -5,7 +5,6 @@ import { fold } from "./fold.ts";
 
 type Named = { title: string; subtitle?: string | null; authors: string[] };
 
-const bracketsAtEnd = /[([][^()[\]]*[)\]][\s*]*$/;
 /** At most two digits after zeros, which keeps "Fahrenheit 451 - Roman" a title. */
 const seriesPrefix = /^(?:\D*\D\s?)?0*\d{1,2}\s+[-–—]\s+(?=\S)/;
 const subtitleStart = /:\s+|\s[-–—]\s+/;
@@ -22,13 +21,22 @@ const wordsOf = (text: string): string[] =>
 
 /** The title without brackets at its end, which name a series, volume or edition. */
 export function withoutBrackets(title: string) {
-  let tidy = "";
-  let shorter = title.trim();
-  while (shorter && shorter !== tidy) {
-    tidy = shorter;
-    shorter = tidy.replace(bracketsAtEnd, "").trimEnd();
+  const whole = title.trim();
+  // Goes through the title once, from its end: a pattern that takes off one
+  // pair of brackets at a time takes minutes for thousands of them.
+  let end = whole.length;
+  while (end > 0) {
+    let close = end - 1;
+    while (/[\s*]/.test(whole.charAt(close))) close -= 1;
+    if (!/[)\]]/.test(whole.charAt(close))) break;
+    let open = close - 1;
+    while (/[^()[\]]/.test(whole.charAt(open))) open -= 1;
+    if (!/[([]/.test(whole.charAt(open))) break;
+    while (/\s/.test(whole.charAt(open - 1))) open -= 1;
+    if (open === 0) break;
+    end = open;
   }
-  return tidy;
+  return whole.slice(0, end);
 }
 
 /**
