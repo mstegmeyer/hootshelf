@@ -320,6 +320,8 @@ export const neverExported = [
   // Bumped by every write to the row, even one that leaves the other columns
   // as they were, which would resend the whole table for nothing.
   hidden(book, ["updatedAt"]),
+  // Phones show their own cloth colours until a format brings them the tone.
+  hidden(book, ["coverTone"]),
   hidden(reading, ["updatedAt"]),
   hidden(bookFile, ["uploadSha256"]),
   hidden(audioTrack, ["transcriptSha256"]),

@@ -24,6 +24,7 @@ const select = (db: Db) =>
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
       isbn: firstIsbn,
     })
     .from(reading)

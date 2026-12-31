@@ -70,6 +70,7 @@ export const book = sqliteTable(
     publishedYear: integer("published_year"),
     language: text("language"),
     coverPath: text("cover_path"),
+    coverTone: text("cover_tone"),
     sources: text("sources", { mode: "json" }).$type<string[]>().notNull(),
     genreId: text("genre_id"),
     seriesId: text("series_id"),

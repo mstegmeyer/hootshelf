@@ -172,6 +172,8 @@ export const book = sqliteTable(
     publishedYear: integer("published_year"),
     language: text("language"),
     coverPath: text("cover_path"),
+    // As `#rrggbb`; null for a cover in black, white and grey too.
+    coverTone: text("cover_tone"),
     sources: text("metadata_source", { mode: "json" })
       .$type<string[]>()
       .notNull()

@@ -334,6 +334,7 @@ function searchedTranscripts(
       foldedTitle: book.foldedTitle,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(transcript)
     .innerJoin(bookFile, eq(bookFile.id, transcript.fileId))
@@ -406,7 +407,7 @@ export async function searchTranscripts(
       fileId: of.fileId,
       title: of.title,
       authors: of.authors,
-      coverUrl: coverUrls(of.bookId, of.coverPath).coverUrl,
+      coverUrl: coverUrls(of.bookId, of.coverPath, of.coverTone).coverUrl,
       sha256: of.sha256,
       start,
       text,

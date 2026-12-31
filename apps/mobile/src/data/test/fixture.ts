@@ -304,11 +304,13 @@ export async function addPdf(api: Api, bookId: string) {
   return book.files.find((file) => file.format === "pdf")?.id ?? "";
 }
 
+// Grey: the phone's copy has no tones yet, so the address of a coloured cover
+// would differ from the server's.
 const png = () =>
   new File(
     [
       Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNoaGgAAAMEAYEezv+mAAAAAElFTkSuQmCC",
         "base64",
       ),
     ],

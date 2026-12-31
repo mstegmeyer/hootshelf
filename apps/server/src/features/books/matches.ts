@@ -184,6 +184,7 @@ export function describeMatches<Reason extends string>(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(book)
     .where(inArray(book.id, ids))
@@ -245,7 +246,7 @@ export function describeMatches<Reason extends string>(
           isbns: identifiers
             .filter((row) => row.bookId === id)
             .map((row) => row.isbn13),
-          ...coverUrls(id, b.coverPath),
+          ...coverUrls(id, b.coverPath, b.coverTone),
         },
         reason,
         copies: copies.get(id) ?? [],

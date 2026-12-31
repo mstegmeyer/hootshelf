@@ -30,6 +30,7 @@ export type StatisticsSource = {
       title: string;
       authors: string[];
       coverPath: string | null;
+      coverTone: string | null;
       genreId: string | null;
       pageCount: number | null;
       duration: number | null;
@@ -79,7 +80,11 @@ export type StatisticsSource = {
     time: SQL<number | null>;
     automatic: SQL<boolean>;
   };
-  thumbnailUrl: (bookId: string, coverPath: string | null) => string | null;
+  thumbnailUrl: (
+    bookId: string,
+    coverPath: string | null,
+    coverTone: string | null,
+  ) => string | null;
 };
 
 type GenreRef = { id: string; key: string | null; name: string | null };
@@ -303,6 +308,7 @@ function finishedReads(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
       endedOn: reading.endedOn,
       format: reading.format,
     })
@@ -328,12 +334,13 @@ const listedBook = (
     title: string;
     authors: string[];
     coverPath: string | null;
+    coverTone: string | null;
   },
 ) => ({
   id: row.bookId,
   title: row.title,
   authors: row.authors,
-  thumbnailUrl: source.thumbnailUrl(row.bookId, row.coverPath),
+  thumbnailUrl: source.thumbnailUrl(row.bookId, row.coverPath, row.coverTone),
 });
 
 /** What `finishedIn` takes as `genreId` for the books without a genre. */
@@ -446,6 +453,7 @@ export function readInMonth(
       title: book.title,
       authors: book.authors,
       coverPath: book.coverPath,
+      coverTone: book.coverTone,
       status: reading.status,
       format: reading.format,
       ...source.latestEntry,

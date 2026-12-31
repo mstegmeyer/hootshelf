@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { coverTone } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
 import type { Catalogues, Paths } from "../../config.ts";
@@ -11,6 +12,8 @@ import { downloadCover } from "../metadata/service.ts";
 import { imageTypeOf } from "../uploads/image-type.ts";
 
 export { coverUrls } from "@hootshelf/queries";
+
+type Sharp = typeof import("sharp").default;
 
 export type CoverSize = "full" | "thumb";
 
@@ -25,14 +28,30 @@ const invalidImage = () =>
   new ApiError(400, "invalid_image", "The file is not a readable image");
 
 /**
- * Makes the stored sizes of a cover, for one image at a time: the image
- * library works on the few threads that Node also reads and writes files with.
+ * Works with one image at a time: the image library runs on the few threads
+ * that Node also reads and writes files with.
  */
-const resized = (image: Uint8Array) =>
+const withSharp = <T>(work: (sharp: Sharp) => Promise<T>) =>
   inTurn("cover-image", async () => {
     // Loaded with the first cover: the image library takes about 6 MB, which a
     // server that stores no cover never needs.
     const { default: sharp } = await import("sharp");
+    return work(sharp);
+  });
+
+async function toneOfThumbnail(sharp: Sharp, thumb: Uint8Array) {
+  const pixels = await sharp(thumb)
+    .resize(40, 60)
+    .removeAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer();
+  return coverTone(pixels);
+}
+
+/** Makes the stored sizes of a cover and finds its tone. */
+const resized = (image: Uint8Array) =>
+  withSharp(async (sharp) => {
     const source = sharp(image, { limitInputPixels: maxCoverPixels })
       .rotate()
       .timeout({ seconds: timeoutSeconds });
@@ -51,7 +70,7 @@ const resized = (image: Uint8Array) =>
       .resize({ width: 320, withoutEnlargement: true })
       .jpeg({ quality: 80 })
       .toBuffer();
-    return { full, thumb };
+    return { full, thumb, tone: await toneOfThumbnail(sharp, thumb) };
   });
 
 /**
@@ -73,7 +92,7 @@ export async function saveCover(
   if (!row) throw new ApiError(404, "not_found", "Book not found");
 
   if (!imageTypeOf(image)) throw invalidImage();
-  const { full, thumb } = await resized(image).catch(() => {
+  const { full, thumb, tone } = await resized(image).catch(() => {
     throw invalidImage();
   });
 
@@ -82,7 +101,10 @@ export async function saveCover(
   const coverPath = `${randomUUID()}.jpg`;
   await writeFile(join(dir, fileName(coverPath, "full")), full);
   await writeFile(join(dir, fileName(coverPath, "thumb")), thumb);
-  db.update(book).set({ coverPath }).where(eq(book.id, bookId)).run();
+  db.update(book)
+    .set({ coverPath, coverTone: tone })
+    .where(eq(book.id, bookId))
+    .run();
   if (row.coverPath) await deleteCoverFiles(paths, row.coverPath);
   return coverPath;
 }
@@ -150,7 +172,10 @@ export async function removeCover(db: Db, paths: Paths, bookId: string) {
     .get();
   if (!row) throw new ApiError(404, "not_found", "Book not found");
   if (!row.coverPath) return;
-  db.update(book).set({ coverPath: null }).where(eq(book.id, bookId)).run();
+  db.update(book)
+    .set({ coverPath: null, coverTone: null })
+    .where(eq(book.id, bookId))
+    .run();
   await deleteCoverFiles(paths, row.coverPath);
 }
 

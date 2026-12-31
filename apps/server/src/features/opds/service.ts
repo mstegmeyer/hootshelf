@@ -49,6 +49,7 @@ const ebookSelect = {
   language: book.language,
   publishedYear: book.publishedYear,
   coverPath: book.coverPath,
+  coverTone: book.coverTone,
   foldedTitle: book.foldedTitle,
   createdAt: book.createdAt,
   updatedAt: book.updatedAt,
@@ -62,6 +63,7 @@ type EbookRow = {
   language: string | null;
   publishedYear: number | null;
   coverPath: string | null;
+  coverTone: string | null;
   foldedTitle: string;
   createdAt: number;
   updatedAt: number;
@@ -99,7 +101,7 @@ function toAcquisitionEntries(db: Db, rows: EbookRow[]): AcquisitionEntry[] {
   }
 
   return rows.map((row) => {
-    const covers = coverUrls(row.id, row.coverPath);
+    const covers = coverUrls(row.id, row.coverPath, row.coverTone);
     const bookFiles = (filesByBook.get(row.id) ?? []).sort((a, b) =>
       a.format === b.format ? 0 : a.format === "epub" ? -1 : 1,
     );

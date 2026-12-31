@@ -164,7 +164,8 @@ describe("covers", () => {
     const covers = paths.coversDir;
     await uploadCover(app, token, book.id);
     expect(readdirSync(covers)).toHaveLength(2);
-    expect(existsSync(join(covers, body.coverUrl.split("v=")[1]))).toBe(false);
+    const replaced = new URL(body.coverUrl, "http://localhost").searchParams;
+    expect(existsSync(join(covers, replaced.get("v") ?? ""))).toBe(false);
   });
 
   it("removes a cover with its files", async () => {
