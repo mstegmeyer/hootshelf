@@ -34,6 +34,10 @@ export default {
       "Nicht gespeichert für „{{title}}“: {{place}}. Ein Eintrag von heute ist weiter.",
     openBook: "Buch öffnen",
   },
+  movedToast: {
+    page: "„{{title}}“ ist auf Seite {{page}}",
+    time: "„{{title}}“ ist bei {{time}}",
+  },
   format: {
     question: "Wie hast du es gelesen?",
     skip: "Überspringen",

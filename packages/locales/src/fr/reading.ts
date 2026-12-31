@@ -33,6 +33,10 @@ export default {
       "Non enregistré pour « {{title}} » : {{place}}. Une entrée d’aujourd’hui est plus avancée.",
     openBook: "Ouvrir le livre",
   },
+  movedToast: {
+    page: "« {{title}} » est à la page {{page}}",
+    time: "« {{title}} » est à {{time}}",
+  },
   format: {
     question: "Comment l’avez-vous lu ?",
     skip: "Passer",

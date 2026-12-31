@@ -34,6 +34,10 @@ export default {
       "Non salvato per “{{title}}”: {{place}}. Una voce di oggi è più avanti nel libro.",
     openBook: "Apri libro",
   },
+  movedToast: {
+    page: "“{{title}}” è a pagina {{page}}",
+    time: "“{{title}}” è a {{time}}",
+  },
   format: {
     question: "Come l’hai letto?",
     skip: "Salta",

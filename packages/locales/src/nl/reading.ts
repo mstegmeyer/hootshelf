@@ -33,6 +33,10 @@ export default {
       "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
     openBook: "Boek openen",
   },
+  movedToast: {
+    page: "“{{title}}” staat op pagina {{page}}",
+    time: "“{{title}}” staat op {{time}}",
+  },
   format: {
     question: "Hoe heb je het gelezen?",
     skip: "Overslaan",

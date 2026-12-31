@@ -31,6 +31,10 @@ const reading = {
       "Not saved for “{{title}}”: {{place}}. An entry from today is further on.",
     openBook: "Open book",
   },
+  movedToast: {
+    page: "“{{title}}” is at page {{page}}",
+    time: "“{{title}}” is at {{time}}",
+  },
   format: {
     question: "How did you read it?",
     skip: "Skip",

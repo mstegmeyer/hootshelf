@@ -34,6 +34,10 @@ export default {
       "No se ha guardado para “{{title}}”: {{place}}. Una entrada de hoy está más avanzada.",
     openBook: "Abrir libro",
   },
+  movedToast: {
+    page: "“{{title}}” está en la página {{page}}",
+    time: "“{{title}}” está en {{time}}",
+  },
   format: {
     question: "¿Cómo lo has leído?",
     skip: "Omitir",
