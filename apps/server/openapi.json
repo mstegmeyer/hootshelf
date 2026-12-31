@@ -11373,6 +11373,16 @@
             }
           },
           {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
+              "type": "string"
+            }
+          },
+          {
             "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
             "in": "query",
             "name": "today",
@@ -11619,6 +11629,16 @@
             }
           },
           {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
+              "type": "string"
+            }
+          },
+          {
             "description": "The client's today, `YYYY-MM-DD`; overdue loans then come first",
             "in": "query",
             "name": "today",
@@ -11861,6 +11881,16 @@
             "required": false,
             "schema": {
               "description": "Only loans of this book",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only loans to or from this person",
+            "in": "query",
+            "name": "contactId",
+            "required": false,
+            "schema": {
+              "description": "Only loans to or from this person",
               "type": "string"
             }
           }

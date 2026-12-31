@@ -125,6 +125,7 @@ export function listLoans(
   query: {
     copyId?: string;
     bookId?: string;
+    contactId?: string;
     today?: string;
     cursor?: string;
     limit: number;
@@ -134,6 +135,7 @@ export function listLoans(
     lists[list],
     query.copyId ? eq(loan.copyId, query.copyId) : undefined,
     query.bookId ? eq(loan.bookId, query.bookId) : undefined,
+    query.contactId ? eq(loan.contactId, query.contactId) : undefined,
   ];
   const total = countRows(db, loan, and(...conditions));
   const select = selectLoans(db);
