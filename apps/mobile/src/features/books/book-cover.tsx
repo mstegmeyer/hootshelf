@@ -160,6 +160,7 @@ export function BookCover({
     (candidate) => candidate?.uri && !failed.includes(candidate.uri),
   );
   const standIn = source === thumbnail ? undefined : thumbnail;
+  const fit = shape && shape.uri === source?.uri ? shape.fit : "cover";
 
   return (
     <View
@@ -181,7 +182,10 @@ export function BookCover({
           placeholder={standIn}
           recyclingKey={id}
           transition={coverTransition(file, standIn)}
-          contentFit={shape?.uri === source.uri ? shape.fit : "cover"}
+          contentFit={fit}
+          // By default iOS shows only the middle of a stand-in, at its own size,
+          // and the picture would jump when it comes.
+          placeholderContentFit={fit}
           onLoad={(event) =>
             setShape({ uri: source.uri as string, fit: coverFit(event.source) })
           }
