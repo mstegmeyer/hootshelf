@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { type AddressInfo, createServer, type Server } from "node:net";
 import type { Frame, Page } from "@playwright/test";
 import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
@@ -720,6 +722,69 @@ test.describe("a hostile EPUB", () => {
     }).toPass({ timeout: 5000 });
     expect(asked).toEqual([]);
   });
+});
+
+test("a book's hints open no connection to other servers", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "webkit", "Chromium ignores the hints in tests");
+  // The browser reports no request for such a connection.
+  const connected: string[] = [];
+  const listeners: Server[] = [];
+  const hint = async (kind: string) => {
+    const server = createServer((socket) => {
+      connected.push(kind);
+      socket.on("error", () => {}).destroy();
+    });
+    await once(server.listen(0, "127.0.0.1"), "listening");
+    listeners.push(server);
+    const { port } = server.address() as AddressInfo;
+    return `<link rel="preconnect" href="http://127.0.0.1:${port}"/>`;
+  };
+  const escaped = (html: string) =>
+    html.replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+
+  const first = await openEpub(page, "Letters Home", {
+    text: `${await hint("chapter")}
+      <h1>Letters home</h1>
+      <iframe title="page" srcdoc="${escaped(await hint("srcdoc"))}"></iframe>
+      <iframe title="file" src="../inside.html"></iframe>
+      <iframe title="other" src="../inside.other"></iframe>`,
+    files: [
+      {
+        id: "inside",
+        href: "inside.html",
+        type: "text/html",
+        text: `<p>Inside</p><div><template shadowrootmode="open">${await hint("template")}</template></div>`,
+      },
+      {
+        id: "other",
+        href: "inside.other",
+        type: "x/other",
+        text: `<html><body>${await hint("other type")}<p>Other</p></body></html>`,
+      },
+    ],
+  });
+  // No locator reaches the frames in a chapter.
+  await expect
+    .poll(() =>
+      Promise.all(
+        first
+          .childFrames()
+          .map((frame) => frame.evaluate(() => document.body?.textContent)),
+      ),
+    )
+    .toEqual(expect.arrayContaining(["Inside", "Other"]));
+
+  const control = await hint("control");
+  await page.evaluate(
+    (html) => document.head.insertAdjacentHTML("beforeend", html),
+    control,
+  );
+  await expect.poll(() => connected).toContain("control");
+  for (const server of listeners) server.close();
+  expect(new Set(connected)).toEqual(new Set(["control"]));
 });
 
 /** Counts the progress the reader logs; leaving the book sends what is pending. */

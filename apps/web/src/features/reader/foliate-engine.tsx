@@ -13,6 +13,7 @@ import {
   type SearchedSection,
   searchSections,
 } from "./book-search";
+import { withoutConnectionHints } from "./connection-hints";
 import {
   drawHighlights,
   type HighlightPaint,
@@ -112,6 +113,8 @@ type FoliateViewElement = HTMLElement & {
     dir?: string;
     sections: FoliateSection[];
     toc?: FoliateTocItem[];
+    /** Announces each file of the book with "data" before the browser gets it. */
+    transformTarget?: EventTarget;
   };
   renderer?: FoliateRenderer;
   lastLocation?: {
@@ -135,6 +138,11 @@ type RendererRelocateDetail = {
   fraction: number;
   size: number;
   range?: Range;
+};
+
+type FileDetail = {
+  data: string | Blob | Promise<string | Blob>;
+  type: string | null;
 };
 
 type LoadDetail = {
@@ -418,6 +426,14 @@ export function FoliateEngine({
         const renderer = view.renderer;
         const book = view.book;
         if (!renderer || !book) throw new Error("Reader failed to initialize");
+
+        book.transformTarget?.addEventListener("data", (event) => {
+          const { detail } = event as CustomEvent<FileDetail>;
+          const { type } = detail;
+          detail.data = Promise.resolve(detail.data).then((data) =>
+            withoutConnectionHints(data, type ?? ""),
+          );
+        });
 
         fontFacesRef.current = collectLiterataFontFaces();
         renderer.setAttribute("gap", "6%");
