@@ -276,6 +276,43 @@ describe("leaving", () => {
     expect(undo).toHaveBeenCalledTimes(2);
   });
 
+  it("runs a handed on undo once for a double click", async () => {
+    const undone = Promise.withResolvers<void>();
+    const undo = vi.fn(() => undone.promise);
+    const { clock, calls, action } = setup(async () => "loan", undo);
+    action.press();
+    await clock.advance(0);
+    action.leave();
+    const takeBack = calls.left.mock.calls[0]?.[0];
+    const clicks = [takeBack(), takeBack()];
+    undone.resolve();
+    await Promise.all(clicks);
+    await takeBack();
+    expect(undo).toHaveBeenCalledOnce();
+    expect(calls.settled).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("offline"))],
+    [
+      "throws",
+      () => {
+        throw new Error("offline");
+      },
+    ],
+  ])("runs a handed on undo again after it %s", async (_, failing) => {
+    const undo = vi.fn(async () => {}).mockImplementationOnce(failing);
+    const { clock, calls, action } = setup(async () => "loan", undo);
+    action.press();
+    await clock.advance(0);
+    action.leave();
+    const takeBack = calls.left.mock.calls[0]?.[0];
+    await expect(takeBack()).rejects.toThrow("offline");
+    await takeBack();
+    expect(undo).toHaveBeenCalledTimes(2);
+    expect(calls.settled).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves the failure of a handed on undo to whoever called it", async () => {
     const { clock, calls, action } = setup(
       async () => "loan",

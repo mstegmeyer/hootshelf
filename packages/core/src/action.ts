@@ -24,7 +24,8 @@ type ActionOptions<T> = {
   settled?(result: T): void;
   /**
    * The button is gone while its undo is still on offer. The undo passed on
-   * rejects when it fails, and can then be called again.
+   * runs once, however often it is called. It rejects when it fails, and can
+   * then be called again.
    */
   left?(undo: () => Promise<void>): void;
   /** Something failed after the button was gone, which could not show it. */
@@ -86,9 +87,17 @@ export function createAction<T>({
     if (isUnderWay() || view.phase === "idle") return;
     const ended = finish();
     if (!ended) return;
-    left?.(async () => {
+    const takeBack = async () => {
       await ended.undo();
       settled?.(ended.result);
+    };
+    let undoing: Promise<void> | null = null;
+    left?.(() => {
+      undoing ??= takeBack().catch((error) => {
+        undoing = null;
+        throw error;
+      });
+      return undoing;
     });
   };
 
