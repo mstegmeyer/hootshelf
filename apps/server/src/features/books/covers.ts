@@ -192,7 +192,8 @@ const coverTonesFilledKey = "cover_tones_filled";
 
 /**
  * Finds the tones of the covers from before tones were kept. Only a finished
- * run is remembered: after a stop the next start goes on with what is left.
+ * run is remembered: after a stop the next start goes on with what is left. So
+ * it does when none could be read, as while the covers' folder is not there.
  */
 export async function fillCoverTonesOnce(db: Db, paths: Paths) {
   if (getMeta(db, coverTonesFilledKey)) return;
@@ -201,21 +202,29 @@ export async function fillCoverTonesOnce(db: Db, paths: Paths) {
     .from(book)
     .where(and(isNotNull(book.coverPath), isNull(book.coverTone)))
     .all();
+  let read = 0;
+  let unreadable = 0;
   for (const { bookId, coverPath } of covers) {
     const file = join(paths.coversDir, fileName(coverPath, "thumb"));
+    // The book may get another cover, or go, before this one is read.
+    const hasItStill = and(eq(book.id, bookId), eq(book.coverPath, coverPath));
     const tone = await withSharp(async (sharp) =>
       toneOfThumbnail(sharp, await readFile(file)),
     ).catch((error) => {
-      console.warn(`Tone of cover ${coverPath} not found: ${error}`);
-      return null;
+      if (db.select({ id: book.id }).from(book).where(hasItStill).get()) {
+        console.warn(`Tone of cover ${coverPath} not found: ${error}`);
+        unreadable++;
+      }
+      return undefined;
     });
+    if (tone !== undefined) read++;
     if (!tone) continue;
     db.update(book)
       // For OPDS readers the book is as it was.
       .set({ coverTone: tone, updatedAt: sql`${book.updatedAt}` })
-      // The book may have got another cover while this one was read.
-      .where(and(eq(book.id, bookId), eq(book.coverPath, coverPath)))
+      .where(hasItStill)
       .run();
   }
+  if (unreadable > 0 && read === 0) return;
   setMeta(db, coverTonesFilledKey, "1");
 }

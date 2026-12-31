@@ -1,10 +1,10 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { toneOf } from "@hootshelf/core";
 import { eq } from "drizzle-orm";
 import sharp, { type Color } from "sharp";
 import { describe, expect, it, vi } from "vitest";
-import { book, reading } from "../../db/schema.ts";
+import { book, copy, reading } from "../../db/schema.ts";
 import { fillCoverTonesOnce, removeCover, saveCover } from "./covers.ts";
 import { createMatcher } from "./matches.ts";
 import { setup } from "./test-setup.ts";
@@ -44,11 +44,10 @@ async function covers() {
   const fill = () => fillCoverTonesOnce(db, paths);
   const thumbnailOf = async (id: string): Promise<string> =>
     (await call(`/books/${id}`)).body.thumbnailUrl;
+  const thumbnailFile = (coverPath: string) =>
+    join(paths.coversDir, coverPath.replace(".jpg", "-thumb.jpg"));
   const breakThumbnail = (coverPath: string) =>
-    writeFileSync(
-      join(paths.coversDir, coverPath.replace(".jpg", "-thumb.jpg")),
-      "no image",
-    );
+    writeFileSync(thumbnailFile(coverPath), "no image");
   const { id } = await addBook({ title: "Dune" });
   return {
     ...app,
@@ -58,6 +57,7 @@ async function covers() {
     forgetTones,
     fill,
     thumbnailOf,
+    thumbnailFile,
     breakThumbnail,
   };
 }
@@ -253,5 +253,46 @@ describe("filling the tones of older covers", () => {
     db.update(book).set(white).run();
     await filling;
     expect(toneOfBook(id)).toBeNull();
+  });
+
+  it("says nothing about covers that went before their turn", async () => {
+    const { db, id, save, forgetTones, fill, addBook, thumbnailFile } =
+      await covers();
+    const deleted = await addBook({ title: "Emma" });
+    const paths = [
+      await save(id, await picture(red)),
+      await save(deleted.id, await picture(red)),
+    ];
+    forgetTones();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const filling = fill();
+    db.update(book)
+      .set({ coverPath: "white.jpg" })
+      .where(eq(book.id, id))
+      .run();
+    db.delete(copy).where(eq(copy.bookId, deleted.id)).run();
+    db.delete(book).where(eq(book.id, deleted.id)).run();
+    for (const path of paths) rmSync(thumbnailFile(path));
+    await filling;
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("tries again at the next start when it could read none of them", async () => {
+    const { id, save, toneOfBook, forgetTones, fill, ...app } = await covers();
+    const coverPath = await save(id, await picture(red));
+    const thumbnail = readFileSync(app.thumbnailFile(coverPath));
+    app.breakThumbnail(coverPath);
+    forgetTones();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await fill();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    expect(toneOfBook(id)).toBeNull();
+
+    writeFileSync(app.thumbnailFile(coverPath), thumbnail);
+    await fill();
+    expectRed(toneOfBook(id));
   });
 });
