@@ -44,6 +44,7 @@ const common = {
   action: {
     undo: "Undo",
     undone: "Undone",
+    about: "{{word}}: {{about}}",
   },
   discard: {
     title: "Discard what you typed?",

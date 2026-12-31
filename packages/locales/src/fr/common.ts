@@ -46,6 +46,7 @@ export default {
   action: {
     undo: "Annuler",
     undone: "Annulé",
+    about: "{{word}} : {{about}}",
   },
   discard: {
     title: "Abandonner la saisie ?",

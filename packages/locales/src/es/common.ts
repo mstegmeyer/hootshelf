@@ -46,6 +46,7 @@ export default {
   action: {
     undo: "Deshacer",
     undone: "Deshecho",
+    about: "{{word}}: {{about}}",
   },
   discard: {
     title: "¿Descartar lo que has escrito?",

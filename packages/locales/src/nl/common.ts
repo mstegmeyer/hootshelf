@@ -46,6 +46,7 @@ export default {
   action: {
     undo: "Ongedaan maken",
     undone: "Ongedaan gemaakt",
+    about: "{{word}}: {{about}}",
   },
   discard: {
     title: "Invoer weggooien?",

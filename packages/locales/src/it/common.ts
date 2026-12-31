@@ -46,6 +46,7 @@ export default {
   action: {
     undo: "Annulla",
     undone: "Annullato",
+    about: "{{word}}: {{about}}",
   },
   discard: {
     title: "Scartare ciò che hai scritto?",

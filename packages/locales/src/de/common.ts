@@ -46,6 +46,7 @@ export default {
   action: {
     undo: "Rückgängig",
     undone: "Rückgängig gemacht",
+    about: "{{word}}: {{about}}",
   },
   discard: {
     title: "Eingaben verwerfen?",
