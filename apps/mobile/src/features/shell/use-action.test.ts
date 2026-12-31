@@ -43,6 +43,7 @@ describe("a button that is gone", () => {
       {
         message: "Returned",
         action: { label: "Undo", onPress: expect.any(Function) },
+        undoMs: actionTimes.undo,
       },
     ]);
     shown[0]?.action?.onPress();
@@ -51,24 +52,32 @@ describe("a button that is gone", () => {
     expect(shown).toHaveLength(1);
   });
 
-  it("says why that Undo failed and offers it again", async () => {
+  it("says why that Undo failed and offers it again as long", async () => {
     const undo = vi
       .fn(async () => {})
       .mockImplementationOnce(offline)
       .mockImplementationOnce(offline);
     const action = createButtonAction(
-      drawnWith({ run: async () => "loan", undo, gone: "Returned" }),
+      drawnWith({
+        run: async () => "loan",
+        undo,
+        undoMs: 10_000,
+        gone: "Returned",
+      }),
     );
     action.press();
     await answered();
     action.leave();
+    expect(shown[0]?.undoMs).toBe(10_000);
     for (const tries of [1, 2]) {
       shown.at(-1)?.action?.onPress();
       await answered();
       expect(undo).toHaveBeenCalledTimes(tries);
       expect(shown.at(-1)).toEqual({
         message: "Sorry: offline",
+        tone: "error",
         action: { label: "Try again", onPress: expect.any(Function) },
+        undoMs: 10_000,
       });
     }
     shown.at(-1)?.action?.onPress();
@@ -92,7 +101,7 @@ describe("a button that is gone", () => {
     action.press();
     action.leave();
     await answered();
-    expect(shown).toEqual([{ message: "Sorry: offline" }]);
+    expect(shown).toEqual([{ message: "Sorry: offline", tone: "error" }]);
   });
 });
 

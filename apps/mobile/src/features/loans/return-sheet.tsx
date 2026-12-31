@@ -1,4 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
+import { actionTimes, toIsoDate } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,6 +36,7 @@ export function ReturnSheet() {
     showSnackbar({
       message: t("return.done"),
       action: { label: t("return.undo"), onPress: undo },
+      undoMs: actionTimes.undo,
     });
   };
 
@@ -43,7 +44,9 @@ export function ReturnSheet() {
     const refused = saveChange((db, actor) =>
       reopenLoan(db, actor, { loanId }),
     );
-    if (refused) showSnackbar({ message: refusalMessage(refused) });
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
   };
 
   return (

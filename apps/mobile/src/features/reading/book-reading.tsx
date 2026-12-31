@@ -1,4 +1,5 @@
 import {
+  actionTimes,
   clock,
   firstLine,
   isSameDay,
@@ -413,13 +414,16 @@ function useNotFinished(
       if (refused || losesReview) return;
       showSnackbar({
         message: t("book.notFinishedDone"),
+        undoMs: actionTimes.undo,
         action: {
           label: t("finishedToast.undo"),
           onPress: () => {
             const again = saveChange((db, actor) =>
               finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
             );
-            if (again) showSnackbar({ message: refusalMessage(again) });
+            if (again) {
+              showSnackbar({ message: refusalMessage(again), tone: "error" });
+            }
           },
         },
       });

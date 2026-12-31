@@ -1,4 +1,4 @@
-import { toIsoDate, undoFinish } from "@hootshelf/core";
+import { actionTimes, toIsoDate, undoFinish } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import {
   type FinishUndone,
@@ -63,11 +63,14 @@ export function useFinish({
         );
         if (!bookKept) onLeave?.();
       } catch (error) {
-        showSnackbar({ message: errorMessage(error as Error) });
+        showSnackbar({
+          message: errorMessage(error as Error),
+          tone: "error",
+        });
       }
       refresh();
     } else if (outcome !== "discarded" && outcome !== "queued") {
-      showSnackbar({ message: refusalMessage(outcome) });
+      showSnackbar({ message: refusalMessage(outcome), tone: "error" });
     }
   };
 
@@ -90,13 +93,14 @@ export function useFinish({
     const confirm = () =>
       showSnackbar({
         message: t("finishedToast.marked", { title: book.title }),
-        action:
-          undo && finished
-            ? {
-                label: t("finishedToast.undo"),
-                onPress: () => void takeBack(book.id, finished, undo),
-              }
-            : undefined,
+        ...(undo &&
+          finished && {
+            action: {
+              label: t("finishedToast.undo"),
+              onPress: () => void takeBack(book.id, finished, undo),
+            },
+            undoMs: actionTimes.undo,
+          }),
       });
     const asked =
       finished !== undefined &&

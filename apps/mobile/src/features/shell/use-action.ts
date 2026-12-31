@@ -69,7 +69,9 @@ export function createButtonAction<T>(first: Drawn<T>) {
     undo().catch((error) =>
       showSnackbar({
         message: now.errorMessage(error),
+        tone: "error",
         action: { label: now.retryLabel, onPress: () => undoFromMessage(undo) },
+        undoMs,
       }),
     );
   };
@@ -90,9 +92,11 @@ export function createButtonAction<T>(first: Drawn<T>) {
       showSnackbar({
         message: undoable.gone,
         action: { label: now.undoLabel, onPress: () => undoFromMessage(undo) },
+        undoMs,
       });
     },
-    failedAway: (error) => showSnackbar({ message: now.errorMessage(error) }),
+    failedAway: (error) =>
+      showSnackbar({ message: now.errorMessage(error), tone: "error" }),
     clock,
     undoMs,
   });

@@ -142,6 +142,7 @@ function useMarkChange(id: string) {
     },
     onError: (error) =>
       showSnackbar({
+        tone: "error",
         message:
           error instanceof Unreachable
             ? t("mark.notSaved")
