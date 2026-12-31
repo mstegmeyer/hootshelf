@@ -20,7 +20,6 @@ type Given<T> = Pick<ActionOptions<T>, "run" | "settled"> &
   Partial<Undoable<T>> & {
     toast(options: ToastOptions): void;
     errorMessage(error: Error): string;
-    undoLabel: string;
     retryLabel: string;
   };
 
@@ -34,24 +33,15 @@ export function createButtonAction<T>(first: Given<T>) {
   let given = first;
   const undoMs = first.undo && (first.undoMs ?? actionTimes.undo);
 
-  const offerUndo = (
-    message: string,
-    label: string,
-    undo: () => Promise<void>,
-  ) =>
-    given.toast({
-      message,
-      duration: undoMs,
-      actions: [
-        {
-          label,
-          onClick: () =>
-            undo().catch((error: Error) =>
-              offerUndo(given.errorMessage(error), given.retryLabel, undo),
-            ),
-        },
-      ],
-    });
+  const takeBack = (undo: () => Promise<void>) =>
+    void undo().catch((error: Error) =>
+      given.toast({
+        message: given.errorMessage(error),
+        tone: "error",
+        duration: undoMs,
+        actions: [{ label: given.retryLabel, onClick: () => takeBack(undo) }],
+      }),
+    );
 
   const action = createAction<T>({
     run: () => given.run(),
@@ -65,9 +55,14 @@ export function createButtonAction<T>(first: Given<T>) {
       }
     },
     left: (undo) => {
-      if (given.gone) offerUndo(given.gone, given.undoLabel, undo);
+      if (!given.gone || !undoMs) return;
+      given.toast({
+        message: given.gone,
+        undo: { ms: undoMs, onClick: () => takeBack(undo) },
+      });
     },
-    failedAway: (error) => given.toast({ message: given.errorMessage(error) }),
+    failedAway: (error) =>
+      given.toast({ message: given.errorMessage(error), tone: "error" }),
     undoMs,
     clock: browserClock,
   });

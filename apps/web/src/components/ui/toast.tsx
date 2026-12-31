@@ -5,6 +5,8 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useLayoutEffect,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,7 +17,7 @@ export type ToastOptions = {
   message: string;
   /** Buttons in the toast, such as "Rate"; clicking one also closes the toast. */
   actions?: { label: string; onClick: () => void }[];
-  /** "Undo" with a ring that shows how long it is on offer; the toast stays as long. */
+  /** "Undo" with a ring that runs out over `ms`. The toast goes with it, also under the pointer. */
   undo?: { ms: number; onClick: () => void };
   /** Something failed, which must not look like a success. */
   tone?: "error";
@@ -59,6 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       nextId += 1;
       const id = nextId;
       setShown({ ...options, id });
+      if (options.undo) setTimeout(() => close(id), options.undo.ms);
       return () => close(id);
     },
     [close],
@@ -75,7 +78,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {shown && (
           <Primitive.Root
             key={shown.id}
-            duration={shown.undo?.ms ?? shown.duration}
+            // Radix would wait while the pointer is on it, which the undo does not.
+            duration={shown.undo ? Number.POSITIVE_INFINITY : shown.duration}
             onOpenChange={(open) => {
               if (!open) close(shown.id);
             }}
@@ -114,17 +118,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   {t("action.undo")}
                 </Primitive.Action>
               )}
-              <Primitive.Close
-                aria-label={t("toast.close")}
-                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
-              >
-                <X aria-hidden size={18} />
-              </Primitive.Close>
+              <CloseButton />
             </div>
           </Primitive.Root>
         )}
       </Primitive.Provider>
     </ToastContext.Provider>
+  );
+}
+
+function CloseButton() {
+  const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  // Where Radix puts the focus when it closes a toast itself, for one that is
+  // closed early or replaced.
+  useLayoutEffect(() => {
+    const viewport = button.current?.closest("ol");
+    return () => {
+      if (viewport?.contains(document.activeElement)) viewport.focus();
+    };
+  }, []);
+
+  return (
+    <Primitive.Close
+      ref={button}
+      aria-label={t("toast.close")}
+      className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
+    >
+      <X aria-hidden size={18} />
+    </Primitive.Close>
   );
 }
 

@@ -23,7 +23,6 @@ export function useAction<T>(options: ActionOptions<T>): Action {
     ...options,
     toast: useToast(),
     errorMessage: useErrorMessage(),
-    undoLabel: t("action.undo"),
     retryLabel: t("errors.retry"),
   };
   const [action] = useState(() => createButtonAction<T>(given));
