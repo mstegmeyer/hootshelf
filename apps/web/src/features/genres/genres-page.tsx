@@ -211,7 +211,7 @@ function GenrePanel({
         <FormError>{save.error && genreErrorMessage(save.error)}</FormError>
         <Button
           type="submit"
-          disabled={save.isPending}
+          pending={save.isPending}
           className="self-start max-md:h-11"
         >
           {t("save")}
