@@ -6,11 +6,19 @@ import { useTranslation } from "react-i18next";
 import { PickList } from "../../components/ui/pick-list";
 import { PickerPopup } from "../../components/ui/picker";
 import { Pill } from "../../components/ui/pill";
+import { useHeld } from "../../lib/held";
 import { type Contact, type ContactChoice, contactsQuery } from "./queries";
+
+/** Those to choose from: somebody whose deletion is held is as good as gone. */
+function usePeople() {
+  const { data: contacts = [] } = useQuery(contactsQuery);
+  const { has } = useHeld();
+  return contacts.filter(({ id }) => !has(`contact:${id}`));
+}
 
 /** The chosen person's name, or undefined while nobody is chosen. */
 export function useChosenName(value: ContactChoice | null) {
-  const { data: contacts = [] } = useQuery(contactsQuery);
+  const contacts = usePeople();
   if (!value) return undefined;
   if ("name" in value) return value.name.trim() || undefined;
   return contacts.find((c) => c.id === value.id)?.name;
@@ -33,7 +41,7 @@ export function PersonPicker({
   autoFocus?: boolean;
 }) {
   const { t } = useTranslation("contacts");
-  const { data: contacts = [] } = useQuery(contactsQuery);
+  const contacts = usePeople();
   const [open, setOpen] = useState(false);
   const chosenId = value && "id" in value ? value.id : undefined;
 

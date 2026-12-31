@@ -984,6 +984,30 @@ async function namesOf(page: Page) {
   return items.map((contact: { name: string }) => contact.name);
 }
 
+test("somebody who is being deleted is not offered", async ({ page }) => {
+  await page.clock.install();
+  await openLoans(page, "Dune");
+  await createContact(page, "Tobias");
+  await createBook(page, { title: "Momo", copy: {} });
+  await page.goto("/loans");
+  const people = page.getByRole("region", { name: "People" });
+  await button(people, "More for Tobias").click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(button(people, "Undo: Tobias deleted")).toBeVisible();
+
+  await button(page, "Lend a book").click();
+  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  await dialog.getByLabel("Search the library").fill("Momo");
+  await dialog.getByRole("button", { name: /Momo/ }).click();
+  await expect(button(dialog, "Lena K.")).toBeVisible();
+  await expect(button(dialog, "Tobias")).toHaveCount(0);
+  await button(dialog, "Someone else…").click();
+  await page
+    .getByRole("combobox", { name: "Find or add a person" })
+    .fill("Tob");
+  await expect(page.getByRole("option", { name: "Tobias" })).toHaveCount(0);
+});
+
 test("somebody with loans, also returned ones, is not deleted", async ({
   page,
 }) => {
