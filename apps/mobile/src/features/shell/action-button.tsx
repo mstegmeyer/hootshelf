@@ -1,4 +1,4 @@
-import type { ActionPhase, ActionView } from "@hootshelf/core";
+import type { ActionPhase } from "@hootshelf/core";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,7 +13,6 @@ import Animated, {
   LayoutAnimationConfig,
 } from "react-native-reanimated";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { useErrorMessage } from "../server/call.ts";
 import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
 import { feel } from "./feel.ts";
@@ -59,8 +58,7 @@ export function ActionButton({
   const { t } = useTranslation("common");
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const errorMessage = useErrorMessage();
-  const { phase, error } = action;
+  const { phase, error, errorMessage } = action;
 
   const [before, setBefore] = useState<ActionWord>("idle");
   const word = actionWord(phase, before);
@@ -157,11 +155,10 @@ function Mark({
  * Why the action failed, for the place under or beside its button. It is only
  * shown: the button has spoken it, wherever this stands.
  */
-export function ActionReason({ action }: { action: ActionView }) {
+export function ActionReason({ action }: { action: ButtonAction }) {
   const styles = useThemed(themedStyles);
-  const errorMessage = useErrorMessage();
   if (!action.error) return null;
-  return <Text style={styles.reason}>{errorMessage(action.error)}</Text>;
+  return <Text style={styles.reason}>{action.errorMessage(action.error)}</Text>;
 }
 
 const themedStyles = themed((colors) =>

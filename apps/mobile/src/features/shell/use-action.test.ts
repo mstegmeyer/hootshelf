@@ -86,6 +86,26 @@ describe("a button that is gone", () => {
     expect(shown).toHaveLength(3);
   });
 
+  it("does not offer again what was refused for good", async () => {
+    const action = createButtonAction(
+      drawnWith({
+        run: async () => "loan",
+        undo: () => Promise.reject(new Error("lent again")),
+        gone: "Returned",
+        isFinal: ({ message }) => message === "lent again",
+      }),
+    );
+    action.press();
+    await answered();
+    action.leave();
+    shown[0]?.action?.onPress();
+    await answered();
+    expect(shown[1]).toEqual({
+      message: "Sorry: lent again",
+      tone: "error",
+    });
+  });
+
   it("leaves nothing without a message", async () => {
     const action = createButtonAction(
       drawnWith({ run: async () => "loan", undo: async () => {} }),
@@ -103,6 +123,20 @@ describe("a button that is gone", () => {
     await answered();
     expect(shown).toEqual([{ message: "Sorry: offline", tone: "error" }]);
   });
+});
+
+it("starts over and says why at the bottom when trying again cannot help", async () => {
+  const action = createButtonAction(
+    drawnWith({
+      run: () => Promise.reject(new Error("no such loan")),
+      isFinal: ({ message }) => message === "no such loan",
+    }),
+  );
+  action.press();
+  await answered();
+  expect(shown).toEqual([{ message: "Sorry: no such loan", tone: "error" }]);
+  await vi.advanceTimersByTimeAsync(actionTimes.done);
+  expect(action.view()).toEqual({ phase: "idle", error: null });
 });
 
 describe("what it was last drawn with", () => {

@@ -25,6 +25,13 @@ export type ActionOptions<T> = {
   run(): Promise<T>;
   /** The data is final: the offer to undo is over or was used, or there is none. */
   settled?(result: T): void;
+  /** Why it failed, where `useErrorMessage` has no words of its own. */
+  errorMessage?(error: Error): string;
+  /**
+   * Whether trying again cannot help. The button starts over then, and the
+   * reason comes at the bottom.
+   */
+  isFinal?(error: Error): boolean;
 } & (Undoable<T> | { [Key in keyof Undoable<T>]?: undefined });
 
 /** What `useAction` returns, for `ActionButton` to draw. */
@@ -32,6 +39,7 @@ export type ButtonAction = ActionView & {
   press(): void;
   /** How long the undo is on offer; missing when there is none. */
   undoMs?: number;
+  errorMessage(error: Error): string;
 };
 
 type Drawn<T> = {
@@ -56,13 +64,19 @@ export function createButtonAction<T>(first: Drawn<T>) {
   const undoMs =
     first.options.undo && (first.options.undoMs ?? actionTimes.undo);
 
+  const isFinal = (error: Error) => now.options.isFinal?.(error) ?? false;
   const undoFromMessage = (undo: () => Promise<void>) => {
     undo().catch((error) =>
       showSnackbar({
         message: now.errorMessage(error),
         tone: "error",
-        action: { label: now.retryLabel, onPress: () => undoFromMessage(undo) },
-        undoMs,
+        ...(!isFinal(error) && {
+          action: {
+            label: now.retryLabel,
+            onPress: () => undoFromMessage(undo),
+          },
+          undoMs,
+        }),
       }),
     );
   };
@@ -70,6 +84,7 @@ export function createButtonAction<T>(first: Drawn<T>) {
   const action = createAction<T>({
     run: () => now.options.run(),
     undo: first.options.undo && (async (result) => undoable?.undo(result)),
+    isFinal,
     settled(result) {
       try {
         now.options.settled?.(result);
@@ -100,15 +115,22 @@ export function createButtonAction<T>(first: Drawn<T>) {
  */
 export function useAction<T>(options: ActionOptions<T>): ButtonAction {
   const { t } = useTranslation("common");
+  const commonMessage = useErrorMessage();
+  const { errorMessage = commonMessage } = options;
   const drawn: Drawn<T> = {
     options,
     undoLabel: t("action.undo"),
     retryLabel: t("errors.retry"),
-    errorMessage: useErrorMessage(),
+    errorMessage,
   };
   const [action] = useState(() => createButtonAction(drawn));
   useLayoutEffect(() => action.drawn(drawn));
   useEffect(() => action.leave, [action]);
   const view = useSyncExternalStore(action.subscribe, action.view);
-  return { ...view, press: action.press, undoMs: action.undoMs };
+  return {
+    ...view,
+    press: action.press,
+    undoMs: action.undoMs,
+    errorMessage,
+  };
 }
