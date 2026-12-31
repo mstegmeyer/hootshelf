@@ -12,11 +12,11 @@ const markedAfter = 2000;
 
 /**
  * The read-throughs, progress entries, loans and copies with changes that have
- * been waiting to be sent for a while.
+ * been waiting to be sent for a while. For a whole list, not for each row.
  */
 export function useWaitingIds() {
   const [until, setUntil] = useState(() => Date.now() - markedAfter);
-  const next = useLocalData((db) => queuedNext(db, until));
+  const next = useLocalData((db) => queuedNext(db, until, Date.now()));
   useEffect(() => {
     if (next === null) return;
     const timer = setTimeout(
@@ -25,7 +25,7 @@ export function useWaitingIds() {
     );
     return () => clearTimeout(timer);
   }, [next]);
-  return useLocalData((db) => waitingIds(db, until));
+  return useLocalData((db) => waitingIds(db, until, Date.now()));
 }
 
 /**

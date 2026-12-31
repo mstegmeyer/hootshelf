@@ -66,16 +66,34 @@ describe("what screens need", () => {
         page,
       });
     };
-    expect(queuedNext(h.db, at(0))).toBeNull();
+    expect(queuedNext(h.db, at(0), at(9))).toBeNull();
     const first = log(5, 200);
     const second = log(7, 210);
 
-    expect(waitingIds(h.db, at(4)).progress).toEqual(new Set());
-    expect(waitingIds(h.db, at(5)).progress).toEqual(new Set([first]));
-    expect(waitingIds(h.db, at(7)).progress).toEqual(new Set([first, second]));
-    expect(queuedNext(h.db, at(4))).toBe(at(5));
-    expect(queuedNext(h.db, at(5))).toBe(at(7));
-    expect(queuedNext(h.db, at(7))).toBeNull();
+    expect(waitingIds(h.db, at(4), at(9)).progress).toEqual(new Set());
+    expect(waitingIds(h.db, at(5), at(9)).progress).toEqual(new Set([first]));
+    expect(waitingIds(h.db, at(7), at(9)).progress).toEqual(
+      new Set([first, second]),
+    );
+    expect(queuedNext(h.db, at(4), at(9))).toBe(at(5));
+    expect(queuedNext(h.db, at(5), at(9))).toBe(at(7));
+    expect(queuedNext(h.db, at(7), at(9))).toBeNull();
+  });
+
+  test("marks what was made before the clock was set back", async () => {
+    const h = await setup();
+    const at = (hour: number) => Date.UTC(2026, 10, 20, hour);
+    vi.useFakeTimers({ toFake: ["Date"], now: at(12) });
+    const early = logProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+
+    expect(waitingIds(h.db, at(9), at(10)).progress).toEqual(new Set([early]));
+    expect(waitingIds(h.db, at(9), at(12)).progress).toEqual(new Set());
+    expect(queuedNext(h.db, at(9), at(10))).toBeNull();
+    expect(queuedNext(h.db, at(9), at(12))).toBe(at(12));
   });
 
   test("lists a refused change with what was typed into it", async () => {

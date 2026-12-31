@@ -2,7 +2,7 @@
 // the "Not sent" list, with what the person can do there.
 
 import type { ReadFormat } from "@hootshelf/core";
-import { and, asc, count, eq, gt, lte, min } from "drizzle-orm";
+import { and, asc, count, eq, gt, lte, min, or } from "drizzle-orm";
 import { rowOf, takeOut, waiting } from "./queue-send.ts";
 import {
   type ActiveStatus,
@@ -27,13 +27,19 @@ export function waitingCount(db: LocalDb) {
   );
 }
 
-/** When the first change after the moment `since` was made. */
-export function queuedNext(db: LocalDb, since: number): number | null {
+/** When the first change after the moment `since` was made, up to `now`. */
+export function queuedNext(
+  db: LocalDb,
+  since: number,
+  now: number,
+): number | null {
   return (
     db
       .select({ at: min(queuedChange.queuedAt) })
       .from(queuedChange)
-      .where(gt(queuedChange.queuedAt, since))
+      .where(
+        and(gt(queuedChange.queuedAt, since), lte(queuedChange.queuedAt, now)),
+      )
       .get()?.at ?? null
   );
 }
@@ -43,9 +49,14 @@ export function queuedNext(db: LocalDb, since: number): number | null {
  * server has not confirmed: changes still waiting to be sent create or change
  * them, or a refused change did and no pull has brought the server's rows
  * since. A read-through counts when progress waits to be added to it. Changes
- * made after the moment `until` do not count.
+ * made after the moment `until` do not count, unless they are later than `now`:
+ * the clock has been set back since, and nobody knows how long they wait.
  */
-export function waitingIds(db: LocalDb, until = Number.MAX_SAFE_INTEGER) {
+export function waitingIds(
+  db: LocalDb,
+  until = Number.MAX_SAFE_INTEGER,
+  now = Number.MAX_SAFE_INTEGER,
+) {
   const ids = {
     readings: new Set<string>(),
     progress: new Set<string>(),
@@ -62,7 +73,9 @@ export function waitingIds(db: LocalDb, until = Number.MAX_SAFE_INTEGER) {
   const unconfirmed = db
     .select()
     .from(queuedChange)
-    .where(lte(queuedChange.queuedAt, until))
+    .where(
+      or(lte(queuedChange.queuedAt, until), gt(queuedChange.queuedAt, now)),
+    )
     .orderBy(asc(queuedChange.seq))
     .all()
     .map(asChange)
