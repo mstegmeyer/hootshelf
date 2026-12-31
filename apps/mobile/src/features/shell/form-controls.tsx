@@ -343,7 +343,9 @@ const themedStyles = themed((colors) =>
     },
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     button: {
-      height: 50,
+      minHeight: 50,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
       marginTop: 4,
       borderRadius: 12,
       backgroundColor: colors.accent,
@@ -354,7 +356,13 @@ const themedStyles = themed((colors) =>
     danger: { backgroundColor: colors.danger },
     pressedDanger: { opacity: 0.85 },
     buttonDisabled: { opacity: 0.6 },
-    buttonLabel: { fontSize: 16, fontWeight: "600", color: colors.onAccent },
+    buttonLabel: {
+      flexShrink: 1,
+      textAlign: "center",
+      fontSize: 16,
+      fontWeight: "600",
+      color: colors.onAccent,
+    },
     secondary: {
       borderWidth: 1,
       borderColor: colors.control,
