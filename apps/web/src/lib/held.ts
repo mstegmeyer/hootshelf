@@ -82,6 +82,11 @@ export function createHeldDeletions(queryClient: QueryClient) {
       void store.flush(options);
       await Promise.allSettled(underWay);
     },
+    /** As `flush`, for the deletions that the thing is in. */
+    async send(key: HeldKey) {
+      void store.send(key);
+      await Promise.allSettled(underWay);
+    },
     hold(
       { keys, name, send, refresh, message, errorMessage }: HoldOptions,
       shown: Shown,

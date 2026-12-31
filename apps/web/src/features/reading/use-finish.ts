@@ -15,6 +15,7 @@ import { useClearStatus } from "./clear-status";
 import { formatsOf, useFormatQuestion } from "./format-question";
 import { type CurrentReading, type MyReading, refreshReading } from "./queries";
 import { useReviewDialog } from "./review";
+import { useSendRemoved } from "./use-logged";
 
 type FinishedBook = { id: string; title: string };
 /** The current read-through before the finish, null for none. */
@@ -51,7 +52,7 @@ export function useConfirmFinished() {
           }),
         );
       } else {
-        await clearStatus(bookId);
+        await clearStatus(bookId, { id: finishedId, status: "read" });
       }
     } catch (error) {
       toast({ message: errorMessage(error as Error), tone: "error" });
@@ -139,15 +140,18 @@ export function useConfirmFinished() {
 export function useFinish() {
   const queryClient = useQueryClient();
   const confirmFinished = useConfirmFinished();
+  const sendRemoved = useSendRemoved();
 
   return useMutation({
-    mutationFn: ({ book }: { book: FinishedBook; before: Before }) =>
-      unwrap(
+    mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
+      await sendRemoved(book.id);
+      return unwrap(
         api.reading.books[":bookId"].finish.$post({
           param: { bookId: book.id },
           json: { date: todayIso() },
         }),
-      ),
+      );
+    },
     onSuccess: (state, { book, before }) => {
       void confirmFinished({ book, before, state });
       return refreshReading(queryClient);

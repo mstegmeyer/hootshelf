@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type HeldKey, useHeld } from "../../lib/held";
+import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { type CurrentReading, myReadingQuery } from "./queries";
 
 type Reached = Pick<CurrentReading, "page" | "time">;
@@ -12,6 +12,15 @@ export const entryKeys = (
   bookId: string,
   entryId: string,
 ): [entry: HeldKey, book: HeldKey] => [`entry:${entryId}`, `entry:${bookId}`];
+
+/**
+ * Sends the removed entries of a book before it is finished: a removal of one
+ * at the very end that comes later would take the finish back.
+ */
+export function useSendRemoved() {
+  const { send } = useHeldDeletions();
+  return (bookId: string) => send(`entry:${bookId}`);
+}
 
 /**
  * The entries of a book being read, those of them that count, and how far

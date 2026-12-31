@@ -70,6 +70,11 @@ export function createHeldStore(clock: Clock) {
     return entry.answered;
   };
 
+  // Settled, because a `failed` that throws must not end the wait early.
+  const sendAll = async (some: Entry[], leaving: boolean) => {
+    await Promise.allSettled(some.map((entry) => sendOnce(entry, leaving)));
+  };
+
   return {
     /**
      * Does nothing, and returns false, when all of it is held already, as
@@ -102,10 +107,12 @@ export function createHeldStore(clock: Clock) {
     },
     /** Sends everything now, and waits for what is already being sent. */
     async flush({ leaving } = { leaving: false }) {
-      // Settled, because a `failed` that throws must not end the wait early.
-      await Promise.allSettled(
-        [...entries].map((entry) => sendOnce(entry, leaving)),
-      );
+      await sendAll([...entries], leaving);
+    },
+    /** As `flush`, for the deletions that the thing is in. */
+    async send(key: string) {
+      const some = [...entries].filter(({ held }) => held.keys.includes(key));
+      await sendAll(some, false);
     },
     keys: () => keys,
     /** Those whose deletion is being sent, which no undo brings back. */

@@ -1,5 +1,6 @@
 import {
   clock,
+  finishesBook,
   fromIsoDate,
   outrankedBy,
   percent,
@@ -7,7 +8,7 @@ import {
 } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -29,7 +30,7 @@ import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
-import { entryKeys, useLogged } from "./use-logged";
+import { entryKeys, useLogged, useSendRemoved } from "./use-logged";
 
 /**
  * Logs progress on a book, or finishes it: with "I finished the book" or by
@@ -77,6 +78,8 @@ export function ProgressDialog({
   const [noted, setNoted] = useState(false);
 
   const { hold } = useHeld();
+  const sendRemoved = useSendRemoved();
+  const summary = useRef<HTMLElement>(null);
   const { entries, logged, ...last } = useLogged(book.id, { page, time }, open);
   const newPage = typedPage ?? String(last.page ?? "");
   const newTime = typedTime === undefined ? last.time : typedTime;
@@ -108,8 +111,11 @@ export function ProgressDialog({
 
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
-    mutationFn: (mode: "save" | "finish") => {
+    mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
+      if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
+        await sendRemoved(book.id);
+      }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
       return unwrap(
@@ -332,7 +338,10 @@ export function ProgressDialog({
               aria-labelledby={`${pageId}-entries`}
               className="group border-border border-y"
             >
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden">
+              <summary
+                ref={summary}
+                className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden"
+              >
                 <span id={`${pageId}-entries`} className="font-semibold">
                   {t("progress.entries")}
                 </span>
@@ -358,6 +367,12 @@ export function ProgressDialog({
                         key={entry.id}
                         held={entryKeys(book.id, entry.id)[0]}
                         label={t("progress.entryRemoved", { place: text })}
+                        // "Save" is next, where Enter would log page 0.
+                        focusAfter={
+                          logged.length === 0
+                            ? () => summary.current
+                            : undefined
+                        }
                         className="flex items-center justify-between gap-3 py-1 pr-1.5 pl-3.5"
                       >
                         <span className="flex flex-col text-sm leading-5">

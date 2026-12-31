@@ -207,6 +207,17 @@ describe("flush", () => {
     expect(send).toHaveBeenCalledWith({ leaving: true });
   });
 
+  it("sends only the deletions that a thing is in", async () => {
+    store.hold({ keys: ["entry:1", "entry:book"], send, failed });
+    store.hold({ keys: ["entry:2", "entry:book"], send, failed });
+    store.hold({ keys: ["loan:1"], send, failed });
+    await store.send("entry:book");
+    expect(send).toHaveBeenCalledTimes(2);
+    expect([...store.keys()]).toEqual(["loan:1"]);
+    await store.send("entry:book");
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("sends before it returns, because a page that is left does not wait", () => {
     store.hold({ keys: ["loan:1"], send, failed });
     store.hold({ keys: ["loan:2"], send, failed });
