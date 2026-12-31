@@ -139,7 +139,7 @@ export function BookPage() {
           onChooseCover={() => setDialog("cover")}
         />
         <div className="min-w-0 empty:hidden xl:col-start-1">
-          <YourReading book={book} />
+          <YourReading key={book.id} book={book} />
         </div>
         <aside className="flex flex-col gap-4 empty:hidden max-xl:contents xl:col-start-2 xl:row-span-3 xl:row-start-1">
           <BookAside book={book} />
