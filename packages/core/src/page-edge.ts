@@ -29,8 +29,9 @@ function reach(
 }
 
 /**
- * The place after dragging the edge of the page, at a whole step. `moved` is
- * the way as a share of the bar's width.
+ * The place after dragging the edge of the page. It stops at whole steps, but
+ * at the far end one step before the end of the book, which for an audiobook
+ * is seldom a whole minute. `moved` is the way as a share of the bar's width.
  */
 export function dragged(from: number, moved: number, edge: Edge): number {
   if (moved === 0) return from;

@@ -21,6 +21,12 @@ describe("dragged", () => {
     expect(dragged(90_000, 0.1, audiobook)).toBe(180_000);
   });
 
+  it("stops one step before the end of a length that is no whole number of steps", () => {
+    const odd = { total: 630_000, grain: 60_000 };
+    expect(dragged(90_000, 0.5, odd)).toBe(420_000);
+    expect(dragged(90_000, 1, odd)).toBe(570_000);
+  });
+
   it("keeps a place between two steps that was not moved", () => {
     expect(dragged(90_000, 0, audiobook)).toBe(90_000);
   });
