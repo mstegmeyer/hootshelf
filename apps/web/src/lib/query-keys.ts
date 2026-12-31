@@ -240,3 +240,18 @@ export const invalidate = (
       queryClient.invalidateQueries({ queryKey }),
     ),
   );
+
+/**
+ * `invalidate` after a held deletion, which may be sent when the thing's own
+ * list is no longer on the screen. Fetches that list too, or it would show the
+ * thing for a moment on the way back.
+ */
+export const invalidateHeld = (
+  queryClient: QueryClient,
+  group: InvalidationGroup,
+  list: QueryKey,
+) =>
+  Promise.all([
+    invalidate(queryClient, group),
+    queryClient.refetchQueries({ queryKey: list, type: "inactive" }),
+  ]);

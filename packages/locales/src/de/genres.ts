@@ -17,6 +17,7 @@ export default {
   deleteText_other:
     "{{count}} Bücher haben dieses Genre. Sie haben dann keines mehr.",
   deleteSubmit: "Löschen",
+  deleted: "{{name}} gelöscht",
   exists: "Es gibt schon ein Genre mit diesem Namen.",
   books_one: "{{count}} Buch",
   books_other: "{{count}} Bücher",

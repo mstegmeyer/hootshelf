@@ -11,6 +11,7 @@ Older versions are described on the
 ### Highlights
 
 - **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
+- **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
 
 ## 1.2.1
 

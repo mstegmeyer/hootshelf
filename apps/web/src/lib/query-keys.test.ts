@@ -1,8 +1,9 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type InvalidationGroup,
   invalidate,
+  invalidateHeld,
   invalidations,
   queryKeys,
 } from "./query-keys";
@@ -227,5 +228,26 @@ describe("invalidations", () => {
       expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     }
     expect(client.getQueryState(kept)?.isInvalidated).toBe(false);
+  });
+
+  it("fetches a deleted thing's list again when no page shows it", async () => {
+    const client = new QueryClient();
+    const genres = vi.fn(async () => ["crime"]);
+    const report = vi.fn(async () => "report");
+    const statistics = queryKeys.statistics.members();
+    await client.prefetchQuery({
+      queryKey: queryKeys.genres.all,
+      queryFn: genres,
+    });
+    await client.prefetchQuery({ queryKey: statistics, queryFn: report });
+
+    await invalidateHeld(client, "genres", queryKeys.genres.all);
+
+    expect(genres).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(queryKeys.genres.all)?.isInvalidated).toBe(
+      false,
+    );
+    expect(report).toHaveBeenCalledOnce();
+    expect(client.getQueryState(statistics)?.isInvalidated).toBe(true);
   });
 });
