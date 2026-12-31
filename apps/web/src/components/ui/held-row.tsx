@@ -67,7 +67,7 @@ export function HeldRow({
   slimClassName?: string;
   children: ReactNode;
 }) {
-  const { subscribe, keys, sending } = useHeldDeletions();
+  const { subscribe, keys, sending, announce } = useHeldDeletions();
   const isHeld = useSyncExternalStore(subscribe, () => keys().has(held));
   const isSending = useSyncExternalStore(subscribe, () => sending().has(held));
   const state = isSending ? "gone" : isHeld ? "slim" : "whole";
@@ -79,6 +79,7 @@ export function HeldRow({
   useLayoutEffect(() => {
     if (shown.current === state) return;
     shown.current = state;
+    announce(state === "slim" ? label : "");
     const element = row.current;
     if (!element) return;
     // What had the focus is gone and has left it to the page or to the dialog
@@ -97,7 +98,7 @@ export function HeldRow({
     } else if (isFocusFree || document.activeElement === focusLeftOn.current) {
       focusIn(element);
     }
-  }, [state]);
+  }, [state, label, announce]);
 
   const slim = state === "slim" && (
     <div
@@ -106,10 +107,7 @@ export function HeldRow({
         slimClassName,
       )}
     >
-      <span
-        role="status"
-        className="min-w-0 break-words text-ink-muted text-sm leading-5 motion-safe:animate-word-in"
-      >
+      <span className="min-w-0 break-words text-ink-muted text-sm leading-5 motion-safe:animate-word-in">
         {label}
       </span>
       <Undo held={held} label={label} hadFocus={undoHadFocus} />

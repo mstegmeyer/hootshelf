@@ -107,10 +107,15 @@ test("a deletion can be taken back, and leaving the page sends it", async ({
   await deleteFantasy(page);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(fantasy(page)).toHaveCount(0);
-  await expect(genres(page).getByRole("status")).toHaveText("Fantasy deleted");
+  await expect(genres(page).getByText("Fantasy deleted")).toBeVisible();
+  const announced = page
+    .locator("[aria-live=polite]")
+    .filter({ hasText: "Fantasy deleted" });
+  await expect(announced).toHaveCount(1);
   await undo(page).click();
   await expect(fantasy(page)).toBeVisible();
   await expect(undo(page)).toHaveCount(0);
+  await expect(announced).toHaveCount(0);
   expect(await genreKeys(page)).toContain("fantasy");
 
   await deleteFantasy(page);

@@ -127,9 +127,12 @@ export function createHeldDeletions(queryClient: QueryClient) {
   };
 }
 
-export const HeldContext = createContext<ReturnType<
-  typeof createHeldDeletions
-> | null>(null);
+type HeldDeletions = ReturnType<typeof createHeldDeletions> & {
+  /** Tells a screen reader what has become of a row. */
+  announce(text: string): void;
+};
+
+export const HeldContext = createContext<HeldDeletions | null>(null);
 
 export function useHeldDeletions() {
   const deletions = useContext(HeldContext);

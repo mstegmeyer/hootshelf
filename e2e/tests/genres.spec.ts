@@ -72,7 +72,7 @@ test("adding, renaming and deleting genres", async ({ page }) => {
     .getByRole("button", { name: "Delete genre" })
     .click();
   await expect(list.getByRole("button", { name: /^Krimi/ })).toHaveCount(0);
-  await expect(list.getByRole("status")).toHaveText("Krimi deleted");
+  await expect(list.getByText("Krimi deleted")).toBeVisible();
   // The book keeps the genre until the deletion is sent, here by leaving.
   const bookGenre = async () => {
     const res = await page.request.get(`/api/v1/books/${book.id}`);

@@ -43,7 +43,11 @@ export function AppShell() {
 /** Keeps the deletions that wait while the pages inside change. */
 function HeldProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [deletions] = useState(() => createHeldDeletions(queryClient));
+  const [announced, announce] = useState("");
+  const [deletions] = useState(() => ({
+    ...createHeldDeletions(queryClient),
+    announce,
+  }));
   useEffect(() => {
     const leave = () => void deletions.flush({ leaving: true });
     window.addEventListener("pagehide", leave);
@@ -53,7 +57,15 @@ function HeldProvider({ children }: { children: ReactNode }) {
       leave();
     };
   }, [deletions]);
-  return <HeldContext value={deletions}>{children}</HeldContext>;
+  return (
+    <HeldContext value={deletions}>
+      {children}
+      {/* Always there: one that comes together with its text is often not read. */}
+      <p aria-live="polite" className="sr-only">
+        {announced}
+      </p>
+    </HeldContext>
+  );
 }
 
 /** One keydown listener for every signed-in page. */
