@@ -73,10 +73,12 @@ describe("holding", () => {
     await clock.advance(9_999);
     const listener = vi.fn();
     store.subscribe(listener);
+    const held = store.keys();
     const none = store.sending();
     expect(none.size).toBe(0);
     await clock.advance(1);
     expect([...store.sending()]).toEqual(["loan:1"]);
+    expect(store.keys()).toBe(held);
     expect(store.sending()).not.toBe(none);
     expect(listener).toHaveBeenCalledOnce();
     sent.resolve();

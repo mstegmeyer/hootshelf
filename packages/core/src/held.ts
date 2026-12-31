@@ -31,6 +31,11 @@ export function createHeldStore(clock: Clock) {
 
   const entriesChanged = () => {
     keys = keysOf([...entries]);
+    sendingChanged();
+  };
+
+  // Not `keys`, which stay the same: whoever only shows those need not look.
+  const sendingChanged = () => {
     sending = keysOf([...entries].filter((entry) => entry.isSent));
     for (const listener of listeners) listener();
   };
@@ -60,7 +65,7 @@ export function createHeldStore(clock: Clock) {
       // Before `send` is called, which may undo or flush.
       entry.isSent = true;
       entry.answered = deliver(entry, leaving);
-      entriesChanged();
+      sendingChanged();
     }
     return entry.answered;
   };
