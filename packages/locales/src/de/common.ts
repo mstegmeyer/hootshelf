@@ -43,6 +43,10 @@ export default {
     noFileChosen: "Keine Datei gewählt",
     required: "Pflichtfeld",
   },
+  action: {
+    undo: "Rückgängig",
+    undone: "Rückgängig gemacht",
+  },
   discard: {
     title: "Eingaben verwerfen?",
     text: "Wenn du dieses Fenster schließt, gehen deine Eingaben verloren.",

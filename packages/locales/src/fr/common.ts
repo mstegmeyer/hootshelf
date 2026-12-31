@@ -43,6 +43,10 @@ export default {
     noFileChosen: "Aucun fichier choisi",
     required: "Obligatoire",
   },
+  action: {
+    undo: "Annuler",
+    undone: "Annulé",
+  },
   discard: {
     title: "Abandonner la saisie ?",
     text: "Si vous fermez cette fenêtre, ce que vous avez saisi sera perdu.",
