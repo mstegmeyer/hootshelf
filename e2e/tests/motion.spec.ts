@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
 import { finishBook } from "../reading.ts";
@@ -6,7 +7,8 @@ import { toasts } from "../toast.ts";
 
 test.use({ reducedMotion: "no-preference" });
 
-type Motion = { name: string; changes: string[]; ms: number };
+/** `name` is the animation's, or "rotate of svg" for a transition. */
+type Motion = { name: string; changes: string[]; ms: number; delay: number };
 
 /** The time of a fade, in milliseconds. */
 const quick = 160;
@@ -17,6 +19,17 @@ const placeOrSize =
 const isRing = ({ name }: Motion) => name.startsWith("ring-");
 const moves = ({ changes }: Motion) =>
   changes.some((property) => placeOrSize.test(property));
+
+/** The mark on a new place, which first stays for a while. */
+const mark = { ms: quick, delay: actionTimes.done };
+
+/** Nothing else starts late, apart from what comes with the ring of a button. */
+const startsLate = ({ name, delay }: Motion) =>
+  delay !== 0 && delay !== actionTimes.spinner && name !== "added";
+
+/** The last time and delay of each, by name. */
+const byName = (seen: Motion[]) =>
+  Object.fromEntries(seen.map(({ name, ms, delay }) => [name, { ms, delay }]));
 
 /** Notes every animation and transition that runs on the page from now on. */
 async function watchMotion(page: Page) {
@@ -31,19 +44,22 @@ async function watchMotion(page: Page) {
         if (noted.has(animation) || animation.playState !== "running") continue;
         noted.add(animation);
         const effect = animation.effect as KeyframeEffect;
+        const target = effect.target;
+        const timing = effect.getComputedTiming();
         const about = ["offset", "computedOffset", "easing", "composite"];
         (
           window as unknown as { noteMotion: (motion: Motion) => void }
         ).noteMotion({
           name:
-            animation instanceof CSSAnimation
-              ? animation.animationName
-              : "transition",
+            animation instanceof CSSTransition
+              ? `${animation.transitionProperty} of ${target?.closest("[role]")?.role ?? target?.localName}`
+              : (animation as CSSAnimation).animationName,
           changes: effect
             .getKeyframes()
             .flatMap((frame) => Object.keys(frame))
             .filter((key) => !about.includes(key)),
-          ms: Number(effect.getComputedTiming().duration),
+          ms: Number(timing.duration),
+          delay: Number(timing.delay),
         });
       }
       requestAnimationFrame(look);
@@ -116,8 +132,13 @@ test.describe("with reduced motion", () => {
     expect(others.filter((motion) => moves(motion) && motion.ms > 1)).toEqual(
       [],
     );
-    // Something was there to be seen.
-    expect(others).not.toEqual([]);
+    expect(others.filter(startsLate)).toEqual([]);
+    // What moves may be over before anybody can look; its fades are not.
+    expect(byName(others)).toMatchObject({
+      "fade-in": { ms: quick, delay: 0 },
+      "background-color of switch": { ms: quick, delay: 0 },
+      added: mark,
+    });
   });
 
   test("the ring of a button at work keeps turning", async ({ page }) => {
@@ -146,10 +167,22 @@ test("everything moves by the same few times", async ({ page, isMobile }) => {
   await useTheApp(page, isMobile);
 
   const others = seen.filter((motion) => !isRing(motion));
-  const moving = others.filter(moves).map(({ ms }) => ms);
-  expect(new Set(moving)).toEqual(new Set([370, 520, 600]));
-  const fading = others.filter((motion) => !moves(motion));
-  expect(new Set(fading.map(({ ms }) => ms))).toEqual(new Set([quick]));
+  expect(byName(others)).toMatchObject({
+    "toast-in": { ms: 600, delay: 0 },
+    "fade-in": { ms: quick, delay: 0 },
+    "width of div": { ms: 520, delay: 0 },
+    "translate of switch": { ms: 370, delay: 0 },
+    "background-color of switch": { ms: quick, delay: 0 },
+    added: mark,
+    ...(isMobile && { "rotate of svg": { ms: 370, delay: 0 } }),
+  });
+  expect(others.filter(startsLate)).toEqual([]);
+  const springs = [370, 520, 600];
+  expect(
+    others.filter((motion) =>
+      moves(motion) ? !springs.includes(motion.ms) : motion.ms !== quick,
+    ),
+  ).toEqual([]);
 });
 
 test("a message takes a click while it is still arriving", async ({ page }) => {
