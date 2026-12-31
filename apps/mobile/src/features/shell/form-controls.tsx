@@ -70,12 +70,14 @@ export const buttonSpring = { mass: 1, stiffness: 1400, damping: 67 };
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * A button that gives way under the finger. It stays enabled while `busy` and
- * only ignores presses, so that a screen reader or a keyboard keeps its place.
+ * A button that gives way under the finger. While `busy` or `resting` it stays
+ * enabled and only ignores presses, so that a screen reader or a keyboard keeps
+ * its place.
  */
 export function SpringPressable({
   label,
   busy = false,
+  resting = false,
   disabled = false,
   style,
   pressedStyle,
@@ -85,6 +87,8 @@ export function SpringPressable({
   /** What a screen reader says. */
   label: string;
   busy?: boolean;
+  /** Takes no press for a moment although nothing is under way. */
+  resting?: boolean;
   disabled?: boolean;
   style: StyleProp<ViewStyle>;
   pressedStyle: StyleProp<ViewStyle>;
@@ -92,6 +96,7 @@ export function SpringPressable({
   children: ReactNode;
 }) {
   const still = useReducedMotion();
+  const ignoresPress = busy || resting;
   const [pressed, setPressed] = useState(false);
   const pressedIn = useAnimatedStyle(() => ({
     transform: [
@@ -102,12 +107,13 @@ export function SpringPressable({
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: disabled || busy, busy }}
-      // `false` would overwrite the state above, which says more while busy.
-      disabled={(disabled && !busy) || undefined}
-      onPressIn={() => setPressed(true)}
+      accessibilityState={{ disabled: disabled || ignoresPress, busy }}
+      // `false` would overwrite the state above, which knows more.
+      disabled={(disabled && !ignoresPress) || undefined}
+      // Asked only now, so that the press that starts the work is still seen.
+      onPressIn={() => setPressed(!ignoresPress)}
       onPressOut={() => setPressed(false)}
-      onPress={busy ? undefined : onPress}
+      onPress={ignoresPress ? undefined : onPress}
       style={[style, pressed && pressedStyle, pressedIn]}
     >
       {children}

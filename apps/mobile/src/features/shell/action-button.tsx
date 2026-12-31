@@ -81,11 +81,8 @@ export function ActionButton({
     const what = felt[phase];
     if (what) feel(what);
   }, [phase]);
-  useAnnounce(
-    error
-      ? errorMessage(error)
-      : (word === "done" || word === "undone") && spoken,
-  );
+  const isOver = word === "done" || word === "undone";
+  useAnnounce(error ? errorMessage(error) : isOver && spoken);
 
   const failed = word === "retry";
   const primary = variant === "primary";
@@ -96,6 +93,7 @@ export function ActionButton({
     <SpringPressable
       label={spoken}
       busy={phase === "pressed" || phase === "working"}
+      resting={isOver}
       style={[
         styles.button,
         primary ? styles.primary : styles.secondary,
