@@ -110,7 +110,7 @@ function CoverImage({ url }: { url: string }) {
       loading="lazy"
       onLoad={(event) => show(event.currentTarget)}
       className={cn(
-        "absolute inset-0 size-full transition-opacity duration-160",
+        "absolute inset-0 size-full transition-opacity",
         fit === "contain" ? "object-contain" : "object-cover",
         !shown && "opacity-0",
       )}

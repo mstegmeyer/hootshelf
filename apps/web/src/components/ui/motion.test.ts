@@ -110,6 +110,10 @@ describe("wrongMotion", () => {
   });
 });
 
+/*
+ * Reads what stands in backticks or, on one line, in double quotes: a
+ * double-quoted class string over several lines gets past it.
+ */
 it("whatever moves takes its time and its curve from `styles.css`", () => {
   const offenders = Object.entries(sources).flatMap(([file, source]) =>
     [...source.matchAll(/"[^"\n]*"|`[^`]*`/g)].flatMap(([text]) =>
