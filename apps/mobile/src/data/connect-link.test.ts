@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  addressToCheckOnStart,
   connectDetails,
   parseConnectLink,
+  replacesServer,
 } from "./connect-link.ts";
 
 describe("parseConnectLink", () => {
@@ -57,23 +57,13 @@ describe("connectDetails", () => {
   });
 });
 
-describe("addressToCheckOnStart", () => {
+describe("replacesServer", () => {
   const link = { server: "http://nas.local:3000", email: "ben@example.com" };
 
-  it("checks the link's server over a stored address", () => {
-    expect(addressToCheckOnStart("https://old.example.org", link)).toBe(
-      "http://nas.local:3000",
-    );
-  });
-
-  it("checks the stored address when there is no link", () => {
-    expect(addressToCheckOnStart("https://old.example.org", undefined)).toBe(
-      "https://old.example.org",
-    );
-  });
-
-  it("checks nothing with neither a link nor a stored address", () => {
-    expect(addressToCheckOnStart("", undefined)).toBeUndefined();
-    expect(addressToCheckOnStart(undefined, undefined)).toBeUndefined();
+  it("is only true for another server than the stored one", () => {
+    expect(replacesServer("https://old.example.org", link)).toBe(true);
+    expect(replacesServer("https://nas.local:3000", link)).toBe(true);
+    expect(replacesServer("http://nas.local:3000", link)).toBe(false);
+    expect(replacesServer("", link)).toBe(false);
   });
 });

@@ -22,6 +22,10 @@ const connect = {
   scanQrSettings: "Open Settings",
   invalidLink:
     "This is not a Hootshelf connect code. Use the QR code in the web app under Settings, Apps & e-readers, or on the Account page of an older server.",
+  otherServer: {
+    title: "Connect to another server?",
+    text: "The link or code leads to {{server}} instead of {{current}}. Continue only if you expected this.",
+  },
   problems: {
     invalidAddress:
       "Enter the address of your server, for example books.example.net.",

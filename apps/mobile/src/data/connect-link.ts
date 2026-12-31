@@ -26,17 +26,14 @@ export function connectDetails(
 }
 
 /**
- * The server the connect screen checks when it opens: a connect link's server
- * wins over the address stored from the last session, and with neither
- * nothing is checked.
+ * Whether the link would put another server in the place of the one the phone
+ * knows. That needs a question first: any web page can hold such a link, and
+ * the next password would go to its server.
  */
-export function addressToCheckOnStart(
-  storedServer: string | undefined,
-  link: ConnectDetails | undefined,
-): string | undefined {
-  if (link !== undefined) return link.server;
-  return storedServer || undefined;
-}
+export const replacesServer = (
+  storedServer: string,
+  link: ConnectDetails,
+): boolean => storedServer !== "" && link.server !== storedServer;
 
 function decode(part: string): string | undefined {
   try {

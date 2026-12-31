@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Alert,
   Image,
   Linking,
   ScrollView,
@@ -19,9 +20,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  addressToCheckOnStart,
   type ConnectDetails,
   connectDetails,
+  replacesServer,
 } from "../../data/connect-link.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
@@ -95,26 +96,36 @@ export function ConnectScreen() {
   const [openingLink] = useState(() => link);
 
   const applyDetails = (details: ConnectDetails) => {
-    setScanning(false);
     setEmail(details.email);
     setAddress(details.server);
     startCheck(details.server, setCheck, setAddress);
   };
+  const applyOrAsk = (details: ConnectDetails) => {
+    setScanning(false);
+    if (!replacesServer(storedServer, details)) return applyDetails(details);
+    Alert.alert(
+      t("otherServer.title"),
+      t("otherServer.text", { server: details.server, current: storedServer }),
+      [
+        { text: t("common:form.cancel"), style: "cancel" },
+        { text: t("connect"), onPress: () => applyDetails(details) },
+      ],
+    );
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs for a new link only
   useEffect(() => {
     if (linkServer !== undefined) {
-      applyDetails({ server: linkServer, email: linkEmail ?? "" });
+      applyOrAsk({ server: linkServer, email: linkEmail ?? "" });
     }
   }, [linkServer, linkEmail]);
 
   // The address of the last session is checked right away, so signing in
-  // again needs no extra step. When a connect link opened the screen, its
-  // server is checked above instead, and this check must not overwrite it.
+  // again needs no extra step. When a connect link for that server, or the
+  // first one, opened the screen, it is checked above instead.
   useEffect(() => {
-    const address = addressToCheckOnStart(storedServer, openingLink);
-    if (openingLink === undefined && address !== undefined) {
-      startCheck(address, setCheck, setAddress);
-    }
+    if (storedServer === "") return;
+    if (openingLink === undefined || replacesServer(storedServer, openingLink))
+      startCheck(storedServer, setCheck, setAddress);
   }, [storedServer, openingLink]);
 
   // A result for an address that has been edited since does not count.
@@ -159,7 +170,7 @@ export function ConnectScreen() {
             {t("title")}
           </Text>
           <Text style={styles.intro}>{t("intro")}</Text>
-          {user !== null && token === null && (
+          {user !== null && token === null && address === storedServer && (
             <Text style={styles.expired}>{t("sync:expired")}</Text>
           )}
         </View>
@@ -181,7 +192,7 @@ export function ConnectScreen() {
         </View>
         {scanning ? (
           <ScanConnectCode
-            onFound={applyDetails}
+            onFound={applyOrAsk}
             onCancel={() => setScanning(false)}
           />
         ) : found === undefined ? (
@@ -294,6 +305,10 @@ function SignInForm({ server, firstField, email, onEmailChange }: FormProps) {
   const [password, setPassword] = useState("");
   const passwordField = useRef<TextInputInstance>(null);
   const { busy, error, start } = useStartSession();
+  const origin = server?.origin;
+  // A password typed for one server never goes to another.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for another server
+  useEffect(() => setPassword(""), [origin]);
   const disabled = server === undefined;
   const complete = !disabled && email.trim() !== "" && password !== "";
   // The fields wait for the server; once it is found, the person goes on

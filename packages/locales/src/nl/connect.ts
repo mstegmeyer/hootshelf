@@ -24,6 +24,10 @@ export default {
   scanQrSettings: "Instellingen openen",
   invalidLink:
     "Dit is geen verbindingscode van Hootshelf. Gebruik de QR-code in de webapp, in “Instellingen” onder “Apps en e-readers” of, bij een oudere server, op de pagina “Account”.",
+  otherServer: {
+    title: "Verbinden met een andere server?",
+    text: "De link of code leidt naar {{server}} in plaats van {{current}}. Ga alleen door als je dit verwachtte.",
+  },
   problems: {
     invalidAddress:
       "Vul het adres van je server in, bijvoorbeeld books.example.net.",
