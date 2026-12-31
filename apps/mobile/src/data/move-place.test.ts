@@ -10,6 +10,7 @@ import {
 import { logProgress, removeProgress, setReadingStatus } from "./queue.ts";
 import { waitingCount } from "./queue-list.ts";
 import { getMyReading } from "./reading.ts";
+import { sync } from "./sync.ts";
 import {
   addAudiobooks,
   pullInto,
@@ -22,17 +23,21 @@ const date = "2026-11-20";
 
 /** Dune has 600 pages and is at page 100 since an earlier day. */
 const dune = (h: Household) => ({
-  move: (to: Place, last: Move | null = null) =>
-    movePlace(h.db, h.actor, { bookId: h.books.dune, date, to, last }),
+  move: (to: Place, last: Move | null = null, on = date) =>
+    movePlace(h.db, h.actor, { bookId: h.books.dune, date: on, to, last }),
   undo: (move: Move | null) => {
     if (!move) throw new Error("Nothing was moved");
-    undoMove(h.db, h.actor, { bookId: h.books.dune, date, move });
+    undoMove(h.db, h.actor, { bookId: h.books.dune, move });
   },
   log: (page: number) =>
     logProgress(h.db, h.actor, { bookId: h.books.dune, date, page }),
   pages: () =>
     getMyReading(h.db, h.admin.id, h.books.dune)?.current?.entries.map(
       (entry) => entry.page,
+    ),
+  days: () =>
+    getMyReading(h.db, h.admin.id, h.books.dune)?.current?.entries.map(
+      (entry) => `${entry.date}:${entry.page}`,
     ),
 });
 
@@ -126,6 +131,89 @@ describe("moving the place", () => {
     expect(pages()).toEqual([100]);
   });
 
+  test("after the book went on elsewhere keeps the entry of the move before", async () => {
+    const h = await setup();
+    const { move, log, pages } = dune(h);
+    const last = move({ page: 130 });
+    log(200);
+    move({ page: 250 }, last);
+    expect(pages()).toEqual([250, 200, 130, 100]);
+  });
+
+  test("again after midnight is an entry of the new day", async () => {
+    const h = await setup();
+    const { move, undo, days } = dune(h);
+    const last = move({ page: 130 }, null, "2026-11-19");
+    const next = move({ page: 150 }, last);
+    const both = ["2026-11-20:150", "2026-11-19:130", "2026-11-02:100"];
+    expect(days()).toEqual(both);
+    await expectSynced(h);
+    expect(days()).toEqual(both);
+    undo(next);
+    expect(days()).toEqual(["2026-11-19:130", "2026-11-02:100"]);
+  });
+
+  test("and undoing it after midnight goes back to the day of the move", async () => {
+    const h = await setup();
+    const { move, undo, days } = dune(h);
+    const first = move({ page: 130 }, null, "2026-11-19");
+    undo(move({ page: 150 }, first, "2026-11-19"));
+    expect(days()).toEqual(["2026-11-19:130", "2026-11-02:100"]);
+  });
+
+  test("again while the first move is being sent keeps one entry", async () => {
+    const h = await setup();
+    const { move, undo, pages } = dune(h);
+    const first = move({ page: 130 });
+    let second: Move | null = null;
+    h.net.fault = (request) => {
+      if (!second && request.url.endsWith("/progress")) {
+        second = move({ page: 120 }, first);
+      }
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(second).not.toBeNull();
+    expect(pages()).toEqual([120, 100]);
+    await expectSynced(h);
+    expect(pages()).toEqual([120, 100]);
+    undo(second);
+    await expectSynced(h);
+    expect(pages()).toEqual([130, 100]);
+  });
+
+  test("and undoing it while it is being sent takes it away on the server", async () => {
+    const h = await setup();
+    const { move, undo, pages } = dune(h);
+    const first = move({ page: 130 });
+    let undone = false;
+    h.net.fault = (request) => {
+      if (!undone && request.url.endsWith("/progress")) {
+        undone = true;
+        undo(first);
+      }
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(undone).toBe(true);
+    await expectSynced(h);
+    expect(pages()).toEqual([100]);
+  });
+
+  test("and undoing it changes all or nothing", async () => {
+    const h = await setup();
+    const { move, undo, pages } = dune(h);
+    const second = move({ page: 150 }, move({ page: 130 }));
+    removeProgress(h.db, h.actor, {
+      bookId: h.books.dune,
+      progressId: second?.entryId ?? "",
+    });
+    expect(() => undo(second)).toThrow(
+      expect.objectContaining({ code: "not_found" }),
+    );
+    expect(pages()).toEqual([100]);
+  });
+
   test("and undoing it once the server has it takes it away there too", async () => {
     const h = await setup();
     const { move, undo, pages } = dune(h);
@@ -154,7 +242,7 @@ describe("moving the place", () => {
       last: null,
     });
     expect(current()).toEqual(expect.objectContaining({ page: null, time: 5 }));
-    if (move) undoMove(h.db, h.actor, { bookId, date, move });
+    if (move) undoMove(h.db, h.actor, { bookId, move });
     expect(tablesOf(h.db)).toEqual(before);
   });
 });

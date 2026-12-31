@@ -122,7 +122,7 @@ export function PageEdge({
         bookId: book.id,
         date: toIsoDate(new Date()),
         to,
-        last: undoable,
+        last: lastMove,
       });
     });
     if (refused) {
@@ -140,11 +140,7 @@ export function PageEdge({
   const takeBack = (move: Move) => {
     setLastMove(null);
     const refused = saveChange((db, actor) =>
-      undoMove(db, actor, {
-        bookId: book.id,
-        date: toIsoDate(new Date()),
-        move,
-      }),
+      undoMove(db, actor, { bookId: book.id, move }),
     );
     if (refused) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
