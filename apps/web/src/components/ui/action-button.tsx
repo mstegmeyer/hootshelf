@@ -1,4 +1,4 @@
-import type { ActionPhase, ActionView } from "@hootshelf/core";
+import type { ActionPhase } from "@hootshelf/core";
 import { CircleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -125,7 +125,8 @@ export function ActionButton({
 }
 
 /** Why it failed, for the place under or beside the button. */
-export function ActionReason({ action }: { action: ActionView }) {
-  const errorMessage = useErrorMessage();
-  return <FormError>{action.error && errorMessage(action.error)}</FormError>;
+export function ActionReason({ action }: { action: Action }) {
+  const commonMessage = useErrorMessage();
+  const { error, errorMessage = commonMessage } = action;
+  return <FormError>{error && errorMessage(error)}</FormError>;
 }

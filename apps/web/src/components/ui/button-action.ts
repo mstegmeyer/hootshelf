@@ -14,6 +14,8 @@ export type ActionOptions<T> = {
   run(): Promise<T>;
   /** The data is final: the offer to undo is over or was used, or there is none. */
   settled?(result: T): void;
+  /** Why it failed, where `useErrorMessage` has no words of its own. */
+  errorMessage?(error: Error): string;
 } & (Undoable<T> | NotUndoable);
 
 type Given<T> = Pick<ActionOptions<T>, "run" | "settled"> &

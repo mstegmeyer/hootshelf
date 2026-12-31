@@ -9,6 +9,7 @@ export type Action = ActionView & {
   press(): void;
   /** How long the undo is on offer, in milliseconds; missing when there is none. */
   undoMs?: number;
+  errorMessage?(error: Error): string;
 };
 
 /**
@@ -19,10 +20,12 @@ export type Action = ActionView & {
  */
 export function useAction<T>(options: ActionOptions<T>): Action {
   const { t } = useTranslation("common");
+  const commonMessage = useErrorMessage();
+  const { errorMessage = commonMessage } = options;
   const given = {
     ...options,
     toast: useToast(),
-    errorMessage: useErrorMessage(),
+    errorMessage,
     retryLabel: t("errors.retry"),
   };
   const [action] = useState(() => createButtonAction<T>(given));
@@ -30,5 +33,10 @@ export function useAction<T>(options: ActionOptions<T>): Action {
   useEffect(() => action.leave, [action]);
 
   const view = useSyncExternalStore(action.subscribe, action.view);
-  return { ...view, press: action.press, undoMs: action.undoMs };
+  return {
+    ...view,
+    press: action.press,
+    undoMs: action.undoMs,
+    errorMessage,
+  };
 }
