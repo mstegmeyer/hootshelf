@@ -1,13 +1,14 @@
 import { formatPath } from "@hootshelf/core";
 import { router } from "expo-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type HostInstance, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
-import { listLoans } from "../../data/loans.ts";
+import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { ReturnButton } from "../loans/return-button.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
@@ -21,7 +22,10 @@ import { StatusLine } from "./status-line.tsx";
 
 type Copy = BookDetail["copies"][number];
 
-/** A copy: where it is or who has it, lending, and in "…" moving and removal. */
+/**
+ * A copy: where it is or who has it, lending and returning, and in "…" moving
+ * and removal, or a return on another day while it is lent.
+ */
 export function CopyRow({
   book,
   copy,
@@ -42,6 +46,9 @@ export function CopyRow({
   const lentLoan = useLocalData(
     (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
   );
+  /** Keeps the button of a return in its place while it offers "Undo". */
+  const [justReturned, setJustReturned] = useState<LoanItem>();
+  const loan = lentLoan ?? justReturned;
   const returned = useLocalData(
     (db) => listLoans(db, "returned", { copyId: copy.id }).items,
   );
@@ -56,25 +63,36 @@ export function CopyRow({
   const openMenu = () =>
     showActionMenu({
       title: name,
-      message: reachable ? undefined : t("sync:needsServer"),
+      message: reachable || lentLoan ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
-      actions: [
-        {
-          label: t("copies.move"),
-          disabled: !reachable,
-          onPress: () =>
-            router.push({
-              pathname: "/move-copy",
-              params: { bookId: book.id, copyId: copy.id },
-            }),
-        },
-        {
-          label: t("copies.remove"),
-          destructive: true,
-          disabled: !reachable,
-          onPress: () => removeCopy(copy.id),
-        },
-      ],
+      actions: lentLoan
+        ? [
+            {
+              label: t("loans:menu.returnedOn"),
+              onPress: () =>
+                router.push({
+                  pathname: "/return",
+                  params: { loanId: lentLoan.id },
+                }),
+            },
+          ]
+        : [
+            {
+              label: t("copies.move"),
+              disabled: !reachable,
+              onPress: () =>
+                router.push({
+                  pathname: "/move-copy",
+                  params: { bookId: book.id, copyId: copy.id },
+                }),
+            },
+            {
+              label: t("copies.remove"),
+              destructive: true,
+              disabled: !reachable,
+              onPress: () => removeCopy(copy.id),
+            },
+          ],
     });
 
   return (
@@ -116,16 +134,12 @@ export function CopyRow({
           </>
         }
       >
-        {lentLoan ? (
-          <RowButton
-            label={t("loans:markReturnedShort")}
-            accessibilityLabel={t("loans:markReturned")}
-            onPress={() =>
-              router.push({
-                pathname: "/return",
-                params: { loanId: lentLoan.id },
-              })
-            }
+        {loan ? (
+          <ReturnButton
+            key={loan.id}
+            loan={loan}
+            onReturned={() => setJustReturned(loan)}
+            onOver={() => setJustReturned(undefined)}
           />
         ) : (
           <RowButton
@@ -138,9 +152,7 @@ export function CopyRow({
             }
           />
         )}
-        {!copy.loan && (
-          <MoreButton label={t("contents.more", { name })} onPress={openMenu} />
-        )}
+        <MoreButton label={t("contents.more", { name })} onPress={openMenu} />
       </FileLine>
     </HeldRow>
   );

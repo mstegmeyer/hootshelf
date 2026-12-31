@@ -1,6 +1,8 @@
 import { createTestApp } from "@hootshelf/server/test";
+import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { type LoanList, listLoans } from "./loans.ts";
+import { loan } from "./schema.ts";
 import { buildLibrary, localCopy, ok, pullInto } from "./test/fixture.ts";
 
 async function setup() {
@@ -109,6 +111,28 @@ describe("loans parity", () => {
         (item) => item.dueOn !== null,
       ),
     ).toBe(true);
+  });
+
+  test("a loan just returned keeps its place while it is kept", async () => {
+    const { db } = await setup();
+    const today = "2026-12-20";
+    const ids = (list: LoanList, kept?: string[]) =>
+      listLoans(db, list, { today, kept }).items.map((item) => item.id);
+    const [newer = "", older = ""] = ids("lent");
+    // The overdue one comes first, although it is the older one.
+    db.update(loan)
+      .set({ dueOn: "2026-12-01" })
+      .where(eq(loan.id, older))
+      .run();
+    const before = ids("returned");
+    for (const id of [older, newer]) {
+      db.update(loan).set({ endedOn: today }).where(eq(loan.id, id)).run();
+      expect(ids("lent", [older, newer])).toEqual([older, newer]);
+      expect(ids("returned", [older, newer])).toEqual(before);
+    }
+    expect(ids("lent", [newer])).toEqual([newer]);
+    expect(ids("borrowed", [older, newer])).toEqual(ids("borrowed"));
+    expect(ids("returned")).toHaveLength(before.length + 2);
   });
 
   test("the fixture covers active, returned and borrowed loans", async () => {

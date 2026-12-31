@@ -11,7 +11,10 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { useLoanRefusal } from "./refusal.ts";
 
-/** "Mark returned" for a lent or borrowed book, as the web's return dialog. */
+/**
+ * "Returned on another day…" of a lent or borrowed book, as the web's return
+ * dialog. For today, `ReturnButton` needs one press.
+ */
 export function ReturnSheet() {
   const { loanId } = useLocalSearchParams<{ loanId: string }>();
   const { t } = useTranslation("loans");

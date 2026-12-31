@@ -10,8 +10,9 @@ import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
 export const heldLoan = (loan: LoanItem): HeldKey => `loan:${loan.id}`;
 
 /**
- * The menu of a loan card: share a reminder for an active lent loan and edit
- * the loan (both work offline), and delete it, which its row lets undo for a
+ * The menu of a loan card: share a reminder for an active lent loan, mark an
+ * active one returned on a day other than today and edit the loan (all work
+ * offline), and delete it, which its row lets undo for a
  * while (needs the server, so it is disabled, with the reason, while that is
  * out of reach).
  */
@@ -54,6 +55,18 @@ export function useLoanMenu() {
               },
             ]
           : []),
+        ...(loan.endedOn
+          ? []
+          : [
+              {
+                label: t("menu.returnedOn"),
+                onPress: () =>
+                  router.push({
+                    pathname: "/return",
+                    params: { loanId: loan.id },
+                  }),
+              },
+            ]),
         {
           label: t("menu.edit"),
           onPress: () =>

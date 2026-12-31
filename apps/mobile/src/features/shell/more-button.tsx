@@ -6,9 +6,11 @@ import { useColors } from "../../use-colors.ts";
 /** The "…" button of a card or row; its action sheet comes from `onPress`. */
 export function MoreButton({
   label,
+  disabled = false,
   onPress,
 }: {
   label: string;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -16,8 +18,13 @@ export function MoreButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        (pressed || disabled) && styles.pressed,
+      ]}
     >
       {process.env.EXPO_OS === "android" ? (
         <SymbolView

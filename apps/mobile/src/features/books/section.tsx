@@ -147,6 +147,7 @@ const themedStyles = themed((colors) =>
     fileIcon: { width: 28, alignItems: "center" },
     fileText: { flexGrow: 1, flexBasis: 90, gap: 2 },
     fileButtons: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,

@@ -7,8 +7,11 @@ import {
   asc,
   desc,
   eq,
+  inArray,
   isNotNull,
   isNull,
+  notInArray,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -23,11 +26,15 @@ type LoanPage = InferResponseType<Api["loans"]["lent"]["$get"], 200>;
 export type LoanItem = LoanPage["items"][number];
 export type LoanList = "lent" | "borrowed" | "returned";
 
-const lists: Record<LoanList, SQL | undefined> = {
-  lent: and(eq(loan.direction, "lent"), isNull(loan.endedOn)),
-  borrowed: and(eq(loan.direction, "borrowed"), isNull(loan.endedOn)),
-  returned: isNotNull(loan.endedOn),
-};
+function inList(list: LoanList, kept: string[]): SQL | undefined {
+  if (list === "returned") {
+    return and(isNotNull(loan.endedOn), notInArray(loan.id, kept));
+  }
+  return and(
+    eq(loan.direction, list),
+    or(isNull(loan.endedOn), inArray(loan.id, kept)),
+  );
+}
 
 /** 0 for a loan overdue by `today`, 1 for any other, as on the server. */
 const overdueRank = (today = "") =>
@@ -37,12 +44,13 @@ const overdueRank = (today = "") =>
  * Active lent or borrowed loans, or finished loans of both directions, most
  * recently returned first; `copyId` keeps one copy's loans. With `today`,
  * active loans that are overdue come first, the longest overdue first, and
- * the others follow newest first.
+ * the others follow newest first. The loans in `kept` stay where they were
+ * before they were returned.
  */
 export function listLoans(
   db: LocalDb,
   list: LoanList,
-  query: { copyId?: string; today?: string } = {},
+  query: { copyId?: string; today?: string; kept?: string[] } = {},
 ): Omit<LoanPage, "nextCursor"> {
   const rank = overdueRank(query.today);
   const order =
@@ -79,7 +87,7 @@ export function listLoans(
     .leftJoin(copy, eq(copy.id, loan.copyId))
     .where(
       and(
-        lists[list],
+        inList(list, query.kept ?? []),
         query.copyId ? eq(loan.copyId, query.copyId) : undefined,
       ),
     )

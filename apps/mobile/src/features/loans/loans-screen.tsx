@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { type LoanItem, type LoanList, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { DeletableRows, NoneBox, Section } from "../books/section.tsx";
@@ -32,7 +32,6 @@ import { openBook } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
@@ -42,6 +41,30 @@ import {
 } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { heldLoan, useLoanMenu } from "./loan-menu.ts";
+import { ReturnButton } from "./return-button.tsx";
+
+/** How late a tap on "Undo" can come and still be meant for it. */
+const lateTapMs = 500;
+
+/** The loans just marked returned, which keep their row while "Undo" is on offer. */
+function useKept() {
+  const [ids, setIds] = useState<string[]>([]);
+  const [justLetGo, setJustLetGo] = useState<string[]>([]);
+  const without = (id: string) => (all: string[]) =>
+    all.filter((other) => other !== id);
+  return {
+    ids,
+    keep: (id: string) => setIds((all) => [...without(id)(all), id]),
+    letGo: (id: string) => {
+      setIds(without(id));
+      setJustLetGo((all) => [...all, id]);
+      setTimeout(() => setJustLetGo(without(id)), lateTapMs);
+    },
+    /** Whether rows have just moved up, maybe under a finger. */
+    haveRowsMoved: justLetGo.length > 0,
+  };
+}
+type Kept = ReturnType<typeof useKept>;
 
 /** Lent out, borrowed and returned loans, and the people. */
 export function LoansScreen() {
@@ -63,9 +86,11 @@ function LoanLists() {
   const { t } = useTranslation(["loans", "common"]);
   // Overdue loans first, by the phone's today.
   const today = todayIso();
-  const lent = useLocalData((db) => listLoans(db, "lent", { today }));
-  const borrowed = useLocalData((db) => listLoans(db, "borrowed", { today }));
-  const returned = useLocalData((db) => listLoans(db, "returned"));
+  const kept = useKept();
+  const query = { today, kept: kept.ids };
+  const lent = useLocalData((db) => listLoans(db, "lent", query));
+  const borrowed = useLocalData((db) => listLoans(db, "borrowed", query));
+  const returned = useLocalData((db) => listLoans(db, "returned", query));
   const waiting = useWaitingIds().loans;
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
@@ -87,8 +112,18 @@ function LoanLists() {
             t("summary.borrowed", { count: borrowed.total }),
           ].join(" · ")}
         </Text>
-        <LoanSection list="lent" items={lent.items} waiting={waiting} />
-        <LoanSection list="borrowed" items={borrowed.items} waiting={waiting} />
+        <LoanSection
+          list="lent"
+          items={lent.items}
+          waiting={waiting}
+          kept={kept}
+        />
+        <LoanSection
+          list="borrowed"
+          items={borrowed.items}
+          waiting={waiting}
+          kept={kept}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showReturned }}
@@ -103,6 +138,7 @@ function LoanLists() {
             list="returned"
             items={returned.items}
             waiting={waiting}
+            kept={kept}
           />
         )}
         <PeopleCard />
@@ -115,11 +151,13 @@ function LoanSection({
   list,
   items,
   waiting,
+  kept,
 }: {
   list: LoanList;
   items: LoanItem[];
   /** The loans with changes that wait to be sent. */
   waiting: Set<string>;
+  kept: Kept;
 }) {
   const { t } = useTranslation("loans");
   const reachable = useServerReachable();
@@ -160,6 +198,7 @@ function LoanSection({
               list={list}
               loan={loan}
               waiting={waiting.has(loan.id)}
+              kept={kept}
             />
           ))}
         </DeletableRows>
@@ -172,12 +211,13 @@ function LoanRow({
   list,
   loan,
   waiting,
+  kept,
 }: {
   list: LoanList;
   loan: LoanItem;
   waiting: boolean;
+  kept: Kept;
 }) {
-  const colors = useColors();
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "books"]);
   const format = useFormat();
@@ -188,7 +228,8 @@ function LoanRow({
   const today = todayIso();
   const days = daysBetween(loan.startedOn, today);
   const since = days === 0 ? t("today") : t("days", { count: days });
-  const overdue = isOverdue(loan, today);
+  // One just returned looks as before while its row is kept.
+  const overdue = isOverdue({ ...loan, endedOn: null }, today);
   const due =
     list !== "returned" && loan.dueOn
       ? t(overdue ? "overdue" : "dueOn", { date: format.day(loan.dueOn) })
@@ -238,84 +279,80 @@ function LoanRow({
       slimStyle={[styles.row, styles.slim]}
     >
       <View style={styles.row}>
-        <Pressable
-          ref={book}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          onPress={open}
-          style={({ pressed }) => [styles.book, pressed && styles.pressed]}
-        >
-          <BookCover
-            id={loan.book.id}
-            title={loan.book.title}
-            authors={loan.book.authors}
-            thumbnailUrl={loan.book.thumbnailUrl}
-            size="spine"
-            width={36}
-          />
-          <View style={styles.text}>
-            <Text style={styles.title} numberOfLines={1}>
-              {loan.book.title}
-            </Text>
-            {list === "returned" ? (
-              returnedLines.map((line, index) =>
-                // The row's label reads the sentence the pictogram stands for.
-                index === 0 && loan.direction === "lent" ? (
-                  <StatusLine key={line} icon="lent" style={styles.note}>
-                    {loan.contact.name}
-                  </StatusLine>
-                ) : (
-                  <Text key={line} style={styles.note} numberOfLines={2}>
-                    {line}
-                  </Text>
-                ),
-              )
-            ) : (
-              <>
-                <Text style={styles.note} numberOfLines={2}>
-                  {`${prefix} · ${since}`}
-                </Text>
-                {due && (
-                  <Text
-                    style={[styles.note, overdue && styles.overdue]}
-                    numberOfLines={2}
-                  >
-                    {due}
-                  </Text>
-                )}
-                {place && (
-                  <Text style={styles.note} numberOfLines={2}>
-                    {place}
-                  </Text>
-                )}
-              </>
-            )}
-            {waiting && <WaitingMark />}
-          </View>
-        </Pressable>
-        {list !== "returned" && (
+        <View style={styles.line}>
           <Pressable
+            ref={book}
             accessibilityRole="button"
-            accessibilityLabel={t("markReturned")}
-            onPress={() =>
-              router.push({ pathname: "/return", params: { loanId: loan.id } })
-            }
-            style={({ pressed }) => [
-              styles.returnButton,
-              pressed && styles.pressed,
-            ]}
+            accessibilityLabel={accessibilityLabel}
+            onPress={open}
+            style={({ pressed }) => [styles.book, pressed && styles.pressed]}
           >
-            <PlatformSymbol
-              name="checkmark"
-              size={20}
-              color={colors.inkMuted}
+            <BookCover
+              id={loan.book.id}
+              title={loan.book.title}
+              authors={loan.book.authors}
+              thumbnailUrl={loan.book.thumbnailUrl}
+              size="spine"
+              width={36}
             />
+            <View style={styles.text}>
+              <Text style={styles.title} numberOfLines={1}>
+                {loan.book.title}
+              </Text>
+              {list === "returned" ? (
+                returnedLines.map((line, index) =>
+                  // The row's label reads the sentence the pictogram stands for.
+                  index === 0 && loan.direction === "lent" ? (
+                    <StatusLine key={line} icon="lent" style={styles.note}>
+                      {loan.contact.name}
+                    </StatusLine>
+                  ) : (
+                    <Text key={line} style={styles.note} numberOfLines={2}>
+                      {line}
+                    </Text>
+                  ),
+                )
+              ) : (
+                <>
+                  <Text style={styles.note} numberOfLines={2}>
+                    {`${prefix} · ${since}`}
+                  </Text>
+                  {due && (
+                    <Text
+                      style={[styles.note, overdue && styles.overdue]}
+                      numberOfLines={2}
+                    >
+                      {due}
+                    </Text>
+                  )}
+                  {place && (
+                    <Text style={styles.note} numberOfLines={2}>
+                      {place}
+                    </Text>
+                  )}
+                </>
+              )}
+              {waiting && <WaitingMark />}
+            </View>
           </Pressable>
+          <MoreButton
+            label={t("menu.label", { title: loan.book.title })}
+            disabled={kept.ids.includes(loan.id)}
+            onPress={() => openMenu(loan)}
+          />
+        </View>
+        {list !== "returned" && (
+          <View
+            pointerEvents={kept.haveRowsMoved ? "none" : "auto"}
+            style={styles.underText}
+          >
+            <ReturnButton
+              loan={loan}
+              onReturned={() => kept.keep(loan.id)}
+              onOver={() => kept.letGo(loan.id)}
+            />
+          </View>
         )}
-        <MoreButton
-          label={t("menu.label", { title: loan.book.title })}
-          onPress={() => openMenu(loan)}
-        />
       </View>
     </HeldRow>
   );
@@ -326,24 +363,19 @@ const themedStyles = themed((colors) =>
     content: { padding: 16, paddingBottom: 32, gap: 24 },
     summary: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
+      rowGap: 6,
       paddingLeft: 14,
       paddingRight: 4,
       paddingVertical: 8,
       borderTopWidth: 1,
       borderTopColor: colors.border,
     },
+    line: { flexDirection: "row", alignItems: "center", gap: 8 },
+    // Past the cover, which is 36 wide, and the gap beside it.
+    underText: { paddingLeft: 48, paddingRight: 10, alignItems: "flex-start" },
     slim: { paddingRight: 14 },
     book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
     pressed: { opacity: 0.7 },
-    returnButton: {
-      width: 44,
-      height: 44,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     text: { flex: 1, gap: 2 },
     title: {
       fontSize: 15,
