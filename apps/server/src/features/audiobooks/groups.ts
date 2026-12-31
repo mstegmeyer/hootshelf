@@ -129,9 +129,10 @@ async function* groupsIn(
       .map((path) => folder + path)
       .sort(byName);
     if (below.length === 0) return;
-    const withAudio = folders.filter(({ name }) =>
-      below.some((path) => path.startsWith(`${folder}${name}/`)),
+    const namesBelow = new Set(
+      below.map((path) => path.slice(folder.length).split("/", 1)[0]),
     );
+    const withAudio = folders.filter(({ name }) => namesBelow.has(name));
     const areDiscs = areDiscFolders(withAudio.map(({ name }) => name));
     const isCrowded = all.some(
       (path) =>
@@ -151,7 +152,9 @@ async function* groupsIn(
       }
     }
     singles = isAlone ? own : own.filter(isM4b);
-    const others = own.filter((path) => !singles.includes(path)).sort(byName);
+    const others = isAlone
+      ? []
+      : own.filter((path) => !isM4b(path)).sort(byName);
     if (others.length > 0 && wanted.key(folder)) {
       const files = await readGroupFiles(look, importDir, others);
       yield { key: folder, kind: "mixed", files };
