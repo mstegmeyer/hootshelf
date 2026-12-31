@@ -24,7 +24,7 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
-import { withKept } from "./kept-loans";
+import { byPlace, withKept } from "./kept-loans";
 import { LendBookDialog } from "./lend-dialog";
 import { heldLoan, LoanMenu } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
@@ -60,9 +60,13 @@ function useKept() {
         lateClickMs,
       );
     },
-    /** Whether another book may have moved under the pointer just now. */
-    hasMoved: (list: LoanList) =>
-      justGone.some(({ direction }) => direction === list),
+    /** Whether this loan's row has just moved up, maybe under the pointer. */
+    hasMoved: (loan: Loan) =>
+      justGone.some(
+        (gone) =>
+          gone.direction === loan.direction &&
+          byPlace(todayIso())(gone, loan) < 0,
+      ),
   };
 }
 type Kept = ReturnType<typeof useKept>;
@@ -460,7 +464,7 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
               book={loan.book.title}
               className={cn(
                 "h-9 px-3.5",
-                kept.hasMoved(list) && "pointer-events-none",
+                kept.hasMoved(loan) && "pointer-events-none",
               )}
             />
           )}
@@ -544,7 +548,7 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
             book={loan.book.title}
             className={cn(
               "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3",
-              kept.hasMoved(list) && "pointer-events-none",
+              kept.hasMoved(loan) && "pointer-events-none",
             )}
           />
         )}

@@ -444,6 +444,24 @@ test("a click on Undo that comes too late does not return the next book", async 
   await expect(button(lent, "Returned: Momo")).toBeVisible();
 });
 
+test("a row above the one that went takes a click at once", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { lent } = await openLoans(page, "Dune", "Momo", "Stoner");
+  await button(lent, "Mark returned: Momo").click();
+  await expect(button(lent, "Returned: Momo")).toBeVisible();
+  await page.clock.fastForward(checkMark);
+  await expect(button(lent, "Undo: Momo")).toBeVisible();
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + undoTime);
+  await expect(lent.getByRole("link", { name: "Momo" })).toHaveCount(0);
+  const above = await button(lent, "Mark returned: Stoner").boundingBox();
+  if (!above) throw new Error("Stoner is not on the page");
+  await page.mouse.click(above.x + above.width / 2, above.y + above.height / 2);
+  await expect.poll(() => titlesOn(page, "lent")).toEqual(["Dune"]);
+});
+
 test("a returned book stands once after a press in the other layout", async ({
   page,
   isMobile,

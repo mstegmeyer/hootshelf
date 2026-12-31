@@ -4,7 +4,7 @@ import type { Loan, LoanList } from "./queries";
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The server's order of open loans: the longest overdue first, then the newest. */
-const byPlace = (today: string) => (a: Loan, b: Loan) => {
+export const byPlace = (today: string) => (a: Loan, b: Loan) => {
   const isLate = isOverdue(a, today);
   if (isLate !== isOverdue(b, today)) return isLate ? -1 : 1;
   const order = isLate
