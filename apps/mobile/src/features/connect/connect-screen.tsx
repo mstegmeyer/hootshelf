@@ -46,6 +46,7 @@ import {
 } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { titleFont } from "../shell/title-font.ts";
+import { PlainHttpNote } from "./plain-http-note.tsx";
 import { ScanConnectCode } from "./scan-connect-code.tsx";
 import {
   checkServer,
@@ -189,6 +190,7 @@ export function ConnectScreen() {
             onSubmitEditing={connect}
           />
           <Status check={current} />
+          {found && <PlainHttpNote origin={found.origin} />}
         </View>
         {scanning ? (
           <ScanConnectCode

@@ -28,6 +28,8 @@ export default {
     title: "Verbinden met een andere server?",
     text: "De link of code leidt naar {{server}} in plaats van {{current}}. Ga alleen door als je dit verwachtte.",
   },
+  plainHttp:
+    "Dit adres is niet versleuteld (http://). Wie een wifi-netwerk beheert of afluistert waarmee je telefoon verbinding maakt, kan in je account komen. Een adres met https:// voorkomt dat.",
   problems: {
     invalidAddress:
       "Vul het adres van je server in, bijvoorbeeld books.example.net.",

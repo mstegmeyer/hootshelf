@@ -28,6 +28,8 @@ export default {
     title: "Mit einem anderen Server verbinden?",
     text: "Der Link oder Code führt zu {{server}} statt zu {{current}}. Fahre nur fort, wenn du das erwartet hast.",
   },
+  plainHttp:
+    "Diese Adresse ist nicht verschlüsselt (http://). Wer ein WLAN betreibt oder abhört, mit dem sich dein Telefon verbindet, kann in dein Konto gelangen. Eine Adresse mit https:// verhindert das.",
   problems: {
     invalidAddress:
       "Gib die Adresse deines Servers ein, zum Beispiel books.example.net.",

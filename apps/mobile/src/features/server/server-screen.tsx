@@ -8,6 +8,7 @@ import { serverOrigin } from "../../data/server-address.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { Rows, rowStylesThemed } from "../books/section.tsx";
+import { PlainHttpNote } from "../connect/plain-http-note.tsx";
 import {
   checkServer,
   checkTimeoutSeconds,
@@ -95,6 +96,7 @@ function AddressCard() {
         returnKeyType="done"
         onSubmitEditing={submit}
       />
+      <PlainHttpNote origin={current} />
       <RefusalText message={refusal} />
       {save.data?.ok && <Saved text={t("saved")} />}
       <PrimaryButton

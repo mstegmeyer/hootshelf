@@ -28,6 +28,8 @@ export default {
     title: "Se connecter à un autre serveur ?",
     text: "Le lien ou le code mène à {{server}} au lieu de {{current}}. Ne continuez que si vous vous y attendiez.",
   },
+  plainHttp:
+    "Cette adresse n’est pas chiffrée (http://). Toute personne qui gère ou écoute un réseau Wi-Fi auquel votre téléphone se connecte peut accéder à votre compte. Une adresse en https:// l’empêche.",
   problems: {
     invalidAddress:
       "Saisissez l’adresse de votre serveur, par exemple books.example.net.",

@@ -28,6 +28,8 @@ export default {
     title: "¿Conectar con otro servidor?",
     text: "El enlace o el código lleva a {{server}} en lugar de a {{current}}. Continúa solo si lo esperabas.",
   },
+  plainHttp:
+    "Esta dirección no está cifrada (http://). Quien gestione o espíe una red wifi a la que se conecte tu teléfono puede entrar en tu cuenta. Una dirección con https:// lo impide.",
   problems: {
     invalidAddress:
       "Escribe la dirección de tu servidor, por ejemplo, books.example.net.",

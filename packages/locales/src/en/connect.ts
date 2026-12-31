@@ -26,6 +26,8 @@ const connect = {
     title: "Connect to another server?",
     text: "The link or code leads to {{server}} instead of {{current}}. Continue only if you expected this.",
   },
+  plainHttp:
+    "This address is not encrypted (http://). Whoever runs or listens in on a Wi-Fi network that your phone joins can get into your account. An address with https:// prevents that.",
   problems: {
     invalidAddress:
       "Enter the address of your server, for example books.example.net.",
