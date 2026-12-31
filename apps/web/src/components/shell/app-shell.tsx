@@ -1,10 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Outlet,
   useMatch,
   useNavigate,
   useSearch,
 } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
@@ -15,6 +16,7 @@ import { useStartOffer } from "../../features/reading/start-bar";
 import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { cn } from "../../lib/cn";
+import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 import { Sidebar } from "./sidebar";
@@ -24,16 +26,34 @@ export function AppShell() {
   return (
     <PlayerProvider>
       <ToastProvider>
-        <TranscriberProvider>
-          <ReviewProvider>
-            <FormatQuestionProvider>
-              <Shell />
-            </FormatQuestionProvider>
-          </ReviewProvider>
-        </TranscriberProvider>
+        <HeldProvider>
+          <TranscriberProvider>
+            <ReviewProvider>
+              <FormatQuestionProvider>
+                <Shell />
+              </FormatQuestionProvider>
+            </ReviewProvider>
+          </TranscriberProvider>
+        </HeldProvider>
       </ToastProvider>
     </PlayerProvider>
   );
+}
+
+/** Keeps the deletions that wait while the pages inside change. */
+function HeldProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [deletions] = useState(() => createHeldDeletions(queryClient));
+  useEffect(() => {
+    const leave = () => void deletions.flush({ leaving: true });
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      // Not later, when somebody else may have signed in.
+      leave();
+    };
+  }, [deletions]);
+  return <HeldContext value={deletions}>{children}</HeldContext>;
 }
 
 /** One keydown listener for every signed-in page. */

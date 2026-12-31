@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToastOptions } from "../components/ui/toast";
+import { ApiError } from "./api";
+import { createHeldDeletions, type HoldOptions } from "./held";
+import { createAppQueryClient } from "./query-client";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const setup = () => {
+  const signedOut = vi.fn();
+  const reported = vi.fn();
+  vi.stubGlobal("reportError", reported);
+  const deletions = createHeldDeletions(createAppQueryClient(signedOut));
+  const toasts: ToastOptions[] = [];
+  const closeToast = vi.fn();
+  const send = vi.fn(async (_init: RequestInit): Promise<unknown> => null);
+  const refresh = vi.fn(async (): Promise<unknown> => null);
+  const hold = (options: Partial<HoldOptions> = {}) =>
+    deletions.hold(
+      { keys: ["genre:1"], send, refresh, ...options },
+      {
+        toast: (options) => {
+          toasts.push(options);
+          return closeToast;
+        },
+        errorMessage: (error) => `Refused: ${error.message}`,
+      },
+    );
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  return {
+    deletions,
+    toasts,
+    closeToast,
+    send,
+    refresh,
+    hold,
+    pass,
+    signedOut,
+    reported,
+  };
+};
+
+describe("sending", () => {
+  it("keeps the thing away until the lists are fetched again", async () => {
+    const { deletions, send, refresh, hold, pass } = setup();
+    const refreshed = Promise.withResolvers<void>();
+    refresh.mockReturnValue(refreshed.promise);
+    hold();
+    await pass(9_999);
+    expect(send).not.toHaveBeenCalled();
+    await pass(1);
+    expect(send).toHaveBeenCalledExactlyOnceWith({ keepalive: true });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(deletions.keys().has("genre:1")).toBe(true);
+    refreshed.resolve();
+    await pass(0);
+    expect(deletions.keys().size).toBe(0);
+  });
+
+  it("starts before the page is gone when it is left", async () => {
+    const { deletions, send, hold } = setup();
+    hold();
+    void deletions.flush({ leaving: true });
+    // A page that is left still runs what is due at once, but no timer.
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(send).toHaveBeenCalledExactlyOnceWith({ keepalive: true });
+  });
+
+  it("does not call a deletion refused when only the lists fail", async () => {
+    const { deletions, toasts, refresh, hold, pass, reported } = setup();
+    const broken = new Error("broken");
+    refresh.mockRejectedValue(broken);
+    hold();
+    await pass(10_000);
+    expect(toasts).toEqual([]);
+    expect(reported).toHaveBeenCalledExactlyOnceWith(broken);
+    expect(deletions.keys().size).toBe(0);
+  });
+});
+
+describe("a refusal", () => {
+  it("says why and shows the thing as the server has it now", async () => {
+    const { deletions, toasts, send, refresh, hold, pass } = setup();
+    send.mockRejectedValue(new Error("lent"));
+    // Trying to reach a server that is away must not hold up the reason.
+    refresh.mockReturnValue(new Promise(() => {}));
+    hold();
+    await pass(10_000);
+    expect(toasts).toEqual([{ message: "Refused: lent", tone: "error" }]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(deletions.keys().size).toBe(0);
+  });
+
+  it("leads to the sign-in page when the session has expired", async () => {
+    const { send, hold, pass, signedOut } = setup();
+    send.mockRejectedValue(new ApiError(401, "unauthorized", "expired"));
+    hold();
+    await pass(10_000);
+    expect(signedOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a message at the bottom", () => {
+  it("offers to take everything back, also what overlaps", async () => {
+    const { deletions, toasts, send, hold, pass } = setup();
+    hold({ keys: ["book:1", "book:2"], message: "2 books removed" });
+    hold({ keys: ["book:3", "book:2"], message: "2 books removed" });
+    expect(toasts).toMatchObject([
+      { message: "2 books removed", undo: { ms: 10_000 } },
+      { message: "2 books removed", undo: { ms: 10_000 } },
+    ]);
+    toasts[1]?.undo?.onClick();
+    expect(deletions.keys().size).toBe(0);
+    await pass(10_000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is not shown again by a double click", () => {
+    const { toasts, hold } = setup();
+    hold({ message: "Book removed" });
+    hold({ message: "Book removed" });
+    expect(toasts).toHaveLength(1);
+  });
+
+  it("goes the moment the deletion is sent, and is too late from then on", async () => {
+    const { deletions, toasts, closeToast, send, hold, pass } = setup();
+    send.mockReturnValue(new Promise(() => {}));
+    hold({ message: "Book removed" });
+    await pass(9_999);
+    expect(closeToast).not.toHaveBeenCalled();
+    await pass(1);
+    expect(closeToast).toHaveBeenCalledOnce();
+    toasts[0]?.undo?.onClick();
+    void deletions.flush({ leaving: true });
+    await pass(20_000);
+    expect(deletions.keys().has("genre:1")).toBe(true);
+    expect(send).toHaveBeenCalledOnce();
+  });
+});
+
+it("knows how long a thing can still be taken back", async () => {
+  const { deletions, hold, pass } = setup();
+  hold();
+  await pass(4_000);
+  expect(deletions.msLeft("genre:1")).toBe(6_000);
+  // Held together with another thing, it still goes with the first deletion.
+  hold({ keys: ["genre:1", "genre:2"] });
+  expect(deletions.msLeft("genre:1")).toBe(6_000);
+  expect(deletions.msLeft("genre:2")).toBe(10_000);
+});

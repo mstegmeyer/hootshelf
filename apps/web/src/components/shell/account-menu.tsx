@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
 import { membersQuery } from "../../features/statistics/queries";
 import { api, unwrap } from "../../lib/api";
+import { useHeldDeletions } from "../../lib/held";
 import { isUnauthorizedError } from "../../lib/query-client";
 import { sessionQuery } from "../../lib/session";
 import { clearUserStorage } from "../../lib/storage";
@@ -66,10 +67,13 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
   const router = useRouter();
   const player = usePlayer();
   const toast = useToast();
+  const { flush } = useHeldDeletions();
   const name = session?.user.name ?? "";
   const [theme, setTheme] = useState<ThemeChoice>(storedTheme);
 
   const signOut = async () => {
+    // Afterwards the server would refuse the deletions that still wait.
+    await flush();
     // Flush the last listening position before the session is invalidated.
     // Offline it would wait for the connection, and nothing would happen.
     if (onlineManager.isOnline()) await player.flush();
@@ -86,7 +90,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
       signedOut.status === "rejected" &&
       !isUnauthorizedError(signedOut.reason)
     ) {
-      toast({ message: t("account.signOutFailed") });
+      toast({ message: t("account.signOutFailed"), tone: "error" });
       return;
     }
     await player.close({ save: false });

@@ -1,4 +1,5 @@
-import { actionTimes, type Clock, createAction } from "@hootshelf/core";
+import { actionTimes, createAction } from "@hootshelf/core";
+import { browserClock } from "../../lib/browser-clock";
 import type { ToastOptions } from "./toast";
 
 type Undoable<T> = {
@@ -22,11 +23,6 @@ type Given<T> = Pick<ActionOptions<T>, "run" | "settled"> &
     undoLabel: string;
     retryLabel: string;
   };
-
-const browserClock: Clock = {
-  set: (run, ms) => setTimeout(run, ms),
-  clear: (timer) => clearTimeout(timer as number | undefined),
-};
 
 /**
  * The action of one button, with a message at the bottom for what the button
