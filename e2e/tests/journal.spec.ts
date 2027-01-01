@@ -1184,7 +1184,7 @@ test("a move past a book that is not wanted any more is refused", async ({
   await strip(page).getByRole("button", { name: "Move “Dune”" }).click();
   await page.getByRole("menuitem", { name: "Further back" }).click();
   await expect(
-    page.getByText("no longer on your list of books to read"),
+    page.getByText("no longer on your list of books to read").first(),
   ).toBeVisible();
   await wantedTitles(page).toEqual(["Dune", "Kindred"]);
 });
