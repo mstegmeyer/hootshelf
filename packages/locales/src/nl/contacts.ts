@@ -25,10 +25,6 @@ export default {
   picker: {
     find: "Persoon zoeken of toevoegen",
     someoneElse: "Iemand anders…",
-    add: "Nieuwe persoon “{{name}}”",
-    recent: "Laatste leningen",
-    everyone: "Iedereen",
     label: "Persoon",
-    newPerson: "Nieuwe persoon",
   },
 } satisfies Translation<"contacts">;
