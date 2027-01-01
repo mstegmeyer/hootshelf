@@ -11,7 +11,7 @@ import {
   stopClock,
   test,
 } from "../fixtures.ts";
-import { setStatus, signIn, today } from "../reading.ts";
+import { moment, notFinished, setStatus, signIn, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -714,9 +714,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
     .press("End");
   await expect(shown(player, "You reached the end.")).toBeVisible();
   await player.getByRole("button", { name: "Finish book" }).click();
-  const dialog = page.getByRole("dialog", { name: "When did you finish?" });
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(moment(page, title)).toBeVisible();
   await expect
     .poll(async () => (await reading(page, book.id))?.status)
     .toBe("read");
@@ -725,8 +723,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
     .then((res) => res.json());
   expect(finished.current.endedOn).toBe(today(now));
 
-  await expect(toasts(page)).toContainText(`Marked “${title}” as read`);
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await notFinished(page, title);
   await expect
     .poll(async () => (await reading(page, book.id))?.status)
     .toBe("reading");

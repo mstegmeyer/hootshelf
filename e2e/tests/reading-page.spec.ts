@@ -13,6 +13,8 @@ import {
   addProgress,
   dragEdge,
   finishBook,
+  moment,
+  notFinished,
   rateBook,
   setStatus,
   signIn,
@@ -218,10 +220,16 @@ test("finishing a book from its card can be undone", async ({ page }) => {
   await expect(reading).toContainText("Page 160 of 800");
 
   await reading.getByRole("button", { name: "Finished", exact: true }).click();
-  await expect(toasts(page)).toContainText("Marked “Middlemarch” as read");
-  await expect(reading).not.toContainText("Middlemarch");
+  await expect(moment(page, "Middlemarch")).toBeVisible();
+  // Behind the window, which hides the page from a reader.
+  await expect(
+    page.getByRole("region", {
+      name: "Currently reading",
+      includeHidden: true,
+    }),
+  ).not.toContainText("Middlemarch");
 
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await notFinished(page, "Middlemarch");
   await expect(reading).toContainText("Middlemarch");
   await expect(reading).toContainText("Page 160 of 800");
   const year = new Date().getFullYear();
@@ -284,8 +292,8 @@ test("finishing on the card right after a drag keeps its own message", async ({
   await dragEdge(reading.getByRole("slider"), 1);
   await expect(reading.getByRole("button", { name: "Undo" })).toBeVisible();
   await reading.getByRole("button", { name: "Finished", exact: true }).click();
+  await expect(moment(page, "Emma")).toBeVisible();
   await expect(reading.getByRole("slider")).toHaveCount(0);
-  await expect(toasts(page)).toContainText("Marked “Emma” as read");
   await expect(toasts(page)).not.toContainText("Page 99");
 });
 
