@@ -183,6 +183,7 @@ const reading = {
     total_other: "{{count}} books within reach",
     borrowed: "Borrowed",
     empty: "Nothing on your list is within reach.",
+    menu: "More for {{title}}",
   },
   wishlist: {
     title: "Wishlist",

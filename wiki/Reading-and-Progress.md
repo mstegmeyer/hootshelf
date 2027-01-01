@@ -16,6 +16,10 @@ your reading history, see [Import and export](Import-and-Export.md).
   <img src="images/app-android-progress.webp" width="32%" alt="Logging reading progress in the Android app">
 </p>
 
+In the phone apps, you can put the books under "Want to read" into your own
+order: drag a book by the handle at its right, or choose "Earlier", "Later" or
+"To the top" in its "…" menu. A book you add later goes on top.
+
 Reading an e-book in Hootshelf or listening to an audiobook logs your progress
 by itself; see [Reading e-books](Reading-E-books.md) and
 [Listening](Listening.md).

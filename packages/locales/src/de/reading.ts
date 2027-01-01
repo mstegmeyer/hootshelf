@@ -190,6 +190,7 @@ export default {
     total_other: "{{count}} Bücher in Reichweite",
     borrowed: "Geliehen",
     empty: "Nichts auf deiner Liste ist in Reichweite.",
+    menu: "Mehr zu {{title}}",
   },
   wishlist: {
     title: "Wunschliste",

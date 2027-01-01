@@ -68,6 +68,7 @@ const androidSymbols = {
   shippingbox: "package_2",
   "hand.raised": "privacy_tip",
   "rectangle.portrait.and.arrow.right": "logout",
+  "line.3.horizontal": "drag_handle",
 } as const satisfies Record<string, AndroidSymbol>;
 
 export type SymbolName = keyof typeof androidSymbols;

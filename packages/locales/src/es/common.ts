@@ -50,6 +50,12 @@ export default {
     undone: "Deshecho",
     about: "{{word}}: {{about}}",
   },
+  order: {
+    earlier: "Subir",
+    later: "Bajar",
+    toTop: "Al principio",
+    place: "Puesto {{place}} de {{total}}",
+  },
   discard: {
     title: "¿Descartar lo que has escrito?",
     text: "Si cierras esta ventana, se pierde lo que has escrito.",

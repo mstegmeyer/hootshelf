@@ -34,6 +34,7 @@ Older versions are described on the
 - **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
+- **Phone apps:** drag the books you want to read into your own order, also offline.
 
 ### Fixed
 
@@ -41,19 +42,19 @@ Older versions are described on the
 
 ### App stores: English
 
+The app asks you less. For ten seconds, "Undo" brings back what you deleted. One press marks a lent book as returned. Buttons show when saving takes a moment, and when something fails, a short message says why. "Not finished yet" keeps your rating and your note.
+
 The app has new colours in light and dark, and calmer cards with rounder corners.
 
+Drag the books you want to read into your own order, also offline.
+
 ### App stores: Deutsch
+
+Die App fragt seltener nach. Was du löschst, holst du zehn Sekunden lang mit „Rückgängig“ zurück. Ein verliehenes Buch ist mit einem Tipp als zurückgegeben markiert. Knöpfe zeigen, wenn das Speichern etwas dauert, und wenn etwas nicht klappt, sagt dir eine kurze Nachricht, warum. „Doch noch nicht beendet“ behält Bewertung und Notiz.
 
 Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
 
-### App stores: English
-
-The app asks you less. For ten seconds, "Undo" brings back what you deleted. One press marks a lent book as returned. Buttons show when saving takes a moment, and when something fails, a short message says why. "Not finished yet" keeps your rating and your note.
-
-### App stores: Deutsch
-
-Die App fragt seltener nach. Was du löschst, holst du zehn Sekunden lang mit „Rückgängig“ zurück. Ein verliehenes Buch ist mit einem Tipp als zurückgegeben markiert. Knöpfe zeigen, wenn das Speichern etwas dauert, und wenn etwas nicht klappt, sagt dir eine kurze Nachricht, warum. „Doch noch nicht beendet“ behält deine Bewertung und deine Notiz.
+Zieh die Bücher, die du lesen willst, in deine Reihenfolge, auch offline.
 
 ## 1.2.1
 

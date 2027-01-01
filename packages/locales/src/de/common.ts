@@ -50,6 +50,12 @@ export default {
     undone: "Rückgängig gemacht",
     about: "{{word}}: {{about}}",
   },
+  order: {
+    earlier: "Nach oben",
+    later: "Nach unten",
+    toTop: "Ganz nach oben",
+    place: "Platz {{place}} von {{total}}",
+  },
   discard: {
     title: "Eingaben verwerfen?",
     text: "Wenn du dieses Fenster schließt, gehen deine Eingaben verloren.",

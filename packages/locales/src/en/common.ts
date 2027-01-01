@@ -48,6 +48,12 @@ const common = {
     undone: "Undone",
     about: "{{word}}: {{about}}",
   },
+  order: {
+    earlier: "Earlier",
+    later: "Later",
+    toTop: "To the top",
+    place: "Place {{place}} of {{total}}",
+  },
   discard: {
     title: "Discard what you typed?",
     text: "Closing this window throws away what you entered.",

@@ -186,6 +186,7 @@ export default {
     total_other: "{{count}} livres à portée de main",
     borrowed: "Emprunté",
     empty: "Aucun livre de votre liste n’est à portée de main.",
+    menu: "Options pour {{title}}",
   },
   wishlist: {
     title: "Liste d’envies",

@@ -50,6 +50,12 @@ export default {
     undone: "Annulé",
     about: "{{word}} : {{about}}",
   },
+  order: {
+    earlier: "Monter",
+    later: "Descendre",
+    toTop: "Tout en haut",
+    place: "Place {{place}} sur {{total}}",
+  },
   discard: {
     title: "Abandonner la saisie ?",
     text: "Si vous fermez cette fenêtre, ce que vous avez saisi sera perdu.",

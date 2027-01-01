@@ -188,6 +188,7 @@ export default {
     total_other: "{{count}} boeken binnen handbereik",
     borrowed: "Geleend",
     empty: "Niets op je lijst is binnen handbereik.",
+    menu: "Meer voor {{title}}",
   },
   wishlist: {
     title: "Verlanglijst",

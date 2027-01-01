@@ -50,6 +50,12 @@ export default {
     undone: "Annullato",
     about: "{{word}}: {{about}}",
   },
+  order: {
+    earlier: "Sposta su",
+    later: "Sposta giù",
+    toTop: "In cima",
+    place: "Posizione {{place}} di {{total}}",
+  },
   discard: {
     title: "Scartare ciò che hai scritto?",
     text: "Se chiudi questa finestra, perdi i dati inseriti.",

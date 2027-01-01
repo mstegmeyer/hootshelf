@@ -7,22 +7,19 @@ import {
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listFinished } from "../../data/reading.ts";
 import { statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import {
+  useMiniPlayerInset,
+  useTabBarsHeight,
+} from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
+import { ReorderScroll } from "../shell/reorder-scroll.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { TwoPane } from "../shell/two-pane.tsx";
@@ -82,18 +79,19 @@ function ReadingLists() {
   const [segment, setSegment] = useState<Segment>("reading");
   const { refreshing, onRefresh } = usePullToRefresh();
   const miniInset = useMiniPlayerInset();
+  const tabBarsHeight = useTabBarsHeight();
   const aboveKeyboard = useAboveKeyboard();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.reading") }} />
-      <ScrollView
+      <ReorderScroll
         {...aboveKeyboard}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        coveredBelow={tabBarsHeight}
       >
         <View style={styles.header}>
           {user && (
@@ -183,7 +181,7 @@ function ReadingLists() {
         )}
         {segment === "finished" && <FinishedReads />}
         {segment === "abandoned" && <AbandonedReads />}
-      </ScrollView>
+      </ReorderScroll>
     </>
   );
 }

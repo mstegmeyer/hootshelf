@@ -50,6 +50,12 @@ export default {
     undone: "Ongedaan gemaakt",
     about: "{{word}}: {{about}}",
   },
+  order: {
+    earlier: "Omhoog",
+    later: "Omlaag",
+    toTop: "Helemaal bovenaan",
+    place: "Plaats {{place}} van {{total}}",
+  },
   discard: {
     title: "Invoer weggooien?",
     text: "Als je dit venster sluit, raak je kwijt wat je hebt ingevuld.",
