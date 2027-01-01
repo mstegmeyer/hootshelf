@@ -162,7 +162,7 @@ test("digits that are no ISBN are searched for as a title", async ({
 for (const [name, isbn] of [
   ["unreachable catalogues", unreachableIsbn],
   ["one catalogue that does not answer", partlyUnreachableIsbn],
-]) {
+] as const) {
   test(`${name}: by hand with the ISBN, not "unknown"`, async ({ page }) => {
     await setupAdmin(page);
     await page.goto("/library");

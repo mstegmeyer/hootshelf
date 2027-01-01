@@ -334,8 +334,8 @@ async function expectSamePlace(
 
 const findButton = (page: Page) =>
   page.getByRole("button", { name: "Find or add" });
-const addBookWindow = (page: Page) =>
-  page.getByRole("dialog", { name: "Add a book" });
+const findWindow = (page: Page) =>
+  page.getByRole("dialog", { name: "Find or add" });
 const setGoal = (page: Page) =>
   page.getByRole("button", { name: /^Set a goal for/ });
 const goalWindow = (page: Page) =>
@@ -403,7 +403,9 @@ test("the window at the top grows out of its button as well", async ({
 
 test("a window that opens by itself grows from its middle", async ({
   page,
+  isMobile,
 }) => {
+  test.skip(isMobile, "the window is a sheet there");
   await setupAdmin(page);
   await page.addInitScript(() => {
     const look = () => {
@@ -419,13 +421,15 @@ test("a window that opens by itself grows from its middle", async ({
     };
     look();
   });
-  await page.goto("/library?add=true");
-  const window = addBookWindow(page);
+  await page.goto("/library?add=true&title=Dune");
+  const window = findWindow(page);
   await expect(window).toHaveCSS("scale", "0.92");
-  await expectSamePlace(
-    await growsFrom(page, window),
-    await middleOfScreen(page),
-  );
+  // It stands at the top, so its middle is not the screen's.
+  const small = await middle(window);
+  await window.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.finish();
+  });
+  await expectSamePlace(await middle(window), small);
 });
 
 for (const how of ["mouse", "keyboard"]) {
@@ -561,19 +565,18 @@ test("the question before input is lost leaves together with its window", async 
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  await addBookWindow(page).getByRole("searchbox").fill("978");
+  await page.goto("/library?add=true&byHand=Dune");
+  const title = findWindow(page).getByLabel("Title", { exact: true });
+  await title.fill("978");
   await page.keyboard.press("Escape");
-  const question = page.getByRole("dialog", {
-    name: "Discard what you typed?",
-  });
+  const question = page.getByRole("dialog", { name: /Discard/ });
   await question.getByRole("button", { name: "Keep editing" }).click();
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
-  await expect(addBookWindow(page).getByRole("searchbox")).toHaveValue("978");
+  await expect(title).toHaveValue("978");
 
   await page.keyboard.press("Escape");
   await question.getByRole("button", { name: "Discard" }).click();
-  await expect(addBookWindow(page)).toHaveCount(0);
+  await expect(findWindow(page)).toHaveCount(0);
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
   await expect(findButton(page)).toBeFocused();
 });
