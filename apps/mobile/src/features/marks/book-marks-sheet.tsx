@@ -182,14 +182,6 @@ export function BookMarksSheet() {
           {t(format === "epub" ? "noEbook" : "noAudiobook")}
         </Text>
       ))}
-      {notice && (
-        <RemovedLine
-          notice={notice}
-          message={removed}
-          ink={colors.ink}
-          accent={colors.accent}
-        />
-      )}
     </View>
   );
 
@@ -211,6 +203,10 @@ export function BookMarksSheet() {
           pageCount={book?.pageCount ?? null}
           writing={writing?.id === item.entry.id}
           onWrite={setWriting}
+          // A field left for another card's must not close that one.
+          onWritten={() =>
+            setWriting((now) => (now?.id === item.entry.id ? null : now))
+          }
           onRemoved={onRemoved}
           onJump={jump(item.entry as Mark)}
         />
@@ -266,6 +262,16 @@ export function BookMarksSheet() {
         keyboardDismissMode="interactive"
         contentContainerStyle={{ paddingBottom: 24 + bottom }}
       />
+      {notice && (
+        <View style={{ paddingBottom: bottom }}>
+          <RemovedLine
+            notice={notice}
+            message={removed}
+            ink={colors.ink}
+            accent={colors.accent}
+          />
+        </View>
+      )}
     </View>
   );
 }

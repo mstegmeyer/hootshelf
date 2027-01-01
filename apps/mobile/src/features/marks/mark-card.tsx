@@ -15,13 +15,16 @@ export function OwnMarkCard({
   pageCount,
   writing,
   onWrite,
+  onWritten,
   onRemoved,
   onJump,
 }: {
   mark: Mark;
   pageCount: number | null;
   writing: boolean;
-  onWrite: (mark: Mark | null) => void;
+  onWrite: (mark: Mark) => void;
+  /** The field was left. */
+  onWritten: () => void;
   onRemoved: (mark: Mark) => void;
   onJump: (() => void) | undefined;
 }) {
@@ -74,7 +77,7 @@ export function OwnMarkCard({
         mark={mark}
         open={writing}
         onOpen={() => onWrite(mark)}
-        onClose={() => onWrite(null)}
+        onClose={onWritten}
       />
     </View>
   );
