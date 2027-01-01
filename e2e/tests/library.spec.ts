@@ -165,6 +165,26 @@ test("a cover that was loaded before shows at once", async ({ page }) => {
   expect(fades).toBe(2);
 });
 
+test("the title and the large cover of a book do not wait for its details", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await saveCover(page, book.id, "#c81e1e");
+  await page.goto("/library");
+  const never = () => {};
+  await page.route(`**/api/v1/books/${book.id}`, never);
+  await page.getByRole("link", { name: /Dune/ }).click();
+
+  await expect(page.getByRole("heading", { name: "Dune" })).toBeVisible();
+  await expect(page).toHaveTitle("Dune · Hootshelf");
+  const pictures = page
+    .getByRole("button", { name: "Choose cover" })
+    .locator("img");
+  await expect(pictures).toHaveCount(2);
+  await expect(pictures.last()).toHaveCSS("opacity", "1");
+});
+
 /** Whether every line of a clamped title is shown. */
 function showsInFull(title: Locator) {
   return title.evaluate(

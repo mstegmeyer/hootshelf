@@ -28,13 +28,16 @@ export const libraryQuery = (filters: LibraryFilters) =>
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
 
-/** The book as one of the lists that were loaded shows it. */
+/** The book as the list shows it that was loaded last of those with it. */
 export const knownBook = (queryClient: QueryClient, id: string) =>
   queryClient
-    .getQueriesData<InfiniteData<LibraryPage>>({
-      queryKey: queryKeys.library.lists(),
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.library.lists() })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+    .flatMap(({ state }) => {
+      const list = state.data as InfiniteData<LibraryPage> | undefined;
+      return list?.pages.flatMap(({ items }) => items) ?? [];
     })
-    .flatMap(([, list]) => list?.pages.flatMap(({ items }) => items) ?? [])
     .find((item) => item.id === id);
 
 export const summaryQuery = queryOptions({

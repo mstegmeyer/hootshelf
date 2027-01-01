@@ -61,7 +61,7 @@ export function BookPage() {
   const shown = book ?? knownBook(queryClient, bookId);
   const back = useReturnToLibrary(bookId);
   const navigate = useNavigate();
-  useDocumentTitle(book?.title);
+  useDocumentTitle(shown?.title);
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);
@@ -276,7 +276,7 @@ function BookHeader({
               id={shown.id}
               title={shown.title}
               authors={shown.authors}
-              imageUrl={book?.coverUrl ?? null}
+              imageUrl={shown.coverUrl}
               smallUrl={shown.thumbnailUrl}
               size="page"
             />
