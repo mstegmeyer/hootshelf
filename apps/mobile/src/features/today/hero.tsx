@@ -52,11 +52,14 @@ export function Hero({
   items,
   width,
   top,
+  isBeside,
 }: {
   items: ReadingItem[];
   width: number;
   /** The status bar the colour reaches under. */
   top: number;
+  /** Beside an open book, where the colour stays below the status bar. */
+  isBeside: boolean;
 }) {
   const ids = items.map((each) => each.book.id);
   const [kept, setMiddle] = useState(() =>
@@ -102,7 +105,7 @@ export function Hero({
   return (
     <Animated.View style={[styles.hero, { paddingTop: top }, colored]}>
       {/* What shows when the page is pulled down past its start. */}
-      <Animated.View style={[styles.above, colored]} />
+      {!isBeside && <Animated.View style={[styles.above, colored]} />}
       <Head />
       {item ? (
         <>

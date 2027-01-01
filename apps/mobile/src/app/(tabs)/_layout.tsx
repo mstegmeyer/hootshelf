@@ -1,4 +1,4 @@
-import { usePathname } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,10 +16,11 @@ import {
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
 import { noteTab } from "../../features/shell/chosen-book.ts";
+import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
 import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useStatus } from "../../features/sync/status.ts";
-import { useColors } from "../../use-colors.ts";
+import { useColors, useIsDark } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 
@@ -28,6 +29,15 @@ function NoteTab() {
   const pathname = usePathname();
   useEffect(() => noteTab(pathname), [pathname]);
   return null;
+}
+
+/** Of its own too, so that a change of the status bar does not redraw the tabs. */
+function StatusBarText() {
+  const isDark = useIsDark();
+  const isLight = useIsStatusBarLight() || isDark;
+  return (
+    <Stack.Screen options={{ statusBarStyle: isLight ? "light" : "dark" }} />
+  );
 }
 
 export default function TabsLayout() {
@@ -48,6 +58,7 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       <NoteTab />
+      <StatusBarText />
       <NativeTabs
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}

@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { waitingCount } from "../../data/queue-list.ts";
 import { listCurrent } from "../../data/reading.ts";
-import { corners } from "../../theme.ts";
+import { corners, lightColors } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
@@ -22,6 +22,7 @@ import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin } from "../shell/layout.ts";
 import { useIsBeside, usePaneWidth } from "../shell/pane-width.tsx";
+import { useLightStatusBar } from "../shell/status-bar.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import {
@@ -59,7 +60,7 @@ function Today() {
   const items = useLocalData((db) => listCurrent(db, userId)).items.filter(
     ({ id }) => !isCleared({ id, status: "reading" }),
   );
-  const { top, bottom } = useSafeAreaInsets();
+  const { top } = useSafeAreaInsets();
   const isBeside = useIsBeside();
   const width = usePaneWidth();
   const isFocused = useIsFocused();
@@ -71,33 +72,44 @@ function Today() {
     setPast(event.nativeEvent.contentOffset.y > headHeight - top);
   });
   const { refreshing, onRefresh } = usePullToRefresh();
-  // On iOS the tab's safe area holds the tab bar, which this page heeds itself.
-  const barRoom = process.env.EXPO_OS === "ios" ? bottom : 0;
+  // iOS keeps the scrolled page clear of the status bar and the tab bar itself.
+  const headTop = process.env.EXPO_OS === "ios" ? 0 : top;
+  // White over the head, and the system's choice everywhere else. Beside a
+  // book the status bar is over both, so the head begins below it.
+  const isOverHead = isFocused && !isBeside && !isPast;
+  useLightStatusBar(isOverHead);
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      {/* White over the head, and the system's choice everywhere else. Beside
-        a book the status bar is over both, so the head begins below it. */}
-      {isFocused && !isBeside && !isPast && (
+      {process.env.EXPO_OS === "android" && isOverHead && (
         <StatusBar barStyle="light-content" />
       )}
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: 32 + inset + barRoom }}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ paddingBottom: 32 + inset }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={isBeside ? undefined : lightColors.white}
+          />
         }
       >
         <View
-          style={isBeside && { marginTop: top }}
+          style={isBeside && { marginTop: headTop }}
           onLayout={({ nativeEvent }: LayoutChangeEvent) =>
             setHeadHeight(nativeEvent.layout.height)
           }
         >
-          <Hero items={items} width={width} top={isBeside ? 0 : top} />
+          <Hero
+            items={items}
+            width={width}
+            isBeside={isBeside}
+            top={isBeside ? 0 : headTop}
+          />
         </View>
         <View style={styles.sheet}>
           <OutOfReach />
