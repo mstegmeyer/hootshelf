@@ -1,5 +1,6 @@
 import { normalizeIsbn, parseBookQuery, type Standing } from "@hootshelf/core";
 import {
+  useBlocker,
   useNavigate,
   useRouter,
   useRouterState,
@@ -23,7 +24,11 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DiscardQuestion,
+} from "../../components/ui/dialog";
 import {
   type PickGroup,
   type PickItem,
@@ -277,6 +282,12 @@ function FindWindow({
     if (hadCard.current && !card) field.current?.focus();
     hadCard.current = card !== undefined;
   }, [card]);
+  // Back to the results drops the card; closing asks by itself and goes further.
+  const leaving = useBlocker({
+    shouldBlockFn: ({ action }) => dirty && action === "BACK",
+    enableBeforeUnload: false,
+    withResolver: true,
+  });
   return (
     <DialogContent
       title={t("title")}
@@ -306,6 +317,11 @@ function FindWindow({
           }}
         />
       )}
+      <DiscardQuestion
+        open={leaving.status === "blocked"}
+        onKeep={() => leaving.reset?.()}
+        onDiscard={() => leaving.proceed?.()}
+      />
     </DialogContent>
   );
 }

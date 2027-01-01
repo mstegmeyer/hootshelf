@@ -130,8 +130,6 @@ export function DialogContent({
 }) {
   const { t } = useTranslation("common");
   const closeButton = useRef<HTMLButtonElement>(null);
-  const keep = useRef<HTMLButtonElement>(null);
-  const discardText = useId();
   const discarding = useRef(false);
   const opener = useRef<{ focused: Element | null; pressed: Element | null }>({
     focused: null,
@@ -279,28 +277,49 @@ export function DialogContent({
         </div>
         {children}
         {dirty && (
-          <Dialog open={confirming} onOpenChange={setConfirming}>
-            <DialogContent
-              title={t("discard.title")}
-              describedBy={discardText}
-              initialFocus={keep}
-            >
-              <p id={discardText} className="text-ink-nav text-sm leading-5">
-                {t("discard.text")}
-              </p>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button ref={keep}>{t("discard.keep")}</Button>
-                </DialogClose>
-                <Button variant="danger" onClick={discard}>
-                  {t("discard.confirm")}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <DiscardQuestion
+            open={confirming}
+            onKeep={() => setConfirming(false)}
+            onDiscard={discard}
+          />
         )}
       </Primitive.Content>
     </Primitive.Portal>
+  );
+}
+
+export function DiscardQuestion({
+  open,
+  onKeep,
+  onDiscard,
+}: {
+  open: boolean;
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  const { t } = useTranslation("common");
+  const text = useId();
+  const keep = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onKeep()}>
+      <DialogContent
+        title={t("discard.title")}
+        describedBy={text}
+        initialFocus={keep}
+      >
+        <p id={text} className="text-ink-nav text-sm leading-5">
+          {t("discard.text")}
+        </p>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button ref={keep}>{t("discard.keep")}</Button>
+          </DialogClose>
+          <Button variant="danger" onClick={onDiscard}>
+            {t("discard.confirm")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

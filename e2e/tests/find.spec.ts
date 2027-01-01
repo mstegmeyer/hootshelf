@@ -538,10 +538,141 @@ test("a found ISBN is added on a card inside the window, and Undo removes it", a
   await expect(
     dialog(page).getByRole("button", { name: "Undone" }),
   ).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: "Open" })).toHaveCount(
+    0,
+  );
 
   const books = await page.request.get("/api/v1/books");
   expect((await books.json()).items).toHaveLength(0);
 });
+
+// A wish without an ISBN: offered by the catalogues, and certainly this book.
+const wishedFox = {
+  title: "Fantastic Mr. Fox",
+  authors: ["Roald Dahl"],
+  wantToRead: true,
+};
+
+async function openFoxCard(page: Page) {
+  // A wish of one's own would open its page instead of the card.
+  await page.route("**/api/v1/reading/want?*", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.goto("/library");
+  await find(page, "9780140328721");
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+}
+
+test("Back from the card asks before it drops a typed note", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, "9780140328721");
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+  await dialog(page).getByText("More", { exact: true }).click();
+  await dialog(page).getByRole("textbox", { name: "Note" }).fill("a gift");
+
+  const question = page.getByRole("dialog", {
+    name: "Discard what you typed?",
+  });
+  await page.goBack();
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog(page).getByRole("textbox", { name: "Note" })).toHaveValue(
+    "a gift",
+  );
+  await dialog(page)
+    .getByRole("button", { name: "Back to the results" })
+    .click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(field(page)).toBeFocused();
+});
+
+test("two quick presses add one book, with its note and format", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, "9780140328721");
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+  await dialog(page).getByText("More", { exact: true }).click();
+  await dialog(page).getByText("Hardcover", { exact: true }).click();
+  await dialog(page).getByRole("textbox", { name: "Note" }).fill("a gift");
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
+    .dblclick();
+  await expect(
+    dialog(page).getByRole("heading", { name: /is in your library/ }),
+  ).toBeVisible();
+
+  const { items } = await (await page.request.get("/api/v1/books")).json();
+  expect(items).toHaveLength(1);
+  const book = await page.request.get(`/api/v1/books/${items[0].id}`);
+  expect((await book.json()).copies).toMatchObject([
+    { format: "hardcover", note: "a gift" },
+  ]);
+});
+
+test("Undo of one more copy leaves the book the library had", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, wishedFox);
+  await openFoxCard(page);
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
+    .click();
+  await dialog(page).getByRole("button", { name: "Undo" }).click();
+  await expect(
+    dialog(page).getByRole("button", { name: "Undone" }),
+  ).toBeVisible();
+  await expect(
+    dialog(page).getByRole("button", { name: "Open" }),
+  ).toBeVisible();
+
+  const res = await page.request.get(`/api/v1/books/${book.id}`);
+  expect((await res.json()).copies).toHaveLength(0);
+});
+
+for (const [name, url] of [
+  ["a failed start of reading", "**/api/v1/reading/books/*"],
+  ["a lost answer", "**/api/v1/books/*/copies"],
+] as const) {
+  test(`trying again after ${name} makes no second copy`, async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, wishedFox);
+    let failed = false;
+    await page.route(url, async (route) => {
+      const method = route.request().method();
+      if (failed || method === "GET") return route.fallback();
+      failed = true;
+      // The copy is made, only its answer is lost.
+      if (method === "POST") await route.fetch();
+      return route.abort();
+    });
+    await openFoxCard(page);
+    await dialog(page).getByText("More", { exact: true }).click();
+    await dialog(page).getByRole("switch", { name: "I am reading it" }).click();
+    const add = dialog(page).getByRole("button", {
+      name: "Add to your library",
+    });
+    await add.click();
+    await expect(dialog(page).getByRole("alert")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Try again" }).click();
+    await expect(
+      dialog(page).getByRole("heading", { name: /is in your library/ }),
+    ).toBeVisible();
+
+    const res = await page.request.get(`/api/v1/books/${book.id}`);
+    expect((await res.json()).copies).toHaveLength(1);
+  });
+}
 
 test("Undo also removes the reading status the adding set", async ({
   page,

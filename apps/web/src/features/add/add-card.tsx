@@ -96,6 +96,8 @@ export function AddCard({
   const [reading, setReading] = useState(false);
   const [added, setAdded] = useState<Result>();
   const result = useRef<Result>(undefined);
+  /** Undo removed the book itself: there is nothing left to open. */
+  const [gone, setGone] = useState(false);
   const message = useRef("");
   const isShown = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -139,6 +141,7 @@ export function AddCard({
     if (outcome === "kept") {
       toast({ message: t("books:remove.stays", { title }) });
     }
+    return outcome;
   };
 
   const add = useAction({
@@ -204,14 +207,18 @@ export function AddCard({
       return sent;
     },
     settled: () => {
-      if (isShown.current) setAdded(result.current);
+      if (!isShown.current) return;
+      setAdded(result.current);
+      onTyped(false);
     },
     errorMessage,
   });
 
   const takeItBack = useAction({
     run: async () => {
-      if (added) await undo(added);
+      if (!added) return;
+      const outcome = await undo(added);
+      setGone(added.made.newBook && outcome === "gone");
     },
     errorMessage,
   });
@@ -240,9 +247,11 @@ export function AddCard({
           {added.message}
         </h2>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="ghost" onClick={() => onOpenBook(added.bookId)}>
-            {t("books:add.open")}
-          </Button>
+          {!gone && (
+            <Button variant="ghost" onClick={() => onOpenBook(added.bookId)}>
+              {t("books:add.open")}
+            </Button>
+          )}
           <Button onClick={onBack}>
             <Plus aria-hidden size={18} />
             {t("add:another")}
