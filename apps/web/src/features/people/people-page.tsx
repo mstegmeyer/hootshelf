@@ -36,7 +36,7 @@ import { householdWishlistsQuery } from "../wishlist/queries";
 import { AtHome } from "./at-home";
 import { Avatar } from "./avatar";
 import { keepPlaces, loansByPerson, type PersonLoans } from "./by-person";
-import { addBorrowed, memberWishes, personPage } from "./links";
+import { addBorrowed, memberWishes, personPage, returnedLoans } from "./links";
 import { LoanRow } from "./loan-row";
 import { Section, SectionError } from "./section";
 
@@ -104,6 +104,13 @@ export function PeoplePage() {
         <AtHome hidden={!showsHome} />
         <Wishes hidden={!showsWishes} />
         <NothingOfYours hidden={!showsOthers} people={away.people} />
+        <Link
+          {...returnedLoans}
+          hidden={!showsOthers}
+          className="self-start font-semibold text-ink-muted text-sm hover:text-ink"
+        >
+          {t("returned.everything")}
+        </Link>
       </div>
     </>
   );
@@ -341,10 +348,10 @@ function Wishes({ hidden }: { hidden: boolean }) {
         <p className="text-ink-muted">{t("noWishes")}</p>
       ) : (
         <ul className="grid @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 gap-x-9 gap-y-[30px]">
-          {lists.map(({ id, name, isYou, wishes, count }) => (
+          {lists.map(({ id, name, wishes, count }) => (
             <li key={id}>
               <Link
-                {...memberWishes(id, isYou)}
+                {...memberWishes(id)}
                 className="group flex flex-col gap-3 rounded-card text-ink no-underline hover:text-ink"
               >
                 <span className="[overflow-wrap:anywhere]">

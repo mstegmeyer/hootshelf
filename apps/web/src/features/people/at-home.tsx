@@ -100,7 +100,7 @@ function MemberCard({
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <h3 className="font-[560] font-serif text-[21px] leading-7">
             <Link
-              {...memberPage(id, isYou)}
+              {...memberPage(id)}
               className="text-ink no-underline after:absolute after:inset-0 after:rounded-card hover:text-ink hover:underline"
             >
               {isYou ? t("home.you") : name}

@@ -14,6 +14,7 @@ import {
   AudiobookRow,
 } from "../audiobooks/audiobook-section";
 import { audiobookOf } from "../audiobooks/queries";
+import { BookLoans } from "../loans/book-loans";
 import { AddCopyDialog } from "./copy-dialogs";
 import { CopyRow } from "./copy-row";
 import { EbookRow, ebookFilesOf, useEbookUpload } from "./ebook-section";
@@ -89,6 +90,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
           )}
         </ul>
       )}
+      <BookLoans bookId={book.id} />
       {dialog === "copy" && <AddCopyDialog book={book} onClose={close} />}
       {dialog === "audiobook" && (
         <AddAudiobookDialog book={book} onClose={close} />

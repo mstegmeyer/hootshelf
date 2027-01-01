@@ -41,4 +41,17 @@ export default {
   wishes: "Was sich alle wünschen",
   noWishes: "Niemand hat ein Buch auf der Wunschliste.",
   nothing: "Haben gerade nichts von dir",
+  returned: { everything: "Alles, was zurückkam" },
+  person: {
+    lend: "{{name}} ein Buch leihen",
+    delete: "{{name}} löschen",
+    exists: "Es gibt schon jemanden namens {{name}}",
+  },
+  member: {
+    finished: "Zuletzt beendet",
+    year: "Alles, was {{name}} {{year}} gelesen hat",
+    yearYou: "Alles, was du {{year}} gelesen hast",
+  },
+  wishlist: { title: "Deine Wunschliste", add: "Wunsch hinzufügen" },
+  history: "Früher verliehen",
 } satisfies Translation<"people">;

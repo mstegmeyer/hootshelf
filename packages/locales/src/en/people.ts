@@ -45,6 +45,19 @@ const people = {
   wishes: "What everyone wishes for",
   noWishes: "Nobody has a book on their wishlist.",
   nothing: "Nothing of yours at the moment",
+  returned: { everything: "Everything that came back" },
+  person: {
+    lend: "Lend {{name}} a book",
+    delete: "Delete {{name}}",
+    exists: "There is already someone called {{name}}",
+  },
+  member: {
+    finished: "Finished last",
+    year: "Everything {{name}} read in {{year}}",
+    yearYou: "Everything you read in {{year}}",
+  },
+  wishlist: { title: "Your wishlist", add: "Add a wish" },
+  history: "Lent before",
 };
 
 export default people;

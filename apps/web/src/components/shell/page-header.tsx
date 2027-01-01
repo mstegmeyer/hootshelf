@@ -8,7 +8,7 @@ export function PageHeader({
   subtitlePending = false,
   actions,
 }: {
-  title: string;
+  title: ReactNode;
   subtitle?: ReactNode;
   /**
    * `subtitle` is a stand-in, about as long as the real one, and stays unseen.
