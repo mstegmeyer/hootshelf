@@ -10,6 +10,7 @@ import {
   coverKey,
   coverPlace,
   coverTransition,
+  forgetFits,
   knownFit,
   rememberFit,
 } from "./cover-place.ts";
@@ -20,6 +21,7 @@ import { thumbnailFile } from "./thumbnails.ts";
 onSessionReset(() => {
   void Image.clearMemoryCache();
   void Image.clearDiskCache();
+  forgetFits();
 });
 
 // Enough for the few addresses one cover tries at a time.
