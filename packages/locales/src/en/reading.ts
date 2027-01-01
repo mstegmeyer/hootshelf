@@ -19,6 +19,7 @@ const reading = {
   loadMore: "Load more",
   finishedToast: {
     marked: "Marked “{{title}}” as read",
+    markedOnly: "Marked “{{title}}” as read. {{reason}}",
     undo: "Undo",
     rate: "Rate",
   },

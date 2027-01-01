@@ -22,6 +22,7 @@ export default {
   loadMore: "Mehr laden",
   finishedToast: {
     marked: "„{{title}}“ als gelesen markiert",
+    markedOnly: "„{{title}}“ als gelesen markiert. {{reason}}",
     undo: "Rückgängig",
     rate: "Bewerten",
   },

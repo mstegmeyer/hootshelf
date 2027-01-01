@@ -69,6 +69,7 @@ export function useConfirmFinished() {
     before: Before,
     finished: MyReading["current"],
     format: ReadFormat | null,
+    refusal?: string,
   ) => {
     const plan = undoFinish(before);
     const offer =
@@ -80,7 +81,9 @@ export function useConfirmFinished() {
         : undefined;
     const message = t("finishedToast.marked", { title: book.title });
     toast({
-      message,
+      message: refusal
+        ? t("finishedToast.markedOnly", { title: book.title, reason: refusal })
+        : message,
       undo: offer,
       actions: finished
         ? [
@@ -111,11 +114,14 @@ export function useConfirmFinished() {
     book,
     before,
     state,
+    refusal,
   }: {
     book: FinishedBook;
     before: Before;
     /** What the finish answered with. */
     state: MyReading;
+    /** Why a change that came with the finish was not saved. */
+    refusal?: string;
   }) => {
     const { current, borrowedFrom } = state;
     // A book that was read already only had its date changed.
@@ -131,12 +137,12 @@ export function useConfirmFinished() {
           book: details,
           readingId: current.id,
           borrowedFrom,
-          onClose: (format) => confirm(book, before, current, format),
+          onClose: (format) => confirm(book, before, current, format, refusal),
         });
         return;
       }
     }
-    confirm(book, before, current, current?.format ?? null);
+    confirm(book, before, current, current?.format ?? null, refusal);
   };
 }
 

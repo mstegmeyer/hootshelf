@@ -21,6 +21,7 @@ export default {
   loadMore: "Meer laden",
   finishedToast: {
     marked: "“{{title}}” gemarkeerd als gelezen",
+    markedOnly: "“{{title}}” gemarkeerd als gelezen. {{reason}}",
     undo: "Ongedaan maken",
     rate: "Beoordelen",
   },

@@ -1847,6 +1847,35 @@ test("a page that arrives while the dialog saves is not passed unseen", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 85, 60]);
 });
 
+test("a day refused after the last page is said with the finish", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByLabel("Read on").fill("2025-12-01");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  saved.resolve();
+  await expect(toasts(page)).toContainText(
+    "Marked “Dune” as read. The end date cannot be before the start date.",
+  );
+  await expect(dialog).toBeHidden();
+  expect((await readingOf(page, book.id)).current).toMatchObject({
+    status: "read",
+    endedOn: today(),
+  });
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("Page 60 of 300");
+});
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);

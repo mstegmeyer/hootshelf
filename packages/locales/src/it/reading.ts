@@ -22,6 +22,7 @@ export default {
   loadMore: "Carica altri",
   finishedToast: {
     marked: "“{{title}}” segnato come letto",
+    markedOnly: "“{{title}}” segnato come letto. {{reason}}",
     undo: "Annulla",
     rate: "Valuta",
   },

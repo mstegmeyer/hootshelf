@@ -20,7 +20,7 @@ import { Field, FormError } from "../../components/ui/field";
 import { HeldRow } from "../../components/ui/held-row";
 import { Segmented } from "../../components/ui/segmented";
 import { TimeField } from "../../components/ui/time-field";
-import { api, unwrap } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { outlivesPage, whileHere } from "../../lib/page-left";
@@ -129,6 +129,11 @@ export function ProgressDialog({
         invalidateHeld(queryClient, "reading", queryKeys.reading.book(book.id)),
     });
 
+  const reasonOf = (error: Error) =>
+    error instanceof ApiError && error.code === "ends_before_start"
+      ? t("refused.endsBeforeStart")
+      : errorMessage(error);
+
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
     mutationFn: async (mode: "save" | "finish") => {
@@ -160,7 +165,7 @@ export function ProgressDialog({
       }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
-      return unwrap(
+      const saving = unwrap(
         finished
           ? api.reading.books[":bookId"].finish.$post(
               { param, json: { date, pageCount: added } },
@@ -181,10 +186,18 @@ export function ProgressDialog({
               outlivesPage,
             ),
       );
+      try {
+        return { state: await saving };
+      } catch (error) {
+        if (!last) throw error;
+        // The book is read all the same, and the dialog goes with its bar.
+        return { state: last.state, refusal: reasonOf(error as Error) };
+      }
     },
-    onSuccess: async (state, mode) => {
+    onSuccess: async (saved, mode) => {
       await refreshReading(queryClient);
-      if (!state) return;
+      if (!saved) return;
+      const { state, refusal } = saved;
       if (mode === "save") giveUpFailed(book.id);
       onClose();
       // "I finished the book", or the last page, which finishes it too.
@@ -193,6 +206,7 @@ export function ProgressDialog({
           book,
           before: { status: "reading" },
           state,
+          refusal,
         });
       }
     },
@@ -453,7 +467,7 @@ export function ProgressDialog({
             {beyondEnd
               ? t("refused.beyondEnd", { total: format.length(duration) })
               : failure
-                ? errorMessage(failure)
+                ? reasonOf(failure)
                 : undefined}
           </FormError>
           <DialogFooter>
