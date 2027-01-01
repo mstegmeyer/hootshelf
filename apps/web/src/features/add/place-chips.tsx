@@ -4,15 +4,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PickerPopup } from "../../components/ui/picker";
 import { Pill } from "../../components/ui/pill";
+import { useHeld } from "../../lib/held";
+import { PlaceChooser } from "../books/copy-place";
 import { readLatest } from "../locations/latest";
-import { useCreatePlace } from "../locations/new-place";
-import { PlaceList } from "../locations/place-list";
 import { locationsQuery } from "../locations/queries";
 
 const chipsShown = 3;
 
 /** Where it goes: the place chosen, the latest as chips, and every other one. */
-export function PlaceChooser({
+export function PlaceChips({
   value,
   onChoose,
 }: {
@@ -22,12 +22,13 @@ export function PlaceChooser({
 }) {
   const { t } = useTranslation("add");
   const { data: places = [] } = useQuery(locationsQuery);
-  const createPlace = useCreatePlace();
+  const held = useHeld();
   const [open, setOpen] = useState(false);
   // Chips stay where they are while another one of them is chosen.
   const [first] = useState(value);
   const chips = [...new Set([first, value, ...readLatest()])]
     .flatMap((id) => places.find((place) => place.id === id) ?? [])
+    .filter(({ id }) => !held.has(`place:${id}`))
     .slice(0, chipsShown);
   const choose = (id: string) => {
     onChoose(id);
@@ -57,15 +58,9 @@ export function PlaceChooser({
           onOpenChange={setOpen}
           trigger={<Pill>{t("whose.elsewhere")}</Pill>}
         >
-          <PlaceList
-            label={title}
-            places={places}
-            chosen={value}
-            none={{ label: t("whose.without") }}
-            onCreate={async (name, parentId) =>
-              choose(await createPlace(name, parentId))
-            }
-            onChoose={choose}
+          <PlaceChooser
+            value={value || null}
+            onChoose={(id) => choose(id ?? "")}
           />
         </PickerPopup>
       </div>

@@ -26,7 +26,7 @@ import {
 } from "../books/add-book-flow";
 import { BookCover } from "../books/book-cover";
 import { useBookErrorMessage } from "../books/book-form";
-import { CopyFormatPills } from "../books/copy-dialogs";
+import { CopyFormatPills } from "../books/copy-format";
 import type { OwnershipKind } from "../books/ownership";
 import type { Candidate } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
@@ -35,7 +35,7 @@ import { locationsQuery } from "../locations/queries";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField } from "../series/series-picker";
 import { EditionChoice } from "./edition-choice";
-import { PlaceChooser } from "./place-chooser";
+import { PlaceChips } from "./place-chips";
 import { canTakeBack, takeBack } from "./take-back";
 
 // A card that was closed and opened again must not send its book twice.
@@ -359,7 +359,7 @@ export function AddCard({
           }}
         />
         {ownership.kind === "library" && (
-          <PlaceChooser
+          <PlaceChips
             value={ownership.locationId}
             onChoose={(locationId) =>
               flow.setOwnership({ ...ownership, locationId })
