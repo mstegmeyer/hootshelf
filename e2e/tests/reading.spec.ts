@@ -1709,6 +1709,26 @@ for (const { name, label, value, endedOn, undone } of [
   });
 }
 
+test("the dialog opens with the last page typed", async ({ page }) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await card
+    .getByRole("button", { name: "Update progress" })
+    .click({ delay: 300 });
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("300");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  saved.resolve();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+});
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);

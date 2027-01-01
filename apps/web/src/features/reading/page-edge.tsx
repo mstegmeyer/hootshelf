@@ -98,6 +98,7 @@ export function PageEdge({
   };
 
   const isWithinBook = !total || Number(typed) <= total;
+  const typedPage = typed && !inTime && isWithinBook ? Number(typed) : null;
 
   const moves = useMoves({
     book,
@@ -105,7 +106,7 @@ export function PageEdge({
     inTime,
     place: reached,
     placeText,
-    typed: typed && !inTime && isWithinBook ? Number(typed) : null,
+    typed: typedPage,
     onSaved: (place) => {
       if (typed !== null && Number(typed) === place) closeField();
     },
@@ -290,12 +291,14 @@ export function PageEdge({
         </div>
         <EditButton
           label={t("book.updateProgress")}
-          onClick={(event) =>
+          onClick={(event) => {
+            // The last page is not handed on before the press is over.
+            const place = typedPage ?? shown;
             onOpenDialog(
               event.currentTarget,
-              shown === reached ? undefined : moves.placeAt(shown),
-            )
-          }
+              place === reached ? undefined : moves.placeAt(place),
+            );
+          }}
         />
       </div>
       {total !== null && total > 0 && (
