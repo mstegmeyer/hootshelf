@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
-import { createBook, createLocation } from "../catalogue.ts";
+import { createBook, createLocation, importAudiobook } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
+import { openPlayer } from "../player-view.ts";
 import { finishBook, holdEdge, setStatus } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
@@ -1304,4 +1305,63 @@ test.describe("with reduced motion, in the library", () => {
       else expect(ms).toBe(quick);
     }
   });
+});
+
+/** The audiobook "Two Files", looked at, with the large player closed. */
+async function listenToTwoFiles(page: Page, audiobookDir: string) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
+  await page.getByRole("button", { name: "Just looking" }).click();
+}
+
+test("the cover flies to the large player and not between its views", async ({
+  page,
+  audiobookDir,
+}) => {
+  await listenToTwoFiles(page, audiobookDir);
+  // A flight is a picture of the cover put on the page's body.
+  await page.evaluate(() => {
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((record) => [...record.addedNodes])) {
+        if (node instanceof HTMLElement && node.style.zIndex === "100")
+          document.body.dataset.flights = `${Number(document.body.dataset.flights ?? 0) + 1}`;
+      }
+    }).observe(document.body, { childList: true });
+  });
+  const large = await openPlayer(page, "Two Files");
+  await standsStill(page);
+  await expect(page.locator("body")).toHaveAttribute("data-flights", "1");
+  await large.getByRole("button", { name: "Transcript", exact: true }).click();
+  await large.getByRole("button", { name: "Player", exact: true }).click();
+  await expect(large.getByRole("button", { name: "Chapters" })).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-flights", "1");
+});
+
+test("closed while it grows, the large player turns round from there", async ({
+  page,
+  audiobookDir,
+}) => {
+  await listenToTwoFiles(page, audiobookDir);
+  const held = holdAt(page, "player-in", 120);
+  const large = await openPlayer(page, "Two Files");
+  await held;
+  const cut = (element: Element) => getComputedStyle(element).clipPath;
+  const there = await large.evaluate(cut);
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "[data-leaving] { animation-play-state: paused !important; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await page.keyboard.press("Escape");
+  expect(
+    await page.locator("[data-player-full][data-leaving]").evaluate(cut),
+  ).toBe(there);
 });

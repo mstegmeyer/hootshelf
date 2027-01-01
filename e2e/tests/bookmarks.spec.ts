@@ -9,7 +9,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
-import { dismissToast, toasts } from "../toast.ts";
+import { toasts } from "../toast.ts";
 
 const chapter = (number: number, title: string) => ({
   href: `text/ch${number}.xhtml`,
