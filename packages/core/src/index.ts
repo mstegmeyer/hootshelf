@@ -63,6 +63,7 @@ export {
 export { finishEstimate } from "./finish-estimate.ts";
 export { type GoalLine, momentTexts } from "./finish-moment.ts";
 export { fold } from "./fold.ts";
+export { genreGroups, type Places, placeGenres } from "./genre-groups.ts";
 export {
   daysInYear,
   daysPassed,
