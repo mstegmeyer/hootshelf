@@ -99,11 +99,11 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   await page.reload();
   await expect(progress).toHaveText(afterTurns ?? "");
 
-  // Back to book page, then check "Continue" on the Reading page.
+  // Back to book page, then check "Continue" on Today.
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}`));
 
-  await page.goto("/reading");
+  await page.goto("/today");
   const continueBtn = page.getByRole("button", { name: "Continue" });
   await expect(continueBtn).toBeVisible();
   await continueBtn.click();

@@ -666,8 +666,8 @@ test("a name refused after the page was left is still said", async ({
 
   await page.getByRole("button", { name: "Rename Study" }).click();
   await typeName(page, "Attic");
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
-  await expect(page).toHaveURL(/\/reading$/);
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
   await expect(nameField(page)).toHaveCount(0);
   release();
   await expect(toasts(page)).toContainText(

@@ -10,15 +10,15 @@ const findWindow = (page: Page) =>
 
 test("/ opens Find or add from any page", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   await expect(
-    page.getByRole("heading", { name: "Reading", level: 1 }),
+    page.getByRole("heading", { name: "No book is open", level: 1 }),
   ).toBeVisible();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("/");
   const field = findWindow(page).getByRole("combobox");
   await expect(field).toBeFocused();
-  await expect(page).toHaveURL(/\/reading/);
+  await expect(page).toHaveURL(/\/today/);
 
   // Typing a slash into the field stays typing.
   await page.keyboard.type("a/b");
