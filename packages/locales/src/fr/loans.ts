@@ -21,7 +21,6 @@ export default {
   borrowedFromName: "Emprunté à {{name}}",
   period: "{{start}} – {{end}}",
   loadMore: "Charger plus",
-  markReturned: "Marquer comme rendu",
   returned: "Rendu",
   itsBack: "De retour",
   givenBack: "Je l’ai rendu",

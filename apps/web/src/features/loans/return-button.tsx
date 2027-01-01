@@ -133,7 +133,7 @@ export function useReturn({
   });
 }
 
-/** "Mark returned". Its place also needs an `ActionReason` for the `action`. */
+/** "It's back". Its place also needs an `ActionReason` for the `action`. */
 export function ReturnButton({
   action,
   book,
@@ -145,7 +145,7 @@ export function ReturnButton({
   action: Action;
   /** The book's title. */
   book: string;
-  /** In place of "Mark returned". */
+  /** In place of "It's back", which is for a lent book. */
   word?: string;
   icon?: ReactNode;
   size?: ComponentProps<typeof ActionButton>["size"];
@@ -158,7 +158,7 @@ export function ReturnButton({
     <ActionButton
       action={action}
       icon={icon}
-      words={{ idle: word ?? t("markReturned"), done: t("returned") }}
+      words={{ idle: word ?? t("itsBack"), done: t("returned") }}
       about={book}
       variant="secondary"
       size={size}

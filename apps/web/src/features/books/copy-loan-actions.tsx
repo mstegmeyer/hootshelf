@@ -29,7 +29,7 @@ export function useCopyReturn(book: string, copy: CopyDetail) {
 }
 
 /**
- * Loan buttons in a copy's row: "Lend", or "Mark returned" while it is lent
+ * Loan buttons in a copy's row: "Lend", or "It's back" while it is lent
  * and until that cannot be undone any more.
  */
 export function CopyLoanActions({

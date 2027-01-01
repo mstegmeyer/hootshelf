@@ -19,7 +19,6 @@ const loans = {
   borrowedFromName: "Borrowed from {{name}}",
   period: "{{start}} – {{end}}",
   loadMore: "Load more",
-  markReturned: "Mark returned",
   returned: "Returned",
   itsBack: "It's back",
   givenBack: "Given back",

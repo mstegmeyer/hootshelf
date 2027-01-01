@@ -58,7 +58,7 @@ export function HeadActions({
   const { t } = useTranslation(["books", "reader", "today", "loans"]);
   const place = useRef<HTMLDivElement>(null);
   const lend = useLend(place);
-  /** Keeps "Mark returned" in its place while it offers "Undo". */
+  /** Keeps "It's back" in its place while it offers "Undo". */
   const [returned, setReturned] = useState<CopyDetail>();
   const [isAdding, setIsAdding] = useState(false);
   const toast = useToast();
