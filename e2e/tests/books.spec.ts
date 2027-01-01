@@ -304,7 +304,7 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await page.goto(`/books/${book.id}`);
   const button = (name: string) =>
     page.getByRole("main").getByRole("button", { name, exact: true });
-  const changes = [button("Add"), button("More")];
+  const changes = [button("Add")];
   const cover = button("Choose cover");
   const rows = bookContents(page).getByRole("listitem");
   const cellarRow = rows.filter({ hasText: "Cellar" });
@@ -524,7 +524,9 @@ test("the book page names the book's language", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${known.id}`);
-  await expect(page.getByText("1983 · 536 pages · English")).toBeVisible();
+  for (const fact of ["1983", "536 pages", "English"]) {
+    await expect(page.getByText(fact, { exact: true })).toBeVisible();
+  }
 
   const unknown = await createBook(page, {
     title: "Codex",
@@ -818,10 +820,7 @@ for (const first of ["book", "copy"]) {
     });
     await page.goto(`/books/${dune.id}`);
     const remove = {
-      book: () =>
-        page
-          .getByRole("button", { name: "Remove from library", exact: true })
-          .click(),
+      book: () => bookMenu(page, "Remove from library"),
       copy: () => rowAction(page, bookContents(page), "Remove this copy"),
     };
     await remove[first === "book" ? "book" : "copy"]();
@@ -972,3 +971,62 @@ test("the page of a book removed with another says so, as its Undo brings both b
     .click();
   await expect(libraryBooks(page)).toHaveCount(2);
 });
+
+test("the head stands at once, and its first stops are the way back, cover, status and main action", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/library");
+  const answer = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/books/${book.id}`, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: /Dune/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dune");
+  answer.resolve();
+  const start = page.getByRole("button", { name: "Start reading" });
+  await expect(start).toBeVisible();
+  test.skip(isMobile, "the keyboard's order is the same");
+
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Library" }).focus();
+  for (const next of [
+    page.getByRole("button", { name: "Choose cover" }),
+    page.getByRole("button", { name: /^Status: / }),
+    start,
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  await main.getByRole("link", { name: "Library" }).click();
+  await expect(page).toHaveURL(/\/library/);
+});
+
+for (const language of ["de", "fr", "nl"]) {
+  test(`the head fits a narrow phone in ${language}`, async ({ page }) => {
+    await page.addInitScript(
+      (chosen) => localStorage.setItem("language", chosen),
+      language,
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Dune", copy: {} });
+    await setStatus(page.request, book.id, "abandoned");
+    await page.goto(`/books/${book.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const cut = await page.locator(".on-room button").evaluateAll((buttons) =>
+      buttons
+        .filter((button) => button.checkVisibility())
+        .filter(
+          (button) =>
+            button.scrollWidth > button.clientWidth + 1 ||
+            button.getBoundingClientRect().right > window.innerWidth,
+        )
+        .map((button) => button.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+}

@@ -169,7 +169,7 @@ function Yours({
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const status = useBookStatus(book);
-  const { data, current, shown, failure, button } = status;
+  const { data, current, shown, failure, button, row } = status;
   const length = book.duration ? format.length(book.duration) : null;
 
   const facts = (
@@ -220,21 +220,23 @@ function Yours({
   return (
     <>
       {facts}
-      {current ? (
-        <HeldRow
-          as="div"
-          held={statusKey(current)}
-          label={t("reading:book.cleared")}
-          // Not one of the statuses, which the next Enter would set.
-          focusAfter={() => button.current}
-          className="flex flex-col gap-3 empty:hidden"
-          slimClassName="rounded-control bg-chip px-3.5 py-2"
-        >
-          {line}
-        </HeldRow>
-      ) : (
-        line
-      )}
+      <div ref={row} className="contents">
+        {current ? (
+          <HeldRow
+            as="div"
+            held={statusKey(current)}
+            label={t("reading:book.cleared")}
+            // Not one of the statuses, which the next Enter would set.
+            focusAfter={() => button.current}
+            className="flex flex-col gap-3 empty:hidden"
+            slimClassName="rounded-control bg-chip px-3.5 py-2"
+          >
+            {line}
+          </HeldRow>
+        ) : (
+          line
+        )}
+      </div>
       <FormError>
         {failure && !(failure instanceof PlaceNotSaved)
           ? errorMessage(failure)

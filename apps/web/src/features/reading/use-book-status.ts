@@ -57,6 +57,9 @@ export function useBookStatus(book: BookDetail) {
   /** The status button, which takes the focus of whatever goes. */
   const button = useRef<HTMLButtonElement>(null);
 
+  /** Around the line and the place, which a clearing takes the place of. */
+  const row = useRef<HTMLDivElement>(null);
+
   const putStatus = (status: Exclude<Status, "read">, ifCurrent?: Seen) =>
     unwrap(
       api.reading.books[":bookId"].$put(
@@ -217,6 +220,7 @@ export function useBookStatus(book: BookDetail) {
     isSaving: change.isPending || finish.isPending,
     failure: change.error ?? finish.error,
     button,
+    row,
     choose,
     clear: () => {
       if (!shown || pending) return;

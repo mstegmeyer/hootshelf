@@ -6,7 +6,7 @@ import {
   CircleDashed,
   CircleStop,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -32,7 +32,7 @@ const statusIcons = {
 /** Your status as one button; a press lists the statuses. */
 export function StatusButton({
   book,
-  status: { shown, status, isSaving, button, choose, clear },
+  status: { shown, status, isSaving, button, row, choose, clear },
 }: {
   book: BookDetail;
   status: BookStatus;
@@ -40,6 +40,7 @@ export function StatusButton({
   const { t } = useTranslation(["reading", "reader", "books"]);
   const [open, setOpen] = useState(false);
   const reopen = useReopen(book, shown);
+  const isCleared = useRef(false);
   const name = status ? t(`statuses.${status}`) : t("book.notSet");
   const Icon = status ? statusIcons[status] : CircleDashed;
   return (
@@ -60,7 +61,17 @@ export function StatusButton({
           <ChevronDown aria-hidden size={16} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent
+        align="start"
+        // To the "Undo" of the clearing, not back to the button, whose next
+        // press would set a status.
+        onCloseAutoFocus={(event) => {
+          if (!isCleared.current) return;
+          isCleared.current = false;
+          event.preventDefault();
+          row.current?.querySelector("button")?.focus();
+        }}
+      >
         <DropdownMenuRadioGroup value={shown?.status ?? ""}>
           {statuses.map((value) => (
             <DropdownMenuRadioItem
@@ -84,7 +95,12 @@ export function StatusButton({
                 {t("book.notFinished")}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={clear}>
+            <DropdownMenuItem
+              onSelect={() => {
+                isCleared.current = true;
+                clear();
+              }}
+            >
               {t("book.clear")}
             </DropdownMenuItem>
           </>

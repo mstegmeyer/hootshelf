@@ -10,7 +10,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
-import { cn } from "../../lib/cn";
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { LendButton, useLend } from "../loans/lend-panel";
@@ -26,7 +25,7 @@ import { dangerItem } from "./list-row";
 import type { BookDetail, CopyDetail } from "./queries";
 
 /** The look of the one button that is not glass on the room. */
-const main = "bg-white text-room hover:bg-white/90 hover:text-room";
+const main = "bg-white text-room hover:bg-white/90 hover:text-room max-md:grow";
 
 /** The head's buttons: the next thing to do, one beside it, and "…". */
 export function HeadActions({
@@ -143,18 +142,22 @@ export function HeadActions({
             variant="glass"
             size="big"
             aria-label={t("page.more")}
-            className={cn("w-[52px] px-0", isGoing && "invisible")}
+            className="w-[52px] px-0"
           >
             <MoreHorizontal aria-hidden size={20} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={onEdit}>
-            {t("page.editDetails")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onChooseCover}>
-            {t("covers.title")}
-          </DropdownMenuItem>
+          {!isGoing && (
+            <>
+              <DropdownMenuItem onSelect={onEdit}>
+                {t("page.editDetails")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onChooseCover}>
+                {t("covers.title")}
+              </DropdownMenuItem>
+            </>
+          )}
           {onRemove && (
             <DropdownMenuItem className={dangerItem} onSelect={onRemove}>
               {removeLabel}

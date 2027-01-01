@@ -57,7 +57,7 @@ function Undo({
   /** Takes the focus when this goes with it. */
   next: BookStatus["button"];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "reading"]);
   const ref = useRef<HTMLButtonElement>(null);
   const latest = useRef(end);
   latest.current = end;
@@ -81,6 +81,10 @@ function Undo({
       size="small"
       pending={isPending}
       onClick={run}
+      aria-label={t("action.about", {
+        word: t("action.undo"),
+        about: t("reading:book.status"),
+      })}
     >
       <Ring phase="undo" ms={actionTimes.undo} />
       {t("action.undo")}
