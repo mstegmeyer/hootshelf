@@ -10,6 +10,8 @@ import { useTranslation } from "react-i18next";
 import {
   Alert,
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TextInput,
@@ -39,20 +41,20 @@ import { useReadingRefusal } from "../reading/refusal.ts";
 import { takeBack } from "../reading/take-back.ts";
 import { useErrorMessage } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
-import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { DateChip } from "../shell/date-chip.tsx";
 import { feel } from "../shell/feel.ts";
 import { mainButtonHeight, SpringPressable } from "../shell/form-controls.tsx";
+import { useKeyboardTop } from "../shell/keyboard-top.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
-import { PageScroll } from "../shell/page-scroll.tsx";
 import { Arc, Ring } from "../shell/ring.tsx";
 import { roomColors, roomOf } from "../shell/room.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useSyncState } from "../sync/refresh.ts";
+import { standAt } from "../today/hero.tsx";
 import { RatingStars, SavedLine, useReadingChoices } from "./choices.tsx";
 import { NextBooks } from "./next-books.tsx";
 
@@ -78,7 +80,10 @@ export function FinishMoment() {
   const errorMessage = useErrorMessage();
   const today = useToday();
   const insets = useSafeAreaInsets();
-  const aboveKeyboard = useAboveKeyboard();
+  const keyboardTop = useKeyboardTop();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const noteTop = useRef(0);
+  const isTyping = useRef(false);
   const { reopenKeepsReview } = useSyncState();
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId, userId));
@@ -157,6 +162,7 @@ export function FinishMoment() {
         }
       });
       if (refused) return tell(refusalMessage(refused));
+      standAt(chosen);
     }
     close();
   };
@@ -250,8 +256,17 @@ export function FinishMoment() {
   const facts = amount();
   return (
     <View style={[styles.room, { backgroundColor: room }]}>
-      <PageScroll
-        {...aboveKeyboard}
+      <ScrollView
+        ref={scroll}
+        style={styles.scroll}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        // The keyboard takes room from below, maybe that of the note.
+        onLayout={() => {
+          if (!isTyping.current) return;
+          scroll.current?.scrollTo({ y: noteTop.current - insets.top });
+        }}
         contentContainerStyle={[
           styles.content,
           {
@@ -303,13 +318,23 @@ export function FinishMoment() {
             </View>
           )}
           <TextInput
-            accessibilityLabel={t("note")}
+            // Empty, the placeholder names the field.
+            accessibilityLabel={note ? t("note") : undefined}
             placeholder={t("note")}
             placeholderTextColor="rgba(255, 255, 255, 0.8)"
             selectionColor={colors.ink}
             value={note}
             onChangeText={typeNote}
-            onBlur={keepNote}
+            onLayout={({ nativeEvent }) => {
+              noteTop.current = nativeEvent.layout.y;
+            }}
+            onFocus={() => {
+              isTyping.current = true;
+            }}
+            onBlur={() => {
+              isTyping.current = false;
+              keepNote();
+            }}
             maxLength={maxReviewNote}
             multiline
             style={styles.field}
@@ -343,38 +368,48 @@ export function FinishMoment() {
           {next.length > 0 && (
             <NextBooks books={next} chosen={chosen} onChoose={setChosen} />
           )}
+          {undo && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={notFinished}
+              style={({ pressed }) => [styles.plain, pressed && styles.pressed]}
+            >
+              {isTakingBack && <Ring phase="working" color={colors.ink} />}
+              <Text style={styles.plainText}>
+                {t("reading:book.notFinished")}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </ScrollView>
+      {/* Stays in sight, above the keyboard too. */}
+      <View
+        style={[
+          styles.foot,
+          {
+            paddingBottom:
+              keyboardTop > 0 ? keyboardTop + 8 : insets.bottom + 12,
+            paddingLeft: insets.left + 20,
+            paddingRight: insets.right + 20,
+          },
+        ]}
+      >
+        <View style={[styles.stretch, readableColumn]}>
           {problem && (
             <AlertText style={styles.problem}>{problem.text}</AlertText>
           )}
-          <View style={styles.stretch}>
-            <SpringPressable
-              label={doneLabel()}
-              onPress={done}
-              style={styles.done}
-              pressedStyle={styles.pressed}
-            >
-              <Text style={[styles.doneText, { color: room }]}>
-                {doneLabel()}
-              </Text>
-            </SpringPressable>
-            {undo && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={notFinished}
-                style={({ pressed }) => [
-                  styles.plain,
-                  pressed && styles.pressed,
-                ]}
-              >
-                {isTakingBack && <Ring phase="working" color={colors.ink} />}
-                <Text style={styles.plainText}>
-                  {t("reading:book.notFinished")}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          <SpringPressable
+            label={doneLabel()}
+            onPress={done}
+            style={styles.done}
+            pressedStyle={styles.pressed}
+          >
+            <Text numberOfLines={3} style={[styles.doneText, { color: room }]}>
+              {doneLabel()}
+            </Text>
+          </SpringPressable>
         </View>
-      </PageScroll>
+      </View>
     </View>
   );
 
@@ -421,7 +456,9 @@ function FillingRing({ share }: { share: number }) {
 const white = lightColors.white;
 const styles = StyleSheet.create({
   room: { flex: 1 },
-  content: { alignItems: "center" },
+  scroll: { flex: 1 },
+  content: { alignItems: "center", paddingBottom: 16 },
+  foot: { alignItems: "center", paddingTop: 8 },
   column: { alignItems: "center", gap: 6 },
   stretch: { alignSelf: "stretch", gap: 4 },
   cover: { transformOrigin: "left", marginBottom: 8 },
@@ -476,7 +513,6 @@ const styles = StyleSheet.create({
     minHeight: mainButtonHeight,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 12,
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 999,

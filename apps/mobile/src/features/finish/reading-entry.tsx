@@ -137,7 +137,8 @@ export function ReadingEntry({
         </View>
       )}
       <TextInput
-        accessibilityLabel={t("note")}
+        // Empty, the placeholder names the field.
+        accessibilityLabel={choices.note ? t("note") : undefined}
         placeholder={t("note")}
         placeholderTextColor={colors.inkMuted}
         value={choices.note}
