@@ -1,5 +1,11 @@
 import { router } from "expo-router";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -40,10 +46,17 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { AvatarButton } from "../you/avatar-button.tsx";
 import { CoverPager, pagerStep } from "./cover-pager.tsx";
-import { followBook, isSettled, turnTo } from "./pager-math.ts";
+import { followBook, isSettled, standOn, turnTo } from "./pager-math.ts";
 
 /** The book the pager stands at, kept while the app runs. */
 let keptBook: string | undefined;
+const asked = new Set<(bookId: string) => void>();
+
+/** Puts Today on a book, as one just started elsewhere. */
+export function standAt(bookId: string) {
+  keptBook = bookId;
+  for (const listener of asked) listener(bookId);
+}
 
 const onRoom = lightColors.white;
 const quiet = "rgba(255, 255, 255, 0.84)";
@@ -68,6 +81,16 @@ export function Hero({
   );
   const middle = followBook(kept, ids);
   if (middle !== kept) setMiddle(middle);
+  const latestIds = useRef(ids);
+  latestIds.current = ids;
+  useEffect(() => {
+    const listener = (bookId: string) =>
+      setMiddle((now) => standOn(now, bookId, latestIds.current));
+    asked.add(listener);
+    return () => {
+      asked.delete(listener);
+    };
+  }, []);
   const index = middle.at;
   const item = items[index];
   const changedAt = useRef(Number.NEGATIVE_INFINITY);
@@ -113,6 +136,7 @@ export function Hero({
           <CoverPager
             items={items}
             index={index}
+            moved={middle.changes}
             width={width}
             x={x}
             onIndex={onIndex}

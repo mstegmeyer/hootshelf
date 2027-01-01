@@ -27,6 +27,7 @@ const mostDots = 8;
 export function CoverPager({
   items,
   index,
+  moved,
   width,
   x,
   onIndex,
@@ -34,6 +35,8 @@ export function CoverPager({
 }: {
   items: ReadingItem[];
   index: number;
+  /** Counts the changes of `index` that no finger made. */
+  moved: number;
   width: number;
   x: SharedValue<number>;
   onIndex: (index: number) => void;
@@ -85,8 +88,8 @@ export function CoverPager({
     x.value = index * pagerStep;
     scroll.current?.scrollTo({ x: index * pagerStep, animated: false });
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a changed row moves the pager, a swipe has moved it already
-  useLayoutEffect(settle, [row]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a swipe has moved the pager already
+  useLayoutEffect(settle, [row, moved]);
 
   const move = (by: number) => {
     const to = Math.min(count - 1, Math.max(0, index + by));
