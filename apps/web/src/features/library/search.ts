@@ -1,5 +1,6 @@
-import { type Facet, normalizeIsbn } from "@hootshelf/core";
+import type { Facet } from "@hootshelf/core";
 import type { TFunction } from "i18next";
+import type { FindOptions } from "../find/use-find";
 
 export const formats = ["print", "ebook", "audiobook"] as const;
 export const readingFilters = [
@@ -31,6 +32,31 @@ export type AddBookSearch = {
   /** Opens the dialog's manual entry with this title. */
   byHand?: string;
 };
+
+/**
+ * What the words of an address ask "Find or add" for. Nothing for a bare
+ * `add`: a file is still added in the old window.
+ */
+export function findOptionsOf({
+  add,
+  own,
+  start,
+  isbn,
+  title,
+  lookupIsbn,
+  byHand,
+}: AddBookSearch): FindOptions | null {
+  const byHandGiven = byHand !== undefined || isbn !== undefined;
+  const text = lookupIsbn ?? title;
+  if (!add || !(own || start || byHandGiven || text !== undefined)) return null;
+  return {
+    text,
+    wish: own === "reading-list",
+    own: own === "borrowed" ? own : undefined,
+    start,
+    byHand: byHandGiven ? { title: byHand || undefined, isbn } : undefined,
+  };
+}
 
 /** The Library's state in the URL, so going back restores it. */
 export type LibrarySearch = {
@@ -180,14 +206,3 @@ export const summaryText = (
   shown === undefined
     ? t("books", { count: books })
     : t("booksOf", { shown, count: books });
-
-/**
- * Opens the "Add a book" dialog on a catalogue lookup of a library search:
- * the ISBN lookup when the search is an ISBN, the title search otherwise.
- */
-export function catalogueLookupOf(q: string): AddBookSearch {
-  const isbn = normalizeIsbn(q);
-  return isbn
-    ? { add: true, lookupIsbn: isbn }
-    : { add: true, title: q.trim() };
-}

@@ -490,19 +490,25 @@ test.describe("the same book under another ISBN", () => {
 
 test("the own parameter preselects the ownership", async ({ page }) => {
   await setupAdmin(page);
-  let dialog = await openDialog(page, "&own=borrowed");
-  await lookUp(dialog, "9780140328721");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  const card = async (search: string) => {
+    await page.goto(`/library?add=true${search}`);
+    await expect(page).toHaveURL(/\/library$/);
+    await dialog
+      .getByRole("option", { name: /Fantastic Mr. Fox/ })
+      .first()
+      .click();
+  };
+
+  await card("&own=borrowed&lookupIsbn=%229780140328721%22");
   await expect(borrowedChoice(dialog)).toBeChecked();
 
-  dialog = await openDialog(page, "&own=reading-list");
-  await lookUp(dialog, "9780140328721");
-  await expect(readingListChoice(dialog)).toBeChecked();
+  await card("&own=reading-list&lookupIsbn=%229780140328721%22");
+  await expect(dialog.getByRole("radio", { name: "Wishlist" })).toBeChecked();
 
-  dialog = await openDialog(page);
-  await lookUp(dialog, "9780140328721");
-  await expect(
-    dialog.getByRole("radio", { name: "In our library" }),
-  ).toBeChecked();
+  // Without `own` the card starts on the library.
+  await card("&lookupIsbn=%229780140328721%22");
+  await expect(dialog.getByRole("radio", { name: "It is ours" })).toBeChecked();
 });
 
 test("choosing Borrowed says what becomes of a borrowed book", async ({
@@ -517,17 +523,6 @@ test("choosing Borrowed says what becomes of a borrowed book", async ({
 
   await borrowedChoice(dialog).check();
   await expect(hint).toBeVisible();
-});
-
-test("the loans page opens the dialog for a borrowed book", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await page.goto("/people");
-  await page.getByRole("link", { name: "Add a book you borrowed" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await lookUp(dialog, "9780140328721");
-  await expect(borrowedChoice(dialog)).toBeChecked();
 });
 
 test("adding a book by ISBN in German", async ({ page }) => {

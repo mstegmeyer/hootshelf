@@ -1,11 +1,5 @@
 import { linkOptions } from "@tanstack/react-router";
 
-/** Opens the add dialog of the Library for a book someone lent us. */
-export const addBorrowed = linkOptions({
-  to: "/library",
-  search: { add: true, own: "borrowed" },
-});
-
 /** Where the name of somebody who borrows our books, or lends us theirs, leads. */
 export const personPage = (contactId: string) =>
   linkOptions({ to: "/people/$contactId", params: { contactId } });

@@ -105,6 +105,7 @@ const field = (name: string) =>
 export function AddCard({
   start,
   own,
+  startsReading = false,
   onBack,
   onOpenBook,
   onTyped,
@@ -117,6 +118,8 @@ export function AddCard({
   start: CardStart;
   /** A wish starts on the wishlist. */
   own?: OwnershipKind;
+  /** "I am reading it" is on to begin with. */
+  startsReading?: boolean;
   onBack: () => void;
   onOpenBook: (bookId: string) => void;
   /** Words were typed that closing would lose. */
@@ -162,7 +165,7 @@ export function AddCard({
   const [picked, setPicked] = useState<PickedCover>();
   const [preview, setPreview] = useState<string>();
   const [note, setNote] = useState("");
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(startsReading);
   const [added, setAdded] = useState<Result>();
   const result = useRef<Result>(undefined);
   /** Undo removed the book itself: there is nothing left to open. */
@@ -648,7 +651,7 @@ export function AddCard({
           <p className="text-ink-muted text-sm">{t("add:whose.wishHint")}</p>
         )}
         {!(file && match) && (
-          <details className="group">
+          <details className="group" open={startsReading || undefined}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-sm [&::-webkit-details-marker]:hidden">
               {t("add:more.title")}
               <ChevronDown

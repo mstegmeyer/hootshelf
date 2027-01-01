@@ -14,7 +14,7 @@ const marked = (page: Page) =>
     const id = input.getAttribute("aria-activedescendant");
     return document.getElementById(`${id}-label`)?.textContent ?? null;
   });
-const addWindow = (page: Page) =>
+const _addWindow = (page: Page) =>
   page.getByRole("dialog", { name: "Add a book" });
 
 const dune = { title: "Dune", authors: ["Frank Herbert"], copy: {} };
@@ -462,17 +462,16 @@ test("the Library's link looks the words up in the catalogues", async ({
   await createBook(page, dune);
   await page.goto("/library?q=Der%20Vorleser");
   await page
-    .getByRole("link", { name: "Look up “Der Vorleser” in the catalogues" })
+    .getByRole("button", { name: "Look up “Der Vorleser” in the catalogues" })
     .click();
 
+  await expect(field(page)).toHaveValue("Der Vorleser");
   await expect(
-    addWindow(page).getByRole("searchbox", { name: "Title, author or ISBN" }),
-  ).toHaveValue("Der Vorleser");
-  await expect(
-    addWindow(page)
-      .getByRole("list", { name: "Search results" })
-      .getByRole("listitem"),
-  ).toHaveCount(7);
+    dialog(page)
+      .getByRole("group", { name: "Add to your library" })
+      .getByRole("option")
+      .first(),
+  ).toBeVisible();
 });
 
 test("a late answer for the words before is not shown", async ({ page }) => {

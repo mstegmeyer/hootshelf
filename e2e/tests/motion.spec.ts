@@ -334,8 +334,6 @@ async function expectSamePlace(
 
 const findButton = (page: Page) =>
   page.getByRole("button", { name: "Find or add" });
-const firstBook = (page: Page) =>
-  page.getByRole("link", { name: "Add your first book", exact: true });
 const addBookWindow = (page: Page) =>
   page.getByRole("dialog", { name: "Add a book" });
 const setGoal = (page: Page) =>
@@ -347,23 +345,22 @@ test("a window grows out of its button to the middle of the screen", async ({
   page,
   isMobile,
 }) => {
+  test.skip(isMobile, "the window is a sheet there");
   await setupAdmin(page);
-  await page.goto("/library");
-  await firstBook(page).scrollIntoViewIfNeeded();
-  const button = await middle(firstBook(page));
+  await page.goto("/journal");
+  await setGoal(page).scrollIntoViewIfNeeded();
+  const button = await middle(setGoal(page));
   const held = holdAt(page, "window-in", 0);
-  await firstBook(page).click();
+  await setGoal(page).click();
   await held;
-  const window = addBookWindow(page);
+  const window = goalWindow(page);
   await expectSamePlace(await growsFrom(page, window), button);
 
   // Contents that arrive while it grows do not make it jump.
-  if (!isMobile) {
-    await window.evaluate((element) => {
-      element.style.height = "300px";
-    });
-    await expectSamePlace(await growsFrom(page, window), button);
-  }
+  await window.evaluate((element) => {
+    element.style.height = "300px";
+  });
+  await expectSamePlace(await growsFrom(page, window), button);
 
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) animation.play();

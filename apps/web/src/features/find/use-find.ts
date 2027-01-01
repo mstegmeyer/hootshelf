@@ -6,6 +6,12 @@ export type FindOptions = {
   wish?: boolean;
   /** The card of this upload. */
   upload?: string;
+  /** The card of a found book starts with "borrowed". */
+  own?: "borrowed";
+  /** The card of a found book starts with "I am reading it". */
+  start?: boolean;
+  /** Opens the card of a book typed by hand with these filled in. */
+  byHand?: { title?: string; isbn?: string };
 };
 
 export const FindContext = createContext<{

@@ -33,7 +33,7 @@ test("a fresh instance asks for setup and then opens the empty library", async (
     ),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Add your first book", exact: true }),
+    page.getByRole("button", { name: "Add your first book", exact: true }),
   ).toBeVisible();
 });
 
@@ -45,7 +45,8 @@ test("the first steps guide a new household and check themselves off", async ({
 
   const card = page.getByRole("region", { name: "Get started" });
   for (const title of Object.values(steps)) {
-    await expect(card.getByRole("link", { name: title })).toBeVisible();
+    const role = title === steps.books ? "button" : "link";
+    await expect(card.getByRole(role, { name: title })).toBeVisible();
   }
   // Nothing to filter, sort or view differently without a book.
   await expect(page.getByRole("button", { name: /^Sort/ })).toHaveCount(0);
@@ -68,9 +69,8 @@ test("the first steps guide a new household and check themselves off", async ({
   await card.getByRole("link", { name: steps.places }).click();
   await expect(page).toHaveURL(/\/library\?view=shelves$/);
   await page.goBack();
-  await card.getByRole("link", { name: steps.books }).click();
-  await expect(page).toHaveURL(/\/library\?add=true$/);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await card.getByRole("button", { name: steps.books }).click();
+  await expect(page.getByRole("dialog", { name: "Find or add" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await createMember(page);
@@ -79,8 +79,9 @@ test("the first steps guide a new household and check themselves off", async ({
   await page.reload();
 
   for (const step of ["people", "places", "books"] as const) {
+    const role = step === "books" ? "button" : "link";
     await expect(
-      card.getByRole("link", { name: `${steps[step]} (Done)` }),
+      card.getByRole(role, { name: `${steps[step]} (Done)` }),
     ).toBeVisible();
   }
   await expect(

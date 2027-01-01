@@ -3,8 +3,8 @@ import i18next from "i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   apiFilters,
-  catalogueLookupOf,
   filtersOf,
+  findOptionsOf,
   hasFilters,
   isNarrowed,
   parseAddBookSearch,
@@ -100,19 +100,23 @@ it("does not count the catalogue lookup as a filter", () => {
   expect(hasFilters(filtersOf(search))).toBe(false);
 });
 
-it("looks an ISBN up by its ISBN and anything else by title", () => {
-  expect(catalogueLookupOf("0-14-032872-6")).toEqual({
-    add: true,
-    lookupIsbn: "9780140328721",
+it("turns the words of an address into what Find or add is asked for", () => {
+  expect(findOptionsOf({ add: true })).toBeNull();
+  expect(findOptionsOf({ own: "borrowed" })).toBeNull();
+  expect(
+    findOptionsOf({ add: true, own: "borrowed", start: true }),
+  ).toMatchObject({ own: "borrowed", start: true, wish: false });
+  expect(findOptionsOf({ add: true, own: "reading-list" })).toMatchObject({
+    wish: true,
+    own: undefined,
   });
-  expect(catalogueLookupOf(" der vorleser ")).toEqual({
-    add: true,
-    title: "der vorleser",
-  });
-  // A number with a wrong check digit is searched as text.
-  expect(catalogueLookupOf("9780140328722")).toEqual({
-    add: true,
-    title: "9780140328722",
+  expect(findOptionsOf({ add: true, lookupIsbn: "9780140328721" })?.text).toBe(
+    "9780140328721",
+  );
+  expect(findOptionsOf({ add: true, title: "Dune" })?.text).toBe("Dune");
+  expect(findOptionsOf({ add: true, byHand: "" })?.byHand).toEqual({});
+  expect(findOptionsOf({ add: true, isbn: "123" })?.byHand).toEqual({
+    isbn: "123",
   });
 });
 

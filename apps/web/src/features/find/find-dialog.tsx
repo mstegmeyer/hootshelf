@@ -94,6 +94,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
   const emptyTray = keep.reset;
   const [text, setText] = useState("");
   const [wish, setWish] = useState(false);
+  const [preset, setPreset] = useState<FindOptions>({});
   const [lending, setLending] = useState(false);
   const [card, setCard] = useState<FindCard>();
   /** The upload whose book is being chosen in the field. */
@@ -133,11 +134,14 @@ export function FindProvider({ children }: { children: ReactNode }) {
         emptyTray();
         setText(options.text ?? "");
         setWish(options.wish ?? false);
+        setPreset(options);
         setChoosing(undefined);
         openedOn.current = window.location.pathname;
         await show();
-        if (options.upload) {
-          showCard({ upload: options.upload, wish: false });
+        const { upload, byHand } = options;
+        if (upload) showCard({ upload, wish: false });
+        else if (byHand) {
+          showCard({ start: { byHand }, wish: options.wish ?? false });
         }
       },
     }),
@@ -196,6 +200,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
           text={text}
           onText={setText}
           wish={wish}
+          preset={preset}
           closeFocus={closeFocus}
           onLeave={(to) => {
             went.current = to === "page";
@@ -223,9 +228,9 @@ function useFindEntry() {
   const isClosing = useRef(false);
   if (!isOpen) isClosing.current = false;
 
-  const show = useCallback(() => {
+  const show = useCallback(async () => {
     if (router.history.location.state.find) return;
-    return router.navigate({
+    await router.navigate({
       to: ".",
       search: true,
       hash: true,
@@ -352,6 +357,7 @@ type WindowProps = {
   text: string;
   onText: (text: string) => void;
   wish: boolean;
+  preset: FindOptions;
   closeFocus: () => HTMLElement | null | undefined;
   onLeave: (to: Leaving) => void;
 };
@@ -366,6 +372,7 @@ function FindWindow({
   onFiles,
   choosing,
   onChoosing,
+  preset,
   ...props
 }: WindowProps) {
   const { t } = useTranslation("find");
@@ -404,6 +411,8 @@ function FindWindow({
       {card && (
         <Card
           card={card}
+          own={card.wish ? "reading-list" : preset.own}
+          startsReading={preset.start}
           keep={keep}
           onBack={onCardBack}
           // The results are for the next book.
@@ -440,15 +449,16 @@ function FindWindow({
 
 function Card({
   card,
+  own,
+  startsReading,
   onChoose,
   onNext,
   ...shared
-}: Omit<ComponentProps<typeof AddCard>, "start" | "own"> & {
+}: Omit<ComponentProps<typeof AddCard>, "start"> & {
   card: FindCard;
   onChoose: (runId: string) => void;
   onNext: (runId: string) => void;
 }) {
-  const own = card.wish ? "reading-list" : undefined;
   if ("upload" in card) {
     return (
       <FileCard
@@ -472,6 +482,7 @@ function Card({
       }
       start={start}
       own={own}
+      startsReading={startsReading}
     />
   );
 }

@@ -19,7 +19,6 @@ import {
 } from "../fixtures.ts";
 import { lendCopy, returnLoan } from "../loans.ts";
 import {
-  choose,
   closeFilters,
   filterByGenre,
   filterByPlace,
@@ -217,17 +216,30 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
   await createLocation(page, "Shelf A", home.id);
+  // The catalogues' answer would draw the rows anew under the click.
+  await page.route("**/api/v1/metadata/**", (route) => route.abort());
   await page.goto("/library");
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Add your first book" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Dune");
+  await page
+    .getByRole("button", { name: "Add your first book" })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await dialog.getByRole("combobox", { name: "Find or add" }).fill("Dune");
+  await dialog.getByRole("option", { name: /by hand/ }).click();
+  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Dune");
   await dialog.getByLabel("Authors").fill("Frank Herbert");
+  await dialog.getByRole("button", { name: "Another place" }).click();
+  await page
+    .getByRole("combobox", { name: "Find or add a place" })
+    .fill("Shelf");
+  await page.getByRole("treeitem", { name: /Shelf A/ }).click();
+  await dialog.getByText("More", { exact: true }).click();
   await dialog.getByLabel("Pages").fill("612");
-  await choose(dialog.getByLabel("Shelf"), "Home", "Shelf A");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add to Shelf A" }).click();
+  await expect(dialog.getByRole("heading", { name: /Shelf A/ })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
   const card = page.getByRole("link", { name: /Dune/ });
@@ -236,9 +248,10 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await expect(page.getByText("1 book", { exact: true })).toBeVisible();
 
   // The location is remembered for the next book.
-  await page.goto("/library?add=true");
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await expect(dialog.getByLabel("Shelf")).toHaveText(/^Shelf A\s*Home$/);
+  await page.goto("/library?add=true&byHand=");
+  await expect(
+    dialog.getByRole("button", { name: "Shelf A", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("switching to the list view is remembered", async ({ page, isMobile }) => {
@@ -498,7 +511,9 @@ test("that nothing was found stays until the next answer is there", async ({
   await expect(page).toHaveURL(/q=Dune/);
   await expect(nothing).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Look up “Zauberberg” in the catalogues" }),
+    page.getByRole("button", {
+      name: "Look up “Zauberberg” in the catalogues",
+    }),
   ).toBeVisible();
   answer();
   await expect(listed(page)).toHaveText([/Dune/]);
