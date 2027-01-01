@@ -22,7 +22,7 @@ import { signIn } from "../reading.ts";
 
 const mara = { email: "mara@example.com", password: "hootshelf" };
 
-/** The book looked up in the "Add a book" picture; not in the library. */
+/** The book looked up in the "Find or add" picture; not in the library. */
 const lookedUp = { isbn: "9780765326355", title: "The Way of Kings" };
 
 /** Invented audiobooks, as if they were waiting in the import folder. */
@@ -216,14 +216,10 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   });
   await signIn(phone.request, mara);
   const mobile = await phone.newPage();
-  await mobile.goto("/library?add=true");
-  const dialog = mobile.getByRole("dialog", { name: "Add a book" });
-  await dialog
-    .getByRole("searchbox", { name: "Title, author or ISBN" })
-    .fill(lookedUp.isbn);
+  const dialog = mobile.getByRole("dialog", { name: "Find or add" });
   // Open Library sometimes times out; a second lookup usually answers.
   for (let attempt = 1; ; attempt++) {
-    await dialog.getByRole("button", { name: "Search", exact: true }).click();
+    await mobile.goto(`/library?add=true&lookupIsbn=${lookedUp.isbn}`);
     try {
       await dialog.getByText(lookedUp.title).waitFor({ timeout: 30_000 });
       break;
@@ -231,7 +227,7 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
       if (attempt === 3) throw error;
     }
   }
-  // Without the focus ring on the ISBN field.
+  // Without the focus ring on the field.
   await mobile.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
   );

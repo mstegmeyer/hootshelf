@@ -11,7 +11,6 @@ import { activities } from "../../features/activity/activities";
 import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
-import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { FindProvider } from "../../features/find/find-dialog";
 import { useFind } from "../../features/find/use-find";
 import { FinishProvider } from "../../features/finish/finish-provider";
@@ -159,36 +158,11 @@ function Shell() {
     }).then(() => find.open(options));
   }, [search, navigate, find]);
 
-  const addBook = (
-    <AddBookDialog
-      open={search.add === true && !findOptionsOf(search)}
-      own={search.own}
-      start={search.start}
-      isbn={search.isbn}
-      title={search.title}
-      lookupIsbn={search.lookupIsbn}
-      byHand={search.byHand}
-      onOpenChange={(open) =>
-        void navigate({
-          to: ".",
-          search: (prev) => ({
-            ...prev,
-            ...noAdding,
-            add: open || undefined,
-          }),
-          replace: true,
-          resetScroll: false,
-        })
-      }
-    />
-  );
-
   if (isReader) {
     return (
       <>
         <Outlet />
         <ToastViewport />
-        {addBook}
       </>
     );
   }
@@ -239,7 +213,6 @@ function Shell() {
         // stands at the bottom, where room is left.
         className="in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:top-auto! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:bottom-3! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:items-end! md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
-      {addBook}
     </>
   );
 }

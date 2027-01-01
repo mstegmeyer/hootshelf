@@ -65,7 +65,7 @@ it("keeps the sort by date added only under a series", () => {
   expect(parseLibrarySearch({ sort: "added" }).sort).toBeUndefined();
 });
 
-it("counts only the filters as filters, not the add dialog's state", () => {
+it("counts only the filters as filters, not what Find or add is asked for", () => {
   const search = parseLibrarySearch({
     add: true,
     own: "borrowed",

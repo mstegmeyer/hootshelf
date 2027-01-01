@@ -43,7 +43,6 @@ import { AddedTray } from "../add/added-tray";
 import { droppedFiles, sortDropped } from "../add/dropped-files";
 import { FileCard } from "../add/file-card";
 import { type KeepAdding, useKeepAdding } from "../add/use-keep-adding";
-import { ebookTypes } from "../books/add-book-upload";
 import { BookCover } from "../books/book-cover";
 import type { LibraryItem } from "../library/queries";
 import { LendDialog } from "../loans/lend-panel";
@@ -51,7 +50,7 @@ import { Avatar } from "../people/avatar";
 import { memberPage, personPage } from "../people/links";
 import { placeTranslate } from "../reading/book-reading";
 import { reachedText } from "../reading/reached-text";
-import { audioTypes } from "../uploads/upload";
+import { audioTypes, ebookTypes } from "../uploads/upload";
 import {
   getUploadRuns,
   giveUploadTo,

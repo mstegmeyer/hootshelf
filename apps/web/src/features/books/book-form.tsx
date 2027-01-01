@@ -1,6 +1,5 @@
 import { latestPublishedYear } from "@hootshelf/core";
 import {
-  type ChangeEvent,
   type FormEvent,
   type ReactNode,
   useEffect,
@@ -8,17 +7,14 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Field, FormError } from "../../components/ui/field";
-import { FileButton } from "../../components/ui/file-button";
+import { Field } from "../../components/ui/field";
 import { TextareaField } from "../../components/ui/textarea-field";
 import { TimeField } from "../../components/ui/time-field";
 import { ApiError } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { GenreSelect } from "../genres/genre-select";
 import type { SeriesChoice } from "../series/queries";
-import { SeriesField, type SeriesSuggestion } from "../series/series-picker";
-import { BookCover } from "./book-cover";
-import { coverPreview, coverTypes } from "./cover-file";
+import { SeriesField } from "../series/series-picker";
 import { LanguageSelect, otherLanguage } from "./language-select";
 
 export type BookFormValues = {
@@ -53,64 +49,31 @@ export type BookFormParts = Record<
   ReactNode
 >;
 
-const inOrder = ({ title, subtitle, authors, rest }: BookFormParts) => (
-  <>
-    {title}
-    {subtitle}
-    {authors}
-    {rest}
-  </>
-);
-
 /**
- * The book's metadata, and the cover of a book entered by hand. It keeps no
- * state of its own beyond the inputs: pass `initialValues` (and a new `key` to
- * start over) to prefill it.
+ * The book's metadata. It keeps no state of its own beyond the inputs: pass
+ * `initialValues` (and a new `key` to start over) to prefill it.
  */
 export function BookForm({
   id,
   initialValues = {},
-  coverUrl = null,
-  withCover = false,
-  seriesSuggestion,
   onSubmit,
   onEdit,
   wrong,
-  arrange = inOrder,
-  className = "flex flex-col gap-4",
-  children,
+  arrange,
+  className,
 }: {
   id: string;
   initialValues?: Partial<BookFormValues>;
-  /** The current cover, shown until another image is chosen. */
-  coverUrl?: string | null;
-  /** A saved book's cover is chosen on its page instead. */
-  withCover?: boolean;
-  seriesSuggestion?: SeriesSuggestion;
-  /**
-   * `intent` is the `value` of the submit button that was pressed, so a form
-   * can offer several ways to submit.
-   */
-  onSubmit: (
-    values: BookFormValues,
-    cover: File | null,
-    intent: string | undefined,
-  ) => void;
-  /** Further fields, errors and the submit buttons. */
-  children?: ReactNode;
+  onSubmit: (values: BookFormValues) => void;
   /** Hears what stands in the fields, on every change of them. */
   onEdit?: (values: BookFormValues) => void;
   /** What is wrong, by field; the browser's own checks are off then. */
   wrong?: Partial<Record<"title" | "pageCount" | "publishedYear", string>>;
-  /** Places the fields for a window that has more than them. */
-  arrange?: (parts: BookFormParts) => ReactNode;
-  className?: string;
+  /** Places the fields, among whatever else the window has. */
+  arrange: (parts: BookFormParts) => ReactNode;
+  className: string;
 }) {
   const { t } = useTranslation("books");
-  const [cover, setCover] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [coverRefused, setCoverRefused] = useState(false);
-  const latestChoice = useRef(0);
   const [duration, setDuration] = useState(initialValues.duration ?? null);
   const [askLength, setAskLength] = useState(initialValues.duration != null);
   const [language, setLanguage] = useState(initialValues.language ?? "");
@@ -122,38 +85,6 @@ export function BookForm({
   const [seriesPosition, setSeriesPosition] = useState<number | null>(
     initialValues.seriesPosition ?? null,
   );
-  // Each preview address is freed when the next replaces it, and on closing.
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-
-  const chooseCover = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0] ?? null;
-    const choice = ++latestChoice.current;
-    if (!file) {
-      setCoverRefused(false);
-      setCover(null);
-      setPreview(null);
-      return;
-    }
-    const shown = await coverPreview(file);
-    if (choice !== latestChoice.current) {
-      if (shown) URL.revokeObjectURL(shown);
-      return;
-    }
-    setCoverRefused(!shown);
-    if (shown) {
-      setCover(file);
-      setPreview(shown);
-    }
-    // The refused file stays out of the field, so the old cover stays chosen.
-    else input.value = "";
-  };
-
   const read = (form: HTMLFormElement): BookFormValues => {
     const data = new FormData(form);
     return {
@@ -185,12 +116,7 @@ export function BookForm({
     event.preventDefault();
     // A form in a picker of one of the fields bubbles up to here.
     if (event.target !== event.currentTarget) return;
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    onSubmit(
-      read(event.currentTarget),
-      cover,
-      submitter?.getAttribute("value") ?? undefined,
-    );
+    onSubmit(read(event.currentTarget));
   };
 
   const parts: BookFormParts = {
@@ -290,7 +216,6 @@ export function BookForm({
         <SeriesField
           value={series}
           position={seriesPosition}
-          suggestion={seriesSuggestion}
           onChange={setSeries}
           onPositionChange={setSeriesPosition}
         />
@@ -322,28 +247,6 @@ export function BookForm({
       className={className}
     >
       {arrange(parts)}
-      {withCover && (
-        <div className="flex items-center gap-4">
-          <BookCover
-            id={id}
-            title={initialValues.title ?? ""}
-            authors={[]}
-            imageUrl={preview ?? coverUrl}
-            size="small"
-          />
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <FileButton
-              label={t("form.cover")}
-              accept={coverTypes}
-              onChange={chooseCover}
-              fileName={cover?.name}
-              invalid={coverRefused}
-            />
-            {coverRefused && <FormError>{t("form.imageInvalid")}</FormError>}
-          </div>
-        </div>
-      )}
-      {children}
     </form>
   );
 }

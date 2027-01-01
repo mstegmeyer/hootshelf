@@ -223,7 +223,6 @@ export function AddCard({
     // The switch goes away with a book that is read already.
     start: reading && !keepsStatus(match?.reading ?? null),
     initial: file ? undefined : keep.carried,
-    onAdded: () => {},
   });
   const { ownership } = flow;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for the book
