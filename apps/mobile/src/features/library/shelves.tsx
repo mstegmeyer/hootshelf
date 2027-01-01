@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ViewStyle,
 } from "react-native";
 import { listChecks } from "../../data/shelf-check.ts";
 import {
@@ -227,7 +228,7 @@ export function Shelves({
                     label={t("places:addRoom")}
                     parentId={shelves.homeId}
                   />
-                  <NeedsServer />
+                  <NeedsServer style={styles.beforeStands} />
                 </View>
               );
             case "stand":
@@ -427,10 +428,10 @@ function NoPlaces() {
 }
 
 /** Why the fields and menus that change places are dimmed. */
-function NeedsServer() {
+function NeedsServer({ style }: { style?: ViewStyle }) {
   const styles = useThemed(themedStyles);
   return useServerReachable() ? null : (
-    <View style={styles.needsServer}>
+    <View style={[styles.needsServer, style]}>
       <NeedsServerHint />
     </View>
   );
@@ -456,6 +457,8 @@ const themedStyles = themed((colors) =>
     },
     addRoom: { paddingTop: 16 },
     needsServer: { paddingHorizontal: pageMargin },
+    // Clear of the heading of the books that stand nowhere.
+    beforeStands: { paddingBottom: 16 },
     pressed: { opacity: 0.7 },
     roomName: {
       ...titleFont,
