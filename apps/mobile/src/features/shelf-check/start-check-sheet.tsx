@@ -15,9 +15,13 @@ import { ShelfDrawing } from "./shelf-drawing.tsx";
 export function StartCheckSheet() {
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, inside: atFirst } = useLocalSearchParams<{
+    id: string;
+    /** "no" to begin without the places inside it. */
+    inside?: string;
+  }>();
   const { t } = useTranslation(["shelf-check", "library", "common"]);
-  const [inside, setInside] = useState(true);
+  const [inside, setInside] = useState(atFirst !== "no");
   const locations = useLocalData(listLocations);
   const { total, lent } = useLocalData((db) => previewCheck(db, id, inside));
   const place = locations.find((location) => location.id === id);
