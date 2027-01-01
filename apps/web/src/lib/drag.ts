@@ -94,6 +94,24 @@ function swallowClick() {
   setTimeout(() => window.removeEventListener("click", swallow, true));
 }
 
+/** A drag that is given up is still held: letting go is to click nothing. */
+function swallowClickAfterRelease(pointerId: number) {
+  const waiting = new AbortController();
+  const on = (type: "pointerup" | "pointerdown", listener: () => void) =>
+    window.addEventListener(
+      type,
+      (event) => {
+        if (event.pointerId !== pointerId) return;
+        waiting.abort();
+        listener();
+      },
+      { signal: waiting.signal, capture: true },
+    );
+  on("pointerup", swallowClick);
+  // Pressed again, it was let go unseen.
+  on("pointerdown", () => {});
+}
+
 /**
  * Dragging with our own pointer events: the browser's drag and drop cannot be
  * styled and does nothing on touch. A finger drags only from an element with
@@ -108,14 +126,20 @@ export function useDrag(options: {
   const [over, setOver] = useState<string | null>(null);
   const latest = useRef(options);
   latest.current = options;
-  const cancel = useRef<() => void>(undefined);
-  useEffect(() => () => cancel.current?.(), []);
+  // The one pointer that holds something; no other takes a thing meanwhile.
+  const held = useRef<{ pointerId: number; cancel: () => void }>(undefined);
+  useEffect(() => () => held.current?.cancel(), []);
 
   const start = (key: string, event: React.PointerEvent<Element>) => {
     const element = event.currentTarget as HTMLElement;
     const isTouch = event.pointerType === "touch";
     if (event.button !== 0) return;
     if (isTouch && !(event.target as Element).closest("[data-grip]")) return;
+    const { pointerId } = event;
+    if (held.current) {
+      if (held.current.pointerId !== pointerId) return;
+      held.current.cancel();
+    }
     // No text selection and no drag of the browser's own.
     event.preventDefault();
     const from = { x: event.clientX, y: event.clientY };
@@ -132,16 +156,18 @@ export function useDrag(options: {
       latest.current.onOver?.(target?.dataset.drop ?? null, at);
       frame = requestAnimationFrame(look);
     };
-    const end = (drop: boolean) => {
-      cancel.current = undefined;
+    const end = (how: "drop" | "cancel" | "lost") => {
+      held.current = undefined;
       listeners.abort();
       cancelAnimationFrame(frame);
       if (!ghost) return;
-      swallowClick();
+      if (how === "drop") swallowClick();
+      if (how === "cancel") swallowClickAfterRelease(pointerId);
       setDragging(null);
       setOver(null);
       latest.current.onOver?.(null, at);
-      const dropped = drop ? closest(at, "[data-drop]")?.dataset.drop : null;
+      const dropped =
+        how === "drop" ? closest(at, "[data-drop]")?.dataset.drop : null;
       if (dropped) {
         ghost.remove();
         latest.current.onDrop(key, dropped, at);
@@ -158,7 +184,17 @@ export function useDrag(options: {
         capture: true,
       });
 
-    on("pointermove", (move) => {
+    const onOwn = (
+      type: "pointermove" | "pointerup" | "pointercancel",
+      listener: (event: PointerEvent) => void,
+    ) =>
+      on(type, (event) => {
+        if (event.pointerId === pointerId) listener(event);
+      });
+
+    onOwn("pointermove", (move) => {
+      // Let go unseen, as when a menu opened over the page.
+      if (move.buttons === 0) return end("lost");
       at = { x: move.clientX, y: move.clientY };
       if (!ghost) {
         if (!isDrag(at.x - from.x, at.y - from.y)) return;
@@ -169,16 +205,16 @@ export function useDrag(options: {
       }
       ghost.style.translate = `${at.x - from.x}px ${at.y - from.y}px`;
     });
-    on("pointerup", () => end(true));
-    on("pointercancel", () => end(false));
-    on("blur", () => end(false));
+    onOwn("pointerup", () => end("drop"));
+    onOwn("pointercancel", () => end("lost"));
+    on("blur", () => end("cancel"));
     on("keydown", (press) => {
       if (press.key !== "Escape" || !ghost) return;
       press.preventDefault();
       press.stopPropagation();
-      end(false);
+      end("cancel");
     });
-    cancel.current = () => end(false);
+    held.current = { pointerId, cancel: () => end("lost") };
   };
 
   return {
