@@ -13,14 +13,18 @@ export async function startSlowProxy(
   isSlow: (request: string) => boolean,
   ms: number,
 ) {
+  const { hostname, port: targetPort } = new URL(target);
   const server = createServer(async (incoming, outgoing) => {
     const { method, url = "/", headers } = incoming;
     const body = await buffer(incoming);
     if (isSlow(`${method} ${url}`)) await wait(ms);
-    request(new URL(url, target), { method, headers }, (answer) => {
-      outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
-      answer.pipe(outgoing);
-    })
+    request(
+      { hostname, port: targetPort, path: url, method, headers },
+      (answer) => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(outgoing);
+      },
+    )
       .on("error", () => outgoing.destroy())
       .end(body);
   });
