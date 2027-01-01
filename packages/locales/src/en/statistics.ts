@@ -55,8 +55,6 @@ const statistics = {
     dialogTitle: "Reading goal for {{year}}",
     booksLabel: "Books",
     pagesLabel: "Pages",
-    booksPlaceholder: "e.g. 24",
-    pagesPlaceholder: "e.g. 8000",
     needTarget: "Enter a target for books, pages, or both.",
     invalidNumber: "Enter a whole number greater than 0.",
     tooManyBooks: "At most {{max}} books.",

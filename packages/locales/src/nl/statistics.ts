@@ -57,8 +57,6 @@ export default {
     dialogTitle: "Leesdoel voor {{year}}",
     booksLabel: "Boeken",
     pagesLabel: "Pagina’s",
-    booksPlaceholder: "bijv. 24",
-    pagesPlaceholder: "bijv. 8000",
     needTarget: "Vul een doel in voor boeken, pagina’s of allebei.",
     invalidNumber: "Vul een heel getal groter dan 0 in.",
     tooManyBooks: "Hooguit {{max}} boeken.",

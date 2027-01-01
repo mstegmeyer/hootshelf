@@ -300,11 +300,6 @@
       opacity: 0;
     }
   }
-  @keyframes added {
-    from {
-      background-color: var(--color-accent-tint);
-    }
-  }
   @keyframes toast-in {
     from {
       transform: translateY(100%);
@@ -348,7 +343,6 @@
   --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
-  --animate-added: added var(--d-quick) var(--added-for) backwards;
   --animate-player-in: player-in var(--d-settle) var(--ease-settle);
   --animate-player-out: player-out var(--d-settle) var(--ease-settle) forwards;
   --animate-late-in: fade-in var(--d-quick) var(--late) backwards;

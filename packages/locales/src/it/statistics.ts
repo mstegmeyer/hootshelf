@@ -57,8 +57,6 @@ export default {
     dialogTitle: "Obiettivo di lettura per il {{year}}",
     booksLabel: "Libri",
     pagesLabel: "Pagine",
-    booksPlaceholder: "ad es. 24",
-    pagesPlaceholder: "ad es. 8000",
     needTarget: "Inserisci un obiettivo di libri, di pagine o di entrambi.",
     invalidNumber: "Inserisci un numero intero maggiore di 0.",
     tooManyBooks: "Al massimo {{max}} libri.",
