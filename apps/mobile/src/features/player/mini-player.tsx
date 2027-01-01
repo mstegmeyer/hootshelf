@@ -34,7 +34,8 @@ const accessoryHeight = 56;
 
 /**
  * How far from the bottom of the window the tabs' bars reach: the tab bar
- * with the safe area below it, and the mini player above it.
+ * with the safe area below it, and the mini player above it. For use outside
+ * the tabs, whose own safe area holds the tab bar on iOS.
  */
 export function useTabBarsHeight() {
   const { bottom } = useSafeAreaInsets();
@@ -49,8 +50,14 @@ export function useTabBarsHeight() {
  * `onScroll` is another listener for that.
  */
 export function usePageEnd(onScroll?: OnScroll) {
+  const { bottom } = useSafeAreaInsets();
   const miniInset = useMiniPlayerInset();
-  const { room, scroll } = useMessageRoom(useTabBarsHeight(), onScroll);
+  const barsHeight = useTabBarsHeight();
+  // On iOS each tab has a safe area of its own, which holds the tab bar and
+  // its accessory already, and no bar where the iPad has it at the top.
+  const pageEnd =
+    process.env.EXPO_OS === "ios" ? bottom + miniInset : barsHeight;
+  const { room, scroll } = useMessageRoom(pageEnd, onScroll);
   return { inset: miniInset + room, scroll };
 }
 
