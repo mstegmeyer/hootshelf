@@ -64,6 +64,7 @@ export function PickList({
   groups,
   empty,
   holdsMark = false,
+  waits = false,
 }: {
   /** What the list is of. */
   label: string;
@@ -81,6 +82,11 @@ export function PickList({
    * rows of the typed text are there, not while those of before still show.
    */
   holdsMark?: boolean;
+  /**
+   * What Enter should act on is still on its way. The press is kept until it is
+   * there, unless something else is typed or marked meanwhile.
+   */
+  waits?: boolean;
 }) {
   const id = useId();
   const [activeKey, setActiveKey] = useState<string>();
@@ -108,6 +114,14 @@ export function PickList({
   // Until a key or a search moves it, the chosen row's own mark is enough.
   const showActive = searching || found >= 0;
 
+  const pressedFor = useRef<string>(null);
+  useEffect(() => {
+    if (waits || pressedFor.current === null) return;
+    const isSame = pressedFor.current === search?.value;
+    pressedFor.current = null;
+    if (isSame) items[active]?.choose();
+  });
+
   const inSight = inline && !showActive ? undefined : activeId;
 
   useEffect(() => {
@@ -117,15 +131,20 @@ export function PickList({
   }, [inSight]);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    // Enter and the arrows belong to an input method while it composes. Safari
+    // ends composing before the keydown of the Enter that accepts.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const item = items[active];
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
+      pressedFor.current = null;
       const step = event.key === "ArrowDown" ? 1 : -1;
       const from = active < 0 && step < 0 ? 0 : active;
       setActiveKey(items[(from + step + items.length) % items.length]?.key);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      item?.choose();
+      if (waits) pressedFor.current = search?.value ?? null;
+      else item?.choose();
     } else if (
       !searching &&
       item?.toggle &&
@@ -289,6 +308,7 @@ export function PickList({
             value={search.value}
             onChange={(event) => {
               setActiveKey(undefined);
+              pressedFor.current = null;
               search.onChange(event.target.value);
             }}
             // Searching is not entering something into the form around it.
