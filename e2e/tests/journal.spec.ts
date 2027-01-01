@@ -764,14 +764,314 @@ test("the goal is set with steppers, and its removal can be undone", async ({
   await dialog.getByRole("button", { name: "Only books" }).click();
   await dialog.getByRole("button", { name: "Save the goal" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(goals(page)).toContainText("0 of 22 books");
+  await expect(goals(page)).toContainText("0 books, 22 to go");
 
   await goals(page).getByRole("button", { name: "Change" }).click();
   await dialog.getByRole("button", { name: "Remove goal" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(goals(page)).not.toContainText("of 22 books");
+  await expect(goals(page)).not.toContainText("22 to go");
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(goals(page)).toContainText("0 of 22 books");
+  await expect(goals(page)).toContainText("0 books, 22 to go");
   await page.reload();
-  await expect(goals(page)).toContainText("0 of 22 books");
+  await expect(goals(page)).toContainText("0 books, 22 to go");
+});
+
+const yearNow = new Date().getFullYear();
+const goalDialog = (page: Page, of = yearNow) =>
+  page.getByRole("dialog", { name: `Reading goal for ${of}` });
+const bookField = (page: Page) =>
+  goalDialog(page).getByRole("textbox", { name: "Books" });
+const saveButton = (page: Page) =>
+  goalDialog(page).getByRole("button", { name: "Save the goal" });
+const closeButton = (page: Page) =>
+  goalDialog(page).getByRole("button", { name: "Close" });
+const figuresRequest = /\/api\/v1\/statistics\?/;
+const goalRequest = /\/api\/v1\/statistics\/goals\//;
+
+async function withGoal(
+  page: Page,
+  books: number,
+  pages: number | null = null,
+) {
+  await setupAdmin(page);
+  await putGoal(page, books, pages);
+  await page.goto("/journal");
+}
+
+async function putGoal(page: Page, books: number, pages: number | null) {
+  const answer = await page.request.put(`/api/v1/statistics/goals/${yearNow}`, {
+    data: { books, pages },
+  });
+  expect(answer.ok()).toBe(true);
+}
+
+const change = (page: Page) =>
+  goals(page).getByRole("button", { name: "Change" }).click();
+
+/** Holds every answer of `url` back until the returned function is called. */
+async function hold(page: Page, url: RegExp, status?: number) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(url, async (route) => {
+    await released;
+    await (status ? route.fulfill({ status }) : route.continue());
+  });
+  return release;
+}
+
+test("the goal's window takes its numbers from a fresh answer", async ({
+  page,
+}) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await expect(bookField(page)).toHaveValue("20");
+  await closeButton(page).click();
+
+  // As changed on the phone.
+  await putGoal(page, 30, null);
+  const release = await hold(page, figuresRequest);
+  await change(page);
+  await expect(goalDialog(page)).toBeVisible();
+  await expect(bookField(page)).toHaveCount(0);
+  release();
+  await expect(bookField(page)).toHaveValue("30");
+  await expect(bookField(page)).toBeFocused();
+});
+
+test("the goal's window says why it has no numbers", async ({ page }) => {
+  await stopClock(page);
+  await setupAdmin(page);
+  await page.goto("/journal");
+  const set = goals(page).getByRole("button", { name: `Set a goal for` });
+  await expect(set).toBeVisible();
+  await page.route(figuresRequest, (route) => route.fulfill({ status: 404 }));
+  await set.click();
+  await expect(goalDialog(page).getByRole("alert")).toBeVisible();
+  await expect(bookField(page)).toHaveCount(0);
+  await page.unroute(figuresRequest);
+  await goalDialog(page).getByRole("button", { name: "Try again" }).click();
+  await expect(bookField(page)).toHaveValue("12");
+});
+
+test("Enter saves the goal from either field", async ({ page }) => {
+  await stopClock(page);
+  await withGoal(page, 20, 4000);
+  await change(page);
+  const pages = goalDialog(page).getByRole("textbox", { name: "Pages" });
+  await pages.fill("5000");
+  await pages.press("Enter");
+  await expect(goalDialog(page)).toHaveCount(0);
+  await expect(goals(page)).toContainText("5,000 to go");
+  await change(page);
+  await bookField(page).fill("25");
+  await bookField(page).press("Enter");
+  await expect(goalDialog(page)).toHaveCount(0);
+  await expect(goals(page)).toContainText("25 to go");
+});
+
+test("saving a goal offline fails and says so", async ({ page }) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await bookField(page).fill("25");
+  await page.context().setOffline(true);
+  await saveButton(page).click();
+  await expect(goalDialog(page).getByRole("alert")).toContainText(
+    "The goal was not saved.",
+  );
+  await page.context().setOffline(false);
+});
+
+test("two presses save a goal once", async ({ page }) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await bookField(page).fill("25");
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PUT") saves += 1;
+  });
+  await saveButton(page).dblclick();
+  await expect(goalDialog(page)).toHaveCount(0);
+  await expect(goals(page)).toContainText("25 to go");
+  expect(saves).toBe(1);
+});
+
+test("a goal closed while it saves is shown as saved the next time", async ({
+  page,
+}) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await bookField(page).fill("25");
+  const release = await hold(page, goalRequest);
+  await saveButton(page).click();
+  await page.keyboard.press("Escape");
+  await expect(goalDialog(page)).toHaveCount(0);
+  await change(page);
+  await expect(goalDialog(page)).toBeVisible();
+  await expect(bookField(page)).toHaveCount(0);
+  release();
+  await expect(bookField(page)).toHaveValue("25");
+});
+
+test("a refused save says that the goal and its removal were not taken", async ({
+  page,
+}) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await goalDialog(page).getByRole("button", { name: "Remove goal" }).click();
+  await goals(page).getByRole("button", { name: "Set a goal for" }).click();
+  await bookField(page).fill("25");
+  const release = await hold(page, goalRequest, 404);
+  await saveButton(page).click();
+  await page.keyboard.press("Escape");
+  release();
+  await expect(
+    page.getByText("The goal was not saved or removed."),
+  ).toBeVisible();
+  await expect(goals(page)).toContainText("20 to go");
+});
+
+test("a goal being removed is gone for everyone at home too", async ({
+  page,
+}) => {
+  await stopClock(page);
+  await withGoal(page, 20);
+  await change(page);
+  await goalDialog(page).getByRole("button", { name: "Remove goal" }).click();
+  await whose(page).selectOption("Everyone at home");
+  await expect(page).toHaveURL(/who=/);
+  await expect(page.getByText(/Together|Nothing/).first()).toBeVisible();
+  await expect(goals(page)).toHaveCount(0);
+});
+
+test("the steppers say their number, and the sentence follows them", async ({
+  page,
+}) => {
+  await stopClock(page, new Date(yearNow, 0, 1, 12));
+  await withGoal(page, 12, 300);
+  await change(page);
+  const dialog = goalDialog(page);
+  await expect(dialog).toContainText("About 1 book a month.");
+  await bookField(page).fill("23");
+  await dialog.getByRole("button", { name: "More books" }).click();
+  await expect(
+    dialog.getByRole("status").filter({ hasText: /^24$/ }),
+  ).toHaveCount(1);
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "About 2 books a month." }),
+  ).toHaveCount(1);
+  // A typed number below the smallest step stays.
+  await dialog.getByRole("button", { name: "Fewer pages" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Pages" })).toHaveValue(
+    "300",
+  );
+});
+
+test("a goal says how one stands, but is not behind in early January", async ({
+  page,
+}) => {
+  await stopClock(page, new Date(yearNow, 0, 3, 12));
+  await withGoal(page, 500);
+  await expect(goals(page)).toContainText("0 books, 500 to go");
+  await expect(goals(page)).not.toContainText("behind");
+  await stopClock(page, new Date(yearNow, 0, 20, 12));
+  await page.reload();
+  await expect(goals(page)).toContainText(
+    "0 books, 500 to go, 27 books behind plan",
+  );
+});
+
+test("December plans the next year", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await page.goto("/journal");
+  await goals(page)
+    .getByRole("button", { name: `Plan ${year + 1}` })
+    .click();
+  const dialog = goalDialog(page, year + 1);
+  await dialog.getByRole("textbox", { name: "Books" }).fill("24");
+  await expect(dialog).toContainText("About 2 books a month.");
+  await dialog.getByRole("button", { name: "Save the goal" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+for (const width of [320, 768]) {
+  test(`the months' numbers do not overlap at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await stopClock(page, december);
+    await setupAdmin(page);
+    // The highest months two apart, where their numbers would meet.
+    for (const [month, ms] of [
+      ["10", 12 * hour + 25 * 60_000],
+      ["12", 11 * hour + 25 * 60_000],
+    ] as const) {
+      const book = await createBook(page, {
+        title: `Book ${month}`,
+        duration: 40 * hour,
+        copy: {},
+      });
+      await setStatus(page.request, book.id, "reading", `${year}-${month}-01`);
+      await addTimeProgress(page.request, book.id, `${year}-${month}-02`, ms);
+    }
+    await page.goto("/journal");
+    const labels = chart(page, "Hours listened per month").getByText(/ min$/);
+    await expect(labels.first()).toBeVisible();
+    const boxes = await labels.evaluateAll((spans) =>
+      spans.map((span) => span.getBoundingClientRect().toJSON()),
+    );
+    for (const [at, box] of boxes.entries()) {
+      const next = boxes[at + 1];
+      if (next) expect(box.right).toBeLessThanOrEqual(next.left);
+    }
+  });
+}
+
+test("the books of a year are told apart by their format", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const stoner = await createBook(page, { title: "Stoner", copy: {} });
+  const solaris = await createBook(page, {
+    title: "Solaris",
+    wantToRead: true,
+  });
+  // Neither owned nor borrowed: nothing tells its format.
+  const kindred = await createBook(page, {
+    title: "Kindred",
+    wantToRead: true,
+  });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  await finishBook(page.request, solaris.id, `${year}-03-16`);
+  await rateBook(page.request, solaris.id, null, null, "ebook");
+  await finishBook(page.request, kindred.id, `${year}-03-17`);
+
+  await page.goto("/journal");
+  await expect(kinds(page).getByRole("button")).toHaveText([
+    "All3",
+    "Print1",
+    "E-books1",
+    "Not specified1",
+  ]);
+  await shelf(page)
+    .getByRole("button", { name: /^March/ })
+    .click();
+  const march = page.getByRole("dialog", { name: `Finished in March ${year}` });
+  const item = (title: string) =>
+    march.getByRole("listitem").filter({ hasText: title });
+  await expect(
+    item("Stoner").getByRole("img", { name: "Print" }),
+  ).toBeVisible();
+  await expect(
+    item("Solaris").getByRole("img", { name: "E-book" }),
+  ).toBeVisible();
+  await expect(
+    item("Kindred").getByRole("img", { name: /Print|E-book|Audiobook/ }),
+  ).toHaveCount(0);
 });

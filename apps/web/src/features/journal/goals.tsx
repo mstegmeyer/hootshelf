@@ -1,14 +1,22 @@
 import type { GoalTarget } from "@hootshelf/core";
-import { formatGoalProgress } from "@hootshelf/locales/goal-text";
-import { useQuery } from "@tanstack/react-query";
+import {
+  formatGoalPace,
+  formatGoalProgress,
+} from "@hootshelf/locales/goal-text";
+import {
+  type UseQueryResult,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Pencil, Target } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { sessionQuery } from "../../lib/session";
 import { statisticsQuery } from "../statistics/queries";
-import { GoalDialog } from "./goal-dialog";
+import { GoalDialog, type GoalFigures, inTurn } from "./goal-dialog";
 import { JournalSection } from "./journal-section";
 import type { Journal } from "./queries";
 
@@ -28,18 +36,25 @@ export function Goals({
   const format = useFormat();
   const held = useHeld();
   const [editing, setEditing] = useState<number | null>(null);
+  const closeWindow = useCallback(() => setEditing(null), []);
+  const me = useQuery(sessionQuery).data?.user.id;
   const { userId, year, statistics, reads } = journal;
   const { goal, memberGoals, pagesPerMonth } = statistics;
 
+  const thisYear = Number(today.slice(0, 4));
+
   if (userId === undefined) {
-    if (memberGoals.length === 0) return null;
+    const others = memberGoals.filter(
+      ({ user }) => !(user.id === me && held.has(`goal:${year}`)),
+    );
+    if (others.length === 0) return null;
     return (
       <JournalSection title={t("goals.title")}>
         <ul className="flex flex-col gap-4">
-          {memberGoals.map(({ user, ...goal }) => (
+          {others.map(({ user, ...goal }) => (
             <li key={user.id} className="flex flex-col gap-1">
               <b className="font-semibold text-sm">{user.name}</b>
-              <GoalLines goal={goal} />
+              <GoalLines goal={goal} year={year} today={today} />
             </li>
           ))}
         </ul>
@@ -62,8 +77,7 @@ export function Goals({
     );
     return month < 0 ? undefined : month;
   };
-  const planning =
-    isSelf && year === Number(today.slice(0, 4)) && today.slice(5, 7) === "12";
+  const planning = isSelf && year === thisYear && today.slice(5, 7) === "12";
 
   return (
     <JournalSection
@@ -81,6 +95,8 @@ export function Goals({
       {shown ? (
         <GoalLines
           goal={shown}
+          year={year}
+          today={today}
           reached={(kind, target) => {
             const month = reachedIn(kind, target);
             return month === undefined
@@ -111,11 +127,7 @@ export function Goals({
         </Button>
       )}
       {editing !== null && (
-        <GoalWindow
-          userId={userId}
-          year={editing}
-          onClose={() => setEditing(null)}
-        />
+        <GoalWindow userId={userId} year={editing} onClose={closeWindow} />
       )}
     </JournalSection>
   );
@@ -132,25 +144,50 @@ function GoalWindow({
   onClose: () => void;
 }) {
   const held = useHeld();
-  const now = useQuery(statisticsQuery(userId, year));
-  const before = useQuery(statisticsQuery(userId, year - 1));
-  if (!now.data || !before.data) return null;
-  const goal = held.has(`goal:${year}`) ? null : now.data.goal;
-  const amounts = (of: { booksFinished: number; pagesRead: number }) => ({
-    books: of.booksFinished,
-    pages: of.pagesRead,
-  });
+  const queryClient = useQueryClient();
+  // The numbers are asked for once what is still being saved has arrived.
+  const [isTurn, setTurn] = useState(false);
+  useEffect(() => {
+    void inTurn(queryClient, year, async () => {}).then(() => setTurn(true));
+  }, [queryClient, year]);
+  const fresh = {
+    enabled: isTurn,
+    staleTime: 0,
+    refetchOnMount: "always",
+    // Without a connection it fails and says so, instead of waiting.
+    networkMode: "always",
+  } as const;
+  const now = useQuery({ ...statisticsQuery(userId, year), ...fresh });
+  const before = useQuery({ ...statisticsQuery(userId, year - 1), ...fresh });
+  const isFresh = <T,>(query: UseQueryResult<T>) =>
+    query.isFetchedAfterMount && query.isSuccess;
+
+  // Taken once: what is typed is never replaced by a later answer.
+  const [figures, setFigures] = useState<GoalFigures>();
+  if (!figures && isFresh(now) && isFresh(before) && now.data && before.data) {
+    const goal = held.has(`goal:${year}`) ? null : now.data.goal;
+    const amounts = (of: { booksFinished: number; pagesRead: number }) => ({
+      books: of.booksFinished,
+      pages: of.pagesRead,
+    });
+    setFigures({
+      current: goal && {
+        books: goal.books?.target ?? null,
+        pages: goal.pages?.target ?? null,
+      },
+      done: amounts(now.data),
+      last: before.data.booksFinished ? amounts(before.data) : null,
+    });
+  }
   return (
     <GoalDialog
       year={year}
-      current={
-        goal && {
-          books: goal.books?.target ?? null,
-          pages: goal.pages?.target ?? null,
-        }
-      }
-      done={amounts(now.data)}
-      last={before.data.booksFinished ? amounts(before.data) : null}
+      figures={figures}
+      error={now.error ?? before.error}
+      onRetry={() => {
+        void now.refetch();
+        void before.refetch();
+      }}
       onClose={onClose}
     />
   );
@@ -158,26 +195,51 @@ function GoalWindow({
 
 function GoalLines({
   goal,
+  year,
+  today,
   reached,
 }: {
   goal: Goal;
+  year: number;
+  today: string;
   reached?: (kind: "books" | "pages", target: number) => string | undefined;
 }) {
-  const { t } = useTranslation("statistics");
+  const { t } = useTranslation(["journal", "statistics"]);
+  const { t: tStatistics } = useTranslation("statistics");
   const format = useFormat();
+  const isRunning = year === Number(today.slice(0, 4));
+  // A few days into January the plan is ahead of anybody.
+  const isEarly = isRunning && today.slice(5) <= "01-07";
+
+  /** How one stands, in the words of the phone. */
+  const words = (kind: "books" | "pages", item: GoalTarget) => {
+    const { current, target, pace } = item;
+    const progress = formatGoalProgress(kind, item, tStatistics, format.number);
+    const pacing =
+      isEarly && pace.status === "behind"
+        ? null
+        : formatGoalPace(kind, pace, tStatistics, format.number);
+    if (current >= target) return [progress, reached?.(kind, target) ?? pacing];
+    if (!isRunning) return [progress, pacing];
+    const amount = { count: current, value: format.number(current) };
+    return [
+      kind === "books"
+        ? t("books", amount)
+        : t("statistics:read.pages", amount),
+      t("goals.toGo", { value: format.number(target - current) }),
+      pacing,
+    ];
+  };
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {(["books", "pages"] as const).map((kind) => {
         const item = goal[kind];
         if (!item) return null;
-        const words = [
-          formatGoalProgress(kind, item, t, format.number),
-          item.current >= item.target && reached?.(kind, item.target),
-        ];
         return (
           <div key={kind} className="flex flex-col gap-1.5 text-sm leading-5">
             <span className="tabular-nums">
-              {words.filter(Boolean).join(", ")}
+              {words(kind, item).filter(Boolean).join(", ")}
             </span>
             <span
               aria-hidden

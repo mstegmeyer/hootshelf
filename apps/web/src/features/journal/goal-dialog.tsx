@@ -2,6 +2,7 @@ import {
   goalMeaning,
   maxGoalBooks,
   maxGoalPages,
+  steppedGoal,
   suggestedGoal,
   todayIso,
 } from "@hootshelf/core";
@@ -9,6 +10,7 @@ import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
 import {
@@ -19,9 +21,12 @@ import {
 import { FormError } from "../../components/ui/field";
 import { useAction } from "../../components/ui/use-action";
 import { api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { invalidate } from "../../lib/query-keys";
+import { useErrorMessage } from "../../lib/use-error-message";
+import { lateIn } from "../books/book-page-loading";
 
 type Amounts = { books: number; pages: number };
 type Targets = { books: number | null; pages: number | null };
@@ -33,14 +38,19 @@ const most = { books: maxGoalBooks, pages: maxGoalPages } as const;
  * Saves and removals of one year's goal go out one after the other, also those
  * of a window that has closed, so that the last act wins.
  */
-const inTurn = <T,>(
+export const inTurn = <T,>(
   queryClient: QueryClient,
   year: number,
   send: () => Promise<T>,
 ) =>
   queryClient
     .getMutationCache()
-    .build(queryClient, { mutationFn: send, scope: { id: `goal:${year}` } })
+    .build(queryClient, {
+      mutationFn: send,
+      scope: { id: `goal:${year}` },
+      // Without a connection it fails at once: signing out waits for it.
+      networkMode: "always",
+    })
     .execute(undefined);
 
 /** "" is no goal of this kind, and so is what is not a number of 1 or more. */
@@ -51,26 +61,85 @@ const parse = (raw: string) => {
   return /^\d+$/.test(text) && value >= 1 ? value : undefined;
 };
 
+/** What the window starts from and counts with. */
+export type GoalFigures = {
+  current: Targets | null;
+  /** What is read in the year so far. */
+  done: Amounts;
+  /** What was read the year before; null without a book in it. */
+  last: Amounts | null;
+};
+
 export function GoalDialog({
+  year,
+  figures,
+  error,
+  onRetry,
+  onClose,
+}: {
+  year: number;
+  /** Missing while they are fetched. */
+  figures: GoalFigures | undefined;
+  error: Error | null;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("statistics");
+  const booksInput = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog open onOpenChange={(open) => open || onClose()}>
+      <DialogContent
+        title={t("goal.dialogTitle", { year })}
+        layout="sheet"
+        initialFocus={booksInput}
+      >
+        {figures ? (
+          <GoalForm
+            year={year}
+            {...figures}
+            booksInput={booksInput}
+            onClose={onClose}
+          />
+        ) : error ? (
+          <QueryError error={error} onRetry={onRetry} />
+        ) : (
+          <div aria-hidden className="flex flex-col gap-4">
+            {["h-16", "h-5", "h-11"].map((height) => (
+              <span
+                key={height}
+                className={cn(
+                  "block rounded-lg bg-segment",
+                  height,
+                  lateIn.className,
+                )}
+                style={lateIn.style}
+              />
+            ))}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GoalForm({
   year,
   current,
   done,
   last,
+  booksInput,
   onClose,
-}: {
+}: GoalFigures & {
   year: number;
-  current: Targets | null;
-  /** What is read in `year` so far. */
-  done: Amounts;
-  /** What was read the year before; null without a book in it. */
-  last: Amounts | null;
+  booksInput: React.RefObject<HTMLInputElement | null>;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["journal", "statistics"]);
   const format = useFormat();
   const held = useHeld();
+  const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
-  const booksInput = useRef<HTMLInputElement>(null);
+  const gaveUpRemoval = useRef(false);
   const suggestion = suggestedGoal(last);
   const today = todayIso();
   const thisYear = Number(today.slice(0, 4));
@@ -108,9 +177,17 @@ export function GoalDialog({
   };
   const invalid = problem();
 
+  // The books field is there only now, after the window has opened.
+  useEffect(() => booksInput.current?.focus(), [booksInput]);
+
   const save = useAction({
+    errorMessage: (error) =>
+      t(gaveUpRemoval.current ? "goal.notSavedKept" : "goal.notSaved", {
+        reason: errorMessage(error),
+      }),
     run: () => {
       // A removal that still waits would take the new goal away again.
+      gaveUpRemoval.current ||= held.has(`goal:${year}`);
       held.undo(`goal:${year}`);
       const json = {
         books: targets.books ?? null,
@@ -193,67 +270,70 @@ export function GoalDialog({
     .filter(Boolean)
     .map((part) => (/[.!?]$/.test(part as string) ? part : `${part}.`))
     .join(" ");
+  // Read to a screen reader once the number has stopped changing.
+  const [settled, setSettled] = useState(sentence);
+  useEffect(() => {
+    const timer = setTimeout(setSettled, 700, sentence);
+    return () => clearTimeout(timer);
+  }, [sentence]);
 
   return (
-    <Dialog open onOpenChange={(open) => open || onClose()}>
-      <DialogContent
-        title={t("statistics:goal.dialogTitle", { year })}
-        layout="sheet"
-        initialFocus={booksInput}
-      >
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!invalid) save.press();
-          }}
-          className="flex flex-col gap-4"
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!invalid) save.press();
+      }}
+      className="flex flex-col gap-4"
+    >
+      <Stepper
+        ref={booksInput}
+        label={t("statistics:goal.booksLabel")}
+        fewer={t("goal.fewerBooks")}
+        more={t("goal.moreBooks")}
+        value={books}
+        step={steps.books}
+        max={most.books}
+        onChange={setBooks}
+      />
+      {withPages && (
+        <Stepper
+          label={t("statistics:goal.pagesLabel")}
+          fewer={t("goal.fewerPages")}
+          more={t("goal.morePages")}
+          value={pages}
+          step={steps.pages}
+          max={most.pages}
+          onChange={setPages}
+        />
+      )}
+      <p aria-hidden className="text-ink-muted text-sm leading-5">
+        {sentence}
+      </p>
+      <p role="status" className="sr-only">
+        {settled}
+      </p>
+      {invalid && <FormError>{invalid}</FormError>}
+      <ActionReason action={save} />
+      <DialogFooter>
+        <ActionButton
+          action={{ ...save, press: () => !invalid && save.press() }}
+          words={{ idle: t("goal.save"), done: t("goal.saved") }}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setWithPages(!withPages)}
         >
-          <Stepper
-            ref={booksInput}
-            label={t("statistics:goal.booksLabel")}
-            fewer={t("goal.fewerBooks")}
-            more={t("goal.moreBooks")}
-            value={books}
-            step={steps.books}
-            max={most.books}
-            onChange={setBooks}
-          />
-          {withPages && (
-            <Stepper
-              label={t("statistics:goal.pagesLabel")}
-              fewer={t("goal.fewerPages")}
-              more={t("goal.morePages")}
-              value={pages}
-              step={steps.pages}
-              max={most.pages}
-              onChange={setPages}
-            />
-          )}
-          <p className="text-ink-muted text-sm leading-5">{sentence}</p>
-          {invalid && <FormError>{invalid}</FormError>}
-          <ActionReason action={save} />
-          <DialogFooter>
-            <ActionButton
-              action={{ ...save, press: () => !invalid && save.press() }}
-              words={{ idle: t("goal.save"), done: t("goal.saved") }}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setWithPages(!withPages)}
-            >
-              {t(withPages ? "goal.onlyBooks" : "goal.addPages")}
-            </Button>
-            {current && (
-              <Button type="button" variant="ghost" onClick={remove}>
-                {t("statistics:goal.remove")}
-              </Button>
-            )}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          {t(withPages ? "goal.onlyBooks" : "goal.addPages")}
+        </Button>
+        {current && (
+          <Button type="button" variant="ghost" onClick={remove}>
+            {t("statistics:goal.remove")}
+          </Button>
+        )}
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -277,14 +357,13 @@ function Stepper({
   max: number;
   onChange: (value: string) => void;
 }) {
-  // To the next multiple of the step, so a typed number gets round again.
+  const [said, setSaid] = useState("");
   const stepped = (by: 1 | -1) => {
-    const now = Number(value) || 0;
-    const next =
-      by > 0
-        ? (Math.floor(now / step) + 1) * step
-        : (Math.ceil(now / step) - 1) * step;
-    onChange(String(Math.min(max, Math.max(step, next))));
+    const next = String(
+      steppedGoal(Number(value) || 0, by, { step, most: max }),
+    );
+    setSaid(next);
+    onChange(next);
   };
   const button = (name: string, by: 1 | -1) => (
     <Button
@@ -310,6 +389,12 @@ function Stepper({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
+            // With two fields a form does not submit by itself.
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+              return;
+            }
             const by = { ArrowUp: 1, ArrowDown: -1 } as const;
             const direction = by[event.key as keyof typeof by];
             if (!direction) return;
@@ -321,6 +406,9 @@ function Stepper({
         {label}
       </label>
       {button(more, 1)}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
     </div>
   );
 }

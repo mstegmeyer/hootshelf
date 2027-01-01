@@ -148,6 +148,9 @@ export default {
     removed: "Kein Ziel für {{year}}",
     addPages: "Seiten dazu",
     onlyBooks: "Nur Bücher",
+    notSaved: "Das Ziel wurde nicht gespeichert. {{reason}}",
+    notSavedKept:
+      "Das Ziel wurde weder gespeichert noch entfernt. Das bisherige bleibt. {{reason}}",
     fewerBooks: "Weniger Bücher",
     moreBooks: "Mehr Bücher",
     fewerPages: "Weniger Seiten",

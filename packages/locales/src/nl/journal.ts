@@ -147,6 +147,9 @@ export default {
     removed: "Geen doel voor {{year}}",
     addPages: "Pagina’s toevoegen",
     onlyBooks: "Alleen boeken",
+    notSaved: "Het doel is niet opgeslagen. {{reason}}",
+    notSavedKept:
+      "Het doel is niet opgeslagen en niet verwijderd. Het vorige blijft staan. {{reason}}",
     fewerBooks: "Minder boeken",
     moreBooks: "Meer boeken",
     fewerPages: "Minder pagina’s",

@@ -152,6 +152,9 @@ const journal = {
     removed: "No goal for {{year}}",
     addPages: "Add pages",
     onlyBooks: "Only books",
+    notSaved: "The goal was not saved. {{reason}}",
+    notSavedKept:
+      "The goal was not saved or removed. The earlier one stays. {{reason}}",
     fewerBooks: "Fewer books",
     moreBooks: "More books",
     fewerPages: "Fewer pages",
