@@ -29,7 +29,7 @@ export function shelfItems(
   checked: readonly string[],
 ): ShelfItem[] {
   const items: ShelfItem[] = rooms.flatMap((room): ShelfItem[] => {
-    const { locationId, name, shelves } = room;
+    const { locationId, name, hasPlaces, shelves } = room;
     const open = !folded.has(locationId);
     const heading = {
       type: "room" as const,
@@ -42,7 +42,10 @@ export function shelfItems(
       shelves.length === 0 ||
       (checked.includes(locationId) && !shelves.some(({ loose }) => loose));
     const shown = needsLoose
-      ? [...shelves, { locationId, name, path: [], loose: true, copies: [] }]
+      ? [
+          ...shelves,
+          { locationId, name, path: [], loose: true, hasPlaces, copies: [] },
+        ]
       : shelves;
     return [
       heading,
@@ -78,11 +81,11 @@ export function shelfItems(
 }
 
 /**
- * Whether the row of what lies about in a room stands for the whole room: the
- * check that is open there counts the books on its shelves too.
+ * Whether a row without a book of its own stands for all that is inside the
+ * place: the check that is open there counts those books, so "0 books" beside
+ * it would be wrong.
  */
-export const standsForRoom = (
-  room: Room,
+export const standsForAllInside = (
   shelf: Shelf,
   check: { inside: boolean } | undefined,
-) => shelf.loose && room.hasPlaces && check?.inside === true;
+) => shelf.hasPlaces && check?.inside === true && shelf.copies.length === 0;

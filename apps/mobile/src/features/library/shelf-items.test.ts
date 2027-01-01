@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Room, Shelf, ShelfCopy, SpineBook } from "../../data/shelves.ts";
-import { shelfItems, standsForRoom } from "./shelf-items.ts";
+import { shelfItems, standsForAllInside } from "./shelf-items.ts";
 
 const book: SpineBook = {
   id: "dune",
@@ -19,6 +19,7 @@ const shelf = (locationId: string, loose = false): Shelf => ({
   name: locationId,
   path: loose ? [] : [locationId],
   loose,
+  hasPlaces: false,
   copies,
 });
 const room = (locationId: string, shelves: Shelf[]): Room => ({
@@ -84,7 +85,9 @@ test("a room with shelves shows an open check of itself", () => {
     "shelf big",
     "shelf living",
   ]);
-  expect(items[2]).toMatchObject({ shelf: { loose: true, copies: [] } });
+  expect(items[2]).toMatchObject({
+    shelf: { loose: true, hasPlaces: true, copies: [] },
+  });
 
   const liesAbout = { rooms: [living], ...nothingElse };
   expect(keysOf(liesAbout, new Set(), ["living"])).toEqual(
@@ -109,14 +112,16 @@ test("what has no place and what is only a file comes last, each if there is any
   expect(keysOf({ rooms: [], ...nothingElse }, new Set(), [])).toEqual([]);
 });
 
-test("only a check of a room with all its places makes a row stand for the room", () => {
-  const loose = shelf("living", true);
-  expect(standsForRoom(living, loose, { inside: true })).toBe(true);
-  expect(standsForRoom(living, loose, { inside: false })).toBe(false);
-  expect(standsForRoom(living, loose, undefined)).toBe(false);
-  expect(standsForRoom(living, shelf("big"), { inside: true })).toBe(false);
-  // "All of it" already says so.
-  expect(standsForRoom(study, shelf("study", true), { inside: true })).toBe(
+test("a row without a book of its own stands for what a check counts inside it", () => {
+  const bookcase = { ...shelf("big"), hasPlaces: true, copies: [] };
+  expect(standsForAllInside(bookcase, { inside: true })).toBe(true);
+  expect(standsForAllInside(bookcase, { inside: false })).toBe(false);
+  expect(standsForAllInside(bookcase, undefined)).toBe(false);
+  // Its own number is right about its own books.
+  expect(standsForAllInside({ ...bookcase, copies }, { inside: true })).toBe(
     false,
   );
+  // Nothing is inside it that the check could count.
+  const empty = { ...shelf("study", true), copies: [] };
+  expect(standsForAllInside(empty, { inside: true })).toBe(false);
 });

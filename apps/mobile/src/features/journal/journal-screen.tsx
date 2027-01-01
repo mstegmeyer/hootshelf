@@ -198,7 +198,9 @@ function Journal() {
               value: choice.id,
               label: choice.name,
             }))}
-            onChange={(next) => choose({ who: next, month: null, kind: null })}
+            onChange={(next) => {
+              if (next !== who) choose({ who: next, month: null, kind: null });
+            }}
             fitted
           />
         )}

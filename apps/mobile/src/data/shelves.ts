@@ -32,6 +32,8 @@ export type Shelf = {
   path: string[];
   /** What is in the room, but in no place inside it. */
   loose: boolean;
+  /** Whether there are places inside it. */
+  hasPlaces: boolean;
   copies: ShelfCopy[];
 };
 
@@ -116,6 +118,7 @@ export function listShelves(
     name,
     path,
     loose: path.length === 0,
+    hasPlaces: placesIn.has(id),
     copies: standing.get(id) ?? [],
   });
   const shelvesIn = (id: string, way: string[]): Shelf[] =>

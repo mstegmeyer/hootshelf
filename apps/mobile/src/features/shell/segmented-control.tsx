@@ -251,6 +251,8 @@ export function SegmentedControl<T extends string>({
         const frame = frameOf(shown, shown);
         grabbedAt.current = (frame?.x ?? 0) + event.nativeEvent.locationX;
         moved.current = false;
+        // A tap on it chooses it once more, which a caller may want to keep.
+        dragged.current = shown ?? null;
         hold(true);
       },
       onPanResponderMove: (_event, gesture) => {

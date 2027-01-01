@@ -9,7 +9,7 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Plank } from "./plank.tsx";
-import { standsForRoom } from "./shelf-items.ts";
+import { standsForAllInside } from "./shelf-items.ts";
 import { Spine, spineRowHeight } from "./spine.tsx";
 import { spineGap, spineLayouts } from "./spine-layout.ts";
 import { useSearchStart } from "./use-search-start.ts";
@@ -40,20 +40,21 @@ export function ShelfRow({
     copies.map(({ book }) => spineSize(book).width),
     pageMargin,
   );
-  const wholeRoom = standsForRoom(room, shelf, check);
-  const looseName = wholeRoom
+  const forAllInside = standsForAllInside(shelf, check);
+  const looseName = forAllInside
     ? room.name
     : t(room.hasPlaces ? "shelves.lyingAbout" : "shelves.allOfIt");
   const name = loose ? looseName : formatPath(shelf.path);
-  const spokenName = loose && !wholeRoom ? `${room.name}, ${name}` : name;
-  // The number of what lies about would not be the one of the room.
-  const count = wholeRoom ? null : t("books", { count: copies.length });
+  const spokenName = loose && !forAllInside ? `${room.name}, ${name}` : name;
+  const count = forAllInside ? null : t("books", { count: copies.length });
+  // Such a check is about the whole room, whatever this row is called.
+  const checksRoom = loose && shelf.hasPlaces && check?.inside === true;
 
   return (
     <View style={styles.shelf}>
       <View style={styles.cap}>
-        {/* As high as the button: a screen reader reads first what begins
-          higher up. */}
+        {/* As high as the button, also with large text: a screen reader reads
+          first what begins higher up. */}
         <View
           accessible
           accessibilityRole="header"
@@ -65,10 +66,14 @@ export function ShelfRow({
             {count && <Text style={styles.count}>{`  ${count}`}</Text>}
           </Text>
         </View>
-        <CheckButton locationId={locationId} name={spokenName} check={check} />
+        <CheckButton
+          locationId={locationId}
+          name={checksRoom ? room.name : spokenName}
+          check={check}
+        />
       </View>
       {copies.length === 0 ? (
-        !wholeRoom && (
+        !forAllInside && (
           <Text style={styles.empty}>{t("shelves.nothingHere")}</Text>
         )
       ) : (
@@ -155,6 +160,7 @@ const themedStyles = themed((colors) =>
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: "55%",
+      alignSelf: "stretch",
       minHeight: 44,
       justifyContent: "center",
     },

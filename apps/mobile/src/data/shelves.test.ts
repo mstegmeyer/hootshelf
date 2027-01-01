@@ -67,6 +67,11 @@ describe("the shelves of a household", () => {
       ["Shelf A › Top board", false],
       ["", true],
     ]);
+    expect(rooms[0]?.shelves.map(({ hasPlaces }) => hasPlaces)).toEqual([
+      true,
+      false,
+      true,
+    ]);
     expect(titles(rooms[0]?.shelves[1])).toContain("Dune");
     expect(titles(rooms[0]?.shelves[2])).toEqual(["A Wizard of Earthsea"]);
     expect(rooms[1]?.shelves.map(({ loose }) => loose)).toEqual([true]);
