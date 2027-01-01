@@ -65,8 +65,8 @@ export default {
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:
-      "Su questo dispositivo non ci sono dati per questo libro. Scegli dove metterlo: resterà nella lista “Da aggiungere” finché il server non sarà raggiungibile.",
-    kept: "L’ISBN {{isbn}} è nella lista “Da aggiungere”.",
+      "Su questo dispositivo non ci sono dati per questo libro. Scegli dove metterlo: resterà nella lista “Scansioni da aggiungere” finché il server non sarà raggiungibile.",
+    kept: "L’ISBN {{isbn}} è nella lista “Scansioni da aggiungere”.",
   },
   toAdd: {
     discard: "Scarta",

@@ -34,7 +34,7 @@ const shelfCheck = {
   where: "Where does it stand?",
   whereAll: "Where do they stand?",
   moved: "Now: {{place}}",
-  onToAdd: "On the To add list",
+  onToAdd: "On the list “Scans to add”",
   undo: "Undo",
   undoAll: "Undo all",
   isThis: "It is this one",

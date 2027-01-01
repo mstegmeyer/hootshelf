@@ -105,11 +105,11 @@ export default {
     messageUnsent_other:
       "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} cambios que no se han enviado. Se perderán.",
     messageToAdd_one:
-      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} libro de la lista “Por añadir”. Se perderá.",
+      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} libro de la lista “Escaneos por añadir”. Se perderá.",
     messageToAdd_other:
-      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} libros de la lista “Por añadir”. Se perderán.",
+      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con {{count}} libros de la lista “Escaneos por añadir”. Se perderán.",
     messageUnsentAndToAdd:
-      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con los cambios que no se han enviado ({{changes}}) y los libros de la lista “Por añadir” ({{toAdd}}). Se perderán.",
+      "Esto quita de este dispositivo la biblioteca y los e-books descargados, junto con los cambios que no se han enviado ({{changes}}) y los libros de la lista “Escaneos por añadir” ({{toAdd}}). Se perderán.",
     checks_one: "También se borrará la revisión abierta.",
     checks_other: "También se borrarán las revisiones abiertas.",
   },

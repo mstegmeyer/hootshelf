@@ -64,8 +64,8 @@ export default {
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:
-      "Ce livre n’est pas connu sur cet appareil. Choisissez où il ira : il attend dans la liste « À ajouter » que le serveur soit de nouveau joignable.",
-    kept: "L’ISBN {{isbn}} est dans la liste « À ajouter ».",
+      "Ce livre n’est pas connu sur cet appareil. Choisissez où il ira : il attend dans la liste « Scans à ajouter » que le serveur soit de nouveau joignable.",
+    kept: "L’ISBN {{isbn}} est dans la liste « Scans à ajouter ».",
   },
   toAdd: {
     discard: "Supprimer",

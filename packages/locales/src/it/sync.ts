@@ -105,11 +105,11 @@ export default {
     messageUnsent_other:
       "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} modifiche non ancora inviate, che andranno perse.",
     messageToAdd_one:
-      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} libro nella lista “Da aggiungere”, che andrà perso.",
+      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} libro nella lista “Scansioni da aggiungere”, che andrà perso.",
     messageToAdd_other:
-      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} libri nella lista “Da aggiungere”, che andranno persi.",
+      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo, insieme a {{count}} libri nella lista “Scansioni da aggiungere”, che andranno persi.",
     messageUnsentAndToAdd:
-      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo. Andranno perse anche le modifiche non ancora inviate ({{changes}}) e i libri nella lista “Da aggiungere” ({{toAdd}}).",
+      "La biblioteca e gli e-book scaricati verranno rimossi da questo dispositivo. Andranno perse anche le modifiche non ancora inviate ({{changes}}) e i libri nella lista “Scansioni da aggiungere” ({{toAdd}}).",
     checks_one: "Verrà eliminato anche il controllo aperto.",
     checks_other: "Verranno eliminati anche i controlli aperti.",
   },

@@ -36,7 +36,7 @@ export default {
   where: "Wo steht es?",
   whereAll: "Wo stehen sie?",
   moved: "Jetzt: {{place}}",
-  onToAdd: "Auf der Liste „Hinzuzufügen“",
+  onToAdd: "Auf der Liste „Scans zum Hinzufügen“",
   undo: "Rückgängig",
   undoAll: "Alle zurück",
   isThis: "Es ist dieses hier",

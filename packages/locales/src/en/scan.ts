@@ -62,8 +62,8 @@ const scan = {
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:
-      "This book is not known on this device. Choose where it goes: it waits on the To add list until the server can be reached.",
-    kept: "ISBN {{isbn}} is on the To add list.",
+      "This book is not known on this device. Choose where it goes: it waits on the list “Scans to add” until the server can be reached.",
+    kept: "ISBN {{isbn}} is on the list “Scans to add”.",
   },
   toAdd: {
     discard: "Discard",

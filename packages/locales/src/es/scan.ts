@@ -65,8 +65,8 @@ export default {
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:
-      "Este dispositivo no conoce este libro. Elige adónde va: esperará en la lista “Por añadir” hasta que haya conexión con el servidor.",
-    kept: "El ISBN {{isbn}} está en la lista “Por añadir”.",
+      "Este dispositivo no conoce este libro. Elige adónde va: esperará en la lista “Escaneos por añadir” hasta que haya conexión con el servidor.",
+    kept: "El ISBN {{isbn}} está en la lista “Escaneos por añadir”.",
   },
   toAdd: {
     discard: "Descartar",

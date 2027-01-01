@@ -36,7 +36,7 @@ export default {
   where: "Waar staat het?",
   whereAll: "Waar staan ze?",
   moved: "Nu: {{place}}",
-  onToAdd: "Op de lijst “Toe te voegen”",
+  onToAdd: "Op de lijst “Scans om toe te voegen”",
   undo: "Ongedaan maken",
   undoAll: "Alles terug",
   isThis: "Het is dit boek",

@@ -64,8 +64,8 @@ export default {
   offline: {
     isbn: "ISBN {{isbn}}",
     unknown:
-      "Dit boek is op dit apparaat niet bekend. Kies waar het naartoe gaat: het wacht op de lijst “Toe te voegen” tot de server bereikbaar is.",
-    kept: "ISBN {{isbn}} staat op de lijst “Toe te voegen”.",
+      "Dit boek is op dit apparaat niet bekend. Kies waar het naartoe gaat: het wacht op de lijst “Scans om toe te voegen” tot de server bereikbaar is.",
+    kept: "ISBN {{isbn}} staat op de lijst “Scans om toe te voegen”.",
   },
   toAdd: {
     discard: "Weghalen",

@@ -100,11 +100,11 @@ const sync = {
     messageUnsent_other:
       "This removes the library and downloaded e-books from this device, together with {{count}} changes that have not been sent. They will be lost.",
     messageToAdd_one:
-      "This removes the library and downloaded e-books from this device, together with {{count}} book on the To add list. It will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} book on the list “Scans to add”. It will be lost.",
     messageToAdd_other:
-      "This removes the library and downloaded e-books from this device, together with {{count}} books on the To add list. They will be lost.",
+      "This removes the library and downloaded e-books from this device, together with {{count}} books on the list “Scans to add”. They will be lost.",
     messageUnsentAndToAdd:
-      "This removes the library and downloaded e-books from this device, together with changes that have not been sent ({{changes}}) and books on the To add list ({{toAdd}}). They will be lost.",
+      "This removes the library and downloaded e-books from this device, together with changes that have not been sent ({{changes}}) and books on the list “Scans to add” ({{toAdd}}). They will be lost.",
     checks_one: "The open check will be deleted too.",
     checks_other: "The open checks will be deleted too.",
   },
