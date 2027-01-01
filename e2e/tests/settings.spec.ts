@@ -585,7 +585,7 @@ test("an emptied name stays, with its reason", async ({ page }) => {
 
   // Left like that, the message of the whole app says so.
   await settingsTabs(page).filter({ hasText: "About" }).click();
-  await expect(page.getByText("Name: Enter a name.")).toBeVisible();
+  await expect(page.getByText("Name: Enter a name.").first()).toBeVisible();
 });
 
 test("changing the password", async ({ page }) => {
