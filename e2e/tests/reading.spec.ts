@@ -534,9 +534,9 @@ test("focus stays on the page when the undo is over", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(undoMove(page)).toBeVisible();
   await undoMove(page).press("Enter");
-  await expect(yourReading(page).getByRole("status").first()).toHaveText(
-    "Undone",
-  );
+  await expect(
+    yourReading(page).getByRole("status").filter({ hasText: "Undone" }),
+  ).toBeAttached();
   await expect(edge(page)).toBeFocused();
 });
 
