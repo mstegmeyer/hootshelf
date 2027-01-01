@@ -1,90 +1,118 @@
-import { marksMarkdown } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
+import type { Mark } from "../../data/marks.ts";
 import { useFormat } from "../../format.ts";
-import { useThemed } from "../../use-colors.ts";
-import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
-import { RowButton, SecondaryButton } from "../shell/form-controls.tsx";
+import { themed, useThemed } from "../../use-colors.ts";
+import { Rows, Section } from "../books/section.tsx";
+import { SecondaryButton } from "../shell/form-controls.tsx";
 import { useSyncState } from "../sync/refresh.ts";
-import { exportMarks } from "./export-marks.ts";
+import { MarkSummary } from "./mark-summary.tsx";
+import { useMarkText } from "./mark-text.ts";
+import { useShared } from "./shared-people.ts";
+import { useMarkJump } from "./use-mark-jump.ts";
 import { useMarks } from "./use-marks.ts";
 
-/** The person's bookmarks and highlights on a book's page, when there are any. */
+const shown = 3;
+
+/** The newest marks on a book's page; of what others shared only how much. */
 export function BookMarks({ book }: { book: BookDetail }) {
   const { t } = useTranslation("marks");
   const { number } = useFormat();
-  const styles = useThemed(rowStylesThemed);
+  const styles = useThemed(themedStyles);
   const highlightsOffered = useSyncState().highlights;
   const marks = useMarks(book.id);
-  if (marks.length === 0) return null;
+  const { sharers } = useShared(book.id);
+  const jump = useMarkJump(book.id, book.files);
+  if (marks.length === 0 && sharers.length === 0) return null;
 
-  const highlights = marks.filter((mark) => mark.kind === "highlight").length;
-  const bookmarks = marks.length - highlights;
-  const counted = [
-    bookmarks > 0 &&
-      t("count", { count: bookmarks, formatted: number(bookmarks) }),
-    highlights > 0 &&
-      t("highlightCount", {
-        count: highlights,
-        formatted: number(highlights),
-      }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const markdown = highlightsOffered
-    ? marksMarkdown({
-        title: book.title,
-        authors: book.authors,
-        pageCount: book.pageCount,
-        marks,
-        labels: {
-          earlier: t("earlier"),
-          page: (page) => t("page", { page }),
-          colours: {
-            yellow: t("yellow"),
-            green: t("green"),
-            blue: t("blue"),
-            pink: t("pink"),
-          },
-        },
-      })
-    : null;
   const show = () =>
     router.push({ pathname: "/book-marks", params: { bookId: book.id } });
 
   return (
-    <Section title={highlightsOffered ? t("yoursAll") : t("yours")}>
+    <Section title={highlightsOffered ? t("listTitle") : t("yours")}>
       <Rows>
-        {highlightsOffered ? (
-          <View style={own.card}>
-            <Text style={styles.rowTitle}>{counted}</Text>
-            <SecondaryButton label={t("show")} onPress={show} />
-            {markdown && (
-              <SecondaryButton
-                label={t("exportMarkdown")}
-                symbol="square.and.arrow.up"
-                onPress={() =>
-                  void exportMarks(
-                    t("exportName", { title: book.title }),
-                    markdown,
-                  ).catch(() => {})
-                }
-              />
-            )}
-          </View>
-        ) : (
-          <View style={styles.row}>
-            <View style={styles.rowBeside}>
-              <Text style={styles.rowTitle}>{counted}</Text>
-            </View>
-            <RowButton label={t("show")} onPress={show} />
-          </View>
-        )}
+        {marks
+          .slice(-shown)
+          .reverse()
+          .map((mark) => (
+            <Newest
+              key={mark.id}
+              mark={mark}
+              pageCount={book.pageCount}
+              onJump={jump(mark)}
+            />
+          ))}
+        {sharers.map(({ id, name, count }) => (
+          <Pressable
+            key={id}
+            accessibilityRole="button"
+            onPress={show}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Text style={styles.sharer}>
+              {t("sharedCount", { name, count, formatted: number(count) })}
+            </Text>
+          </Pressable>
+        ))}
+        <View style={styles.all}>
+          <SecondaryButton
+            label={
+              marks.length > 0
+                ? t("allCount", { formatted: number(marks.length) })
+                : t("show")
+            }
+            onPress={show}
+          />
+        </View>
       </Rows>
     </Section>
   );
 }
 
-const own = StyleSheet.create({ card: { padding: 14, gap: 10 } });
+function Newest({
+  mark,
+  pageCount,
+  onJump,
+}: {
+  mark: Mark;
+  pageCount: number | null;
+  onJump: (() => void) | undefined;
+}) {
+  const styles = useThemed(themedStyles);
+  const { main, quotes, chapter, colour, page } = useMarkText(mark, pageCount);
+  const { t } = useTranslation("marks");
+  return (
+    <Pressable
+      accessibilityRole={onJump ? "button" : undefined}
+      onPress={onJump}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <MarkSummary
+        colour={colour}
+        ribbon={mark.format !== "audio"}
+        main={main}
+        quotes={quotes}
+        note={mark.note}
+        meta={chapter ?? (page === null ? "" : t("page", { page }))}
+      />
+    </Pressable>
+  );
+}
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    row: {
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    pressed: { opacity: 0.5 },
+    sharer: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+    all: { padding: 14 },
+  }),
+);

@@ -56,6 +56,7 @@ Older versions are described on the
 - **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
+- **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
 
 ### Fixed
 
@@ -70,6 +71,7 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
 New colours and player, one settings page. Finished? Add stars and a note.
+New colours, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
@@ -80,6 +82,7 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
+Neue Farben, Seite „Du“. Beendet: Sterne, Notiz.
 
 ## 1.2.1
 

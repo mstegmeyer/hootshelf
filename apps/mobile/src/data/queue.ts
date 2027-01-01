@@ -1740,6 +1740,23 @@ export function putMark(db: LocalDb, actor: Actor, input: MarkDraft) {
   }).intent.id;
 }
 
+/**
+ * Writes the note of a mark and leaves the rest as it is now; false when the
+ * mark is gone, which a note must not bring back.
+ */
+export function noteMark(db: LocalDb, actor: Actor, id: string, note: string) {
+  const found = db.select().from(mark).where(eq(mark.id, id)).get();
+  if (!found) return false;
+  if ((note.trim() || null) === found.note) return true;
+  const { createdAt: _, kind, colour, shared, ...rest } = found;
+  putMark(db, actor, {
+    ...rest,
+    note,
+    ...(kind === "highlight" && colour && { kind, colour, shared }),
+  });
+  return true;
+}
+
 export function removeMark(db: LocalDb, actor: Actor, input: { id: string }) {
   enqueue(db, actor, (tx) => {
     const found = tx.select().from(mark).where(eq(mark.id, input.id)).get();

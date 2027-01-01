@@ -80,4 +80,11 @@ export default {
   notesTooLong: "Die Notizen zusammen sind zu lang für eine Markierung.",
   exportMarkdown: "Als Text exportieren (Markdown)",
   exportName: "{{title}} – Markierungen.md",
+  listTitle: "Markierungen und Lesezeichen",
+  all: "Alle",
+  highlights: "Markierungen",
+  allCount: "Alle {{formatted}}",
+  sharedCount: "{{name}} teilt {{formatted}}",
+  byName: "von {{name}}",
+  noteGone: "Auf einem anderen Gerät entfernt. Deine Notiz ist damit weg.",
 } satisfies Translation<"marks">;

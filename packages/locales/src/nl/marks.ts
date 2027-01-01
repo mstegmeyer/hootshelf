@@ -80,4 +80,11 @@ export default {
   notesTooLong: "De notities samen zijn te lang voor één markering.",
   exportMarkdown: "Exporteren als tekst (Markdown)",
   exportName: "{{title}} – markeringen.md",
+  listTitle: "Markeringen en bladwijzers",
+  all: "Alles",
+  highlights: "Markeringen",
+  allCount: "Alle {{formatted}}",
+  sharedCount: "{{name}} deelt er {{formatted}}",
+  byName: "van {{name}}",
+  noteGone: "Op een ander apparaat verwijderd. Je notitie is daarmee weg.",
 } satisfies Translation<"marks">;

@@ -168,7 +168,6 @@ export default function RootLayout() {
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
-            <Stack.Screen name="shared-highlights" options={modal} />
             <Stack.Screen name="book-marks" options={modal} />
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />

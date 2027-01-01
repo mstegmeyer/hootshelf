@@ -82,4 +82,11 @@ export default {
     "Les annotations réunies sont trop longues pour un seul surlignage.",
   exportMarkdown: "Exporter en texte (Markdown)",
   exportName: "{{title}} – surlignages.md",
+  listTitle: "Surlignages et marque-pages",
+  all: "Tout",
+  highlights: "Surlignages",
+  allCount: "Tout voir ({{formatted}})",
+  sharedCount: "{{name}} en partage {{formatted}}",
+  byName: "par {{name}}",
+  noteGone: "Supprimé sur un autre appareil. Votre note a disparu avec.",
 } satisfies Translation<"marks">;
