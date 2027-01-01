@@ -47,7 +47,8 @@ export function PickerPopup({
         <DialogContent
           title={title}
           layout="sheet"
-          className={sheetClassName ?? "gap-3"}
+          // Over a message, which would take the press meant for a row.
+          className={cn("z-[70]", sheetClassName ?? "gap-3")}
           closeFocus={closeFocus}
         >
           {children}
@@ -73,7 +74,7 @@ export function PickerPopup({
             next.focus();
           }}
           className={cn(
-            "z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border",
+            "z-[70] flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border",
             popoverClassName,
           )}
         >

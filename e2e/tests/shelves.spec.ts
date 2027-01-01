@@ -884,3 +884,44 @@ test("a place that can still be brought back is no place to move to", async ({
   await expect(option("Study")).toBeVisible();
   await expect(option("Attic")).toHaveCount(0);
 });
+
+test("a message does not take a press meant for a place", async ({ page }) => {
+  const { study } = await seed(page);
+  await createBook(page, { title: "Emma", copy: { locationId: study.id } });
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  const move = async () => {
+    const select = page.getByRole("button", { name: "Select", exact: true });
+    if (await select.isVisible()) {
+      await select.click();
+      await bar.getByRole("button", { name: "All 2 shown" }).click();
+    }
+    await bar.getByRole("button", { name: "Move", exact: true }).click();
+  };
+  await expect(
+    page.getByRole("button", { name: "Select", exact: true }),
+  ).toBeVisible();
+  await move();
+  await pick(page, "Study");
+  const message = toasts(page).getByRole("listitem").filter({ hasText: "Study" });
+  await expect(message).toBeVisible();
+  await move();
+  const list = page.getByRole("dialog", { name: "Move to" });
+  await expect(list).toBeVisible();
+
+  // Where the two lie over each other, the list is on top.
+  const box = await message.boundingBox();
+  const onTop = await list.evaluate((picker, under) => {
+    const own = picker.getBoundingClientRect();
+    const x =
+      (Math.max(own.left, under.x) +
+        Math.min(own.right, under.x + under.width)) /
+      2;
+    const y =
+      (Math.max(own.top, under.y) +
+        Math.min(own.bottom, under.y + under.height)) /
+      2;
+    return picker.contains(document.elementFromPoint(x, y));
+  }, box ?? { x: 0, y: 0, width: 0, height: 0 });
+  expect(onTop).toBe(true);
+});
