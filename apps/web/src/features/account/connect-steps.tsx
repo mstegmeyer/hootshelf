@@ -426,13 +426,13 @@ export function ReaderSteps({
         made && (
           <>
             <Address
-              name={t("account:opdsAddress")}
+              label={t("account:opdsAddress")}
               value={`${origin}/opds`}
               copied={t("account:opdsCopied")}
             />
             {device === "koreader" && (
               <Address
-                name={t("account:syncAddress")}
+                label={t("account:syncAddress")}
                 value={`${origin}/kosync`}
                 copied={t("account:syncAddressCopied")}
               />

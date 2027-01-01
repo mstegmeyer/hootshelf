@@ -46,7 +46,6 @@ export default {
   ereadersHelp: "Hulp",
   opdsAddress: "Adres van de OPDS-catalogus",
   opdsCopied: "Catalogusadres gekopieerd",
-  addressLabel: "Adres",
   syncAddress: "Sync-adres voor KOReader",
   syncAddressCopied: "Sync-adres gekopieerd",
   syncMenuEntry: "Voortgangssynchronisatie",

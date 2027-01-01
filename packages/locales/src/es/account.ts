@@ -49,7 +49,6 @@ export default {
   ereadersHelp: "Ayuda",
   opdsAddress: "Dirección del catálogo OPDS",
   opdsCopied: "Dirección del catálogo copiada",
-  addressLabel: "Dirección",
   syncAddress: "Dirección de sincronización para KOReader",
   syncAddressCopied: "Dirección de sincronización copiada",
   syncMenuEntry: "Sincronizar progreso de lec…",

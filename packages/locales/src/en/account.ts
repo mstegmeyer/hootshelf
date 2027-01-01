@@ -44,7 +44,6 @@ const account = {
   ereadersHelp: "Help",
   opdsAddress: "OPDS catalogue address",
   opdsCopied: "Catalogue address copied",
-  addressLabel: "Address",
   syncAddress: "KOReader sync address",
   syncAddressCopied: "Sync address copied",
   syncMenuEntry: "Progress sync",
