@@ -2,8 +2,7 @@
 
 In the browser, **Find or add** (the menu, ⌘K or Ctrl K, or the / key) finds your books and
 people and offers what the catalogues have, each with "+ Add"; for an ISBN also "To the
-wishlist". "Add a book" in the Library has one field for a title, author or ISBN, and two
-more ways: enter the book by hand, or upload a file. In the phone app, the tab
+wishlist". It also lets you enter a book by hand or upload a file. In the phone app, the tab
 **Find** offers **Scan a stack**, **Add an e-book or audiobook file** and **Enter
 a book by hand**, and what you type there is also looked up in the catalogues. Search
 results show publisher, binding and language, on the web also the ISBN, and mark
