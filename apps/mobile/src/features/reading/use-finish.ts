@@ -123,7 +123,7 @@ export function useFinish({
   ) => {
     let answer: ReturnType<typeof finish> = { refused: null, asked: false };
     let isLate = false;
-    replaceClearing(book.id, () => {
+    replaceClearing(book.id, "read", () => {
       if (!isLate) {
         answer = finish(book, before, chosen, from);
         return;

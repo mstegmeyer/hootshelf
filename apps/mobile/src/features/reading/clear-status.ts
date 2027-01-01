@@ -37,9 +37,6 @@ const isCurrent = (bookId: string, seen: Seen) => {
   return current?.id === seen.id && current.status === seen.status;
 };
 
-const forget = (bookId: string, seen: Seen) =>
-  forgetReading(localDb, getSession().user?.id ?? "", bookId, seen);
-
 /**
  * Clears the status of a book as long as it is the one that was `seen`;
  * resolves to whether the book is still in the library.
@@ -55,9 +52,12 @@ export async function clearStatus(bookId: string, seen: Seen) {
       query: { readingId: seen.id, status: seen.status },
     }),
   );
-  forget(bookId, seen);
+  forgetReading(localDb, getSession().user?.id ?? "", bookId, seen);
   return bookKept;
 }
+
+/** Books of which the server has a newer status that this phone could not fetch. */
+const outdated = new Set<string>();
 
 /** Sends a held clearing; `onLeave` is called as for `useHoldClearing`. */
 export async function sendClearing(
@@ -65,6 +65,7 @@ export async function sendClearing(
   seen: Seen,
   onLeave: () => void,
 ) {
+  outdated.delete(bookId);
   try {
     if (!(await clearStatus(bookId, seen))) onLeave();
   } catch (error) {
@@ -74,10 +75,11 @@ export async function sendClearing(
       errorCode(error as Error) === "reading_changed" &&
       !isBookWaiting(localDb, bookId);
     if (!isNewer) throw error;
-    // A choice that waits builds on the newer status. Without a connection the
-    // phone only knows that its own is outdated: the choice goes into the queue
-    // then, as in memory it would be lost with the app.
-    if (!(await refresh())) forget(bookId, seen);
+    // A choice that waits builds on the newer status. Without a connection it
+    // goes into the queue instead, as in memory it would be lost with the app.
+    outdated.add(bookId);
+    if (!(await refresh())) throw error;
+    outdated.delete(bookId);
   }
 }
 
@@ -95,47 +97,80 @@ export function useIsCleared() {
 export const dropClearing = (bookId: string) =>
   heldDeletions.drop(clearingKey(bookId));
 
-/** By book, the change that waits for the answer to a clearing. */
-const afterClearing = new Map<string, () => void>();
+/** What a change finds in place of the status it sets. */
+type Found = {
+  /** The cleared read-through is still there, and becomes the chosen one. */
+  wasCleared: boolean;
+  /** The server has another status, so the same one is a change too. */
+  isOutdated: boolean;
+};
+
+/** By book, the choice that waits for the answer to a clearing. */
+const afterClearing = new Map<
+  string,
+  { status: ReadingStatus; change(): void }
+>();
 onSessionReset(() => afterClearing.clear());
 
+/** Whether a clearing of it is on its way, or over and its list not refreshed. */
+const isLeaving = (read: Seen) => {
+  const phase = heldDeletions.phase(statusKey(read));
+  return phase === "sending" || phase === "gone";
+};
+
 /**
- * Runs `change`, which sets the status of a book, in place of a clearing of it
- * that is held; `change` is told whether there was one. While one is being
- * sent, `change` waits for the answer, and the last of several counts. Returns
- * false when it waits.
+ * Whether `status` cannot be set yet. Once the book is cleared, the phone's
+ * copy loses the read-through at once; where somebody set another status,
+ * the copy has that. Only the cleared status, set on the same read-through
+ * again, would look cleared for as long as that is not over.
+ */
+const mustWait = (bookId: string, status: ReadingStatus) => {
+  const current = currentOf(bookId);
+  return (
+    current !== null &&
+    (isLeaving(current) || isLeaving({ id: current.id, status }))
+  );
+};
+
+/**
+ * Runs `change`, which sets the `status` of a book, in place of a clearing of
+ * it that is held. While one is being sent, `change` waits for the answer, and
+ * the last of several counts. Returns false when it waits.
  */
 export function replaceClearing(
   bookId: string,
-  change: (wasCleared: boolean) => void,
+  status: ReadingStatus,
+  change: (found: Found) => void,
 ): boolean {
   const seen = currentOf(bookId);
-  const phase = () => (seen ? heldDeletions.phase(statusKey(seen)) : "none");
-  // Once it is cleared, the phone's copy loses it at once. Where it does not,
-  // somebody set another status, which comes with the refresh.
-  const isAnswered = () =>
-    phase() === "none" || (seen !== null && !isCurrent(bookId, seen));
-
-  if (phase() === "held" || isAnswered()) {
-    const wasCleared = phase() === "held";
+  if (!mustWait(bookId, status)) {
+    afterClearing.delete(bookId);
+    const wasCleared =
+      seen !== null && heldDeletions.phase(statusKey(seen)) === "held";
     dropClearing(bookId);
-    change(wasCleared);
+    change({ wasCleared, isOutdated: false });
     return true;
   }
+  const cleared = seen && isLeaving(seen) ? seen : null;
   const isFirst = !afterClearing.has(bookId);
-  // What is still there then could not be cleared, and becomes the chosen one.
-  afterClearing.set(bookId, () =>
-    change(seen !== null && isCurrent(bookId, seen)),
-  );
+  afterClearing.set(bookId, {
+    status,
+    change: () =>
+      change({
+        wasCleared: cleared !== null && isCurrent(bookId, cleared),
+        isOutdated: outdated.has(bookId),
+      }),
+  });
   if (!isFirst) return false;
   const stop = heldDeletions.subscribe(() => {
-    if (!isAnswered()) return;
+    const waiting = afterClearing.get(bookId);
+    if (waiting && mustWait(bookId, waiting.status)) return;
     stop();
     // Later, as an error in here would count as one of the clearing.
     queueMicrotask(() => {
       const next = afterClearing.get(bookId);
       afterClearing.delete(bookId);
-      next?.();
+      next?.change();
     });
   });
   return false;
@@ -151,8 +186,8 @@ export const chooseStatus = (
   status: ActiveStatus,
   tell: (refused: RefusalCode | null) => void,
 ) =>
-  replaceClearing(bookId, (wasCleared) => {
-    if (currentOf(bookId)?.status === status) return tell(null);
+  replaceClearing(bookId, status, ({ wasCleared, isOutdated }) => {
+    if (currentOf(bookId)?.status === status && !isOutdated) return tell(null);
     const input = { bookId, status, date: toIsoDate(new Date()) };
     tell(
       saveChange((db, actor) =>
@@ -161,6 +196,18 @@ export const chooseStatus = (
           : setReadingStatus(db, actor, input),
       ),
     );
+  });
+
+/** As `chooseStatus`, for "Finished", which `finish` makes of what is there. */
+export const chooseFinished = (
+  bookId: string,
+  finish: (current: Seen | null) => RefusalCode | null,
+  tell: (refused: RefusalCode | null) => void,
+) =>
+  replaceClearing(bookId, "read", ({ isOutdated }) => {
+    const current = currentOf(bookId);
+    if (current?.status === "read" && !isOutdated) return tell(null);
+    tell(finish(current));
   });
 
 /**

@@ -31,7 +31,6 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/cover-place.ts";
@@ -52,10 +51,10 @@ import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import {
+  chooseFinished,
   chooseStatus,
   clearingKey,
   dropClearing,
-  replaceClearing,
   statusKey,
   useHoldClearing,
   useIsCleared,
@@ -130,12 +129,7 @@ export function YourReading({
     };
     const isSet =
       status === "read"
-        ? replaceClearing(book.id, () => {
-            // Not `current`: the sheet may have stayed open while a clearing was sent.
-            const seen = getMyReading(localDb, userId, book.id)?.current;
-            if (seen?.status === "read") return tell(null);
-            tell(finish(book, seen ? { status: seen.status } : null).refused);
-          })
+        ? chooseFinished(book.id, (seen) => finish(book, seen).refused, tell)
         : chooseStatus(book.id, status, tell);
     if (!isSet) setChosen(status);
   };

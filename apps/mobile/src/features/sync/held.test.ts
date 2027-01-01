@@ -1,4 +1,4 @@
-import { actionTimes } from "@hootshelf/core";
+import { actionTimes, toIsoDate } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import {
   notifyManager,
@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listGenres } from "../../data/genres.ts";
+import type { ReadingStatus } from "../../data/queue-types.ts";
 import type { LocalDb } from "../../data/schema.ts";
 import { type Fault, queueHousehold } from "../../data/test/fixture.ts";
 import type { Snack } from "../shell/snackbar.tsx";
@@ -715,8 +716,14 @@ describe("clearing a status", () => {
   async function setupClearing() {
     const h = await setup();
     const { getMyReading } = await import("../../data/reading.ts");
-    const { chooseStatus, clearingKey, dropClearing, sendClearing, statusKey } =
-      await import("../reading/clear-status.ts");
+    const {
+      chooseFinished,
+      chooseStatus,
+      clearingKey,
+      dropClearing,
+      sendClearing,
+      statusKey,
+    } = await import("../reading/clear-status.ts");
     const { refreshCopy } = await import("./refresh.ts");
     const queue = await import("../../data/queue.ts");
     const bookId = h.books.dune;
@@ -731,8 +738,20 @@ describe("clearing a status", () => {
       dropClearing,
       reading,
       refused,
-      choose: (status: Parameters<typeof chooseStatus>[1]) =>
-        chooseStatus(bookId, status, refused),
+      choose: (status: ReadingStatus) =>
+        status === "read"
+          ? chooseFinished(
+              bookId,
+              () => {
+                const date = toIsoDate(new Date());
+                queue.finishBook(h.db, h.actor, { bookId, date });
+                return null;
+              },
+              refused,
+            )
+          : chooseStatus(bookId, status, refused),
+      isCleared: (read: Parameters<typeof statusKey>[0]) =>
+        h.heldDeletions.keys().has(statusKey(read)),
       /** The clearings that reached the server. */
       cleared: () =>
         h.net.reached.filter((request) =>
@@ -880,54 +899,137 @@ describe("clearing a status", () => {
   });
 
   describe("of which somebody set another one meanwhile", () => {
-    /** The clearing is on its way, and a new status was chosen. */
-    async function setupChosen(status: "want" | "reading") {
+    const date = "2026-11-20";
+
+    /** The clearing is on its way; `begin` leads to the status it clears. */
+    async function setupOvertaken(
+      begin?: (h: Awaited<ReturnType<typeof setupClearing>>) => void,
+      other: "want" | "abandoned" = "abandoned",
+    ) {
       const h = await setupClearing();
+      begin?.(h);
+      await h.refresh();
+      const seen = h.current();
       h.clear();
       await h.admin.api.reading.books[":bookId"].$put({
         param: { bookId: h.bookId },
-        json: { status: "abandoned", date: "2026-11-20" },
+        json: { status: other, date },
       });
       const release = Promise.withResolvers<undefined>();
       h.net.fault = ({ method }) =>
         method === "DELETE" ? release.promise : undefined;
       await h.pass(actionTimes.held);
-      expect(h.choose(status)).toBe(false);
-      return { ...h, release: () => release.resolve(undefined) };
+      return {
+        ...h,
+        seen,
+        /** Lets the server answer the clearing, and then no more or as `next`. */
+        release: async (next?: Fault) => {
+          h.net.fault = ({ method }) =>
+            method === "DELETE" ? release.promise : next;
+          release.resolve(undefined);
+          await answered();
+        },
+      };
     }
 
     it("makes the waiting choice as soon as the phone knows that one", async () => {
-      const h = await setupChosen("want");
-      h.release();
-      await answered();
+      const h = await setupOvertaken();
+      expect(h.choose("want")).toBe(false);
+      await h.release();
       expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
       expect(h.current()).toMatchObject({ status: "want" });
       await h.passAll();
       expect(await h.serverStatus()).toBe("want");
+      expect(phone.shown).toEqual([]);
     });
 
-    it.each(["want", "reading"] as const)(
-      "keeps the waiting choice of %s in the queue without a connection",
-      async (status) => {
+    it("sets the cleared one again only once it no longer counts as cleared", async () => {
+      const h = await setupOvertaken();
+      const looksCleared: boolean[] = [];
+      h.refused.mockImplementation(() => {
+        const current = h.current();
+        looksCleared.push(current !== null && h.isCleared(current));
+      });
+      expect(h.choose("reading")).toBe(false);
+      await h.release();
+      expect(h.current()).toMatchObject({ status: "abandoned" });
+      expect(h.choose("reading")).toBe(false);
+      await h.passAll();
+      expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+      expect(looksCleared).toEqual([false]);
+      expect(h.current()).toMatchObject({ id: h.seen?.id, status: "reading" });
+      await h.refresh();
+      expect(await h.serverStatus()).toBe("reading");
+    });
+
+    it("lets a choice that need not wait replace one that waits", async () => {
+      const h = await setupOvertaken();
+      h.choose("reading");
+      await h.release();
+      expect(h.choose("want")).toBe(true);
+      await h.passAll();
+      expect(h.current()).toMatchObject({ status: "want" });
+      expect(h.refused).toHaveBeenCalledOnce();
+    });
+
+    it("says that it stays when the phone cannot fetch the other one", async () => {
+      const h = await setupOvertaken();
+      await h.release("hang");
+      await h.pass(10_000);
+      expect(phone.shown).toMatchObject([{ message: "Your status stays." }]);
+      expect(h.current()).toEqual(h.seen);
+      await h.pass(60_000);
+      expect(h.current()).toEqual(h.seen);
+    });
+
+    const books = {
+      "being read": undefined,
+      finished: ({ db, actor, queue, bookId }) => {
+        queue.finishBook(db, actor, { bookId, date });
+      },
+      "read again": ({ db, actor, queue, bookId }) => {
+        queue.finishBook(db, actor, { bookId, date });
+        queue.setReadingStatus(db, actor, { bookId, status: "reading", date });
+      },
+      "stopped before": ({ db, actor, queue, bookId }) => {
+        for (const status of ["abandoned", "want", "reading"] as const) {
+          queue.setReadingStatus(db, actor, { bookId, status, date });
+        }
+      },
+    } satisfies Record<string, Parameters<typeof setupOvertaken>[0]>;
+
+    it.each([
+      ["want", "being read", 0],
+      ["reading", "being read", 0],
+      ["read", "finished", 0],
+      ["read", "read again", 1],
+      ["abandoned", "read again", 1],
+      ["abandoned", "stopped before", 1],
+    ] as const)(
+      "keeps the waiting choice of %s in the queue without a connection, for a book %s",
+      async (status, book, earlierReads) => {
         const { listRefused, waitingCount } = await import(
           "../../data/queue-list.ts"
         );
-        const h = await setupChosen(status);
-        const { fault } = h.net;
-        h.net.fault = (request) =>
-          request.method === "DELETE" ? fault?.(request) : "fail";
-        h.release();
-        await answered();
+        // A finished book cannot be stopped.
+        const other =
+          status === "abandoned" || book === "finished" ? "want" : "abandoned";
+        const h = await setupOvertaken(books[book], other);
+        const reads = h.reading()?.earlier;
+        expect(reads).toHaveLength(earlierReads);
+        expect(h.choose(status)).toBe(false);
+        await h.release("fail");
         expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
-        expect(h.current()).toMatchObject({ status });
+        expect(h.current()).toMatchObject({ id: h.seen?.id, status });
+        expect(h.reading()?.earlier).toEqual(reads);
         expect(waitingCount(h.db)).toBe(1);
 
         h.net.fault = () => undefined;
         await h.refresh();
         expect(listRefused(h.db)).toMatchObject([
-          { status, error: { code: "reading_changed" } },
+          { error: { code: "reading_changed" } },
         ]);
-        expect(h.current()).toMatchObject({ status: "abandoned" });
+        expect(h.current()).toMatchObject({ status: other });
       },
     );
   });
