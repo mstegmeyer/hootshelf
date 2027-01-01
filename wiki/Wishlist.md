@@ -45,4 +45,5 @@ same links work again, and taken books are still taken.
 
 Household members need no link: the Household page has a "Wishlists" view with
 the others' wishlists, where they can mark books too, also while links are
-turned off. The marks are the same as on the shared page.
+turned off. In the phone apps, each member's wishlist is on their page under
+**People**, and your own is there too. The marks are the same as on the shared page.

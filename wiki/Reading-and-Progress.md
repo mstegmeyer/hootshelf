@@ -3,7 +3,7 @@
 Each person keeps their own reading: want to read, reading, read or abandoned,
 with progress by page or by listening time. Books you read but do not own
 count too. The Reading page shows what you are reading now, your reading list
-and your wishlist. In the phone apps, your reading list and the books you
+and your wishlist (in the phone apps, the wishlist is under **People**). In the phone apps, your reading list and the books you
 finished or stopped reading are on the **Journal** tab, see
 [Statistics](Statistics.md#in-the-phone-apps).
 
@@ -62,4 +62,4 @@ book.
 
 With two or more people in the household, the Household page shows what
 everyone is reading now, and what was started, finished, abandoned and added
-lately. The phone apps have it under **More**.
+lately. The phone apps show this under **People**, on each member's page.

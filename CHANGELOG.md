@@ -38,6 +38,7 @@ Older versions are described on the
 - **Settings in the phone apps** are one page, "You", with six tabs. Your name saves by itself, and a removed download can be taken back.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
 - **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
+- **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
 
 ### Fixed
 
@@ -45,21 +46,21 @@ Older versions are described on the
 
 ### App stores: English
 
-The app asks you less: for ten seconds, "Undo" brings back what you deleted, and one press marks a lent book as returned. Buttons show when saving takes a moment.
+The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press marks a lent book as returned.
 
-The new Journal shows your year as a shelf of the books you finished, with your lists, goals and figures in one place. Drag the books you want to read into your own order, also offline.
+The new Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
 
-The library also shows your shelves, with every book where it stands.
+People shows who has which book, and the library shows your shelves.
 
 New colours, calmer cards, and all settings on one page, "You".
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rückgängig“ zurück, und ein Tipp markiert ein Buch als zurückgegeben. Knöpfe zeigen, wenn das Speichern dauert.
+Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rückgängig“ zurück, und ein Tipp markiert ein Buch als zurückgegeben.
 
-Das neue Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen, Ziele und Zahlen. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Das neue Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
-Die Bibliothek zeigt auch deine Regale, mit jedem Buch an seinem Platz.
+Die Bibliothek zeigt auch deine Regale, mit jedem Buch an seinem Platz. „Personen“ zeigt, wer welches Buch hat.
 
 Neue Farben, ruhigere Karten, alle Einstellungen auf Seite „Du“.
 

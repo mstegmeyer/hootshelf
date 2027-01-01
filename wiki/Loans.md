@@ -9,14 +9,14 @@ Who has which of your books and since when, and what you borrowed from whom.
 ## Lending a book
 
 Choose **Lend** on the book's page, beside the copy, or "Lend a book" on the
-Loans page ("Lend" in the phone apps). Enter who gets it and, if you agreed on
+Loans page, or from the button at the top of **People** in the phone apps. Enter who gets it and, if you agreed on
 one, the day it should be back by. The form tells you when somebody in the
 household is reading the book or wants to.
 
 ## Borrowing a book
 
-"Add a borrowed book" on the Loans page ("Add" beside "Borrowed" in the phone
-apps) adds a book you borrowed. It does not become part of your library, but
+"Add a borrowed book" on the Loans page ("Add a book you borrowed" under
+**People** in the phone apps) adds a book you borrowed. It does not become part of your library, but
 stays in your reading history after you give it back.
 
 ## Due days and reminders
@@ -33,8 +33,9 @@ send.
 
 ## When a book is back
 
-"Mark returned" ends a loan. It then moves to "Returned loans", with the days it
-lasted. One press is enough: the book is back today, and for a few seconds "Undo"
+"Mark returned" ("It's back" and "Given back" in the phone apps) ends a loan. It
+then moves to "Returned loans" (in the phone apps, to the person's page and the
+book's "Lent before"), with the days it lasted. One press is enough: the book is back today, and for a few seconds "Undo"
 takes that back. For another day, choose "Returned on another day…" in the "…"
 menu.
 
@@ -45,7 +46,9 @@ ten seconds, "Undo" brings it back.
 ## People
 
 People you lend to or borrow from are just names; they need no account. The
-Loans page lists them under "People", where you can add and rename them.
+Loans page lists them under "People", where you can add and rename them. The
+phone apps show them under **People**: a card for each book that is away, and a
+page for each person, where the pencil renames them.
 Somebody who appears in a loan, also a returned one, cannot be deleted.
 
 ## Without a connection
