@@ -45,6 +45,11 @@ export type PlacedBook = {
  * Where a reading stands, to change right there: the bar is dragged or moved
  * with the arrow keys, the page is typed. The pencil opens the dialog, and so
  * does a place that would not count beside the entries there are.
+ *
+ * So a place can come from the field, the bar, the dialog, a second try or
+ * another device, and what the person did last on purpose wins. Moving the bar
+ * drops what was typed before. A field that was only opened says nothing. A
+ * place that failed is given up for one that is saved, not for a mere attempt.
  */
 export function PageEdge({
   book,
@@ -69,7 +74,10 @@ export function PageEdge({
   const number = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const said = useRef<HTMLDivElement>(null);
+  /** What the field shows, null while it is closed. */
   const [typed, setTyped] = useState<string | null>(null);
+  /** Whether that is from the person, and not the place it was opened with. */
+  const [isChanged, setIsChanged] = useState(false);
   const [isBeyond, setIsBeyond] = useState(false);
 
   const inTime = time !== null || (page === null && book.audiobookOnly);
@@ -87,18 +95,23 @@ export function PageEdge({
       : t("page", { page: text });
   };
 
+  /** The field was left during a press, and is submitted once that is over. */
+  const isPostponed = useRef(false);
   const closeField = () => {
     const hadFocus =
       field.current !== null && document.activeElement === field.current;
     flushSync(() => {
       setTyped(null);
+      setIsChanged(false);
       setIsBeyond(false);
     });
+    isPostponed.current = false;
     if (hadFocus) number.current?.focus();
   };
 
   const isWithinBook = !total || Number(typed) <= total;
-  const typedPage = typed && !inTime && isWithinBook ? Number(typed) : null;
+  const typedPage =
+    typed && isChanged && !inTime && isWithinBook ? Number(typed) : null;
 
   const moves = useMoves({
     book,
@@ -127,6 +140,10 @@ export function PageEdge({
 
   const submit = ({ isConfirmed }: { isConfirmed: boolean }) => {
     if (typed === null) return;
+    if (!isChanged && !isConfirmed) {
+      closeField();
+      return;
+    }
     const to = Number(typed);
     if (typed !== "" && moves.isPending(to)) {
       // Leaving the field may be the way to the button that tries again.
@@ -149,7 +166,9 @@ export function PageEdge({
   const isPressed = useRef(false);
   const submitLeft = useRef(() => {});
   submitLeft.current = () => {
-    if (!field.current || field.current === document.activeElement) return;
+    if (!isPostponed.current) return;
+    isPostponed.current = false;
+    if (field.current === document.activeElement) return;
     submit({ isConfirmed: false });
   };
   const isTyping = typed !== null;
@@ -227,6 +246,7 @@ export function PageEdge({
                   value={typed}
                   onChange={(event) => {
                     setTyped(digitsOnly(event.target.value));
+                    setIsChanged(true);
                     setIsBeyond(false);
                   }}
                   // Typing 90 replaces 60 instead of adding to it.
@@ -244,8 +264,8 @@ export function PageEdge({
                   }}
                   onBlur={() => {
                     const isLast = finishesBook(Number(typed), book.pageCount);
-                    if (isLast && isPressed.current) return;
-                    submit({ isConfirmed: false });
+                    isPostponed.current = isLast && isPressed.current;
+                    if (!isPostponed.current) submit({ isConfirmed: false });
                   }}
                   className={cn(
                     // Within the spaces of the text around it.
@@ -312,7 +332,13 @@ export function PageEdge({
           grain={inTime ? minute : 1}
           text={placeText(shown)}
           bubble={inTime ? value : t("page", { page: value })}
-          moves={moves}
+          moves={{
+            ...moves,
+            moveTo: (to) => {
+              if (typed !== null) closeField();
+              moves.moveTo(to);
+            },
+          }}
         />
       )}
       <div id={reasonId}>

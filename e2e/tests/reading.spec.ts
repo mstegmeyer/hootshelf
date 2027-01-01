@@ -1729,6 +1729,74 @@ test("the dialog opens with the last page typed", async ({ page }) => {
   expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
 });
 
+test("moving the bar drops a page typed before that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const typePageThatFails = async () => {
+    await page.route(progressOf, (route) => route.abort(), { times: 1 });
+    await numberButton(page).click();
+    await page.keyboard.type("90");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(numberField(page)).toHaveValue("90");
+  };
+
+  await typePageThatFails();
+  await dragEdge(edge(page), 0.3);
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(undoMove(page)).toBeVisible();
+  // What was typed would follow within this time.
+  await page.waitForTimeout(300);
+  await expect(card).toContainText("Page 180 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([180, 60]);
+  await undoMove(page).click();
+  await expect(card).toContainText("Page 60 of 300");
+  await expect(undoMove(page)).toBeHidden();
+
+  await typePageThatFails();
+  await edge(page).focus();
+  await page.keyboard.press("PageUp");
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(edge(page)).toHaveAttribute("aria-valuenow", "100");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("100");
+  await page.waitForTimeout(300);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([100, 60]);
+});
+
+test("moving the bar drops the last page typed before", async ({ page }) => {
+  const { book, card } = await openAtPage60(page);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(card).toContainText("Page 90 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("a field that nobody typed in gives way to a page from elsewhere", async ({
+  page,
+}) => {
+  const { book, card, sent } = await openAtPage60(page);
+  await numberButton(page).click();
+  await expect(numberField(page)).toHaveValue("60");
+  // Read on the phone in the meantime.
+  await addProgress(page.request, book.id, today(), 95);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(edge(page)).toHaveAttribute("aria-valuenow", "95");
+  await card.getByRole("heading", { name: "Reading" }).click();
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(card).toContainText("Page 95 of 300");
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);
