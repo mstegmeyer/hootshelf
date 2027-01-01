@@ -62,7 +62,9 @@ export function BookHead({
         size="page"
         disabled={!reachable || isLeaving}
         onPress={() =>
-          router.push({
+          // The page above the sheet takes touches: a second press opens no
+          // second sheet.
+          router.navigate({
             pathname: "/choose-cover",
             params: { bookId: book.id },
           })

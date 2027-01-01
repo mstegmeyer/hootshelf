@@ -66,6 +66,16 @@ const themedOptions = themed(
         sheetAllowedDetents: [1] as number[],
         contentStyle: { backgroundColor: colors.surface },
       },
+      // Half the height, and the page above it stays bright: the book there
+      // wears the cover that is tried.
+      coverSheet: {
+        presentation: "formSheet",
+        headerShown: false,
+        sheetGrabberVisible: true,
+        sheetAllowedDetents: [0.5, 1] as number[],
+        sheetLargestUndimmedDetentIndex: 0,
+        contentStyle: { backgroundColor: colors.surface },
+      },
       // Sheets with a navigation bar of their own, for its title and buttons.
       modal: {
         presentation: "modal",
@@ -132,6 +142,7 @@ export default function RootLayout() {
     navigation,
     changeSheet,
     pickSheet,
+    coverSheet,
     modal,
     playerSheet,
     screen,
@@ -231,7 +242,7 @@ export default function RootLayout() {
             <Stack.Screen name="share" options={modal} />
             <Stack.Screen name="confirm-to-add" options={modal} />
             <Stack.Screen name="edit-book" options={modal} />
-            <Stack.Screen name="choose-cover" options={modal} />
+            <Stack.Screen name="choose-cover" options={coverSheet} />
             <Stack.Screen
               name="statistics-books"
               options={{

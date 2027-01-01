@@ -347,7 +347,7 @@ function useBookMenu(book: BookDetail, onLeave: () => void) {
           label: t("covers.title"),
           disabled,
           onPress: () =>
-            router.push({
+            router.navigate({
               pathname: "/choose-cover",
               params: { bookId: book.id },
             }),

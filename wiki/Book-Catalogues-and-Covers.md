@@ -43,6 +43,8 @@ cover for the edition, and Open Library is enabled, the cover of another edition
 of the same work on Open Library is taken. The pencil on a cover opens "Choose
 cover", which lists the covers of all sources for the book's ISBNs, and up to 30
 of other editions from Open Library.
+In the phone apps, a cover you press is the book's at once; the first one in the
+list puts the old one back as long as "Choose cover" is open.
 
 When the book has no ISBN, or the catalogues have answered and that list would be
 empty, "Choose cover" searches Open Library by the book's title and first author
