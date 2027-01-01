@@ -391,7 +391,14 @@ export function WantShelf() {
         {t("want.title")}
       </h2>
       {/* As tall as a strip of covers, so nothing below moves with the answer. */}
-      <div className="min-h-[275px] touch:min-h-[283px]">{body()}</div>
+      <div
+        className={cn(
+          !(list.data && items.length === 0) &&
+            "min-h-[275px] touch:min-h-[283px]",
+        )}
+      >
+        {body()}
+      </div>
       <span aria-live="polite" className="sr-only">
         {said}
       </span>
