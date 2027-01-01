@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetWays, recordWay, wayTo } from "./came-from";
 
 const at = (pathname: string, index: number) => ({ pathname, index });
@@ -16,6 +16,20 @@ describe("wayTo", () => {
       recordWay(at(from as string, 3), at("/books/a", 4));
       expect(wayTo("a", 4)).toEqual({ area, path: from, steps: 1 });
     }
+  });
+
+  it("still knows the way after a reload", async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => kept.set(key, value),
+      removeItem: (key: string) => kept.delete(key),
+    });
+    recordWay(at("/today", 0), at("/books/a", 1));
+    vi.resetModules();
+    const reloaded = await import("./came-from");
+    expect(reloaded.wayTo("a", 1)?.area).toBe("today");
+    vi.unstubAllGlobals();
   });
 
   it("knows nothing of a book that was opened directly", () => {

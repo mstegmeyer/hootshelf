@@ -13,10 +13,34 @@ const areas: [RegExp, Area][] = [
 
 const bookIn = (pathname: string) => /^\/books\/([^/]+)$/.exec(pathname)?.[1];
 
-/** By the step of the history that a book's page stands at. */
-const ways = new Map<number, Way & { bookId: string }>();
+type Kept = [number, Way & { bookId: string }][];
 
-export const forgetWays = () => ways.clear();
+const storageKey = "books.ways";
+
+/** Kept for the tab, as its history outlives a reload. */
+function read(): Kept {
+  try {
+    return JSON.parse(globalThis.sessionStorage?.getItem(storageKey) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+/** By the step of the history that a book's page stands at. */
+const ways = new Map(read());
+
+function keep() {
+  try {
+    globalThis.sessionStorage?.setItem(storageKey, JSON.stringify([...ways]));
+  } catch {
+    // Without storage a reload forgets the way, which only loses its name.
+  }
+}
+
+export function forgetWays() {
+  ways.clear();
+  keep();
+}
 
 /** Called before every navigation. */
 export function recordWay(from: Step | undefined, to: Step) {
@@ -32,6 +56,7 @@ export function recordWay(from: Step | undefined, to: Step) {
   } else if (before) {
     ways.set(to.index, { ...before, bookId, steps: before.steps + steps });
   } else ways.delete(to.index);
+  keep();
 }
 
 /** How a book's page at this step was reached; nothing when it was opened directly. */
