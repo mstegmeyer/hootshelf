@@ -132,7 +132,8 @@ export function Hero({
   );
 }
 
-function Head() {
+/** The date and your picture; `color` is for a page without a book's colour. */
+export function Head({ color }: { color?: string }) {
   const { i18n } = useTranslation();
   const today = useToday();
   const date = new Intl.DateTimeFormat(i18n.language, {
@@ -143,7 +144,10 @@ function Head() {
   }).format(new Date(today));
   return (
     <View style={styles.head}>
-      <Text accessibilityRole="header" style={styles.date}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.date, color !== undefined && { color }]}
+      >
         {date}
       </Text>
       <AvatarButton />
