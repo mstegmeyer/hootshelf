@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { activityCount } from "../../data/activity.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useHeldCard } from "../loans/due-choice.ts";
 import { LoanCard } from "../people/loan-card.tsx";
 import { useKeptLoans, useOpenLoans } from "../people/open-loans.ts";
 import { useCard } from "../shell/card.ts";
@@ -21,11 +22,15 @@ export function NeedsYou() {
   const card = useCard();
   const { t } = useTranslation("today");
   const kept = useKeptLoans("today").ids;
+  const held = useHeldCard("today");
   const loans = useOpenLoans("today")
     .filter(({ loan, daysLate }) => daysLate > 0 || kept.includes(loan.id))
     .sort((a, b) => {
       const key = ({ loan }: typeof a) =>
-        `${loan.direction === "lent" ? 0 : 1}${dueBefore(loan.id) ?? loan.dueOn}`;
+        `${loan.direction === "lent" ? 0 : 1}${
+          (held?.loanId === loan.id ? held.before : dueBefore(loan.id)) ??
+          loan.dueOn
+        }`;
       return key(a).localeCompare(key(b));
     });
   const waiting = useWaitingIds().loans;

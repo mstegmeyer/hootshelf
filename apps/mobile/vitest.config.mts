@@ -33,6 +33,7 @@ export default defineConfig({
       "src/features/loans/loan-actions.test.ts",
       "src/features/locations/targets.test.ts",
       "src/features/marks/export-marks.test.ts",
+      "src/features/people/held-order.test.ts",
       "src/features/people/initial.test.ts",
       "src/features/people/kept-loans.test.ts",
       "src/features/pick/latest-places.test.ts",

@@ -13,7 +13,10 @@ import { closingMs } from "../sync/held.ts";
 import { saveChange } from "../sync/save-change.ts";
 
 /** The loans whose card offers "Undo", with their due day before and since. */
-const given = new Map<string, { before: string | null; dueOn: string }>();
+const given = new Map<
+  string,
+  { before: string | null; dueOn: string | null }
+>();
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const listener of listeners) listener();
@@ -55,34 +58,43 @@ export function endOffers() {
   for (const loanId of given.keys()) end(loanId);
 }
 
+/** Keeps the card of a loan on Today, with "Undo", and then folds it away. */
+export function offerUndo(
+  loanId: string,
+  before: string | null,
+  dueOn: string | null,
+) {
+  const entry = { before, dueOn };
+  keptLoans.today.keep(loanId);
+  given.set(loanId, entry);
+  tell();
+  // A screen reader takes longer than the offer would last.
+  if (isScreenReaderOn()) return;
+  clock.set(() => {
+    if (given.get(loanId) !== entry) return;
+    keptLoans.today.fold(loanId);
+    clock.set(() => {
+      if (given.get(loanId) === entry) drop(loanId);
+    }, closingMs);
+  }, actionTimes.undo);
+}
+
 /** Returns why the phone refused it, or null. */
 export function giveMoreTime(
   loan: LoanItem,
   weeks: 1 | 2 | 4,
 ): RefusalCode | null {
   const dueOn = moreTime(todayIso(), weeks);
-  const entry = { before: loan.dueOn, dueOn };
-  // Kept first, or the card would be gone between the change and this.
+  // Kept first, or the card would be gone between the change and the offer.
   keptLoans.today.keep(loan.id);
-  given.set(loan.id, entry);
   const refused = saveChange((db, actor) =>
     editLoan(db, actor, { loanId: loan.id, dueOn }),
   );
   if (refused) {
     keptLoans.today.release(loan.id);
-    drop(loan.id);
     return refused;
   }
-  tell();
-  // A screen reader takes longer than the offer would last.
-  if (isScreenReaderOn()) return null;
-  clock.set(() => {
-    if (given.get(loan.id) !== entry) return;
-    keptLoans.today.fold(loan.id);
-    clock.set(() => {
-      if (given.get(loan.id) === entry) drop(loan.id);
-    }, closingMs);
-  }, actionTimes.undo);
+  offerUndo(loan.id, loan.dueOn, dueOn);
   return null;
 }
 

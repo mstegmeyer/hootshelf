@@ -21,6 +21,7 @@ const phonePeople = {
     cameBack: "It came back another day",
     deleteEntry: "Delete this entry",
     returnedOn: "Returned {{date}}",
+    dueMoved: "The due date moved to {{date}} too",
   },
   before: {
     title: "People you lent to before",

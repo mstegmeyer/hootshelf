@@ -24,6 +24,7 @@ export default {
     cameBack: "Il est revenu un autre jour",
     deleteEntry: "Supprimer cette entrée",
     returnedOn: "Rendu le {{date}}",
+    dueMoved: "La date de retour passe aussi au {{date}}",
   },
   before: {
     title: "Personnes à qui vous avez déjà prêté",

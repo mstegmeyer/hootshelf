@@ -23,6 +23,7 @@ export default {
     cameBack: "Het kwam op een andere dag terug",
     deleteEntry: "Dit item verwijderen",
     returnedOn: "Teruggekomen op {{date}}",
+    dueMoved: "De inleverdatum is nu ook {{date}}",
   },
   before: {
     title: "Mensen aan wie je al iets uitleende",

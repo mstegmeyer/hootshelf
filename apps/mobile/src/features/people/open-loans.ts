@@ -4,6 +4,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { clock } from "../shell/clock.ts";
 import { closingMs } from "../sync/held.ts";
+import { asHeld, heldCard } from "./held-order.ts";
 import { createKeptLoans } from "./kept-loans.ts";
 
 /** Each place that shows `LoanCard`s keeps those given back there. */
@@ -24,5 +25,7 @@ export const useKeptLoans = (box: CardBox) =>
 export function useOpenLoans(box: CardBox, contactId?: string) {
   const today = useToday();
   const kept = useKeptLoans(box).ids;
-  return useLocalData((db) => openLoans(db, today, { contactId, kept }));
+  const cards = useLocalData((db) => openLoans(db, today, { contactId, kept }));
+  const held = useSyncExternalStore(heldCard.subscribe, heldCard.view);
+  return asHeld(cards, held?.box === box ? held : null);
 }

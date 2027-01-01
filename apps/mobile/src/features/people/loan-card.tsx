@@ -79,7 +79,9 @@ function useWords(
       heading: isLent
         ? t("today:needs.hasMore", { name })
         : t("today:needs.youHaveMore"),
-      line: date ? t("today:needs.dueBack", { title, date }) : "",
+      line: date
+        ? t("today:needs.dueBack", { title, date })
+        : t("loans:lend.noDueOn"),
     };
   }
   if (box === "today") {
@@ -147,7 +149,11 @@ export function LoanCard({
     onTakenBack: () => kept.release(loan.id),
     onOver: () => kept.fold(loan.id),
   });
-  const [height, setHeight] = useState(0);
+  const [height, setHeight] = useState({ card: 0, hasField: false });
+  const [fieldHeight, setFieldHeight] = useState(0);
+  // A card given back keeps the height it has without an unfolded field.
+  const closedHeight =
+    height.card - (height.hasField ? fieldHeight + styles.card.gap : 0);
   const open = useOpenLoanField(box, loan.id);
   const card = useCard();
 
@@ -233,10 +239,13 @@ export function LoanCard({
         <View style={styles.place}>
           <View
             onLayout={({ nativeEvent }) => {
-              if (!isBack && open === null)
-                setHeight(nativeEvent.layout.height);
+              if (isBack) return;
+              setHeight({
+                card: nativeEvent.layout.height,
+                hasField: open !== null && open !== "note",
+              });
             }}
-            style={[card, styles.card, isBack && { minHeight: height }]}
+            style={[card, styles.card, isBack && { minHeight: closedHeight }]}
           >
             <View style={styles.pictures}>
               <View style={styles.person}>
@@ -283,7 +292,8 @@ export function LoanCard({
                 pointerEvents={takesPresses}
                 style={[styles.fields, isStacked && styles.fieldsStacked]}
               >
-                <DueChip loan={loan} />
+                {/* With "Undo" on offer the card says the day itself. */}
+                {given === undefined && <DueChip loan={loan} box={box} />}
                 <LoanNote loan={loan} box={box} />
               </View>
             )}
@@ -353,7 +363,12 @@ export function LoanCard({
               </View>
             )}
             {!isBack && open !== null && open !== "note" && (
-              <View pointerEvents={takesPresses}>
+              <View
+                pointerEvents={takesPresses}
+                onLayout={({ nativeEvent }) =>
+                  setFieldHeight(nativeEvent.layout.height)
+                }
+              >
                 <LoanDetails loan={loan} box={box} open={open} />
               </View>
             )}

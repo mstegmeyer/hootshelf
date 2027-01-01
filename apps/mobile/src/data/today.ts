@@ -35,7 +35,7 @@ export const moreTime = (today: string, weeks: 1 | 2 | 4) =>
     .slice(0, 10);
 
 /** Whether the loan is still as "More time" left it: open, and due then. */
-export function stillGiven(db: LocalDb, loanId: string, dueOn: string) {
+export function stillGiven(db: LocalDb, loanId: string, dueOn: string | null) {
   const found = db
     .select({ dueOn: loans.dueOn, endedOn: loans.endedOn })
     .from(loans)

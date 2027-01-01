@@ -23,6 +23,7 @@ import { sectionTitleStyle } from "../books/section.tsx";
 import {
   LoanDetails,
   LoanNote,
+  useFirstOpenLoan,
   useOpenLoanField,
 } from "../loans/loan-details.tsx";
 import { heldLoan, useLoanMenu } from "../loans/loan-menu.ts";
@@ -46,6 +47,7 @@ import { Toolbar } from "../shell/toolbar";
 import { useHeld } from "../sync/held.ts";
 import { refresh, refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
+import { putFirst } from "./held-order.ts";
 import { LoanCard } from "./loan-card.tsx";
 import { useKeptLoans, useOpenLoans } from "./open-loans.ts";
 
@@ -68,7 +70,10 @@ function Person({ person }: { person: ContactItem }) {
   const sectionTitle = useThemed(sectionTitleStyle);
   const { t } = useTranslation(["phone-people", "loans", "contacts", "common"]);
   const { id, name } = person;
-  const cards = useOpenLoans("person", id);
+  const cards = putFirst(
+    useOpenLoans("person", id),
+    useFirstOpenLoan("person"),
+  );
   const kept = useKeptLoans("person").ids;
   const returned = useLocalData((db) => returnedBeside(db, id, kept));
   const waiting = useWaitingIds().loans;

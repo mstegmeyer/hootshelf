@@ -23,6 +23,7 @@ export default {
     cameBack: "È tornato un altro giorno",
     deleteEntry: "Elimina questa voce",
     returnedOn: "Restituito il {{date}}",
+    dueMoved: "Anche la data di restituzione passa al {{date}}",
   },
   before: {
     title: "Persone a cui hai già prestato qualcosa",

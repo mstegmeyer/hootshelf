@@ -16,7 +16,7 @@ export function loanActions(
   return [
     ...(reminds ? (["remind"] as const) : []),
     "since",
-    ...(isOpen ? (["person"] as const) : []),
+    "person",
     "returned",
     "delete",
   ];
@@ -51,14 +51,25 @@ export type OpenField = { card: string; field: LoanField } | null;
 export function createOpenField() {
   const listeners = new Set<() => void>();
   let now: OpenField = null;
+  /** Whether the field just opened still waits for the keyboard. */
+  let isNew = false;
   const show = (next: OpenField) => {
     now = next;
     for (const listener of listeners) listener();
   };
   return {
-    open: (card: string, field: LoanField) => show({ card, field }),
-    close(card: string) {
-      if (now?.card === card) show(null);
+    open(card: string, field: LoanField) {
+      isNew = true;
+      show({ card, field });
+    },
+    /** With `field`, only that one: another may stand in its place by now. */
+    close(card: string, field?: LoanField) {
+      if (now?.card === card && (!field || now.field === field)) show(null);
+    },
+    takeFocus(card: string) {
+      if (!isNew || now?.card !== card) return false;
+      isNew = false;
+      return true;
     },
     view: () => now,
     subscribe(listener: () => void) {

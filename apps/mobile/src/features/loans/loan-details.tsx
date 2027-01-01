@@ -1,9 +1,16 @@
 import { actionTimes, loanChanges, maxLoanNote } from "@hootshelf/core";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useFocusEffect } from "expo-router";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import type { LoanItem } from "../../data/loans.ts";
+import { type LoanItem, listLoans } from "../../data/loans.ts";
 import {
   editLoan,
   type RefusalCode,
@@ -11,16 +18,19 @@ import {
   returnLoan,
 } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import type { CardBox } from "../people/open-loans.ts";
 import { DateChip } from "../shell/date-chip.tsx";
-import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
+import { TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { whenInterrupted } from "../shell/while-active.ts";
 import { saveChange } from "../sync/save-change.ts";
+import { choseDay, endChoice, holdCard } from "./due-choice.ts";
+import { ReminderNote } from "./due-day-field.tsx";
 import {
   createOpenField,
   type LoanField,
@@ -28,7 +38,7 @@ import {
   sinceChange,
 } from "./loan-actions.ts";
 import { useLoanRefusal } from "./refusal.ts";
-import { offerLoanReminders } from "./reminders.ts";
+import { offerLoanReminders, useRemindersState } from "./reminders.ts";
 
 const fields = createOpenField();
 
@@ -46,6 +56,27 @@ export function useOpenLoanField(box: CardBox, loanId: string) {
   return open?.card === cardKey(box, loanId) ? open.field : null;
 }
 
+/** The loan whose field was open in `box` when the page appeared. */
+export function useFirstOpenLoan(box: CardBox) {
+  const [first] = useState(() => {
+    const [at, loanId] = fields.view()?.card.split(":") ?? [];
+    return at === box ? loanId : undefined;
+  });
+  return first;
+}
+
+/** Closes the field when its page is left; what was typed is saved then. */
+function useCloseOnLeave(card: string, field: LoanField | null) {
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (field) fields.close(card, field);
+      },
+      [card, field],
+    ),
+  );
+}
+
 type Change = Omit<Parameters<typeof editLoan>[2], "loanId">;
 
 /** Saves what changed of a loan, and asks about reminders for a new due day. */
@@ -58,12 +89,17 @@ function saveLoan(loanId: string, change: Change) {
 }
 
 /** The day a loan is due, on its card. */
-export function DueChip({ loan }: { loan: LoanItem }) {
+export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
   const { t } = useTranslation(["phone-people", "loans"]);
   const format = useFormat();
   const today = useToday();
   const refusalMessage = useLoanRefusal("edit");
+  const reminders = useRemindersState();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const [isPicked, setPicked] = useState(false);
+  const isOpen = useRef(false);
+  const loanId = loan.id;
+  useFocusEffect(useCallback(() => () => endChoice(loanId, false), [loanId]));
   const date = loan.dueOn && format.shortDay(loan.dueOn, today);
   return (
     <>
@@ -76,12 +112,22 @@ export function DueChip({ loan }: { loan: LoanItem }) {
               })
             : t("loans:lend.noDueOn")
         }
+        about={loan.book.title}
         min={loan.startedOn}
         unknown={loan.dueOn ? t("loans:lend.removeDueOn") : false}
+        onOpenChange={(open) => {
+          isOpen.current = open;
+          if (open) holdCard(box, loan);
+          else endChoice(loanId);
+        }}
         save={(dueOn) => {
-          setRefusal(
-            dueOn === loan.dueOn ? null : saveLoan(loan.id, { dueOn }),
-          );
+          if (dueOn === loan.dueOn) return null;
+          holdCard(box, loan);
+          const refused = saveLoan(loanId, { dueOn });
+          setRefusal(refused);
+          setPicked(!refused);
+          if (!refused) choseDay(loanId, dueOn);
+          if (!isOpen.current) endChoice(loanId);
           return null;
         }}
       />
@@ -90,8 +136,29 @@ export function DueChip({ loan }: { loan: LoanItem }) {
           <RefusalText message={refusalMessage(refusal)} />
         </View>
       )}
+      {isPicked &&
+        loan.dueOn &&
+        (reminders === "off" || reminders === "blocked") && (
+          <View style={styles.wide}>
+            <ReminderNote dueOn={loan.dueOn} />
+          </View>
+        )}
     </>
   );
+}
+
+/** Saves what was typed when the field goes, and when the app leaves the front. */
+function useSaveOnLeave(save: () => void) {
+  const latest = useRef(save);
+  latest.current = save;
+  useEffect(() => {
+    const stop = whenInterrupted(() => latest.current());
+    return () => {
+      stop();
+      latest.current();
+    };
+  }, []);
+  return latest;
 }
 
 /** The note of a loan: text that becomes a field. */
@@ -103,9 +170,9 @@ export function LoanNote({ loan, box }: { loan: LoanItem; box: CardBox }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
-        loan.note ? `${t("edit.note")}, ${loan.note}` : undefined
-      }
+      accessibilityLabel={`${
+        loan.note ? `${t("edit.note")}, ${loan.note}` : t("lend.addNote")
+      }, ${loan.book.title}`}
       onPress={() => openLoanField(box, loan.id, "note")}
       style={({ pressed }) => [styles.note, pressed && styles.pressed]}
     >
@@ -134,15 +201,10 @@ function NoteField({ loan, box }: { loan: LoanItem; box: CardBox }) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
     }
   };
-  const latestSave = useRef(save);
-  latestSave.current = save;
-  useEffect(() => {
-    const stop = whenInterrupted(() => latestSave.current());
-    return () => {
-      stop();
-      latestSave.current();
-    };
-  }, []);
+  const latestSave = useSaveOnLeave(save);
+  const card = cardKey(box, loan.id);
+  const [takesFocus] = useState(() => fields.takeFocus(card));
+  useCloseOnLeave(card, "note");
   return (
     <TextInput
       accessibilityLabel={t("edit.note")}
@@ -152,13 +214,13 @@ function NoteField({ loan, box }: { loan: LoanItem; box: CardBox }) {
       onChangeText={setNote}
       onBlur={() => {
         latestSave.current();
-        closeLoanField(box, loan.id);
+        fields.close(card, "note");
       }}
       maxLength={maxLoanNote}
       multiline
       submitBehavior="blurAndSubmit"
       returnKeyType="done"
-      autoFocus
+      autoFocus={takesFocus}
       style={themedStyle.field}
     />
   );
@@ -175,6 +237,7 @@ export function LoanDetails({
   open: Exclude<LoanField, "note"> | null;
 }) {
   const { t } = useTranslation("common");
+  useCloseOnLeave(cardKey(box, loan.id), open);
   if (!open) return null;
   return (
     <Animated.View
@@ -186,20 +249,59 @@ export function LoanDetails({
       {open === "since" && <SinceField loan={loan} />}
       {open === "person" && <PersonField loan={loan} box={box} />}
       {open === "returned" && <ReturnedField loan={loan} box={box} />}
-      <TextButton
-        label={t("form.done")}
-        onPress={() => closeLoanField(box, loan.id)}
-      />
+      {open !== "person" && (
+        <TextButton
+          label={t("form.done")}
+          onPress={() => closeLoanField(box, loan.id)}
+        />
+      )}
     </Animated.View>
   );
 }
 
+/** Whether nothing else was chosen for these days since. */
+const stillHas = (
+  loanId: string,
+  days: { startedOn: string; dueOn?: string },
+) =>
+  (["lent", "borrowed", "returned"] as const)
+    .flatMap((list) => listLoans(localDb, list).items)
+    .some(
+      (item) =>
+        item.id === loanId &&
+        item.startedOn === days.startedOn &&
+        item.dueOn === days.dueOn,
+    );
+
 function SinceField({ loan }: { loan: LoanItem }) {
-  const { t } = useTranslation("phone-people");
+  const { t } = useTranslation(["phone-people", "loans"]);
   const format = useFormat();
   const today = useToday();
   const refusalMessage = useLoanRefusal("edit");
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+
+  // The due day moved without being asked for: said, with a way back.
+  const offerBack = (
+    moved: string,
+    change: { startedOn: string; dueOn?: string },
+  ) => {
+    const { id, startedOn, dueOn } = loan;
+    showSnackbar({
+      message: t("card.dueMoved", { date: format.shortDay(moved, today) }),
+      action: {
+        label: t("loans:return.undo"),
+        onPress: () => {
+          if (!stillHas(id, change)) return;
+          const refused = saveLoan(id, { startedOn, dueOn });
+          if (refused) {
+            showSnackbar({ message: refusalMessage(refused), tone: "error" });
+          }
+        },
+      },
+      undoMs: actionTimes.undo,
+    });
+  };
+
   return (
     <>
       <DateChip
@@ -210,7 +312,10 @@ function SinceField({ loan }: { loan: LoanItem }) {
         max={loan.endedOn ?? today}
         save={(day) => {
           if (day === null || day === loan.startedOn) return null;
-          setRefusal(saveLoan(loan.id, sinceChange(loan, day)));
+          const change = sinceChange(loan, day);
+          const refused = saveLoan(loan.id, change);
+          setRefusal(refused);
+          if (!refused && change.dueOn) offerBack(change.dueOn, change);
           return null;
         }}
       />
@@ -220,31 +325,48 @@ function SinceField({ loan }: { loan: LoanItem }) {
 }
 
 function PersonField({ loan, box }: { loan: LoanItem; box: CardBox }) {
-  const { t } = useTranslation(["loans", "contacts"]);
+  const { t } = useTranslation(["contacts", "common"]);
   const refusalMessage = useLoanRefusal("edit");
   const [person, setPerson] = useState<PersonChoice>({ id: loan.contact.id });
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  // A name typed and not saved yet.
+  const typed = useRef<PersonChoice | null>(null);
   const save = (chosen: PersonChoice) => {
+    typed.current = null;
     const { contact } = loanChanges(loan, { ...loan, contact: chosen });
     const refused = contact ? saveLoan(loan.id, { contact }) : null;
     setRefusal(refused);
-    if (!refused) closeLoanField(box, loan.id);
+    // Not a field that was opened in its place meanwhile.
+    if (!refused) fields.close(cardKey(box, loan.id), "person");
   };
+  const finish = () => {
+    if (typed.current) save(typed.current);
+    else fields.close(cardKey(box, loan.id), "person");
+  };
+  // Only on leaving: a half typed name is no person while the field stands.
+  const latestSave = useRef(save);
+  latestSave.current = save;
+  useEffect(
+    () => () => {
+      if (typed.current) latestSave.current(typed.current);
+    },
+    [],
+  );
   return (
     <View style={styles.stretch}>
       <PersonPicker
-        label={t("contacts:picker.label")}
+        label={t("picker.label")}
         value={person}
         onChange={(chosen) => {
           setPerson(chosen);
           // A face is a choice made; a name is still being typed.
-          if ("id" in chosen) save(chosen);
+          if ("id" in chosen) return save(chosen);
+          typed.current = chosen.name.trim() ? chosen : null;
         }}
+        onSubmit={finish}
       />
       <RefusalText message={refusal && refusalMessage(refusal)} />
-      {"name" in person && person.name.trim() !== "" && (
-        <PrimaryButton label={t("edit.save")} onPress={() => save(person)} />
-      )}
+      <TextButton label={t("common:form.done")} onPress={finish} />
     </View>
   );
 }

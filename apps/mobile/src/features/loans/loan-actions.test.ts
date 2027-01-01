@@ -35,9 +35,10 @@ test("nobody is reminded of a borrowed book", () => {
   ).not.toContain("remind");
 });
 
-test("a returned loan keeps its person and asks for no reminder", () => {
+test("a returned loan asks for no reminder, but its person can be corrected", () => {
   expect(loanActions({ ...loan, endedOn: "2026-12-20" }, 0, "person")).toEqual([
     "since",
+    "person",
     "returned",
     "delete",
   ]);
@@ -72,4 +73,22 @@ test("one field is open at a time, and only its own card closes it", () => {
   expect(fields.view()?.card).toBe("people:b");
   fields.close("people:b");
   expect(fields.view()).toBeNull();
+});
+
+test("closing a field leaves one that was opened in its place", () => {
+  const fields = createOpenField();
+  fields.open("people:a", "note");
+  fields.open("people:a", "since");
+  fields.close("people:a", "note");
+  expect(fields.view()?.field).toBe("since");
+  fields.close("people:a", "since");
+  expect(fields.view()).toBeNull();
+});
+
+test("only the press that opened a field takes the keyboard to it", () => {
+  const fields = createOpenField();
+  fields.open("person:a", "note");
+  expect(fields.takeFocus("person:b")).toBe(false);
+  expect(fields.takeFocus("person:a")).toBe(true);
+  expect(fields.takeFocus("person:a")).toBe(false);
 });
