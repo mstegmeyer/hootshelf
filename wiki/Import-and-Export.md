@@ -31,13 +31,16 @@ copies.
 2. Books already in your household library are matched by ISBN or by title and
    first author. The others are looked up in the catalogues by themselves.
 3. The preview is sorted into groups. **Ready** rows come in as they are; open
-   the list to leave one out. Under **Your turn** are books that no catalogue
-   knows (add them without details, one by one or all at once, or leave them out)
-   and books that stand twice in the file (take one read or both). Rows that
-   cannot be read in full are listed with their line, and reads that are in your
-   history already are not imported again.
+   the list to leave one out, or to say that a book matched by its title alone is
+   a new one. Under **Your turn** are books that no catalogue knows (add them
+   without details, one by one or all at once, or leave them out) and books that
+   stand twice in the file (take one read or both). Rows that cannot be read in
+   full are listed with their line and come in without that cell, rows without a
+   title do not come in, and reads that are in your history already are not
+   imported again.
 4. Click **Import** to save the reads. You do not need to wait for the
-   catalogues, and what still waits for your decision stays in the preview.
+   catalogues, and what still waits for your decision stays in the preview, which
+   is kept for a day.
 
 Shelves map to Hootshelf statuses as follows:
 
