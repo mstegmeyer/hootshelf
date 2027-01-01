@@ -48,7 +48,6 @@ export default {
     stars: "{{rating}} su 5 stelle",
     note: "Nota",
     noteAndDates: "Nota, formato e date",
-    dateUnknown: "Data sconosciuta",
     visible:
       "La tua valutazione e la tua nota sono visibili a chiunque viva in casa.",
   },
@@ -143,9 +142,6 @@ export default {
     removeEntry: "Rimuovi la voce: {{place}}, {{date}}",
     entryRemoved: "Voce rimossa: {{place}}",
   },
-  finishDate: {
-    date: "Data di fine",
-  },
   refused: {
     notReading: "Non stai più leggendo questo libro.",
     beyondLastPage_one:
@@ -158,17 +154,6 @@ export default {
     notFinished: "Il libro non è più segnato come letto.",
     endsBeforeStart: "La data di fine non può precedere la data di inizio.",
   },
-  tabs: {
-    label: "Liste di lettura",
-    reading: "In lettura",
-    want: "Da leggere",
-    finished: "Finiti",
-    // See statuses.abandoned.
-    abandoned: "Abban\u00addonati",
-  },
-  current: {
-    title: "In lettura",
-  },
   want: {
     title: "Da leggere",
     borrowed: "Preso in prestito",
@@ -180,14 +165,10 @@ export default {
     empty: "La tua lista dei desideri è vuota.",
   },
   finished: {
-    title: "Finiti",
-    undated: "Senza data",
     inLibrary: "In biblioteca",
     empty: "Nessun libro finito nel {{year}}.",
   },
   abandoned: {
-    title: "Abbandonati",
-    stopped: "Interrotto",
     pickUp: "Riprendi",
   },
   changeEntry: "Modifica la tua voce",

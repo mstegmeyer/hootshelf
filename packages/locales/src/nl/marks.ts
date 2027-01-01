@@ -63,8 +63,6 @@ export default {
     "Markering verwijderd. Anderen zien ze tot deze telefoon online is.",
   stopSharing: "Niet meer delen",
   sharingStopped: "Delen gestopt",
-  sharingStoppedOffline:
-    "Delen gestopt. Anderen zien het tot deze telefoon online is.",
   sharedWithHousehold: "Gedeeld met het huishouden",
   you: "Jij",
   notSentHighlight: "Markering in {{title}}",

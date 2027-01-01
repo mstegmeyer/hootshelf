@@ -22,7 +22,6 @@ export default {
     appearanceAuto: "Automatique",
     appearanceLight: "Clair",
     appearanceDark: "Sombre",
-    users: "Utilisateurs",
     connectPhone: "Connecter un téléphone",
     signOut: "Se déconnecter",
     signOutFailed: "La déconnexion a échoué. Votre session reste ouverte.",

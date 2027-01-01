@@ -3,9 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Plekken",
   add: "Plek toevoegen",
-  addTitle: "Plek toevoegen",
   addInside: "Plek hierin toevoegen",
-  addSubmit: "Toevoegen",
   edit: "Hernoemen of verplaatsen",
   renameNamed: "Naam van {{name}} wijzigen",
   nameEmpty: "Een naam mag niet leeg zijn.",
@@ -14,7 +12,6 @@ export default {
   inside: "Onderdeel van",
   topLevel: "Niets, het is een plek op zich",
   nowhere: "Nergens (een nieuwe kamer of plek)",
-  newPlace: "Nieuwe plek…",
   find: "Plek zoeken",
   findOrAdd: "Plek zoeken of toevoegen",
   latest: "Onlangs gebruikt",

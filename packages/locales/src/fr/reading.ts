@@ -47,7 +47,6 @@ export default {
     stars: "Note : {{rating}} sur 5",
     note: "Commentaire",
     noteAndDates: "Commentaire, format et dates",
-    dateUnknown: "Date inconnue",
     visible: "Votre note et votre commentaire sont visibles par tout le foyer.",
   },
   book: {
@@ -142,9 +141,6 @@ export default {
     removeEntry: "Supprimer « {{place}} » du {{date}}",
     entryRemoved: "Entrée supprimée : {{place}}",
   },
-  finishDate: {
-    date: "Terminé le",
-  },
   refused: {
     notReading: "Vous ne lisez plus ce livre.",
     beyondLastPage_one:
@@ -157,16 +153,6 @@ export default {
     notFinished: "Le livre n’est plus marqué comme lu.",
     endsBeforeStart: "La date de fin ne peut pas précéder la date de début.",
   },
-  tabs: {
-    label: "Listes de lecture",
-    reading: "En cours",
-    want: "À lire",
-    finished: "Terminés",
-    abandoned: "Abandonnés",
-  },
-  current: {
-    title: "En cours de lecture",
-  },
   want: {
     title: "À lire",
     borrowed: "Emprunté",
@@ -178,14 +164,10 @@ export default {
     empty: "Votre liste d’envies est vide.",
   },
   finished: {
-    title: "Terminés",
-    undated: "Sans date",
     inLibrary: "Dans la bibliothèque",
     empty: "Aucun livre terminé en {{year}}.",
   },
   abandoned: {
-    title: "Abandonnés",
-    stopped: "Abandonné le",
     pickUp: "Reprendre",
   },
   changeEntry: "Modifier votre entrée",

@@ -33,17 +33,12 @@ const statistics = {
     pages_other: "{{value}} pages",
   },
   perYear: {
-    title: "Books finished per year",
     allTime_one: "All time: {{count}} book.",
     allTime_other: "All time: {{count}} books.",
     untilToday: "{{year}} counts up to today, {{date}}.",
   },
   byFormat: {
-    title: "By format",
     none: "Not specified",
-  },
-  byGenre: {
-    title: "By genre",
   },
   goal: {
     title: "Reading goal",

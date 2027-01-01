@@ -9,8 +9,6 @@ export default {
   passwordChoose: "Kies een nieuw wachtwoord",
   passwordChange: "Wijzigen",
   title: "Account",
-  nameTitle: "Naam",
-  nameSaved: "Je naam is gewijzigd.",
   languageTitle: "Taal",
   languageIntro:
     "Deze geldt in elke browser waarin je inlogt. De mobiele app gebruikt de taal van de telefoon.",
@@ -43,7 +41,6 @@ export default {
   opdsTitle: "E-readers",
   ereadersIntro:
     "Gebruik op je e-reader een app-wachtwoord, nooit je echte wachtwoord.",
-  ereadersHelp: "Hulp",
   opdsAddress: "Adres van de OPDS-catalogus",
   opdsCopied: "Catalogusadres gekopieerd",
   syncAddress: "Sync-adres voor KOReader",

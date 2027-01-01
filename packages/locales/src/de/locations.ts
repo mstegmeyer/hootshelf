@@ -3,9 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Orte",
   add: "Ort hinzufügen",
-  addTitle: "Ort hinzufügen",
   addInside: "Ort darin hinzufügen",
-  addSubmit: "Hinzufügen",
   edit: "Umbenennen oder verschieben",
   renameNamed: "{{name}} umbenennen",
   nameEmpty: "Ein Name darf nicht leer sein.",
@@ -14,7 +12,6 @@ export default {
   inside: "Liegt in",
   topLevel: "Nichts, es ist ein eigener Ort",
   nowhere: "Nirgends (ein neuer Raum oder Ort)",
-  newPlace: "Neuer Ort…",
   find: "Ort suchen",
   findOrAdd: "Ort suchen oder anlegen",
   latest: "Zuletzt benutzt",

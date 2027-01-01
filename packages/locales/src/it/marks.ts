@@ -62,8 +62,6 @@ export default {
     "Evidenziazione rimossa. Gli altri la vedono finché questo telefono non è online.",
   stopSharing: "Non condividere più",
   sharingStopped: "Condivisione interrotta",
-  sharingStoppedOffline:
-    "Condivisione interrotta. Gli altri lo vedono finché questo telefono non è online.",
   sharedWithHousehold: "Condiviso in casa",
   you: "Tu",
   notSentHighlight: "Evidenziazione in {{title}}",

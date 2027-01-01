@@ -7,8 +7,6 @@ const account = {
   passwordChoose: "Choose a new password",
   passwordChange: "Change",
   title: "Account",
-  nameTitle: "Name",
-  nameSaved: "Your name was changed.",
   languageTitle: "Language",
   languageIntro:
     "It applies in every browser you sign in on. The phone app uses the phone's language.",
@@ -41,7 +39,6 @@ const account = {
   playStore: "Google Play",
   opdsTitle: "E-readers",
   ereadersIntro: "Use an app password on your e-reader, never your real one.",
-  ereadersHelp: "Help",
   opdsAddress: "OPDS catalogue address",
   opdsCopied: "Catalogue address copied",
   syncAddress: "KOReader sync address",

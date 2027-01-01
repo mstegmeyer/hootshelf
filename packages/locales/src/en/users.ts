@@ -3,7 +3,6 @@ const users = {
   add: "Add user",
   addTitle: "Add a user",
   addSubmit: "Add user",
-  emailTaken: "A user with this email already exists.",
   roles: {
     admin: "Admin",
     member: "Member",
@@ -20,8 +19,6 @@ const users = {
   passwordCopyFailed:
     "The password could not be copied. It is in the field, so copy it yourself.",
   detailsTitle: "Sign-in details for {{name}}",
-  detailsIntro:
-    "Send these to them. The password is shown only now and is not kept anywhere.",
   detailsAddress: "Address",
   detailsEmail: "Email",
   detailsPassword: "Password",
@@ -48,7 +45,6 @@ const users = {
   removeTitle: "Remove {{name}}?",
   removeText:
     "{{name}} will no longer be able to sign in, and their reading history will be deleted. The books and copies they added stay in the library. This cannot be undone.",
-  removeSubmit: "Remove user",
   signIn: {
     title: "Who can sign in",
     intro: "Friends you only lend to need no account. They are under People.",

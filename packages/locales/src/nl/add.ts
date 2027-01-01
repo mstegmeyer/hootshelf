@@ -75,7 +75,6 @@ const add = {
     library: "In je bibliotheek",
     borrowed: "Geleend",
     wish: "Op je verlanglijst",
-    kept: "Bewaard voor later",
   },
   added: {
     place: "{{title}} staat op {{place}}",

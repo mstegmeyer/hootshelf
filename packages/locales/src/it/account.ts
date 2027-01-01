@@ -9,8 +9,6 @@ export default {
   passwordChoose: "Scegli una nuova password",
   passwordChange: "Cambia",
   title: "Account",
-  nameTitle: "Nome",
-  nameSaved: "Il tuo nome è stato modificato.",
   languageTitle: "Lingua",
   languageIntro:
     "Vale in tutti i browser in cui accedi. L’app mobile usa la lingua del telefono.",
@@ -44,7 +42,6 @@ export default {
   opdsTitle: "E-reader",
   ereadersIntro:
     "Sull’e-reader usa una password per le app, mai quella del tuo account.",
-  ereadersHelp: "Aiuto",
   opdsAddress: "Indirizzo del catalogo OPDS",
   opdsCopied: "Indirizzo del catalogo copiato",
   syncAddress: "Indirizzo di sincronizzazione per KOReader",

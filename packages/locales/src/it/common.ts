@@ -22,7 +22,6 @@ export default {
     appearanceAuto: "Automatico",
     appearanceLight: "Chiaro",
     appearanceDark: "Scuro",
-    users: "Utenti",
     connectPhone: "Collega un telefono",
     signOut: "Esci",
     signOutFailed: "Impossibile uscire. La sessione è ancora aperta.",

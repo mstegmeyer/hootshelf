@@ -13,9 +13,6 @@ export default {
   empty: {
     returned: "Aucun livre n’a encore été rendu.",
   },
-  columns: {
-    book: "Livre",
-  },
   days_one: "{{count}} jour",
   days_other: "{{count}} jours",
   sameDay: "Le jour même",
@@ -24,7 +21,6 @@ export default {
   lentToName: "Prêté à {{name}}",
   borrowedFromName: "Emprunté à {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Sans lieu",
   loadMore: "Charger plus",
   markReturned: "Marquer comme rendu",
   returned: "Rendu",

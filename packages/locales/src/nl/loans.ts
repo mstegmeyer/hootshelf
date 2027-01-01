@@ -13,9 +13,6 @@ export default {
   empty: {
     returned: "Er is nog niets teruggebracht.",
   },
-  columns: {
-    book: "Boek",
-  },
   days_one: "{{count}} dag",
   days_other: "{{count}} dagen",
   sameDay: "Dezelfde dag",
@@ -24,7 +21,6 @@ export default {
   lentToName: "Uitgeleend aan {{name}}",
   borrowedFromName: "Geleend van {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Zonder plek",
   loadMore: "Meer laden",
   markReturned: "Markeren als teruggebracht",
   returned: "Teruggebracht",

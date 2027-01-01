@@ -48,7 +48,6 @@ export default {
     stars: "{{rating}} von 5 Sternen",
     note: "Notiz",
     noteAndDates: "Notiz, Format und Daten",
-    dateUnknown: "Datum unbekannt",
     visible: "Deine Bewertung und Notiz sind für alle im Haushalt sichtbar.",
   },
   book: {
@@ -145,9 +144,6 @@ export default {
     removeEntry: "{{place}} vom {{date}} entfernen",
     entryRemoved: "{{place}} entfernt",
   },
-  finishDate: {
-    date: "Beendet am",
-  },
   refused: {
     notReading: "Du liest dieses Buch nicht mehr.",
     beyondLastPage_one:
@@ -160,17 +156,6 @@ export default {
     notFinished: "Das Buch ist nicht mehr als gelesen markiert.",
     endsBeforeStart: "Das Enddatum kann nicht vor dem Beginn liegen.",
   },
-  tabs: {
-    label: "Leselisten",
-    reading: "Lese ich",
-    want: "Will ich lesen",
-    finished: "Gelesen",
-    // See statuses.abandoned.
-    abandoned: "Abge\u00adbrochen",
-  },
-  current: {
-    title: "Lese ich gerade",
-  },
   want: {
     title: "Will ich lesen",
     borrowed: "Geliehen",
@@ -182,14 +167,10 @@ export default {
     empty: "Deine Wunschliste ist leer.",
   },
   finished: {
-    title: "Gelesen",
-    undated: "Ohne Datum",
     inLibrary: "In der Bibliothek",
     empty: "{{year}} keine Bücher beendet.",
   },
   abandoned: {
-    title: "Abgebrochen",
-    stopped: "Abgebrochen",
     pickUp: "Wieder aufnehmen",
   },
   changeEntry: "Deinen Eintrag ändern",

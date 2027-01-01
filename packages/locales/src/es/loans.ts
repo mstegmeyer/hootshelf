@@ -13,9 +13,6 @@ export default {
   empty: {
     returned: "Todavía no se ha devuelto ningún préstamo.",
   },
-  columns: {
-    book: "Libro",
-  },
   days_one: "{{count}} día",
   days_other: "{{count}} días",
   sameDay: "El mismo día",
@@ -24,7 +21,6 @@ export default {
   lentToName: "Prestado a {{name}}",
   borrowedFromName: "Tomado prestado de {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Sin lugar",
   loadMore: "Cargar más",
   markReturned: "Marcar como devuelto",
   returned: "Devuelto",

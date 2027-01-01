@@ -48,12 +48,8 @@ export default {
     author: "Autor",
   },
   sheet: {
-    title: "Ordenar y filtrar",
-    active: "Hay un orden o filtros activos",
     sortBy: "Ordenar por",
-    reset: "Restablecer",
     done: "Listo",
-    back: "Atrás",
     findSeries: "Buscar una serie",
     findNarrator: "Buscar un narrador",
   },

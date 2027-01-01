@@ -45,7 +45,6 @@ const reading = {
     stars: "{{rating}} of 5 stars",
     note: "Note",
     noteAndDates: "Note, format and dates",
-    dateUnknown: "Date not known",
     visible: "Your rating and note are visible to everyone in the household.",
   },
   book: {
@@ -139,9 +138,6 @@ const reading = {
     removeEntry: "Remove {{place}} on {{date}}",
     entryRemoved: "{{place}} removed",
   },
-  finishDate: {
-    date: "Finished on",
-  },
   refused: {
     notReading: "You are not reading this book any more.",
     beyondLastPage_one:
@@ -154,16 +150,6 @@ const reading = {
     notFinished: "The book is no longer marked as read.",
     endsBeforeStart: "The end date cannot be before the start date.",
   },
-  tabs: {
-    label: "Reading lists",
-    reading: "Reading",
-    want: "Want to read",
-    finished: "Finished",
-    abandoned: "Abandoned",
-  },
-  current: {
-    title: "Currently reading",
-  },
   want: {
     title: "Want to read",
     borrowed: "Borrowed",
@@ -175,14 +161,10 @@ const reading = {
     empty: "Your wishlist is empty.",
   },
   finished: {
-    title: "Finished",
-    undated: "No date",
     inLibrary: "In the library",
     empty: "No books finished in {{year}}.",
   },
   abandoned: {
-    title: "Abandoned",
-    stopped: "Stopped",
     pickUp: "Pick up again",
   },
   changeEntry: "Change your entry",

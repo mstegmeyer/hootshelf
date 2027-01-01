@@ -22,7 +22,6 @@ export default {
     appearanceAuto: "Automatisch",
     appearanceLight: "Licht",
     appearanceDark: "Donker",
-    users: "Gebruikers",
     connectPhone: "Telefoon koppelen",
     signOut: "Uitloggen",
     signOutFailed: "Uitloggen is mislukt. Je bent nog ingelogd.",

@@ -63,8 +63,6 @@ export default {
     "Markierung entfernt. Andere sehen sie, bis dieses Telefon online ist.",
   stopSharing: "Nicht mehr teilen",
   sharingStopped: "Nicht mehr geteilt",
-  sharingStoppedOffline:
-    "Nicht mehr geteilt. Andere sehen es, bis dieses Telefon online ist.",
   sharedWithHousehold: "Mit dem Haushalt geteilt",
   you: "Du",
   notSentHighlight: "Markierung in {{title}}",

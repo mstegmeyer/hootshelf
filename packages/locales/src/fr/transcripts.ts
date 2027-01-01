@@ -57,7 +57,6 @@ export default {
     "Ce livre audio a été remplacé. Le nouveau se télécharge tout seul en Wi‑Fi une fois le lecteur fermé. Vous pourrez ensuite écouter cette phrase.",
   readAlong: {
     action: "Transcription",
-    close: "Fermer la transcription",
     back: "Revenir à la ligne en cours",
     end: "Transcrit jusqu’ici",
   },

@@ -48,12 +48,8 @@ export default {
     author: "Autor",
   },
   sheet: {
-    title: "Sortieren und filtern",
-    active: "Sortierung oder Filter aktiv",
     sortBy: "Sortieren nach",
-    reset: "Zurücksetzen",
     done: "Fertig",
-    back: "Zurück",
     findSeries: "Reihe suchen",
     findNarrator: "Sprecher suchen",
   },

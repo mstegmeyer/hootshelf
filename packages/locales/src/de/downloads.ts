@@ -13,11 +13,7 @@ export default {
   notificationUntitled: "Ein Buch wird geladen",
   progress: "Wird geladen … {{percent}} %",
   title: "Downloads",
-  intro:
-    "E-Books und Hörbücher auf diesem Gerät, zum Lesen oder Hören ohne Verbindung. Die Datei jedes Buchs, das du gerade liest, wird von selbst geladen.",
   mobileData: "Über Mobilfunk laden",
-  mobileDataHint:
-    "Sonst werden Bücher, die du liest, nur im WLAN geladen. Downloads, die du selbst startest, nutzen jede Verbindung, ebenso das Hören eines Hörbuchs, das nicht auf diesem Gerät ist.",
   files: "Auf diesem Gerät",
   empty: "Auf diesem Gerät sind keine E-Books oder Hörbücher geladen.",
   total: "Insgesamt {{size}}",

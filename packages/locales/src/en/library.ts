@@ -46,12 +46,8 @@ const library = {
     author: "Author",
   },
   sheet: {
-    title: "Sort and filter",
-    active: "Sorting or filters are on",
     sortBy: "Sort by",
-    reset: "Reset",
     done: "Done",
-    back: "Back",
     findSeries: "Find a series",
     findNarrator: "Find a narrator",
   },

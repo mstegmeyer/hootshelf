@@ -13,9 +13,6 @@ export default {
   empty: {
     returned: "Es wurde noch keine Ausleihe zurückgegeben.",
   },
-  columns: {
-    book: "Buch",
-  },
   days_one: "{{count}} Tag",
   days_other: "{{count}} Tage",
   sameDay: "Am selben Tag",
@@ -24,7 +21,6 @@ export default {
   lentToName: "Verliehen an {{name}}",
   borrowedFromName: "Geliehen von {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Ohne Ort",
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
   returned: "Zurückgegeben",

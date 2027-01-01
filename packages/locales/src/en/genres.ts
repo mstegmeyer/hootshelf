@@ -1,7 +1,6 @@
 const genres = {
   title: "Genres",
   add: "Add genre",
-  addTitle: "Add a genre",
   addSubmit: "Add",
   renameTitle: "Rename {{name}}",
   name: "Name",

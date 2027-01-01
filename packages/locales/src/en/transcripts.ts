@@ -55,7 +55,6 @@ const transcripts = {
     "This audiobook was replaced. The new one downloads by itself on Wi‑Fi once the player is closed. After that you can play this line.",
   readAlong: {
     action: "Transcript",
-    close: "Close the transcript",
     back: "Back to the current line",
     end: "Transcribed up to here",
   },

@@ -20,7 +20,6 @@ const common = {
     appearanceAuto: "Automatic",
     appearanceLight: "Light",
     appearanceDark: "Dark",
-    users: "Users",
     connectPhone: "Connect a phone",
     signOut: "Sign out",
     signOutFailed: "Signing out failed. You are still signed in.",

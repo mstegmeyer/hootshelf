@@ -22,7 +22,6 @@ export default {
     appearanceAuto: "Automática",
     appearanceLight: "Clara",
     appearanceDark: "Oscura",
-    users: "Usuarios",
     connectPhone: "Conectar un teléfono",
     signOut: "Cerrar sesión",
     signOutFailed: "No se pudo cerrar la sesión. Sigue abierta.",

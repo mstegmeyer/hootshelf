@@ -22,7 +22,6 @@ export default {
     appearanceAuto: "Automatisch",
     appearanceLight: "Hell",
     appearanceDark: "Dunkel",
-    users: "Benutzer",
     connectPhone: "Telefon verbinden",
     signOut: "Abmelden",
     signOutFailed: "Abmelden fehlgeschlagen. Du bist noch angemeldet.",

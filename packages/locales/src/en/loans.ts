@@ -11,9 +11,6 @@ const loans = {
   empty: {
     returned: "No loan has been returned yet.",
   },
-  columns: {
-    book: "Book",
-  },
   days_one: "{{count}} day",
   days_other: "{{count}} days",
   sameDay: "Same day",
@@ -22,7 +19,6 @@ const loans = {
   lentToName: "Lent to {{name}}",
   borrowedFromName: "Borrowed from {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Without a place",
   loadMore: "Load more",
   markReturned: "Mark returned",
   returned: "Returned",

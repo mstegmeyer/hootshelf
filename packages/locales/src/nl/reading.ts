@@ -47,7 +47,6 @@ export default {
     stars: "{{rating}} van 5 sterren",
     note: "Notitie",
     noteAndDates: "Notitie, uitvoering en datums",
-    dateUnknown: "Datum onbekend",
     visible:
       "Je beoordeling en notitie zijn zichtbaar voor iedereen in het huishouden.",
   },
@@ -144,9 +143,6 @@ export default {
     removeEntry: "{{place}} op {{date}} verwijderen",
     entryRemoved: "{{place}} verwijderd",
   },
-  finishDate: {
-    date: "Uitgelezen op",
-  },
   refused: {
     notReading: "Je leest dit boek niet meer.",
     beyondLastPage_one:
@@ -159,16 +155,6 @@ export default {
     notFinished: "Het boek is niet meer gemarkeerd als gelezen.",
     endsBeforeStart: "De einddatum kan niet voor de begindatum liggen.",
   },
-  tabs: {
-    label: "Leeslijsten",
-    reading: "Bezig",
-    want: "Wil ik lezen",
-    finished: "Uitgelezen",
-    abandoned: "Gestopt",
-  },
-  current: {
-    title: "Nu aan het lezen",
-  },
   want: {
     title: "Wil ik lezen",
     borrowed: "Geleend",
@@ -180,14 +166,10 @@ export default {
     empty: "Je verlanglijst is leeg.",
   },
   finished: {
-    title: "Uitgelezen",
-    undated: "Zonder datum",
     inLibrary: "In de bibliotheek",
     empty: "Geen boeken uitgelezen in {{year}}.",
   },
   abandoned: {
-    title: "Gestopt",
-    stopped: "Gestopt",
     pickUp: "Weer oppakken",
   },
   changeEntry: "Je vermelding wijzigen",
