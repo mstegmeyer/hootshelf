@@ -276,6 +276,7 @@ export default {
       "Placez le fichier dans votre dossier de livres audio ou envoyez-le depuis l’application web.",
     copyAdded: "Exemplaire ajouté",
     addNote: "Ajouter une note",
+    note: "Commentaire : {{note}}",
     format: "Format",
     onPhone: "Sur ce téléphone",
     offline: "S’ouvre sans connexion",

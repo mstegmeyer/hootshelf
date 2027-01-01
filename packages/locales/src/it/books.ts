@@ -278,6 +278,7 @@ export default {
       "Metti il file nella cartella degli audiolibri o caricalo dall’app web.",
     copyAdded: "Copia aggiunta",
     addNote: "Aggiungi una nota",
+    note: "Nota: {{note}}",
     format: "Formato",
     onPhone: "Su questo telefono",
     offline: "Si apre senza connessione",

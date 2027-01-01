@@ -271,6 +271,7 @@ const books = {
       "Put the file into your audiobooks folder, or upload it in the web app.",
     copyAdded: "Copy added",
     addNote: "Add a note",
+    note: "Note: {{note}}",
     format: "Format",
     onPhone: "On this phone",
     offline: "Opens without a connection",

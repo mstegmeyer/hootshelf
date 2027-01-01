@@ -276,6 +276,7 @@ export default {
       "Lege die Datei in deinen Hörbuchordner oder lade sie in der Web-App hoch.",
     copyAdded: "Exemplar hinzugefügt",
     addNote: "Notiz hinzufügen",
+    note: "Notiz: {{note}}",
     format: "Format",
     onPhone: "Auf diesem Telefon",
     offline: "Öffnet ohne Verbindung",

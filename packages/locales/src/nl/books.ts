@@ -277,6 +277,7 @@ export default {
       "Zet het bestand in je map met luisterboeken of upload het in de web-app.",
     copyAdded: "Exemplaar toegevoegd",
     addNote: "Notitie toevoegen",
+    note: "Notitie: {{note}}",
     format: "Formaat",
     onPhone: "Op deze telefoon",
     offline: "Opent zonder verbinding",

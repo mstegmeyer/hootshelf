@@ -36,7 +36,7 @@ import { useHoldCopy } from "./hold-removal.ts";
 import { createNoteSaver } from "./note-draft.ts";
 import { type CopyFormat, copyFormats } from "./ownership.tsx";
 import { heldBook, heldCopy } from "./removal.ts";
-import { rowStylesThemed } from "./section.tsx";
+import { rowIconWidth, rowStylesThemed } from "./section.tsx";
 import { useMoveCopy } from "./use-move-copy.ts";
 
 type Copy = BookDetail["copies"][number];
@@ -160,7 +160,7 @@ export function CopyRow({
     >
       <View style={[rowStyles.row, rowStyles.rowLine, styles.row]}>
         <View style={styles.icon}>
-          <FormatSymbol format="print" size={22} color={colors.inkMuted} />
+          <FormatSymbol format="print" size={20} color={colors.inkMuted} />
         </View>
         <View style={styles.text}>
           {copy.loan ? (
@@ -319,22 +319,17 @@ function Note({
         (pressed || disabled) && styles.pressed,
       ]}
     >
-      <Text style={rowStyles.rowDetail}>{note || t("house.addNote")}</Text>
+      <Text style={rowStyles.rowDetail}>
+        {note ? t("house.note", { note }) : t("house.addNote")}
+      </Text>
     </Pressable>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    row: { columnGap: 12 },
-    icon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: colors.raised,
-      alignItems: "center",
-      justifyContent: "center",
-    },
+    row: { columnGap: 12, paddingVertical: 8 },
+    icon: { width: rowIconWidth, alignItems: "center" },
     text: { flexGrow: 1, flexBasis: 150 },
     target: { minHeight: 44, justifyContent: "center" },
     format: {

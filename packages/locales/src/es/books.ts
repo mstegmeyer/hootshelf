@@ -276,6 +276,7 @@ export default {
       "Pon el archivo en tu carpeta de audiolibros o súbelo desde la aplicación web.",
     copyAdded: "Ejemplar añadido",
     addNote: "Añadir una nota",
+    note: "Nota: {{note}}",
     format: "Formato",
     onPhone: "En este teléfono",
     offline: "Se abre sin conexión",
