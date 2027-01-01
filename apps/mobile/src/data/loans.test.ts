@@ -76,6 +76,38 @@ describe("loans parity", () => {
     }
   });
 
+  test("every list equals the API's for one person and for one book", async () => {
+    const { db, admin, books } = await setup();
+    const all = lists.flatMap((list) => listLoans(db, list).items);
+    const lena = all.find(({ contact }) => contact.name === "Lena")?.contact.id;
+    const queries = [
+      { contactId: lena },
+      ...[...new Set(all.map(({ contact }) => contact.id))].map(
+        (contactId) => ({ contactId }),
+      ),
+      { bookId: books.dune },
+      { bookId: books.hobbit },
+      { bookId: books.emma },
+      { bookId: books.hobbit, contactId: lena },
+      { contactId: "x" },
+    ];
+    for (const list of lists) {
+      for (const query of queries) {
+        const remote = await ok(
+          admin.api.loans[list].$get({ query: { ...query, limit: "100" } }),
+        );
+        expect(
+          listLoans(db, list, query),
+          `${list} ${JSON.stringify(query)}`,
+        ).toEqual({ items: remote.items, total: remote.total });
+      }
+    }
+    const returned = listLoans(db, "returned").items;
+    const hers = returned.filter(({ contact }) => contact.id === lena);
+    expect(hers).toHaveLength(2);
+    expect(listLoans(db, "returned", { contactId: lena }).items).toEqual(hers);
+  });
+
   test("overdue loans come first with today, as from the API", async () => {
     const { db, admin } = await setup();
     const open = [
