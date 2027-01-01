@@ -130,11 +130,12 @@ Check what an assistant did, and correct it in the web app:
   it and delete it beside its name.
 - **A wrong cover:** the pencil on the cover. The picture that was there before is
   gone.
-- **A loan:** on the Loans page, change the due day and the note in its row; the
-  "…" menu has the rest, with **Delete this entry**. For a return recorded by mistake, delete it under **Returned
-  loans** and record the loan again. A borrowed book may leave Hootshelf with
-  its loan; add it again with **Add a borrowed book**.
-- **A person added by mistake:** delete them under **People** on the Loans page,
+- **A loan:** on **People**, change the due day and the note in its row; the
+  "…" menu has the rest, with **Delete this entry**. For a return recorded by
+  mistake, delete it under **Everything that came back** and record the loan
+  again. A borrowed book may leave Hootshelf with its loan; add it again with
+  **Add a book you borrowed**.
+- **A person added by mistake:** delete them on their page under **People**,
   once no loan names them.
 - **Progress:** **Update progress** on the book's page, in the web app the pencil
   above the bar, lists what was logged, and you can remove an entry there. On a

@@ -1,11 +1,11 @@
 # Wishlist
 
-Your wishlist is the books you want to read but do not have. It is on the
-Reading page, and "Add a book" beside "Wishlist" puts one on it. While adding a
-book, choose "Reading list only"; see [Adding books](Adding-Books.md).
+Your wishlist is the books you want to read but do not have. It is on your own
+page under **People**, where "Add a wish" puts a book on it. While adding a book,
+choose "Reading list only"; see [Adding books](Adding-Books.md).
 
-On your own page under People, drag a wish to another place, or move it from
-its menu. The others and the visitors of your link see the same order.
+Drag a wish to another place, or move it from its menu. The others and the
+visitors of your link see the same order.
 
 ## Buying a book
 
@@ -53,7 +53,7 @@ same links work again, and taken books are still taken.
 
 ## Wishlists in the household
 
-Household members need no link: the Household page has a "Wishlists" view with
-the others' wishlists, where they can mark books too, also while links are
-turned off. In the phone apps, each member's wishlist is on their page under
-**People**, and your own is there too. The marks are the same as on the shared page.
+Household members need no link: **People** shows "What everyone wishes for", and
+each member's wishlist is on their page, where you can mark books too, also while
+links are turned off. Your own is there too. The marks are the same as on the
+shared page.

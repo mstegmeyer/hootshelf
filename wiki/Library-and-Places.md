@@ -50,8 +50,7 @@ formats, so you always know where to find it.
 Its "…" menu renames or moves it, adds a place inside, moves all its books and
 deletes it. An empty place can be brought back for ten seconds with "Undo"; for
 one that holds books, Hootshelf asks where they go. To see only the books of a
-place and of the places inside it, filter the library for it. The web app also
-still lists all places on its Places page.
+place and of the places inside it, filter the library for it.
 
 To see whether the books of a place really stand there, see
 [Checking a shelf](Checking-a-Shelf.md).

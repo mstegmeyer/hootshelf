@@ -2,27 +2,27 @@
 
 Each person keeps their own reading: want to read, reading, read or abandoned,
 with progress by page or by listening time. Books you read but do not own
-count too. The Reading page shows what you are reading now, your reading list
-and your wishlist. The phone apps show what you are reading on **Today**, their
-start page, and have the wishlist under **People**. Your reading list and the
-books you finished or stopped reading are on their **Journal** tab, see
-[Statistics](Statistics.md#in-the-phone-apps).
+count too. **Today**, the start page of the web app and the phone apps, shows
+what you are reading. The books you want to read next and the ones you finished
+or stopped are in your **Journal**, see [Statistics](Statistics.md). Your
+wishlist is on your own page under **People**, see [Wishlist](Wishlist.md).
 
-"Add a book" beside "Currently reading" adds a book you start today, and beside
-"Wishlist" one you want but do not have; see [Wishlist](Wishlist.md). To import
-your reading history, see [Import and export](Import-and-Export.md).
+In the web app, "Add a book you are reading" on Today adds a book you start
+today. To import your reading history, see
+[Import and export](Import-and-Export.md).
 
-![The Reading page with the current books, the reading list and the wishlist](images/reading.webp)
+![Today with the books you are reading](images/reading.webp)
 
 <p>
-  <img src="images/app-ios-reading.webp" width="32%" alt="The Reading page in the iPhone app">
+  <img src="images/app-ios-reading.webp" width="32%" alt="Reading in the iPhone app">
   <img src="images/app-android-progress.webp" width="32%" alt="Logging reading progress in the Android app">
 </p>
 
-In the phone apps, you can put the books under "Want to read" into your own
-order: tap "All" beside that heading on the Journal tab, then drag a book by the
-handle at its right, or choose "Earlier", "Later" or "To the top" in its "…"
-menu. A book you add later goes on top. "Start reading" is in the same menu.
+You can put the books you want to read into your own order. In the web app, drag
+them on the shelf in your Journal. In the phone apps, tap "All" beside the
+shelf's heading, then drag a book by the handle at its right, or choose
+"Earlier", "Later" or "To the top" in its "…" menu. A book you add later goes on
+top.
 
 Reading an e-book in Hootshelf or listening to an audiobook logs your progress
 by itself; see [Reading e-books](Reading-E-books.md) and
@@ -65,8 +65,9 @@ statuses when you tap **Status**. It removes the finish date. Nobody sees your
 rating and your note while you read on, and both are back once you finish the
 book.
 
-## The Household page
+## What the others are reading
 
-With two or more people in the household, the Household page shows what
-everyone is reading now, and what was started, finished, abandoned and added
-lately. The phone apps show this under **People**, on each member's page.
+With two or more people in the household, **Today** shows who reads what at home
+and what was started, finished, given up and added lately. Each person's page
+under **People** shows what they are reading, what they finished last and their
+year.
