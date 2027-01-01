@@ -223,7 +223,23 @@ function OpenedBook({
       <View
         style={[styles.actions, fontScale > largeTextScale && styles.stacked]}
       >
-        {progress !== null && file ? (
+        {/* An audiobook can be streamed while it downloads. */}
+        {(progress === null || file?.format === "audio") && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: cannotStart }}
+            disabled={cannotStart}
+            onPress={press}
+            style={({ pressed }) => [
+              styles.main,
+              pressed && styles.pressed,
+              cannotStart && styles.dimmed,
+            ]}
+          >
+            <Text style={[styles.mainText, { color: room }]}>{label}</Text>
+          </Pressable>
+        )}
+        {progress !== null && file && (
           <View style={styles.loading}>
             <Text style={styles.loadingText}>
               {t("downloads:progress", {
@@ -238,20 +254,6 @@ function OpenedBook({
               <Text style={styles.loadingText}>{t("common:form.cancel")}</Text>
             </Pressable>
           </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: cannotStart }}
-            disabled={cannotStart}
-            onPress={press}
-            style={({ pressed }) => [
-              styles.main,
-              pressed && styles.pressed,
-              cannotStart && styles.dimmed,
-            ]}
-          >
-            <Text style={[styles.mainText, { color: room }]}>{label}</Text>
-          </Pressable>
         )}
         <Pressable
           accessibilityRole="button"
