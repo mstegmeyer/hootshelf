@@ -161,30 +161,24 @@ test("Enter in a field waits for the form's other button too", async ({
   expect(sent).toEqual(["POST"]);
 });
 
-test("adding a book shows which of the two buttons was pressed", async ({
+test("Enter while a book typed by hand is sent adds it once", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
-  await dialog.getByLabel("Title", { exact: true }).fill("Middlemarch");
-  const add = dialog.getByRole("button", { name: "Add", exact: true });
-  const addNext = dialog.getByRole("button", { name: "Add and enter next" });
+  await page.goto("/library?add=true&byHand=Middlemarch");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  const add = dialog.getByRole("button", { name: "Add to your library" });
   const { sent, release } = await holdChanges(page, "**/api/v1/books");
 
-  await addNext.press("Enter");
-  await expect(addNext).toHaveAttribute("aria-busy", "true");
-  await expect(addNext).toBeFocused();
-  await expect(add).toHaveAttribute("aria-disabled", "true");
-  await expect(add).not.toHaveAttribute("aria-busy");
-  // Would add the book again and close the dialog.
+  await add.press("Enter");
+  await expect(add).toHaveAttribute("aria-busy", "true");
+  await expect(add).toBeFocused();
   await dialog.getByLabel("Title", { exact: true }).press("Enter");
 
   release();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "“Middlemarch” was added.",
-  );
+  await expect(
+    dialog.getByRole("heading", { name: "In your library" }),
+  ).toBeVisible();
   expect(sent).toEqual(["POST"]);
 });
 
