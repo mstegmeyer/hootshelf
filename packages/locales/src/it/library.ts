@@ -74,6 +74,7 @@ export default {
     show_other: "Mostra {{count}} libri",
     noneFit: "Nessun libro corrisponde",
     noneFitAll: "Nessun libro corrisponde a tutti questi filtri. Togline uno.",
+    clear: "Azzera",
   },
   columns: {
     book: "Libro",
@@ -100,6 +101,7 @@ export default {
   shelves: {
     view: "Vista",
     covers: "Copertine",
+    list: "Elenco",
     shelves: "Scaffali",
     lyingAbout: "Sparsi in giro",
     allOfIt: "Tutto",
@@ -124,20 +126,6 @@ export default {
   searched: "Ricerca",
   lentOfThem_one: "di cui {{count}} prestato",
   lentOfThem_other: "di cui {{count}} prestati",
-  shelves: {
-    view: "Vista",
-    covers: "Copertine",
-    list: "Elenco",
-  },
-  chips: {
-    filter: "Filtri",
-    filtersSet_one: "{{count}} filtro attivo",
-    filtersSet_other: "{{count}} filtri attivi",
-    show_one: "Mostra {{count}} libro",
-    show_other: "Mostra {{count}} libri",
-    noneFit: "Nessun libro corrisponde",
-    clear: "Azzera",
-  },
   nothing: {
     without_one: "Senza «{{filter}}» ce n’è {{count}}.",
     without_other: "Senza «{{filter}}» ce ne sono {{count}}.",

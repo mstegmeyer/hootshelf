@@ -21,7 +21,6 @@ const genres = {
   all: "All genres",
   newName: "New genre",
   newPlaceholder: "New genre, such as Sea stories",
-  edit: "Edit genres",
   unused: "Not used yet",
   noBooks: "No books",
   withoutGenre_one: "{{count}} book has no genre yet.",

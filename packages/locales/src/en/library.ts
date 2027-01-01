@@ -72,6 +72,7 @@ const library = {
     show_other: "Show {{count}} books",
     noneFit: "No books fit",
     noneFitAll: "No book fits all of these. Take one filter away.",
+    clear: "Clear",
   },
   columns: {
     book: "Book",
@@ -98,6 +99,7 @@ const library = {
   shelves: {
     view: "View",
     covers: "Covers",
+    list: "List",
     shelves: "Shelves",
     lyingAbout: "Lying about",
     allOfIt: "All of it",
@@ -122,20 +124,6 @@ const library = {
   searched: "Search",
   lentOfThem_one: "{{count}} of them lent",
   lentOfThem_other: "{{count}} of them lent",
-  shelves: {
-    view: "View",
-    covers: "Covers",
-    list: "List",
-  },
-  chips: {
-    filter: "Filter",
-    filtersSet_one: "{{count}} filter set",
-    filtersSet_other: "{{count}} filters set",
-    show_one: "Show {{count}} book",
-    show_other: "Show {{count}} books",
-    noneFit: "No books fit",
-    clear: "Clear",
-  },
   nothing: {
     without_one: "Without “{{filter}}” there is {{count}}.",
     without_other: "Without “{{filter}}” there are {{count}}.",

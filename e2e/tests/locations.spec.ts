@@ -274,7 +274,7 @@ async function startAttic(page: Page) {
     await page.getByRole("menuitem", { name: "Add a copy" }).click();
   };
   await open();
-  await dialog.getByLabel("Location").click();
+  await dialog.getByLabel("Place").click();
   const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.fill("Attic");
   const add = page.getByRole("treeitem", { name: "Add “Attic”" });
@@ -314,7 +314,7 @@ test("a place still being made stays with the window that asked for it", async (
   await search.press("Escape");
   await dialog.getByRole("button", { name: "Close" }).click();
   await open();
-  await choose(dialog.getByLabel("Location"), "Study");
+  await choose(dialog.getByLabel("Place"), "Study");
   await dialog.getByRole("button", { name: "Add copy" }).click();
   await expect(dialog).toBeHidden();
   expect(await places()).toContain("Study");
@@ -376,7 +376,7 @@ test("the latest places are told apart, and a nested name can be used on top", a
   );
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Add a copy" }).click();
-  await page.getByRole("dialog").getByLabel("Location").click();
+  await page.getByRole("dialog").getByLabel("Place").click();
   await expect(
     page.getByRole("group", { name: "Used lately" }).getByRole("button"),
   ).toHaveCount(2);

@@ -203,13 +203,13 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await expect(copies.getByText("Room › New shelf")).toBeVisible();
 
   await rowAction(page, copies, "Move to another place");
-  await choose(dialog.getByLabel("Location"), "No location");
-  await dialog.getByLabel("Location").click();
+  await choose(dialog.getByLabel("Place"), "Without a place");
+  await dialog.getByLabel("Place").click();
   await page
     .getByRole("group", { name: "Used lately" })
     .getByRole("button", { name: "New shelf" })
     .click();
-  await expect(dialog.getByLabel("Location")).toHaveText(/^New shelf\s*Room$/);
+  await expect(dialog.getByLabel("Place")).toHaveText(/^New shelf\s*Room$/);
 });
 
 /** What has taken the place of a copy that is about to go. */

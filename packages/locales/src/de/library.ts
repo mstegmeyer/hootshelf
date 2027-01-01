@@ -74,6 +74,7 @@ export default {
     show_other: "{{count}} Bücher anzeigen",
     noneFit: "Kein Buch passt",
     noneFitAll: "Kein Buch passt zu allen Filtern. Nimm einen weg.",
+    clear: "Zurücksetzen",
   },
   columns: {
     book: "Buch",
@@ -100,6 +101,7 @@ export default {
   shelves: {
     view: "Ansicht",
     covers: "Cover",
+    list: "Liste",
     shelves: "Regale",
     lyingAbout: "Liegt herum",
     allOfIt: "Alles",
@@ -124,20 +126,6 @@ export default {
   searched: "Suche",
   lentOfThem_one: "{{count}} davon verliehen",
   lentOfThem_other: "{{count}} davon verliehen",
-  shelves: {
-    view: "Ansicht",
-    covers: "Cover",
-    list: "Liste",
-  },
-  chips: {
-    filter: "Filter",
-    filtersSet_one: "{{count}} Filter gesetzt",
-    filtersSet_other: "{{count}} Filter gesetzt",
-    show_one: "{{count}} Buch anzeigen",
-    show_other: "{{count}} Bücher anzeigen",
-    noneFit: "Kein Buch passt",
-    clear: "Zurücksetzen",
-  },
   nothing: {
     without_one: "Ohne „{{filter}}“ ist es {{count}}.",
     without_other: "Ohne „{{filter}}“ sind es {{count}}.",

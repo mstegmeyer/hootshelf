@@ -23,7 +23,6 @@ export default {
   all: "Tous les genres",
   newName: "Nouveau genre",
   newPlaceholder: "Nouveau genre, comme Récits de mer",
-  edit: "Modifier les genres",
   unused: "Pas encore utilisés",
   noBooks: "Aucun livre",
   withoutGenre_one: "{{count}} livre n’a pas encore de genre.",

@@ -24,7 +24,6 @@ export default {
   all: "Alle genres",
   newName: "Nieuw genre",
   newPlaceholder: "Nieuw genre, zoals Zeeverhalen",
-  edit: "Genres bewerken",
   unused: "Nog niet gebruikt",
   noBooks: "Geen boeken",
   withoutGenre_one: "{{count}} boek heeft nog geen genre.",

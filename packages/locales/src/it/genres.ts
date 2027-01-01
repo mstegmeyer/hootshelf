@@ -23,7 +23,6 @@ export default {
   all: "Tutti i generi",
   newName: "Nuovo genere",
   newPlaceholder: "Nuovo genere, per esempio Storie di mare",
-  edit: "Modifica i generi",
   unused: "Non ancora usati",
   noBooks: "Nessun libro",
   withoutGenre_one: "{{count}} libro non ha ancora un genere.",
