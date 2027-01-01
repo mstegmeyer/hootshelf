@@ -4,7 +4,7 @@ Who has which of your books and since when, and what you borrowed from whom.
 
 ![People: the books that are away and who has them](images/loans.webp)
 
-<img src="images/app-android-loans.webp" width="32%" alt="Loans in the Android app">
+<img src="images/app-android-loans.webp" width="32%" alt="People in the Android app">
 
 ## Lending a book
 
