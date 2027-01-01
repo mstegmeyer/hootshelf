@@ -35,6 +35,8 @@ for (const width of [1280, 600]) {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: "Library", exact: true })
       .click();
+    // The book's page has a scroll bar as well, the library none until it is there.
+    await expect(page.getByRole("link", { name: /Book 39/ })).toBeVisible();
 
     const barWidth = () =>
       page.evaluate(() => innerWidth - document.documentElement.clientWidth);
