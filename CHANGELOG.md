@@ -84,6 +84,10 @@ Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stel
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
 Neue Farben, Seite „Du“. Beendet: Sterne, Notiz.
+- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
+- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
+- **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
+- **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 
 ## 1.2.1
 

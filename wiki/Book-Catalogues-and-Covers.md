@@ -21,9 +21,10 @@ Admins can view and change catalogue settings in the web app under
 **Settings → Catalogues**:
 
 - **Status and testing**: see whether each catalogue is on, off, or waiting for
-  a Google Books API key, and run a test lookup against a known ISBN to check
-  response times and errors (such as rate limits or timeouts).
-- **Order and switches**: drag to reorder the catalogues, turn individual
+  a Google Books API key. "Test them all", or a press on one catalogue's answer,
+  runs a lookup against a known ISBN and shows how long it took or why it failed.
+  Nothing is asked before.
+- **Order and switches**: drag the catalogues by their grip or use the arrows, turn individual
   catalogues on or off, and choose whether the national catalogue of an ISBN is
   asked first (on by default): the DNB for `978-3`, the BnF and the BNE for
   their own ISBNs.

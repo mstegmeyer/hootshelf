@@ -48,8 +48,8 @@ To see whether the books of a place really stand there, see
 Hootshelf comes with a list of genres, such as Crime, Fantasy and Cookbook, and
 sets one when the catalogues name it. Add your own, rename or delete them under
 **Settings → Genres** in the web app, or behind your picture on **Today**, under
-**Genres**, in the
-phone apps. A book has one genre or none.
+**Genres**, in the phone apps. In the web app you can also add one while you
+choose a book's genre: type its name. A book has one genre or none.
 
 ## Several books at once
 
