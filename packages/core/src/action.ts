@@ -43,6 +43,11 @@ type ActionOptions<T> = {
   failedAway?(error: Error): void;
   clock: Clock;
   undoMs?: number;
+  /**
+   * Whether the offer to undo runs out, asked when it is made. Otherwise it
+   * stands until it is taken, `endOffer` is called or the button is gone.
+   */
+  runsOut?(): boolean;
 };
 
 /** What happens by itself when a phase has lasted long enough. */
@@ -66,6 +71,7 @@ export function createAction<T>({
   failedAway,
   clock,
   undoMs = actionTimes.undo,
+  runsOut = () => true,
 }: ActionOptions<T>) {
   const listeners = new Set<() => void>();
   let view: ActionView = { phase: "idle", error: null };
@@ -116,7 +122,12 @@ export function createAction<T>({
     });
   };
 
-  const offerUndo = () => show("undo", { run: finish, after: undoMs });
+  const offerUndo = () =>
+    show("undo", runsOut() ? { run: finish, after: undoMs } : undefined);
+
+  const endOffer = () => {
+    if (view.phase === "undo" && timer === undefined) finish();
+  };
 
   const succeed = (result: T) => {
     const isOpen = !!undo && canUndo(result);
@@ -179,6 +190,8 @@ export function createAction<T>({
       else attempt(run, succeed);
     },
     leave,
+    /** Ends an offer to undo that would not run out. */
+    endOffer,
     view: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);

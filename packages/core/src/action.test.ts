@@ -9,6 +9,7 @@ const setup = (
   answers?: {
     canUndo?(result: string): boolean;
     isFinal?(error: Error): boolean;
+    runsOut?(): boolean;
   },
 ) => {
   const clock = fakeClock();
@@ -182,6 +183,48 @@ describe("taking back", () => {
     expect(undo).toHaveBeenCalledTimes(2);
     expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
     expect(action.view()).toEqual({ phase: "undone", error: null });
+  });
+});
+
+describe("an offer that does not run out", () => {
+  const standing = async (runsOut: () => boolean) => {
+    const setUp = setup(
+      async () => "loan",
+      async () => {},
+      undefined,
+      { runsOut },
+    );
+    setUp.action.press();
+    await setUp.clock.advance(1500);
+    return setUp;
+  };
+
+  it("stays until it is ended", async () => {
+    const { clock, calls, action } = await standing(() => false);
+    await clock.advance(600_000);
+    expect(action.view().phase).toBe("undo");
+    expect(calls.settled).not.toHaveBeenCalled();
+    action.endOffer();
+    expect(action.view().phase).toBe("idle");
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+    expect(calls.left).not.toHaveBeenCalled();
+  });
+
+  it("can be taken up as late", async () => {
+    const { clock, action } = await standing(() => false);
+    await clock.advance(600_000);
+    action.press();
+    action.endOffer();
+    await clock.advance(0);
+    expect(action.view().phase).toBe("undone");
+  });
+
+  it("is not ended for one that runs out by itself", async () => {
+    const { clock, action } = await standing(() => true);
+    action.endOffer();
+    expect(action.view().phase).toBe("undo");
+    await clock.advance(6000);
+    expect(action.view().phase).toBe("idle");
   });
 });
 

@@ -4,14 +4,18 @@ import type { Snack } from "./snackbar.tsx";
 import { type ActionOptions, createButtonAction } from "./use-action.ts";
 
 const shown = vi.hoisted(() => [] as Snack[]);
+const reader = vi.hoisted(() => ({ isOn: false }));
 
 vi.mock("./snackbar.tsx", () => ({
   showSnackbar: (snack: Snack) => shown.push(snack),
 }));
+vi.mock("./screen-reader.ts", () => ({ isScreenReaderOn: () => reader.isOn }));
+vi.mock("expo-router", () => ({ useNavigation: vi.fn() }));
 vi.mock("../server/call.ts", () => ({ useErrorMessage: vi.fn() }));
 
 beforeEach(() => {
   shown.length = 0;
+  reader.isOn = false;
   vi.useFakeTimers();
 });
 
@@ -137,6 +141,41 @@ it("starts over and says why at the bottom when trying again cannot help", async
   expect(shown).toEqual([{ message: "Sorry: no such loan", tone: "error" }]);
   await vi.advanceTimersByTimeAsync(actionTimes.done);
   expect(action.view()).toEqual({ phase: "idle", error: null });
+});
+
+describe("while a screen reader is on", () => {
+  const setup = () => {
+    const settled = vi.fn();
+    const action = createButtonAction(
+      drawnWith({ run: async () => "loan", undo: async () => {}, settled }),
+    );
+    return { action, settled, phase: () => action.view().phase };
+  };
+  const pressed = async ({ action }: ReturnType<typeof setup>) => {
+    action.press();
+    await vi.advanceTimersByTimeAsync(actionTimes.done);
+  };
+
+  it("offers the undo until another button is pressed", async () => {
+    reader.isOn = true;
+    const [first, second] = [setup(), setup()];
+    await pressed(first);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(first.phase()).toBe("undo");
+    await pressed(second);
+    expect([first.phase(), second.phase()]).toEqual(["idle", "undo"]);
+    expect(first.settled).toHaveBeenCalledOnce();
+    expect(second.settled).not.toHaveBeenCalled();
+  });
+
+  it("offers it as long as ever without one", async () => {
+    const [first, second] = [setup(), setup()];
+    await pressed(first);
+    await pressed(second);
+    expect(first.phase()).toBe("undo");
+    await vi.advanceTimersByTimeAsync(actionTimes.undo);
+    expect([first.phase(), second.phase()]).toEqual(["idle", "idle"]);
+  });
 });
 
 describe("what it was last drawn with", () => {

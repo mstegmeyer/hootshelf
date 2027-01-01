@@ -88,7 +88,10 @@ export function ActionButton({
     if (what) feel(what);
   }, [phase]);
   const isOver = word === "done" || word === "undone";
-  useAnnounce(error ? errorMessage(error) : isOver && spoken);
+  // Also "Undo", which takes the place of what was just said to be done.
+  useAnnounce(
+    error ? errorMessage(error) : (isOver || phase === "undo") && spoken,
+  );
 
   const failed = word === "retry";
   const primary = variant === "primary";
@@ -129,7 +132,7 @@ export function ActionButton({
             <Mark
               word={word}
               working={phase === "working"}
-              undoMs={action.undoMs}
+              undoMs={action.runsOut ? action.undoMs : undefined}
               icon={icon}
               color={color}
             />
@@ -151,12 +154,15 @@ function Mark({
 }: {
   word: ActionWord;
   working: boolean;
+  /** Missing when the offer does not run out. */
   undoMs?: number;
   icon?: SymbolName;
   color: string;
 }) {
   if (working) return <Ring phase="working" color={color} />;
-  if (word === "undo") return <Ring phase="undo" ms={undoMs} color={color} />;
+  if (word === "undo") {
+    return undoMs && <Ring phase="undo" ms={undoMs} color={color} />;
+  }
   if (word === "done" || word === "undone")
     return <Ring phase="done" color={color} />;
   const symbol = word === "retry" ? "exclamationmark.circle" : icon;
