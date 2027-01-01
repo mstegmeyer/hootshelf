@@ -470,7 +470,8 @@ test("places are added, renamed and moved where the books stand", async ({
   await placeMenu(page, "Home", "Add a place inside");
   await typeName(page, "Living room");
   await expect(shelf(page, "Home, Living room")).toBeVisible();
-  await expect(heading(page, "Living room")).toBeVisible();
+  // For a moment the name that was typed stands there as well.
+  await expect(heading(page, "Living room")).toHaveCount(1);
   // The empty heading is gone and nothing moves under the pointer any more.
   await expect(
     page.getByRole("button", { name: "Rename Home, Living room" }),
