@@ -1,0 +1,469 @@
+import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
+import {
+  HandHelping,
+  type LucideIcon,
+  Pencil,
+  Tag,
+  Target,
+  Upload,
+} from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent } from "../../components/ui/dialog";
+import {
+  type PickGroup,
+  type PickItem,
+  PickList,
+} from "../../components/ui/pick-list";
+import { Ring } from "../../components/ui/ring";
+import { BookCover } from "../books/book-cover";
+import type { LibraryItem } from "../library/queries";
+import type { AddBookSearch } from "../library/search";
+import { LendDialog } from "../loans/lend-panel";
+import { Avatar } from "../people/avatar";
+import { memberPage, personPage } from "../people/links";
+import { placeTranslate } from "../reading/book-reading";
+import { reachedText } from "../reading/reached-text";
+import { findGroups, type Group, type Hit } from "./find-groups";
+import { FindContext, type FindOptions } from "./use-find";
+import { useCommands, useResults } from "./use-results";
+
+const commandIcons: Record<string, LucideIcon> = {
+  upload: Upload,
+  hand: Pencil,
+  lend: HandHelping,
+  goal: Target,
+  genres: Tag,
+};
+
+const noAddSearch = {
+  add: undefined,
+  own: undefined,
+  start: undefined,
+  isbn: undefined,
+  title: undefined,
+  lookupIsbn: undefined,
+  byHand: undefined,
+} satisfies Record<keyof AddBookSearch, undefined>;
+
+const findButton = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-find]")].find((element) =>
+    element.checkVisibility(),
+  );
+
+/** The window "Find or add", above the pages. */
+export function FindProvider({ children }: { children: ReactNode }) {
+  const [isOpen, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [wish, setWish] = useState(false);
+  const [lending, setLending] = useState(false);
+  const opener = useRef<Element>(null);
+  /** The window that takes the focus after this one is elsewhere. */
+  const went = useRef(false);
+  /** The page on which the window comes back when "Add a book" closes. */
+  const resume = useRef<string>(null);
+  const find = useMemo(
+    () => ({
+      open: (options: FindOptions = {}) => {
+        opener.current = document.activeElement;
+        went.current = false;
+        resume.current = null;
+        setText(options.text ?? "");
+        setWish(options.wish ?? false);
+        setOpen(true);
+      },
+    }),
+    [],
+  );
+
+  const adding = useSearch({ from: "/_app" }).add;
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (adding) {
+      wasAdding.current = true;
+      return;
+    }
+    if (!wasAdding.current) return;
+    wasAdding.current = false;
+    if (resume.current === path) {
+      went.current = false;
+      setOpen(true);
+    }
+    resume.current = null;
+  }, [adding, path]);
+
+  const back = () => {
+    const before = opener.current;
+    return before instanceof HTMLElement &&
+      before !== document.body &&
+      before.isConnected &&
+      before.checkVisibility()
+      ? before
+      : findButton();
+  };
+  const closeFocus = () => {
+    const now = document.activeElement;
+    if (now?.closest('[role="dialog"]:not([data-leaving])')) {
+      return now as HTMLElement;
+    }
+    return went.current ? document.getElementById("main") : back();
+  };
+
+  return (
+    <FindContext value={find}>
+      {children}
+      <Dialog open={isOpen} onOpenChange={setOpen}>
+        <FindWindow
+          text={text}
+          onText={setText}
+          wish={wish}
+          closeFocus={closeFocus}
+          onLeave={(to) => {
+            went.current = to === "page";
+            resume.current = to === "add" ? path : null;
+            if (to === "lend") setLending(true);
+            setOpen(false);
+          }}
+        />
+      </Dialog>
+      <LendDialog open={lending} onOpenChange={setLending} returnFocus={back} />
+    </FindContext>
+  );
+}
+
+/** Keeps a sheet at the bottom above the soft keyboard. */
+function useAboveKeyboard() {
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const { style } = document.documentElement;
+    const measure = () => {
+      const below = window.innerHeight - view.height - view.offsetTop;
+      style.setProperty("--keyboard", `${Math.max(0, Math.round(below))}px`);
+    };
+    measure();
+    view.addEventListener("resize", measure);
+    view.addEventListener("scroll", measure);
+    return () => {
+      view.removeEventListener("resize", measure);
+      view.removeEventListener("scroll", measure);
+      style.removeProperty("--keyboard");
+    };
+  }, []);
+}
+
+type Leaving = "page" | "add" | "lend";
+
+type WindowProps = {
+  text: string;
+  onText: (text: string) => void;
+  wish: boolean;
+  closeFocus: () => HTMLElement | null | undefined;
+  onLeave: (to: Leaving) => void;
+};
+
+function FindWindow({ closeFocus, ...props }: WindowProps) {
+  const { t } = useTranslation("find");
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <DialogContent
+      title={t("title")}
+      layout="top"
+      bare
+      initialFocus={field}
+      closeFocus={closeFocus}
+    >
+      <Results {...props} field={field} />
+    </DialogContent>
+  );
+}
+
+function Results({
+  text,
+  onText,
+  wish,
+  onLeave,
+  field,
+}: Omit<WindowProps, "closeFocus"> & {
+  field: React.RefObject<HTMLInputElement | null>;
+}) {
+  const { t } = useTranslation([
+    "find",
+    "library",
+    "people",
+    "loans",
+    "genres",
+    "reading",
+    "audiobooks",
+  ]);
+  useAboveKeyboard();
+  const navigate = useNavigate();
+  const found = useResults(text);
+  const commands = useCommands({
+    upload: t("find:addFile"),
+    hand: t("find:byHandRow"),
+    lend: t("loans:lendBook"),
+    goal: t("find:goal"),
+    genres: t("genres:edit"),
+  });
+  const { catalogues } = found;
+
+  const addBook = (search: AddBookSearch) =>
+    void navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, ...noAddSearch, ...search, add: true }),
+      resetScroll: false,
+    });
+  const goTo = (go: () => Promise<void>) => {
+    onLeave("page");
+    void go();
+  };
+  const toBook = (bookId: string) =>
+    goTo(() => navigate({ to: "/books/$bookId", params: { bookId } }));
+
+  const run = (key: string) => {
+    if (key === "lend") return onLeave("lend");
+    if (key === "hand") {
+      onLeave("page");
+      return addBook({
+        byHand: found.q,
+        own: wish ? "reading-list" : undefined,
+      });
+    }
+    if (key === "upload") {
+      return goTo(() => navigate({ to: "/settings/import-ebooks" }));
+    }
+    if (key === "goal") return goTo(() => navigate({ to: "/journal" }));
+    goTo(() => navigate({ to: "/settings/genres" }));
+  };
+
+  const cover = (
+    book: LibraryItem | Extract<Hit, { kind: "open" }>["item"]["book"],
+  ) => (
+    <BookCover
+      id={book.id}
+      title={book.title}
+      authors={book.authors}
+      imageUrl={book.thumbnailUrl}
+      size="spine"
+      className="w-8 shrink-0"
+    />
+  );
+
+  const where = (item: LibraryItem) => {
+    if (item.lentTo !== null) {
+      return t("library:shelves.hasIt", { name: item.lentTo });
+    }
+    const place = item.locationPath.filter(Boolean).at(-1);
+    if (place) return place;
+    if (item.copyCount > 0) return undefined;
+    return t(item.ebook ? "find:where.ebook" : "find:where.audiobook");
+  };
+
+  const row = (hit: Hit): Omit<PickItem, "key"> => {
+    switch (hit.kind) {
+      case "open": {
+        const { book, page, time } = hit.item;
+        const listens =
+          book.audiobookFileId && (book.audiobookOnly || time !== null);
+        return {
+          label: book.title,
+          note: book.authors.join(", "),
+          picture: cover(book),
+          count: listens
+            ? t("audiobooks:listen")
+            : (reachedText(
+                {
+                  page,
+                  time,
+                  pageCount: book.pageCount,
+                  duration: book.duration,
+                },
+                placeTranslate(
+                  t as unknown as Parameters<typeof placeTranslate>[0],
+                ),
+              ) ?? undefined),
+          choose: () => toBook(book.id),
+        };
+      }
+      case "own":
+      case "suggested":
+        return {
+          label: hit.item.title,
+          note: hit.item.authors.join(", "),
+          picture: cover(hit.item),
+          count: where(hit.item),
+          choose: () => toBook(hit.item.id),
+        };
+      case "wished":
+        return {
+          label: hit.item.book.title,
+          note: hit.item.book.authors.join(", "),
+          picture: cover(hit.item.book),
+          count: t("find:where.wishlist"),
+          choose: () => toBook(hit.item.book.id),
+        };
+      case "all":
+        return {
+          label: t("find:all", { count: hit.total }),
+          accent: true,
+          choose: () =>
+            goTo(() => navigate({ to: "/library", search: { q: found.q } })),
+        };
+      case "person": {
+        const { id, name, member } = hit.person;
+        return {
+          label: name,
+          picture: <Avatar id={id} name={name} className="size-8 text-sm" />,
+          choose: () =>
+            goTo(() => navigate(member ? memberPage(id) : personPage(id))),
+        };
+      }
+      case "offered": {
+        const { candidate } = hit;
+        const choose = () => {
+          onLeave("add");
+          addBook({
+            ...(candidate.isbn13
+              ? { lookupIsbn: candidate.isbn13 }
+              : { title: candidate.title }),
+            own: hit.wish ? "reading-list" : undefined,
+          });
+        };
+        // The second row for one ISBN.
+        if (hit.isIsbn && hit.wish && !wish) {
+          return { label: t("find:toWishlist"), accent: true, choose };
+        }
+        return {
+          label: candidate.title,
+          note: [candidate.authors.join(", "), candidate.publishedYear]
+            .filter(Boolean)
+            .join(", "),
+          picture: (
+            <BookCover
+              id={candidate.isbn13 ?? candidate.title}
+              title={candidate.title}
+              authors={candidate.authors}
+              imageUrl={candidate.coverPreviewUrl}
+              size="spine"
+              className="w-8 shrink-0"
+            />
+          ),
+          count: `+ ${t("find:add")}`,
+          choose,
+        };
+      }
+      case "command": {
+        const { key, label } = hit.command;
+        const Icon = commandIcons[key] ?? Pencil;
+        return {
+          label: label || t("find:enterByHand"),
+          icon: <Icon aria-hidden size={18} className="shrink-0" />,
+          choose: () => run(key),
+        };
+      }
+    }
+  };
+
+  const headings: Record<Group["heading"], string> = {
+    open: t("find:openBooks"),
+    yours: t("find:yours"),
+    people: t("people:title"),
+    offered: t("find:addHeading"),
+    didYouMean: t("library:didYouMean"),
+    notListed: t("find:notListed"),
+    silent: t("find:silent"),
+    do: t("find:commands"),
+  };
+
+  const groups = findGroups({
+    q: found.q,
+    wish,
+    open: found.open,
+    owned: found.owned,
+    total: found.total,
+    wished: found.wished,
+    suggested: found.suggested,
+    people: found.people,
+    candidates: catalogues.candidates,
+    catalogueSilent: catalogues.silent,
+    settled: catalogues.settled,
+    commands,
+    held: found.held,
+  });
+  // Until one's own books are there for these words, those of before stay.
+  const last = useRef(groups);
+  if (found.answered) last.current = groups;
+  const shown: PickGroup[] = last.current.map((group) => ({
+    heading: headings[group.heading],
+    items: group.hits.map((hit) => {
+      const item = row(hit);
+      return {
+        ...item,
+        key: hit.key,
+        choose: found.answered ? item.choose : () => {},
+      };
+    }),
+  }));
+
+  const offeredCount = groups.find((group) => group.heading === "offered")?.hits
+    .length;
+  const said = useSaid(
+    found.q && found.answered && catalogues.settled
+      ? [
+          found.q,
+          t("find:mine", { count: found.total }),
+          offeredCount && t("find:toAdd", { count: offeredCount }),
+          catalogues.silent && t("find:silent"),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : null,
+  );
+
+  return (
+    <>
+      <PickList
+        label={t("find:title")}
+        search={{
+          label: t("find:title"),
+          placeholder: t("find:field"),
+          value: text,
+          onChange: onText,
+          inputRef: field,
+          enterKeyHint: "search",
+          large: true,
+          maxLength: 200,
+        }}
+        groups={shown}
+        holdsMark={found.answered}
+        empty={
+          catalogues.looking && (
+            <>
+              <Ring phase="working" />
+              {t("find:searching")}
+            </>
+          )
+        }
+      />
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+    </>
+  );
+}
+
+const saidAfterMs = 1000;
+
+/** What was found, once typing rests. */
+function useSaid(words: string | null) {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    setSaid("");
+    if (words === null) return;
+    const timer = setTimeout(() => setSaid(words), saidAfterMs);
+    return () => clearTimeout(timer);
+  }, [words]);
+  return said;
+}

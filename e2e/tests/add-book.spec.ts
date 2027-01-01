@@ -672,9 +672,7 @@ test("closing the dialog opened through the address returns focus to the Add boo
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("link", { name: "Add book", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("link", { name: "Add a book" })).toBeFocused();
 });
 
 test("discarding typed input also returns focus to the Add book control", async ({
@@ -688,7 +686,5 @@ test("discarding typed input also returns focus to the Add book control", async 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("link", { name: "Add book", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("link", { name: "Add a book" })).toBeFocused();
 });

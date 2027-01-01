@@ -13,17 +13,20 @@ export function ActiveFilters({
   q,
   filters,
   onChange,
+  onSearch,
   afterLast,
   className,
 }: {
   q: string | undefined;
   filters: Filter[];
   onChange: (changes: Partial<LibrarySearch>) => void;
+  /** Opens the field with the search in it. */
+  onSearch: () => void;
   /** Takes the focus when no other chip follows the one taken away. */
   afterLast: RefObject<HTMLElement | null>;
   className?: string;
 }) {
-  const { t } = useTranslation("library");
+  const { t } = useTranslation(["library", "find"]);
   const list = useRef<HTMLUListElement>(null);
   const chips = [
     ...(q
@@ -43,7 +46,18 @@ export function ActiveFilters({
   return (
     <ul ref={list} className={cn("flex flex-wrap gap-2", className)}>
       {chips.map((chip, index) => (
-        <li key={chip.key} className="min-w-0 max-w-full">
+        <li key={chip.key} className="flex min-w-0 max-w-full gap-1">
+          {chip.key === "q" && (
+            <Pill
+              pressed
+              {...notASwitch}
+              aria-label={t("find:changeSearch", { q: chip.name })}
+              onClick={onSearch}
+              className="h-(--h-usual) min-w-0"
+            >
+              <span className="truncate">{chip.name}</span>
+            </Pill>
+          )}
           <Pill
             pressed
             // It takes a filter away and is no switch.
@@ -52,14 +66,18 @@ export function ActiveFilters({
               filter: chip.label,
               value: chip.name,
             })}
+            data-clear
             onClick={() => {
-              const next = list.current?.querySelectorAll("button")[index + 1];
+              const next =
+                list.current?.querySelectorAll<HTMLElement>("[data-clear]")[
+                  index + 1
+                ];
               (next ?? afterLast.current)?.focus();
               onChange(chip.without);
             }}
-            className="h-(--h-usual) pr-2.5"
+            className={cn("h-(--h-usual)", chip.key !== "q" && "pr-2.5")}
           >
-            <span className="truncate">{chip.name}</span>
+            {chip.key !== "q" && <span className="truncate">{chip.name}</span>}
             <X aria-hidden size={15} className="shrink-0" />
           </Pill>
         </li>

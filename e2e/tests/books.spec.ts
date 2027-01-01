@@ -438,10 +438,7 @@ test("entering a taken ISBN by hand refuses it and links to that book", async ({
     copy: { locationId: home.id },
   });
   await page.goto("/library");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.getByRole("link", { name: "Add a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Name of the Rose");
@@ -460,10 +457,7 @@ test("a publication year beyond next year is not accepted by hand", async ({
 }) => {
   await setupAdmin(page);
   await page.goto("/library");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.getByRole("link", { name: "Add a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Far future");

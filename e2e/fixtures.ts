@@ -264,4 +264,19 @@ export async function addToBook(page: Page, name: string) {
   await page.getByRole("menuitem", { name }).click();
 }
 
+/** Opens "Find or add" and types `text` into its field. */
+export async function find(page: Page, text: string) {
+  const window = page.getByRole("dialog", { name: "Find or add" });
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await window.getByRole("combobox", { name: "Find or add" }).fill(text);
+  return window;
+}
+
+/** Gives the Library a search, as a link does but without loading the page. */
+export const searchInAddress = (page: Page, q: string) =>
+  page.evaluate((q) => {
+    history.pushState(null, "", `/library?q=${encodeURIComponent(q)}`);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, q);
+
 export { expect };

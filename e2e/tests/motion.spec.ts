@@ -327,8 +327,7 @@ async function expectSamePlace(
   expect(Math.hypot(off.x, off.y), JSON.stringify(off)).toBeLessThan(3);
 }
 
-const addBook = (page: Page) =>
-  page.getByRole("link", { name: "Add book", exact: true });
+const addBook = (page: Page) => page.getByRole("link", { name: "Add a book" });
 const addBookWindow = (page: Page) =>
   page.getByRole("dialog", { name: "Add a book" });
 const setGoal = (page: Page) => page.getByRole("button", { name: "Set goal" });

@@ -4,6 +4,7 @@ import {
   contentsRow,
   expect,
   rowAction,
+  searchInAddress,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -217,9 +218,7 @@ test.describe("on a computer", () => {
       .click();
     const pill = activity(page, "Writing a transcript");
     await expect(pill).toContainText(`${title}, 49%`);
-    await page
-      .getByRole("searchbox", { name: "Search the library" })
-      .fill("schnee lag");
+    await searchInAddress(page, "schnee lag");
     await expect(
       page.getByRole("region", { name: "In audiobooks" }),
     ).toContainText("Der Schnee lag tief.");

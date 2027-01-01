@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Search } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityPill } from "../../features/activity/activity-pill";
-import { cn } from "../../lib/cn";
-import { buttonVariants } from "../ui/button";
+import { useFind } from "../../features/find/use-find";
+import { Button } from "../ui/button";
 import { Thumb } from "../ui/segmented";
 import { type NavKey, navItems } from "./nav";
 
@@ -15,7 +15,8 @@ const barItems = barKeys.flatMap((key) =>
 
 /** The menu below `md`, a card that floats at the bottom of the window. */
 export function BottomBar() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common", "find"]);
+  const find = useFind();
   const last = useRef<HTMLElement>(null);
   return (
     <nav
@@ -49,18 +50,15 @@ export function BottomBar() {
             </li>
           ))}
         </ul>
-        <Link
-          to="."
-          search={(prev) => ({ ...prev, add: true })}
-          aria-label={t("nav.addBook")}
-          data-add-book
-          className={cn(
-            buttonVariants({ size: "big" }),
-            "w-[52px] shrink-0 px-0 forced-colors:border",
-          )}
+        <Button
+          size="big"
+          data-find
+          aria-label={t("find:title")}
+          onClick={() => find.open()}
+          className="w-[52px] shrink-0 px-0 forced-colors:border"
         >
-          <Plus aria-hidden size={24} strokeWidth={2} />
-        </Link>
+          <Search aria-hidden size={24} strokeWidth={2} />
+        </Button>
       </div>
     </nav>
   );

@@ -29,7 +29,7 @@ describe("shortcutFor", () => {
   });
 
   it("maps the keys", () => {
-    expect(shortcutFor(press("/"), closed)).toBe("search");
+    expect(shortcutFor(press("/"), closed)).toBe("find");
     expect(shortcutFor(press(" "), open)).toBe("toggle");
     expect(shortcutFor(press("k"), open)).toBe("toggle");
     expect(shortcutFor(press("ArrowLeft"), open)).toBe("back");
@@ -39,9 +39,33 @@ describe("shortcutFor", () => {
   });
 
   it("takes / with Shift too, as on German keyboards, but not ?", () => {
-    expect(shortcutFor(press("/", { shiftKey: true }), closed)).toBe("search");
+    expect(shortcutFor(press("/", { shiftKey: true }), closed)).toBe("find");
     expect(shortcutFor(press("?", { shiftKey: true }), open)).toBeNull();
     expect(shortcutFor(press("?"), closed)).toBeNull();
+  });
+
+  it("finds with Ctrl K, or Command K on a Mac, also while typing", () => {
+    const target = { ...body, tagName: "INPUT" };
+    const mac = { ...closed, mac: true };
+    expect(shortcutFor(press("k", { ctrlKey: true, target }), closed)).toBe(
+      "find",
+    );
+    expect(shortcutFor(press("k", { metaKey: true, target }), mac)).toBe(
+      "find",
+    );
+    // Ctrl K in a field on a Mac cuts the rest of the line.
+    expect(shortcutFor(press("k", { ctrlKey: true, target }), mac)).toBeNull();
+    expect(shortcutFor(press("k", { metaKey: true }), closed)).toBeNull();
+    for (const changes of [
+      { shiftKey: true },
+      { altKey: true },
+      { overlayOpen: true },
+      { defaultPrevented: true },
+    ]) {
+      expect(
+        shortcutFor(press("k", { ctrlKey: true, ...changes }), closed),
+      ).toBeNull();
+    }
   });
 
   it("leaves the player keys alone without an open book", () => {
@@ -70,7 +94,9 @@ describe("shortcutFor", () => {
   it("never fires with a modifier held", () => {
     for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const) {
       expect(shortcutFor(press("/", { [modifier]: true }), open)).toBeNull();
-      expect(shortcutFor(press("k", { [modifier]: true }), open)).toBeNull();
+      if (modifier !== "ctrlKey") {
+        expect(shortcutFor(press("k", { [modifier]: true }), open)).toBeNull();
+      }
       expect(
         shortcutFor(press("ArrowLeft", { [modifier]: true }), open),
       ).toBeNull();

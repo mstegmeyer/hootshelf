@@ -23,7 +23,7 @@ test("the bottom bar replaces the rail at phone size", async ({
   await setupAdmin(page);
   await page.goto("/library");
   const nav = page.getByRole("navigation", { name: "Main" });
-  const addBook = nav.getByRole("link", { name: "Add book" });
+  const find = nav.getByRole("button", { name: "Find or add" });
   const entry = (name: string) => nav.getByRole("link", { name, exact: true });
   const account = nav.getByRole("button", { name: /^Account: / });
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
@@ -36,17 +36,17 @@ test("the bottom bar replaces the rail at phone size", async ({
     expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(height - 10);
     for (const name of ["Library", "Reading", "Loans", "Statistics"])
       expect((await entry(name).boundingBox())?.height).toBe(52);
-    expect(await addBook.boundingBox()).toMatchObject({
+    expect(await find.boundingBox()).toMatchObject({
       width: 52,
       height: 52,
     });
     await expect(nav.getByRole("link")).toHaveCount(5);
-    await expect(nav.getByText("Add book")).toHaveCount(0);
+    await expect(nav.getByText("Find or add")).toHaveCount(0);
     await expect(account).toHaveCount(0);
   } else {
     expect(bar).toMatchObject({ x: 0, y: 0, width: 244, height });
     expect((await entry("Places").boundingBox())?.height).toBe(44);
-    await expect(nav.getByText("Add book")).toBeVisible();
+    await expect(nav.getByText("Find or add")).toBeVisible();
     await expect(account).toContainText(admin.name);
     const main = await page.getByRole("main").boundingBox();
     expect(main).toMatchObject({ x: 244, width: width - 244 - 10 });
@@ -58,8 +58,8 @@ test("the bottom bar replaces the rail at phone size", async ({
   await page.goto("/settings");
   await expect(nav.locator("[aria-current]")).toHaveCount(0);
 
-  await addBook.click();
-  await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
+  await find.click();
+  await expect(page.getByRole("dialog", { name: "Find or add" })).toBeVisible();
 });
 
 test("Windows contrast mode shows the current entry of the menu", async ({
@@ -126,8 +126,8 @@ for (const { path, late, role, name, subtitle } of [
   {
     path: "/library",
     late: "**/api/v1/books/summary",
-    role: "searchbox",
-    name: "Bibliothek durchsuchen",
+    role: "link",
+    name: "Buch hinzufügen",
     subtitle: "1 Buch, 1 davon verliehen",
   },
   {

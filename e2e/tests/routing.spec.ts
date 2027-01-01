@@ -25,9 +25,9 @@ test("deep-linking while signed out returns to the intended URL after sign-in", 
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/library\?q=dune$/);
-  await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue(
-    "dune",
-  );
+  await expect(
+    page.getByRole("button", { name: "Search “dune”: change" }),
+  ).toBeVisible();
 });
 
 test("unsafe external redirect query on /login is ignored", async ({
@@ -120,10 +120,7 @@ test("opening Add book preserves library filters and current route", async ({
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.getByRole("link", { name: "Add a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/library\?.*q=dune/);
@@ -134,11 +131,7 @@ test("opening Add book preserves library filters and current route", async ({
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page.goto("/loans");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/loans?add=true");
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/loans\?add=true$/);
 });
