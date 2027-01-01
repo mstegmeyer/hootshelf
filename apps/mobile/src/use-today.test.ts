@@ -44,3 +44,16 @@ it("asks again when the app comes back to the front", () => {
   stop();
   expect(app.listeners.size).toBe(0);
 });
+
+it("waits for the next midnight again after a sleep in which its timer stood still", () => {
+  const heard = vi.fn();
+  const stop = subscribeToday(heard);
+  vi.setSystemTime(new Date(2027, 0, 1, 23, 59, 30));
+  for (const listener of app.listeners) listener("active");
+  expect(heard).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(29_000);
+  expect(heard).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(1_000);
+  expect(heard).toHaveBeenCalledTimes(2);
+  stop();
+});

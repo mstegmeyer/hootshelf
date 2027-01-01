@@ -10,10 +10,14 @@ const msToMidnight = () => {
   );
 };
 
-/** Timers rest in the background, so the day is asked for on coming back too. */
+/**
+ * Timers rest in the background, and Android's stand still while the phone
+ * sleeps: on coming back the day is asked for and the wait begins anew.
+ */
 export function subscribeToday(listener: () => void) {
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const wait = () => {
+    clearTimeout(timer);
     timer = setTimeout(() => {
       listener();
       wait();
@@ -21,7 +25,9 @@ export function subscribeToday(listener: () => void) {
   };
   wait();
   const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "active") listener();
+    if (state !== "active") return;
+    listener();
+    wait();
   });
   return () => {
     clearTimeout(timer);
