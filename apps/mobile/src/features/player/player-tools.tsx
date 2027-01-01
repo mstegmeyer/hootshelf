@@ -1,6 +1,6 @@
 import {
   chapterAt,
-  clock,
+  countdown,
   type SleepTimer,
   sleepMinutesLeft,
   timeLeft,
@@ -77,7 +77,7 @@ function UntimedSleep({
   return (
     <Tool
       accessibilityLabel={t("player.sleepOnChapter")}
-      label={clock(timeLeft(left, session.rate))}
+      label={countdown(timeLeft(left, session.rate))}
       onPress={openSleep}
     >
       <Moon share={left / Math.max(1, end - start)} />
@@ -96,7 +96,7 @@ function TimedSleep({ until, span }: { until: number; span: number }) {
       accessibilityLabel={t("player.sleepOn", {
         time: format.length(sleepMinutesLeft(until, Date.now()) * 60_000),
       })}
-      label={clock(seconds * 1000)}
+      label={countdown(seconds * 1000)}
       onPress={openSleep}
     >
       <Moon share={(seconds * 1000) / Math.max(1, span)} />

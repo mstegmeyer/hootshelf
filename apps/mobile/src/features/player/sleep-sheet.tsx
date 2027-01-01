@@ -1,5 +1,5 @@
 import {
-  clock,
+  countdown,
   type SleepChoice,
   type SleepTimer,
   sleepPresets,
@@ -125,7 +125,7 @@ function StopsIn({ until }: { until: number }) {
   const seconds = useSecondsLeft(until);
   return (
     <Text style={styles.stopsIn}>
-      {t("player.sleepOn", { time: clock(seconds * 1000) })}
+      {t("player.sleepOn", { time: countdown(seconds * 1000) })}
     </Text>
   );
 }

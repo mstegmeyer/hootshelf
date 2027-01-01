@@ -37,7 +37,7 @@ export {
   todayIso,
   toIsoDate,
 } from "./dates.ts";
-export { clock, fromParts, toParts } from "./duration.ts";
+export { clock, countdown, fromParts, toParts } from "./duration.ts";
 export { epubLocator, fileMarks, totalAt } from "./epub-place.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
 export {
