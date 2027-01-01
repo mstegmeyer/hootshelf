@@ -304,7 +304,12 @@ export function PickList({
         </div>
       )}
       {above}
-      <div className={cn(!inline && "min-h-0 flex-1 overflow-y-auto")}>
+      <div
+        className={cn(
+          !inline && "min-h-0 flex-1 overflow-y-auto",
+          search?.large && "px-2.5 pb-3",
+        )}
+      >
         <div {...list}>
           {groups.map((group) =>
             group.heading ? (
