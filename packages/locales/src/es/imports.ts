@@ -31,6 +31,8 @@ export default {
     which: "¿Qué libro es?",
   },
   problems: {
+    edition_unanswered:
+      "Los catálogos no respondieron sobre la edición elegida",
     duplicate_file: "Ya está en la biblioteca",
     format_exists:
       "El libro correspondiente ya tiene un archivo en este formato",

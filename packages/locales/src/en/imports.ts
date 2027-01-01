@@ -29,6 +29,8 @@ const imports = {
     which: "Which book is it?",
   },
   problems: {
+    edition_unanswered:
+      "The catalogues did not answer for the edition you picked",
     duplicate_file: "Already in the library",
     format_exists: "The matching book has a file of this format already",
     unsupported_file: "Not an EPUB or PDF",

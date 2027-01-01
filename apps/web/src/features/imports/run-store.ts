@@ -20,6 +20,8 @@ export type Run =
       failures: Failure[];
       /** The books that got something, in the order they came. */
       arrived: Arrived[];
+      /** How many items of the folder still need a decision. */
+      undecided: number;
       /** The items that wait, are under way or arrived. */
       taken: ReadonlySet<string>;
       /** What broke it off. */
@@ -63,6 +65,8 @@ export type Draft = {
   /** What the catalogues say an item is, with the library's books of it. */
   offers: ReadonlyMap<string, { title: string; matches: BookMatch[] }>;
   failures: ReadonlyMap<string, Failure>;
+  /** Whether the catalogues did not answer and are asked no more. */
+  gaveUp: boolean;
 };
 
 const emptyDraft: Draft = {
@@ -70,6 +74,7 @@ const emptyDraft: Draft = {
   lookups: new Map(),
   offers: new Map(),
   failures: new Map(),
+  gaveUp: false,
 };
 /** Above the pages too: leaving one loses no decision. */
 const drafts = new Map<ImportKind, Draft>();
@@ -77,7 +82,7 @@ const drafts = new Map<ImportKind, Draft>();
 export const draftOf = (kind: ImportKind) => drafts.get(kind) ?? emptyDraft;
 
 /** Sets an item's entry in one of the draft's maps, or takes it out. */
-export function setInDraft<K extends keyof Draft>(
+export function setInDraft<K extends Exclude<keyof Draft, "gaveUp">>(
   kind: ImportKind,
   part: K,
   key: string,
@@ -90,6 +95,11 @@ export function setInDraft<K extends keyof Draft>(
   if (value === undefined) map.delete(key);
   else map.set(key, value);
   drafts.set(kind, { ...draft, [part]: map });
+  tell();
+}
+
+export function setGaveUp(kind: ImportKind, gaveUp: boolean) {
+  drafts.set(kind, { ...draftOf(kind), gaveUp });
   tell();
 }
 
@@ -151,9 +161,16 @@ export function useImportRun(kind: ImportKind) {
   const router = useRouter();
   const errorMessage = useErrorMessage();
   const run = useSyncExternalStore(subscribe, () => runOf(kind));
+  const isStopping = useSyncExternalStore(
+    subscribe,
+    () => runs.get(kind)?.isStopped ?? false,
+  );
+  const { t: tImports } = useTranslation("imports");
   useEffect(() => showOn(kind), [kind]);
   return {
     run,
+    /** A stop was asked for, and the book under way is not through yet. */
+    isStopping,
     /** `work` ends early once `isStopped`, and reports that as its last run. */
     start(
       work: (
@@ -164,13 +181,26 @@ export function useImportRun(kind: ImportKind) {
       const own = { run: choosing, isStopped: false };
       runs.set(kind, own);
       const isOver = () => runs.get(kind) !== own;
-      const titleOf = (run: Exclude<Run, { state: "choosing" }>) =>
-        run.state === "done" && run.added > 0
-          ? t("newBooks", {
-              count: run.added,
-              formatted: format.number(run.added),
-            })
+      const titleOf = (run: Exclude<Run, { state: "choosing" }>) => {
+        const came =
+          run.state === "done"
+            ? [
+                run.added > 0 &&
+                  t("newBooks", {
+                    count: run.added,
+                    formatted: format.number(run.added),
+                  }),
+                run.undecided > 0 &&
+                  tImports("groups.decision", {
+                    count: run.undecided,
+                    formatted: format.number(run.undecided),
+                  }),
+              ].filter(Boolean)
+            : [];
+        return came.length > 0
+          ? came.join(" · ")
           : t(kind, { count: run.count, formatted: format.number(run.count) });
+      };
       const report = (run: Run) => {
         if (isOver()) return;
         own.run = run;

@@ -1,4 +1,4 @@
-import { formatPath } from "@hootshelf/core";
+import { formatPath, isCertainMatch } from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -176,6 +176,7 @@ export function Question<T extends FolderItem>({
   item,
   described,
   lookup,
+  formats,
   onDecide,
   onChoose,
   children,
@@ -183,6 +184,8 @@ export function Question<T extends FolderItem>({
   item: T;
   described: Described;
   lookup: RowLookup<Candidate, unknown> | undefined;
+  /** Of the item's files. */
+  formats: (string | null)[];
   onDecide: (option: Option, candidate?: Picked) => void;
   onChoose: () => void;
   /** The search, while it is open. */
@@ -191,7 +194,16 @@ export function Question<T extends FolderItem>({
   const { t } = useTranslation("imports");
   const candidates = lookup?.state === "unsure" ? lookup.candidates : [];
   const isTaken = item.problem?.code === "format_exists";
-  const taken = isTaken ? item.matches[0]?.book : undefined;
+  // The server names no book with its refusal: it takes the first certain one.
+  const holding = item.matches.filter(({ files }) =>
+    files.some(({ format }) => formats.includes(format)),
+  );
+  const taken = isTaken
+    ? (
+        holding.find((match) => isCertainMatch(item.book.title, match)) ??
+        holding[0]
+      )?.book
+    : undefined;
 
   const matchAnswer = (match: BookMatch): Answer => {
     const place = match.copies.find((copy) => copy.location)?.location;
@@ -234,6 +246,7 @@ export function Question<T extends FolderItem>({
   ];
   return (
     <DecisionRow
+      id={item.key}
       title={described.title}
       question={t(isTaken ? "hereAlready" : "couldBe", {
         title: [described.title, ...described.lines].join(" · "),

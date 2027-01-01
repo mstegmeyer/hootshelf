@@ -31,6 +31,8 @@ export default {
     which: "Welk boek is het?",
   },
   problems: {
+    edition_unanswered:
+      "De catalogi hebben niet geantwoord voor de gekozen editie",
     duplicate_file: "Al in de bibliotheek",
     format_exists: "Het bijbehorende boek heeft al een bestand in dit formaat",
     unsupported_file: "Geen epub of pdf",

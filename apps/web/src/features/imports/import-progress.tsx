@@ -36,6 +36,8 @@ export function Progress({
   run,
   error,
   rest,
+  undecided,
+  problemText,
   onStop,
   onRest,
   onCheckAgain,
@@ -44,6 +46,9 @@ export function Progress({
   error: string | null;
   /** How many items are left in the folder. */
   rest: number;
+  /** How many of them need a decision. */
+  undecided: number;
+  problemText: (code: string) => string;
   onStop: () => void;
   onRest: () => void;
   onCheckAgain: () => void;
@@ -90,9 +95,27 @@ export function Progress({
       {run.state === "stopped" && <p>{t("stopped")}</p>}
       {error && <FormError>{error}</FormError>}
       {run.failures.length > 0 && (
-        <p>{t("failed", { count: run.failures.length })}</p>
+        <>
+          <p>{t("failed", { count: run.failures.length })}</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {run.failures.map(({ key, title, problem }) => (
+              <li key={key}>
+                <span className="font-semibold">{title}</span>{" "}
+                {problemText(problem.code)}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <Covers books={run.arrived} />
+      {undecided > 0 && (
+        <p>
+          {t("groups.decision", {
+            count: undecided,
+            formatted: format.number(undecided),
+          })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {run.added > 0 && (
           <Link to="/library" className={buttonVariants()}>

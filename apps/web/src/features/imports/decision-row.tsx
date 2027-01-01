@@ -10,11 +10,13 @@ export type Answer = {
 
 /** What a file says, and its possible answers, one tap each. */
 export function DecisionRow({
+  id,
   title,
   question,
   answers,
   children,
 }: {
+  id: string;
   title: string;
   question: string;
   answers: Answer[];
@@ -23,7 +25,7 @@ export function DecisionRow({
 }) {
   return (
     <li
-      data-decision
+      data-decision={id}
       aria-label={title}
       className="flex flex-col gap-3 border-border border-t px-4 py-3 first:border-t-0"
     >

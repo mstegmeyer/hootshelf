@@ -25,6 +25,7 @@ import {
   onDropImports,
   type Run,
   runOf,
+  setGaveUp,
   setInDraft,
 } from "./run-store";
 
@@ -83,10 +84,17 @@ export const lookupOf = <D>(draft: Draft, key: string) =>
 const asked = new Map<string, symbol>();
 const workers = new Map<ImportKind, Map<string, () => Promise<boolean>>>();
 
+/** The picks under way, and until when an import waits for each. */
+const picking = new Map<string, number>();
+
+/** So long an import waits for a lookup, and for an edition the user picked. */
+const lookupWaitMs = 10_000;
+
 function question(kind: ImportKind, key: string) {
   const id = `${kind}/${key}`;
   const own = Symbol();
   asked.set(id, own);
+  picking.delete(id);
   return () => asked.get(id) === own;
 }
 
@@ -133,13 +141,19 @@ export async function pick<
   const isCurrent = question(kind, item.key);
   workers.get(kind)?.delete(item.key);
   setLookup(kind, item.key, { state: "fetching" });
+  picking.set(`${kind}/${item.key}`, Date.now() + lookupWaitMs);
+  // The library may have the edition: its books then sort the item.
+  setInDraft(kind, "offers", item.key, candidate);
+  if (candidate.matches.length > 0) {
+    setInDraft(kind, "chosen", item.key, undefined);
+  }
   // Without its lookup, the edition has what the search says.
   const full = candidate.isbn13
     ? await lookupIsbn(candidate.isbn13).catch(() => null)
     : null;
   if (!isCurrent()) return;
+  picking.delete(`${kind}/${item.key}`);
   setLookup(kind, item.key, source.picked(item, candidate, full, candidates));
-  setInDraft(kind, "offers", item.key, candidate);
 }
 
 /** Back to what the files say, and to what the user had before. */
@@ -163,6 +177,7 @@ export function want<
 >(source: Source<T, D>, items: readonly T[]) {
   const { kind } = source;
   const draft = draftOf(kind);
+  if (draft.gaveUp) return;
   const running = workers.get(kind);
   const queue = running ?? new Map<string, () => Promise<boolean>>();
   for (const item of items) {
@@ -186,30 +201,44 @@ export function want<
       return ask();
     },
     () => workers.get(kind) !== queue,
-  ).then(() => {
-    if (workers.get(kind) === queue) workers.delete(kind);
+  ).then((gaveUp) => {
+    if (workers.get(kind) !== queue) return;
+    workers.delete(kind);
+    if (gaveUp) setGaveUp(kind, true);
   });
+}
+
+/** Asks anew about what the catalogues did not answer for. */
+export function askAgain(kind: ImportKind) {
+  for (const [key, lookup] of draftOf(kind).lookups) {
+    if (lookup.state === "failed" && lookup.reason === "unavailable") {
+      forget(kind, key);
+      asked.delete(`${kind}/${key}`);
+    }
+  }
+  setGaveUp(kind, false);
 }
 
 /** Forgets all that was asked, for a look into the folder anew. */
 export function dropLookups(kind: ImportKind) {
   workers.delete(kind);
   for (const id of asked.keys()) {
-    if (id.startsWith(`${kind}/`)) asked.delete(id);
+    if (id.startsWith(`${kind}/`)) {
+      asked.delete(id);
+      picking.delete(id);
+    }
   }
 }
 
 onDropImports.push(() => {
   workers.clear();
   asked.clear();
+  picking.clear();
 });
 
 const isLookedUp = (kind: ImportKind, key: string) =>
   !workers.get(kind)?.has(key) &&
   draftOf(kind).lookups.get(key)?.state !== "fetching";
-
-/** So long an import waits for a lookup, before it takes the files' details. */
-const lookupWaitMs = 10_000;
 
 type Progress = {
   count: number;
@@ -217,19 +246,19 @@ type Progress = {
   added: number;
   failures: { key: string; title: string; problem: { code: string } }[];
   arrived: Arrived[];
+  undecided: number;
   taken: Set<string>;
 };
 
-type Job<T> = { queue: Queued[]; items: Map<string, T>; progress: Progress };
+type Job<T> = {
+  queue: Queued[];
+  items: Map<string, T>;
+  /** All the folder's items, of which some may still need a decision. */
+  folder: readonly T[];
+  progress: Progress;
+};
 
 const jobs = new Map<ImportKind, Job<never>>();
-
-const noAnswer: Answer<Candidate> = {
-  foundBy: null,
-  match: null,
-  candidates: [],
-  doubtfulIsbns: [],
-};
 
 /** The item as it is sent now; null when it needs a decision after all. */
 function choiceFor<T extends FolderItem, D extends { coverUrl: string | null }>(
@@ -253,10 +282,9 @@ function choiceFor<T extends FolderItem, D extends { coverUrl: string | null }>(
       authors: found?.book.authors ?? authors,
     };
   }
-  let details = lookup ? detailsOf(lookup) : null;
-  if (!isLookedUp(source.kind, item.key)) {
-    details = detailsOf(source.lookedUp(item, noAnswer));
-  }
+  // Without details, the server looks the book up itself.
+  const details =
+    lookup && isLookedUp(source.kind, item.key) ? detailsOf(lookup) : null;
   const shown = details as { title?: string; authors?: string[] } | null;
   return {
     choice: { key: item.key, action: "new", ...(details && { details }) },
@@ -269,19 +297,30 @@ function choiceFor<T extends FolderItem, D extends { coverUrl: string | null }>(
 export function enqueue<T extends FolderItem>(
   kind: ImportKind,
   items: readonly T[],
+  folder: readonly T[],
 ) {
   const job = jobs.get(kind) as Job<T> | undefined;
   if (!job || runOf(kind).state !== "running") return false;
-  add(job, items);
+  job.folder = folder;
+  add(kind, job, items);
   return true;
 }
 
-function add<T extends FolderItem>(job: Job<T>, items: readonly T[]) {
+function add<T extends FolderItem>(
+  kind: ImportKind,
+  job: Job<T>,
+  items: readonly T[],
+) {
   const until = Date.now() + lookupWaitMs;
   for (const item of items) {
     if (job.progress.taken.has(item.key)) continue;
     job.items.set(item.key, item);
-    job.queue.push({ key: item.key, until });
+    // A pick has its own time, and another when it is tried again.
+    const pickedUntil = picking.get(`${kind}/${item.key}`) ?? 0;
+    job.queue.push({
+      key: item.key,
+      until: pickedUntil > Date.now() ? pickedUntil : until,
+    });
     job.progress.taken = new Set(job.progress.taken).add(item.key);
     job.progress.count += 1;
   }
@@ -297,25 +336,47 @@ export async function importFolder<
   queryClient: QueryClient,
   report: (run: Run) => void,
   isStopped: () => boolean,
+  folder: readonly T[] = items,
 ) {
   const { kind } = source;
   const job: Job<T> = {
     queue: [],
     items: new Map(),
+    folder,
     progress: {
       count: 0,
       done: 0,
       added: 0,
       failures: [],
       arrived: [],
+      undecided: 0,
       taken: new Set(),
     },
   };
   jobs.set(kind, job as unknown as Job<never>);
-  add(job, items);
+  add(kind, job, items);
   const { progress } = job;
-  const tell = (state: "running" | "stopped" | "done", error?: Error) =>
+  const needsDecision = (item: T) => {
+    const draft = draftOf(kind);
+    const { key } = item;
+    return (
+      !progress.taken.has(key) &&
+      !draft.failures.has(key) &&
+      groupOf(
+        offered(source, item, draft),
+        lookupOf(draft, key),
+        draft.chosen.get(key),
+      ) === "decision"
+    );
+  };
+  const tell = (state: "running" | "stopped" | "done", error?: Error) => {
+    // Once it ends, only what arrived is not the folder's any more.
+    if (state !== "running") {
+      progress.taken = new Set(progress.arrived.map(({ key }) => key));
+    }
+    progress.undecided = job.folder.filter(needsDecision).length;
     report({ state, ...progress, ...(error && { error }) });
+  };
   tell("running");
 
   const send = async (key: string) => {
@@ -325,6 +386,18 @@ export async function importFolder<
       progress.taken = new Set(progress.taken);
       progress.taken.delete(key);
       progress.count -= 1;
+      tell("running");
+      return;
+    }
+    const fail = (problem: { code: string }) => {
+      const failure = { key, title: sent.title, problem };
+      progress.failures = [...progress.failures, failure];
+      setInDraft(kind, "failures", key, failure);
+    };
+    // An edition the user picked is never left out unsaid.
+    if (sent.choice.action === "new" && picking.has(`${kind}/${key}`)) {
+      progress.done += 1;
+      fail({ code: "edition_unanswered" });
       tell("running");
       return;
     }
@@ -345,13 +418,15 @@ export async function importFolder<
           coverUrl: book?.coverUrl ?? null,
         },
       ];
+      // A later file at the same path is another book.
+      workers.get(kind)?.delete(key);
+      asked.delete(`${kind}/${key}`);
+      picking.delete(`${kind}/${key}`);
       for (const part of ["chosen", "lookups", "offers", "failures"] as const) {
         setInDraft(kind, part, key, undefined);
       }
     } else if (result?.error) {
-      const failure = { key, title: sent.title, problem: result.error };
-      progress.failures = [...progress.failures, failure];
-      setInDraft(kind, "failures", key, failure);
+      fail(result.error);
     }
     tell("running");
   };

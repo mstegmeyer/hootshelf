@@ -83,7 +83,12 @@ function GroupSection({
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`${id}-title`} className="font-serif text-xl">
+        <h3
+          id={`${id}-title`}
+          data-group
+          tabIndex={-1}
+          className="font-serif text-xl"
+        >
           {title}
         </h3>
         {tag && <span className="text-ink-muted text-sm">{tag}</span>}

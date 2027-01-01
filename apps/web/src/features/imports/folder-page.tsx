@@ -23,6 +23,7 @@ import { useSettingsTitle } from "../settings/settings-title";
 import { chosenOption, type Option } from "./choices";
 import { EditionSearch } from "./edition-search";
 import {
+  askAgain,
   dropLookups,
   enqueue,
   type FolderItem,
@@ -93,6 +94,7 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   coverPicker?: boolean;
 }) {
   const { t } = useTranslation("imports");
+  const { t: tCommon } = useTranslation();
   const format = useFormat();
   const toast = useToast();
   useSettingsTitle(title);
@@ -100,7 +102,7 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   const errorMessage = useErrorMessage();
   const { kind } = source;
   const draft = useDraft(kind);
-  const { run, start, stop, clear } = useImportRun(kind);
+  const { run, isStopping, start, stop, clear } = useImportRun(kind);
   const { hasNextPage, isFetching, isError, fetchNextPage } = items;
   const [searching, setSearching] = useState<string | null>(null);
   const [coverOf, setCoverOf] = useState<string | null>(null);
@@ -116,16 +118,18 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   const list = (items.data?.pages.flatMap((page) => page.items) ?? []).map(
     (item) => offered(source, item, draft),
   );
+  const taken = run.state === "choosing" ? null : run.taken;
   useEffect(() => {
     want(
       source,
-      list.filter((item) => chosenOption(item, draft.chosen) === "new"),
+      list.filter(
+        (item) =>
+          !taken?.has(item.key) && chosenOption(item, draft.chosen) === "new",
+      ),
     );
   });
 
   const isRunning = run.state === "running";
-  const isEnded = run.state === "done" || run.state === "stopped";
-  const taken = run.state === "choosing" ? null : run.taken;
   const groups: Record<Group, T[]> = {
     ready: [],
     decision: [],
@@ -142,6 +146,26 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   const ready = groups.ready.filter(
     (item) => chosenOption(item, draft.chosen) !== "skip",
   );
+  // An import that only found questions has no end of its own to show.
+  const isOnlyQuestions =
+    run.state === "done" &&
+    run.added === 0 &&
+    run.failures.length === 0 &&
+    !run.error &&
+    groups.decision.length > 0;
+  const isEnded =
+    !isOnlyQuestions && (run.state === "done" || run.state === "stopped");
+  useEffect(() => {
+    if (!isOnlyQuestions) return;
+    clear();
+    // Safari leaves it with the page's main part when a button is clicked.
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.id === "main") {
+      document
+        .querySelector<HTMLElement>("[data-decision] button")
+        ?.focus({ preventScroll: true });
+    }
+  });
 
   const checkAgain = () => {
     dropLookups(kind);
@@ -151,10 +175,10 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   };
 
   const startImport = () => {
-    if (enqueue(kind, ready)) return;
+    if (enqueue(kind, ready, list)) return;
     start(async (report, isStopped) => {
       try {
-        await importFolder(source, ready, queryClient, report, isStopped);
+        await importFolder(source, ready, queryClient, report, isStopped, list);
       } finally {
         await Promise.all([
           invalidate(queryClient, "catalogue"),
@@ -172,10 +196,16 @@ export function FolderPage<T extends FolderItem, D extends Details>({
     return { lookup, isNew, shown, ...describe(item, shown) };
   };
 
+  const problemOf = (code: string) =>
+    code === "edition_unanswered"
+      ? t("problems.edition_unanswered")
+      : problemText(code);
+
   /** Takes the answer, and offers to take it back. */
   const decide = (
     item: T,
-    option: Option,
+    /** None leaves it to what the library has of the picked edition. */
+    option: Option | undefined,
     candidate?: { pick: Candidate; candidates: Candidate[] },
   ) => {
     const { key } = item;
@@ -184,6 +214,11 @@ export function FolderPage<T extends FolderItem, D extends Details>({
       lookup: draftOf(kind).lookups.get(key),
       offer: draftOf(kind).offers.get(key),
     };
+    const rows = () => [
+      ...document.querySelectorAll<HTMLElement>("[data-decision]"),
+    ];
+    // Not by the focus: Safari gives a clicked button none.
+    const index = rows().findIndex((row) => row.dataset.decision === key);
     flushSync(() => {
       setSearching(null);
       setInDraft(kind, "chosen", key, option);
@@ -191,9 +226,20 @@ export function FolderPage<T extends FolderItem, D extends Details>({
         void pick(source, item, candidate.pick, candidate.candidates);
       }
     });
-    document
-      .querySelector<HTMLElement>("[data-decision] button, [data-import]")
-      ?.focus({ preventScroll: true });
+    const next =
+      rows()[Math.max(index, 0)]?.querySelector("button") ??
+      document.querySelector<HTMLElement>("[data-import]") ??
+      document.querySelector<HTMLElement>("[data-group]") ??
+      document.getElementById("main");
+    next?.focus({ preventScroll: true });
+    const now = draftOf(kind);
+    const isStillOpen =
+      groupOf(
+        offered(source, item, now),
+        lookupOf(now, key),
+        now.chosen.get(key),
+      ) === "decision";
+    if (isStillOpen) return;
     toast({
       message: option === "skip" ? t("leftOut") : t("oneMore"),
       undo: {
@@ -216,7 +262,8 @@ export function FolderPage<T extends FolderItem, D extends Details>({
         candidates={candidates}
         onPick={(candidate) => {
           if (groups.decision.includes(item)) {
-            decide(item, "new", { pick: candidate, candidates });
+            const option = candidate.matches.length > 0 ? undefined : "new";
+            decide(item, option, { pick: candidate, candidates });
           } else {
             setSearching(null);
             void pick(source, item, candidate, candidates);
@@ -308,6 +355,7 @@ export function FolderPage<T extends FolderItem, D extends Details>({
               item={item}
               described={describe(item, null)}
               lookup={lookup}
+              formats={source.formatsOf(item)}
               onDecide={(option, candidate) => decide(item, option, candidate)}
               onChoose={() => setSearching(item.key)}
             >
@@ -329,7 +377,7 @@ export function FolderPage<T extends FolderItem, D extends Details>({
             <TroubleRow
               key={item.key}
               described={describe(item, null)}
-              text={problemText(code ?? "other")}
+              text={problemOf(code ?? "other")}
             />
           );
         }),
@@ -372,6 +420,7 @@ export function FolderPage<T extends FolderItem, D extends Details>({
               data-import
               size="big"
               blocked={hasNextPage}
+              pending={isRunning && isStopping}
               onClick={startImport}
             >
               {count(isRunning ? "importMore" : "start", ready.length)}
@@ -390,12 +439,14 @@ export function FolderPage<T extends FolderItem, D extends Details>({
   return (
     <>
       <PartHeader title={title} subtitle={subtitle} />
-      {run.state !== "choosing" && (
+      {run.state !== "choosing" && !isOnlyQuestions && (
         <Progress
           run={run}
           error={run.error ? errorMessage(run.error) : null}
           onStop={stop}
           rest={list.filter(({ key }) => !run.taken.has(key)).length}
+          undecided={groups.decision.length}
+          problemText={problemOf}
           onRest={() => {
             clear();
             void items.refetch();
@@ -437,6 +488,18 @@ export function FolderPage<T extends FolderItem, D extends Details>({
             ) : (
               <p className="mb-3 text-ink-muted text-sm">{t("reading")}</p>
             ))}
+          {draft.gaveUp && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+              <p>{t("fetch.unavailable")}</p>
+              <Button
+                variant="secondary"
+                size="small"
+                onClick={() => askAgain(kind)}
+              >
+                {tCommon("errors.retry")}
+              </Button>
+            </div>
+          )}
           {note && <p className="mb-3 text-ink-muted text-sm">{note}</p>}
           {groupsShown}
         </>

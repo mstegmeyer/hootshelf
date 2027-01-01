@@ -661,9 +661,18 @@ test("an import is started without waiting for the last lookup", async ({
   );
   await page.route("**/api/v1/uploads/import-batch/lookup*", () => {});
   await page.goto("/settings/import-ebooks");
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    if (request.url().endsWith("/import-batch")) {
+      sent.push(...request.postDataJSON().items);
+    }
+  });
   await importButton(page, "Import 2 books").click();
   await expect(page.getByText("Imported 1 of 2")).toBeVisible();
   await expect(arrived(page, 2)).toBeVisible({ timeout: 20_000 });
+  // Without details the server looks the book up itself.
+  expect(sent).toContainEqual({ key: "a.epub", action: "new" });
   const res = await page.request.get("/api/v1/books?q=Hanging");
   expect((await res.json()).items).toHaveLength(1);
 });
@@ -716,4 +725,260 @@ test("looking a row up again and checking again keep the focus", async ({
   checked.resolve();
   await expect(check).not.toHaveAttribute("aria-busy", "true");
   await expect(check).toBeFocused();
+});
+
+test("picking an edition the library has adds the file to its book", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Der Vorleser",
+    authors: ["Bernhard Schlink"],
+    isbns: ["9783257229530"],
+    copy: {},
+  });
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "book.epub"),
+    buildEpub({ title: "Vorleser", authors: ["Unknown"] }),
+  );
+
+  await page.goto("/settings/import-ebooks");
+  await row(page, "could be one of these")
+    .getByRole("button", { name: /9783257229530/ })
+    .click();
+  await showReady(page);
+  await expect(row(page, "EPUB")).toContainText("Add to “Der Vorleser”");
+  await importButton(page, "Import 1 book").click();
+  await expect(arrived(page, 1)).toBeVisible();
+  const res = await page.request.get("/api/v1/books?q=Vorleser");
+  expect((await res.json()).items).toHaveLength(1);
+});
+
+test("the link to replace a file names the book that has the format", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const match = (id: string, title: string, format: string) => ({
+    book: { id, title, authors: [], isbns: [], coverUrl: null },
+    reason: "title_author",
+    copies: [],
+    files: [{ format }],
+  });
+  await page.route("**/api/v1/uploads/import-batch?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            key: "dune.epub",
+            files: [{ path: "dune.epub", format: "epub", size: 1 }],
+            book: {
+              title: "Dune",
+              authors: [],
+              isbns: [],
+              language: null,
+              description: null,
+              publishedYear: null,
+              genreId: null,
+              series: null,
+            },
+            fromCalibre: false,
+            importFolder: "ebook",
+            coverUrl: null,
+            duplicateOf: null,
+            matches: [
+              match("1", "Dune Messiah", "pdf"),
+              match("2", "Dune", "epub"),
+            ],
+            proposal: "skip",
+            bookId: null,
+            problem: { code: "format_exists", message: "" },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/settings/import-ebooks");
+  await expect(
+    page.getByRole("link", { name: "Replace its file on the page of Dune" }),
+  ).toHaveAttribute("href", "/books/2");
+});
+
+test("a book that failed is named at the end, and the decisions stay", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const title of ["Alpha", "Beta", "Gamma"]) {
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: [] }),
+    );
+  }
+  await page.route("**/api/v1/uploads/import-batch", (route) => {
+    const [{ key }] = route.request().postDataJSON().items;
+    return key === "Beta.epub"
+      ? route.fulfill({
+          json: {
+            results: [{ key, bookId: null, error: { code: "isbn_taken" } }],
+          },
+        })
+      : route.fallback();
+  });
+
+  await page.goto("/settings/import-ebooks");
+  await showReady(page);
+  await page.getByRole("button", { name: "Leave it out: Gamma" }).click();
+  await importButton(page, "Import 2 books").click();
+  await expect(arrived(page, 1)).toBeVisible();
+  await expect(row(page, "Beta")).toContainText("Another book has this ISBN");
+  await page.getByRole("button", { name: "Back to the rest" }).click();
+  await showReady(page);
+  await expect(row(page, "Gamma")).toContainText("Left out");
+  await expect(
+    page.getByRole("region", { name: "1 cannot be read." }),
+  ).toContainText("Beta");
+});
+
+test("nothing joins a stopped import, and what it did not send stays", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const title of ["Alpha", "Beta", "Gamma"]) {
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: [] }),
+    );
+  }
+  const sent = Promise.withResolvers<void>();
+  let posts = 0;
+  await page.route("**/api/v1/uploads/import-batch", async (route) => {
+    posts += 1;
+    await sent.promise;
+    await route.fallback();
+  });
+
+  await page.goto("/settings/import-ebooks");
+  await showReady(page);
+  await page.getByRole("button", { name: "Leave it out: Gamma" }).click();
+  await importButton(page, "Import 2 books").click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Put it back in: Gamma" }).click();
+  const more = importButton(page, "Import 1 more");
+  await expect(more).toHaveAttribute("aria-busy", "true");
+  await more.click({ force: true });
+  sent.resolve();
+  await expect(arrived(page, 1)).toBeVisible();
+  expect(posts).toBe(1);
+  await page.getByRole("button", { name: "Back to the rest" }).click();
+  await expect(importButton(page, "Import 2 books")).toBeVisible();
+});
+
+test("a book that turns unsure during the import is asked about", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "doubt.epub"),
+    buildEpub({ ...vorleser, authors: ["Unknown"] }),
+  );
+  const asked = Promise.withResolvers<void>();
+  await page.route("**/api/v1/uploads/import-batch/lookup*", async (route) => {
+    await asked.promise;
+    await route.continue();
+  });
+
+  await page.goto("/settings/import-ebooks");
+  await importButton(page, "Import 1 book").click();
+  await expect(page.getByText("Imported 0 of 1")).toBeVisible();
+  asked.resolve();
+  const question = row(page, "could be one of these");
+  await expect(question.getByRole("button").first()).toBeFocused();
+  await expect(page.getByRole("heading", { name: /new book/ })).toBeHidden();
+});
+
+test("the end of an import says what still needs a decision", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  fillWithOneDoubt(ebookDir);
+  const asked = Promise.withResolvers<void>();
+  await page.route("**/api/v1/uploads/import-batch/lookup*", async (route) => {
+    await asked.promise;
+    await route.continue();
+  });
+  await page.goto("/settings/import-ebooks");
+  await importButton(page, "Import 4 books").click();
+  await expect(page.getByText("Imported 3 of 4")).toBeVisible();
+  asked.resolve();
+  await expect(arrived(page, 3)).toBeVisible();
+  await expect(
+    page.getByText("1 needs a decision.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to the rest" }).click();
+  await expect(row(page, "could be one of these")).toBeVisible();
+});
+
+test("the focus goes to the next decision", async ({ page, ebookDir }) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const name of ["a", "b", "c"]) {
+    writeFileSync(
+      join(importDir, `${name}.epub`),
+      buildEpub({ ...vorleser, authors: [`Unknown ${name}`] }),
+    );
+  }
+  await page.goto("/settings/import-ebooks");
+  await expect(
+    page.getByRole("heading", { name: "3 need a decision." }),
+  ).toBeVisible();
+  const questions = page.locator("[data-decision]");
+  await questions
+    .nth(1)
+    .getByRole("button", { name: "It is a new book" })
+    .click();
+  await expect(questions).toHaveCount(2);
+  await expect(questions.nth(1).getByRole("button").first()).toBeFocused();
+  await questions.nth(1).getByRole("button", { name: "Leave it out" }).click();
+  await expect(importButton(page, "Import 1 book")).toBeFocused();
+});
+
+test("catalogues that do not answer are asked again only on request", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const title of ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]) {
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: ["Ada Author"] }),
+    );
+  }
+  let asked = 0;
+  await page.route("**/api/v1/uploads/import-batch/lookup*", (route) => {
+    asked += 1;
+    return route.fulfill({ status: 429 });
+  });
+  await page.goto("/settings/import-ebooks");
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  await showReady(page);
+  await page.getByRole("button", { name: "Leave it out: Alpha" }).click();
+  expect(asked).toBe(3);
+  await again.click();
+  await expect.poll(() => asked).toBe(6);
 });

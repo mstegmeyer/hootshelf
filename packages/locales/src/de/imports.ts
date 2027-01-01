@@ -32,6 +32,8 @@ export default {
     which: "Welches Buch ist es?",
   },
   problems: {
+    edition_unanswered:
+      "Für die gewählte Ausgabe haben die Kataloge nicht geantwortet",
     duplicate_file: "Schon in der Bibliothek",
     format_exists: "Das passende Buch hat schon eine Datei in diesem Format",
     unsupported_file: "Kein EPUB oder PDF",
