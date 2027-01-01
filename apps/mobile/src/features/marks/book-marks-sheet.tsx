@@ -3,6 +3,7 @@ import {
   type MarkFilter,
   markList,
   marksMarkdown,
+  startingWho,
 } from "@hootshelf/core";
 import { FlashList } from "@shopify/flash-list";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -20,7 +21,6 @@ import type { Mark, SharedHighlight } from "../../data/marks.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { coverColor } from "../books/cover-place.ts";
 import { useSession } from "../session/session.ts";
 import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { readableColumn } from "../shell/layout.ts";
@@ -28,6 +28,7 @@ import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { useSheetBottom } from "../shell/sheet.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { Avatar } from "../you/avatar.tsx";
 import { exportMarks } from "./export-marks.ts";
 import { OwnMarkCard, SharedMarkCard } from "./mark-card.tsx";
 import { NoMarks } from "./mark-list.tsx";
@@ -47,7 +48,9 @@ export function BookMarksSheet() {
   const { t } = useTranslation("marks");
   const { number } = useFormat();
   const { bookId } = useLocalSearchParams<{ bookId: string }>();
-  const userId = useSession().user?.id ?? "";
+  const user = useSession().user;
+  const userId = user?.id ?? "";
+  const userName = user?.name ?? "";
   const book = useLocalData((db) => getBook(db, bookId, userId));
   const stored = useMarks(bookId);
   const { shared, sharers } = useShared(bookId);
@@ -56,8 +59,8 @@ export function BookMarksSheet() {
   const jump = useMarkJump(bookId, book?.files ?? [], () => router.back());
   const { notice, show } = useNotice();
   const [removed, setRemoved] = useState("");
-  // Not kept beyond the page: what others shared stays unread until asked for.
-  const [who, setWho] = useState<readonly string[]>([me]);
+  // Null until a face is pressed.
+  const [picked, setPicked] = useState<readonly string[] | null>(null);
   const [chosenKind, setKind] = useState<MarkFilter["kind"]>("all");
   // The card being written on stays, also when its mark is removed elsewhere.
   const [writing, setWriting] = useState<Mark | null>(null);
@@ -85,6 +88,7 @@ export function BookMarksSheet() {
     writing && !stored.some(({ id }) => id === writing.id)
       ? [...stored, writing]
       : stored;
+  const who = picked ?? startingWho(mine.length, sharers);
   const chosenShared = shared.filter(({ userId }) => who.includes(userId));
   const highlighted =
     (who.includes(me) && mine.some(({ kind }) => kind === "highlight")) ||
@@ -123,10 +127,8 @@ export function BookMarksSheet() {
       : null;
 
   const toggle = (id: string) =>
-    setWho((chosen) =>
-      chosen.includes(id)
-        ? chosen.filter((other) => other !== id)
-        : [...chosen, id],
+    setPicked(
+      who.includes(id) ? who.filter((other) => other !== id) : [...who, id],
     );
   const face = ({ id, name, count }: Sharer) => {
     const chosen = who.includes(id);
@@ -142,16 +144,12 @@ export function BookMarksSheet() {
         onPress={() => toggle(id)}
         style={[styles.face, chosen && styles.chosenFace]}
       >
-        <View
-          style={[
-            styles.avatar,
-            { backgroundColor: coverColor(id === me ? userId : id) },
-          ]}
-        >
-          <Text style={styles.initial} allowFontScaling={false}>
-            {name.charAt(0).toUpperCase()}
-          </Text>
-        </View>
+        <Avatar
+          id={id === me ? userId : id}
+          // Your letter, not that of "You".
+          name={id === me ? userName : name}
+          size={30}
+        />
         <Text style={styles.faceName}>{label}</Text>
       </Pressable>
     );
@@ -248,7 +246,7 @@ export function BookMarksSheet() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           <NoMarks
-            text={t("emptyReading")}
+            text={t(highlightsOffered ? "emptyBoth" : "emptyReading")}
             colors={{
               ink: colors.ink,
               muted: colors.inkMuted,
@@ -297,14 +295,6 @@ const themedStyles = themed((colors) =>
       borderColor: colors.accent,
       backgroundColor: colors.raised,
     },
-    avatar: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    initial: { fontSize: 14, fontWeight: "600", color: colors.white },
     faceName: {
       flexShrink: 1,
       fontSize: 15,

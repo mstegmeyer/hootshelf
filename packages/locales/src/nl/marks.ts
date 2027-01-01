@@ -19,6 +19,7 @@ export default {
   empty: "Nog geen bladwijzers",
   emptyReading:
     "Tik tijdens het lezen op de bladwijzer om een pagina te onthouden.",
+  emptyBoth: "Hier verschijnen je bladwijzers en markeringen.",
   emptyListening:
     "Tik tijdens het luisteren op de bladwijzer om een moment te onthouden.",
   failed: "De bladwijzer kon niet worden opgeslagen.",

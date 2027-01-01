@@ -19,6 +19,7 @@ export default {
   empty: "Noch keine Lesezeichen",
   emptyReading:
     "Tippe beim Lesen auf das Lesezeichen, um dir eine Seite zu merken.",
+  emptyBoth: "Hier erscheinen deine Lesezeichen und Markierungen.",
   emptyListening:
     "Tippe beim Hören auf das Lesezeichen, um dir eine Stelle zu merken.",
   failed: "Das Lesezeichen ließ sich nicht speichern.",

@@ -65,3 +65,9 @@ export function markList<Mine extends Own, Theirs extends Shared>(
   }
   return [...list, ...earlier.map((mark) => own(mark, true))];
 }
+
+/** Whose marks a list starts with: everybody who has some. */
+export const startingWho = (
+  mine: number,
+  sharers: readonly { id: string }[],
+) => [...(mine > 0 ? ["me"] : []), ...sharers.map(({ id }) => id)];

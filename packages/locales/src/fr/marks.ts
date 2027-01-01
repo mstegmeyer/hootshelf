@@ -19,6 +19,7 @@ export default {
   empty: "Aucun marque-page pour l’instant",
   emptyReading:
     "Pendant la lecture, touchez l’icône de marque-page pour marquer une page.",
+  emptyBoth: "Vos signets et vos surlignages apparaissent ici.",
   emptyListening:
     "Pendant l’écoute, touchez l’icône de marque-page pour marquer un passage.",
   failed: "Le marque-page n’a pas pu être enregistré.",

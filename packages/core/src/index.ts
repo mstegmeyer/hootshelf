@@ -133,7 +133,12 @@ export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export { type MainAction, mainAction } from "./main-action.ts";
-export { type MarkEntry, type MarkFilter, markList } from "./mark-list.ts";
+export {
+  type MarkEntry,
+  type MarkFilter,
+  markList,
+  startingWho,
+} from "./mark-list.ts";
 export {
   type AudioPlace,
   type EpubPlace,
