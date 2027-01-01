@@ -155,6 +155,8 @@ export default {
     removeMissing: "Quitar del catálogo",
     missingRemoved: "Se quitó el archivo que faltaba",
     missingOf: "Archivo que falta de “{{title}}”",
+    isBack:
+      "El archivo de “{{title}}” se conserva porque está de nuevo en la carpeta de la biblioteca.",
     protected:
       "Protegido contra copia: no se escriben en él el título, los autores ni la portada.",
     uploading: "Subiendo…",

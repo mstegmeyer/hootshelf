@@ -155,6 +155,8 @@ export default {
     removeMissing: "Aus dem Katalog entfernen",
     missingRemoved: "Fehlende Datei entfernt",
     missingOf: "Fehlende Datei von „{{title}}“",
+    isBack:
+      "Die Datei von „{{title}}“ liegt wieder im Bibliotheksordner und bleibt deshalb.",
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",

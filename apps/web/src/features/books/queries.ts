@@ -49,17 +49,20 @@ export const attachUpload = (
   );
 
 /**
- * Deletes a file of a book, unless it was replaced since `createdAt`; the book
- * goes with its last file.
+ * Deletes a file of a book, unless it was replaced since `createdAt`, or with
+ * `missing` is on the disk; the book goes with its last file.
  */
 export const removeFile = (
   fileId: string,
-  createdAt: number,
+  { createdAt, missing }: { createdAt: number; missing?: true },
   init?: RequestInit,
 ) =>
   unwrap(
     api.files[":fileId"].$delete(
-      { param: { fileId }, query: { createdAt: String(createdAt) } },
+      {
+        param: { fileId },
+        query: { createdAt: String(createdAt), missing: missing && "true" },
+      },
       { init },
     ),
   );

@@ -158,6 +158,8 @@ export default {
     removeMissing: "Rimuovi dal catalogo",
     missingRemoved: "File mancante rimosso",
     missingOf: "File mancante di “{{title}}”",
+    isBack:
+      "Il file di “{{title}}” resta, perché è di nuovo nella cartella della biblioteca.",
     protected:
       "Protetto da copia: titolo, autori e copertina non vengono scritti nel file.",
     uploading: "Caricamento…",

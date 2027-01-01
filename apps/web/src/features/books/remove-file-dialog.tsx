@@ -48,7 +48,7 @@ export function RemoveFileDialog({
   const textId = useId();
   const last = book.copies.length === 0 && book.files.length === 1;
   const remove = useMutation({
-    mutationFn: (_: { last: boolean }) => removeFile(file.id, createdAt),
+    mutationFn: (_: { last: boolean }) => removeFile(file.id, { createdAt }),
     onSuccess: async ({ removed, bookKept, bookInLibrary }, { last }) => {
       if (removed) await onRemoved?.();
       if (!bookKept) await navigate({ to: "/library", replace: true });

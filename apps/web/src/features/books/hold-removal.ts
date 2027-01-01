@@ -185,11 +185,12 @@ export function useHoldContents(book: BookDetail) {
         send: async (init) => {
           const { removed, ...left } = await removeFile(
             file.id,
-            file.createdAt,
+            // It may come back until then, which nobody would be asked about.
+            { createdAt: file.createdAt, missing: true },
             init,
           );
           if (removed) await gone(heldFile(file.id), left);
-          else toast({ message: t("ebook.stays") });
+          else toast({ message: t("ebook.isBack", { title: book.title }) });
         },
         refresh,
       }),

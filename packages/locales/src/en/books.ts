@@ -153,6 +153,8 @@ const books = {
     removeMissing: "Remove from catalogue",
     missingRemoved: "Missing file removed",
     missingOf: "The missing file of “{{title}}”",
+    isBack:
+      "The file of “{{title}}” is in the library folder again, so it stays.",
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",

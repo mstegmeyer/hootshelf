@@ -156,6 +156,8 @@ export default {
     removeMissing: "Uit de catalogus halen",
     missingRemoved: "Ontbrekend bestand verwijderd",
     missingOf: "Ontbrekend bestand van “{{title}}”",
+    isBack:
+      "Het bestand van “{{title}}” blijft, omdat het weer in de bibliotheekmap staat.",
     protected:
       "Met kopieerbeveiliging: titel, auteurs en omslag worden er niet in gezet.",
     uploading: "Uploaden…",
