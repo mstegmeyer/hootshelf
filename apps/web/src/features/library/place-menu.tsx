@@ -133,7 +133,8 @@ export function PlaceName({
         await invalidate(queryClient, "locations");
       }}
       reason={(error) => errorMessage(error as Error)}
-      className="-mx-1 px-1 touch:min-h-11"
+      // As wide as its heading and what it reaches past it on both sides.
+      className="-mx-1 max-w-[calc(100%+0.5rem)] px-1 touch:min-h-11"
     />
   );
 }

@@ -396,6 +396,21 @@ test("a shelf under a room is named by its own name", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a shelf's name stands in one line where there is room", async ({
+  page,
+}) => {
+  await seed(page);
+  await page.goto("/library?view=shelves");
+  const name = shelf(page, "Study").getByText("Study", { exact: true });
+  await expect(name).toBeVisible();
+  const lines = await name.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    return text.getClientRects().length;
+  });
+  expect(lines).toBe(1);
+});
+
 test("a long shelf is found again as it was left", async ({
   page,
   isMobile,
