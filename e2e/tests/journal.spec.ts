@@ -13,6 +13,7 @@ import {
 import {
   addProgress,
   addTimeProgress,
+  chooseStatus,
   finishBook,
   rateBook,
   setStatus,
@@ -1228,6 +1229,30 @@ test("stopped books have their own list and can be picked up again", async ({
   await expect(page.getByText("No book stopped.")).toBeVisible();
 });
 
+test("abandoning a book and picking it up again", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Ulysses",
+    pageCount: 732,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 148);
+  await page.goto(`/books/${book.id}`);
+  await chooseStatus(page, "Abandoned");
+  await expect(page.getByRole("main")).toContainText("Stopped today");
+
+  await page.goto("/journal?list=stopped");
+  await expect(page.getByRole("list", { name: "Stopped" })).toContainText(
+    "on page 148",
+  );
+  await page.getByRole("button", { name: "Go on reading: Ulysses" }).click();
+  await expect(page.getByText("No book stopped.")).toBeVisible();
+
+  await page.goto("/today");
+  await expect(page.getByRole("main")).toContainText("Page 148 of 732");
+});
+
 /** A pointer event of a pointer that Playwright's mouse cannot be. */
 const pointer = (page: Page, type: string, init: Record<string, unknown>) =>
   page.evaluate(
@@ -1537,4 +1562,52 @@ test("the strip keeps its height when the books arrive", async ({ page }) => {
   answer.resolve();
   await expect(cover(page, "Dune")).toBeVisible();
   expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(4);
+});
+
+test("everyone at home sees the goals that are set, and no others", async ({
+  page,
+}) => {
+  const now = await stopClock(page);
+  await setupAdmin(page);
+  await createMember(page);
+  const book = await createBook(page, {
+    title: "Stoner",
+    pageCount: 300,
+    copy: {},
+  });
+  await finishBook(page.request, book.id, today(now));
+  const saved = await page.request.put(
+    `/api/v1/statistics/goals/${now.getFullYear()}`,
+    { data: { books: 12, pages: 3000 } },
+  );
+  expect(saved.ok()).toBe(true);
+
+  await page.goto("/journal");
+  await whose(page).selectOption("Everyone at home");
+  await expect(goals(page)).toContainText("Mara");
+  await expect(goals(page)).toContainText("11 to go");
+  await expect(goals(page)).toContainText("2,700 to go");
+  await expect(goals(page)).not.toContainText("Ben");
+});
+
+test("the members coming in late move nothing on the journal", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await createMember(page);
+  await threeKinds(page);
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/statistics/members", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/journal");
+  await expect(booksOn(page)).toHaveCount(3);
+  const board = shelf(page).getByRole("list").first();
+  const before = await board.boundingBox();
+
+  answer.resolve();
+  await expect(whose(page)).toBeVisible();
+  expect(await board.boundingBox()).toEqual(before);
 });
