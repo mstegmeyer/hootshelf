@@ -1,5 +1,5 @@
+import type { BookChange, EditedBook } from "@hootshelf/core";
 import { describe, expect, test, vi } from "vitest";
-import type { BookChange, EditedBook } from "./book-details.ts";
 import { createDetailEditor } from "./detail-editor.ts";
 
 const book: EditedBook = {

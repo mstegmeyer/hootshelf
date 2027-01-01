@@ -39,6 +39,18 @@ export {
   toIsoDate,
 } from "./dates.ts";
 export {
+  type BookChange,
+  type Compared,
+  type DetailChange,
+  type DetailReason,
+  detailBefore,
+  detailChange,
+  detailDraft,
+  detailStill,
+  type EditedBook,
+  standingOffers,
+} from "./detail-change.ts";
+export {
   type DetailBook,
   type DetailKey,
   type DetailKind,

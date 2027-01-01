@@ -1,12 +1,7 @@
-import {
-  type DetailBook,
-  type DetailKey,
-  detailRows,
-  guessSortKey,
-  isValidPageCount,
-  isValidPublishedYear,
-  normalizeIsbn,
-} from "@hootshelf/core";
+import { isValidPageCount, isValidPublishedYear } from "./book-numbers.ts";
+import { type DetailBook, type DetailKey, detailRows } from "./detail-rows.ts";
+import { normalizeIsbn } from "./isbn.ts";
+import { guessSortKey } from "./sort-key.ts";
 
 export type EditedBook = DetailBook;
 

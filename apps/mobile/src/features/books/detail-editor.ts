@@ -7,7 +7,7 @@ import {
   detailDraft,
   detailStill,
   type EditedBook,
-} from "./book-details.ts";
+} from "@hootshelf/core";
 import { createNoteSaver } from "./note-draft.ts";
 
 type OpenRow = {
