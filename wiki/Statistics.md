@@ -23,6 +23,11 @@ statistics. The page then shows how far you are and whether you are ahead of or
 behind an even pace through the year. Under "Household", it lists the goals of
 everyone who has set one.
 
+In the phone apps, **Set a goal** is on the Journal tab. Step up and down with
+"+" and "−", or hold them to go faster. The line below says what your goal
+takes, for example how many pages a week. Tap a goal to change it or to choose
+"No goal". From December on, you can already plan the next year there.
+
 ## In the phone apps
 
 The phone apps have all this on the **Journal** tab. It shows the books you
@@ -32,5 +37,12 @@ Tap a month to see its books, and the buttons above the shelf to pick out the
 printed books, e-books or audiobooks. Below are the pages you read, the time you
 listened and the audiobooks of the year. The calendar at the top opens another
 year.
+
+Above the shelf are the books you want to read, each with where it is. Further
+down are your goals and three lists: the books you **finished**, month by month,
+the ones you **stopped** reading, and your latest **highlights**. "Pick up again"
+beside a stopped book takes you back to where you were. For other members of the
+household, the Journal shows what they finished and stopped, but neither their
+highlights nor what they want to read.
 
 <img src="images/app-ios-statistics.webp" width="32%" alt="Statistics in the iPhone app">
