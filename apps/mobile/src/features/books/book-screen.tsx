@@ -1,55 +1,64 @@
 import {
   router,
+  Stack,
   useFocusEffect,
+  useIsFocused,
   useLocalSearchParams,
   useNavigation,
   usePathname,
 } from "expo-router";
-import { useEffect } from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ViewInstance,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { noteLookedAt } from "../../data/looked-at.ts";
-import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
+import { corners, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import {
-  showNarratorInLibrary,
-  showSeriesInLibrary,
-} from "../library/library-query.ts";
 import { BookLoans } from "../loans/book-loans.tsx";
 import { BookMarks } from "../marks/book-marks.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
-import { YourReading } from "../reading/book-reading.tsx";
+import { useBookStatus, YourReading } from "../reading/book-reading.tsx";
 import { takeGone } from "../reading/take-back.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
-import { openLibrary } from "../shell/chosen-book.ts";
-import { TextButton } from "../shell/form-controls.tsx";
-import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
+import { showActionMenu } from "../shell/action-menu";
+import {
+  pageMargin,
+  readableColumn,
+  twoColumnMinWidth,
+} from "../shell/layout.ts";
+import { MoreButton } from "../shell/more-button.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
-import { titleFont } from "../shell/title-font.ts";
+import { roomOf } from "../shell/room.ts";
+import { useLightStatusBar } from "../shell/status-bar.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
-import { BookCover } from "./book-cover.tsx";
-import { CopiesAndFiles } from "./copies-and-files.tsx";
-import { CoverPencil } from "./cover-pencil.tsx";
-import { useDescription } from "./description.tsx";
+import { BookHead } from "./book-head.tsx";
+import { Description } from "./description.tsx";
 import { Details } from "./details.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
-import { FormatSymbol } from "./format-symbol.tsx";
 import { useIsLeaving } from "./hold-removal.ts";
-import { OpenActions } from "./open-actions.tsx";
-import { RemoveBook } from "./remove-book.tsx";
+import { InThisHouse } from "./in-this-house.tsx";
+import { NextInSeries } from "./next-in-series.tsx";
+import { RemovedBook, useRemoveBook } from "./remove-book.tsx";
 import { WhatOthersThink } from "./what-others-think.tsx";
 
 /**
- * A book of the Library, read from the phone's copy: its header with the
- * description's first lines and the buttons opening it, then your and the
- * household's reading, then its copies and files. Reading status and
+ * A book of the Library, read from the phone's copy: its head in the cover's
+ * colour, then your reading, its copies and files, and what others say. Reading status and
  * progress, lending, returning and removing the book from the library work
  * offline; editing, covers, copies, e-book files, the start date and clearing
  * the status need the server.
@@ -74,6 +83,10 @@ export function BookScreen() {
  * `inPane` beside a list, with them in a row at the top. `onLeave` closes
  * it, as the book is gone.
  */
+/**
+ * The book's page as a route, clear under the navigation bar, or `inPane`
+ * beside a list. `onLeave` closes it, as the book is gone.
+ */
 export function BookPage({
   id,
   inPane = false,
@@ -91,13 +104,9 @@ export function BookPage({
   useFocusEffect(() => {
     if (takeGone(id)) close();
   });
-  const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
   useEffect(() => noteLookedAt(localDb, id), [id]);
-  const ebookUpload = useEbookUpload(id, book?.files ?? []);
-  const aboveKeyboard = useAboveKeyboard();
-  const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
 
   if (!book) {
     return (
@@ -113,294 +122,256 @@ export function BookPage({
       </View>
     );
   }
+  // Keyed, so that another book in the pane starts at its top.
+  return <Page key={book.id} book={book} inPane={inPane} onLeave={onLeave} />;
+}
 
-  // Keyed, so that another book in the pane starts with its own header.
-  const header = (
+/** The height of Android's navigation bar, which lies over the head there. */
+const androidBar = 56;
+
+function Page({
+  book,
+  inPane,
+  onLeave,
+}: {
+  book: BookDetail;
+  inPane: boolean;
+  onLeave: () => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const twoColumns = usePaneWidth() >= twoColumnMinWidth;
+  const reachable = useServerReachable();
+  const { top } = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const status = useBookStatus(book, onLeave);
+  const upload = useEbookUpload(book.id, book.files);
+  const room = roomOf(book.coverUrl ?? book.thumbnailUrl);
+  const openMenu = useBookMenu(book, onLeave);
+  const { t } = useTranslation("books");
+  const [headHeight, setHeadHeight] = useState(0);
+  const [isPast, setPast] = useState(false);
+  const aboveKeyboard = useAboveKeyboard();
+  const { inset, scroll } = usePageEnd((event) => {
+    aboveKeyboard.onScroll?.(event);
+    // The title stands about two thirds down the head.
+    setPast(event.nativeEvent.contentOffset.y > headHeight * 0.55);
+  });
+  const sheetTop = useRef(0);
+  const house = useRef<ViewInstance>(null);
+  const others = useRef<ViewInstance>(null);
+  const offsets = useRef({ house: 0, others: 0 });
+  const scrollTo = (part: "house" | "others") =>
+    aboveKeyboard.ref.current?.scrollTo({
+      y: sheetTop.current + offsets.current[part],
+      animated: true,
+    });
+  // White over the head. In a pane the status bar is over the list too.
+  useLightStatusBar(isFocused && !inPane && !isPast);
+  // iOS keeps the scrolled page clear of the navigation bar itself.
+  const headTop =
+    process.env.EXPO_OS === "ios" ? 16 : inPane ? 16 : top + androidBar;
+
+  const parts = (
     <>
-      <BookHeader key={book.id} book={book} />
-      <OpenActions book={book} />
+      <View
+        ref={house}
+        style={styles.part}
+        onLayout={({ nativeEvent }) => {
+          offsets.current.house = nativeEvent.layout.y;
+        }}
+      >
+        <InThisHouse
+          book={book}
+          upload={upload}
+          borrowedFrom={status.data?.borrowedFrom ?? null}
+          showRead={status.shown?.status === "read"}
+          onLeave={onLeave}
+        />
+        <BookLoans bookId={book.id} />
+      </View>
     </>
   );
-  const yourReading = <YourReading book={book} onLeave={onLeave} />;
-  const household = (
+  const about = (
     <>
-      <WhatOthersThink book={book} />
       <BookMarks book={book} />
+      <View
+        ref={others}
+        style={styles.part}
+        onLayout={({ nativeEvent }) => {
+          offsets.current.others = nativeEvent.layout.y;
+        }}
+      >
+        <WhatOthersThink book={book} />
+      </View>
+      <NextInSeries book={book} />
+      <Details book={book} />
+      <RemovedBook book={book} />
     </>
   );
-  const contents = (
+  const own = (
     <>
-      <CopiesAndFiles book={book} upload={ebookUpload} onLeave={onLeave} />
-      <BookLoans bookId={book.id} />
-      <Details book={book} />
-      <RemoveBook book={book} onLeave={onLeave} />
+      {!reachable && <NeedsServerHint />}
+      {book.description && <Description text={book.description} />}
+      <YourReading book={book} status={status} />
     </>
   );
 
   return (
     <>
-      {!inPane && <BookToolbar book={book} />}
+      {!inPane && (
+        <>
+          <Stack.Screen
+            options={{
+              title: isPast ? book.title : "",
+              headerLargeTitle: false,
+              headerTransparent: true,
+              headerTintColor: isPast ? colors.accent : lightColors.white,
+              headerStyle: {
+                backgroundColor: isPast ? colors.surface : "transparent",
+              },
+              headerShadowVisible: isPast,
+            }}
+          />
+          <Toolbar placement="right">
+            <Toolbar.Button
+              icon="ellipsis"
+              accessibilityLabel={t("contents.more", { name: book.title })}
+              tintColor={isPast ? colors.accent : lightColors.white}
+              onPress={openMenu}
+            />
+          </Toolbar>
+        </>
+      )}
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
+        contentContainerStyle={{ paddingBottom: 32 + inset }}
       >
-        {inPane && <PaneButtons book={book} />}
-        {twoColumns ? (
-          <View style={styles.columns}>
-            <View style={styles.column}>
-              {header}
-              {yourReading}
-              {household}
+        <View
+          style={{ backgroundColor: room, paddingTop: headTop }}
+          onLayout={({ nativeEvent }: LayoutChangeEvent) =>
+            setHeadHeight(nativeEvent.layout.height)
+          }
+        >
+          {/* What shows when the page is pulled down past its start. */}
+          {!inPane && (
+            <View style={[styles.above, { backgroundColor: room }]} />
+          )}
+          {inPane && (
+            <View style={styles.paneButtons}>
+              <MoreButton
+                color={lightColors.white}
+                label={t("contents.more", { name: book.title })}
+                onPress={openMenu}
+              />
             </View>
-            <View style={styles.column}>{contents}</View>
-          </View>
-        ) : (
-          <View style={styles.singleColumn}>
-            {header}
-            {yourReading}
-            {household}
-            {contents}
-          </View>
-        )}
+          )}
+          <BookHead
+            book={book}
+            status={status}
+            room={room}
+            onShowCopies={() => scrollTo("house")}
+            onShowHousehold={() => scrollTo("others")}
+          />
+        </View>
+        <View
+          style={styles.sheet}
+          onLayout={({ nativeEvent }) => {
+            sheetTop.current = nativeEvent.layout.y;
+          }}
+        >
+          {twoColumns ? (
+            <View style={styles.columns}>
+              <View style={styles.column}>
+                {own}
+                {about}
+              </View>
+              <View style={styles.column}>{parts}</View>
+            </View>
+          ) : (
+            <View style={styles.singleColumn}>
+              {own}
+              {parts}
+              {about}
+            </View>
+          )}
+        </View>
       </ScrollView>
     </>
   );
 }
 
-/** "Edit", the book page's button in the navigation bar or in a pane. */
-function useEditBook(book: BookDetail) {
+/** What "…" offers: editing, the cover and removal. */
+function useBookMenu(book: BookDetail, onLeave: () => void) {
+  const { t } = useTranslation(["books", "common", "sync"]);
   const pathname = usePathname();
   const reachable = useServerReachable();
   const isLeaving = useIsLeaving(book);
-  return {
-    disabled: !reachable || isLeaving,
-    edit: () =>
-      router.push({
-        pathname: "/edit-book",
-        params: { bookId: book.id, from: pathname },
-      }),
-  };
-}
+  const remove = useRemoveBook(book, onLeave);
+  const disabled = !reachable || isLeaving;
 
-/** "Edit" in the navigation bar, as the web's top bar at phone width. */
-function BookToolbar({ book }: { book: BookDetail }) {
-  const { t } = useTranslation("books");
-  const { disabled, edit } = useEditBook(book);
-
-  return (
-    <Toolbar placement="right">
-      <Toolbar.Button disabled={disabled} onPress={edit}>
-        {t("page.edit")}
-      </Toolbar.Button>
-    </Toolbar>
-  );
-}
-
-/** The same button in a pane, which has no navigation bar of its own. */
-function PaneButtons({ book }: { book: BookDetail }) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-  const { disabled, edit } = useEditBook(book);
-
-  return (
-    <View style={styles.paneButtons}>
-      <TextButton label={t("page.edit")} disabled={disabled} onPress={edit} />
-    </View>
-  );
-}
-
-function BookHeader({ book }: { book: BookDetail }) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-  const format = useFormat();
-  const reachable = useServerReachable();
-  const isLeaving = useIsLeaving(book);
-  const length = book.duration ? format.length(book.duration) : null;
-  const facts = [
-    book.publishedYear,
-    book.pageCount && t("page.pages", { count: book.pageCount }),
-    length,
-    book.language && format.language(book.language),
-  ].filter(Boolean);
-  // The length stands behind a pictogram, so the line is read in words.
-  const spoken = facts
-    .map((fact) => (fact === length ? t("page.length", { length }) : fact))
-    .join(", ");
-  const description = useDescription(book.description);
-
-  return (
-    <View style={styles.headerBlock}>
-      {!reachable && <NeedsServerHint />}
-      <View style={styles.header}>
-        <CoverPencil
-          size="page"
-          disabled={!reachable || isLeaving}
-          onPress={() =>
+  return () =>
+    showActionMenu({
+      title: book.title,
+      message: reachable ? undefined : t("sync:needsServer"),
+      cancel: t("common:form.cancel"),
+      actions: [
+        {
+          label: t("page.editDetails"),
+          disabled,
+          onPress: () =>
+            router.push({
+              pathname: "/edit-book",
+              params: { bookId: book.id, from: pathname },
+            }),
+        },
+        {
+          label: t("covers.title"),
+          disabled,
+          onPress: () =>
             router.push({
               pathname: "/choose-cover",
               params: { bookId: book.id },
-            })
-          }
-        >
-          <BookCover
-            id={book.id}
-            title={book.title}
-            authors={book.authors}
-            thumbnailUrl={book.thumbnailUrl}
-            coverUrl={book.coverUrl}
-            size="page"
-            width={108}
-          />
-        </CoverPencil>
-        <View style={styles.headerText}>
-          <Text style={styles.title} accessibilityRole="header">
-            {book.title}
-          </Text>
-          {book.subtitle && (
-            <Text style={styles.subtitle}>{book.subtitle}</Text>
-          )}
-          <Text style={styles.authors}>{book.authors.join(", ")}</Text>
-          {book.narrators.length > 0 && (
-            <NarratorsLine narrators={book.narrators} />
-          )}
-          {book.series && <SeriesLine series={book.series} />}
-          {facts.length > 0 && (
-            <View
-              style={styles.factsLine}
-              accessible
-              accessibilityLabel={spoken}
-            >
-              {facts.map((fact, index) => (
-                <View key={String(fact)} style={styles.fact}>
-                  {index > 0 && <Text style={styles.facts}>·</Text>}
-                  {fact === length && (
-                    <FormatSymbol
-                      format="audiobook"
-                      size={14}
-                      color={colors.inkMuted}
-                    />
-                  )}
-                  <Text style={styles.facts}>{fact}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          {description.beside}
-        </View>
-      </View>
-      {description.below}
-    </View>
-  );
-}
-
-/** "Read by" with the narrators, each of whom opens the Library. */
-function NarratorsLine({ narrators }: { narrators: string[] }) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("books");
-  return (
-    <View style={styles.narrators}>
-      <Text style={[styles.series, styles.narrator]}>{t("page.readBy")}</Text>
-      {narrators.map((name, index) => (
-        <Pressable
-          key={name}
-          accessibilityRole="link"
-          accessibilityLabel={name}
-          onPress={() => {
-            showNarratorInLibrary(name);
-            openLibrary();
-          }}
-          style={({ pressed }) => [styles.narrator, pressed && styles.pressed]}
-        >
-          <Text style={styles.series}>
-            <Text style={styles.seriesName}>{name}</Text>
-            {index < narrators.length - 1 && ","}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/**
- * "Book 2 of Harry Potter", as the web's, which opens the Library with that
- * series's books by number. The whole line is the target, reaching beyond
- * it, as the name alone would be too small to tap.
- */
-function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("series");
-  const name = <Text style={styles.seriesName} />;
-  return (
-    <Pressable
-      accessibilityRole="link"
-      hitSlop={{ top: 12, bottom: 12 }}
-      onPress={() => {
-        showSeriesInLibrary(series.id);
-        // Back to the Library's list, also from another tab; beside that
-        // list, where the book may be shown, this stays where it is.
-        openLibrary();
-      }}
-      style={({ pressed }) => pressed && styles.pressed}
-    >
-      <Text style={styles.series}>
-        {series.position !== null ? (
-          <Trans
-            t={t}
-            i18nKey="bookOf"
-            values={{ position: series.position, name: series.name }}
-            components={{ 1: name }}
-          />
-        ) : (
-          <Trans
-            t={t}
-            i18nKey="partOf"
-            values={{ name: series.name }}
-            components={{ 1: name }}
-          />
-        )}
-      </Text>
-    </Pressable>
-  );
+            }),
+        },
+        {
+          label: remove.label,
+          destructive: true,
+          disabled: remove.disabled || isLeaving,
+          onPress: remove.press,
+        },
+      ],
+    });
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { padding: 16, gap: 24 },
-    singleColumn: { ...readableColumn, gap: 24 },
-    columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
-    column: { flex: 1, gap: 24 },
-    paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
-    headerBlock: { gap: 16 },
-    header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
-    headerText: { flex: 1, gap: 4, paddingTop: 4 },
-    title: {
-      ...titleFont,
-      fontSize: 24,
-      lineHeight: 29,
-      color: colors.ink,
+    above: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: "100%",
+      height: 1000,
     },
-    subtitle: { fontSize: 16, lineHeight: 24, color: colors.inkMuted },
-    authors: { fontSize: 16, lineHeight: 22, color: colors.ink },
-    // Each name's height is its touch area, so that lines do not overlap; the
-    // margin keeps one line in place, and the row wins over the series
-    // line's hit slop.
-    narrators: {
+    paneButtons: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      columnGap: 4,
-      marginVertical: -4,
-      zIndex: 1,
+      justifyContent: "flex-end",
+      paddingHorizontal: pageMargin,
     },
-    narrator: { paddingVertical: 4 },
-    series: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    seriesName: { fontWeight: "500", color: colors.accent },
-    factsLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 4 },
-    fact: { flexDirection: "row", alignItems: "center", gap: 4 },
-    facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    pressed: { opacity: 0.5 },
+    sheet: {
+      marginTop: -24,
+      paddingTop: 24,
+      paddingHorizontal: pageMargin,
+      borderTopLeftRadius: corners.sheet,
+      borderTopRightRadius: corners.sheet,
+      backgroundColor: colors.surface,
+    },
+    singleColumn: { ...readableColumn, gap: 30 },
+    columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
+    column: { flex: 1, gap: 30 },
+    part: { gap: 30 },
     notFound: {
       flex: 1,
       alignItems: "center",

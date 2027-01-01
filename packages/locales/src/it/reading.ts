@@ -56,7 +56,6 @@ export default {
   },
   book: {
     title: "Lettura",
-    statusRow: "Stato",
     notSet: "Non impostato",
     status: "Stato di lettura",
     clear: "Rimuovi stato",
@@ -78,6 +77,9 @@ export default {
       "Verranno rimosse la tua valutazione, la tua nota e la data di fine.",
     notFinishedDone: "Di nuovo in lettura",
     stoppedOn: "Interrotto: {{date}}",
+    sinceDay: "Dal {{date}}",
+    sinceToday: "In lettura da oggi",
+    stoppedToday: "Interrotto oggi. Resta nel tuo diario e puoi riprenderlo.",
     noProgress: "Ancora nessun progresso registrato",
     history_one: "Già letto una volta",
     history_other: "Già letto {{count}} volte",

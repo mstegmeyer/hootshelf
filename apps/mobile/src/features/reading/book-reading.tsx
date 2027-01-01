@@ -1,21 +1,8 @@
-import {
-  actionTimes,
-  audiobookOnly,
-  clock,
-  isSameDay,
-  reachedPercent,
-} from "@hootshelf/core";
+import { actionTimes, clock, isSameDay, reachedPercent } from "@hootshelf/core";
 import { router } from "expo-router";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  type HostInstance,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, type HostInstance, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishAgain,
@@ -26,17 +13,15 @@ import {
 import type { ReadingStatus } from "../../data/queue-types.ts";
 import { getMyReading, type MyReading } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { heldBook } from "../books/removal.ts";
 import { Section } from "../books/section.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { Chevron } from "../shell/chevron.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useHeld } from "../sync/held.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
@@ -53,10 +38,8 @@ import {
   useIsCleared,
 } from "./clear-status.ts";
 import { EditButton } from "./edit-button.tsx";
-import { PageEdge } from "./page-edge.tsx";
 import { useReadingRefusal } from "./refusal.ts";
 import { StarPicker } from "./stars.tsx";
-import { statusIcons } from "./status-icons.ts";
 import { useFinish } from "./use-finish.ts";
 
 type CurrentReading = NonNullable<MyReading["current"]>;
@@ -71,30 +54,20 @@ export function ProgressBar({ value }: { value: number }) {
 }
 
 /**
- * The "Reading" card of the book page: the status, chosen on a sheet, and
- * what goes with it. `onLeave` is called when clearing the status took the
- * book out of the library.
+ * The person's status of a book, as the head chooses it and "Your reading"
+ * shows it. `onLeave` is called when clearing it took the book out of the
+ * library.
  */
-export function YourReading({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  onLeave: () => void;
-}) {
-  const styles = useThemed(themedStyles);
+export function useBookStatus(book: BookDetail, onLeave: () => void) {
   const { t } = useTranslation("reading");
-  const refusalMessage = useReadingRefusal();
-  const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const data = useLocalData((db) => getMyReading(db, userId, book.id));
-  const waiting = useWaitingIds();
   const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   const finish = useFinish();
   const holdClearing = useHoldClearing(book, onLeave);
   const notFinished = useNotFinished(book, setRefusal);
-  const statusRow = useRef<HostInstance>(null);
+  const pill = useRef<HostInstance>(null);
   const [chosen, setChosen] = useState<ReadingStatus | null>(null);
   const current = data?.current ?? null;
   const isCleared = useIsCleared();
@@ -113,7 +86,6 @@ export function YourReading({
   useEffect(() => {
     if (isOutdated) dropClearing(book.id);
   }, [isOutdated, book.id]);
-  if (!data) return null;
 
   const choose = (status: ReadingStatus) => {
     const tell = (refused: RefusalCode | null) => {
@@ -140,103 +112,81 @@ export function YourReading({
       },
     });
 
+  return {
+    data,
+    shown,
+    inCard,
+    status: chosen ?? shown?.status,
+    isBookHeld,
+    refusal,
+    pill,
+    choose,
+    openStatuses,
+  };
+}
+
+export type BookStatus = ReturnType<typeof useBookStatus>;
+
+/**
+ * What is long about your reading: a finished book's rating and note, how far
+ * a stopped one got, and earlier read-throughs. The head has the rest.
+ */
+export function YourReading({
+  book,
+  status,
+}: {
+  book: BookDetail;
+  status: BookStatus;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("reading");
+  const reachable = useServerReachable();
+  const waiting = useWaitingIds();
+  const { has } = useHeld();
+  const { data, inCard, isBookHeld, pill } = status;
+  if (!data || !inCard) return null;
+  const hasContent =
+    has(statusKey(inCard)) ||
+    inCard.status === "read" ||
+    inCard.status === "abandoned" ||
+    data.earlier.length > 0 ||
+    data.onWishlist ||
+    waiting.readings.has(inCard.id);
+  if (!hasContent) return null;
+
   return (
     <Section title={t("book.title")}>
       <View style={styles.card}>
-        <StatusRow
-          ref={statusRow}
-          status={chosen ?? shown?.status}
-          disabled={isBookHeld}
-          onPress={openStatuses}
-        />
-        {inCard && (
-          <HeldRow
-            held={statusKey(inCard)}
-            label={t("book.cleared")}
-            // What comes back below it has no name of its own.
-            nameRef={statusRow}
-            slimStyle={styles.body}
-          >
-            <View style={styles.body}>
-              <StatusBody
-                book={book}
-                current={inCard}
-                reachable={reachable}
-                fixed={isBookHeld}
-              />
-              {data.onWishlist && <BuyLink book={book} />}
-              {waiting.readings.has(inCard.id) && <WaitingMark />}
-              <History earlier={data.earlier} />
-              {!reachable && <NeedsServerHint />}
-            </View>
-          </HeldRow>
-        )}
+        <HeldRow
+          held={statusKey(inCard)}
+          label={t("book.cleared")}
+          // What comes back below it has no name of its own.
+          nameRef={pill}
+          slimStyle={styles.body}
+        >
+          <View style={styles.body}>
+            <StatusBody book={book} current={inCard} fixed={isBookHeld} />
+            {data.onWishlist && <BuyLink book={book} />}
+            {waiting.readings.has(inCard.id) && <WaitingMark />}
+            <History earlier={data.earlier} />
+            {!reachable && inCard.status === "read" && <NeedsServerHint />}
+          </View>
+        </HeldRow>
       </View>
-      {shown?.status === "read" && (
+      {status.shown?.status === "read" && (
         <Text style={styles.info}>{t("review.visible")}</Text>
       )}
-      <RefusalText message={refusal && refusalMessage(refusal)} />
     </Section>
-  );
-}
-
-/** "Status" and the current one in words; pressing it lists the statuses. */
-function StatusRow({
-  ref,
-  status,
-  disabled,
-  onPress,
-}: {
-  ref: RefObject<HostInstance | null>;
-  status: ReadingStatus | undefined;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("reading");
-  const name = status ? t(`statuses.${status}`) : t("book.notSet");
-  return (
-    <Pressable
-      ref={ref}
-      accessibilityRole="button"
-      accessibilityLabel={t("book.status")}
-      accessibilityValue={{ text: name }}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.statusRow,
-        (pressed || disabled) && styles.pressed,
-      ]}
-    >
-      <Text style={styles.statusLabel}>{t("book.statusRow")}</Text>
-      <View style={styles.statusValue}>
-        {status && (
-          <PlatformSymbol
-            name={statusIcons[status]}
-            size={18}
-            color={colors.accent}
-          />
-        )}
-        <Text style={[styles.statusName, !status && styles.notSet]}>
-          {name}
-        </Text>
-        <Chevron direction="down" />
-      </View>
-    </Pressable>
   );
 }
 
 function StatusBody({
   book,
   current,
-  reachable,
   fixed,
 }: {
   book: BookDetail;
   current: CurrentReading;
-  reachable: boolean;
   /** Nothing can be changed, because the book is about to go. */
   fixed: boolean;
 }) {
@@ -257,33 +207,8 @@ function StatusBody({
 
   switch (current.status) {
     case "want":
-      return (
-        <Text style={styles.info}>
-          {t("book.wantSince", { date: format.date(current.createdAt) })}
-        </Text>
-      );
     case "reading":
-      return (
-        <>
-          {fixed ? (
-            <PageReached page={current.page} time={current.time} book={book} />
-          ) : (
-            // Keyed, as a pane shows one book after the other.
-            <PageEdge
-              key={book.id}
-              book={book}
-              page={current.page}
-              time={current.time}
-              timeOnly={audiobookOnly(book)}
-            />
-          )}
-          <StartDate
-            bookId={book.id}
-            startedOn={current.startedOn}
-            disabled={!reachable || fixed}
-          />
-        </>
-      );
+      return null;
     case "read":
       return (
         <>
@@ -410,36 +335,6 @@ function useNotFinished(
   };
 }
 
-function StartDate({
-  bookId,
-  startedOn,
-  disabled,
-}: {
-  bookId: string;
-  startedOn: string | null;
-  disabled: boolean;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("reading");
-  const format = useFormat();
-  return (
-    <View style={styles.editLine}>
-      <Text style={[styles.info, styles.dateText]}>
-        {startedOn
-          ? t("book.started", { date: format.day(startedOn) })
-          : t("book.startedUndated")}
-      </Text>
-      <EditButton
-        label={t("book.changeStartDate")}
-        disabled={disabled}
-        onPress={() =>
-          router.push({ pathname: "/start-date", params: { bookId } })
-        }
-      />
-    </View>
-  );
-}
-
 export function PageReached({
   page,
   time,
@@ -499,34 +394,8 @@ const themedStyles = themed((colors) =>
       borderRadius: 12,
       backgroundColor: colors.surface,
     },
-    statusRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      // A wrapping row puts its lines at the top unless told otherwise.
-      alignContent: "center",
-      justifyContent: "space-between",
-      columnGap: 12,
-      minHeight: 52,
-      paddingHorizontal: 14,
-    },
     pressed: { opacity: 0.5 },
-    statusLabel: { fontSize: 15, lineHeight: 22, color: colors.ink },
-    statusValue: { flexDirection: "row", alignItems: "center", gap: 8 },
-    statusName: {
-      fontSize: 15,
-      lineHeight: 22,
-      fontWeight: "600",
-      color: colors.accent,
-    },
-    notSet: { color: colors.inkMuted },
-    body: {
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-    },
+    body: { gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
     strong: {
       fontSize: 15,
       lineHeight: 22,
@@ -540,7 +409,6 @@ const themedStyles = themed((colors) =>
       justifyContent: "space-between",
       columnGap: 12,
     },
-    dateText: { flexShrink: 1 },
     note: { fontSize: 15, lineHeight: 22, color: colors.ink },
     progress: { gap: 8 },
     progressLine: {

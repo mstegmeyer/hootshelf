@@ -1,11 +1,9 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, type HostInstance, StyleSheet, Text, View } from "react-native";
+import { Alert, type HostInstance, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
-import { themed, useThemed } from "../../use-colors.ts";
-import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
@@ -20,22 +18,14 @@ import { heldBook } from "./removal.ts";
 /**
  * "Remove from library": removes the book with all its copies and files,
  * offline too. As on the web, it asks only when files are deleted with it, and
- * otherwise offers "Undo", also here for whoever opens the book again. A book
- * somebody has read or borrowed stays in the reading histories.
+ * otherwise offers "Undo". A book somebody has read or borrowed stays in the
+ * reading histories.
  */
-export function RemoveBook({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  onLeave: () => void;
-}) {
-  const styles = useThemed(themedStyles);
+export function useRemoveBook(book: BookDetail, onLeave: () => void) {
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
   const hold = useHoldBook();
   const isUploading = useIsUploading(book.id);
-  const button = useRef<HostInstance>(null);
   const copies = book.copies.length;
   const ebook = book.files.some((file) => file.format !== "audio");
   const audiobook = book.files.some((file) => file.format === "audio");
@@ -83,31 +73,24 @@ export function RemoveBook({
     onLeave();
   };
 
+  return {
+    label: t(asks ? "remove.action" : "remove.actionNow"),
+    disabled: isUploading,
+    press,
+  };
+}
+
+/** "Undo" of a removal, for whoever opens the book again meanwhile. */
+export function RemovedBook({ book }: { book: BookDetail }) {
+  const { t } = useTranslation("books");
+  const name = useRef<HostInstance>(null);
   return (
     <HeldRow
       held={heldBook(book.id)}
       label={t("copies.removedBook", { title: book.title })}
-      nameRef={button}
+      nameRef={name}
     >
-      <View style={styles.remove}>
-        <TextButton
-          ref={button}
-          label={t(asks ? "remove.action" : "remove.actionNow")}
-          danger
-          disabled={isUploading}
-          onPress={press}
-        />
-        {isUploading && (
-          <Text style={styles.hint}>{t("ebook.staysMeanwhile")}</Text>
-        )}
-      </View>
+      <View />
     </HeldRow>
   );
 }
-
-const themedStyles = themed((colors) =>
-  StyleSheet.create({
-    remove: { alignItems: "flex-start" },
-    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-  }),
-);

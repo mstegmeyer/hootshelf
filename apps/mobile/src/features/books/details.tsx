@@ -17,6 +17,13 @@ export function Details({ book }: { book: BookDetail }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale > largeTextScale;
   const rows = shownRows([
+    [t("form.year"), book.publishedYear ? String(book.publishedYear) : null],
+    [t("form.pages"), book.pageCount ? format.number(book.pageCount) : null],
+    [t("form.length"), book.duration ? format.length(book.duration) : null],
+    [
+      t("form.language"),
+      (book.language && format.language(book.language)) || null,
+    ],
     [t("genres:genre"), book.genre ? genreName(book.genre) : null],
     [t("details.isbn"), isbnText(book.isbns)],
     [

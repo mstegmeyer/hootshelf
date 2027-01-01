@@ -1,30 +1,38 @@
-import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { useAnnounce } from "../shell/announce.tsx";
 import { Chevron } from "../shell/chevron.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
+import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { AudiobookRow } from "./audiobook-section.tsx";
 import { CopyRow } from "./copies-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
 import { useIsLeaving } from "./hold-removal.ts";
+import { type AddOption, addOptions } from "./place-line.ts";
 import { DeletableRows, Section } from "./section.tsx";
+import { useAddCopy } from "./use-add-copy.ts";
 
 /**
- * The book's copies and files in one list, with "Add" for more of them. The
- * phone cannot add an audiobook, so that is left out of its menu.
+ * The book's copies and files, and on the heading a menu with what is missing.
+ * The phone cannot add an audiobook, so it says where that is done.
  */
-export function CopiesAndFiles({
+export function InThisHouse({
   book,
   upload,
+  borrowedFrom,
+  showRead,
   onLeave,
 }: {
   book: BookDetail;
   upload: EbookUpload;
+  borrowedFrom: string | null;
+  /** The head has no "Read", so an e-book's row needs its own. */
+  showRead: boolean;
   /** The book is gone from the library. */
   onLeave: () => void;
 }) {
@@ -33,37 +41,49 @@ export function CopiesAndFiles({
   const reachable = useServerReachable();
   // Dimmed instead of gone, so that the rows below keep their places.
   const isLeaving = useIsLeaving(book);
+  const pick = usePickSheet();
+  const add = useAddCopy(book, onLeave);
   useAnnounce(upload.pending && t("ebook.uploading"));
   const audio = book.files.filter((file) => file.format === "audio");
   const ebooks = book.files.filter((file) => file.format !== "audio");
 
+  const addCopy = () =>
+    pick({
+      kind: "place",
+      title: t("head.moveTitle"),
+      subtitle: book.title,
+      value: null,
+      noneLabel: t("copies.noLocation"),
+      allowNew: true,
+      onPick: add.add,
+    });
+  const choose: Record<AddOption, () => void> = {
+    ebook: upload.choose,
+    audiobook: () => showSnackbar({ message: t("house.audiobookWhere") }),
+    copy: addCopy,
+    anotherCopy: addCopy,
+  };
+
   const openAddMenu = () =>
     showActionMenu({
-      title: t("contents.title"),
+      title: t("house.add"),
       message: reachable ? undefined : t("sync:needsServer"),
       cancel: t("common:form.cancel"),
-      actions: [
-        {
-          label: t("copies.add"),
-          disabled: !reachable,
-          onPress: () =>
-            router.push({ pathname: "/add-copy", params: { bookId: book.id } }),
-        },
-        {
-          label: t("ebook.add"),
-          disabled: !reachable || upload.pending,
-          onPress: upload.choose,
-        },
-      ],
+      actions: addOptions(book).map((option) => ({
+        label: t(`house.${option}`),
+        disabled:
+          option !== "audiobook" &&
+          (!reachable || (option === "ebook" ? upload.pending : add.pending)),
+        onPress: choose[option],
+      })),
     });
 
   return (
     <Section
-      title={t("contents.title")}
+      title={t("house.title")}
       aside={
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t("contents.add")}
           accessibilityState={{ disabled: isLeaving }}
           disabled={isLeaving}
           onPress={openAddMenu}
@@ -72,12 +92,18 @@ export function CopiesAndFiles({
             (pressed || isLeaving) && styles.pressed,
           ]}
         >
-          <Text style={styles.addLabel}>{t("contents.add")}</Text>
+          <Text style={styles.addLabel}>{t("house.add")}</Text>
           <Chevron direction="down" />
         </Pressable>
       }
     >
       {upload.error}
+      {add.error && <Text style={styles.note}>{add.error}</Text>}
+      {borrowedFrom && (
+        <Text style={styles.borrowed}>
+          {t("house.from", { name: borrowedFrom })}
+        </Text>
+      )}
       {book.copies.length + book.files.length > 0 && (
         <DeletableRows>
           {book.copies.map((copy) => (
@@ -95,7 +121,7 @@ export function CopiesAndFiles({
               book={book}
               file={file}
               upload={upload}
-              showRead={ebooks.length > 1}
+              showRead={showRead || ebooks.length > 1}
               reachable={reachable}
               onLeave={onLeave}
             />
@@ -112,8 +138,9 @@ export function CopiesAndFiles({
           ))}
         </DeletableRows>
       )}
+      {add.pending && <ActivityIndicator />}
       {upload.pending && (
-        <Text style={styles.uploading}>{t("ebook.uploading")}</Text>
+        <Text style={styles.note}>{t("ebook.uploading")}</Text>
       )}
       {!reachable && <NeedsServerHint />}
     </Section>
@@ -132,6 +159,7 @@ const themedStyles = themed((colors) =>
     },
     addLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
     pressed: { opacity: 0.5 },
-    uploading: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    borrowed: { fontSize: 15, lineHeight: 22, color: colors.ink },
+    note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   }),
 );

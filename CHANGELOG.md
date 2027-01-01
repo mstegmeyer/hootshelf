@@ -11,6 +11,7 @@ Older versions are described on the
 ### Highlights
 
 - **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
+- A book's page in the phone apps starts with its cover, its place and the next thing to do.
 - **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.

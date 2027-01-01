@@ -52,7 +52,6 @@ const reading = {
   },
   book: {
     title: "Reading",
-    statusRow: "Status",
     notSet: "Not set",
     status: "Reading status",
     clear: "Clear status",
@@ -73,6 +72,10 @@ const reading = {
     notFinishedText: "This removes your rating, your note and the finish date.",
     notFinishedDone: "Back to Reading",
     stoppedOn: "Stopped on {{date}}",
+    sinceDay: "Since {{date}}",
+    sinceToday: "Reading since today",
+    stoppedToday:
+      "Stopped today. It stays in your journal, and you can pick it up again.",
     noProgress: "No progress recorded yet",
     history_one: "Read once before",
     history_other: "Read {{count}} times before",

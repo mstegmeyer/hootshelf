@@ -5,6 +5,10 @@ and under "Copies and files" the copies with their places and the e-book and
 audiobook files. "Read" and "Listen" at the top open the book, "Add" adds a copy
 or a file, and each row's "…" menu holds what else you can do with it.
 
+In the phone apps the page starts with the cover in its own colour, where the
+book stands, your status and the next thing to do. A tap on the place moves the
+book, and the copies and files are under "In this house".
+
 ![A book's page with its copies, the reader's progress and what the rest of the household read](images/book.webp)
 
 <p>

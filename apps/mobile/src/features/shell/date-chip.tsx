@@ -21,6 +21,7 @@ export function DateChip({
   min,
   max,
   unknown = false,
+  disabled = false,
   save,
   colors: given,
 }: {
@@ -29,6 +30,8 @@ export function DateChip({
   min?: string;
   max?: string;
   unknown?: boolean;
+  /** What is saved on the server only, dimmed while that is out of reach. */
+  disabled?: boolean;
   save: (day: string | null) => RefusalCode | null | Promise<void>;
   /** For a chip on a ground that is not the app's, such as a book's room. */
   colors?: Colors;
@@ -86,12 +89,13 @@ export function DateChip({
     <View style={styles.box}>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: isOpen }}
+        accessibilityState={{ expanded: isOpen, disabled }}
+        disabled={disabled}
         onPress={press}
         style={({ pressed }) => [
           styles.chip,
           { borderColor: colors.control },
-          pressed && styles.pressed,
+          (pressed || disabled) && styles.pressed,
         ]}
       >
         <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>

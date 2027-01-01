@@ -1,8 +1,16 @@
 import { formatPath } from "@hootshelf/core";
+import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type HostInstance, Pressable, StyleSheet, Text } from "react-native";
+import {
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
@@ -10,24 +18,29 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { showShelfAt } from "../library/library-view.ts";
 import { ReturnButton } from "../loans/return-button.tsx";
+import { callServer, useErrorMessage } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
+import { Chevron } from "../shell/chevron.tsx";
 import { openLibrary } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { useHeld } from "../sync/held.ts";
+import { refresh } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
 import { useHoldCopy } from "./hold-removal.ts";
+import { type CopyFormat, copyFormats } from "./ownership.tsx";
 import { heldBook, heldCopy } from "./removal.ts";
-import { FileLine, rowStylesThemed } from "./section.tsx";
-import { StatusLine } from "./status-line.tsx";
+import { rowStylesThemed } from "./section.tsx";
+import { useMoveCopy } from "./use-move-copy.ts";
 
 type Copy = BookDetail["copies"][number];
 
 /**
- * A copy: where it is or who has it, lending and returning, and in "…" moving
- * and removal, or a return on another day while it is lent.
+ * A copy: where it stands, which a press moves, or who has it, with its format,
+ * its note, lending and returning.
  */
 export function CopyRow({
   book,
@@ -62,9 +75,34 @@ export function CopyRow({
   const stays = !lentLoan && mustStay(copy.id);
   const isBookHeld = useHeld().has(heldBook(book.id));
   const title = useRef<HostInstance>(null);
+  const place = copy.location ? formatPath(copy.location.path) : "";
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
     : t("copies.copy");
+  const move = useMoveCopy(book);
+  const errorMessage = useErrorMessage();
+  const change = useMutation({
+    mutationFn: async (json: { format?: CopyFormat | null; note?: string }) => {
+      await callServer((api) =>
+        api.books[":id"].copies[":copyId"].$patch({
+          param: { id: book.id, copyId: copy.id },
+          json,
+        }),
+      );
+      await refresh();
+    },
+    onError: (error) =>
+      showSnackbar({ message: errorMessage(error), tone: "error" }),
+  });
+  const chooseFormat = () =>
+    showActionMenu({
+      title: t("copies.format"),
+      cancel: t("common:form.cancel"),
+      actions: [...copyFormats, null].map((format) => ({
+        label: format ? t(`copies.formats.${format}`) : t("details.none"),
+        onPress: () => change.mutate({ format }),
+      })),
+    });
   const whyDimmed = () => {
     if (lentLoan) return undefined;
     if (!reachable) return t("sync:needsServer");
@@ -87,15 +125,17 @@ export function CopyRow({
             },
           ]
         : [
-            {
-              label: t("copies.move"),
-              disabled: !reachable,
-              onPress: () =>
-                router.push({
-                  pathname: "/move-copy",
-                  params: { bookId: book.id, copyId: copy.id },
-                }),
-            },
+            ...(copy.location
+              ? [
+                  {
+                    label: t("house.showShelf"),
+                    onPress: () => {
+                      if (copy.location) showShelfAt(copy.location.id);
+                      openLibrary();
+                    },
+                  },
+                ]
+              : []),
             {
               label: t("copies.remove"),
               destructive: true,
@@ -112,95 +152,174 @@ export function CopyRow({
       nameRef={title}
       slimStyle={[rowStyles.row, rowStyles.rowLine]}
     >
-      <FileLine
-        icon={<FormatSymbol format="print" size={22} color={colors.inkMuted} />}
-        title={name}
-        titleRef={title}
-        details={
-          <>
-            {copy.loan ? (
-              <StatusLine
-                icon="lent"
-                label={t("copies.lentTo", {
-                  name: copy.loan.contactName,
-                  date: format.day(copy.loan.startedOn),
-                })}
-                color={colors.lent}
-                style={styles.lent}
-              >
-                {t("copies.since", {
-                  name: copy.loan.contactName,
-                  date: format.day(copy.loan.startedOn),
-                })}
-              </StatusLine>
-            ) : copy.location ? (
-              <PlaceLine
-                locationId={copy.location.id}
-                path={formatPath(copy.location.path)}
-              />
-            ) : (
-              <Text style={rowStyles.rowDetail}>{t("copies.noLocation")}</Text>
-            )}
-            {pending && <WaitingMark />}
-          </>
-        }
-      >
-        {loan ? (
-          <ReturnButton
-            key={loan.id}
-            loan={loan}
-            onReturned={() => setJustReturned(loan)}
-            onOver={() => setJustReturned(undefined)}
+      <View style={[rowStyles.row, rowStyles.rowLine, styles.row]}>
+        <View style={styles.icon}>
+          <FormatSymbol format="print" size={22} color={colors.inkMuted} />
+        </View>
+        <View style={styles.text}>
+          {copy.loan ? (
+            <Text
+              ref={title}
+              accessibilityLabel={t("copies.lentTo", {
+                name: copy.loan.contactName,
+                date: format.day(copy.loan.startedOn),
+              })}
+              style={[rowStyles.rowTitle, { color: colors.lent }]}
+            >
+              {t("copies.since", {
+                name: copy.loan.contactName,
+                date: format.day(copy.loan.startedOn),
+              })}
+            </Text>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                place ? t("head.stands", { place }) : t("head.standsNowhere")
+              }
+              disabled={isBookHeld}
+              onPress={() => move(copy)}
+              style={({ pressed }) => [
+                styles.target,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text ref={title} style={rowStyles.rowTitle}>
+                {place || t("copies.noLocation")}
+              </Text>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t("copies.format")}: ${name}`}
+            accessibilityState={{ disabled: !reachable || isBookHeld }}
+            disabled={!reachable || isBookHeld}
+            onPress={chooseFormat}
+            style={({ pressed }) => [
+              styles.target,
+              styles.format,
+              (pressed || !reachable) && styles.pressed,
+            ]}
+          >
+            <Text style={rowStyles.rowDetail}>
+              {copy.format ? name : t("house.format")}
+            </Text>
+            <Chevron direction="down" />
+          </Pressable>
+          <Note
+            note={copy.note}
+            disabled={!reachable || isBookHeld}
+            onSave={(note) => change.mutate({ note })}
           />
-        ) : (
-          <RowButton
-            label={t("loans:lend.submit")}
+          {pending && <WaitingMark />}
+        </View>
+        <View style={styles.buttons}>
+          {loan ? (
+            <ReturnButton
+              key={loan.id}
+              loan={loan}
+              onReturned={() => setJustReturned(loan)}
+              onOver={() => setJustReturned(undefined)}
+            />
+          ) : (
+            <RowButton
+              label={t("loans:lend.submit")}
+              disabled={isBookHeld}
+              onPress={() =>
+                router.push({
+                  pathname: "/lend",
+                  params: { bookId: book.id, copyId: copy.id },
+                })
+              }
+            />
+          )}
+          <MoreButton
+            label={t("contents.more", { name })}
             disabled={isBookHeld}
-            onPress={() =>
-              router.push({
-                pathname: "/lend",
-                params: { bookId: book.id, copyId: copy.id },
-              })
-            }
+            onPress={openMenu}
           />
-        )}
-        <MoreButton
-          label={t("contents.more", { name })}
-          disabled={isBookHeld}
-          onPress={openMenu}
-        />
-      </FileLine>
+        </View>
+      </View>
     </HeldRow>
+  );
+}
+
+/** A copy's note as text that becomes a field. */
+function Note({
+  note,
+  disabled,
+  onSave,
+}: {
+  note: string | null;
+  disabled: boolean;
+  onSave: (note: string) => void;
+}) {
+  const rowStyles = useThemed(rowStylesThemed);
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const { t } = useTranslation("books");
+  const [typed, setTyped] = useState<string | null>(null);
+  const save = () => {
+    setTyped(null);
+    if (typed !== null && typed.trim() !== (note ?? "")) onSave(typed.trim());
+  };
+  if (typed !== null) {
+    return (
+      <TextInput
+        accessibilityLabel={t("copies.note")}
+        value={typed}
+        onChangeText={setTyped}
+        onBlur={save}
+        onSubmitEditing={save}
+        maxLength={500}
+        returnKeyType="done"
+        autoFocus
+        style={[styles.field, { color: colors.ink }]}
+      />
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => setTyped(note ?? "")}
+      style={({ pressed }) => [
+        styles.target,
+        (pressed || disabled) && styles.pressed,
+      ]}
+    >
+      <Text style={rowStyles.rowDetail}>{note || t("house.addNote")}</Text>
+    </Pressable>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    lent: {
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "500",
-      color: colors.lent,
+    row: { columnGap: 12 },
+    icon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.raised,
+      alignItems: "center",
+      justifyContent: "center",
     },
+    text: { flexGrow: 1, flexBasis: 150 },
+    target: { minHeight: 44, justifyContent: "center" },
+    format: { flexDirection: "row", alignItems: "center", gap: 6 },
+    field: {
+      minHeight: 44,
+      fontSize: 15,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.control,
+    },
+    buttons: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginLeft: "auto",
+    },
+    pressed: { opacity: 0.5 },
   }),
 );
-
-/** Where a copy stands, which opens the shelves there. */
-function PlaceLine({ locationId, path }: { locationId: string; path: string }) {
-  const rowStyles = useThemed(rowStylesThemed);
-  return (
-    <Pressable
-      accessibilityRole="link"
-      hitSlop={{ top: 12, bottom: 12 }}
-      onPress={() => {
-        showShelfAt(locationId);
-        openLibrary();
-      }}
-      style={({ pressed }) => pressed && { opacity: 0.5 }}
-    >
-      <StatusLine icon="location" style={rowStyles.rowDetail}>
-        {path}
-      </StatusLine>
-    </Pressable>
-  );
-}

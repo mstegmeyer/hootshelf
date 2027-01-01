@@ -55,7 +55,6 @@ export default {
   },
   book: {
     title: "Lesen",
-    statusRow: "Status",
     notSet: "Nicht gesetzt",
     status: "Lesestatus",
     clear: "Status entfernen",
@@ -77,6 +76,10 @@ export default {
       "Damit werden deine Bewertung, deine Notiz und das Enddatum entfernt.",
     notFinishedDone: "Steht wieder auf „Lese ich“",
     stoppedOn: "Abgebrochen am {{date}}",
+    sinceDay: "Seit {{date}}",
+    sinceToday: "Seit heute am Lesen",
+    stoppedToday:
+      "Heute abgebrochen. Es bleibt in deinem Journal, und du kannst es wieder aufnehmen.",
     noProgress: "Noch kein Fortschritt eingetragen",
     history_one: "Schon einmal gelesen",
     history_other: "Schon {{count}}-mal gelesen",

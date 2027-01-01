@@ -31,6 +31,30 @@ describe("the room's colour", () => {
   it("carries white text without a cover", () => {
     expect(contrast("#ffffff", roomOf(null))).toBeGreaterThanOrEqual(7);
   });
+
+  it("keeps white readable on the pills and the glass button", () => {
+    // 16 % white over the room, as the head's pills are filled.
+    const lifted = (hex: string) =>
+      `#${[1, 3, 5]
+        .map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
+        .map((value) => Math.round(value + (255 - value) * 0.16))
+        .map((value) => value.toString(16).padStart(2, "0"))
+        .join("")}`;
+    const tones = [0, 64, 128, 192, 255].flatMap((r) =>
+      [0, 64, 128, 192, 255].flatMap((g) =>
+        [0, 64, 128, 192, 255].map((b) =>
+          [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join(""),
+        ),
+      ),
+    );
+    for (const address of [
+      null,
+      ...tones.map((tone) => `${cover}&c=${tone}`),
+    ]) {
+      const pill = lifted(roomOf(address));
+      expect(contrast("#ffffff", pill)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 describe("the player's colours", () => {
