@@ -565,9 +565,9 @@ for (const { name, change } of [
     const answer = await hold(page, "**/api/v1/reading/books/*/finish");
     await chooseStatus(page, "Read");
     await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Library", exact: true })
-    .click();
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Library", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/library/);
     answer(200);
     await expect(toasts(page)).toContainText("Marked “Dune” as read");

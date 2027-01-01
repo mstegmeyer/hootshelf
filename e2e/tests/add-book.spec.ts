@@ -381,9 +381,7 @@ test("a book borrowed from a new person is a loan, not in the library", async ({
   ).toBeVisible();
 });
 
-test("a book only on the reading list is in the wishlist", async ({
-  page,
-}) => {
+test("a book only on the reading list is in the wishlist", async ({ page }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328721");
@@ -663,9 +661,7 @@ test("closing the dialog opened through the address returns focus to the Add boo
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Find or add" }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
 });
 
 test("discarding typed input also returns focus to the Add book control", async ({
@@ -679,7 +675,5 @@ test("discarding typed input also returns focus to the Add book control", async 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Find or add" }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
 });

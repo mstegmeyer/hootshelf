@@ -242,7 +242,9 @@ test("the menu says that an import has ended, and opens what came of it", async 
     menu.getByRole("button", { name: "Importing books" }),
   ).toBeVisible();
   // The page counts as left only once the next one is there.
-  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "People", level: 1 }),
+  ).toBeVisible();
   goOn();
 
   const ended = menu.getByRole("button", { name: "Import finished" });
@@ -279,7 +281,9 @@ test("the import folder is read again after leaving what came of an import", asy
   await expect(ended).toBeVisible();
 
   await menu.getByRole("link", { name: "People" }).click();
-  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "People", level: 1 }),
+  ).toBeVisible();
   await expect(ended).toBeHidden();
   put("Second Import");
   await page.goBack();
