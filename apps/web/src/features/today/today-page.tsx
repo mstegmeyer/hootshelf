@@ -131,7 +131,7 @@ export function TodayPage() {
             <AccountMenu variant="avatar" />
           </div>
         </div>
-        {current.isError ? (
+        {current.isLoadingError ? (
           <QueryError
             error={current.error}
             onRetry={() => void current.refetch()}
