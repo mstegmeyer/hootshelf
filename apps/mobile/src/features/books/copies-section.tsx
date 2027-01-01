@@ -1,7 +1,7 @@
 import { formatPath } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type HostInstance,
@@ -31,6 +31,7 @@ import { refresh } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
 import { useHoldCopy } from "./hold-removal.ts";
+import { createNoteSaver } from "./note-draft.ts";
 import { type CopyFormat, copyFormats } from "./ownership.tsx";
 import { heldBook, heldCopy } from "./removal.ts";
 import { rowStylesThemed } from "./section.tsx";
@@ -209,7 +210,7 @@ export function CopyRow({
           <Note
             note={copy.note}
             disabled={!reachable || isBookHeld}
-            onSave={(note) => change.mutate({ note })}
+            onSave={(note) => change.mutateAsync({ note })}
           />
           {pending && <WaitingMark />}
         </View>
@@ -252,16 +253,31 @@ function Note({
 }: {
   note: string | null;
   disabled: boolean;
-  onSave: (note: string) => void;
+  /** Rejects when it was not saved, and has said why. */
+  onSave: (note: string) => Promise<unknown>;
 }) {
   const rowStyles = useThemed(rowStylesThemed);
   const styles = useThemed(themedStyles);
   const colors = useColors();
   const { t } = useTranslation("books");
   const [typed, setTyped] = useState<string | null>(null);
-  const save = () => {
-    setTyped(null);
-    if (typed !== null && typed.trim() !== (note ?? "")) onSave(typed.trim());
+  const send = useRef(onSave);
+  send.current = onSave;
+  const [saver] = useState(() => createNoteSaver((text) => send.current(text)));
+  const unsaved = useRef<{ typed: string | null; note: string | null }>(null);
+  unsaved.current = { typed, note };
+  // Another book in the pane takes the field away without a blur.
+  useEffect(
+    () => () => {
+      const last = unsaved.current;
+      if (last && last.typed !== null) void saver(last.typed, last.note);
+    },
+    [saver],
+  );
+  const save = async () => {
+    if (typed === null || !(await saver(typed, note))) return;
+    // What was typed since stays in the field.
+    setTyped((now) => (now === typed ? null : now));
   };
   if (typed !== null) {
     return (
