@@ -22,15 +22,27 @@ async function ownPage(page: Page) {
   return `/people/home/${user.id}`;
 }
 
-async function openShareDialog(page: Page) {
+async function openShare(page: Page) {
   await page.goto(await ownPage(page));
-  return shareWishlist(page);
+  return unfoldShare(page);
 }
 
-/** Opens the dialog on one's own page, which is already there. */
-async function shareWishlist(page: Page) {
-  await page.getByRole("button", { name: "Share wishlist" }).click();
-  return page.getByRole("dialog", { name: "Share wishlist" });
+/** Unfolds the sharing on one's own page, which is already there. */
+async function unfoldShare(page: Page) {
+  await page.getByRole("button", { name: "Share the list" }).click();
+  return page.getByRole("region", { name: "Share the list" });
+}
+
+const openSwitch = (page: Page) =>
+  page.getByRole("switch", { name: "Open to anyone with the link" });
+
+const linkField = (page: Page) => page.getByLabel("Link to your wishlist");
+
+/** Switches the link on and gives its address. */
+async function createLink(page: Page) {
+  await openSwitch(page).click();
+  await expect(openSwitch(page)).toBeChecked();
+  return linkField(page).inputValue();
 }
 
 const linksSwitch = (page: Page) =>
@@ -60,12 +72,11 @@ test("a shared book is taken for everybody but its wisher", async ({
   await wishFor(page, "Momo", ["9783522202107"]);
   await wishFor(page, "Emma");
 
-  const dialog = await openShareDialog(page);
-  await dialog.getByRole("button", { name: "Create link" }).click();
-  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
+  const share = await openShare(page);
+  const url = await createLink(page);
   expect(url).toMatch(new RegExp(`^${baseURL}/wish/[\\w-]{32}$`));
   // Served from localhost, which nobody else can reach.
-  await expect(dialog.getByText("only works at home")).toBeVisible();
+  await expect(share.getByText("only works at home")).toBeVisible();
 
   const visitor = await browser.newContext({ baseURL, locale: "en-US" });
   const theirs = await visitor.newPage();
@@ -208,13 +219,25 @@ test("copying the link copies nothing but the link", async ({
   });
   await setupAdmin(page);
   await wishFor(page, "Momo");
-  const dialog = await openShareDialog(page);
-  await dialog.getByRole("button", { name: "Create link" }).click();
-  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
-
-  await dialog.getByRole("button", { name: "Copy link" }).click();
-  await expect(toasts(page)).toContainText("Link copied");
+  const share = await openShare(page);
+  const url = await createLink(page);
+  const copy = share.getByRole("button", { name: "Copy", exact: true });
+  await copy.click();
+  await expect(
+    share.getByRole("button", { name: "Copied", exact: true }),
+  ).toBeFocused();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  await expect(copy).toBeFocused();
+
+  const asText = share.getByRole("button", { name: "Copy as text" });
+  await asText.click();
+  await expect(
+    share.getByRole("button", { name: "Copied", exact: true }),
+  ).toBeFocused();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "Momo",
+  );
+  await expect(asText).toBeFocused();
 });
 
 test("an admin turns links off and on again in the settings", async ({
@@ -226,21 +249,21 @@ test("an admin turns links off and on again in the settings", async ({
   const member = await createMember(page);
   await wishFor(page, "Momo");
 
-  let dialog = await openShareDialog(page);
-  await dialog.getByRole("button", { name: "Create link" }).click();
-  const url = await dialog.getByLabel("Link to your wishlist").inputValue();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  let share = await openShare(page);
+  const url = await createLink(page);
   await turnLinks(page, false);
   // Back without loading the page: past the settings' two pages.
   await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(/\/people\/home\//);
-  dialog = await shareWishlist(page);
-  await expect(dialog.getByText("turned off here")).toBeVisible();
+  share = await unfoldShare(page);
+  await expect(share.getByText("turned off here")).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Copy as text" }),
+    share.getByRole("button", { name: "Copy as text" }),
   ).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /link/i })).toHaveCount(0);
+  await expect(share.getByRole("button", { name: /link/i })).toHaveCount(0);
+  await expect(share.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByText("Nobody can open it now.")).toBeVisible();
 
   const visitor = await browser.newContext({ baseURL, locale: "en-US" });
   const theirs = await visitor.newPage();
@@ -256,23 +279,20 @@ test("an admin turns links off and on again in the settings", async ({
     book(ben, "Momo").getByText("You’re getting this one"),
   ).toBeVisible();
   await wishFor(ben, "Emma");
-  const bensDialog = await openShareDialog(ben);
-  await expect(bensDialog.getByText("turned off here")).toBeVisible();
+  const bens_ = await openShare(ben);
+  await expect(bens_.getByText("turned off here")).toBeVisible();
 
   // Turned on again, the old link works.
-  await dialog.getByRole("button", { name: "Close" }).click();
   await turnLinks(page, true);
   // Back without loading the page: past the settings' two pages.
   await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(/\/people\/home\//);
-  dialog = await shareWishlist(page);
-  await expect(dialog.getByLabel("Link to your wishlist")).toHaveValue(url);
+  await unfoldShare(page);
+  await expect(linkField(page)).toHaveValue(url);
   // Ben's dialog, still open, catches up when he comes back to its tab.
   await ben.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-  await expect(
-    bensDialog.getByRole("button", { name: "Create link" }),
-  ).toBeVisible();
+  await expect(openSwitch(ben)).not.toBeChecked();
   await theirs.reload();
   await expect(book(theirs, "Momo").getByText("Taken")).toBeVisible();
 
@@ -324,63 +344,65 @@ test("the switch for links acts at once, and goes back when it is refused", asyn
   await expect(linksSwitch(page)).not.toBeChecked();
 });
 
-const linkField = (page: Page) => page.getByLabel("Link to your wishlist");
 const undoSwitchOff = (page: Page) =>
   page.getByRole("button", { name: "Undo: Your link will be switched off" });
 
-/** The Reading page's dialog with a link, and whether that link still works. */
+/** One's own page with a link, and whether that link still works. */
 async function shareLink(page: Page) {
   await setupAdmin(page);
   await wishFor(page, "Momo");
-  const dialog = await openShareDialog(page);
-  await dialog.getByRole("button", { name: "Create link" }).click();
-  const url = await linkField(page).inputValue();
+  const share = await openShare(page);
+  const url = await createLink(page);
   const token = url.split("/").at(-1);
   const status = async () =>
     (await page.request.get(`/api/v1/wishlist/${token}`)).status();
   expect(await status()).toBe(200);
-  return { dialog, url, status };
+  return { share, url, status };
 }
 
 test("switching off the link can be undone, and until then it works", async ({
   page,
 }) => {
   await page.clock.install();
-  const { dialog, url, status } = await shareLink(page);
-  const switchOff = dialog.getByRole("button", { name: "Switch off link" });
-  await switchOff.click();
-  await expect(page.getByRole("dialog")).toHaveCount(1);
-  await expect(undoSwitchOff(page)).toBeFocused();
+  const { share, url, status } = await shareLink(page);
+  const onOff = openSwitch(page);
+  const closed = page.getByText("Nobody can open it now.");
+  await expect(closed).toHaveCount(0);
+  await onOff.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(onOff).not.toBeChecked();
+  await expect(onOff).toBeFocused();
+  await expect(closed).toBeVisible();
+  await expect(undoSwitchOff(page)).toBeVisible();
   // No way to copy it or to make another one.
   await expect(linkField(page)).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: /^(Copy|Create|Make).* link/ }),
+    share.getByRole("button", { name: /^(Copy$|Send|More)/ }),
   ).toHaveCount(0);
-  await expect(switchOff).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", { name: "Copy as text" }),
-  ).toBeVisible();
 
-  // Also in a dialog that is opened again.
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Share wishlist" }).click();
+  // Also when it is unfolded again.
+  await page.getByRole("button", { name: "Share the list" }).click();
+  await expect(share).toHaveCount(0);
+  await page.getByRole("button", { name: "Share the list" }).click();
   await expect(linkField(page)).toHaveCount(0);
   await undoSwitchOff(page).click();
   await expect(linkField(page)).toHaveValue(url);
   await expect(linkField(page)).toBeFocused();
+  await expect(closed).toHaveCount(0);
 
-  await switchOff.click();
+  // The switch takes it back too.
+  await onOff.click();
+  await onOff.click();
+  await expect(linkField(page)).toHaveValue(url);
+
+  await onOff.click();
   await page.clock.fastForward(9_000);
   expect(await status()).toBe(200);
   await page.clock.fastForward(1_000);
   await expect.poll(status).toBe(404);
-  await expect(
-    dialog.getByRole("button", { name: "Create link" }),
-  ).toBeVisible();
-  // Where the focus went when "Undo" was gone.
-  await expect(
-    dialog.getByRole("button", { name: "Copy as text" }),
-  ).toBeFocused();
+  await expect(undoSwitchOff(page)).toHaveCount(0);
+  await expect(onOff).not.toBeChecked();
+  await expect(onOff).toBeFocused();
 
   await page.goto(url);
   await expect(
@@ -388,7 +410,7 @@ test("switching off the link can be undone, and until then it works", async ({
   ).toBeVisible();
 });
 
-test("the focus stays in the window when the list is empty too", async ({
+test("the focus stays where it was when the list is empty too", async ({
   page,
   baseURL,
 }) => {
@@ -398,32 +420,51 @@ test("the focus stays in the window when the list is empty too", async ({
     headers: { origin: new URL(baseURL ?? "").origin },
   });
   expect(made.ok()).toBe(true);
-  const dialog = await openShareDialog(page);
-  await dialog.getByRole("button", { name: "Switch off link" }).click();
-  await expect(undoSwitchOff(page)).toBeFocused();
+  await openShare(page);
+  await openSwitch(page).click();
+  await expect(undoSwitchOff(page)).toBeVisible();
   await page.clock.fastForward(10_000);
-  await expect(
-    dialog.getByRole("button", { name: "Create link" }),
-  ).toBeVisible();
-  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(undoSwitchOff(page)).toHaveCount(0);
+  await expect(openSwitch(page)).toBeFocused();
 });
 
 test("a link that cannot be switched off comes back and says why", async ({
   page,
 }) => {
   await page.clock.install();
-  const { dialog, url, status } = await shareLink(page);
+  const { url, status } = await shareLink(page);
   await page.route("**/reading/wishlist-link", (route) =>
     route.request().method() === "DELETE" ? route.abort() : route.continue(),
   );
-  await dialog.getByRole("button", { name: "Switch off link" }).click();
+  await openSwitch(page).click();
   await expect(undoSwitchOff(page)).toBeVisible();
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
     "The link to your wishlist could not be switched off. The server cannot be reached.",
   );
   await expect(linkField(page)).toHaveValue(url);
+  await expect(openSwitch(page)).toBeChecked();
   expect(await status()).toBe(200);
+});
+
+test("a new link is asked about first, and then replaces the old one", async ({
+  page,
+}) => {
+  const { share, url, status } = await shareLink(page);
+  const more = share.getByRole("button", { name: "More for the wishlist" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Make a new link" }).click();
+  const question = page.getByRole("dialog", { name: "Make a new link?" });
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await question.getByRole("button", { name: "Make a new link" }).click();
+  await expect(
+    question.getByRole("button", { name: "New link" }),
+  ).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await expect(share.getByText("This is the new link.")).toBeVisible();
+  await expect(linkField(page)).not.toHaveValue(url);
+  expect(await status()).toBe(404);
 });
 
 test("a book added under Wishlist is wished for", async ({ page }) => {
@@ -498,5 +539,64 @@ test("your wishes are put in order, and the others see that order", async ({
   const theirs = await visitor.newPage();
   await theirs.goto(`/wish/${token}`);
   await expect(theirs.getByRole("heading", { level: 3 })).toHaveText(order);
+  await visitor.close();
+});
+
+const preview = (page: Page) =>
+  page.getByRole("region", { name: "Mara’s wishlist" });
+
+test("the wisher's preview is the public page, without what is taken", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo", ["9783522202107"]);
+  await wishFor(page, "Emma");
+  await openShare(page);
+  const url = await createLink(page);
+
+  const visitor = await browser.newContext({ baseURL, locale: "en-US" });
+  const theirs = await visitor.newPage();
+  await theirs.goto(url);
+  const take = theirs.getByRole("button", { name: "I’ll get this one: Momo" });
+  const before = await take.boundingBox();
+  await take.press("Enter");
+  const mine = theirs.getByRole("button", { name: /Undo: Momo/ });
+  await expect(mine).toContainText("You’re getting this one");
+  await expect(mine).toBeFocused();
+  expect(await mine.boundingBox()).toEqual(before);
+  await mine.press("Enter");
+  await expect(take).toBeFocused();
+  await take.click();
+  await expect(mine).toBeVisible();
+
+  const answers: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/api/")) {
+      answers.push(response.text().catch(() => ""));
+    }
+  });
+  await openShare(page);
+  await expect(preview(page).getByRole("heading", { level: 3 })).toHaveText(
+    await theirs.getByRole("heading", { level: 3 }).allTextContents(),
+  );
+  await expect(preview(page).getByText("I’ll get this one")).toHaveCount(2);
+  await expect(preview(page).getByRole("button")).toHaveCount(0);
+  await expect(preview(page).getByRole("link")).toHaveCount(0);
+  await expect(page.getByText("Taken", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("Which ones are taken stays between the others."),
+  ).toBeVisible();
+  expect((await Promise.all(answers)).join()).not.toMatch(
+    /"(mark|mine|taken)"/,
+  );
+
+  await theirs.setViewportSize({ width: 320, height: 700 });
+  const overflow = () =>
+    document.documentElement.scrollWidth - window.innerWidth;
+  expect(await theirs.evaluate(overflow)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
   await visitor.close();
 });

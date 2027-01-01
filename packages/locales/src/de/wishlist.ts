@@ -12,12 +12,9 @@ export default {
     linkLabel: "Link zu deiner Wunschliste",
     create: "Link erstellen",
     createFailed: "Der Link ließ sich nicht erstellen. Versuch es noch einmal.",
-    copyLink: "Link kopieren",
     copyText: "Als Text kopieren",
     sendText: "Als Text senden",
     message: "Meine Wunschliste: {{url}}",
-    linkCopied: "Link kopiert",
-    textCopied: "Wunschliste kopiert",
     linkNotCopied:
       "Der Link ließ sich nicht kopieren. Er ist markiert, kopiere ihn selbst.",
     textNotCopied:
@@ -49,6 +46,12 @@ export default {
     closed: "Jetzt kann es niemand öffnen.",
     find: "Such dir ein Buch zum Wünschen",
     menu: "Mehr zur Wunschliste",
+    share: "Liste teilen",
+    copy: "Kopieren",
+    copied: "Kopiert",
+    send: "Senden",
+    made: "Neuer Link",
+    isNew: "Das ist der neue Link.",
   },
   mark: {
     take: "Das schenke ich",

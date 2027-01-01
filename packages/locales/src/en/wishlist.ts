@@ -10,12 +10,9 @@ const wishlist = {
     linkLabel: "Link to your wishlist",
     create: "Create link",
     createFailed: "The link could not be created. Try again.",
-    copyLink: "Copy link",
     copyText: "Copy as text",
     sendText: "Send as text",
     message: "My wishlist: {{url}}",
-    linkCopied: "Link copied",
-    textCopied: "Wishlist copied",
     linkNotCopied:
       "The link could not be copied. It is selected, so copy it yourself.",
     textNotCopied:
@@ -47,6 +44,12 @@ const wishlist = {
     closed: "Nobody can open it now.",
     find: "Find a book to wish for",
     menu: "More for the wishlist",
+    share: "Share the list",
+    copy: "Copy",
+    copied: "Copied",
+    send: "Send",
+    made: "New link",
+    isNew: "This is the new link.",
   },
   mark: {
     take: "I’ll get this one",

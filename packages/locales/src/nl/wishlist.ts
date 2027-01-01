@@ -12,12 +12,9 @@ export default {
     linkLabel: "Link naar je verlanglijst",
     create: "Link maken",
     createFailed: "De link kon niet worden gemaakt. Probeer het opnieuw.",
-    copyLink: "Link kopiëren",
     copyText: "Kopiëren als tekst",
     sendText: "Versturen als tekst",
     message: "Mijn verlanglijst: {{url}}",
-    linkCopied: "Link gekopieerd",
-    textCopied: "Verlanglijst gekopieerd",
     linkNotCopied:
       "De link kon niet worden gekopieerd. Hij is geselecteerd, dus je kunt hem zelf kopiëren.",
     textNotCopied:
@@ -49,6 +46,12 @@ export default {
     closed: "Nu kan niemand hem openen.",
     find: "Zoek een boek om te wensen",
     menu: "Meer voor de verlanglijst",
+    share: "Lijst delen",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
+    send: "Versturen",
+    made: "Nieuwe link",
+    isNew: "Dit is de nieuwe link.",
   },
   mark: {
     take: "Deze geef ik",

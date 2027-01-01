@@ -12,12 +12,9 @@ export default {
     linkLabel: "Link alla tua lista dei desideri",
     create: "Crea link",
     createFailed: "Impossibile creare il link. Riprova.",
-    copyLink: "Copia link",
     copyText: "Copia come testo",
     sendText: "Invia come testo",
     message: "La mia lista dei desideri: {{url}}",
-    linkCopied: "Link copiato",
-    textCopied: "Lista copiata",
     linkNotCopied:
       "Impossibile copiare il link. È già selezionato: copialo a mano.",
     textNotCopied:
@@ -49,6 +46,12 @@ export default {
     closed: "Ora nessuno può aprirla.",
     find: "Trova un libro da desiderare",
     menu: "Altro per la lista dei desideri",
+    share: "Condividi la lista",
+    copy: "Copia",
+    copied: "Copiato",
+    send: "Invia",
+    made: "Nuovo link",
+    isNew: "Questo è il nuovo link.",
   },
   mark: {
     take: "Lo regalo io",

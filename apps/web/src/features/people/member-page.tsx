@@ -33,7 +33,8 @@ import { MoveMenu, type Pages, useWantOrder } from "../reading/want-order";
 import { barBooksQuery, membersQuery } from "../statistics/queries";
 import { MemberWishes } from "../wishlist/household-wishlists";
 import { wishlistLinkQuery } from "../wishlist/queries";
-import { ShareWishlistDialog } from "../wishlist/share-dialog";
+import { ShareWishlist } from "../wishlist/share-dialog";
+import { WishlistPreview } from "../wishlist/wishlist-preview";
 import { Section, SectionError } from "./section";
 
 /** How many of the latest finished books show. */
@@ -294,9 +295,13 @@ function OwnWishes({ userId }: { userId: string }) {
         <div className="flex flex-wrap gap-2">
           {/* An empty list is still shared while a link to it is on. */}
           {(first.total > 0 || link?.token) && (
-            <Button variant="secondary" onClick={() => setSharing(true)}>
+            <Button
+              variant="secondary"
+              aria-expanded={sharing}
+              onClick={() => setSharing((open) => !open)}
+            >
               <Share aria-hidden size={16} />
-              {t("wishlist:share")}
+              {t("wishlist:preview.share")}
             </Button>
           )}
           <Link
@@ -312,7 +317,19 @@ function OwnWishes({ userId }: { userId: string }) {
         </div>
       }
     >
-      {sharing && <ShareWishlistDialog onClose={() => setSharing(false)} />}
+      {sharing && (
+        <div className="@container">
+          <div className="grid @min-[44rem]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-5">
+            <section
+              aria-label={t("wishlist:preview.share")}
+              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-5"
+            >
+              <ShareWishlist />
+            </section>
+            <WishlistPreview />
+          </div>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="text-ink-muted">{t("reading:wishlist.empty")}</p>
       ) : (
