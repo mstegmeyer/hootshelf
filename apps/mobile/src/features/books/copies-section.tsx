@@ -16,6 +16,7 @@ import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
 import { showShelfAt } from "../library/library-view.ts";
 import { openLoanField } from "../loans/loan-details.tsx";
 import { ReturnButton } from "../loans/return-button.tsx";
@@ -60,6 +61,7 @@ export function CopyRow({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "loans", "common", "sync"]);
   const format = useFormat();
+  const today = useToday();
   const waiting = useWaitingIds();
   const lentLoan = useLocalData(
     (db) => listLoans(db, "lent", { copyId: copy.id }).items[0],
@@ -162,19 +164,28 @@ export function CopyRow({
         </View>
         <View style={styles.text}>
           {copy.loan ? (
-            <Text
-              ref={title}
-              accessibilityLabel={t("copies.lentTo", {
-                name: copy.loan.contactName,
-                date: format.day(copy.loan.startedOn),
-              })}
-              style={[rowStyles.rowTitle, { color: colors.lent }]}
-            >
-              {t("copies.since", {
-                name: copy.loan.contactName,
-                date: format.day(copy.loan.startedOn),
-              })}
-            </Text>
+            <>
+              <Text
+                ref={title}
+                accessibilityLabel={t("copies.lentTo", {
+                  name: copy.loan.contactName,
+                  date: format.day(copy.loan.startedOn),
+                })}
+                style={[rowStyles.rowTitle, { color: colors.lent }]}
+              >
+                {t("copies.since", {
+                  name: copy.loan.contactName,
+                  date: format.day(copy.loan.startedOn),
+                })}
+              </Text>
+              {loan?.dueOn && (
+                <Text style={rowStyles.rowDetail}>
+                  {t("loans:card.dueBack", {
+                    date: format.shortDay(loan.dueOn, today),
+                  })}
+                </Text>
+              )}
+            </>
           ) : (
             <Pressable
               accessibilityRole="button"
