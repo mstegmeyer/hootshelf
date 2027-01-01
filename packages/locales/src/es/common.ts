@@ -5,6 +5,7 @@ export default {
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {
+    today: "Hoy",
     main: "Principal",
     library: "Biblioteca",
     reading: "Lectura",

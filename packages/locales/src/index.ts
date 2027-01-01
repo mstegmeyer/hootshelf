@@ -10,6 +10,7 @@ import deShare from "./de/share.ts";
 import deShelfCheck from "./de/shelf-check.ts";
 import deShortcuts from "./de/shortcuts.ts";
 import deSync from "./de/sync.ts";
+import deToday from "./de/today.ts";
 import deWidget from "./de/widget.ts";
 import deYou from "./de/you.ts";
 import connect from "./en/connect.ts";
@@ -24,6 +25,7 @@ import share from "./en/share.ts";
 import shelfCheck from "./en/shelf-check.ts";
 import shortcuts from "./en/shortcuts.ts";
 import sync from "./en/sync.ts";
+import today from "./en/today.ts";
 import widget from "./en/widget.ts";
 import you from "./en/you.ts";
 import esConnect from "./es/connect.ts";
@@ -38,6 +40,7 @@ import esShare from "./es/share.ts";
 import esShelfCheck from "./es/shelf-check.ts";
 import esShortcuts from "./es/shortcuts.ts";
 import esSync from "./es/sync.ts";
+import esToday from "./es/today.ts";
 import esWidget from "./es/widget.ts";
 import esYou from "./es/you.ts";
 import frConnect from "./fr/connect.ts";
@@ -52,6 +55,7 @@ import frShare from "./fr/share.ts";
 import frShelfCheck from "./fr/shelf-check.ts";
 import frShortcuts from "./fr/shortcuts.ts";
 import frSync from "./fr/sync.ts";
+import frToday from "./fr/today.ts";
 import frWidget from "./fr/widget.ts";
 import frYou from "./fr/you.ts";
 import itConnect from "./it/connect.ts";
@@ -66,6 +70,7 @@ import itShare from "./it/share.ts";
 import itShelfCheck from "./it/shelf-check.ts";
 import itShortcuts from "./it/shortcuts.ts";
 import itSync from "./it/sync.ts";
+import itToday from "./it/today.ts";
 import itWidget from "./it/widget.ts";
 import itYou from "./it/you.ts";
 import nlConnect from "./nl/connect.ts";
@@ -80,6 +85,7 @@ import nlShare from "./nl/share.ts";
 import nlShelfCheck from "./nl/shelf-check.ts";
 import nlShortcuts from "./nl/shortcuts.ts";
 import nlSync from "./nl/sync.ts";
+import nlToday from "./nl/today.ts";
 import nlWidget from "./nl/widget.ts";
 import nlYou from "./nl/you.ts";
 import { resources as webResources } from "./web.ts";
@@ -102,6 +108,7 @@ export const resources = {
     "shelf-check": shelfCheck,
     shortcuts,
     sync,
+    today,
     widget,
     you,
   },
@@ -119,6 +126,7 @@ export const resources = {
     "shelf-check": deShelfCheck,
     shortcuts: deShortcuts,
     sync: deSync,
+    today: deToday,
     widget: deWidget,
     you: deYou,
   },
@@ -136,6 +144,7 @@ export const resources = {
     "shelf-check": frShelfCheck,
     shortcuts: frShortcuts,
     sync: frSync,
+    today: frToday,
     widget: frWidget,
     you: frYou,
   },
@@ -153,6 +162,7 @@ export const resources = {
     "shelf-check": esShelfCheck,
     shortcuts: esShortcuts,
     sync: esSync,
+    today: esToday,
     widget: esWidget,
     you: esYou,
   },
@@ -170,6 +180,7 @@ export const resources = {
     "shelf-check": itShelfCheck,
     shortcuts: itShortcuts,
     sync: itSync,
+    today: itToday,
     widget: itWidget,
     you: itYou,
   },
@@ -187,6 +198,7 @@ export const resources = {
     "shelf-check": nlShelfCheck,
     shortcuts: nlShortcuts,
     sync: nlSync,
+    today: nlToday,
     widget: nlWidget,
     you: nlYou,
   },

@@ -3,6 +3,7 @@ const common = {
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {
+    today: "Today",
     main: "Main",
     library: "Library",
     reading: "Reading",
