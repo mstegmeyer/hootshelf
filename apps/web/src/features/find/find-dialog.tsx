@@ -41,7 +41,7 @@ import { useToast } from "../../components/ui/toast";
 import { sessionQuery } from "../../lib/session";
 import { AddCard, type CardStart } from "../add/add-card";
 import { AddedTray } from "../add/added-tray";
-import { sortDropped } from "../add/dropped-files";
+import { droppedFiles, sortDropped } from "../add/dropped-files";
 import { FileCard } from "../add/file-card";
 import { type KeepAdding, useKeepAdding } from "../add/use-keep-adding";
 import { ebookTypes } from "../books/add-book-upload";
@@ -125,7 +125,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
   );
   const find = useMemo(
     () => ({
-      open: (options: FindOptions = {}) => {
+      open: async (options: FindOptions = {}) => {
         opener.current = document.activeElement;
         went.current = false;
         setCard(undefined);
@@ -135,10 +135,13 @@ export function FindProvider({ children }: { children: ReactNode }) {
         setWish(options.wish ?? false);
         setChoosing(undefined);
         openedOn.current = window.location.pathname;
-        show();
+        await show();
+        if (options.upload) {
+          showCard({ upload: options.upload, wish: false });
+        }
       },
     }),
-    [show, emptyTray],
+    [show, showCard, emptyTray],
   );
   const shownCard = hasCard ? card : undefined;
 
@@ -152,8 +155,10 @@ export function FindProvider({ children }: { children: ReactNode }) {
           )));
     // What is being done is not thrown away: the file waits in the pill.
     if (isBusy) return;
-    showCard({ upload: first, wish: false });
+    if (isOpen) showCard({ upload: first, wish: false });
+    else void find.open({ upload: first });
   });
+  useFileDrop(take, isOpen);
 
   const back = () => {
     const before = opener.current;
@@ -220,7 +225,7 @@ function useFindEntry() {
 
   const show = useCallback(() => {
     if (router.history.location.state.find) return;
-    void router.navigate({
+    return router.navigate({
       to: ".",
       search: true,
       hash: true,
@@ -300,6 +305,38 @@ function useTakeFiles(onStarted: (first: string) => void) {
     },
     [isAdmin, t, i18n, toast],
   );
+}
+
+/**
+ * Files dropped anywhere on the page. What takes a drop itself has said so, and
+ * no drop of files leaves the page.
+ */
+function useFileDrop(take: (files: File[]) => void, isOpen: boolean) {
+  const latest = useRef({ take, isOpen });
+  latest.current = { take, isOpen };
+  useEffect(() => {
+    const onDrag = (event: DragEvent) => {
+      const data = event.dataTransfer;
+      if (!data?.types.includes("Files") || event.defaultPrevented) return;
+      event.preventDefault();
+      // Over another window the files would be for that one.
+      const taken =
+        latest.current.isOpen ||
+        !document.querySelector(
+          '[role="dialog"]:not([data-leaving], [data-player-full])',
+        );
+      data.dropEffect = taken ? "copy" : "none";
+      if (event.type === "drop" && taken) {
+        void droppedFiles(data).then((files) => latest.current.take(files));
+      }
+    };
+    window.addEventListener("dragover", onDrag);
+    window.addEventListener("drop", onDrag);
+    return () => {
+      window.removeEventListener("dragover", onDrag);
+      window.removeEventListener("drop", onDrag);
+    };
+  }, []);
 }
 
 type WindowProps = {

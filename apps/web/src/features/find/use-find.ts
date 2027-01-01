@@ -4,6 +4,8 @@ export type FindOptions = {
   text?: string;
   /** An offered book then goes on the wishlist. */
   wish?: boolean;
+  /** The card of this upload. */
+  upload?: string;
 };
 
 export const FindContext = createContext<{

@@ -36,3 +36,49 @@ export function sortDropped(files: File[]) {
   }
   return { ebooks, audiobooks: [...folders.values()], refused };
 }
+
+const read = <T>(
+  start: (done: (value: T) => void, failed: (error: unknown) => void) => void,
+) => new Promise<T>(start);
+
+async function filesIn(
+  entry: FileSystemEntry,
+  folder: string,
+): Promise<File[]> {
+  const path = folder + entry.name;
+  if (entry.isFile) {
+    const file = await read<File>((done, failed) =>
+      (entry as FileSystemFileEntry).file(done, failed),
+    );
+    // As a chosen folder's files have it; a dropped one comes without.
+    if (folder) {
+      Object.defineProperty(file, "webkitRelativePath", { value: path });
+    }
+    return [file];
+  }
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  const found: File[] = [];
+  // A folder is read in batches, until one comes back empty.
+  for (;;) {
+    const batch = await read<FileSystemEntry[]>((done, failed) =>
+      reader.readEntries(done, failed),
+    );
+    if (batch.length === 0) return found;
+    for (const child of batch) {
+      found.push(...(await filesIn(child, `${path}/`)));
+    }
+  }
+}
+
+/** The files of a drop, those of dropped folders with their paths. */
+export function droppedFiles(data: DataTransfer): Promise<File[]> {
+  // The entries must be taken before the event is over.
+  const entries = [...data.items].map((item) => item.webkitGetAsEntry?.());
+  const plain = [...data.files];
+  if (!entries.some((entry) => entry?.isDirectory)) {
+    return Promise.resolve(plain);
+  }
+  return Promise.all(
+    entries.map((entry) => (entry ? filesIn(entry, "") : [])),
+  ).then((files) => files.flat());
+}

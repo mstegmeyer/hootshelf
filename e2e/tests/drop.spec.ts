@@ -37,6 +37,27 @@ async function upload(page: Page, ...files: ReturnType<typeof epub>[]) {
   return window_(page);
 }
 
+/** A drag of files over the page, as the browser reports one. */
+async function drop(page: Page, files: ReturnType<typeof epub>[]) {
+  const data = await page.evaluateHandle(
+    (files) => {
+      const data = new DataTransfer();
+      for (const { name, mimeType, base64 } of files) {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        data.items.add(new File([bytes], name, { type: mimeType }));
+      }
+      return data;
+    },
+    files.map(({ buffer, ...file }) => ({
+      ...file,
+      base64: buffer.toString("base64"),
+    })),
+  );
+  const target = page.locator("body");
+  await target.dispatchEvent("dragover", { dataTransfer: data });
+  await target.dispatchEvent("drop", { dataTransfer: data });
+}
+
 const shelved = async (page: Page, title: string) => {
   const book = await createBook(page, {
     title,
@@ -51,12 +72,16 @@ const filesOf = async (page: Page, bookId: string) => {
   return (await response.json()).files as { size: number; createdAt: number }[];
 };
 
-test("an uploaded e-book makes a new book, and Undo takes it away", async ({
+test("an e-book dropped on the page makes a new book, and Undo takes it away", async ({
   page,
   ebookDir,
 }) => {
   await setupAdmin(page);
-  const card = await upload(page, epub("Baudolino"));
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await drop(page, [epub("Baudolino")]);
+
+  const card = window_(page);
   await expect(card.getByRole("heading", { name: "Baudolino" })).toBeVisible();
   await expect(card).toContainText("With the file book.epub");
   await card.getByRole("button", { name: "Add to your library" }).click();
@@ -171,7 +196,27 @@ test("a folder of audio files is one audiobook", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("a member is offered no upload", async ({ page }) => {
+test("what is no e-book and no audio is named and left out", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await drop(page, [
+    { name: "cover.psd", mimeType: "image/psd", buffer: Buffer.from("x") },
+  ]);
+
+  await expect(
+    page.getByText(
+      "Only e-books and audio files can be added. cover.psd was left out.",
+    ),
+  ).toBeVisible();
+  await expect(window_(page)).toBeHidden();
+});
+
+test("a member is offered no upload, and a drop does not leave the page", async ({
+  page,
+}) => {
   await setupAdmin(page);
   const member = await createMember(page);
   await signIn(page.request, member);
@@ -180,4 +225,9 @@ test("a member is offered no upload", async ({ page }) => {
     card.getByRole("option", { name: "Enter a book by hand" }),
   ).toBeVisible();
   await expect(card.getByRole("option", { name: /Upload/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Close" }).click();
+
+  await drop(page, [epub("Baudolino")]);
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(card).toBeHidden();
 });
