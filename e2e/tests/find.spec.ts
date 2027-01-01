@@ -701,3 +701,16 @@ test("Undo also removes the reading status the adding set", async ({
   const books = await page.request.get("/api/v1/books");
   expect((await books.json()).items).toHaveLength(0);
 });
+
+test("a title that is the words typed stands first, for Enter", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await createBook(page, { title: "Dune Messiah", copy: {} });
+  await page.goto("/library");
+
+  await find(page, "dune");
+  await expect(option(page, "Dune Messiah")).toBeVisible();
+  await expect.poll(() => marked(page)).toBe("Dune");
+});

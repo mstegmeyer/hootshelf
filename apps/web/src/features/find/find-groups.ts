@@ -137,6 +137,12 @@ const ownHit = (item: LibraryItem): Hit => ({
   item,
 });
 
+const titleOf = (hit: Hit) => {
+  if (hit.kind === "own") return hit.item.title;
+  if (hit.kind === "wished") return hit.item.book.title;
+  if (hit.kind === "held") return hit.book.title;
+};
+
 /** What the field shows, in its order. */
 export function findGroups(input: FindInput): Group[] {
   const q = input.q.trim();
@@ -155,24 +161,33 @@ export function findGroups(input: FindInput): Group[] {
     return groups;
   }
 
+  const asked = fold(q);
+  // A title that is the words typed stands first, so that Enter opens it.
+  const isAsked = (title = "") => Number(fold(title) === asked);
   const isIsbn = parseBookQuery(q)?.kind === "isbn";
   const { found, standing, alsoWished } = sortCandidates(input);
-  const yours = input.owned.slice(0, yoursShown).map(ownHit);
+  const yours = input.owned
+    .toSorted((a, b) => isAsked(b.title) - isAsked(a.title))
+    .slice(0, yoursShown)
+    .map(ownHit);
   yours.push(...standing);
   if (input.total > Math.min(input.owned.length, yoursShown)) {
     yours.push({ key: "all", kind: "all", total: input.total });
   }
   const wished = [...input.wished, ...alsoWished];
-  add("yours", [
-    ...yours,
-    ...wished.map(
-      (item): Hit => ({
-        key: `wished:${item.book.id}`,
-        kind: "wished",
-        item,
-      }),
+  const wishedHits = wished.map(
+    (item): Hit => ({
+      key: `wished:${item.book.id}`,
+      kind: "wished",
+      item,
+    }),
+  );
+  add(
+    "yours",
+    [...yours, ...wishedHits].sort(
+      (a, b) => isAsked(titleOf(b)) - isAsked(titleOf(a)),
     ),
-  ]);
+  );
   add(
     "people",
     input.people.map((person) => ({
@@ -230,7 +245,6 @@ export function findGroups(input: FindInput): Group[] {
     add("notListed", [byHand]);
   }
 
-  const asked = fold(q);
   add(
     "do",
     isIsbn
