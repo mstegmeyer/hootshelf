@@ -1,7 +1,15 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { fetchMarks, listMarks, listSharedHighlights } from "./marks.ts";
+import {
+  fetchMarks,
+  latestHighlights,
+  listMarks,
+  listSharedHighlights,
+  type Mark,
+} from "./marks.ts";
 import { LocalRefusal, putMark, removeBooks, removeMark } from "./queue.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
+import { book, mark } from "./schema.ts";
 import { sync } from "./sync.ts";
 import { ok } from "./test/fixture.ts";
 import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
@@ -218,6 +226,54 @@ describe("highlights", () => {
     await put(false);
     await fetchMarks(h.db, h.server);
     expect(listSharedHighlights(h.db, h.books.momo)).toEqual([]);
+  });
+
+  test("the latest of all books, without bookmarks and books that are gone", async () => {
+    const h = await setup();
+    await sync(h.db, h.server);
+    const { momo, hobbit, letters } = h.books;
+    const at = (
+      bookId: string,
+      createdAt: number,
+      kind: Mark["kind"] = "highlight",
+    ) =>
+      h.db
+        .insert(mark)
+        .values({
+          id: `${kind} ${createdAt}`,
+          bookId,
+          format: "epub",
+          locator,
+          kind,
+          shared: false,
+          found: true,
+          createdAt,
+          updatedAt: createdAt,
+        })
+        .run();
+    at(momo, 1);
+    at(hobbit, 2);
+    at(momo, 3);
+    at(hobbit, 4, "bookmark");
+    at(letters, 5);
+    h.db.delete(book).where(eq(book.id, letters)).run();
+
+    expect(latestHighlights(h.db, 2)).toEqual([
+      {
+        mark: expect.objectContaining({ id: "highlight 3", bookId: momo }),
+        book: {
+          id: momo,
+          title: "Momo",
+          authors: [],
+          thumbnailUrl: null,
+        },
+      },
+      {
+        mark: expect.objectContaining({ id: "highlight 2", bookId: hobbit }),
+        book: expect.objectContaining({ id: hobbit }),
+      },
+    ]);
+    expect(latestHighlights(h.db, 20)).toHaveLength(3);
   });
 
   test("wait for a server that knows them, which is asked for none", async () => {

@@ -2,10 +2,12 @@
 // the server, which no pull does. queue.ts changes them.
 
 import { pageAt, parseEpubPlace } from "@hootshelf/core";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { createApi } from "./api.ts";
+import { coverUrls } from "./library.ts";
 import { reapplyWaiting } from "./queue-send.ts";
 import {
+  book,
   type LocalDb,
   mark,
   marksHashKey,
@@ -32,6 +34,34 @@ export function listMarks(db: LocalDb, bookId: string): Mark[] {
 
 export function getMark(db: LocalDb, id: string): Mark | undefined {
   return db.select().from(mark).where(eq(mark.id, id)).get();
+}
+
+/** The person's latest highlights of all books, each with its book. */
+export function latestHighlights(db: LocalDb, limit: number) {
+  return db
+    .select({
+      mark,
+      id: book.id,
+      title: book.title,
+      authors: book.authors,
+      coverPath: book.coverPath,
+      coverTone: book.coverTone,
+    })
+    .from(mark)
+    .innerJoin(book, eq(book.id, mark.bookId))
+    .where(eq(mark.kind, "highlight"))
+    .orderBy(desc(mark.createdAt), desc(mark.id))
+    .limit(limit)
+    .all()
+    .map(({ mark, id, title, authors, coverPath, coverTone }) => ({
+      mark,
+      book: {
+        id,
+        title,
+        authors,
+        thumbnailUrl: coverUrls(id, coverPath, coverTone).thumbnailUrl,
+      },
+    }));
 }
 
 /** The page a bookmark is on, for an e-book or PDF; null when it is not known. */
