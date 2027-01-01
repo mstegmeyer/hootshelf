@@ -6,7 +6,7 @@ import {
 } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Field } from "../../components/ui/field";
 import { Pill } from "../../components/ui/pill";
@@ -85,9 +85,22 @@ export function PersonPicker({
     setOpened(false);
     onChange({ id });
   };
+  const fieldset = useRef<HTMLFieldSetElement>(null);
+  // What was pressed goes with the field: the focus goes on to the face.
+  const [taken, setTaken] = useState(0);
+  useEffect(() => {
+    if (taken === 0) return;
+    fieldset.current
+      ?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      ?.focus();
+  }, [taken]);
+  const take = (id: string) => {
+    choose(id);
+    setTaken(taken + 1);
+  };
 
   return (
-    <fieldset className="flex min-w-0 flex-col gap-3">
+    <fieldset ref={fieldset} className="flex min-w-0 flex-col gap-3">
       <legend className="mb-2 font-semibold text-[13px] leading-[18px]">
         {label}
       </legend>
@@ -122,13 +135,22 @@ export function PersonPicker({
               onChange({ name: event.target.value });
             }}
             autoFocus={opened}
+            // Never the form around it: half a name would be a new person.
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
+                return;
+              }
+              event.preventDefault();
+              const first = chosen ?? suggested[0];
+              if (first) take(first.id);
+            }}
             autoComplete="off"
             maxLength={maxContactName}
           />
           {suggested.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {suggested.map((contact: Contact) => (
-                <Pill key={contact.id} onClick={() => choose(contact.id)}>
+                <Pill key={contact.id} onClick={() => take(contact.id)}>
                   <span className="truncate">{contact.name}</span>
                 </Pill>
               ))}
@@ -179,7 +201,7 @@ function FaceButton({
     <button
       type="button"
       aria-pressed={pressed}
-      className="group flex w-[76px] cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5"
+      className="group flex w-19 cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5"
       {...props}
     >
       <span
