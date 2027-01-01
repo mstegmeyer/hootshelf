@@ -185,7 +185,7 @@ function GoalStepper({
 }) {
   const styles = useThemed(themedStyles);
   const card = useCard();
-  const { t } = useTranslation("journal");
+  const { t } = useTranslation(["journal", "statistics"]);
   const format = useFormat();
   const meaningText = useMeaningText(kind);
   const [held, setHeld] = useState<1 | -1 | null>(null);
@@ -210,6 +210,7 @@ function GoalStepper({
 
   const amount = value === null ? t("goal.none") : format.number(value);
   const means = meaning && meaningText(meaning);
+  const change = value === null ? t("statistics:goal.set") : t("goal.none");
   const button = (by: 1 | -1) => (
     <StepButton
       by={by}
@@ -252,8 +253,8 @@ function GoalStepper({
       </View>
       <View style={styles.clear}>
         <TextButton
-          label={value === null ? t("goal.add") : t("goal.none")}
-          accessibilityLabel={`${value === null ? t("goal.add") : t("goal.none")}, ${label}`}
+          label={change}
+          accessibilityLabel={`${change}, ${label}`}
           onPress={() => onChange(value === null ? start : null)}
         />
       </View>

@@ -1,5 +1,5 @@
 import { fromIsoDate } from "@hootshelf/core";
-import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
+import { Stack, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,20 +27,23 @@ import { usePageEnd } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { announce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
+import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { BarRows } from "../statistics/bar-rows.tsx";
 import { showBooks } from "../statistics/books-sheet.tsx";
-import { GoalSection } from "../statistics/goal-card.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
+import { Goals } from "./goals.tsx";
+import { JournalLists } from "./journal-lists.tsx";
 import { JournalSection } from "./journal-section.tsx";
 import { KindButtons } from "./kind-buttons.tsx";
 import { ListenedBooks } from "./listened-books.tsx";
 import { MonthLine } from "./month-line.tsx";
 import { ReadingFigures } from "./reading-figures.tsx";
+import { WantShelf } from "./want-shelf.tsx";
 import { YearShelf } from "./year-shelf.tsx";
 import { type ReadKind, readKinds } from "./year-shelf-layout.ts";
 
@@ -184,6 +187,7 @@ function Journal() {
             fitted
           />
         )}
+        {isSelf && year === thisYear && <WantShelf />}
         {stats && (
           <>
             <View style={styles.year}>
@@ -257,20 +261,27 @@ function Journal() {
               }
             />
             <YearByYear stats={stats} today={today} onShow={show} />
-            <GoalSection
+            <Goals
+              stats={stats}
               year={year}
+              today={today}
               isHousehold={who === household}
               isSelf={isSelf}
-              goal={stats.goal}
-              memberGoals={stats.memberGoals}
-              onEdit={() =>
-                router.push({
-                  pathname: "/reading-goal",
-                  params: { year: String(year) },
-                })
-              }
             />
-            <Genres stats={stats} year={year} onShow={show} />
+            {shownUser !== undefined && (
+              <JournalLists
+                key={`${who} ${year}`}
+                userId={shownUser}
+                year={year}
+                isSelf={isSelf}
+              />
+            )}
+            <Genres
+              key={`genres ${who} ${year}`}
+              stats={stats}
+              year={year}
+              onShow={show}
+            />
           </>
         )}
       </ScrollView>
@@ -327,6 +338,8 @@ function YearByYear({
   );
 }
 
+const genresShown = 5;
+
 function Genres({
   stats,
   year,
@@ -336,40 +349,44 @@ function Genres({
   year: number;
   onShow: (bar: Bar) => void;
 }) {
-  const { t, i18n } = useTranslation(["statistics", "genres"]);
+  const styles = useThemed(themedStyles);
+  const { t, i18n } = useTranslation(["journal", "genres"]);
   const genreName = useGenreName();
+  const [all, setAll] = useState(false);
   const collator = new Intl.Collator(i18n.resolvedLanguage);
   if (stats.byGenre.length === 0) return null;
+  // The server's order (most first, no genre last); ties alphabetically by the
+  // names this language shows.
+  const rows = stats.byGenre
+    .map((row) => ({
+      id: row.genre?.id ?? "none",
+      label: row.genre ? genreName(row.genre) : t("genres:none"),
+      books: row.books,
+      none: row.genre === null,
+    }))
+    .map((row) => ({
+      ...row,
+      onPress: () =>
+        onShow({ kind: "genre", year, genreId: row.id, genre: row.label }),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.none) - Number(b.none) ||
+        b.books - a.books ||
+        collator.compare(a.label, b.label),
+    );
+  const more = rows.length - genresShown;
   return (
-    <JournalSection title={t("byGenre.title")}>
-      <BarRows
-        wideLabels
-        // The server's order (most first, no genre last); ties alphabetically
-        // by the names this language shows.
-        rows={stats.byGenre
-          .map((row) => ({
-            id: row.genre?.id ?? "none",
-            label: row.genre ? genreName(row.genre) : t("genres:none"),
-            books: row.books,
-            none: row.genre === null,
-          }))
-          .map((row) => ({
-            ...row,
-            onPress: () =>
-              onShow({
-                kind: "genre",
-                year,
-                genreId: row.id,
-                genre: row.label,
-              }),
-          }))
-          .sort(
-            (a, b) =>
-              Number(a.none) - Number(b.none) ||
-              b.books - a.books ||
-              collator.compare(a.label, b.label),
-          )}
-      />
+    <JournalSection title={t("genres:title")}>
+      <BarRows wideLabels rows={all ? rows : rows.slice(0, genresShown)} />
+      {!all && more > 0 && (
+        <View style={styles.more}>
+          <TextButton
+            label={t("genres.more", { count: more })}
+            onPress={() => setAll(true)}
+          />
+        </View>
+      )}
     </JournalSection>
   );
 }
@@ -383,6 +400,7 @@ const themedStyles = themed((colors) =>
     },
     year: { gap: 16 },
     empty: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    more: { alignItems: "flex-start" },
     note: { fontSize: 15, lineHeight: 21, color: colors.inkMuted },
   }),
 );

@@ -15,7 +15,6 @@ import {
 import { linksAreOff } from "../../data/wishlist-links.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { Rows } from "../books/section.tsx";
-import { useWanted } from "../reading/want-to-read.tsx";
 import { callServer, errorCode } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
@@ -25,6 +24,7 @@ import { HeldRow } from "../shell/held-row.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
 import { type HeldKey, heldDeletions, useHeld } from "../sync/held.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { useWishlist } from "./own-wishlist.tsx";
 import { useWishlistLink, wishlistLinkKey } from "./queries.ts";
 
 /** Everybody has one link at most. */
@@ -41,7 +41,7 @@ export function ShareWishlistSheet() {
   const reachable = useServerReachable();
   const { wishlistLinks } = useSyncState();
   const { server, user } = useSession();
-  const books = useWanted("wishlist").items;
+  const books = useWishlist().items;
   const link = useWishlistLink();
   const { has, hold } = useHeld();
   const isOff = has(ownLink);

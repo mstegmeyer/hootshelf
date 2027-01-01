@@ -141,7 +141,6 @@ export default {
     soFar_one: "Dit jaar heb je tot nu toe {{value}} boek gelezen.",
     soFar_other: "Dit jaar heb je tot nu toe {{value}} boeken gelezen.",
     none: "Geen doel",
-    add: "Doel instellen",
     booksPerMonth_one: "Ongeveer {{count}} boek per maand",
     booksPerMonth_other: "Ongeveer {{count}} boeken per maand",
     bookEvery_one: "Ongeveer één boek per dag",

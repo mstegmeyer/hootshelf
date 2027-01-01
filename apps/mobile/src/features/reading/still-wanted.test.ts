@@ -1,37 +1,38 @@
 import { type Beside, placeWanted } from "@hootshelf/core";
 import { describe, expect, test } from "vitest";
+import type { WantedPlace } from "../../data/wanted-places.ts";
 import { heldBook } from "../books/removal.ts";
 import { besideOf, moved } from "../shell/reorder.ts";
-import { stillWanted } from "./still-wanted.ts";
+import { placeNow, stillWanted } from "./still-wanted.ts";
 
-const wanted = (id: string, borrowedFrom: string | null = null) => ({
-  id: `read-${id}`,
-  book: { id },
-  borrowedFrom,
-});
-const left = (
-  items: ReturnType<typeof wanted>[],
-  reach: "within" | "wishlist",
-  { cleared = [], removed = [] }: { cleared?: string[]; removed?: string[] },
-) =>
-  stillWanted(items, reach, {
-    isCleared: ({ id, status }) =>
+const wanted = (id: string) => ({ id: `read-${id}`, book: { id } });
+const left = (items: ReturnType<typeof wanted>[], cleared: string[]) =>
+  stillWanted(
+    items,
+    ({ id, status }) =>
       status === "want" && cleared.some((bookId) => id === `read-${bookId}`),
-    has: (key) => removed.some((bookId) => key === heldBook(bookId)),
-  }).map(({ book }) => book.id);
+  ).map(({ book }) => book.id);
 
-describe("the books still on the list", () => {
-  test("are those whose status is not being cleared", () => {
-    const items = [wanted("a"), wanted("b"), wanted("c")];
-    expect(left(items, "within", { cleared: ["b"] })).toEqual(["a", "c"]);
-    expect(left(items, "wishlist", { cleared: ["b"] })).toEqual(["a", "c"]);
+test("the books still on the list are those whose status is not being cleared", () => {
+  const items = [wanted("a"), wanted("b"), wanted("c")];
+  expect(left(items, ["b"])).toEqual(["a", "c"]);
+});
+
+describe("where a wanted book is", () => {
+  const removed = (...bookIds: string[]) => ({
+    has: (key: string) => bookIds.some((bookId) => key === heldBook(bookId)),
+  });
+  const study: WantedPlace = { kind: "shelf", name: "Study" };
+
+  test("is its place in the library", () => {
+    expect(placeNow("a", study, removed("b").has)).toBe(study);
   });
 
-  test("are without a removed one within reach, unless it is borrowed", () => {
-    const items = [wanted("a"), wanted("b", "Tom"), wanted("c")];
-    const removed = ["a", "b"];
-    expect(left(items, "within", { removed })).toEqual(["b", "c"]);
-    expect(left(items, "wishlist", { removed })).toEqual(["a", "b", "c"]);
+  test("is outside once it is being removed, unless it is borrowed", () => {
+    const { has } = removed("a");
+    expect(placeNow("a", study, has)).toEqual({ kind: "outside" });
+    const borrowed: WantedPlace = { kind: "borrowed", name: "Marta" };
+    expect(placeNow("a", borrowed, has)).toBe(borrowed);
   });
 });
 
@@ -52,11 +53,7 @@ test("a move leads to the order on screen, past whichever books are being cleare
   for (let set = 0; set < 2 ** books.length; set++) {
     const cleared = books.filter((_, index) => set & (1 << index));
     const isLeft = (id: string) => !cleared.includes(id);
-    const rows = left(
-      books.map((id) => wanted(id)),
-      "within",
-      { cleared },
-    );
+    const rows = left(books.map(wanted), cleared);
     for (const [from, id] of rows.entries()) {
       for (const to of rows.keys()) {
         const beside = besideOf(rows, from, to);

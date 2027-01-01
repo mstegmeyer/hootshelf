@@ -147,7 +147,6 @@ const journal = {
     soFar_one: "This year you have read {{value}} book so far.",
     soFar_other: "This year you have read {{value}} books so far.",
     none: "No goal",
-    add: "Set a goal",
     booksPerMonth_one: "About {{count}} book a month",
     booksPerMonth_other: "About {{count}} books a month",
     bookEvery_one: "About one book a day",

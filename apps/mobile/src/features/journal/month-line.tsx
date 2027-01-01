@@ -43,7 +43,12 @@ export function MonthLine({
   const time = month === null ? 0 : (stats.timePerMonth[month] ?? 0);
   const books = month === null ? [] : readsOfMonth(reads, month);
   const amounts = [
-    ...(books.length === 0 ? [t("shelf.nothing")] : []),
+    books.length === 0
+      ? t("shelf.nothing")
+      : t("books", {
+          count: books.length,
+          value: format.number(books.length),
+        }),
     ...(pages > 0
       ? [
           t("statistics:read.pages", {
@@ -127,8 +132,8 @@ export function MonthLine({
   );
 }
 
-/** A month begins a line here, where some languages write it small. */
-const capitalized = (name: string) =>
+/** A month that begins a line, where some languages write it small. */
+export const capitalized = (name: string) =>
   name.charAt(0).toLocaleUpperCase() + name.slice(1);
 
 function MonthBook({
