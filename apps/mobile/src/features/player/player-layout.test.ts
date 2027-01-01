@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { chapterTicks, playerLayout } from "./player-layout.ts";
 
-const phone = { height: 874, width: 402, fontScale: 1, transcript: false };
+const phone = {
+  height: 874,
+  width: 402,
+  fontScale: 1,
+  transcript: false,
+  note: false,
+};
 
 describe("playerLayout", () => {
   it("gives the cover its full size on an iPhone 17", () => {
-    expect(playerLayout(phone)).toEqual({ cover: 222, beside: false });
+    expect(playerLayout(phone)).toEqual({
+      cover: 222,
+      beside: false,
+      inPlace: false,
+    });
   });
 
   it("shrinks the cover on a short window", () => {
@@ -30,8 +40,27 @@ describe("playerLayout", () => {
     expect(playerLayout({ ...phone, width: 660, transcript: true })).toEqual({
       cover: 222,
       beside: true,
+      inPlace: false,
     });
   });
+
+  it.each([
+    ["an iPhone SE", 647, 375],
+    ["an iPhone 17", 812, 402],
+    ["a card beside", 700, 700],
+  ])(
+    "makes the cover give way while a note is typed on %s",
+    (_, height, width) => {
+      const layout = playerLayout({
+        ...phone,
+        height,
+        width,
+        fontScale: 2,
+        note: true,
+      });
+      expect(layout).toMatchObject({ cover: 52, inPlace: true });
+    },
+  );
 });
 
 describe("chapterTicks", () => {

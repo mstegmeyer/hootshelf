@@ -3,7 +3,7 @@ import { ordinaryTextScale, twoPaneMinWidth } from "../shell/layout.ts";
 /** The large player's cover: never wider, never narrower. */
 const widest = 222;
 const narrowest = 88;
-/** Beside the title, where the transcript has its place. */
+/** Beside the title, where the transcript or a note has its place. */
 const besideTitle = 52;
 /** What everything but the cover and its room takes, and what of that grows with the text. */
 const controls = 300;
@@ -11,25 +11,32 @@ const text = 90;
 
 /**
  * How the large player is laid out in a sheet of this size: how wide its cover
- * is, and whether the transcript stands beside the controls.
+ * is, whether the transcript stands beside the controls, and whether the cover
+ * stands `inPlace` beside the title: for the transcript, or for a note, whose
+ * field the keyboard would otherwise cover.
  */
 export function playerLayout({
   height,
   width,
   fontScale,
   transcript,
+  note,
 }: {
   height: number;
   width: number;
   fontScale: number;
   transcript: boolean;
+  /** A note is being typed. */
+  note: boolean;
 }) {
   const beside = width >= twoPaneMinWidth;
-  if (transcript && !beside) return { cover: besideTitle, beside };
+  const inPlace = note || (transcript && !beside);
+  if (inPlace) return { cover: besideTitle, beside, inPlace };
   const free = height - controls - text * fontScale;
   return {
     cover: Math.round(Math.max(narrowest, Math.min(widest, free * 0.6))),
     beside,
+    inPlace,
   };
 }
 

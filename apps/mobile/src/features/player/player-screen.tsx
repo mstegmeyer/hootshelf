@@ -6,10 +6,11 @@ import {
   useLocalSearchParams,
   usePathname,
 } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -150,9 +151,14 @@ function Player({
   const bookmarks = usePlayerMarks(session);
   const screenReader = useScreenReader();
   const keyboard = useKeyboardTop();
-  const width = usePaneWidth();
   const window = useWindowDimensions();
-  const [height, setHeight] = useState(window.height);
+  // The sheet's own size: on an iPad it is a card much smaller than the window.
+  const paneWidth = usePaneWidth();
+  const [size, setSize] = useState({
+    height: window.height,
+    width: paneWidth,
+  });
+  const scroll = useRef<ScrollViewInstance>(null);
   const [textHeight, setTextHeight] = useState(leastText);
 
   const transcript = useTranscriptLines(session.fileId, session.time);
@@ -161,17 +167,20 @@ function Player({
     return readsTranscript;
   });
   const [toSearch, setToSearch] = useState(search);
-  const { cover, beside } = playerLayout({
-    height,
-    width,
+  const note = bookmarks.writing !== null;
+  const { cover, beside, inPlace } = playerLayout({
+    ...size,
     fontScale: window.fontScale,
     transcript: transcript !== null && chosen,
+    note,
   });
   const reads = transcript !== null && (chosen || beside);
-  // The transcript takes the cover's place, unless there is room beside.
-  const inPlace = reads && !beside;
   // A note is typed above the keyboard, for which the controls make way.
-  const writing = bookmarks.writing !== null && keyboard > 0;
+  const writing = note && keyboard > 0;
+  // The field is the last thing on the page then: what is still too tall scrolls to it.
+  const showField = () => {
+    if (writing) scroll.current?.scrollToEnd({ animated: false });
+  };
 
   const chapter = chapterAt(session.line, session.time);
   const chapterTitle =
@@ -234,7 +243,7 @@ function Player({
 
   const text = reads && (
     <View
-      style={styles.text}
+      style={[styles.text, writing && styles.textWhileWriting]}
       onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}
     >
       <View style={StyleSheet.absoluteFill}>
@@ -252,9 +261,14 @@ function Player({
   return (
     <View
       style={[styles.sheet, { paddingBottom: writing ? keyboard : 0 }]}
-      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setSize({ height: layout.height, width: layout.width })
+      }
     >
       <ScrollView
+        ref={scroll}
+        onLayout={showField}
+        onContentSizeChange={showField}
         style={styles.fill}
         contentContainerStyle={[
           styles.content,
@@ -521,6 +535,7 @@ const themedStyles = themed((colors) =>
     },
     title: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
     text: { flex: 1, minHeight: leastText },
+    textWhileWriting: { minHeight: 0 },
     offers: {
       flexDirection: "row",
       flexWrap: "wrap",
