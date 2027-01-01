@@ -24,6 +24,9 @@ export default {
     connectPhone: "Conectar un teléfono",
     signOut: "Cerrar sesión",
     signOutFailed: "No se pudo cerrar la sesión. Sigue abierta.",
+    signOutAnyway: "¿Cerrar sesión de todos modos?",
+    signOutStops:
+      "Aún en curso aquí: {{what}}. Al cerrar la sesión se detiene.",
   },
   form: {
     name: "Nombre",

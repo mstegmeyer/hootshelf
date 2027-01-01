@@ -10,6 +10,7 @@ import {
   bookContents,
   contentsRow,
   expect,
+  openAccountMenu,
   openDetail,
   rowAction,
   setupAdmin,
@@ -224,6 +225,29 @@ test("an upload goes on while other pages are open", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /^Dune has its e-book/ }),
   ).toBeVisible();
+});
+
+test("signing out asks first while an upload runs", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await holdPieces(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseEbook(page, pdf());
+  const row = bookContents(page).getByRole("progressbar", { name: "book.pdf" });
+  await expect(row).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const asked = page.getByRole("dialog", { name: "Sign out anyway?" });
+  await expect(asked).toContainText("Still running here: Uploading.");
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await expect(asked).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await asked.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("a cancelled upload goes, and can be started again", async ({ page }) => {

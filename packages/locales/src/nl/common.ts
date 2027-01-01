@@ -24,6 +24,8 @@ export default {
     connectPhone: "Telefoon koppelen",
     signOut: "Uitloggen",
     signOutFailed: "Uitloggen is mislukt. Je bent nog ingelogd.",
+    signOutAnyway: "Toch uitloggen?",
+    signOutStops: "Hier loopt nog: {{what}}. Uitloggen stopt dit.",
   },
   form: {
     name: "Naam",

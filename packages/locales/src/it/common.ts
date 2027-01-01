@@ -24,6 +24,8 @@ export default {
     connectPhone: "Collega un telefono",
     signOut: "Esci",
     signOutFailed: "Impossibile uscire. La sessione è ancora aperta.",
+    signOutAnyway: "Uscire comunque?",
+    signOutStops: "Ancora in corso qui: {{what}}. Uscendo si interrompe.",
   },
   form: {
     name: "Nome",

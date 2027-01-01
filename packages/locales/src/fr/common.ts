@@ -24,6 +24,8 @@ export default {
     connectPhone: "Connecter un téléphone",
     signOut: "Se déconnecter",
     signOutFailed: "La déconnexion a échoué. Votre session reste ouverte.",
+    signOutAnyway: "Se déconnecter quand même ?",
+    signOutStops: "Encore en cours ici : {{what}}. La déconnexion y met fin.",
   },
   form: {
     name: "Nom",

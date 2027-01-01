@@ -22,6 +22,8 @@ const common = {
     connectPhone: "Connect a phone",
     signOut: "Sign out",
     signOutFailed: "Signing out failed. You are still signed in.",
+    signOutAnyway: "Sign out anyway?",
+    signOutStops: "Still running here: {{what}}. Signing out stops it.",
   },
   form: {
     name: "Name",

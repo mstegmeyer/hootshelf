@@ -24,6 +24,8 @@ export default {
     connectPhone: "Telefon verbinden",
     signOut: "Abmelden",
     signOutFailed: "Abmelden fehlgeschlagen. Du bist noch angemeldet.",
+    signOutAnyway: "Trotzdem abmelden?",
+    signOutStops: "Hier läuft noch: {{what}}. Beim Abmelden wird es beendet.",
   },
   form: {
     name: "Name",
