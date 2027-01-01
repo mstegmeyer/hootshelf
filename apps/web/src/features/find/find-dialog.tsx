@@ -1,13 +1,27 @@
-import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
+import { normalizeIsbn, parseBookQuery, type Standing } from "@hootshelf/core";
+import {
+  useNavigate,
+  useRouter,
+  useRouterState,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   HandHelping,
   type LucideIcon,
   Pencil,
+  RotateCw,
   Tag,
   Target,
   Upload,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import {
@@ -34,7 +48,15 @@ const commandIcons: Record<string, LucideIcon> = {
   lend: HandHelping,
   goal: Target,
   genres: Tag,
+  retry: RotateCw,
 };
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** The window "Find or add" is open over the page. */
+    find?: boolean;
+  }
+}
 
 const noAddSearch = {
   add: undefined,
@@ -53,7 +75,7 @@ const findButton = () =>
 
 /** The window "Find or add", above the pages. */
 export function FindProvider({ children }: { children: ReactNode }) {
-  const [isOpen, setOpen] = useState(false);
+  const { isOpen, show, close } = useFindEntry();
   const [text, setText] = useState("");
   const [wish, setWish] = useState(false);
   const [lending, setLending] = useState(false);
@@ -62,6 +84,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
   const went = useRef(false);
   /** The page on which the window comes back when "Add a book" closes. */
   const resume = useRef<string>(null);
+  const openedOn = useRef("");
   const find = useMemo(
     () => ({
       open: (options: FindOptions = {}) => {
@@ -70,10 +93,11 @@ export function FindProvider({ children }: { children: ReactNode }) {
         resume.current = null;
         setText(options.text ?? "");
         setWish(options.wish ?? false);
-        setOpen(true);
+        openedOn.current = window.location.pathname;
+        show();
       },
     }),
-    [],
+    [show],
   );
 
   const adding = useSearch({ from: "/_app" }).add;
@@ -88,10 +112,10 @@ export function FindProvider({ children }: { children: ReactNode }) {
     wasAdding.current = false;
     if (resume.current === path) {
       went.current = false;
-      setOpen(true);
+      show();
     }
     resume.current = null;
-  }, [adding, path]);
+  }, [adding, path, show]);
 
   const back = () => {
     const before = opener.current;
@@ -107,13 +131,15 @@ export function FindProvider({ children }: { children: ReactNode }) {
     if (now?.closest('[role="dialog"]:not([data-leaving])')) {
       return now as HTMLElement;
     }
-    return went.current ? document.getElementById("main") : back();
+    const isElsewhere =
+      went.current || window.location.pathname !== openedOn.current;
+    return isElsewhere ? document.getElementById("main") : back();
   };
 
   return (
     <FindContext value={find}>
       {children}
-      <Dialog open={isOpen} onOpenChange={setOpen}>
+      <Dialog open={isOpen} onOpenChange={(next) => !next && close()}>
         <FindWindow
           text={text}
           onText={setText}
@@ -122,14 +148,47 @@ export function FindProvider({ children }: { children: ReactNode }) {
           onLeave={(to) => {
             went.current = to === "page";
             resume.current = to === "add" ? path : null;
-            if (to === "lend") setLending(true);
-            setOpen(false);
+            // Going on to a page or to "Add a book" replaces the entry.
+            if (to !== "lend") return;
+            setLending(true);
+            close();
           }}
         />
       </Dialog>
       <LendDialog open={lending} onOpenChange={setLending} returnFocus={back} />
     </FindContext>
   );
+}
+
+/**
+ * The window is an entry of its own in the history: Back closes it, and closing
+ * it in any other way takes the entry out.
+ */
+function useFindEntry() {
+  const router = useRouter();
+  const isOpen = useRouterState({
+    select: (state) => state.location.state.find === true,
+  });
+  const isClosing = useRef(false);
+  if (!isOpen) isClosing.current = false;
+
+  const show = useCallback(() => {
+    if (router.history.location.state.find) return;
+    void router.navigate({
+      to: ".",
+      search: true,
+      hash: true,
+      state: (previous) => ({ ...previous, find: true }),
+      resetScroll: false,
+    });
+  }, [router]);
+  const close = useCallback(() => {
+    // Going back takes a moment, and twice would leave the page as well.
+    if (isClosing.current || !router.history.location.state.find) return;
+    isClosing.current = true;
+    router.history.back();
+  }, [router]);
+  return { isOpen, show, close };
 }
 
 /** Keeps a sheet at the bottom above the soft keyboard. */
@@ -196,6 +255,8 @@ function Results({
     "genres",
     "reading",
     "audiobooks",
+    "add",
+    "common",
   ]);
   useAboveKeyboard();
   const navigate = useNavigate();
@@ -213,6 +274,7 @@ function Results({
     void navigate({
       to: ".",
       search: (prev) => ({ ...prev, ...noAddSearch, ...search, add: true }),
+      replace: true,
       resetScroll: false,
     });
   const goTo = (go: () => Promise<void>) => {
@@ -220,27 +282,38 @@ function Results({
     void go();
   };
   const toBook = (bookId: string) =>
-    goTo(() => navigate({ to: "/books/$bookId", params: { bookId } }));
+    goTo(() =>
+      navigate({ to: "/books/$bookId", params: { bookId }, replace: true }),
+    );
 
   const run = (key: string) => {
+    if (key === "retry") return found.retry();
     if (key === "lend") return onLeave("lend");
     if (key === "hand") {
       onLeave("page");
+      const isbn = normalizeIsbn(found.q);
       return addBook({
-        byHand: found.q,
+        ...(isbn ? { isbn } : { byHand: found.q }),
         own: wish ? "reading-list" : undefined,
       });
     }
     if (key === "upload") {
-      return goTo(() => navigate({ to: "/settings/import-ebooks" }));
+      return goTo(() =>
+        navigate({ to: "/settings/import-ebooks", replace: true }),
+      );
     }
-    if (key === "goal") return goTo(() => navigate({ to: "/journal" }));
-    goTo(() => navigate({ to: "/settings/genres" }));
+    if (key === "goal") {
+      return goTo(() => navigate({ to: "/journal", replace: true }));
+    }
+    goTo(() => navigate({ to: "/settings/genres", replace: true }));
   };
 
-  const cover = (
-    book: LibraryItem | Extract<Hit, { kind: "open" }>["item"]["book"],
-  ) => (
+  const cover = (book: {
+    id: string;
+    title: string;
+    authors: string[];
+    thumbnailUrl: string | null;
+  }) => (
     <BookCover
       id={book.id}
       title={book.title}
@@ -259,6 +332,19 @@ function Results({
     if (place) return place;
     if (item.copyCount > 0) return undefined;
     return t(item.ebook ? "find:where.ebook" : "find:where.audiobook");
+  };
+
+  const stands = (standing: Standing) => {
+    switch (standing.text) {
+      case "here":
+        return standing.place;
+      case "lent":
+        return t("library:shelves.hasIt", { name: standing.person });
+      case "borrowed":
+        return t("add:where.borrowed", { person: standing.person });
+      case "file":
+        return t(`find:where.${standing.format}`);
+    }
   };
 
   const row = (hit: Hit): Omit<PickItem, "key"> => {
@@ -304,12 +390,26 @@ function Results({
           count: t("find:where.wishlist"),
           choose: () => toBook(hit.item.book.id),
         };
+      case "held":
+        return {
+          label: hit.book.title,
+          note: hit.book.authors.join(", "),
+          picture: cover(hit.book),
+          count: stands(hit.standing),
+          choose: () => toBook(hit.book.id),
+        };
       case "all":
         return {
           label: t("find:all", { count: hit.total }),
           accent: true,
           choose: () =>
-            goTo(() => navigate({ to: "/library", search: { q: found.q } })),
+            goTo(() =>
+              navigate({
+                to: "/library",
+                search: { q: found.q },
+                replace: true,
+              }),
+            ),
         };
       case "person": {
         const { id, name, member } = hit.person;
@@ -317,7 +417,12 @@ function Results({
           label: name,
           picture: <Avatar id={id} name={name} className="size-8 text-sm" />,
           choose: () =>
-            goTo(() => navigate(member ? memberPage(id) : personPage(id))),
+            goTo(() =>
+              navigate({
+                ...(member ? memberPage(id) : personPage(id)),
+                replace: true,
+              }),
+            ),
         };
       }
       case "offered": {
@@ -358,7 +463,11 @@ function Results({
         const { key, label } = hit.command;
         const Icon = commandIcons[key] ?? Pencil;
         return {
-          label: label || t("find:enterByHand"),
+          label:
+            label ||
+            (key === "retry"
+              ? t("common:errors.retry")
+              : t("find:enterByHand")),
           icon: <Icon aria-hidden size={18} className="shrink-0" />,
           choose: () => run(key),
         };
@@ -374,6 +483,7 @@ function Results({
     didYouMean: t("library:didYouMean"),
     notListed: t("find:notListed"),
     silent: t("find:silent"),
+    failed: t("find:ownFailed"),
     do: t("find:commands"),
   };
 
@@ -384,6 +494,8 @@ function Results({
     owned: found.owned,
     total: found.total,
     wished: found.wished,
+    wishes: found.wishes,
+    ownFailed: found.failed,
     suggested: found.suggested,
     people: found.people,
     candidates: catalogues.candidates,
@@ -407,13 +519,18 @@ function Results({
     }),
   }));
 
+  const heldCount = groups
+    .flatMap((group) => group.hits)
+    .filter((hit) => hit.kind === "held").length;
   const offeredCount = groups.find((group) => group.heading === "offered")?.hits
     .length;
   const said = useSaid(
     found.q && found.answered && catalogues.settled
       ? [
           found.q,
-          t("find:mine", { count: found.total }),
+          found.failed
+            ? t("find:ownFailed")
+            : t("find:mine", { count: found.total + heldCount }),
           offeredCount && t("find:toAdd", { count: offeredCount }),
           catalogues.silent && t("find:silent"),
         ]
@@ -436,6 +553,11 @@ function Results({
           large: true,
           maxLength: 200,
         }}
+        // A scanner presses Enter before the answer to its ISBN is there.
+        waits={
+          parseBookQuery(found.q)?.kind === "isbn" &&
+          !(found.answered && catalogues.settled)
+        }
         groups={shown}
         holdsMark={found.answered}
         empty={

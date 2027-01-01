@@ -78,7 +78,11 @@ export function useResults(text: string) {
     enabled: q !== "",
     placeholderData: keepPreviousData,
   });
-  const page = q ? library.data?.pages[0] : undefined;
+  // Offline, the books of the words before are all there is to stand in.
+  const stale = library.isPlaceholderData && library.fetchStatus === "paused";
+  const page = q && !stale ? library.data?.pages[0] : undefined;
+  const failed =
+    q !== "" && !page && (library.isError || library.fetchStatus === "paused");
   const owned = (page?.items ?? []).filter((item) => !held(item.id));
   const total = (page?.total ?? 0) - ((page?.items.length ?? 0) - owned.length);
   /** One's own books for these very words are there, or will not come. */
@@ -97,7 +101,7 @@ export function useResults(text: string) {
 
   const suggestions = useQuery({
     ...suggestionsQuery(q),
-    enabled: q !== "" && answered && total === 0,
+    enabled: q !== "" && answered && !failed && total === 0,
   });
   const suggested = (total === 0 && suggestions.data?.items) || [];
 
@@ -129,6 +133,9 @@ export function useResults(text: string) {
     owned,
     total,
     wished,
+    wishes,
+    failed,
+    retry: () => void library.refetch(),
     suggested: suggested.filter((item) => !held(item.id)),
     people,
     open: (current.data?.items ?? []).filter(

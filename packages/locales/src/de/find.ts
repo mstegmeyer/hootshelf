@@ -38,6 +38,7 @@ export default {
   toWishlist: "Auf die Wunschliste",
   notListed: "Nicht in der Liste",
   silent: "Die Kataloge antworten nicht. Gib das Buch von Hand ein.",
+  ownFailed: "Deine Bibliothek antwortet nicht.",
   changeSearch: "Suche „{{q}}“ ändern",
   where: {
     wishlist: "Wunschliste",

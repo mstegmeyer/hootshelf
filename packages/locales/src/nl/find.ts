@@ -38,6 +38,7 @@ export default {
   toWishlist: "Op de verlanglijst",
   notListed: "Het staat niet in de lijst",
   silent: "De catalogi antwoorden niet. Voer het met de hand in.",
+  ownFailed: "Je bibliotheek antwoordt niet.",
   changeSearch: "Zoekopdracht “{{q}}” wijzigen",
   where: {
     wishlist: "Verlanglijst",

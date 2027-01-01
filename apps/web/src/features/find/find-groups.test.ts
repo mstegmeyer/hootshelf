@@ -23,6 +23,8 @@ const input: FindInput = {
   owned: [],
   total: 0,
   wished: [],
+  wishes: [],
+  ownFailed: false,
   suggested: [],
   people: [],
   candidates: [],
@@ -135,5 +137,70 @@ describe("findGroups", () => {
   test("commands are those that match", () => {
     expect(keys({ q: "lend a" })).toContain("do");
     expect(keys({ q: "zzz" })).not.toContain("do");
+  });
+
+  const edition = (over: object = {}) =>
+    candidate("Dune", {
+      isbn13: "9780441013593",
+      matches: [
+        {
+          reason: "title_author",
+          book: { id: "x", title: "Dune", authors: ["Frank Herbert"] },
+          copies: [{ location: { path: ["Study"] }, loan: null }],
+          files: [],
+          borrowed: null,
+        },
+      ],
+      ...over,
+    });
+
+  test("shows the household's book when another edition was asked for", () => {
+    const result = groups({
+      q: "9780441013593",
+      candidates: [edition()],
+    });
+    expect(result.map((group) => group.heading)).toEqual(["yours"]);
+    expect(result[0]?.hits).toMatchObject([
+      {
+        kind: "held",
+        book: { id: "x" },
+        standing: { text: "here", place: "Study" },
+      },
+    ]);
+  });
+
+  test("does not show the household's book twice", () => {
+    const result = groups({
+      owned: [{ id: "x", title: "Dune", authors: [], isbns: [] } as never],
+      total: 1,
+      candidates: [edition()],
+    });
+    expect(result.flatMap((group) => group.hits)).toHaveLength(1);
+  });
+
+  test("a wished book is not offered, and its row says so", () => {
+    const wish = {
+      book: { id: "w", title: "Dune", authors: ["Frank Herbert"] },
+    } as never;
+    const match = {
+      reason: "title_author",
+      book: { id: "w", title: "Dune" },
+      copies: [],
+      files: [],
+      borrowed: null,
+    };
+    const result = groups({
+      q: "9780441013593",
+      wishes: [wish],
+      candidates: [edition({ matches: [match] })],
+    });
+    expect(result.flatMap((group) => group.hits)).toMatchObject([
+      { kind: "wished", item: { book: { id: "w" } } },
+    ]);
+  });
+
+  test("says that one's own search failed, without claiming nothing", () => {
+    const result = groups({ q: "dnue", ownFailed: true });
+    expect(result.map((group) => group.heading)).toEqual(["failed"]);
   });
 });

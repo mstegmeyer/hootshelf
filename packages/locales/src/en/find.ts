@@ -36,6 +36,7 @@ const find = {
   toWishlist: "To the wishlist",
   notListed: "It is not in the list",
   silent: "The catalogues do not answer. Enter it by hand.",
+  ownFailed: "Your library does not answer.",
   changeSearch: "Search “{{q}}”: change",
   where: {
     wishlist: "Wishlist",
