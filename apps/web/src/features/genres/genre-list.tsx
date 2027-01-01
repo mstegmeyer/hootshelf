@@ -7,7 +7,7 @@ import {
 } from "@hootshelf/core";
 import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -357,6 +357,7 @@ function NewGenre() {
 /** A filter of the Library by a genre goes with it. */
 function useForgetGenre() {
   const router = useRouter();
+  const navigate = useNavigate({ from: "/library" });
   return (id: string) => {
     const { pathname, search } = router.state.location;
     if (
@@ -365,9 +366,7 @@ function useForgetGenre() {
     ) {
       return;
     }
-    void router.navigate({
-      from: "/library",
-      to: "/library",
+    void navigate({
       search: (before) => ({ ...before, genre: undefined }),
       replace: true,
     });
