@@ -1,30 +1,17 @@
-import { actionTimes, placeWanted, todayIso } from "@hootshelf/core";
-import {
-  type InfiniteData,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { todayIso } from "@hootshelf/core";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, MoveHorizontal } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
-import { useToast } from "../../components/ui/toast";
 import { useAction } from "../../components/ui/use-action";
-import { ApiError, api, unwrap } from "../../lib/api";
+import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { type Beside, besideAt, useDrag } from "../../lib/drag";
+import { besideAt, useDrag } from "../../lib/drag";
 import { useHeld } from "../../lib/held";
 import { whileHere } from "../../lib/page-left";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
 import { lateIn } from "../books/book-page-loading";
 import { heldBook } from "../books/removal";
@@ -36,52 +23,18 @@ import {
   refreshReading,
   wantQuery,
 } from "../reading/queries";
+import { MoveMenu, type Pages, useWantOrder } from "../reading/want-order";
 import { useStartRefusal } from "./stopped-list";
 
 const wanted = wantQuery("within");
-const placing = ["want-place"];
-
-type Pages = InfiniteData<
-  { items: ReadingItem[]; nextCursor: string | null; total: number },
-  string | undefined
->;
-
-/** The list with the book beside its new neighbour, in pages as long as before. */
-function withPlace(data: Pages, bookId: string, beside: Beside): Pages {
-  const items = data.pages.flatMap((page) => page.items);
-  const rows = items.map(({ id, book }, at) => ({
-    id,
-    bookId: book.id,
-    order: -at,
-  }));
-  const placed = new Map(
-    placeWanted(rows, bookId, beside)?.map(({ id, order }) => [id, order]),
-  );
-  const order = new Map(rows.map((row) => [row.id, row.order]));
-  const orderOf = ({ id }: ReadingItem) => placed.get(id) ?? order.get(id) ?? 0;
-  const sorted = items.toSorted((a, b) => orderOf(b) - orderOf(a));
-  let from = 0;
-  return {
-    ...data,
-    pages: data.pages.map((page) => {
-      const slice = sorted.slice(from, from + page.items.length);
-      from += page.items.length;
-      return { ...page, items: slice };
-    }),
-  };
-}
 
 /** What you want to read that is within reach, in the order you give it. */
 export function WantShelf() {
   const { t } = useTranslation(["journal", "common"]);
   const list = useInfiniteQuery(wanted);
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const errorMessage = useErrorMessage();
   const isCleared = useIsCleared();
   const { has } = useHeld();
   const strip = useRef<HTMLOListElement>(null);
-  const [said, setSaid] = useState("");
   const [gap, setGap] = useState<string>();
 
   const shown = (data: Pages | undefined) =>
@@ -94,97 +47,13 @@ export function WantShelf() {
   const loaded = list.data?.pages.flatMap((page) => page.items).length ?? 0;
   const total = (list.data?.pages[0]?.total ?? 0) - (loaded - items.length);
 
-  // The order the server was last seen to have, while moves are on their way.
-  const saved = useRef<Pages>(undefined);
-  const place = useMutation({
-    mutationKey: placing,
-    // One after the other: each move builds on the one before.
-    scope: { id: "want-place" },
-    networkMode: "always",
-    mutationFn: ({ bookId, beside }: { bookId: string; beside: Beside }) =>
-      unwrap(
-        api.reading.books[":bookId"]["want-place"].$put({
-          param: { bookId },
-          json: beside,
-        }),
-      ),
-    onMutate: async ({ bookId, beside }) => {
-      await queryClient.cancelQueries({ queryKey: wanted.queryKey });
-      const before = queryClient.getQueryData(wanted.queryKey);
-      if (queryClient.isMutating({ mutationKey: placing }) === 1) {
-        saved.current = before;
-      }
-      if (before) {
-        queryClient.setQueryData(
-          wanted.queryKey,
-          withPlace(before, bookId, beside),
-        );
-      }
-    },
-    onSuccess: (_, { bookId, beside }) => {
-      saved.current &&= withPlace(saved.current, bookId, beside);
-    },
-    onError: (error) => {
-      queryClient.setQueryData(wanted.queryKey, saved.current);
-      toast({
-        message:
-          error instanceof ApiError && error.code === "not_wanted"
-            ? t("want.notWanted")
-            : errorMessage(error),
-        tone: "error",
-      });
-    },
-    onSettled: () => {
-      // An answer in between would put the later moves back.
-      if (queryClient.isMutating({ mutationKey: placing }) > 1) return;
-      return queryClient.invalidateQueries({ queryKey: wanted.queryKey });
-    },
+  const { move, toEnd, said, menuButton, refocus } = useWantOrder({
+    query: wanted,
+    list,
+    items,
+    shown,
+    total,
   });
-
-  const move = (bookId: string, beside: Beside) => {
-    const before = shown(queryClient.getQueryData(wanted.queryKey));
-    const at = before.findIndex(({ book }) => book.id === bookId);
-    const moved = before[at];
-    const previous = before[at - 1];
-    const next = before[at + 1];
-    const back: Beside | undefined = previous
-      ? { after: previous.book.id }
-      : next && { before: next.book.id };
-    const others = before.filter((item) => item !== moved);
-    const neighbour = "before" in beside ? beside.before : beside.after;
-    const to =
-      others.findIndex(({ book }) => book.id === neighbour) +
-      ("before" in beside ? 0 : 1);
-    if (!moved || !back || to === at) return;
-    place.mutate({ bookId, beside });
-    setSaid(t("want.place", { title: moved.book.title, at: to + 1, total }));
-    toast({
-      message: t("want.moved"),
-      undo: {
-        ms: actionTimes.undo,
-        onClick: () => place.mutate({ bookId, beside: back }),
-      },
-    });
-  };
-
-  const toEnd = async (bookId: string) => {
-    let result = list.hasNextPage ? await list.fetchNextPage() : undefined;
-    while (result?.hasNextPage && !result.isError) {
-      result = await list.fetchNextPage();
-    }
-    if (result?.isError) {
-      refocus.current = undefined;
-      toast({ message: errorMessage(result.error), tone: "error" });
-      return;
-    }
-    const all = shown(queryClient.getQueryData(wanted.queryKey));
-    const last = all.at(-1);
-    if (last && last.book.id !== bookId) {
-      move(bookId, { after: last.book.id });
-    } else {
-      refocus.current = undefined;
-    }
-  };
 
   const dropAt = (item: string, x: number) =>
     besideAt(
@@ -216,19 +85,8 @@ export function WantShelf() {
     },
   });
 
-  // Moving or removing a card takes the focus from its button.
+  // Removing the first card takes the focus from its button.
   const heading = useRef<HTMLHeadingElement>(null);
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const refocus = useRef<() => HTMLElement | null | undefined>(undefined);
-  const order = items.map((item) => item.id).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the order changed
-  useLayoutEffect(() => {
-    const target = refocus.current;
-    if (!target) return;
-    refocus.current = undefined;
-    // Only when it is nowhere: one may have gone on since.
-    if (document.activeElement === document.body) target()?.focus();
-  }, [order]);
 
   const focusNextStart = () => {
     refocus.current = () =>
@@ -288,14 +146,6 @@ export function WantShelf() {
       >
         {items.map((item, at) => {
           const { book } = item;
-          const menu = (beside: Beside | undefined) => () => {
-            if (!beside) return;
-            refocus.current = () => buttons.current.get(book.id);
-            move(book.id, beside);
-          };
-          const first = items[0]?.book.id ?? book.id;
-          const previous = items[at - 1]?.book.id;
-          const next = items[at + 1]?.book.id;
           return (
             <li
               key={item.id}
@@ -330,46 +180,17 @@ export function WantShelf() {
                   {book.authors.join(", ")}
                 </span>
               </Link>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  ref={(button) => {
-                    if (button) buttons.current.set(book.id, button);
-                  }}
-                  aria-label={t("want.move", { title: book.title })}
-                  className="absolute top-2.5 right-1.5 flex size-9 cursor-pointer items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-float focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 touch:size-11 touch:opacity-100"
-                >
-                  <MoveHorizontal aria-hidden size={18} />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    disabled={!previous}
-                    onSelect={menu({ before: first })}
-                  >
-                    {t("want.toFront")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!previous}
-                    onSelect={menu(previous ? { before: previous } : undefined)}
-                  >
-                    {t("want.forward")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!next}
-                    onSelect={menu(next ? { after: next } : undefined)}
-                  >
-                    {t("want.back")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!next && !list.hasNextPage}
-                    onSelect={() => {
-                      refocus.current = () => buttons.current.get(book.id);
-                      void toEnd(book.id);
-                    }}
-                  >
-                    {t("want.toEnd")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <MoveMenu
+                title={book.title}
+                triggerRef={menuButton(book.id)}
+                first={items[0]?.book.id}
+                previous={items[at - 1]?.book.id}
+                next={items[at + 1]?.book.id}
+                hasMore={list.hasNextPage}
+                onMove={(beside) => move(book.id, beside, true)}
+                onToEnd={() => void toEnd(book.id)}
+                className="absolute top-2.5 right-1.5 opacity-0 shadow-float focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 touch:opacity-100"
+              />
               {at === 0 && (
                 <Start key={book.id} item={item} onLeave={focusNextStart} />
               )}
