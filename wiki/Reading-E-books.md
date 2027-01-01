@@ -72,7 +72,7 @@ bookmarks with a note.
   typeface, line spacing and margins. Auto follows the device's appearance.
 - After following a link or a contents entry, "Back to page" returns you to
   where you were.
-- "Finish book" marks the book as read.
+- On the last page of a book you are reading, "Finish the book" marks it as read.
 
 Searching inside a PDF works on iPhone and iPad only.
 

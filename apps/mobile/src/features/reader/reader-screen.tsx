@@ -357,7 +357,7 @@ export function ReaderScreen() {
             session={session}
             panelHeight={panelHeight}
             card={
-              cardShown && (
+              cardShown ? (
                 <StartBar
                   question={t("askReading")}
                   confirmLabel={t("yesTrack")}
@@ -366,6 +366,8 @@ export function ReaderScreen() {
                   onStart={startReading}
                   onDismiss={offer.dismiss}
                 />
+              ) : (
+                <FinishOffer palette={palette} />
               )
             }
           >
@@ -376,7 +378,6 @@ export function ReaderScreen() {
               <Capsule {...highlights.notice} palette={palette} />
             )}
             <BackTo session={session} palette={palette} />
-            <FinishOffer palette={palette} />
             {controlsShown && !cardShown && (
               <StartCapsule bookId={bookId} palette={palette} />
             )}

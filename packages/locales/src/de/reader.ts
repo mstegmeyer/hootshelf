@@ -44,6 +44,7 @@ export default {
   yesTrack: "Ja, Fortschritt erfassen",
   more: "Mehr",
   finishBook: "Buch beenden",
+  lastPage: "Du bist auf der letzten Seite.",
   back: "Zurück",
   previousPage: "Vorherige Seite",
   nextPage: "Nächste Seite",

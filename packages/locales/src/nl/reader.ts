@@ -44,6 +44,7 @@ export default {
   yesTrack: "Ja, voortgang bijhouden",
   more: "Meer",
   finishBook: "Ik heb het uit",
+  lastPage: "Je bent op de laatste pagina.",
   back: "Terug",
   previousPage: "Vorige pagina",
   nextPage: "Volgende pagina",

@@ -54,3 +54,30 @@ export function answerJustLooking(db: LocalDb, userId: string, bookId: string) {
     .run();
   dataChanged();
 }
+
+const lastPageKey = (bookId: string) => `lastPage:${bookId}`;
+
+/**
+ * Whether the reader offers to finish the book on reaching its last page: once
+ * for each read-through, which this call uses up.
+ */
+export function seeLastPage(
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+): boolean {
+  const { status, state } = readThroughState(db, userId, bookId);
+  if (status !== "reading") return false;
+  const key = lastPageKey(bookId);
+  const seen = db
+    .select({ value: setting.value })
+    .from(setting)
+    .where(eq(setting.key, key))
+    .get();
+  if (seen?.value === state) return false;
+  db.insert(setting)
+    .values({ key, value: state })
+    .onConflictDoUpdate({ target: setting.key, set: { value: state } })
+    .run();
+  return true;
+}
