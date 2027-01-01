@@ -54,7 +54,7 @@ export function PlacePicker({
     >
       {!searching && request.within === undefined && latest.length > 0 && (
         <>
-          <GroupTitle>{t("places:latest")}</GroupTitle>
+          <GroupTitle>{t("locations:latest")}</GroupTitle>
           {latest.map((place) => (
             <ListRow
               key={place.id}

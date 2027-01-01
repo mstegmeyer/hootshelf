@@ -1,7 +1,6 @@
 import type { Translation } from "../types.ts";
 
 export default {
-  latest: "Scelti di recente",
   all: "Tutti i luoghi",
   addNamed: "Aggiungi «{{name}}»",
   moveTo: "Sposta in…",
