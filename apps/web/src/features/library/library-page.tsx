@@ -315,6 +315,7 @@ export function LibraryPage() {
         !(items.length === 0 && isNarrowed(shownFilters)) && (
           <ShelvesView
             shelves={shelved.shelves}
+            location={shelved.location}
             selection={selecting.selection}
             busy={shelved.isWaiting}
             onSelect={(id) => selecting.choose([id])}

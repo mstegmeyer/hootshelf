@@ -5,6 +5,7 @@ import {
   type ShelvesAnswer,
   shelfBooks,
   shelvesOf,
+  showsPlace,
   withoutHeld,
 } from "./shelves";
 
@@ -185,5 +186,16 @@ describe("movedCopy", () => {
     expect(
       movedCopy(answer, "c1", "big").copies.map((c) => c.locationId),
     ).toEqual(["big", "bed"]);
+  });
+});
+
+describe("showsPlace", () => {
+  it("knows which places a place filter leaves on the page", () => {
+    expect(showsPlace(places, undefined, null)).toBe(true);
+    expect(showsPlace(places, "liv", "big")).toBe(true);
+    expect(showsPlace(places, "liv", "stu")).toBe(false);
+    expect(showsPlace(places, "liv", null)).toBe(false);
+    expect(showsPlace(places, "none", null)).toBe(true);
+    expect(showsPlace(places, "none", "stu")).toBe(false);
   });
 });

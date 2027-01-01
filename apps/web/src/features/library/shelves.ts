@@ -93,6 +93,19 @@ export function shelfBooks({
   });
 }
 
+/** Whether a filter for a place leaves the shelf of this one on the page. */
+export function showsPlace(
+  locations: LocationNode[],
+  location: string | undefined,
+  placeId: string | null,
+) {
+  if (!location) return true;
+  if (placeId === null || location === "none") {
+    return placeId === null && location === "none";
+  }
+  return !placesOutside(locations, location).some(({ id }) => id === placeId);
+}
+
 /**
  * Where everything stands, in the order of the tree. The rooms are as on the
  * phone: a room with places has a line of its own, and what is in it but in no

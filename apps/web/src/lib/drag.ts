@@ -79,11 +79,9 @@ export function scrollStep(at: number, start: number, end: number) {
 
 type Point = { x: number; y: number };
 
+/** Only what lies on top: a bar or a message hides what is behind it. */
 const closest = (at: Point, selector: string) =>
-  document
-    .elementsFromPoint(at.x, at.y)
-    .map((element) => element.closest<HTMLElement>(selector))
-    .find(Boolean) ?? null;
+  document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>(selector) ?? null;
 
 function scroll(target: HTMLElement | null, at: Point) {
   window.scrollBy(0, scrollStep(at.y, 0, window.innerHeight));
@@ -161,7 +159,8 @@ function swallowClickAfterRelease(pointerId: number) {
  * with `hold`; elsewhere it scrolls.
  */
 export function useDrag(options: {
-  onDrop(item: string, target: string, at: Point): void;
+  /** False where the thing is not taken: it flies back. */
+  onDrop(item: string, target: string, at: Point): unknown;
   /** Draws the gap while the pointer moves. */
   onOver?(target: string | null, at: Point): void;
 }) {
@@ -236,9 +235,8 @@ export function useDrag(options: {
       latest.current.onOver?.(null, at);
       const dropped =
         how === "drop" ? closest(at, "[data-drop]")?.dataset.drop : null;
-      if (dropped) {
+      if (dropped && latest.current.onDrop(key, dropped, at) !== false) {
         ghost.remove();
-        latest.current.onDrop(key, dropped, at);
       } else {
         flyBack(ghost);
       }

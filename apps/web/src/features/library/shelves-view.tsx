@@ -16,12 +16,13 @@ import { locationsQuery } from "../locations/queries";
 import type { BookSelection } from "./book-views";
 import { shelvesQuery } from "./queries";
 import type { LibraryFilters } from "./search";
-import { type ShelfActions, ShelfRow, useShelfName } from "./shelf";
+import { type ShelfActions, ShelfRow, ShelfTitle } from "./shelf";
 import {
   type Shelf,
   type ShelfSpine,
   shelfBooks,
   shelvesOf,
+  showsPlace,
   withoutHeld,
 } from "./shelves";
 import { type Move, useMoveCopy } from "./use-move-copy";
@@ -44,11 +45,13 @@ export function useShelves(filters: LibraryFilters, enabled: boolean) {
       shelves.flatMap(({ spines }) => spines.map(({ book }) => book.id)),
     );
     const books = shelfBooks(staying).filter(({ id }) => onShelf.has(id));
-    return { shelves, books };
+    return { shelves, books, location: answer.data.filters.location };
   }, [answer.data, locations.data, held]);
   return {
     shelves: shown?.shelves,
     books: shown?.books ?? [],
+    /** The place filter of the shelves in sight. */
+    location: shown?.location,
     isWaiting: answer.isPlaceholderData,
     error: answer.error,
     refetch: answer.refetch,
@@ -66,21 +69,24 @@ const noPlaceShelf: Shelf = {
 
 export function ShelvesView({
   shelves,
+  location,
   selection,
   busy,
   onSelect,
 }: {
   shelves: Shelf[];
+  /** The place that is filtered for. */
+  location?: string;
   selection?: BookSelection;
   /** Whether others are on their way. */
   busy: boolean;
   /** Starts the selection with this book. */
   onSelect: (bookId: string) => void;
 }) {
-  const nameOf = useShelfName();
   const move = useMoveCopy();
   const [moving, setMoving] = useState<Omit<Move, "to">>();
-  const [focus, setFocus] = useState<{ copyId: string; to: string | null }>();
+  const [focus, setFocus] = useState<ShelfActions["focus"]>();
+  const { data: locations = [] } = useQuery(locationsQuery);
   const onFocused = useCallback(() => setFocus(undefined), []);
 
   /** Found by its copy: an answer may have moved the others meanwhile. */
@@ -96,7 +102,8 @@ export function ShelvesView({
     onDrop: (copyId, target) => {
       const moved = moveOf(copyId);
       const to = target === "unplaced" ? null : target;
-      if (moved && moved.from !== to) void move({ ...moved, to });
+      if (!moved || moved.from === to) return false;
+      void move({ ...moved, to });
     },
   });
   const { dragging, cancel } = drag;
@@ -127,15 +134,24 @@ export function ShelvesView({
     >
       {(offersNoPlace ? [...shelves, noPlaceShelf] : shelves).map((shelf) => {
         const key = `${shelf.kind}:${shelf.place?.id ?? ""}`;
-        return shelf.kind === "heading" ? (
-          <Heading key={key} name={nameOf(shelf)} count={shelf.count} />
-        ) : (
+        if (shelf.kind === "heading") {
+          return <Heading key={key} shelf={shelf} />;
+        }
+        const row = (
           <ShelfRow
             key={key}
             shelf={shelf}
             selection={selection}
             actions={actions}
           />
+        );
+        // On a line of its own, it moves no shelf from under the pointer.
+        return shelf === noPlaceShelf ? (
+          <div key={key} className="flex basis-full">
+            {row}
+          </div>
+        ) : (
+          row
         );
       })}
       <MoveToDialog
@@ -146,7 +162,20 @@ export function ShelvesView({
           setMoving(undefined);
           rememberPlace(to);
           if (!moving || moving.from === to) return;
-          setFocus({ copyId: moving.copyId, to });
+          if (showsPlace(locations, location, to)) {
+            setFocus({ copyId: moving.copyId, to });
+          } else {
+            // It leaves the page: the focus stays with its neighbour.
+            const spines =
+              shelves.find((shelf) =>
+                shelf.spines.some((s) => s.copyId === moving.copyId),
+              )?.spines ?? [];
+            const at = spines.findIndex((s) => s.copyId === moving.copyId);
+            const next = (spines[at + 1] ?? spines[at - 1])?.copyId;
+            if (next) {
+              setFocus({ copyId: next, to: moving.from, after: moving.copyId });
+            }
+          }
           void move({ ...moving, to });
         }}
       />
@@ -185,11 +214,13 @@ function MoveToDialog({
 }
 
 /** A place that only holds other places. */
-function Heading({ name, count }: { name: string; count: number }) {
+function Heading({ shelf }: { shelf: Shelf }) {
   return (
     <header className="-mb-4 flex basis-full items-center gap-3 border-border border-b pb-2">
-      <h2 className="font-semibold font-serif text-2xl leading-8">{name}</h2>
-      <span className="text-ink-muted tabular-nums">{count}</span>
+      <h2 className="font-semibold font-serif text-2xl leading-8">
+        <ShelfTitle shelf={shelf} />
+      </h2>
+      <span className="text-ink-muted tabular-nums">{shelf.count}</span>
     </header>
   );
 }

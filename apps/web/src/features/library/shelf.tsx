@@ -1,5 +1,5 @@
 import { isOverdue, spineSize } from "@hootshelf/core";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   Ellipsis,
   Inbox,
@@ -32,7 +32,9 @@ import type { Shelf, ShelfSpine } from "./shelves";
 const batch = 60;
 const gap = 2;
 const boardPadding = 20;
-const shelfHeight = 293;
+/** Below the board, for its shadow, which the shelf would cut off. */
+const shadowRoom = 16;
+const shelfHeight = 293 + shadowRoom;
 
 const widthOf = (spines: ShelfSpine[]) =>
   spines.reduce(
@@ -56,6 +58,36 @@ const icons: Partial<Record<Shelf["kind"], LucideIcon>> = {
   files: TabletSmartphone,
 };
 
+type LeftAt = {
+  /** The entry of the history. */
+  entry: string | undefined;
+  scroll: number;
+  drawn: number;
+  at: number;
+};
+
+/** How the shelves were left for a book's page, to be found so on the way back. */
+const leftAt = new Map<string, LeftAt>();
+
+export function ShelfTitle({ shelf }: { shelf: Shelf }) {
+  const { t } = useTranslation("library");
+  const full = useShelfName()(shelf);
+  // Below a room's heading its own name says enough.
+  const own =
+    shelf.kind === "loose" && shelf.path.length > 0
+      ? t("shelves.lyingAbout")
+      : shelf.path.length > 1
+        ? shelf.path.at(-1)
+        : full;
+  if (own === full) return full;
+  return (
+    <>
+      <span aria-hidden>{own}</span>
+      <span className="sr-only">{full}</span>
+    </>
+  );
+}
+
 /** What dragging and the menu of a spine need from the view. */
 export type ShelfActions = {
   /** The copy that hangs on the pointer. */
@@ -65,8 +97,11 @@ export type ShelfActions = {
   targetProps: (key: string) => object;
   onMoveTo: (spine: ShelfSpine, from: string | null) => void;
   onSelect: (bookId: string) => void;
-  /** The copy that was just moved without dragging, which takes the focus. */
-  focus?: { copyId: string; to: string | null };
+  /**
+   * The copy that takes the focus on the shelf at `to`, once the one of
+   * `after` has left it.
+   */
+  focus?: { copyId: string; to: string | null; after?: string };
   onFocused: () => void;
 };
 
@@ -83,9 +118,16 @@ export function ShelfRow({
   const name = useShelfName()(shelf);
   const count = t("books", { count: shelf.count });
   const { spines } = shelf;
-  const [drawn, setDrawn] = useState(batch);
+  const router = useRouter();
+  const entry = () => router.state.location.state.__TSR_key;
+  const key = `${shelf.kind}:${shelf.place?.id ?? ""}`;
+  const [left] = useState(() => {
+    const found = leftAt.get(key);
+    return found?.entry === entry() ? found : undefined;
+  });
+  const [drawn, setDrawn] = useState(left?.drawn ?? batch);
   /** Where Tab stops. */
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(left?.at ?? 0);
   const current = Math.min(at, Math.max(0, spines.length - 1));
   const board = useRef<HTMLUListElement>(null);
   const rest = useRef<HTMLLIElement>(null);
@@ -96,9 +138,14 @@ export function ShelfRow({
   const placeId = shelf.place?.id ?? null;
   const dropKey = shelf.kind === "files" ? undefined : (placeId ?? "unplaced");
 
+  useLayoutEffect(() => {
+    if (left && board.current) board.current.scrollLeft = left.scroll;
+  }, [left]);
+
   const { focus, onFocused } = actions;
   useEffect(() => {
     if (!focus || focus.to !== placeId || shelf.kind === "files") return;
+    if (spines.some(({ copyId }) => copyId === focus.after)) return;
     const index = spines.findIndex(({ copyId }) => copyId === focus.copyId);
     if (index < 0) return;
     toFocus.current = index;
@@ -134,6 +181,8 @@ export function ShelfRow({
   });
 
   const walk = (event: KeyboardEvent) => {
+    // The menu is drawn elsewhere, and its keys bubble up to here.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     const to = {
       ArrowLeft: current - 1,
       ArrowRight: current + 1,
@@ -155,7 +204,7 @@ export function ShelfRow({
     <section
       {...(dropKey && actions.targetProps(dropKey))}
       aria-label={name}
-      className="flex min-w-[min(100%,330px)] max-w-full flex-[1_1_auto] flex-col justify-end"
+      className="flex min-w-[min(100%,330px)] max-w-full flex-[1_1_auto] flex-col justify-end pb-4"
       style={{
         // A shelf outside the window is an empty board of the right size.
         contentVisibility: "auto",
@@ -165,7 +214,7 @@ export function ShelfRow({
       <header className="mb-3.5 flex items-center gap-3">
         <Icon aria-hidden size={19} className="shrink-0" />
         <h2 className="min-w-0 font-semibold font-serif text-[21px] leading-7">
-          {name}
+          <ShelfTitle shelf={shelf} />
         </h2>
         <span aria-hidden className="text-ink-muted tabular-nums">
           {shelf.count}
@@ -175,8 +224,12 @@ export function ShelfRow({
         ref={board}
         aria-label={`${name}, ${count}`}
         onKeyDown={walk}
+        onClickCapture={() => {
+          const scroll = board.current?.scrollLeft ?? 0;
+          leftAt.set(key, { entry: entry(), scroll, drawn, at: current });
+        }}
         className={cn(
-          "flex min-h-[236px] items-end gap-0.5 overflow-x-auto overflow-y-hidden rounded-t-[14px] px-2.5 pt-[22px] transition-colors [scrollbar-width:none]",
+          "flex min-h-[236px] items-end gap-0.5 overflow-x-auto overflow-y-hidden rounded-t-[14px] px-2.5 pt-[22px] transition-colors [scrollbar-width:thin] touch:[scrollbar-width:none]",
           dropKey && actions.over === dropKey && "bg-accent-tint",
         )}
       >
