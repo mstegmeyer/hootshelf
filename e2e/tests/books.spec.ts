@@ -302,11 +302,16 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await expect(removedCopy(page)).toBeVisible();
   for (const change of changes) await expect(change).toBeVisible();
 
-  const before = await rows.first().boundingBox();
+  // From the top of the page, which may scroll when a row gets another height.
+  const top = () =>
+    rows
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
   await rowAction(page, rows.first(), "Remove this copy");
   await expect(removedCopy(page, leavesWithIt)).toBeVisible();
   for (const change of changes) await expect(change).toHaveCount(0);
-  expect((await rows.first().boundingBox())?.y).toBe(before?.y);
+  expect(await top()).toBe(before);
   // Inert, which the locator does not know.
   await cover.click({ force: true });
   await cover.focus();
