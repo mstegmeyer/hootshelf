@@ -843,3 +843,20 @@ test("a place that is made late changes nothing else about a new book", async ({
   await expect(place).toContainText("Attic");
   await expect(wish).toBeChecked();
 });
+
+test("a room's name starts where its heading does", async ({ page }) => {
+  await seed(page);
+  await page.goto("/library?view=shelves");
+
+  const name = page.getByRole("button", { name: "Rename Study" });
+  const [text, heading] = await name.evaluate((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    return [
+      range.getBoundingClientRect().x,
+      button.closest("h2")?.getBoundingClientRect().x,
+    ];
+  });
+
+  expect(text).toBeCloseTo(heading ?? 0, 0);
+});

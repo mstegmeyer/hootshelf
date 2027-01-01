@@ -131,7 +131,7 @@ export function PlaceName({
         await invalidate(queryClient, "locations");
       }}
       reason={(error) => errorMessage(error as Error)}
-      className="px-1 touch:min-h-11"
+      className="-mx-1 px-1 touch:min-h-11"
     />
   );
 }
