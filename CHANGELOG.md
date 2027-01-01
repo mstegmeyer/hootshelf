@@ -60,6 +60,8 @@ Older versions are described on the
 - "Not finished yet" keeps your rating and your note.
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
+- **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
+- **Web app:** adding someone who can sign in takes a name and an e-mail address.
 
 ### Fixed
 
@@ -84,11 +86,6 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
-- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
-- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
-- **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
-- **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
-- **Web app:** adding someone who can sign in takes a name and an e-mail address.
 
 ## 1.2.1
 
