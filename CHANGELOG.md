@@ -30,6 +30,11 @@ Older versions are described on the
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
 - The web app has a new page, Today: your open book, what waits for you and what happens at home.
+- **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
+- **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
+- **Web app:** revoking an app password or an API key asks first, because it stops working at once.
+- **Web app:** on your own page, drag your wishes into the order others see.
+- **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.

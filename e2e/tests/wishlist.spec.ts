@@ -442,3 +442,61 @@ test("a book added under Wishlist is wished for", async ({ page }) => {
     page.getByRole("region", { name: "Your wishlist" }),
   ).toContainText("Field Notes");
 });
+
+const wishes = (page: Page) =>
+  page.getByRole("region", { name: "Your wishlist" });
+const titles = (page: Page) =>
+  wishes(page).locator("[data-drag] [data-title]").allTextContents();
+
+test("your wishes are put in order, and the others see that order", async ({
+  page,
+  baseURL,
+  browser,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Dune");
+  await wishFor(page, "Momo");
+  await wishFor(page, "Emma");
+  await page.goto(await ownPage(page));
+  await expect.poll(() => titles(page)).toEqual(["Emma", "Momo", "Dune"]);
+
+  const move = wishes(page).getByRole("button", { name: "Move “Emma”" });
+  await move.click();
+  await page.getByRole("menuitem", { name: "Further back" }).click();
+  await expect.poll(() => titles(page)).toEqual(["Momo", "Emma", "Dune"]);
+  await expect(move).toBeFocused();
+  await expect(toasts(page)).toContainText("Moved");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => titles(page)).toEqual(["Emma", "Momo", "Dune"]);
+
+  await move.click();
+  await page.getByRole("menuitem", { name: "To the end" }).click();
+  await expect.poll(() => titles(page)).toEqual(["Momo", "Dune", "Emma"]);
+
+  // A finger uses the menu: dragging it scrolls.
+  if (!isMobile) {
+    const row = (title: string) =>
+      wishes(page).locator("[data-drag]").filter({ hasText: title });
+    const from = await row("Emma").boundingBox();
+    const to = await row("Momo").boundingBox();
+    if (!from || !to) throw new Error("no rows");
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 5, to.y + 20, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => titles(page)).toEqual(["Emma", "Momo", "Dune"]);
+    await expect(page).toHaveURL(/\/people\/home\//);
+  }
+  const order = await titles(page);
+
+  const created = await page.request.post("/api/v1/reading/wishlist-link", {
+    data: {},
+  });
+  const { token } = await created.json();
+  const visitor = await browser.newContext({ baseURL, locale: "en-US" });
+  const theirs = await visitor.newPage();
+  await theirs.goto(`/wish/${token}`);
+  await expect(theirs.getByRole("heading", { level: 3 })).toHaveText(order);
+  await visitor.close();
+});

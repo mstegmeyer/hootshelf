@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideAt, isDrag, scrollStep } from "./drag";
+import { besideAt, besideInGrid, isDrag, scrollStep } from "./drag";
 
 const boxes = [
   { key: "a", start: 0, end: 100 },
@@ -22,6 +22,39 @@ describe("besideAt", () => {
 
   it("places something that comes from elsewhere", () => {
     expect(besideAt(boxes, 900, "x")).toEqual({ after: "c" });
+  });
+});
+
+describe("besideInGrid", () => {
+  const rect = (key: string, left: number, top: number) => ({
+    key,
+    left,
+    right: left + 100,
+    top,
+    bottom: top + 50,
+  });
+  // a b / c d
+  const two = [
+    rect("a", 0, 0),
+    rect("b", 100, 0),
+    rect("c", 0, 50),
+    rect("d", 100, 50),
+  ];
+
+  it("reads a grid line by line", () => {
+    expect(besideInGrid(two, { x: 20, y: 70 }, "a")).toEqual({ after: "b" });
+    expect(besideInGrid(two, { x: 190, y: 20 }, "d")).toEqual({ after: "b" });
+    expect(besideInGrid(two, { x: 10, y: 10 }, "d")).toEqual({ before: "a" });
+  });
+
+  it("goes by the height in a single column", () => {
+    const one = [rect("a", 0, 0), rect("b", 0, 50), rect("c", 0, 100)];
+    expect(besideInGrid(one, { x: 90, y: 110 }, "a")).toEqual({ after: "b" });
+    expect(besideInGrid(one, { x: 5, y: 140 }, "a")).toEqual({ after: "c" });
+  });
+
+  it("stays where it was", () => {
+    expect(besideInGrid(two, { x: 20, y: 20 }, "a")).toBeNull();
   });
 });
 

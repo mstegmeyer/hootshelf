@@ -23,6 +23,45 @@ export function besideAt(
   return first ? { before: first.key } : null;
 }
 
+type Rect = {
+  key: string;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+/**
+ * `besideAt` for a grid read line by line, whose lines share their top. In a
+ * single column the height decides.
+ */
+export function besideInGrid(
+  rects: readonly Rect[],
+  at: { x: number; y: number },
+  moved: string,
+): Beside | null {
+  if (rects.every(({ left }) => left === rects[0]?.left)) {
+    const rows = rects.map(({ key, top, bottom }) => ({
+      key,
+      start: top,
+      end: bottom,
+    }));
+    return besideAt(rows, at.y, moved);
+  }
+  const tops = [...new Set(rects.map(({ top }) => top))];
+  // Laid end to end, no line reaches into the next.
+  const line = 1_000_000;
+  const under = Math.max(0, tops.filter((top) => top <= at.y).length - 1);
+  return besideAt(
+    rects.map(({ key, left, right, top }) => {
+      const before = tops.indexOf(top) * line;
+      return { key, start: before + left, end: before + right };
+    }),
+    under * line + at.x,
+    moved,
+  );
+}
+
 /** Until then a click is still a click. */
 export const isDrag = (x: number, y: number) => Math.hypot(x, y) >= 7;
 
