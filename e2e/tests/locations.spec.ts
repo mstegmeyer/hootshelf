@@ -151,11 +151,8 @@ test("deleting a location moves its books and locations to another", async ({
   // It starts at the parent and offers neither the shelf nor what is inside.
   await expect(target).toHaveText("Home");
   await target.click();
-  await expect(page.getByRole("treeitem")).toHaveText([
-    "Without a place",
-    "Home",
-    "Study",
-  ]);
+  // "Without a place" would put what is inside beside the home.
+  await expect(page.getByRole("treeitem")).toHaveText(["Home", "Study"]);
   await pick(page, "Study");
   await expect(target).toHaveText(/^Study\s*Home$/);
   await dialog.getByRole("button", { name: "Delete" }).click();

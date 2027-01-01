@@ -1,4 +1,5 @@
-import { useMutation } from "@tanstack/react-query";
+import { homeOf } from "@hootshelf/core";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -13,7 +14,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { useLocationErrorMessage } from "./location-error-message";
 import { LocationSelect } from "./location-select";
-import type { LocationNode } from "./queries";
+import { type LocationNode, locationsQuery } from "./queries";
 
 export type RowDialogProps = {
   node: LocationNode;
@@ -41,6 +42,10 @@ export function DeleteLocationDialog({
   const errorMessage = useLocationErrorMessage();
   const toast = useToast();
   const holds = node.bookCount > 0 || childCount > 0;
+  const { data: locations = [] } = useQuery(locationsQuery);
+  // "Without a place" would put the places inside on top, beside the home.
+  const home = homeOf(locations);
+  const staysInHome = childCount > 0 && node.parentId === home?.id;
   const remove = useMutation({
     mutationFn: () =>
       unwrap(
@@ -57,13 +62,13 @@ export function DeleteLocationDialog({
   });
 
   const books = t("bookCount", { count: node.bookCount });
-  const locations = t("locationCount", { count: childCount });
+  const inside = t("locationCount", { count: childCount });
   const contents =
     node.bookCount > 0 && childCount > 0
-      ? t("contentsBoth", { books, locations })
+      ? t("contentsBoth", { books, locations: inside })
       : node.bookCount > 0
         ? books
-        : locations;
+        : inside;
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -80,7 +85,7 @@ export function DeleteLocationDialog({
                 ? t("deleteMoveTo", { contents })
                 : t("places:deleteBooks", { count: node.bookCount })
             }
-            noneLabel={t("noLocation")}
+            noneLabel={staysInHome ? undefined : t("noLocation")}
             exclude={node.id}
             value={target}
             onChange={setTarget}
