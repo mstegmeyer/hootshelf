@@ -461,7 +461,12 @@ test("what gets the focus is not behind what stands at the bottom", async ({
   for (const title of ["Book 30", "Book 25", "Book 20"]) {
     const link = page.getByRole("link", { name: new RegExp(title) });
     await link.focus();
-    expect((await edgesOf(link)).bottom).toBeLessThan((await edgesOf(bar)).top);
+    await expect
+      .poll(
+        async () => (await edgesOf(bar)).top - (await edgesOf(link)).bottom,
+        { message: title },
+      )
+      .toBeGreaterThan(0);
   }
 });
 
