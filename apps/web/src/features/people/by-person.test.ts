@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Loan } from "../loans/queries";
-import { loansByPerson } from "./by-person";
+import { keepPlaces, loansByPerson, whichCopy } from "./by-person";
 
 const today = "2026-12-31";
 
@@ -85,6 +85,80 @@ describe("the loans of each person", () => {
     expect(people.map(({ person, lent }) => [person.id, ids(lent)])).toEqual([
       ["1", ["a"]],
       ["9", ["b"]],
+    ]);
+  });
+});
+
+describe("the places of the people", () => {
+  it("are those they come in at first", () => {
+    expect(keepPlaces([], ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+  });
+
+  it("stay, whatever becomes of the loans", () => {
+    expect(keepPlaces(["a", "b", "c"], ["c", "a", "b"])).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(keepPlaces(["a", "b", "c"], ["c", "b"])).toEqual(["a", "b", "c"]);
+  });
+
+  it("make room for somebody new after who comes before them", () => {
+    expect(keepPlaces(["a", "b"], ["x", "b", "y", "z", "a"])).toEqual([
+      "x",
+      "a",
+      "b",
+      "y",
+      "z",
+    ]);
+  });
+});
+
+describe("which copy of a book somebody has", () => {
+  const book = (title: string) => ({ book: { title } }) as Partial<Loan>;
+  const copy = (
+    id: string,
+    format: "hardcover" | "paperback" | null,
+    ...locationPath: string[]
+  ) =>
+    loan(id, lena, "2026-12-01", {
+      ...book("Dune"),
+      copy: { id, format, locationPath },
+    });
+  const words = (...loans: Loan[]) =>
+    loans.map((one) => whichCopy(one, loans, (format) => format));
+
+  it("is not said of a title that is there once", () => {
+    const momo = loan("b", lena, "2026-12-01", book("Momo"));
+    expect(words(copy("a", "hardcover", "Study"), momo)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("is said by the place, or the format where the place is the same", () => {
+    expect(
+      words(copy("a", "hardcover", "Study", "Shelf"), copy("b", null)),
+    ).toEqual(["Study › Shelf", undefined]);
+    expect(
+      words(copy("a", "hardcover", "Study"), copy("b", "paperback", "Study")),
+    ).toEqual(["hardcover", "paperback"]);
+  });
+
+  it("is said by both where neither is enough", () => {
+    expect(
+      words(
+        copy("a", "hardcover", "Study"),
+        copy("b", "paperback", "Study"),
+        copy("c", "paperback", "Hall"),
+      ),
+    ).toEqual(["hardcover", "Study, paperback", "Hall"]);
+  });
+
+  it("is left open when nothing tells them apart", () => {
+    expect(words(copy("a", null), copy("b", null))).toEqual([
+      undefined,
+      undefined,
     ]);
   });
 });

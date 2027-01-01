@@ -2,6 +2,7 @@ import type { Translation } from "../types.ts";
 
 export default {
   title: "Personas",
+  addBorrowed: "Añadir un libro que te prestaron",
   away: {
     title: "Libros que están fuera",
     overdue: "{{count}} con retraso",
@@ -27,6 +28,7 @@ export default {
     overdue_other:
       "Te ha prestado <1>{{title}}</1>, <2>con retraso: vencía el {{due}}, hace {{count}} días</2>",
   },
+  itsPlace: "Su sitio: {{place}}",
   home: {
     title: "En casa",
     invite: "Invitar a alguien",
@@ -37,5 +39,6 @@ export default {
     youReadNothing: "Ahora no lees nada",
   },
   wishes: "Lo que desea cada uno",
+  noWishes: "Nadie tiene libros en su lista de deseos.",
   nothing: "Ahora no tienen nada tuyo",
 } satisfies Translation<"people">;

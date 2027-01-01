@@ -23,6 +23,7 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
+import { addBorrowed } from "../people/links";
 import { withKept } from "./kept-loans";
 import { LendBookDialog } from "./lend-dialog";
 import { heldLoan, LoanMenu } from "./loan-dialogs";
@@ -36,12 +37,6 @@ type LoansResult = ReturnType<typeof useLoans>;
 const loansOf = (query: LoansResult) =>
   query.data?.pages.flatMap((page) => page.items) ?? [];
 const totalOf = (query: LoansResult) => query.data?.pages[0]?.total ?? 0;
-
-/** Opens the add dialog of the Library for a book someone lent us. */
-const addBorrowed = {
-  to: "/library",
-  search: { add: true, own: "borrowed" },
-} as const;
 
 export function LoansPage() {
   const { t } = useTranslation("loans");

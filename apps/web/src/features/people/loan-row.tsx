@@ -1,4 +1,9 @@
-import { daysBetween, fromIsoDate, isOverdue } from "@hootshelf/core";
+import {
+  daysBetween,
+  formatPath,
+  fromIsoDate,
+  isOverdue,
+} from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import { Check, Undo2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
@@ -12,6 +17,7 @@ import { heldLoan, LoanMenu } from "../loans/loan-dialogs";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useReturnFromRow } from "../loans/use-kept";
+import { whichCopy } from "./by-person";
 
 /** Which sentence says what there is to say about an open loan. */
 function sentenceOf(loan: Loan, today: string) {
@@ -26,7 +32,7 @@ function sentenceOf(loan: Loan, today: string) {
   return isNew ? "lentUs.sinceToday" : "lentUs.since";
 }
 
-function Sentence({ loan }: { loan: Loan }) {
+function Sentence({ loan, title }: { loan: Loan; title: string }) {
   const format = useFormat();
   const today = useToday();
   const day = (iso: string) => {
@@ -38,7 +44,7 @@ function Sentence({ loan }: { loan: Loan }) {
       ns="people"
       i18nKey={sentenceOf(loan, today)}
       values={{
-        title: loan.book.title,
+        title,
         date: day(loan.startedOn),
         due: loan.dueOn && day(loan.dueOn),
         count: loan.dueOn ? daysBetween(loan.dueOn, today) : 0,
@@ -58,6 +64,9 @@ function Sentence({ loan }: { loan: Loan }) {
   );
 }
 
+const placeLook =
+  "text-[13px] text-ink-muted leading-4 [overflow-wrap:anywhere]";
+
 /**
  * An open loan under the name of the person, as a sentence that goes on from
  * it: "Has Dune since October 18". The list has to show the loans that are
@@ -65,10 +74,28 @@ function Sentence({ loan }: { loan: Loan }) {
  * offer. In a wide list the first row's cover stands beside the name too, if
  * the list says in `--name-line` how high that is.
  */
-export function LoanRow({ loan, kept }: { loan: Loan; kept: Kept }) {
-  const { t } = useTranslation("loans");
+export function LoanRow({
+  loan,
+  among,
+  kept,
+}: {
+  loan: Loan;
+  /** The loans of the list: a title that occurs twice says which copy it is. */
+  among: readonly Loan[];
+  kept: Kept;
+}) {
+  const { t } = useTranslation(["loans", "people", "books"]);
   const { action, place } = useReturnFromRow(loan, kept);
-  const { book } = loan;
+  const { book, copy } = loan;
+  const which = whichCopy(loan, among, (format) =>
+    t(`books:copies.formats.${format}`),
+  );
+  const title = which ? `${book.title} (${which})` : book.title;
+  const isBack = loan.direction === "lent" && kept.has(loan);
+  const itsPlace =
+    isBack && copy?.locationPath.length
+      ? t("people:itsPlace", { place: formatPath(copy.locationPath) })
+      : undefined;
   const isLent = loan.direction === "lent";
   const Icon = isLent ? Undo2 : Check;
   const besideName =
@@ -77,7 +104,7 @@ export function LoanRow({ loan, kept }: { loan: Loan; kept: Kept }) {
   return (
     <HeldRow
       held={heldLoan(loan)}
-      label={t("deleted", { title: book.title })}
+      label={t("deleted", { title })}
       className="group/loan py-1.5"
     >
       {/* The menu stands beside the sentence on a phone, or the button would
@@ -88,8 +115,11 @@ export function LoanRow({ loan, kept }: { loan: Loan; kept: Kept }) {
       >
         <div className="@min-[38rem]:pr-2.5 @min-[38rem]:group-first/loan:self-start">
           <p className="text-ink-muted [overflow-wrap:anywhere]">
-            <Sentence loan={loan} />
+            <Sentence loan={loan} title={title} />
           </p>
+          {itsPlace && (
+            <p className={cn(placeLook, "@max-[38rem]:hidden")}>{itsPlace}</p>
+          )}
           <ActionReason action={action} />
         </div>
         <div
@@ -114,24 +144,33 @@ export function LoanRow({ loan, kept }: { loan: Loan; kept: Kept }) {
               className="h-[75px] w-[50px]"
             />
           </Link>
-          <ReturnButton
-            action={action}
-            book={book.title}
-            word={t(isLent ? "itsBack" : "givenBack")}
-            icon={<Icon aria-hidden size={18} />}
-            className={cn(
-              "wrap-anywhere touch:h-11",
-              kept.hasMoved(loan) && "pointer-events-none",
+          {/* On a phone the place comes below the button, beside the cover:
+              above, it would push "Undo" from under the finger. */}
+          <div className="flex min-w-0 flex-col items-start @max-[38rem]:self-start @max-[38rem]:pt-[15px]">
+            <ReturnButton
+              action={action}
+              book={title}
+              word={t(isLent ? "itsBack" : "givenBack")}
+              icon={<Icon aria-hidden size={18} />}
+              className={cn(
+                "wrap-anywhere touch:h-11",
+                kept.hasMoved(loan) && "pointer-events-none",
+              )}
+            />
+            {itsPlace && (
+              <p className={cn(placeLook, "@min-[38rem]:hidden")}>{itsPlace}</p>
             )}
-          />
+          </div>
         </div>
         <div
           className={cn(
-            "@min-[38rem]:flex @min-[38rem]:h-[75px] items-center self-start @min-[38rem]:self-center",
+            // No higher than a line on a phone, or a short sentence would stand
+            // in the middle of its room.
+            "@min-[38rem]:my-0 -my-[11px] @min-[38rem]:flex @min-[38rem]:h-[75px] items-center self-start @min-[38rem]:self-center",
             besideName,
           )}
         >
-          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+          <LoanMenu loan={loan} name={title} disabled={kept.has(loan)} />
         </div>
       </div>
     </HeldRow>

@@ -1,5 +1,6 @@
 const people = {
   title: "People",
+  addBorrowed: "Add a book you borrowed",
   away: {
     title: "Books that are away",
     overdue: "{{count}} overdue",
@@ -30,6 +31,8 @@ const people = {
     overdue_other:
       "You have <1>{{title}}</1> of theirs, <2>overdue: due {{due}}, {{count}} days ago</2>",
   },
+  /** Under "Undo" of a book that has just come back. */
+  itsPlace: "Its place is {{place}}",
   home: {
     title: "At home",
     invite: "Invite someone",
@@ -40,6 +43,7 @@ const people = {
     youReadNothing: "You are not reading anything now",
   },
   wishes: "What everyone wishes for",
+  noWishes: "Nobody has a book on their wishlist.",
   nothing: "Nothing of yours at the moment",
 };
 

@@ -4,6 +4,7 @@ import type { Translation } from "../types.ts";
 // "il 18 ottobre".
 export default {
   title: "Persone",
+  addBorrowed: "Aggiungi un libro preso in prestito",
   away: {
     title: "Libri fuori casa",
     overdue: "{{count}} in ritardo",
@@ -30,6 +31,7 @@ export default {
     overdue_other:
       "Ti ha prestato <1>{{title}}</1>, <2>in ritardo: scadeva il giorno {{due}}, {{count}} giorni fa</2>",
   },
+  itsPlace: "Il suo posto: {{place}}",
   home: {
     title: "A casa",
     invite: "Invita qualcuno",
@@ -40,5 +42,6 @@ export default {
     youReadNothing: "Ora non leggi nulla",
   },
   wishes: "Cosa desidera ciascuno",
+  noWishes: "Nessuno ha un libro nella lista dei desideri.",
   nothing: "Ora non hanno nulla di tuo",
 } satisfies Translation<"people">;

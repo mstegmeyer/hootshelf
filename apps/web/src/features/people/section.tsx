@@ -43,12 +43,12 @@ export function Section({
   );
 }
 
+type Query = Pick<UseQueryResult<unknown>, "isLoadingError" | "error"> & {
+  refetch(): Promise<unknown>;
+};
+
 /** For the first of the queries that failed. Asks all of those again. */
-export function SectionError({
-  queries,
-}: {
-  queries: UseQueryResult<unknown>[];
-}) {
+export function SectionError({ queries }: { queries: Query[] }) {
   const failed = queries.filter((query) => query.isLoadingError);
   const error = failed[0]?.error;
   if (!error) return null;

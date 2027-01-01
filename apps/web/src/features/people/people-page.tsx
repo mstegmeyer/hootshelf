@@ -1,6 +1,7 @@
 import { isOverdue } from "@hootshelf/core";
 import {
   type UseQueryResult,
+  useInfiniteQuery,
   useQueries,
   useQuery,
 } from "@tanstack/react-query";
@@ -10,10 +11,11 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useHeld, useHeldDeletions } from "../../lib/held";
+import { sessionQuery } from "../../lib/session";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
@@ -23,13 +25,18 @@ import { LendBookDialog } from "../loans/lend-dialog";
 import { heldLoan } from "../loans/loan-dialogs";
 import { type Loan, openLoansQuery } from "../loans/queries";
 import { type Kept, useKept } from "../loans/use-kept";
-import { currentQuery, householdCurrentQuery } from "../reading/queries";
+import { useIsCleared } from "../reading/clear-status";
+import {
+  currentQuery,
+  householdCurrentQuery,
+  wantQuery,
+} from "../reading/queries";
 import { membersQuery } from "../statistics/queries";
 import { householdWishlistsQuery } from "../wishlist/queries";
 import { AtHome } from "./at-home";
 import { Avatar } from "./avatar";
-import { loansByPerson, type PersonLoans } from "./by-person";
-import { memberWishes, personPage } from "./links";
+import { keepPlaces, loansByPerson, type PersonLoans } from "./by-person";
+import { addBorrowed, memberWishes, personPage } from "./links";
 import { LoanRow } from "./loan-row";
 import { Section, SectionError } from "./section";
 
@@ -37,8 +44,9 @@ import { Section, SectionError } from "./section";
 const shownAtFirst = 10;
 
 /** Whether the first answer is still to come. After a failure that can take long. */
-const isAwaited = (query: UseQueryResult<unknown>) =>
-  query.isLoading && query.failureCount === 0;
+const isAwaited = (
+  query: Pick<UseQueryResult<unknown>, "isLoading" | "failureCount">,
+) => query.isLoading && query.failureCount === 0;
 
 const isOneAwaited = (queries: UseQueryResult<unknown>[]) =>
   queries.some(isAwaited);
@@ -59,7 +67,9 @@ export function PeoplePage() {
     queries: [membersQuery, currentQuery, householdCurrentQuery],
     combine: isOneAwaited,
   });
-  const areWishesAwaited = isAwaited(useQuery(householdWishlistsQuery));
+  const wishlists = useQuery(householdWishlistsQuery);
+  const ownWishes = useInfiniteQuery(wantQuery("wishlist"));
+  const areWishesAwaited = isAwaited(wishlists) || isAwaited(ownWishes);
   // What comes in above would push the rest away from under a finger, so each
   // section waits for those above it.
   const showsHome = useOnce(!isOneAwaited(away.queries));
@@ -71,14 +81,22 @@ export function PeoplePage() {
       <PageHeader
         title={t("title")}
         actions={
-          <LendBookDialog
-            trigger={
-              <Button>
-                <HandHelping aria-hidden size={18} />
-                {t("loans:lendBook")}
-              </Button>
-            }
-          />
+          <div className="flex flex-wrap gap-2">
+            <LendBookDialog
+              trigger={
+                <Button>
+                  <HandHelping aria-hidden size={18} />
+                  {t("loans:lendBook")}
+                </Button>
+              }
+            />
+            <Link
+              {...addBorrowed}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              {t("addBorrowed")}
+            </Link>
+          </div>
         }
       />
       <div className="flex flex-col gap-10">
@@ -91,6 +109,21 @@ export function PeoplePage() {
   );
 }
 
+/**
+ * The people in the order they first came in: who has just brought a late book
+ * back would otherwise move out of sight with the others, and the focus too.
+ */
+function useSteadyOrder(people: PersonLoans[], isUpToDate: boolean) {
+  const [places, setPlaces] = useState<string[]>([]);
+  const all = keepPlaces(
+    places,
+    people.map(({ person }) => person.id),
+  );
+  if (isUpToDate && all.length > places.length) setPlaces(all);
+  const placeOf = ({ person }: PersonLoans) => all.indexOf(person.id);
+  return [...people].sort((a, b) => placeOf(a) - placeOf(b));
+}
+
 /** Who has books of ours, or we of theirs, as the page shows them. */
 function useAway(kept: Kept) {
   const lent = useQuery(openLoansQuery("lent"));
@@ -101,13 +134,18 @@ function useAway(kept: Kept) {
   const isLate = (loan: Loan) => isOverdue(loan, today);
   const lentLoans = (lent.data ?? []).filter(isHere);
   const borrowedLoans = (borrowed.data ?? []).filter(isHere);
-  return {
-    queries: [lent, borrowed],
-    people: loansByPerson(
+  const people = useSteadyOrder(
+    loansByPerson(
       withKept("lent", lentLoans, kept.loans, today),
       withKept("borrowed", borrowedLoans, kept.loans, today),
       today,
     ),
+    // Not by what is still there from the last visit.
+    [lent, borrowed].every((query) => query.isSuccess && !query.isFetching),
+  );
+  return {
+    queries: [lent, borrowed],
+    people,
     overdue: [...lentLoans, ...borrowedLoans].filter(
       (loan) => isLate(loan) && !has(heldLoan(loan)) && !kept.has(loan),
     ).length,
@@ -209,6 +247,7 @@ function PersonBlock({
   hidden,
   kept,
 }: PersonLoans & { hidden: boolean; kept: Kept }) {
+  const loans = [...lent, ...borrowed];
   return (
     <li hidden={hidden} className={blockGrid}>
       <Avatar
@@ -226,8 +265,8 @@ function PersonBlock({
         </h3>
         {/* The name's line and the padding above the row. */}
         <ul className="[--name-line:calc(1.75rem+6px)]">
-          {[...lent, ...borrowed].map((loan) => (
-            <LoanRow key={loan.id} loan={loan} kept={kept} />
+          {loans.map((loan) => (
+            <LoanRow key={loan.id} loan={loan} among={loans} kept={kept} />
           ))}
         </ul>
       </div>
@@ -248,50 +287,76 @@ function PersonPlaceholder() {
   );
 }
 
+/** What everybody in the household wishes for, oneself first. */
+function useWishes() {
+  const { t } = useTranslation("people");
+  const { data: session } = useQuery(sessionQuery);
+  const own = useInfiniteQuery(wantQuery("wishlist"));
+  const others = useQuery(householdWishlistsQuery);
+  const { has } = useHeld();
+  const isCleared = useIsCleared();
+  const isHere = ({ book }: { book: { id: string } }) =>
+    !has(heldBook(book.id));
+  const loaded = own.data?.pages.flatMap((page) => page.items) ?? [];
+  const yours = loaded.filter(
+    (item) => isHere(item) && !isCleared({ id: item.id, status: "want" }),
+  );
+  const lists = [
+    {
+      id: session?.user.id ?? "",
+      name: t("home.you"),
+      isYou: true,
+      wishes: yours,
+      // Only the first of them are loaded.
+      count: (own.data?.pages[0]?.total ?? 0) - (loaded.length - yours.length),
+    },
+    ...(others.data?.items ?? []).map(({ user, wishes: all }) => {
+      const wishes = all.filter(isHere);
+      return { ...user, isYou: false, wishes, count: wishes.length };
+    }),
+  ].filter(({ count }) => count > 0);
+  return { queries: [own, others], lists };
+}
+
 function Wishes({ hidden }: { hidden: boolean }) {
   const { t } = useTranslation(["people", "wishlist"]);
   const { data: members } = useQuery(membersQuery);
-  const wishlists = useQuery(householdWishlistsQuery);
-  const { has } = useHeld();
+  const { queries, lists } = useWishes();
+  const hasFailed = queries.some((query) => query.isLoadingError);
+  // Nothing to miss for somebody alone at home.
+  const isLeftOut = members?.length === 1 && lists.length === 0 && !hasFailed;
   const section = useRef<HTMLElement>(null);
   // The router looks for it before the sections above have let it show.
   const isLinked = useLocation({ select: ({ hash }) => hash === "wishes" });
   useLayoutEffect(() => {
-    if (isLinked && !hidden) section.current?.scrollIntoView();
-  }, [isLinked, hidden]);
-  if (members?.length === 1) return null;
-
-  const lists = (wishlists.data?.items ?? [])
-    .map(({ user, wishes }) => ({
-      user,
-      books: wishes.flatMap(({ book }) => (has(heldBook(book.id)) ? [] : book)),
-    }))
-    .filter(({ books }) => books.length > 0);
+    if (isLinked && !hidden && !isLeftOut) section.current?.scrollIntoView();
+  }, [isLinked, hidden, isLeftOut]);
+  if (isLeftOut) return null;
 
   return (
     <Section ref={section} id="wishes" title={t("wishes")} hidden={hidden}>
-      {wishlists.isLoadingError ? (
-        <SectionError queries={[wishlists]} />
-      ) : wishlists.data && lists.length === 0 ? (
-        <p className="text-ink-muted">{t("wishlist:household.empty")}</p>
+      {hasFailed ? (
+        <SectionError queries={queries} />
+      ) : queries.every((query) => query.data) && lists.length === 0 ? (
+        <p className="text-ink-muted">{t("noWishes")}</p>
       ) : (
         <ul className="grid @min-[34rem]:grid-cols-2 @min-[52rem]:grid-cols-3 gap-x-9 gap-y-[30px]">
-          {lists.map(({ user, books }) => (
-            <li key={user.id}>
+          {lists.map(({ id, name, isYou, wishes, count }) => (
+            <li key={id}>
               <Link
-                {...memberWishes(user.id)}
+                {...memberWishes(id, isYou)}
                 className="group flex flex-col gap-3 rounded-card text-ink no-underline hover:text-ink"
               >
                 <span className="[overflow-wrap:anywhere]">
                   <span className="font-semibold group-hover:underline">
-                    {user.name}
+                    {name}
                   </span>{" "}
                   <span className="text-ink-muted">
-                    {t("wishlist:household.count", { count: books.length })}
+                    {t("wishlist:household.count", { count })}
                   </span>
                 </span>
                 <span className="grid grid-cols-[repeat(4,minmax(0,74px))] gap-2.5">
-                  {books.slice(0, 4).map((book) => (
+                  {wishes.slice(0, 4).map(({ book }) => (
                     <BookCover
                       key={book.id}
                       id={book.id}

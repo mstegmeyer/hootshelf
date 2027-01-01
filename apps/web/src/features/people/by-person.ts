@@ -1,4 +1,4 @@
-import { isOverdue } from "@hootshelf/core";
+import { formatPath, isOverdue } from "@hootshelf/core";
 import { byPlace } from "../loans/kept-loans";
 import type { Loan } from "../loans/queries";
 
@@ -35,4 +35,43 @@ export function loansByPerson(
     people.set(id, of);
   }
   return [...people.values()];
+}
+
+/**
+ * The places of the people with these `ids`: who had one keeps it, and each new
+ * one comes after the person before them.
+ */
+export function keepPlaces(places: readonly string[], ids: readonly string[]) {
+  const all = [...places];
+  for (const [index, id] of ids.entries()) {
+    if (all.includes(id)) continue;
+    const before = ids[index - 1];
+    all.splice(before === undefined ? 0 : all.indexOf(before) + 1, 0, id);
+  }
+  return all;
+}
+
+type CopyFormat = NonNullable<NonNullable<Loan["copy"]>["format"]>;
+
+/**
+ * What tells the copy of a loan from the others `among` which its title occurs
+ * again: its place, or its format, or both.
+ */
+export function whichCopy(
+  loan: Loan,
+  among: readonly Loan[],
+  nameOf: (format: CopyFormat) => string,
+) {
+  const wordsOf = ({ copy }: Loan) => {
+    const place = formatPath(copy?.locationPath ?? []);
+    const format = copy?.format ? nameOf(copy.format) : "";
+    return [place, format, [place, format].filter(Boolean).join(", ")];
+  };
+  const others = among
+    .filter(({ id, book }) => id !== loan.id && book.title === loan.book.title)
+    .map(wordsOf);
+  if (others.length === 0) return undefined;
+  return wordsOf(loan).find(
+    (words, index) => words && others.every((other) => other[index] !== words),
+  );
 }
