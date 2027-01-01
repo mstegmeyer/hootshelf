@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listToAdd } from "../../data/to-add.ts";
+import { listToAdd, scanKey } from "../../data/to-add.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Whose } from "../add/whose.tsx";
 import type { Ownership } from "../books/ownership.tsx";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
+import { useHeld } from "../sync/held.ts";
 import { commonDestination } from "./pile-rules.ts";
 import {
   choosePlace,
@@ -39,12 +40,14 @@ export function PilePlaceSheet() {
     return shown ? ownershipOf(shown) : nextOwnership(ownership);
   });
   const person = useChosenName(value.person);
+  const { has } = useHeld();
+  const count = entries.filter(({ seq }) => !has(scanKey(seq))).length;
   const missing =
     params.missing !== undefined && value.kind === "borrowed" && !person;
 
   return (
     <SheetContent
-      title={t("books:add.thisBookIs")}
+      title={t("add:whose.is", { count })}
       footer={
         <PrimaryButton
           label={t("common:form.done")}
@@ -59,6 +62,7 @@ export function PilePlaceSheet() {
           choosePlace(next);
         }}
         missing={missing}
+        count={count}
       />
       <RefusalText message={missing ? t("books:add.choosePerson") : null} />
     </SheetContent>

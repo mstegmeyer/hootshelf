@@ -192,10 +192,7 @@ export default function RootLayout() {
                 statusBarStyle: "light",
               }}
             />
-            <Stack.Screen
-              name="scan-place"
-              options={{ ...readerSheet, contentStyle: surface }}
-            />
+            <Stack.Screen name="scan-place" options={changeSheet} />
             <Stack.Screen
               name="shelf-scan"
               options={{

@@ -29,12 +29,15 @@ export function Whose({
   onChange,
   missing,
   oneMore = false,
+  count = 1,
 }: {
   value: Ownership;
   onChange: (value: Ownership) => void;
   missing: boolean;
   /** The household has a copy already. */
   oneMore?: boolean;
+  /** How many books are asked about at once. */
+  count?: number;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["add", "books"]);
@@ -49,7 +52,7 @@ export function Whose({
   return (
     <View style={styles.whose}>
       <SegmentedControl
-        label={t("books:add.thisBookIs")}
+        label={t("whose.is", { count })}
         value={value.kind}
         options={[
           {
@@ -65,6 +68,7 @@ export function Whose({
         <Places
           value={value.locationId}
           onChange={(locationId) => onChange({ ...value, locationId })}
+          count={count}
         />
       )}
       {value.kind === "borrowed" && (
@@ -93,9 +97,11 @@ export function Whose({
 function Places({
   value,
   onChange,
+  count,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
+  count: number;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["add", "books"]);
@@ -110,7 +116,7 @@ function Places({
 
   return (
     <View style={styles.choice}>
-      <Text style={styles.label}>{t("whose.where")}</Text>
+      <Text style={styles.label}>{t("whose.where", { count })}</Text>
       <View style={styles.chips} accessibilityRole="radiogroup">
         {chips.map((place) => (
           <ChoicePill
@@ -133,7 +139,7 @@ function Places({
           onPress={() =>
             pick({
               kind: "place",
-              title: t("whose.where"),
+              title: t("whose.where", { count }),
               value,
               noneLabel: t("whose.without"),
               allowNew: true,
