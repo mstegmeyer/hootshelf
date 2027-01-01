@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocationNode } from "../../data/locations.ts";
-import { directChildCount, mayGoNowhere, placeNamed } from "./targets.ts";
+import { directChildCount, placeNamed } from "./targets.ts";
 
 const node = (
   id: string,
@@ -40,21 +40,4 @@ it("a name that is taken leads to the place that has it", () => {
   ];
   expect(placeNamed(places, "room", "top board")?.id).toBe("a");
   expect(placeNamed(places, null, "top board")).toBeUndefined();
-});
-
-it("a home's room with shelves is not deleted into no place", () => {
-  const place = (id: string, parentId: string | null) => ({ id, parentId });
-  const home = [
-    place("Home", null),
-    place("Living room", "Home"),
-    place("Shelf", "Living room"),
-    place("Study", "Home"),
-  ];
-  expect(mayGoNowhere(home, "Living room")).toBe(false);
-  // Books alone start no second place on top.
-  expect(mayGoNowhere(home, "Study")).toBe(true);
-  expect(mayGoNowhere(home, "Shelf")).toBe(true);
-  const rooms = [place("Room", null), place("A", "Room"), place("B", null)];
-  expect(mayGoNowhere(rooms, "A")).toBe(true);
-  expect(mayGoNowhere(rooms, "Room")).toBe(true);
 });

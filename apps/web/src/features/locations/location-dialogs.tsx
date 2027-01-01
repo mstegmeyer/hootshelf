@@ -1,4 +1,4 @@
-import { homeOf } from "@hootshelf/core";
+import { mayGoNowhere } from "@hootshelf/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,9 +43,6 @@ export function DeleteLocationDialog({
   const toast = useToast();
   const holds = node.bookCount > 0 || childCount > 0;
   const { data: locations = [] } = useQuery(locationsQuery);
-  // "Without a place" would put the places inside on top, beside the home.
-  const home = homeOf(locations);
-  const staysInHome = childCount > 0 && node.parentId === home?.id;
   const remove = useMutation({
     mutationFn: () =>
       unwrap(
@@ -85,7 +82,9 @@ export function DeleteLocationDialog({
                 ? t("deleteMoveTo", { contents })
                 : t("places:deleteBooks", { count: node.bookCount })
             }
-            noneLabel={staysInHome ? undefined : t("noLocation")}
+            noneLabel={
+              mayGoNowhere(locations, node.id) ? t("noLocation") : undefined
+            }
             exclude={node.id}
             value={target}
             onChange={setTarget}

@@ -96,7 +96,7 @@ export {
   planHighlight,
   planSelection,
 } from "./highlights.ts";
-export { homeOf, topEntry } from "./home.ts";
+export { homeOf, mayGoNowhere, topEntry } from "./home.ts";
 export {
   extractIsbn,
   extractIsbns,
