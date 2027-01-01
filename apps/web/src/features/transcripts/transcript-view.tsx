@@ -102,11 +102,19 @@ export function TranscriptView({
 
   useEffect(() => {
     if (asked !== fileId || !field.current?.checkVisibility()) return;
-    // A menu that is closing gives the focus back to its button first.
-    const timer = setTimeout(() => {
+    // A menu that is closing gives the focus back to its button first, which
+    // it does a moment after it has gone.
+    let timer: ReturnType<typeof setTimeout>;
+    const take = () => {
       field.current?.focus();
       want(null);
-    });
+    };
+    const wait = () => {
+      timer = document.querySelector('[role="menu"]')
+        ? setTimeout(wait, 20)
+        : setTimeout(take);
+    };
+    timer = setTimeout(wait);
     return () => clearTimeout(timer);
   });
 
