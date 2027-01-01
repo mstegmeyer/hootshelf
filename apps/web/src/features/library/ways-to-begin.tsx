@@ -12,7 +12,11 @@ const way =
   "grid cursor-pointer grid-cols-[26px_1fr] content-start items-center gap-x-3 gap-y-2 rounded-xl bg-raised p-4 text-left font-semibold text-ink leading-snug no-underline hover:bg-chip-hover hover:text-ink sm:grid-cols-1 sm:justify-items-start";
 
 /** What is offered where no book is yet: three ways to the first one. */
-export function WaysToBegin({ heading = true }: { heading?: boolean }) {
+export function WaysToBegin({
+  heading: Heading = "h2",
+}: {
+  heading?: "h1" | "h2" | null;
+}) {
   const { t } = useTranslation("library");
   const find = useFind();
   const isAdmin = useQuery(sessionQuery).data?.user.role === "admin";
@@ -37,10 +41,10 @@ export function WaysToBegin({ heading = true }: { heading?: boolean }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col items-center gap-5 py-8">
-      {heading && (
-        <h2 className="text-center font-serif text-[22px] leading-7">
+      {Heading && (
+        <Heading className="text-center font-serif text-[22px] leading-7">
           {t("begin.title")}
-        </h2>
+        </Heading>
       )}
       <div className="grid w-full gap-2.5 sm:grid-cols-3">
         <button type="button" onClick={() => find.open()} className={way}>

@@ -157,7 +157,7 @@ export function TodayPage() {
             />
           </div>
         ) : isNew ? (
-          <WaysToBegin />
+          <WaysToBegin heading="h1" />
         ) : (
           items && <NothingOpen onStart={(id) => stage.choose(id, true)} />
         )}
