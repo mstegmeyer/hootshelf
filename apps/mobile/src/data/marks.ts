@@ -22,6 +22,10 @@ export type Mark = typeof mark.$inferSelect;
 
 export type SharedHighlight = typeof sharedHighlight.$inferSelect;
 
+/** Whether what is typed as a mark's note is worth saving. */
+export const noteChanged = (mark: Pick<Mark, "note">, typed: string) =>
+  (typed.trim() || null) !== mark.note;
+
 /** The person's marks in a book, oldest first, as the server lists them. */
 export function listMarks(db: LocalDb, bookId: string): Mark[] {
   return db

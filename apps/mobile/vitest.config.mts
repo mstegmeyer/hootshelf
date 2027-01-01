@@ -33,6 +33,7 @@ export default defineConfig({
       "src/features/people/kept-loans.test.ts",
       "src/features/pick/latest-places.test.ts",
       "src/features/player/player-engine.test.ts",
+      "src/features/player/player-layout.test.ts",
       "src/features/player/player-session.test.ts",
       "src/features/shell/action-word.test.ts",
       "src/features/shell/alerts.test.ts",

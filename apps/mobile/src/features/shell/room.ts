@@ -23,3 +23,40 @@ export const roomColors = (room: string): Colors => ({
   surface: room,
   onInk: room,
 });
+
+/** White laid this thick over a room, as one solid colour. */
+const whiteOver = (room: string, share: number) =>
+  `#${[1, 3, 5]
+    .map((at) => {
+      const channel = Number.parseInt(room.slice(at, at + 2), 16);
+      return Math.round(channel + (255 - channel) * share)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+
+const players = new Map<string, Colors>();
+
+/**
+ * The colours of the player, which is a room as a whole: its sheet also holds
+ * a transcript, a field and buttons, so every ground and text has one. One
+ * object for a room, for which `themed` styles are built once.
+ */
+export function playerColors(room: string): Colors {
+  let colors = players.get(room);
+  if (!colors) {
+    colors = {
+      ...roomColors(room),
+      ground: room,
+      raised: whiteOver(room, 0.12),
+      inkNav: whiteOver(room, 0.84),
+      inkMuted: whiteOver(room, 0.84),
+      accentTint: whiteOver(room, 0.18),
+      chip: whiteOver(room, 0.18),
+      segmentTrack: whiteOver(room, 0.12),
+      onAccent: room,
+    };
+    players.set(room, colors);
+  }
+  return colors;
+}
