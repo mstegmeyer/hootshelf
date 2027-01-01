@@ -1269,6 +1269,21 @@ test("books stand still when the library opens and when more of them load", asyn
   expect(seen).toEqual([]);
 });
 
+test("a filter leaves the page where it has been scrolled to", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  await page.goto("/library?sort=title");
+  await expect(shownBooks(page)).toHaveCount(24);
+  await page.getByRole("searchbox").focus();
+  await page.evaluate(() => scrollTo(0, 40));
+  await page.keyboard.type("Book");
+  await expect(page).toHaveURL(/q=Book/);
+  await expect(page.getByText("24 of 24 books")).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(40);
+});
+
 test.describe("with reduced motion, in the library", () => {
   test.use({ reducedMotion: "reduce" });
 

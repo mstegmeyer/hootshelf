@@ -52,7 +52,11 @@ export function LibraryPage() {
   const navigate = useNavigate({ from: "/library" });
   const filters = filtersOf(search);
   const setSearch = (changes: Partial<LibrarySearch>) =>
-    navigate({ search: (prev) => ({ ...prev, ...changes }), replace: true });
+    navigate({
+      search: (prev) => ({ ...prev, ...changes }),
+      replace: true,
+      resetScroll: false,
+    });
 
   useEffect(() => rememberLibrary(filters));
   useEffect(forgetOpenedBook, []);
