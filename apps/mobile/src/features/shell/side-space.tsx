@@ -79,14 +79,22 @@ export function sideSpace({
   }
 }
 
+/** Whether clock and buttons stand in a bar at the side, as on the iPhone Duo. */
+export function useHasSideBar() {
+  const { left, right } = useSafeAreaInsets();
+  return (
+    process.env.EXPO_OS === "ios" &&
+    besideMargin(Math.max(left, right), pageMargin) > 0
+  );
+}
+
 /**
  * Header options for a stack with `sideSpace`. iOS draws the band under a
  * scrolled header only as wide as the page's list, so beside a side bar it
  * would end in the open; there it fades out instead.
  */
 export function useHeaderEdge() {
-  const { left, right } = useSafeAreaInsets();
-  const hasSideBar = besideMargin(Math.max(left, right), pageMargin) > 0;
+  const hasSideBar = useHasSideBar();
   return {
     scrollEdgeEffects: { top: hasSideBar ? "soft" : "automatic" },
   } as const;

@@ -21,6 +21,7 @@ import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin } from "../shell/layout.ts";
 import { useIsBeside, usePaneWidth } from "../shell/pane-width.tsx";
+import { useHasSideBar } from "../shell/side-space.tsx";
 import { useLightStatusBar } from "../shell/status-bar.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
@@ -86,8 +87,10 @@ function Today() {
   // iOS keeps the scrolled page clear of the status bar and the tab bar itself.
   const headTop = process.env.EXPO_OS === "ios" ? 0 : top;
   // White over the head, and the system's choice everywhere else. Beside a
-  // book the status bar is over both, so the head begins below it.
-  useLightStatusBar(isFocused && !isBeside && !isPast);
+  // book the status bar is over both, so the head begins below it; a side bar
+  // stands beside the head.
+  const hasSideBar = useHasSideBar();
+  useLightStatusBar(isFocused && !isBeside && !isPast && !hasSideBar);
 
   return (
     <>

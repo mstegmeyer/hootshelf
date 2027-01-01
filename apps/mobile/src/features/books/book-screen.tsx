@@ -43,6 +43,7 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { roomOf } from "../shell/room.ts";
+import { useHasSideBar } from "../shell/side-space.tsx";
 import { useLightStatusBar } from "../shell/status-bar.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
@@ -186,8 +187,11 @@ function Page({
       y: sheetTop.current + offsets.current[part] - bar,
       animated: true,
     });
-  // White over the head. In a pane the status bar is over the list too.
-  useLightStatusBar(isFocused && !inPane && !isPast);
+  const hasSideBar = useHasSideBar();
+  // White over the head, which does not reach under a side bar. In a pane the
+  // status bar is over the list too.
+  const isOverHead = !isPast && !hasSideBar;
+  useLightStatusBar(isFocused && !inPane && isOverHead);
   // iOS keeps the scrolled page clear of the navigation bar itself, and on a
   // small iPhone the main button has to end above the tab bar.
   const headTop = inPane
@@ -248,10 +252,10 @@ function Page({
               title: isPast ? book.title : "",
               headerLargeTitle: false,
               headerTransparent: true,
-              headerTintColor: isPast ? colors.accent : lightColors.white,
+              headerTintColor: isOverHead ? lightColors.white : colors.accent,
               // iOS draws the way back on glass in its own colour, whatever
               // the tint: white only on dark glass.
-              headerUserInterfaceStyle: isPast ? undefined : "dark",
+              headerUserInterfaceStyle: isOverHead ? "dark" : undefined,
               headerStyle: {
                 backgroundColor: isPast ? colors.surface : "transparent",
               },
@@ -262,7 +266,7 @@ function Page({
             <Toolbar.Button
               icon="ellipsis"
               accessibilityLabel={t("contents.more", { name: book.title })}
-              tintColor={isPast ? colors.accent : lightColors.white}
+              tintColor={isOverHead ? lightColors.white : colors.accent}
               onPress={openMenu}
             />
           </Toolbar>
