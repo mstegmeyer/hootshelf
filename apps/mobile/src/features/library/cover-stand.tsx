@@ -13,6 +13,7 @@ import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { pageMargin } from "../shell/layout.ts";
 import { gridBookLabel } from "./grid-book-text.ts";
 import { Plank, plankHeight } from "./plank.tsx";
+import { useSearchStart } from "./use-search-start.ts";
 
 const coverWidth = 76;
 const coverHeight = coverWidth * 1.5;
@@ -25,21 +26,25 @@ const useCellWidth = () =>
 /** Books that stand nowhere, which show their covers side by side on a plank. */
 export function CoverStand<T>({
   items,
+  search,
   keyOf,
   renderItem,
 }: {
   items: T[];
+  search: string;
   keyOf: (item: T) => string;
   /** A `StandingCover`. */
   renderItem: (item: T) => ReactNode;
 }) {
   const cellWidth = useCellWidth();
+  const row = useSearchStart<T>(search);
   return (
     <View style={styles.stand}>
       <View style={styles.plank}>
         <Plank />
       </View>
       <FlatList
+        ref={row}
         horizontal
         data={items}
         keyExtractor={keyOf}

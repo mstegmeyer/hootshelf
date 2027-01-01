@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import type { listChecks } from "../../data/shelf-check.ts";
-import type { Room, Shelf } from "../../data/shelves.ts";
+import type { Room, Shelf, ShelfCopy } from "../../data/shelves.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
@@ -12,6 +12,7 @@ import { Plank } from "./plank.tsx";
 import { standsForRoom } from "./shelf-items.ts";
 import { Spine, spineRowHeight } from "./spine.tsx";
 import { spineGap, spineLayouts } from "./spine-layout.ts";
+import { useSearchStart } from "./use-search-start.ts";
 
 type Check = ReturnType<typeof listChecks>[number];
 
@@ -20,17 +21,20 @@ export function ShelfRow({
   room,
   shelf,
   check,
+  search,
   shownBook,
 }: {
   room: Room;
   shelf: Shelf;
   /** Its open check. */
   check: Check | undefined;
+  search: string;
   /** The book whose page shows beside the shelves. */
   shownBook: string | null;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["library", "shelf-check"]);
+  const row = useSearchStart<ShelfCopy>(search);
   const { copies, locationId, loose } = shelf;
   const layouts = spineLayouts(
     copies.map(({ book }) => spineSize(book).width),
@@ -69,6 +73,7 @@ export function ShelfRow({
         )
       ) : (
         <FlatList
+          ref={row}
           horizontal
           data={copies}
           extraData={shownBook}

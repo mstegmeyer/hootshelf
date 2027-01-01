@@ -115,15 +115,15 @@ export function Shelves({
           case "shelf":
             return (
               <ShelfRow
-                // Otherwise a row that the list uses again for another shelf,
-                // or for the few books that a search leaves, would stay
-                // scrolled as far as before.
-                key={`${item.shelf.locationId} ${search}`}
+                // Otherwise a row that the list uses again for another shelf
+                // would stay scrolled as far as the one before.
+                key={item.shelf.locationId}
                 room={item.room}
                 shelf={item.shelf}
                 check={checks.find(
                   (check) => check.locationId === item.shelf.locationId,
                 )}
+                search={search}
                 shownBook={shownBook}
               />
             );
@@ -132,8 +132,8 @@ export function Shelves({
           case "withoutPlace":
             return (
               <CoverStand
-                key={search}
                 items={item.copies}
+                search={search}
                 keyOf={(copy) => copy.copyId}
                 renderItem={(copy) => (
                   <StandingCover book={copy.book} lent={copy.lent}>
@@ -145,8 +145,8 @@ export function Shelves({
           case "onDevices":
             return (
               <CoverStand
-                key={search}
                 items={item.books}
+                search={search}
                 keyOf={(book) => book.id}
                 renderItem={(book) => (
                   <StandingCover book={book}>
