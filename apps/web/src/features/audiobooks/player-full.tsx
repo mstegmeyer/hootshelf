@@ -251,15 +251,16 @@ function Body({ onClose, marks }: { onClose: () => void; marks: PlayerMarks }) {
           <X aria-hidden size={20} />
         </Button>
       </div>
-      {/* The room below is for a message, which stands over nothing here. */}
-      <div className="flex min-h-0 flex-1 gap-8 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+76px)] lg:px-10">
+      {/* The room below is for a message, which stands over nothing here. In a
+          short window the controls may use it, and it is scrolled to. */}
+      <div className="flex min-h-0 flex-1 gap-8 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+76px)] lg:px-10 [@media(max-height:500px)]:pb-[env(safe-area-inset-bottom)]">
         {showsPlayer && (
-          <div className="flex min-w-0 flex-1 flex-col items-center overflow-y-auto">
+          <div className="flex min-w-0 flex-1 flex-col items-center overflow-y-auto [@media(max-height:500px)]:pb-19">
             <Side marks={marks} onClose={onClose} />
           </div>
         )}
         {(isWide || view === "transcript") && (
-          <div className="mx-auto flex min-h-0 w-full min-w-0 max-w-[720px] flex-1 flex-col">
+          <div className="mx-auto flex min-h-0 w-full min-w-0 max-w-[720px] flex-1 flex-col [@media(max-height:500px)]:pb-19">
             <div className="flex min-h-0 flex-1 flex-col">
               <TranscriptView fileId={playing.fileId} book={book} />
             </div>

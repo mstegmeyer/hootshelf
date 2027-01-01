@@ -374,6 +374,25 @@ test("closing the large player leaves the focus on the page", async ({
   await expect(page.getByRole("main")).toBeFocused();
 });
 
+test("on its side, the large player shows its buttons without scrolling", async ({
+  page,
+  audiobookDir,
+}) => {
+  const book = await setUp(page, audiobookDir);
+  const long = "A Long Story With a Title That Takes Three Lines on Its Side";
+  await page.request.patch(`/api/v1/books/${book.id}`, {
+    data: { title: long },
+  });
+  await page.reload();
+  await listen(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const large = await openPlayer(page, long);
+
+  await expect(large.getByRole("button", { name: "Chapters" })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 test("removing the book closes the player without asking for its files", async ({
   page,
   audiobookDir,
