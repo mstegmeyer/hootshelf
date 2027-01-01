@@ -67,6 +67,9 @@ export function Field({
   );
 }
 
+/** Of the wide buttons that a sheet or a form ends with. */
+export const mainButtonHeight = 54;
+
 /** How a button or a switch follows the finger. */
 export const buttonSpring = { mass: 1, stiffness: 1400, damping: 67 };
 
@@ -375,7 +378,7 @@ const themedStyles = themed((colors) =>
     },
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     button: {
-      minHeight: 50,
+      minHeight: mainButtonHeight,
       paddingVertical: 6,
       paddingHorizontal: 12,
       marginTop: 4,

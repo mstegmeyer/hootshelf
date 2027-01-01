@@ -17,7 +17,11 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
 import { feel } from "./feel.ts";
-import { buttonSpring, SpringPressable } from "./form-controls.tsx";
+import {
+  buttonSpring,
+  mainButtonHeight,
+  SpringPressable,
+} from "./form-controls.tsx";
 import { Ring, ringSize } from "./ring.tsx";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import type { ButtonAction } from "./use-action.ts";
@@ -45,6 +49,7 @@ export function ActionButton({
   words,
   about,
   variant = "primary",
+  wide = false,
   style,
 }: {
   action: ButtonAction;
@@ -54,6 +59,8 @@ export function ActionButton({
   /** The thing the button is about, said after its word by a screen reader. */
   about?: string;
   variant?: "primary" | "secondary";
+  /** For one across a sheet or card, as high as a `PrimaryButton`. */
+  wide?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation("common");
@@ -95,6 +102,7 @@ export function ActionButton({
       resting={isOver}
       style={[
         styles.button,
+        wide && styles.wide,
         primary ? styles.primary : styles.secondary,
         failed && styles.failed,
         style,
@@ -173,6 +181,7 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    wide: { minHeight: mainButtonHeight },
     primary: { borderColor: colors.accent, backgroundColor: colors.accent },
     primaryPressed: {
       borderColor: colors.accentHover,
