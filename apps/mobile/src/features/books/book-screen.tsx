@@ -26,6 +26,7 @@ import {
   showNarratorInLibrary,
   showSeriesInLibrary,
 } from "../library/library-query.ts";
+import { BookLoans } from "../loans/book-loans.tsx";
 import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
@@ -147,6 +148,7 @@ export function BookPage({
   const contents = (
     <>
       <CopiesAndFiles book={book} upload={ebookUpload} onLeave={onLeave} />
+      <BookLoans bookId={book.id} />
       <Details book={book} />
       <RemoveBook book={book} onLeave={onLeave} />
     </>
