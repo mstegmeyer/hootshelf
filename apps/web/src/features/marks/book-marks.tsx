@@ -1,14 +1,10 @@
-import {
-  type MarkFilter,
-  markList,
-  marksMarkdown,
-  startingWho,
-} from "@hootshelf/core";
+import { type MarkFilter, markList, marksMarkdown } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
@@ -50,20 +46,35 @@ const sharersOf = (shared: readonly SharedHighlight[]) => {
 export function BookMarks({ bookId }: { bookId: string }) {
   const { data: book } = useQuery(bookQuery(bookId));
   const { data: marks } = useQuery(marksQuery(bookId));
-  const { data: shared } = useQuery(sharedHighlightsQuery(bookId));
-  // Whose marks come first depends on all of them.
-  if (!book || !marks || !shared) return null;
-  return <List key={bookId} book={book} marks={marks} shared={shared} />;
+  const shared = useQuery(sharedHighlightsQuery(bookId));
+  // Together, so that the faces do not push the list down.
+  if (!book || !marks || (!shared.data && !shared.isError)) return null;
+  return (
+    <List
+      key={bookId}
+      book={book}
+      marks={marks}
+      shared={shared.data ?? []}
+      failure={
+        shared.data || !shared.error
+          ? null
+          : { error: shared.error, retry: () => void shared.refetch() }
+      }
+    />
+  );
 }
 
 function List({
   book,
   marks,
   shared,
+  failure,
 }: {
   book: BookDetail;
   marks: Mark[];
   shared: SharedHighlight[];
+  /** Why what others share could not be loaded. */
+  failure: { error: Error; retry: () => void } | null;
 }) {
   const { t } = useTranslation("marks");
   const format = useFormat();
@@ -72,12 +83,13 @@ function List({
   const player = usePlayer();
   const { data: session } = useQuery(sessionQuery);
   const actions = useMarkActions(() => {});
-  /** Null until a face is pressed or a mark removed. */
+  /** Null until a face is pressed. */
   const [picked, setPicked] = useState<readonly string[] | null>(null);
   const [chosenKind, setKind] = useState<MarkFilter["kind"]>("all");
 
   const sharers = sharersOf(shared);
-  const who = picked ?? startingWho(marks.length, sharers);
+  // Others' passages tell the plot, so they wait for a press on their face.
+  const who = picked ?? (marks.length > 0 ? [me] : []);
   const own = who.includes(me) ? marks : [];
   const highlighted =
     own.some((mark) => mark.kind === "highlight") ||
@@ -88,7 +100,7 @@ function List({
     kind: both ? chosenKind : "all",
   });
   const firstEarlier = list.find(({ earlier }) => earlier)?.entry.id;
-  if (marks.length === 0 && shared.length === 0) return null;
+  if (marks.length === 0 && shared.length === 0 && !failure) return null;
 
   const epub = readableEpubOf(book);
   const audio = audiobookOf(book);
@@ -167,11 +179,15 @@ function List({
 
   return (
     <section
+      data-mark-list
       aria-labelledby="marks-title"
       className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 md:p-5"
     >
       <h2
         id="marks-title"
+        tabIndex={-1}
+        // Only while the list stays without your own marks.
+        data-mark-heading={shared.length > 0 || failure ? true : undefined}
         className="font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:leading-4"
       >
         {t("listTitle")}
@@ -182,6 +198,16 @@ function List({
             face({ id: me, name: t("you"), count: marks.length })}
           {sharers.map(face)}
         </div>
+      )}
+      {failure && (
+        <QueryError
+          error={failure.error}
+          onRetry={failure.retry}
+          className="py-4"
+        />
+      )}
+      {marks.length === 0 && shared.length > 0 && (
+        <p className="text-ink-muted text-sm">{t("emptyBoth")}</p>
       )}
       {both && (
         <Segmented
@@ -214,14 +240,10 @@ function List({
                   mark={item.entry as Mark}
                   pageCount={book.pageCount}
                   onJump={jumpTo}
-                  onColour={(mark) => void actions.edit(mark)}
+                  onColour={(mark) => void actions.recolour(mark)}
                   onShare={share}
                   onSaveNote={actions.saveNote}
-                  onRemove={(mark) => {
-                    // Without one's own marks, others' must not appear unasked.
-                    setPicked(who);
-                    actions.remove(mark);
-                  }}
+                  onRemove={actions.remove}
                 />
               ) : (
                 <SharedRow

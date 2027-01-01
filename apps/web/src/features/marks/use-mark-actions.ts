@@ -189,6 +189,12 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [write],
   );
 
+  /** A note may be being typed, which an older one must not overwrite. */
+  const recolour = useCallback(
+    (mark: Mark) => write({ ...latest(mark), colour: mark.colour }, {}),
+    [latest, write],
+  );
+
   const share = useCallback(
     (mark: Mark, shared: boolean) =>
       write({ ...latest(mark), shared }, { shared }),
@@ -307,5 +313,14 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [erase, hide, latest, restore, send, t, toast],
   );
 
-  return { add, highlight, edit, saveNote, share, remove, offerNote };
+  return {
+    add,
+    highlight,
+    edit,
+    recolour,
+    saveNote,
+    share,
+    remove,
+    offerNote,
+  };
 }

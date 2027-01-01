@@ -7,6 +7,7 @@ import {
   sortMarks,
 } from "@hootshelf/core";
 import { Bookmark, MoreHorizontal } from "lucide-react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DropdownMenu,
@@ -78,6 +79,25 @@ export function MarkRow({
     .filter(Boolean)
     .join(" · ");
 
+  const nameId = useId();
+  const row = useRef<HTMLLIElement>(null);
+  /** What takes the focus when this row is removed, found while it is here. */
+  const successor = useRef<HTMLElement>(null);
+
+  /** The next row, else the one before, else the list's heading. */
+  const findSuccessor = () => {
+    const list = row.current?.closest("[data-mark-list]");
+    const rows = [...(list?.querySelectorAll("[data-mark-row]") ?? [])];
+    const at = rows.indexOf(row.current as HTMLLIElement);
+    const next = rows[at + 1] ?? rows[at - 1];
+    return (
+      next?.querySelector("button") ??
+      // The heading goes with the last row.
+      list?.querySelector<HTMLElement>("[data-mark-heading]") ??
+      document.getElementById("main")
+    );
+  };
+
   const content = (
     <>
       {colour ? (
@@ -99,6 +119,7 @@ export function MarkRow({
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span
+          id={nameId}
           className={cn(
             "line-clamp-2 text-sm",
             place?.format === "epub" && "font-serif",
@@ -123,7 +144,7 @@ export function MarkRow({
   const box = "flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 py-2.5";
 
   return (
-    <li>
+    <li ref={row} data-mark-row>
       <div className="flex items-center gap-1">
         {jump ? (
           <button
@@ -139,11 +160,20 @@ export function MarkRow({
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={t("reader:more")}
-            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink"
+            aria-describedby={nameId}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink touch:size-11"
           >
             <MoreHorizontal aria-hidden size={18} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (!successor.current) return;
+              event.preventDefault();
+              successor.current.focus();
+              successor.current = null;
+            }}
+          >
             {colour && (
               <>
                 <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
@@ -171,7 +201,12 @@ export function MarkRow({
                 {mark.shared ? t("marks:stopSharing") : t("marks:share")}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={() => onRemove(mark)}>
+            <DropdownMenuItem
+              onSelect={() => {
+                successor.current = findSuccessor();
+                onRemove(mark);
+              }}
+            >
               {colour ? t("marks:removeHighlight") : t("marks:remove")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -179,7 +214,7 @@ export function MarkRow({
       </div>
       {onSaveNote && (
         <div className="pr-10 pl-2">
-          <NoteField mark={mark} onSave={onSaveNote} />
+          <NoteField mark={mark} onSave={onSaveNote} about={nameId} />
         </div>
       )}
     </li>
@@ -198,7 +233,7 @@ export function MarkList({ marks: all, ...actions }: Props) {
     </ul>
   );
   return (
-    <div className="flex flex-col gap-4">
+    <div data-mark-list className="flex flex-col gap-4">
       {found.length > 0 && rows(found)}
       {earlier.length > 0 && (
         <section className="flex flex-col gap-1">
