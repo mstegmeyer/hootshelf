@@ -5,7 +5,7 @@ import {
   detailRows,
 } from "@hootshelf/core";
 import { useNavigation, usePathname } from "expo-router";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
 import { listGenres } from "../../data/genres.ts";
@@ -17,7 +17,6 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { ApiError, callServer } from "../server/call.ts";
-import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { openBook } from "../shell/chosen-book.ts";
@@ -30,6 +29,7 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { afterActive } from "../shell/while-active.ts";
 import {
+  refresh,
   refreshCopy,
   useServerReachable,
   useSyncState,
@@ -56,21 +56,31 @@ import { sourceNames } from "./source-names.ts";
 // opened again.
 const editors = new Map<string, DetailEditor>();
 
-function editorOf(userId: string, id: string) {
+function editorOf(userId: string, book: BookDetail) {
+  const { id } = book;
   const key = `${userId}/${id}`;
   let editor = editors.get(key);
   if (!editor) {
-    editor = createDetailEditor(async (change) => {
-      try {
-        await callServer((api) =>
-          api.books[":id"].$patch({ param: { id }, json: change }),
-        );
-      } catch (error) {
-        feel("failed");
-        throw error;
-      }
-      feel("done");
-      await refreshCopy();
+    // A removed book is still what was last read of it.
+    let last = book;
+    editor = createDetailEditor({
+      send: async (change) => {
+        try {
+          await callServer((api) =>
+            api.books[":id"].$patch({ param: { id }, json: change }),
+          );
+        } catch (error) {
+          feel("failed");
+          throw error;
+        }
+        feel("done");
+        await refreshCopy();
+      },
+      read: () => {
+        last = getBook(localDb, id) ?? last;
+        return last;
+      },
+      refresh,
     });
     editors.set(key, editor);
   }
@@ -116,14 +126,10 @@ export function Details({ book }: { book: BookDetail }) {
   const reasonText = useReason();
   const pick = usePickSheet();
   // The one who signs in next starts with nothing typed.
-  const editor = editorOf(useSession().user?.id ?? "", book.id);
+  const editor = editorOf(useSession().user?.id ?? "", book);
   const state = useSyncExternalStore(editor.subscribe, editor.state);
-  const drawn = useRef(book);
-  drawn.current = book;
-  // Right after a save the copy is ahead of what is drawn.
-  const now = () => getBook(localDb, book.id) ?? drawn.current;
-  const latest = useRef(now);
-  latest.current = now;
+  // Only a press raises the keyboard, not a row left open from before.
+  const [focused, setFocused] = useState<DetailKey | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -131,7 +137,7 @@ export function Details({ book }: { book: BookDetail }) {
       mounted.current = false;
     };
   }, []);
-  useSaveOnLeaving(editor, latest, reasonText);
+  useSaveOnLeaving(editor, reasonText);
 
   const rows = detailRows(book).filter(
     (row) => row.key !== "narrators" || hasNarrators,
@@ -194,16 +200,17 @@ export function Details({ book }: { book: BookDetail }) {
     const { key, kind } = row;
     pressed.current += 1;
     const mine = pressed.current;
-    if (!(await editor.save(now())) || !mounted.current) return;
+    if (!(await editor.save()) || !mounted.current) return;
     // Two presses while a save runs would stack two sheets.
     if (mine !== pressed.current) return;
     if (kind !== "series" && kind !== "genre" && kind !== "language") {
-      await editor.open(now(), key);
+      setFocused(key);
+      await editor.open(key);
       return;
     }
     const value = String(row.value ?? "");
     const choose = (chosen: string | null) =>
-      void editor.apply(now(), key, chosen ?? "");
+      void editor.apply(key, chosen ?? "");
     if (kind === "series") {
       pick({ kind, title: labels[key], value, onPick: choose });
     } else if (kind === "genre") {
@@ -215,12 +222,15 @@ export function Details({ book }: { book: BookDetail }) {
         value,
         own: value,
         onPick: choose,
-        onOther: () => void editor.open(now(), key),
+        onOther: () => {
+          setFocused(key);
+          void editor.open(key);
+        },
       });
     }
   };
 
-  const save = () => void editor.save(now());
+  const save = () => void editor.save();
 
   const row = (each: DetailRow, index: number) => {
     const { key, kind, value, fixed } = each;
@@ -244,7 +254,8 @@ export function Details({ book }: { book: BookDetail }) {
         }
         detail={fixed ? t("detail.fromAudiobook") : undefined}
         lines={key === "description" ? 2 : undefined}
-        stacked={stacked}
+        // The three fields of a length do not fit beside the label.
+        stacked={stacked || (typing && kind === "length")}
         saving={state.saving.has(key)}
         onOpen={editable && !fixed ? () => void open(each) : undefined}
         onSave={save}
@@ -254,6 +265,7 @@ export function Details({ book }: { book: BookDetail }) {
               kind={kind}
               label={labels[key]}
               draft={state.open?.draft ?? ""}
+              autoFocus={focused === key}
               onType={editor.type}
               onSubmit={save}
             />
@@ -265,7 +277,7 @@ export function Details({ book }: { book: BookDetail }) {
               key={JSON.stringify(state.undos[key])}
               about={labels[key]}
               disabled={!editable}
-              onPress={() => void editor.undo(now(), key)}
+              onPress={() => void editor.undo(key)}
               onOver={() => editor.expire(key)}
             />
           )
@@ -274,6 +286,12 @@ export function Details({ book }: { book: BookDetail }) {
         {error !== undefined && (
           <View style={styles.reason}>
             <AlertText style={styles.failed}>{reasonText(error)}</AlertText>
+            {typing && !state.saving.has(key) && (
+              <TextButton
+                label={t("common:form.cancel")}
+                onPress={editor.cancel}
+              />
+            )}
             {otherId && (
               <TextButton
                 label={t("edit.openOther")}
@@ -288,7 +306,6 @@ export function Details({ book }: { book: BookDetail }) {
             value={shown(key, offered) ?? String(offered)}
             onTake={() =>
               void editor.apply(
-                now(),
                 key,
                 Array.isArray(offered) ? offered.join("\n") : String(offered),
               )
@@ -312,7 +329,6 @@ export function Details({ book }: { book: BookDetail }) {
   return (
     <View style={styles.groups}>
       <Section title={t("detail.work")}>
-        {!reachable && <NeedsServerHint />}
         <View>{group("work")}</View>
       </Section>
       <Section title={t("detail.edition")}>
@@ -333,7 +349,10 @@ export function Details({ book }: { book: BookDetail }) {
           <View style={styles.addLength}>
             <TextButton
               label={t("form.addLength")}
-              onPress={() => void editor.open(now(), "duration")}
+              onPress={() => {
+                setFocused("duration");
+                void editor.open("duration");
+              }}
             />
           </View>
         )}
@@ -352,14 +371,13 @@ export function Details({ book }: { book: BookDetail }) {
 /** Saves the open row when the page or the app goes, and says where that failed. */
 function useSaveOnLeaving(
   editor: DetailEditor,
-  now: { readonly current: () => BookDetail },
   reasonText: ReturnType<typeof useReason>,
 ) {
   const navigation = useNavigation();
   const reason = useRef(reasonText);
   reason.current = reasonText;
   useEffect(() => {
-    const save = () => editor.save(now.current());
+    const save = () => editor.save();
     const blurred = navigation.addListener("blur", () => void save());
     const left = AppState.addEventListener("change", (state) => {
       if (state === "background") void save();
@@ -376,7 +394,7 @@ function useSaveOnLeaving(
         }
       });
     };
-  }, [editor, now, navigation]);
+  }, [editor, navigation]);
 }
 
 /** The offer to take a saved row back, for a while. */

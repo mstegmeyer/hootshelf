@@ -8,11 +8,9 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton } from "../shell/form-controls.tsx";
-import { refreshCopy, useSyncState } from "../sync/refresh.ts";
-import { type BookChange, detailStill } from "./book-details.ts";
+import { refresh, refreshCopy, useSyncState } from "../sync/refresh.ts";
+import { standingOffers } from "./book-details.ts";
 import { sourceNames } from "./source-names.ts";
-
-type Value = string | number | string[];
 
 function useCatalogueError() {
   const { t } = useTranslation("books");
@@ -30,36 +28,34 @@ export function useCompare(book: BookDetail) {
   const [kept, setKept] = useState<readonly DetailKey[]>([]);
   const ask = useMutation({
     onMutate: () => setKept([]),
-    mutationFn: () =>
-      callServer((api) =>
+    mutationFn: async () => {
+      const asked = book.isbns.join();
+      const answer = await callServer((api) =>
         api.books[":id"].compare.$post({ param: { id: book.id } }),
-      ),
+      );
+      // What changed elsewhere would hide its offer.
+      await refresh();
+      return { asked, answer };
+    },
   });
-  const theirs = (ask.data?.theirs ?? {}) as Partial<Record<DetailKey, Value>>;
-
-  /** What the catalogues have for a row that still holds what was compared. */
-  const offer = (key: DetailKey): Value | undefined =>
-    theirs[key] !== undefined &&
-    !kept.includes(key) &&
-    detailStill(book, key, ask.data?.mine as BookChange)
-      ? theirs[key]
-      : undefined;
+  const offers = ask.data && standingOffers(book, ask.data, kept);
+  const differs = Object.keys(ask.data?.answer.theirs ?? {}).length > 0;
 
   return {
     ask,
-    offer,
+    offer: (key: DetailKey) => offers?.[key],
     keep: (key: DetailKey) => setKept((keys) => [...keys, key]),
-    sources: ask.data?.sources ?? [],
-    differs: Object.keys(theirs).length > 0,
-    differences: (Object.keys(theirs) as DetailKey[]).filter(
-      (key) => offer(key) !== undefined,
-    ).length,
+    sources: ask.data?.answer.sources ?? [],
+    /** Null while there is nothing to say, as for an answer about other ISBNs. */
+    result: offers
+      ? { differs, differences: Object.keys(offers).length }
+      : null,
   };
 }
 
 /** The button at the list's end, and what came of it. */
 export function CompareButton({
-  compare: { ask, differs, differences },
+  compare: { ask, result },
   disabled,
 }: {
   compare: ReturnType<typeof useCompare>;
@@ -81,12 +77,11 @@ export function CompareButton({
       {ask.isError && (
         <AlertText style={styles.failed}>{errorMessage(ask.error)}</AlertText>
       )}
-      {ask.isSuccess && !differs && (
-        <AlertText style={styles.text}>{t("detail.compare.same")}</AlertText>
-      )}
-      {differences > 0 && (
+      {result && (
         <AlertText style={styles.text}>
-          {t("detail.compare.differences", { count: differences })}
+          {result.differences > 0
+            ? t("detail.compare.differences", { count: result.differences })
+            : t(result.differs ? "detail.compare.none" : "detail.compare.same")}
         </AlertText>
       )}
     </View>

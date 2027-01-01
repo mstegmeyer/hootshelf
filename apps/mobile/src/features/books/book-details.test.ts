@@ -5,6 +5,7 @@ import {
   detailDraft,
   detailStill,
   type EditedBook,
+  standingOffers,
 } from "./book-details.ts";
 
 const book: EditedBook = {
@@ -131,4 +132,27 @@ test("writes a list of names one to a line", () => {
   expect(detailDraft(book, "isbns")).toBe("9783161484100");
   expect(detailDraft(book, "description")).toBe("");
   expect(detailDraft(book, "pageCount")).toBe("412");
+});
+
+describe("standingOffers", () => {
+  const answer = {
+    mine: { pageCount: 412, publishedYear: 1965 },
+    theirs: { pageCount: 884, publishedYear: 1966 },
+  };
+  const asked = book.isbns.join();
+
+  test("offers what differs for rows that still hold what was compared", () => {
+    const changed = { ...book, publishedYear: 1970 };
+    expect(standingOffers(changed, { answer, asked }, [])).toEqual({
+      pageCount: 884,
+    });
+    expect(standingOffers(book, { answer, asked }, ["pageCount"])).toEqual({
+      publishedYear: 1966,
+    });
+  });
+
+  test("offers nothing once the ISBNs are others", () => {
+    const other = { ...book, isbns: ["9780306406157"] };
+    expect(standingOffers(other, { answer, asked }, [])).toBeNull();
+  });
 });

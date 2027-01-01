@@ -24,3 +24,39 @@ describe("createNoteSaver", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("two saves of one note", () => {
+  const deferred = () => {
+    const done: (() => void)[] = [];
+    const send = vi.fn(
+      (_note: string) => new Promise<void>((resolve) => done.push(resolve)),
+    );
+    return { send, done, save: createNoteSaver(send) };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("write one after the other", async () => {
+    const { send, done, save } = deferred();
+    const first = save("b", "a");
+    const second = save("c", "a");
+    await settle();
+    expect(send).toHaveBeenCalledTimes(1);
+    done[0]?.();
+    await settle();
+    expect(send.mock.calls.at(-1)?.[0]).toBe("c");
+    done[1]?.();
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+  });
+
+  it("compare the second with what the first wrote", async () => {
+    const { send, done, save } = deferred();
+    save("b", "a");
+    const back = save("a", "a");
+    done[0]?.();
+    await settle();
+    expect(send.mock.calls.map(([note]) => note)).toEqual(["b", "a"]);
+    done[1]?.();
+    expect(await back).toBe(true);
+  });
+});

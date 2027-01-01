@@ -384,6 +384,7 @@ export default {
       same: "Nessuna differenza.",
       differences_one: "{{count}} differenza",
       differences_other: "{{count}} differenze",
+      none: "Niente da usare.",
       has: "{{source}} ha {{value}}",
       haveMany: "I cataloghi hanno {{value}}",
       take: "Usa questo",

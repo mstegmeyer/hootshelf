@@ -376,6 +376,7 @@ const books = {
       same: "Nothing differs.",
       differences_one: "{{count}} difference",
       differences_other: "{{count}} differences",
+      none: "Nothing to take.",
       has: "{{source}} has {{value}}",
       haveMany: "The catalogues have {{value}}",
       take: "Take it",

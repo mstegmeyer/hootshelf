@@ -32,6 +32,7 @@ export function TimeFields({
   withSeconds = false,
   large = false,
   autoFocus = false,
+  hideLabel = false,
 }: {
   label: string;
   value: number | null;
@@ -39,6 +40,8 @@ export function TimeFields({
   withSeconds?: boolean;
   large?: boolean;
   autoFocus?: boolean;
+  /** Where the label stands above already; a screen reader still says it. */
+  hideLabel?: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
@@ -71,7 +74,7 @@ export function TimeFields({
 
   return (
     <View style={styles.group}>
-      <Text style={styles.label}>{label}</Text>
+      {!hideLabel && <Text style={styles.label}>{label}</Text>}
       <View style={[styles.line, large && styles.lineLarge]}>
         {units.map(({ key, name, unit }, index) => (
           <View key={key} style={[styles.unit, large && styles.unitLarge]}>

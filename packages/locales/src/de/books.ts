@@ -383,6 +383,7 @@ export default {
       same: "Nichts weicht ab.",
       differences_one: "{{count}} Abweichung",
       differences_other: "{{count}} Abweichungen",
+      none: "Nichts zu übernehmen.",
       has: "{{source}} hat {{value}}",
       haveMany: "Die Kataloge haben {{value}}",
       take: "Übernehmen",

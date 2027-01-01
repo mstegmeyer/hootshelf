@@ -132,7 +132,13 @@ export function detailStill(
   change: BookChange,
 ): boolean {
   const now = detailDraft(book, key);
-  if (key === "series") return now === (change.seriesName ?? "");
+  if (key === "series") {
+    return (
+      now === (change.seriesName ?? "") &&
+      (change.seriesPosition === undefined ||
+        change.seriesPosition === (book.series?.position ?? null))
+    );
+  }
   const value = change[key];
   // An empty sort name is the guessed one.
   if (key === "sortAs" && value === "") {
@@ -140,5 +146,30 @@ export function detailStill(
   }
   return (
     now === (Array.isArray(value) ? value.join("\n") : String(value ?? ""))
+  );
+}
+
+/** What was asked of the catalogues about a book, with the ISBNs it had then. */
+export type Compared = {
+  asked: string;
+  answer: { mine: object; theirs: object };
+};
+
+/**
+ * What the catalogues still have to offer, for the rows that hold what was
+ * compared. Null once the book has other ISBNs.
+ */
+export function standingOffers(
+  book: EditedBook,
+  { asked, answer }: Compared,
+  kept: readonly DetailKey[],
+): Partial<Record<DetailKey, string | number | string[]>> | null {
+  if (asked !== book.isbns.join()) return null;
+  return Object.fromEntries(
+    Object.entries(answer.theirs).filter(
+      ([key]) =>
+        !kept.includes(key as DetailKey) &&
+        detailStill(book, key as DetailKey, answer.mine as BookChange),
+    ),
   );
 }

@@ -384,6 +384,7 @@ export default {
       same: "Niets wijkt af.",
       differences_one: "{{count}} verschil",
       differences_other: "{{count}} verschillen",
+      none: "Niets over te nemen.",
       has: "{{source}} heeft {{value}}",
       haveMany: "De catalogi hebben {{value}}",
       take: "Overnemen",

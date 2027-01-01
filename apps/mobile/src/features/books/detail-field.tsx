@@ -1,4 +1,5 @@
 import type { DetailKind } from "@hootshelf/core";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, TextInput, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -16,18 +17,22 @@ export function DetailField({
   kind,
   label,
   draft,
+  autoFocus,
   onType,
   onSubmit,
 }: {
   kind: DetailKind;
   label: string;
   draft: string;
+  autoFocus: boolean;
   onType: (draft: string) => void;
   onSubmit: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
   const { t } = useTranslation("books");
+  // A name added later takes the cursor, however the row came to be open.
+  const [opened] = useState(() => draft.split("\n").length);
 
   if (kind === "length") {
     return (
@@ -35,7 +40,8 @@ export function DetailField({
         label={label}
         value={Number(draft) || null}
         onChange={(ms) => onType(String(ms ?? ""))}
-        autoFocus
+        autoFocus={autoFocus}
+        hideLabel
       />
     );
   }
@@ -44,7 +50,7 @@ export function DetailField({
     placeholderTextColor: colors.inkMuted,
     style: styles.input,
     returnKeyType: "done",
-    autoFocus: true,
+    autoFocus,
     onSubmitEditing: onSubmit,
   } as const;
 
@@ -66,7 +72,9 @@ export function DetailField({
                   .join("\n"),
               )
             }
-            autoFocus={index === names.length - 1}
+            autoFocus={
+              index === names.length - 1 && (autoFocus || index >= opened)
+            }
             autoCorrect={false}
             {...(kind === "isbns" && {
               keyboardType: "numbers-and-punctuation" as const,
