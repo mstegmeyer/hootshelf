@@ -122,7 +122,7 @@ export function ScanScreen() {
           {camera === "running" && <ScanFrame color={color} />}
         </View>
       </View>
-      <Pile style={wide ? styles.beside : undefined}>
+      <Pile style={wide ? styles.beside : undefined} hasCamera={!noCamera}>
         {noCamera && (
           <>
             <CameraProblem scanner={scanner} />

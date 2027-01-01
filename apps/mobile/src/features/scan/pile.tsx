@@ -68,6 +68,7 @@ import {
   editionOf,
   isYours,
   type PileEntry,
+  pileListHeight,
   spineShape,
 } from "./pile-rules.ts";
 import {
@@ -107,18 +108,21 @@ export function Pile({
   children,
   style,
   hasCamera = true,
+  inSheet = false,
 }: {
   /** Above everything else, such as why there is no camera. */
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Without one, nothing is asked to be held in a frame. */
   hasCamera?: boolean;
+  /** In a sheet that is as high as the tray, which then sizes its own list. */
+  inSheet?: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "add", "books", "common"]);
   const insets = useSafeAreaInsets();
   const sides = useCardSides(18);
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, height: windowHeight } = useWindowDimensions();
   const navigation = useNavigation();
   const reachable = useServerReachable();
   const errorMessage = useBookErrorMessage();
@@ -485,24 +489,44 @@ export function Pile({
         ? (person ?? t("books:add.borrowedShort"))
         : (place ?? t("add:whose.without"));
 
+  const spines = entries.map((entry, index) => {
+    const reason = reasonOf(entry);
+    return {
+      entry,
+      shape: spineShape(entry.candidate?.pageCount ?? null, index),
+      why: !entry.candidate || entry.yours ? reason : null,
+      reason,
+    };
+  });
+  const listHeight = pileListHeight(
+    spines.map(({ shape, why }) => ({
+      height: shape.height,
+      lines: why ? 3 : 1,
+    })),
+    fontScale,
+    windowHeight,
+  );
+
   return (
     <View
       style={[
         styles.tray,
-        { maxHeight: fontScale > largeTextScale ? "50%" : "70%" },
+        !inSheet && {
+          maxHeight: fontScale > largeTextScale ? "50%" : "70%",
+        },
         style,
       ]}
     >
+      {/* iOS stretches a scroll view that leads the sheet to all of it. */}
+      {inSheet && <View collapsable={false} />}
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          sides,
-          // iOS stretches a sheet's list to all of the sheet, below the foot
-          // too.
-          !hasCamera &&
-            process.env.EXPO_OS === "ios" && { paddingBottom: footHeight },
+        style={[
+          styles.scroll,
+          inSheet && {
+            maxHeight: windowHeight - insets.top - footHeight - 24,
+          },
         ]}
+        contentContainerStyle={[styles.content, sides]}
         nestedScrollEnabled
       >
         {children}
@@ -519,13 +543,13 @@ export function Pile({
               onPress={() => remove(asking)}
             />
           </>
-        ) : (
+        ) : title ? (
           <View style={styles.told}>
             <Text style={styles.title}>{title}</Text>
             {!!line && <Text style={styles.line}>{line}</Text>}
             {action && <TextButton {...action} />}
           </View>
-        )}
+        ) : null}
         {yours?.edition?.match && (
           <View>
             <Text style={styles.title}>{reasonOf(yours)}</Text>
@@ -542,22 +566,27 @@ export function Pile({
         )}
         <View>
           <ScrollView
-            style={styles.pile}
+            style={[
+              styles.pile,
+              inSheet && {
+                height: listHeight,
+                minHeight: listHeight,
+                maxHeight: listHeight,
+              },
+            ]}
             contentContainerStyle={styles.spines}
             accessibilityRole="list"
             accessibilityLabel={t("pile.label")}
             nestedScrollEnabled
           >
             <LayoutAnimationConfig skipEntering>
-              {entries
-                .map((entry, index) => {
+              {spines
+                .map(({ entry, shape, reason, why }) => {
                   const { candidate, key, row } = entry;
-                  const shape = spineShape(candidate?.pageCount ?? null, index);
                   const { backgroundColor, color } = coverPlace(
                     candidate?.isbn13 ?? row.isbn13,
                     null,
                   );
-                  const reason = reasonOf(entry);
                   return (
                     <Animated.View key={key} entering={drop}>
                       <Pressable
@@ -586,12 +615,12 @@ export function Pile({
                         >
                           {titleOf(entry)}
                         </Text>
-                        {reason && (!candidate || entry.yours) && (
+                        {why && (
                           <Text
                             style={[styles.spineTitle, { color }]}
                             numberOfLines={2}
                           >
-                            {reason}
+                            {why}
                           </Text>
                         )}
                       </Pressable>

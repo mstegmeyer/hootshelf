@@ -6,6 +6,7 @@ import {
   dropsByItself,
   editionOf,
   isYours,
+  pileListHeight,
   scanOutcome,
   spineShape,
 } from "./pile-rules.ts";
@@ -169,4 +170,21 @@ test("a spine's shape follows its pages and its place in the stack", () => {
   expect(spineShape(896, 1)).toEqual({ width: 212, height: 32, shift: 9 });
   expect(spineShape(120, 6)).toEqual({ width: 222, height: 20, shift: 0 });
   expect(spineShape(null, 0).height).toBeGreaterThanOrEqual(20);
+});
+
+describe("pileListHeight", () => {
+  const spine = { height: 24, lines: 1 };
+
+  test("is as high as its spines and the gaps between them", () => {
+    expect(pileListHeight([spine, spine, spine], 1, 800)).toBe(74);
+  });
+
+  test("grows with large text and with a spine that says why it stayed", () => {
+    expect(pileListHeight([spine], 2, 800)).toBe(36);
+    expect(pileListHeight([{ height: 24, lines: 3 }], 1, 800)).toBe(54);
+  });
+
+  test("is at most its share of the window", () => {
+    expect(pileListHeight(Array(100).fill(spine), 1, 800)).toBe(400);
+  });
 });

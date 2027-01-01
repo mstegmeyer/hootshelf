@@ -192,3 +192,21 @@ export function spineShape(pageCount: number | null, index: number) {
     shift: shifts[index % shifts.length] as number,
   };
 }
+
+const spineLine = 18;
+const listShare = 0.5;
+
+/** How high the spines stand in the pile's sheet, which is as high as they are. */
+export function pileListHeight(
+  spines: { height: number; lines: number }[],
+  fontScale: number,
+  windowHeight: number,
+) {
+  const gaps = Math.max(0, spines.length - 1);
+  const height = spines.reduce(
+    (sum, spine) =>
+      sum + Math.max(spine.height, spine.lines * spineLine * fontScale),
+    gaps,
+  );
+  return Math.min(height, windowHeight * listShare);
+}
