@@ -39,8 +39,11 @@ export function PlaceName({
   const save = useMutation({
     mutationFn: (next: string) => changePlace(locationId, { name: next }),
     onSuccess: onDone,
-    // Or nothing would let go of the field again.
-    onError: () => input.current?.focus(),
+    // Or nothing would let go of the field again. Not out of another field,
+    // which the person may be typing in by now.
+    onError: () => {
+      if (!TextInput.State.currentlyFocusedInput()) input.current?.focus();
+    },
   });
   // Also after Return, which leaves the field.
   const leave = () => {
