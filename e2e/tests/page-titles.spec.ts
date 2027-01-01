@@ -9,11 +9,23 @@ test("each signed-in page names itself in the document title", async ({
   await expect(page).toHaveTitle("Library · Hootshelf");
 
   for (const [path, title] of [
-    ["/reading", "Reading · Hootshelf"],
-    ["/household", "Household · Hootshelf"],
-    ["/statistics", "Statistics · Hootshelf"],
-    ["/loans", "Loans · Hootshelf"],
-    ["/locations", "Places · Hootshelf"],
+    ["/today", "Today · Hootshelf"],
+    ["/journal", /^Your \d{4} · Hootshelf$/],
+    ["/people", "People · Hootshelf"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+  }
+});
+
+test("an old address is titled like the page it leads to", async ({ page }) => {
+  await setupAdmin(page);
+  for (const [path, title] of [
+    ["/reading", "Today · Hootshelf"],
+    ["/household", "People · Hootshelf"],
+    ["/statistics", /^Your \d{4} · Hootshelf$/],
+    ["/loans", "People · Hootshelf"],
+    ["/locations", "Library · Hootshelf"],
   ] as const) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);
