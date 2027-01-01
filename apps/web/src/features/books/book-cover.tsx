@@ -107,6 +107,7 @@ function CoverImage({ url }: { url: string }) {
       }}
       src={url}
       alt=""
+      draggable={false}
       loading="lazy"
       onLoad={(event) => show(event.currentTarget)}
       className={cn(
