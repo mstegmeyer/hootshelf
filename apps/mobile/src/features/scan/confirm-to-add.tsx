@@ -8,7 +8,8 @@ import { getToAdd, removeToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { lookupIsbn, useAddBook } from "../books/add-book-flow.ts";
+import { addOnce, bookKey, isAdding } from "../add/adding.ts";
+import { lookupIsbn, type Save, useAddBook } from "../books/add-book-flow.ts";
 import { KnownBook } from "../books/add-question.tsx";
 import { reportAdded } from "../books/added.ts";
 import { ScannedBook } from "../books/candidate.tsx";
@@ -23,6 +24,7 @@ import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
 import { Toolbar } from "../shell/toolbar";
+import { refreshCopy } from "../sync/refresh.ts";
 import { toOwnership } from "./destination.ts";
 import { FoundCard } from "./found-card.tsx";
 
@@ -77,6 +79,26 @@ export function ConfirmToAddSheet() {
 
   if (!isbn13) return null;
 
+  // Through the same door as the scanner's pile, which may be sending this
+  // very book: it is added once.
+  const send = (request: Save) => {
+    if (!lookup.data || !flow.ready()) return;
+    // Gone meanwhile: the pile has added it.
+    if (entry && getToAdd(localDb, entry.seq)?.scannedAt !== entry.scannedAt) {
+      close();
+      return;
+    }
+    const key = bookKey(lookup.data);
+    const underWay = isAdding(key);
+    addOnce(key, () => flow.send(request), refreshCopy).then(
+      () => {
+        if (underWay) close();
+      },
+      // The card says why, from the flow.
+      () => {},
+    );
+  };
+
   const discardButton = entry && (
     <TextButton
       label={t("toAdd.discard")}
@@ -130,7 +152,11 @@ export function ConfirmToAddSheet() {
       <FoundCard
         key={`${lookup.data.isbn13 ?? ""}:${lookup.data.title}:${lookup.data.matches.map((m) => m.book.id).join(",")}`}
         candidate={lookup.data}
-        flow={flow}
+        flow={{
+          ...flow,
+          create: (payload, cover) => send({ kind: "create", payload, cover }),
+          addToMatch: (match, isbn13) => send({ kind: "match", match, isbn13 }),
+        }}
         genreId={genreId}
         onGenreChange={setGenreId}
         addLabel={t("books:add.submit")}
