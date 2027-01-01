@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  editDetails,
+  expect,
+  searchInAddress,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { closeFilters, openFilters, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
@@ -139,7 +145,7 @@ test("searching for a series's name finds its books", async ({ page }) => {
   await seedMiddleEarth(page);
   await page.goto("/library");
 
-  await page.getByRole("searchbox").fill("MIDDLE-EARTH");
+  await searchInAddress(page, "MIDDLE-EARTH");
   const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toHaveCount(2);
   await expect(books).toContainText([
@@ -246,7 +252,7 @@ test("the heading says what one has, with gaps only while the whole series is li
   const { items } = await (await page.request.get("/api/v1/series")).json();
   await page.goto(`/library?series=${items[0].id}`);
   await expect(page.getByText("2 of 3, 1 read")).toBeVisible();
-  await page.getByRole("searchbox").fill("Equal");
+  await searchInAddress(page, "Equal");
   await expect(page.getByText("2 books, 1 read")).toBeVisible();
 });
 

@@ -337,7 +337,7 @@ test("highlighting a passage and sharing it with the household", async ({
   await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
   // Without a mark of one's own, what others marked waits for a press.
   await page.goto(`/books/${book.id}`);
   await expect(list.getByRole("button", { name: /shared 1$/ })).toHaveAttribute(

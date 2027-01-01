@@ -1,5 +1,11 @@
 import { createBook } from "../catalogue.ts";
-import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
+import {
+  editDetails,
+  expect,
+  searchInAddress,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 
 test("a narrator leads from the book to their books and the search finds them", async ({
   page,
@@ -26,6 +32,6 @@ test("a narrator leads from the book to their books and the search finds them", 
   await expect(books).toContainText(["Momo"]);
 
   await page.goto("/library");
-  await page.getByRole("searchbox").fill("thalbach");
+  await searchInAddress(page, "thalbach");
   await expect(books).toContainText(["Momo"]);
 });
