@@ -1,6 +1,6 @@
 import { todayIso } from "@hootshelf/core";
 import { Calendar } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./button";
 import {
@@ -40,9 +40,16 @@ export function DateChip({
   const { t } = useTranslation("common");
   const chip = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const [isTyping, setIsTyping] = useState(false);
   // What the field holds; null while the chip shows.
   const [typed, setTyped] = useState<string | null>(null);
+
+  // After the menu, which takes the focus back to its chip as it goes.
+  const isTyping = typed !== null;
+  useEffect(() => {
+    if (!isTyping) return;
+    const timer = setTimeout(() => field.current?.focus());
+    return () => clearTimeout(timer);
+  }, [isTyping]);
 
   const isAllowed = (day: string) => (!min || day >= min) && day <= max;
   const choose = (day: string | null) => {
@@ -51,7 +58,6 @@ export function DateChip({
   const close = (keep: boolean, refocus: boolean) => {
     if (keep && typed && isAllowed(typed)) choose(typed);
     setTyped(null);
-    setIsTyping(false);
     if (refocus) requestAnimationFrame(() => chip.current?.focus());
   };
 
@@ -88,24 +94,13 @@ export function DateChip({
           {label}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        onCloseAutoFocus={(event) => {
-          if (!isTyping) return;
-          event.preventDefault();
-          field.current?.focus();
-        }}
-      >
+      <DropdownMenuContent>
         {days.map(({ words, day }) => (
           <DropdownMenuItem key={words} onSelect={() => choose(day)}>
             {words}
           </DropdownMenuItem>
         ))}
-        <DropdownMenuItem
-          onSelect={() => {
-            setIsTyping(true);
-            setTyped(value ?? max);
-          }}
-        >
+        <DropdownMenuItem onSelect={() => setTyped(value ?? max)}>
           {t("dayMenu.other")}
         </DropdownMenuItem>
         {unknown && (
