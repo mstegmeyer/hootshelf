@@ -23,6 +23,7 @@ Older versions are described on the
 - **Genres** are changed in their list in the phone apps.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
+- **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
@@ -52,23 +53,23 @@ Older versions are described on the
 
 ### App stores: English
 
-The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
+For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
-The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
+Today, Library, Journal and People, and one field to find and add books. The Journal shows your year as a shelf of finished books, with lists and goals. Drag the books you want to read into your own order, also offline.
 
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
-New colours, one settings page. See your wishlist as others do.
+New colours, one settings page.
 
 ### App stores: Deutsch
 
 Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
-Die neue Startseite „Heute“ zeigt dein Buch und was ansteht. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben, Seite „Du“. Wunschliste als Vorschau.
+Neue Farben, Seite „Du“.
 
 ## 1.2.1
 

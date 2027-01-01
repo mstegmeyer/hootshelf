@@ -37,8 +37,8 @@ The screenshots show a made-up household, the same one as the
 ## Built with
 
 Hootshelf contains software by many others. The full list with every licence is
-under **Settings → Open-source software** in the web app and under **More →
-You → About → Open-source software** in the phone apps, and as an
+under **Settings → Open-source software** in the web app and behind your picture on **Today**, under
+**About → Open-source software**, in the phone apps, and as an
 [overview](https://github.com/mstegmeyer/hootshelf/blob/main/THIRD-PARTY.md) in
 the repository. The Android app also contains libraries by Google that are not
 open source, for scanning, notifications and tips; the list marks them.

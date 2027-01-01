@@ -22,8 +22,8 @@ see [Sharing your wishlist](Wishlist.md#sharing-your-wishlist)) and
 [Files and folders](Files-and-Folders.md)) and the import of
 [e-books](E-books.md#importing-many-e-books-at-once) and
 [audiobooks](Audiobooks.md#importing-many-audiobooks-at-once) from the server's
-folders. The phone apps have **Household** under **More → You**. There, and in
-the browser under **Household**, an admin can
+folders. The phone apps have **Household** behind your picture on **Today**.
+There, and in the browser under **Household**, an admin can
 
 - add a user (in the phone apps a name and an e-mail address are enough, a
   password is made unless you choose one),
@@ -42,7 +42,7 @@ the browser under **Household**, an admin can
 Your Hootshelf account exists only on your household's server, so the developer
 of the app can neither see nor delete it. To have it deleted, ask the person who
 manages your library: an admin opens **Settings → Household** in the browser, or
-**More → You → Household** in the app, chooses you and removes you. That deletes
+your picture on **Today → Household** in the app, chooses you and removes you. That deletes
 your account and your reading history at once. The books and copies you added
 stay in the library, since they belong to the household.
 

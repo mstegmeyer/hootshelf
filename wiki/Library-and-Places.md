@@ -16,11 +16,16 @@ browser, the / key goes to the search field. When no book matches, "Did you
 mean" names books with a similar title or author, and "Look up … in the
 catalogues" searches for a new book to add.
 
+The phone apps search in the tab **Find**. Your own books show as you type, also
+offline, each with where it is, and below them what the book catalogues have to
+add. **All … books** shows them in the Library, where the filters narrow them
+further.
+
 The search also finds lines from audiobooks that have a
 [transcript](Transcripts.md). From three letters on, they are
 listed under **In audiobooks**, below the books; choose one to play from there.
-The phone apps ask your server for them, so without a connection they list only
-books.
+The phone apps list them in **Find** and ask your server for them, so without a
+connection they list only books.
 
 ![The library as a grid of book covers, with filters for place, genre, reading status and format](images/library.webp)
 
@@ -42,7 +47,8 @@ To see whether the books of a place really stand there, see
 
 Hootshelf comes with a list of genres, such as Crime, Fantasy and Cookbook, and
 sets one when the catalogues name it. Add your own, rename or delete them under
-**Settings → Genres** in the web app, or under **More → You → Genres** in the
+**Settings → Genres** in the web app, or behind your picture on **Today**, under
+**Genres**, in the
 phone apps. A book has one genre or none.
 
 ## Several books at once

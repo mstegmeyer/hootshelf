@@ -35,8 +35,8 @@ For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
 ## Settings
 
-**Settings → Listening** in the browser and **More → You → Listening** in the phone
-apps hold the speed, how far the skip buttons go back and forward (10, 15, 30,
+**Settings → Listening** in the browser and behind your picture on **Today**, under
+**Listening**, in the phone apps hold the speed, how far the skip buttons go back and forward (10, 15, 30,
 45 or 60 seconds) and **Go back a little after a pause**. The server keeps them
 for each person, so they are the same in the browser and on your phones. What
 you change without a connection is sent once there is one.
