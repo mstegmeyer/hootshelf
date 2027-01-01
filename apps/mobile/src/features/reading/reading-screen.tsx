@@ -6,7 +6,6 @@ import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { NotLoaded } from "../sync/not-loaded.tsx";
 import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
-import { OwnWishlist } from "../wishlist/own-wishlist.tsx";
 import { CurrentReading } from "./current-reading.tsx";
 
 /** What one is reading now, and the wishlist. */
@@ -43,7 +42,6 @@ function ReadingLists() {
         }
       >
         <CurrentReading />
-        <OwnWishlist />
       </ScrollView>
     </>
   );

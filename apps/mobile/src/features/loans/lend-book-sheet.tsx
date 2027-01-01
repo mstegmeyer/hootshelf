@@ -1,5 +1,5 @@
 import { formatPath } from "@hootshelf/core";
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -29,9 +29,13 @@ export function LendBookSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "common"]);
   const [chosen, setChosen] = useState<BookDetail>();
+  const { contactId } = useLocalSearchParams<{ contactId?: string }>();
 
   const lend = (bookId: string, copyId: string) =>
-    router.replace({ pathname: "/lend", params: { bookId, copyId } });
+    router.replace({
+      pathname: "/lend",
+      params: { bookId, copyId, contactId },
+    });
 
   const choose = (bookId: string) => {
     const book = getBook(localDb, bookId);

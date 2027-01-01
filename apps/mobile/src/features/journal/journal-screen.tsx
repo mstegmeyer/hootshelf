@@ -1,6 +1,12 @@
 import { fromIsoDate } from "@hootshelf/core";
-import { Stack, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useState } from "react";
+import {
+  router,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useNavigation,
+} from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   RefreshControl,
@@ -83,6 +89,13 @@ function Journal() {
   const [chosen, setChosen] = useState(atFirst);
   const choose = (next: Partial<typeof atFirst>) =>
     setChosen((now) => ({ ...now, ...next }));
+  // A member's page opens the Journal on them.
+  const { who: asked } = useLocalSearchParams<{ who?: string }>();
+  useEffect(() => {
+    if (!asked) return;
+    setChosen({ ...atFirst, who: asked });
+    router.setParams({ who: undefined });
+  }, [asked]);
   // The tab stays mounted, so what was picked here would otherwise outlive the
   // visit. Only leaving the tab ends it: a sheet or a pushed page blurs this
   // screen too, but the tab stays the chosen one.

@@ -169,7 +169,10 @@ export function FinishedScreen() {
         data={undated ? [...months, undated] : months}
         keyExtractor={({ key }) => key}
         renderItem={({ item }) => (
-          <FinishedShelf shelf={item} onOpen={(id) => openFromPage("journal", id)} />
+          <FinishedShelf
+            shelf={item}
+            onOpen={(id) => openFromPage("journal", id)}
+          />
         )}
         initialNumToRender={4}
         maxToRenderPerBatch={4}

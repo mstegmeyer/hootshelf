@@ -15,21 +15,32 @@ export function useFormat() {
   const locale = i18n.resolvedLanguage;
   const date = (value: number | Date) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value);
+  const dayMonth = (value: Date) =>
+    new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
+      value,
+    );
+  const month = (value: number, style: "long" | "narrow") =>
+    new Intl.DateTimeFormat(locale, { month: style }).format(
+      new Date(2000, value),
+    );
+  const monthYear = (value: string) =>
+    new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(
+      fromIsoDate(value),
+    );
+  const isSameYear = (value: string, today: string) =>
+    value.slice(0, 4) === today.slice(0, 4);
   return {
     date,
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     /** A date as day and month ("14 March"). */
-    dayMonth: (value: Date) =>
-      new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
-        value,
-      ),
+    dayMonth,
     /** The name of a month, counted from 0. */
-    month: (month: number, style: "long" | "narrow") =>
-      new Intl.DateTimeFormat(locale, { month: style }).format(
-        new Date(2000, month),
-      ),
+    month,
     /** A `YYYY-MM-DD` day. */
     day: (value: string) => date(fromIsoDate(value)),
+    /** The same, without the year where that is `today`'s. */
+    shortDay: (value: string, today: string) =>
+      (isSameYear(value, today) ? dayMonth : date)(fromIsoDate(value)),
     time: (value: number | Date) =>
       new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(value),
     dateTime: (value: number | Date) =>
@@ -38,11 +49,12 @@ export function useFormat() {
         timeStyle: "short",
       }).format(value),
     /** A `YYYY-MM-DD` day as month and year ("March 2019"). */
-    monthYear: (value: string) =>
-      new Intl.DateTimeFormat(locale, {
-        month: "long",
-        year: "numeric",
-      }).format(fromIsoDate(value)),
+    monthYear,
+    /** The month of a `YYYY-MM-DD` day, with the year where it is not `today`'s. */
+    shortMonth: (value: string, today: string) =>
+      isSameYear(value, today)
+        ? month(Number(value.slice(5, 7)) - 1, "long")
+        : monthYear(value),
     fileSize: (bytes: number) => {
       const value = bytes < 1_000_000 ? bytes / 1000 : bytes / 1_000_000;
       return new Intl.NumberFormat(locale, {

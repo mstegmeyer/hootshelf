@@ -8,9 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { hasHousehold } from "../../data/household.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
@@ -42,7 +40,6 @@ export function MoreScreen() {
   const { t } = useTranslation(["common", "you"]);
   const { user } = useSession();
   const { lines } = useStatus();
-  const household = useLocalData(hasHousehold);
   const { inset, scroll } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
 
@@ -52,16 +49,6 @@ export function MoreScreen() {
       key: "library",
       title: t("common:nav.library"),
       entries: [
-        ...(household
-          ? [
-              {
-                key: "household",
-                icon: "person.2" as const,
-                title: t("common:nav.household"),
-                href: "/more/household" as const,
-              },
-            ]
-          : []),
         {
           key: "locations",
           icon: "mappin.and.ellipse",

@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { listWanted } from "../../data/reading.ts";
@@ -8,9 +7,11 @@ import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
-import { openBook } from "../reading/open-book.ts";
 import { stillWanted } from "../reading/still-wanted.ts";
 import { useSession } from "../session/session.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { TextButton } from "../shell/form-controls.tsx";
+import { openFromPage } from "../shell/open-from-page.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useSyncState } from "../sync/refresh.ts";
@@ -32,11 +33,20 @@ export function useWishlist() {
   return { items: stillWanted(items, useIsCleared()), total };
 }
 
-/** The books one wants to read that are not at hand, and the way to share them. */
-export function OwnWishlist() {
+/**
+ * The books one wants to read that are not at hand, and the way to share them:
+ * the first row of them, or the `whole` list on its own page.
+ */
+export function OwnWishlist({ whole = false }: { whole?: boolean }) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
-  const { t } = useTranslation(["reading", "wishlist", "sync"]);
+  const { t } = useTranslation([
+    "reading",
+    "wishlist",
+    "sync",
+    "people",
+    "phone-people",
+  ]);
   const { items, total } = useWishlist();
   const waiting = useWaitingIds().readings;
   const width = usePaneWidth() - 2 * margin;
@@ -46,7 +56,6 @@ export function OwnWishlist() {
   );
   const coverWidth =
     Math.floor(((width - gap * (columns - 1)) / columns) * 100) / 100;
-  const [expanded, setExpanded] = useState(false);
   const { wishlistSharing } = useSyncState();
   const { data: link } = useWishlistLink({ enabled: total === 0 });
   // An empty list is still shared while a link to it is on.
@@ -67,35 +76,16 @@ export function OwnWishlist() {
       <Text style={styles.toggleText}>{t("wishlist:share")}</Text>
     </Pressable>
   );
-  const count = (
-    <View style={styles.aside}>
-      <Text style={styles.total}>{t("wishlist.total", { count: total })}</Text>
-      {total > columns && (
-        <>
-          <Text style={styles.total}>·</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            onPress={() => setExpanded(!expanded)}
-            style={styles.toggle}
-          >
-            <Text style={styles.toggleText}>
-              {expanded ? t("showLess") : t("showAll")}
-            </Text>
-          </Pressable>
-        </>
-      )}
-    </View>
-  );
-
   return (
-    <Section title={t("wishlist.title")} aside={shareButton || count}>
-      {shareButton && count}
+    <Section title={t("phone-people:wishlist.title")} aside={shareButton}>
+      {wishlistSharing && (
+        <Text style={styles.empty}>{t("phone-people:wishlist.explain")}</Text>
+      )}
       {items.length === 0 ? (
         <Text style={styles.empty}>{t("wishlist.empty")}</Text>
       ) : (
         <View style={styles.grid}>
-          {(expanded ? items : items.slice(0, columns)).map(({ id, book }) => {
+          {(whole ? items : items.slice(0, columns)).map(({ id, book }) => {
             const authors = book.authors.join(", ");
             return (
               <Pressable
@@ -108,7 +98,11 @@ export function OwnWishlist() {
                 ]
                   .filter(Boolean)
                   .join(", ")}
-                onPress={() => openBook(book.id)}
+                onPress={() =>
+                  whole
+                    ? openFromPage("people", book.id)
+                    : openBook(rootPath.people, book.id)
+                }
                 style={({ pressed }) => [
                   { width: coverWidth },
                   pressed && styles.pressed,
@@ -135,6 +129,12 @@ export function OwnWishlist() {
           })}
         </View>
       )}
+      {!whole && items.length > columns && (
+        <TextButton
+          label={t("people:away.showAll", { count: items.length })}
+          onPress={() => router.push("/people/wishlist")}
+        />
+      )}
     </Section>
   );
 }
@@ -157,9 +157,6 @@ const themedStyles = themed((colors) =>
       color: colors.ink,
     },
     author: { fontSize: 12, lineHeight: 18, color: colors.inkMuted },
-    total: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    aside: { flexDirection: "row", alignItems: "center", gap: 6 },
-    toggle: { minHeight: 44, justifyContent: "center" },
     share: {
       minHeight: 44,
       flexDirection: "row",

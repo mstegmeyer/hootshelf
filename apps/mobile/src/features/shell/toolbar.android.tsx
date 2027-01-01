@@ -19,6 +19,9 @@ const symbols: Record<string, AndroidSymbol> = {
   "barcode.viewfinder": "barcode_scanner",
   "square.and.pencil": "edit",
   calendar: "calendar_month",
+  ellipsis: "more_vert",
+  pencil: "edit",
+  "person.badge.plus": "person_add",
 };
 
 const symbolFor = (icon: unknown) =>

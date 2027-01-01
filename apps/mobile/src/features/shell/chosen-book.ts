@@ -3,14 +3,13 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "library" | "reading" | "household" | "loans" | "journal";
+export type BookTab = "library" | "reading" | "people" | "journal";
 
 /** Where each tab begins; its books open below it, see `bookHref`. */
 export const rootPath: Record<BookTab, string> = {
   library: "/",
   reading: "/reading",
-  household: "/more/household",
-  loans: "/loans",
+  people: "/people",
   journal: "/journal",
 };
 const tabs = Object.keys(rootPath) as BookTab[];
@@ -18,8 +17,7 @@ const tabs = Object.keys(rootPath) as BookTab[];
 const chosen: Record<BookTab, string | null> = {
   library: null,
   reading: null,
-  household: null,
-  loans: null,
+  people: null,
   journal: null,
 };
 const listeners = new Set<() => void>();
@@ -29,6 +27,10 @@ let paneShown = false;
 export const tabOfPath = (pathname: string): BookTab =>
   tabs.find((tab) => tab !== "library" && pathname.startsWith(rootPath[tab])) ??
   "library";
+
+/** The address of a book's page in a tab, with the book's id. */
+export const bookRoute = (tab: BookTab) =>
+  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
 
 /** The book each tab shows in its pane, kept while the app runs. */
 export function useChosenBook(tab: BookTab) {

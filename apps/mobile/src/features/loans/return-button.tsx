@@ -16,8 +16,43 @@ const isFinal = (error: Error) => error instanceof LocalRefusal;
  * Marks a loan returned today, offline too, and takes that back while "Undo"
  * is on offer. The lists have the new state at once: `onReturned` is there to
  * keep the button in its place, until `onOver` when nothing can be taken back
- * any more.
+ * any more. `onTakenBack` comes before that, when the loan is open again.
  */
+export function useReturnLoan({
+  loan,
+  onReturned,
+  onTakenBack,
+  onOver,
+}: {
+  loan: LoanItem;
+  onReturned: () => void;
+  onTakenBack?: () => void;
+  onOver: () => void;
+}) {
+  const { t } = useTranslation("loans");
+  const refusal = useLoanRefusal("return");
+  const errorMessage = useErrorMessage();
+  const loanId = loan.id;
+  return useAction({
+    run: async () => {
+      queueChange((db, actor) =>
+        returnLoan(db, actor, { loanId, endedOn: todayIso() }),
+      );
+      onReturned();
+    },
+    undo: async () => {
+      queueChange((db, actor) => reopenLoan(db, actor, { loanId }));
+      onTakenBack?.();
+    },
+    settled: onOver,
+    gone: t("return.done"),
+    isFinal,
+    errorMessage: (error) =>
+      error instanceof LocalRefusal ? refusal(error.code) : errorMessage(error),
+  });
+}
+
+/** `useReturnLoan` as a button in a row. */
 export function ReturnButton({
   loan,
   onReturned,
@@ -28,24 +63,7 @@ export function ReturnButton({
   onOver: () => void;
 }) {
   const { t } = useTranslation("loans");
-  const refusal = useLoanRefusal("return");
-  const errorMessage = useErrorMessage();
-  const loanId = loan.id;
-  const action = useAction({
-    run: async () => {
-      queueChange((db, actor) =>
-        returnLoan(db, actor, { loanId, endedOn: todayIso() }),
-      );
-      onReturned();
-    },
-    undo: async () =>
-      queueChange((db, actor) => reopenLoan(db, actor, { loanId })),
-    settled: onOver,
-    gone: t("return.done"),
-    isFinal,
-    errorMessage: (error) =>
-      error instanceof LocalRefusal ? refusal(error.code) : errorMessage(error),
-  });
+  const action = useReturnLoan({ loan, onReturned, onOver });
   return (
     <View style={styles.place}>
       <ActionButton

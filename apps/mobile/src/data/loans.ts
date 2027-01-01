@@ -29,11 +29,11 @@ export type LoanList = "lent" | "borrowed" | "returned";
 
 function inList(list: LoanList, kept: readonly string[]): SQL | undefined {
   if (list === "returned") {
-    return and(isNotNull(loan.endedOn), notInArray(loan.id, kept));
+    return and(isNotNull(loan.endedOn), notInArray(loan.id, [...kept]));
   }
   return and(
     eq(loan.direction, list),
-    or(isNull(loan.endedOn), inArray(loan.id, kept)),
+    or(isNull(loan.endedOn), inArray(loan.id, [...kept])),
   );
 }
 

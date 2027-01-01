@@ -1414,11 +1414,7 @@ export function editLoan(
         ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
       // The lend that made the loan, or the change of it this one follows.
-      dependsOn: lastWaiting(
-        tx,
-        actor.userId,
-        (c) => isOfLoan(c, loanId),
-      ),
+      dependsOn: lastWaiting(tx, actor.userId, (c) => isOfLoan(c, loanId)),
     };
   });
 }
@@ -1457,10 +1453,7 @@ export function reopenLoan(
     tx.update(loan)
       .set({ endedOn: null })
       .where(
-        and(
-          eq(loan.id, input.loanId),
-          eq(loan.endedOn, change.intent.endedOn),
-        ),
+        and(eq(loan.id, input.loanId), eq(loan.endedOn, change.intent.endedOn)),
       )
       .run();
     return true;

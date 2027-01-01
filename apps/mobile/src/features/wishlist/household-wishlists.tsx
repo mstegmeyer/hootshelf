@@ -15,6 +15,7 @@ import { listHouseholdWishlists } from "../../data/reading.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { Section } from "../books/section.tsx";
 import {
   callServer,
   errorCode,
@@ -23,12 +24,12 @@ import {
 } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText, announce } from "../shell/announce.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   RowButton,
   SecondaryButton,
   useTakesLong,
 } from "../shell/form-controls.tsx";
+import { openFromPage } from "../shell/open-from-page.ts";
 import { Ring } from "../shell/ring.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
@@ -44,15 +45,17 @@ type Book = ReturnType<
 >["items"][number]["wishes"][number]["book"];
 
 /**
- * The other members' wishlists from the phone's copy, with what is taken from
- * the server while it can be reached.
+ * A member's wishlist from the phone's copy, with what is taken from the server
+ * while it can be reached.
  */
-export function HouseholdWishlists() {
+export function HouseholdWishlists({ memberId }: { memberId: string }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["wishlist", "common"]);
   const { t: tReading } = useTranslation("reading");
   const userId = useSession().user?.id ?? "";
-  const lists = useLocalData((db) => listHouseholdWishlists(db, userId)).items;
+  const list = useLocalData((db) =>
+    listHouseholdWishlists(db, userId),
+  ).items.find(({ user }) => user.id === memberId);
   const reachable = useServerReachable();
   const answer = useHouseholdWishlistsAnswer();
   const { refetch } = answer;
@@ -68,15 +71,14 @@ export function HouseholdWishlists() {
         )
       : [],
   );
-  const offersToBuy = lists.some(({ wishes }) =>
-    wishes.some(({ id }) => {
-      const state = states.get(id);
-      return state?.isbn && state.mark !== "taken";
-    }),
-  );
+  if (!list) return null;
+  const offersToBuy = list.wishes.some(({ id }) => {
+    const state = states.get(id);
+    return state?.isbn && state.mark !== "taken";
+  });
 
   return (
-    <>
+    <Section title={tReading("wishlist.title")}>
       {!reachable ? (
         <Text style={styles.banner}>{t("household.offline")}</Text>
       ) : (
@@ -96,33 +98,16 @@ export function HouseholdWishlists() {
           />
         </View>
       )}
-      {lists.length === 0 && (
-        <Text style={styles.hint}>{t("household.empty")}</Text>
-      )}
-      {lists.map(({ user, wishes }) => (
-        <View key={user.id} style={styles.member}>
-          <View style={styles.name}>
-            <View accessible={false} style={styles.avatar}>
-              <Text style={styles.initial}>
-                {user.name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <Text style={styles.memberName} accessibilityRole="header">
-              {user.name}
-            </Text>
-          </View>
-          {wishes.map((wish) => (
-            <WishCard
-              key={wish.id}
-              id={wish.id}
-              book={wish.book}
-              mark={states.get(wish.id)?.mark}
-              isbn={states.get(wish.id)?.isbn ?? null}
-            />
-          ))}
-        </View>
+      {list.wishes.map((wish) => (
+        <WishCard
+          key={wish.id}
+          id={wish.id}
+          book={wish.book}
+          mark={states.get(wish.id)?.mark}
+          isbn={states.get(wish.id)?.isbn ?? null}
+        />
       ))}
-    </>
+    </Section>
   );
 }
 
@@ -178,7 +163,7 @@ function WishCard({
   const { t: tReading } = useTranslation("reading");
   const change = useMarkChange(id);
   const showsRing = useTakesLong(change.isPending);
-  const open = () => openBook(rootPath.household, book.id);
+  const open = () => openFromPage("people", book.id);
   const askToFree = () =>
     Alert.alert(
       t("freeConfirm.title"),
@@ -320,24 +305,6 @@ const themedStyles = themed((colors) =>
     failed: { gap: 8 },
     intro: { gap: 8 },
     note: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
-    member: { gap: 10 },
-    name: { flexDirection: "row", alignItems: "center", gap: 10 },
-    avatar: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.accentTint,
-    },
-    initial: { fontSize: 12, fontWeight: "600", color: colors.accentHover },
-    memberName: {
-      flexShrink: 1,
-      ...titleFont,
-      fontSize: 18,
-      lineHeight: 24,
-      color: colors.ink,
-    },
     card: {
       flexDirection: "row",
       gap: 14,

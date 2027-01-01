@@ -8,6 +8,7 @@ import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
 import {
   type BookTab,
+  bookRoute,
   chooseBook,
   rootPath,
   setPaneShown,
@@ -24,9 +25,6 @@ import {
   PaneWidthProvider,
   usePaneWidth,
 } from "./pane-width.tsx";
-
-const bookRoute = (tab: BookTab) =>
-  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
 
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on

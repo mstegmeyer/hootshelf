@@ -20,14 +20,17 @@ import { offerLoanReminders } from "./reminders.ts";
 
 /** Lends one copy; follows the web's lend dialog. */
 export function LendSheet() {
-  const { bookId, copyId } = useLocalSearchParams<{
+  const { bookId, copyId, contactId } = useLocalSearchParams<{
     bookId: string;
     copyId: string;
+    contactId?: string;
   }>();
   const { t } = useTranslation(["loans", "books", "common"]);
   const refusalMessage = useLoanRefusal("lend");
   const book = useLocalData((db) => getBook(db, bookId));
-  const [person, setPerson] = useState<PersonChoice | null>(null);
+  const [person, setPerson] = useState<PersonChoice | null>(
+    contactId ? { id: contactId } : null,
+  );
   const [startedOn, setStartedOn] = useState(() => toIsoDate(new Date()));
   const [dueOn, setDueOn] = useState<string | null>(null);
   const [note, setNote] = useState("");
