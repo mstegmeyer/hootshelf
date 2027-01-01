@@ -42,8 +42,9 @@ export function useFirstSign({
 }): boolean {
   const [found, setFound] = useState(false);
   const known = useRef<Set<string>>(null);
+  const [openedAt] = useState(() => Date.now());
   const { queryKey, queryFn } = signs[kind];
-  const { data, isFetchedAfterMount } = useQuery({
+  const { data, dataUpdatedAt } = useQuery({
     queryKey,
     queryFn: queryFn as unknown as () => Promise<{
       items: { id: string; lastUsedAt?: number | null }[];
@@ -54,7 +55,7 @@ export function useFirstSign({
 
   if (!found && data) {
     // An older answer from the cache would take a phone for new.
-    if (isFetchedAfterMount) {
+    if (dataUpdatedAt >= openedAt) {
       known.current ??= new Set(data.items.map((item) => item.id));
     }
     const shownUp = data.items.some((item) =>
