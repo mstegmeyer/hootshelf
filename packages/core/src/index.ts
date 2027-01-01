@@ -74,6 +74,7 @@ export {
   plannedCount,
   suggestedGoal,
 } from "./goal.ts";
+export { type GoalMeaning, goalMeaning } from "./goal-meaning.ts";
 export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,
@@ -113,6 +114,7 @@ export {
   minSearchLetters,
   searchWords,
 } from "./line-search.ts";
+export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export {
