@@ -164,7 +164,7 @@ export function FileCard({
         <h2
           ref={heading}
           tabIndex={-1}
-          className="font-semibold font-serif text-2xl"
+          className="font-semibold font-serif text-2xl outline-none"
         >
           {t("add:added.library", { title: done.bookTitle })}
         </h2>

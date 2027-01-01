@@ -463,7 +463,7 @@ export function AddCard({
         <h2
           ref={heading}
           tabIndex={-1}
-          className="font-semibold font-serif text-2xl"
+          className="font-semibold font-serif text-2xl outline-none"
         >
           {added.message}
         </h2>
@@ -528,7 +528,7 @@ export function AddCard({
             <h2
               ref={heading}
               tabIndex={-1}
-              className="mt-2 font-semibold font-serif text-[22px] leading-7"
+              className="mt-2 font-semibold font-serif text-[22px] leading-7 outline-none"
             >
               {candidate.title}
             </h2>

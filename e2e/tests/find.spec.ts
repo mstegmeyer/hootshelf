@@ -775,3 +775,31 @@ test("a press on a row lasts while the catalogues answer", async ({ page }) => {
     "by hand",
   );
 });
+
+test("the card's heading takes the focus without a ring", async ({ page }) => {
+  await setupAdmin(page);
+  await page.route("**/api/v1/metadata/search?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            title: "Momo",
+            authors: [],
+            isbn13: null,
+            publishedYear: null,
+            coverPreviewUrl: null,
+            matches: [],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/library");
+  await find(page, "momo");
+  await expect(option(page, /Momo/)).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  const heading = dialog(page).getByRole("heading", { name: "Momo" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("outline-style", "none");
+});
