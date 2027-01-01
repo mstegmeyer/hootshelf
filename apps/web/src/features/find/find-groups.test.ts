@@ -132,6 +132,10 @@ describe("findGroups", () => {
       catalogueSilent: true,
     });
     expect(result.map((group) => group.heading)).toEqual(["yours", "silent"]);
+    expect(result[1]?.hits.map((hit) => hit.key)).toEqual([
+      "by-hand",
+      "ask-catalogues",
+    ]);
   });
 
   test("commands are those that match", () => {

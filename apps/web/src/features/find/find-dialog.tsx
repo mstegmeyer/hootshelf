@@ -69,6 +69,7 @@ const commandIcons: Record<string, LucideIcon> = {
   goal: Target,
   genres: Tag,
   retry: RotateCw,
+  "ask-catalogues": RotateCw,
 };
 
 declare module "@tanstack/react-router" {
@@ -571,6 +572,7 @@ function Results({
 
   const run = (key: string) => {
     if (key === "retry") return found.retry();
+    if (key === "ask-catalogues") return found.catalogues.retry();
     if (key === "lend") return onLeave("lend");
     if (key === "hand") {
       const isbn = normalizeIsbn(found.q);
@@ -717,7 +719,7 @@ function Results({
         return {
           label:
             label ||
-            (key === "retry"
+            (key === "retry" || key === "ask-catalogues"
               ? t("common:errors.retry")
               : t("find:enterByHand")),
           icon: <Icon aria-hidden size={18} className="shrink-0" />,
@@ -766,7 +768,7 @@ function Results({
     ? last.current.flatMap((group) => {
         const hits = group.hits.filter((hit) =>
           hit.kind === "command"
-            ? hit.command.key === "hand" || hit.command.key === "retry"
+            ? ["hand", "retry", "ask-catalogues"].includes(hit.command.key)
             : hit.kind !== "all" && hit.kind !== "person",
         );
         return hits.length > 0 ? [{ ...group, hits }] : [];

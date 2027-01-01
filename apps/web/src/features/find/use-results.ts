@@ -61,6 +61,7 @@ function useCatalogues(q: string) {
     looking,
     silent: isOffline || (due && query.isError && !looking),
     candidates: (due && query.data) || [],
+    retry: () => void query.refetch(),
     settled: ask === null || isOffline || (due && !query.isPending),
   };
 }

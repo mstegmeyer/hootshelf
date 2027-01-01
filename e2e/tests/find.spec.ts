@@ -472,6 +472,28 @@ test("the Library's link looks the words up in the catalogues", async ({
   ).toBeVisible();
 });
 
+test("Try again asks the catalogues that did not answer", async ({ page }) => {
+  await setupAdmin(page);
+  let isDown = true;
+  await page.route("**/api/v1/metadata/search?*", (route) =>
+    isDown ? route.abort() : route.fallback(),
+  );
+  await page.goto("/library");
+  await find(page, "Der Vorleser");
+  await expect(option(page, "Try again")).toBeVisible();
+
+  isDown = false;
+  await option(page, "Try again").click();
+
+  await expect(
+    dialog(page)
+      .getByRole("group", { name: "Add to your library" })
+      .getByRole("option", { name: /Der Vorleser/ })
+      .first(),
+  ).toBeVisible();
+  await expect(option(page, "Try again")).toHaveCount(0);
+});
+
 test("a late answer for the words before is not shown", async ({ page }) => {
   await setupAdmin(page);
   let answer = () => {};

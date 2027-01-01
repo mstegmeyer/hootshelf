@@ -227,8 +227,17 @@ export function findGroups(input: FindInput): Group[] {
       },
     ]);
   }
-  if (input.catalogueSilent) add("silent", [byHand]);
-  else if (
+  if (input.catalogueSilent) {
+    // Below typing it by hand, which Enter keeps taking.
+    add("silent", [
+      byHand,
+      {
+        key: "ask-catalogues",
+        kind: "command",
+        command: { key: "ask-catalogues", label: "" },
+      },
+    ]);
+  } else if (
     !input.ownFailed &&
     input.settled &&
     yours.length + wished.length + found.length === 0 &&
