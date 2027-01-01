@@ -7,6 +7,8 @@ export default defineConfig({
       "modules/home-widget/plugin.test.ts",
       "plugins/**/*.test.ts",
       "src/features/add/adding.test.ts",
+      "src/features/add/from-candidate.test.ts",
+      "src/features/find/borrowing.test.ts",
       "src/features/add/opens.test.ts",
       "src/features/add/take-back.test.ts",
       "src/features/add/tell-added.test.ts",

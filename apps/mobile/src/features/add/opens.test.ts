@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { opens } from "./opens.ts";
+import { findParams, opens } from "./opens.ts";
 
 test("a file, also with an ISBN in the address", () => {
   expect(opens({ tab: "upload", isbn: "9780306406157" })).toEqual({
@@ -42,4 +42,13 @@ test("never an empty card by itself: Find", () => {
   expect(opens({ own: "borrowed" })).toEqual({ kind: "find" });
   // The entry has left the list.
   expect(opens({ entry: "3" })).toEqual({ kind: "find" });
+});
+
+test("Find opens with the keyboard up, unless it has words already", () => {
+  expect(findParams()).toMatchObject({ search: "1" });
+  expect(findParams("borrowed")).toMatchObject({
+    own: "borrowed",
+    search: "1",
+  });
+  expect(findParams(undefined, "Momo")).toEqual({ q: "Momo" });
 });

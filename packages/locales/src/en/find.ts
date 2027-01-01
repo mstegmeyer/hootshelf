@@ -1,4 +1,6 @@
 const find = {
+  borrowing: "You are adding a borrowed book",
+  stopBorrowing: "Stop adding a borrowed book",
   title: "Find or add",
   scan: "Scan",
   scanStack: "Scan a stack",

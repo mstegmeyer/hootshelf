@@ -23,3 +23,7 @@ export function opens(params: AddParams, listed?: string) {
   if (params.lookupIsbn || params.title) return { kind: "lookup" as const };
   return { kind: "find" as const };
 }
+
+/** Find in place of the card: with the words, else ready to type them. */
+export const findParams = (own?: string, q?: string) =>
+  q ? { own, q } : { own, search: "1" };

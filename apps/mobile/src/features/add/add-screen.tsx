@@ -24,7 +24,7 @@ import { bookKey, isAdding, subscribeAdding } from "./adding.ts";
 import { FileScreen } from "./file-screen.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { handedCandidate } from "./open-add-card.ts";
-import { type AddParams, opens } from "./opens.ts";
+import { type AddParams, findParams, opens } from "./opens.ts";
 import { Waiting } from "./waiting.tsx";
 
 /**
@@ -140,7 +140,7 @@ function LookedUp({
 function ToFind({ own, q }: { own?: string; q?: string }) {
   useEffect(() => {
     if (router.canDismiss()) router.dismissAll();
-    router.navigate({ pathname: "/find", params: { own, q } });
+    router.navigate({ pathname: "/find", params: findParams(own, q) });
   }, [own, q]);
   return null;
 }
