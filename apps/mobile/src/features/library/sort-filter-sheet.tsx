@@ -59,6 +59,7 @@ export function SortFilterSheet() {
   const covered = useCoveredHeight(sheet);
   const maxHeight = `${100 * useShownShare()}%` as const;
   const list = useRef<ScrollViewInstance>(null);
+  const [footHeight, setFootHeight] = useState(0);
   // Once more when the list ends above Android's keyboard: until then it may
   // be too short below the field to go that far. A frame later, because Android
   // itself then takes the field to the list's end, with its hits out of sight.
@@ -76,7 +77,12 @@ export function SortFilterSheet() {
     >
       <ScrollView
         ref={list}
-        contentContainerStyle={[styles.content, sides]}
+        contentContainerStyle={[
+          styles.content,
+          sides,
+          // iOS stretches a sheet's list to all of the sheet, below the foot too.
+          process.env.EXPO_OS === "ios" && { paddingBottom: 16 + footHeight },
+        ]}
         // Or a drag down moves Android's sheet instead of the list.
         nestedScrollEnabled
         onFocus={() => showHits(list.current)}
@@ -125,7 +131,7 @@ export function SortFilterSheet() {
           </View>
         </View>
       </ScrollView>
-      <ShowBooks hidden={covered > 0} />
+      <ShowBooks hidden={covered > 0} onHeight={setFootHeight} />
     </View>
   );
 }
@@ -166,7 +172,13 @@ function showHits(list: ScrollViewInstance | null) {
  * The foot of the sheet, which says how many books the filters leave. Its
  * number is announced also while it is `hidden` to leave the keyboard the room.
  */
-function ShowBooks({ hidden }: { hidden: boolean }) {
+function ShowBooks({
+  hidden,
+  onHeight,
+}: {
+  hidden: boolean;
+  onHeight: (height: number) => void;
+}) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const { bottom } = useSafeAreaInsets();
@@ -178,7 +190,10 @@ function ShowBooks({ hidden }: { hidden: boolean }) {
   useAnnounce(query !== atFirst && label);
   if (hidden) return null;
   return (
-    <View style={[styles.foot, sides, { paddingBottom: bottom + 12 }]}>
+    <View
+      onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
+      style={[styles.foot, sides, { paddingBottom: bottom + 12 }]}
+    >
       <PrimaryButton label={label} onPress={() => router.back()} />
     </View>
   );
@@ -383,6 +398,7 @@ const themedStyles = themed((colors) =>
     foot: {
       ...readableColumn,
       paddingTop: 8,
+      backgroundColor: colors.surface,
     },
   }),
 );
