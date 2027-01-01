@@ -1629,6 +1629,42 @@ test("“Want to read” over the last page keeps the review from before", async
   });
 });
 
+test("“Abandoned” wins over a last page that the card does not show yet", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const reloaded = Promise.withResolvers<void>();
+  let isSaved = false;
+  await page.route(`**/api/v1/reading/books/${book.id}`, async (route) => {
+    if (isSaved && route.request().method() === "GET") await reloaded.promise;
+    await route.continue();
+  });
+  await page.route(progressOf, async (route) => {
+    const response = await route.fetch();
+    isSaved = true;
+    await route.fulfill({ response });
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await statusButton(page, "Abandoned").click();
+  await expect(toasts(page)).toContainText("Gave up “Dune”");
+  reloaded.resolve();
+  await expect(statusButton(page, "Abandoned")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  expect(await readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+});
+
 for (const { name, change, entries } of [
   {
     name: "another page",

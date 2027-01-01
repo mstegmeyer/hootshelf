@@ -455,6 +455,20 @@ describe("waiting for a move", () => {
     expect(finished).not.toHaveBeenCalled();
   });
 
+  it("answers with the last page until the screen shows the finish", async () => {
+    const { saver, move, finished, pass } = setup();
+    const refreshed = Promise.withResolvers<void>();
+    saver.update({ refresh: () => refreshed.promise });
+    move("a", 300);
+    await pass();
+    expect(finished).toHaveBeenCalledOnce();
+    const last = { entry: at("a", 300), state: { status: "read" } };
+    await expect(saver.arrive()).resolves.toEqual(last);
+    refreshed.resolve();
+    await pass();
+    await expect(saver.arrive()).resolves.toBeNull();
+  });
+
   it("tells of the finish when the last page is tried again by hand", async () => {
     const { saver, move, add, finished, pass } = setup();
     add.mockImplementationOnce(() => Promise.reject(new Error("refused")));

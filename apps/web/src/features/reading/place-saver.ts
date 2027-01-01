@@ -149,6 +149,8 @@ function createSignal() {
 export function createPlaceSaver<State extends object>(first: Given<State>) {
   let given = first;
   let last: Move<State> | null = null;
+  /** The last page, until the screen shows that it has finished the book. */
+  let finishing: Move<State> | null = null;
   let view = nothing;
   let turn: Promise<unknown> = Promise.resolve();
   const hurry = createSignal();
@@ -189,6 +191,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
   const refresh = (move: Move<State>) =>
     void given.refresh().then(() => {
       move.isRefreshed = true;
+      if (move === finishing) finishing = null;
       if (move === last) show();
     });
 
@@ -239,6 +242,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
         follow(null);
       }
       move.finished = finished;
+      finishing = move;
       if (!move.isAwaited) given.finished(finished);
       return;
     }
@@ -364,10 +368,11 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
      * Resolves once the last move is through, which is then for good. One that
      * has failed is tried again, unless that cannot help: then it is given up
      * for whatever waits here. Rejects when it fails now. Answers with the last
-     * page when that has finished the book, which nobody was told then.
+     * page when that has finished the book and the screen does not show it yet.
+     * Nobody was told of a finish that was waited for.
      */
     async arrive(): Promise<LastPage<State> | null> {
-      const move = last;
+      const move = last ?? finishing;
       if (
         move?.error &&
         move.action.view().phase === "failed" &&
