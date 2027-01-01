@@ -72,6 +72,8 @@ export type Extras = {
   note?: string;
   /** Starts reading it on this day. */
   startedOn?: string;
+  /** Where this one goes, instead of the hook's ownership. */
+  owned?: Ownership;
 };
 
 export type Save = Extras &
@@ -179,18 +181,19 @@ export function useAddBook({
     return true;
   };
 
-  const finish = (added: AddedBook) => {
-    rememberLocation(current.locationId);
+  const finish = (added: AddedBook, target: Ownership) => {
+    rememberLocation(target.locationId);
     refresh();
     onAdded(added);
   };
 
   const save = useMutation({
     mutationFn: async (request: Save): Promise<Outcome> => {
+      const target = request.owned ?? current;
       // A person the server may not know by id yet goes by name.
-      const owned = current.person
-        ? { ...current, person: lastingContact(localDb, current.person) }
-        : current;
+      const owned = target.person
+        ? { ...target, person: lastingContact(localDb, target.person) }
+        : target;
       const { note, startedOn } = request;
       if (request.kind === "create") {
         const { cover } = request;
@@ -339,18 +342,21 @@ export function useAddBook({
       }
       return added;
     },
-    onSuccess: ({ statusKept, ...made }) => {
-      finish({
-        newBook: false,
-        copyIds: [],
-        files: [],
-        ...made,
-        message: statusKept
-          ? t("add.statusKept", { title: made.title })
-          : t("add.added", { title: made.title }),
-      });
-      if (!ebook && current.kind === "borrowed") {
-        void offerLoanReminders(current.dueOn ?? null);
+    onSuccess: ({ statusKept, ...made }, { owned: target = current }) => {
+      finish(
+        {
+          newBook: false,
+          copyIds: [],
+          files: [],
+          ...made,
+          message: statusKept
+            ? t("add.statusKept", { title: made.title })
+            : t("add.added", { title: made.title }),
+        },
+        target,
+      );
+      if (!ebook && target.kind === "borrowed") {
+        void offerLoanReminders(target.dueOn ?? null);
       }
     },
   });
