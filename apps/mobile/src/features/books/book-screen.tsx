@@ -432,7 +432,7 @@ function Details({ book }: { book: BookDetail }) {
 }
 
 /**
- * "Remove from library…": removes the book with all its copies and files,
+ * "Remove from library": removes the book with all its copies and files,
  * offline too. As on the web, it asks only when files are deleted with it, and
  * otherwise offers "Undo", also here for whoever opens the book again. A book
  * somebody has read or borrowed stays in the reading histories.
@@ -488,9 +488,10 @@ function RemoveBook({
       ],
     );
 
+  const asks = book.files.length > 0;
   const press = () => {
     if (book.copies.some((copy) => copy.loan)) return tellLent();
-    if (book.files.length > 0) return confirm();
+    if (asks) return confirm();
     hold(book);
     onLeave();
   };
@@ -504,7 +505,7 @@ function RemoveBook({
       <View style={styles.remove}>
         <TextButton
           ref={button}
-          label={t("remove.action")}
+          label={t(asks ? "remove.action" : "remove.actionNow")}
           danger
           onPress={press}
         />
