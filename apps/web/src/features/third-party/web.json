@@ -110,10 +110,6 @@
         "url": "https://www.npmjs.com/package/@radix-ui/react-primitive"
       },
       {
-        "name": "@radix-ui/react-radio-group",
-        "url": "https://www.npmjs.com/package/@radix-ui/react-radio-group"
-      },
-      {
         "name": "@radix-ui/react-roving-focus",
         "url": "https://www.npmjs.com/package/@radix-ui/react-roving-focus"
       },
