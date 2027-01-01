@@ -1,13 +1,14 @@
 # A book's page and series
 
-A book's page shows your reading, what the rest of the household made of it,
-and under "Copies and files" the copies with their places and the e-book and
-audiobook files. "Read" and "Listen" at the top open the book, "Add" adds a copy
-or a file, and each row's "…" menu holds what else you can do with it.
+A book's page starts with the cover in its own colour: where the book stands,
+your status and the next thing to do, such as **Read**, **Listen**, **Log
+pages** or **It is here now**. The faces beside the title say who at home has
+the book open or has rated it. In the browser, "…" beside the buttons edits the
+details, changes the cover and removes the book, and under "Copies and files"
+"Add" adds a copy or a file.
 
-In the phone apps the page starts with the cover in its own colour, where the
-book stands, your status and the next thing to do. A tap on the place moves the
-book, and the copies and files are under "In this house".
+In the phone apps, a tap on the place moves the book, and the copies and files
+are under "In this house".
 
 ![A book's page with its copies, the reader's progress and what the rest of the household read](images/book.webp)
 
@@ -18,7 +19,7 @@ book, and the copies and files are under "In this house".
 
 ## Changing the details
 
-In the web app, "Edit details" is where you correct a book's title, authors,
+In the web app, "Edit details" in the "…" menu is where you correct a book's title, authors,
 genre, series, ISBN and the rest. When the book has an ISBN, **Load details from
 the catalogue** there looks it up again and replaces title, authors, cover,
 genre, the copies' format and the other details with what the

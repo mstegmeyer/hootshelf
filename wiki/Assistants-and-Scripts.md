@@ -113,8 +113,9 @@ use the web app there.
 
 Check what an assistant did, and correct it in the web app:
 
-- **A book added by mistake:** on its page, **Remove from library**. For a
-  borrowed book, use **Delete this entry** in the "…" menu of the loan instead, and for one that
+- **A book added by mistake:** on its page, **Remove from library** in the "…"
+  menu. For a borrowed book, use **Delete this entry** in the "…" menu of the
+  loan instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.
 - **A file added by mistake:** on the book's page, **Remove this file** (for an
@@ -140,11 +141,11 @@ Check what an assistant did, and correct it in the web app:
 - **Progress:** **Update progress** on the book's page, in the web app the pencil
   above the bar, lists what was logged, and you can remove an entry there. On a
   book marked as read, take that back first (next point).
-- **A book marked as read:** **Not finished yet** in the "…" menu of the
-  **Reading** card. Change a rating or note under
+- **A book marked as read:** **Not finished yet** in the menu of the status
+  button on the book's page. Change a rating or note under
   **Rating, note, format and dates**.
 - **Another wrong status:** **Clear status** in the same menu. For ten seconds,
-  **Undo** in the card brings it back with everything that belongs to it.
+  **Undo** at the top of the page brings it back with everything that belongs to it.
 
 ## What the assistant's company sees
 
