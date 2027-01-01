@@ -137,14 +137,17 @@ export function TodayPage() {
             onRetry={() => void current.refetch()}
           />
         ) : shown ? (
-          <Hero
-            item={shown}
-            moving={moving.length > 0}
-            onFinish={() => stage.choose(shown.book.id, false)}
-            others={
-              <Others items={others} moving={moving} onChoose={putOnStage} />
-            }
-          />
+          // The others come below the book, and above it where there is room.
+          <div className="flex flex-col">
+            <Hero
+              item={shown}
+              moving={moving.length > 0}
+              onFinish={() => stage.choose(shown.book.id, false)}
+              others={
+                <Others items={others} moving={moving} onChoose={putOnStage} />
+              }
+            />
+          </div>
         ) : (
           items && <NothingOpen onStart={(id) => stage.choose(id, true)} />
         )}
@@ -185,7 +188,7 @@ function Others({
   if (items.length === 0) return null;
   const more = items.length - besides;
   return (
-    <ul className="mt-6 flex items-end gap-3 @[900px]:absolute @[900px]:top-9 @[900px]:right-10 @[900px]:mt-0">
+    <ul className="@[900px]:-order-1 @[900px]:-mt-11 mt-6 flex items-end gap-3 @[900px]:mb-6 @[900px]:self-end">
       {items.slice(0, besides).map(({ book, page, time }) => {
         const total = time !== null ? book.duration : book.pageCount;
         const share = total ? Math.min(1, (time ?? page ?? 0) / total) : 0;
