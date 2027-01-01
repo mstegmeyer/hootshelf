@@ -263,6 +263,9 @@ function Player({
 
   return (
     <View
+      // Flattened, it lies beside the page, and iOS takes it for a header that
+      // leaves the page no height.
+      collapsable={false}
       style={[styles.sheet, { paddingBottom: writing ? keyboard : 0 }]}
       onLayout={({ nativeEvent: { layout } }) =>
         setSize({ height: layout.height, width: layout.width })
