@@ -30,6 +30,8 @@ import {
 
 const isCopyLent = (error: Error): error is ApiError =>
   error instanceof ApiError && error.code === "copy_lent";
+const isFolderAway = (error: Error) =>
+  error instanceof ApiError && error.code === "folder_unavailable";
 
 /** What there is to say about books that could not go. */
 export function useRemovalTexts() {
@@ -199,6 +201,12 @@ export function useHoldContents(book: BookDetail) {
           else toast({ message: t("ebook.isBack", { title: book.title }) });
         },
         refresh,
+        errorMessage: (error) => {
+          if (!isFolderAway(error)) return errorMessage(error);
+          return file.format === "audio"
+            ? t("ebook.audiobookFolderAway")
+            : t("ebook.folderAway");
+        },
       }),
   };
 }

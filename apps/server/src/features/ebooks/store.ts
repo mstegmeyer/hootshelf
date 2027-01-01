@@ -18,6 +18,7 @@ import { findBook } from "../books/find.ts";
 import { estimatePageCount, fillPageCount } from "../books/page-count.ts";
 import { getFilePatterns } from "../file-patterns/service.ts";
 import {
+  assertFolderThere,
   assertFormatFree,
   assertNotInLibrary,
   type Expected,
@@ -566,6 +567,7 @@ export function removeEbook(
   return inTurn(bookId, async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
+    if (missing) assertFolderThere(db, ebookDir, file);
     await undoLeftOver(db, ebookDir, file.id);
     if (missing && existsSync(join(ebookDir, file.path))) return false;
     if (!isOfAnother(db, ebookDir, file)) {

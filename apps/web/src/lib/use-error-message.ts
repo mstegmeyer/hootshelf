@@ -72,6 +72,7 @@ export const errorHandling = {
   offset_mismatch: "screen",
   invalid_pattern: "screen",
   files_moving: "screen",
+  folder_unavailable: "screen",
   sync_format_unsupported: "generic",
   invalid_credentials: "screen",
   wrong_password: "screen",

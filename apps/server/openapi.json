@@ -1651,6 +1651,7 @@
                   "offset_mismatch",
                   "invalid_pattern",
                   "files_moving",
+                  "folder_unavailable",
                   "sync_format_unsupported",
                   "invalid_credentials",
                   "wrong_password",
@@ -9529,7 +9530,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false.",
+        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false. With `missing`, 503 `folder_unavailable` while the folder of all e-books or audiobooks is away, or empty although it should hold others too, as when a network disk is not mounted; nothing is removed then.",
         "parameters": [
           {
             "in": "path",
@@ -9634,6 +9635,16 @@
               }
             },
             "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The folder with the files cannot be reached"
           }
         },
         "summary": "Remove a file",
