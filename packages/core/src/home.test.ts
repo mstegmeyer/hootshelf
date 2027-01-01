@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeOf } from "./home.ts";
+import { homeOf, topEntry } from "./home.ts";
 
 const place = (id: string, parentId: string | null = null) => ({
   id,
@@ -29,5 +29,40 @@ describe("homeOf", () => {
     ];
     expect(homeOf(places)).toBeUndefined();
     expect(homeOf([])).toBeUndefined();
+  });
+});
+
+it("a place moves to the top, and with a home into it as a room", () => {
+  const place = (id: string, parentId: string | null) => ({ id, parentId });
+  const rooms = [place("Living room", null), place("Study", null)];
+  expect(topEntry([...rooms, place("Shelf", "Study")], "Shelf")).toEqual({
+    to: null,
+    own: false,
+  });
+
+  const home = [
+    place("Home", null),
+    place("Living room", "Home"),
+    place("Shelf", "Living room"),
+  ];
+  expect(topEntry(home, "Shelf")).toBeNull();
+  expect(topEntry(home, "Living room")).toBeNull();
+  expect(topEntry(home, "Home")).toBeNull();
+  const roomy = [...home, place("Box", "Shelf"), place("Study", "Home")];
+  expect(topEntry(roomy, "Shelf")).toEqual({ to: "Home", own: true });
+});
+
+it("no place moves out to be a room if that would end the home", () => {
+  const place = (id: string, parentId: string | null) => ({ id, parentId });
+  const places = [
+    place("Home", null),
+    place("Living room", "Home"),
+    place("Shelf A", "Living room"),
+    place("Study", "Home"),
+  ];
+  expect(topEntry(places, "Shelf A")).toBeNull();
+  expect(topEntry([...places, place("Drawer", "Study")], "Shelf A")).toEqual({
+    to: "Home",
+    own: true,
   });
 });
