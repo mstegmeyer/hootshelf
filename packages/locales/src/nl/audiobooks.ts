@@ -25,11 +25,7 @@ export default {
     fromImport: "Uit de importmap",
     importEmpty:
       "Er staat niets klaar. Kopieer een luisterboek naar de map _import in de luisterboekenmap op de server.",
-    importMany: "Veel luisterboeken? Importeer ze uit de map op de server.",
     reading: "De bestanden worden gelezen…",
-    withAudiobook: "Met het luisterboek {{name}} ({{length}})",
-    leaveOut: "Luisterboek weglaten",
-    replaceTitle: "Het luisterboek vervangen?",
     replaceText:
       "Dit boek heeft al een luisterboek. Als je het vervangt, worden de oude bestanden verwijderd. Je plek in het boek blijft bewaard.",
     added: "Luisterboek toegevoegd",

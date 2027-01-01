@@ -13,8 +13,6 @@ export default {
   empty: {
     returned: "Todavía no se ha devuelto ningún préstamo.",
   },
-  borrowedNote:
-    "Los libros que tomas prestados no forman parte de tu biblioteca. Cuando los devuelves, siguen en tu historial de lectura.",
   columns: {
     book: "Libro",
   },

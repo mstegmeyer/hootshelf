@@ -25,12 +25,7 @@ export default {
     fromImport: "Depuis le dossier d’import",
     importEmpty:
       "Rien en attente. Sur le serveur, copiez un livre audio dans le dossier _import du dossier des livres audio.",
-    importMany:
-      "Beaucoup de livres audio ? Importez-les depuis le dossier du serveur.",
     reading: "Analyse des fichiers…",
-    withAudiobook: "Avec le livre audio {{name}} ({{length}})",
-    leaveOut: "Ne pas inclure le livre audio",
-    replaceTitle: "Remplacer le livre audio ?",
     replaceText:
       "Ce livre a déjà une version audio. Si vous la remplacez, ses fichiers seront supprimés ; votre position sera conservée.",
     added: "Livre audio ajouté",

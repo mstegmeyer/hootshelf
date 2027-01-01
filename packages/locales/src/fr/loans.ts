@@ -13,8 +13,6 @@ export default {
   empty: {
     returned: "Aucun livre n’a encore été rendu.",
   },
-  borrowedNote:
-    "Les livres empruntés ne font pas partie de votre bibliothèque. Une fois rendus, ils restent dans votre historique de lecture.",
   columns: {
     book: "Livre",
   },

@@ -13,8 +13,6 @@ export default {
   empty: {
     returned: "Er is nog niets teruggebracht.",
   },
-  borrowedNote:
-    "Geleende boeken horen niet bij je bibliotheek. Nadat je ze hebt teruggebracht, blijven ze in je leesgeschiedenis staan.",
   columns: {
     book: "Boek",
   },
