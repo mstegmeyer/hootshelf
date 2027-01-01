@@ -219,7 +219,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 8,
     },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
-    pressed: { backgroundColor: colors.sidebar },
+    pressed: { backgroundColor: colors.raised },
     text: { flex: 1 },
     title: {
       fontSize: 15,

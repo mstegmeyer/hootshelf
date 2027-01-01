@@ -48,7 +48,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
     },
     pressed: { backgroundColor: colors.border },
     text: { flex: 1 },

@@ -84,7 +84,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 8,
       paddingHorizontal: 14,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
     },
     insideText: { flex: 1 },
     insideLabel: { fontSize: 15, lineHeight: 20, color: colors.ink },

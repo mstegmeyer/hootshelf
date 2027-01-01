@@ -846,7 +846,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
       gap: 4,
     },
     noticeTitle: {
@@ -865,7 +865,7 @@ const themedStyles = themed((colors) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
     },
-    resultPressed: { backgroundColor: colors.sidebar },
+    resultPressed: { backgroundColor: colors.raised },
     resultText: { flex: 1 },
     resultTitle: {
       fontSize: 14,
@@ -882,7 +882,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 2,
       borderRadius: 999,
       overflow: "hidden",
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
       fontSize: 12,
       fontWeight: "500",
       color: colors.accent,

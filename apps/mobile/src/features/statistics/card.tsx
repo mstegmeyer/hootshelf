@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useCard } from "../shell/card.ts";
 
 export function Card({
   title,
@@ -13,7 +14,7 @@ export function Card({
 }) {
   const styles = useThemed(themedStyles);
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, useCard()]}>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
           {title}
@@ -27,14 +28,7 @@ export function Card({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    card: {
-      gap: 14,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
+    card: { gap: 14, padding: 14 },
     header: {
       flexDirection: "row",
       alignItems: "center",

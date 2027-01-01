@@ -19,6 +19,7 @@ import Animated, {
   useReducedMotion,
   withSpring,
 } from "react-native-reanimated";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { createPressGuard } from "./press-guard.ts";
 import { Ring } from "./ring.tsx";
@@ -367,7 +368,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       borderWidth: 1,
       borderColor: colors.control,
-      borderRadius: 10,
+      borderRadius: corners.control,
       backgroundColor: colors.surface,
       fontSize: 16,
       color: colors.ink,
@@ -378,7 +379,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 6,
       paddingHorizontal: 12,
       marginTop: 4,
-      borderRadius: 12,
+      borderRadius: corners.control,
       backgroundColor: colors.accent,
       alignItems: "center",
       justifyContent: "center",
@@ -412,7 +413,7 @@ const themedStyles = themed((colors) =>
       minHeight: 44,
       paddingVertical: 6,
       paddingHorizontal: 14,
-      borderRadius: 10,
+      borderRadius: corners.control,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",

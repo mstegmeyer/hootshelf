@@ -40,8 +40,8 @@ const themedOptions = themed(
         ...(colors === darkColors ? DarkTheme : DefaultTheme),
         colors: {
           primary: colors.accent,
-          background: colors.ground,
-          card: colors.ground,
+          background: colors.surface,
+          card: colors.surface,
           text: colors.ink,
           border: colors.border,
           notification: colors.danger,
@@ -69,7 +69,7 @@ const themedOptions = themed(
         headerShown: true,
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
-        contentStyle: { backgroundColor: colors.ground },
+        contentStyle: { backgroundColor: colors.surface },
       },
       // The full audiobook player: a sheet as high as its controls, swiped down to
       // hide; the mini player's stop button is what ends listening.
@@ -90,8 +90,14 @@ const themedOptions = themed(
         headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
+        // iOS 26 shows no large title over a header with a colour.
+        headerStyle:
+          process.env.EXPO_OS === "android"
+            ? { backgroundColor: colors.ground }
+            : undefined,
         contentStyle: { backgroundColor: colors.ground },
       },
+      ground: { backgroundColor: colors.ground },
       surface: { backgroundColor: colors.surface },
     }) as const,
 );
@@ -124,6 +130,7 @@ export default function RootLayout() {
     modal,
     playerSheet,
     screen,
+    ground,
     surface,
   } = useThemed(themedOptions);
 
@@ -159,27 +166,15 @@ export default function RootLayout() {
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
-            <Stack.Screen
-              name="shared-highlights"
-              options={{ ...modal, contentStyle: surface }}
-            />
-            <Stack.Screen
-              name="book-marks"
-              options={{ ...modal, contentStyle: surface }}
-            />
+            <Stack.Screen name="shared-highlights" options={modal} />
+            <Stack.Screen name="book-marks" options={modal} />
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />
             <Stack.Screen name="lend" options={changeSheet} />
             <Stack.Screen name="return" options={changeSheet} />
             <Stack.Screen name="edit-loan" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
-            <Stack.Screen
-              name="lend-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
+            <Stack.Screen name="lend-book" options={modal} />
             <Stack.Screen
               name="scan"
               // The scanner is dark, with or without the camera.
@@ -226,42 +221,12 @@ export default function RootLayout() {
               name="reader-look"
               options={{ ...readerSheet, sheetAllowedDetents: "fitToContents" }}
             />
-            <Stack.Screen
-              name="add-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="share"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
+            <Stack.Screen name="add-book" options={modal} />
+            <Stack.Screen name="share" options={modal} />
             <Stack.Screen name="to-add" options={modal} />
-            <Stack.Screen
-              name="confirm-to-add"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="edit-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="choose-cover"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
+            <Stack.Screen name="confirm-to-add" options={modal} />
+            <Stack.Screen name="edit-book" options={modal} />
+            <Stack.Screen name="choose-cover" options={modal} />
             <Stack.Screen name="add-copy" options={changeSheet} />
             <Stack.Screen name="move-copy" options={changeSheet} />
             <Stack.Screen name="start-date" options={changeSheet} />
@@ -280,6 +245,7 @@ export default function RootLayout() {
                 headerLargeTitle: false,
                 // The list's headings would stick behind a see-through one.
                 headerTransparent: false,
+                headerStyle: ground,
               }}
             />
             <Stack.Screen name="start-check" options={changeSheet} />
@@ -301,7 +267,7 @@ export default function RootLayout() {
             <Stack.Screen name="reset-password" options={changeSheet} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="connect" />
+            <Stack.Screen name="connect" options={{ contentStyle: ground }} />
           </Stack.Protected>
         </Stack>
         {signedIn && <Messages />}

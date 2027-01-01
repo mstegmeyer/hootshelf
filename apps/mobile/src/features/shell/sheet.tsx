@@ -285,7 +285,7 @@ const themedStyles = themed((colors) =>
       minHeight: 56,
       paddingHorizontal: 14,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
     },
     disabled: { opacity: 0.5 },
     dateButton: {

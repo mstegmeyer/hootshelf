@@ -190,9 +190,9 @@ function useLooks(): Record<
       sign: colors.scanHighlight,
     },
     again: {
-      card: colors.sidebar,
+      card: colors.raised,
       text: colors.inkMuted,
-      onText: colors.sidebar,
+      onText: colors.raised,
       sign: colors.onDarkMuted,
     },
     another: aside,
@@ -462,7 +462,7 @@ const themedStyles = themed((colors) =>
     idle: {
       justifyContent: "center",
       paddingHorizontal: 28,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
     },
     idleText: { flexShrink: 1 },
     noBarcode: {

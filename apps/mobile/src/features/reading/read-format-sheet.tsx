@@ -129,7 +129,7 @@ const themedStyles = themed((colors) =>
       borderColor: colors.border,
       borderRadius: 12,
     },
-    pressed: { backgroundColor: colors.sidebar },
+    pressed: { backgroundColor: colors.raised },
     text: { flex: 1 },
     name: {
       fontSize: 15,

@@ -47,7 +47,7 @@ export default function TabsLayout() {
         labelVisibilityMode="labeled"
         badgeBackgroundColor={badgeColor}
         backgroundColor={
-          process.env.EXPO_OS === "android" ? colors.ground : undefined
+          process.env.EXPO_OS === "android" ? colors.raised : undefined
         }
       >
         {hasTabBarAccessory && playing && (

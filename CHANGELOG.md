@@ -32,6 +32,15 @@ Older versions are described on the
 - **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
 - **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
 - **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
+- **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
+
+### App stores: English
+
+The app has new colours in light and dark, and calmer cards with rounder corners.
+
+### App stores: Deutsch
+
+Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
 
 ### App stores: English
 

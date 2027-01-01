@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol } from "./symbol.tsx";
 
@@ -56,7 +57,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 10,
       borderWidth: 2,
       borderColor: "transparent",
-      borderRadius: 10,
+      borderRadius: corners.control,
       backgroundColor: colors.segmentTrack,
     },
     focused: { borderColor: colors.accent },

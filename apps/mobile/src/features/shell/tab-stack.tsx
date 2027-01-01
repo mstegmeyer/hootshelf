@@ -20,7 +20,7 @@ export function TabStack({ children }: { children?: ReactNode }) {
         headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
-        contentStyle: { backgroundColor: colors.ground },
+        contentStyle: { backgroundColor: colors.surface },
         ...headerEdge,
       }}
     >

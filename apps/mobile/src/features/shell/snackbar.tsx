@@ -220,7 +220,7 @@ function Message({
   const { action } = snack;
   const failed = snack.tone === "error";
   const color = failed ? colors.onAccent : colors.onInk;
-  const actionColor = failed ? colors.onAccent : colors.accentTintLight;
+  const actionColor = failed ? colors.onAccent : colors.accentTint;
 
   return (
     <Animated.View

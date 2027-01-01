@@ -176,7 +176,7 @@ const themedStyles = themed((colors) =>
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
     disabled: { opacity: 0.6 },
     noCheck: { width: 22 },
-    pressed: { backgroundColor: colors.sidebar },
+    pressed: { backgroundColor: colors.raised },
     itemText: { flex: 1 },
     itemLabel: { fontSize: 16, lineHeight: 24, color: colors.ink },
     destructive: { color: colors.danger },

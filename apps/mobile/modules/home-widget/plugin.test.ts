@@ -77,10 +77,10 @@ describe("the widget's native texts", () => {
     for (const texts of Object.values(widgetTexts)) {
       expect(swift).toContain(JSON.stringify(texts.signedOut));
     }
-    // The light ground, #fbfbf9.
-    expect(lightColors.ground).toBe("#fbfbf9");
+    // The light accent, #1a6a4f.
+    expect(lightColors.accent).toBe("#1a6a4f");
     expect(swift).toContain(
-      "UIColor(red: 0.984, green: 0.984, blue: 0.976, alpha: 1)",
+      "UIColor(red: 0.102, green: 0.416, blue: 0.310, alpha: 1)",
     );
   });
 

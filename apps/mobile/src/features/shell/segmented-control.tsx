@@ -17,7 +17,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { darkColors, lightColors } from "../../theme.ts";
+import { corners, darkColors, lightColors } from "../../theme.ts";
 import { themed, useIsDark } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import { TouchHold } from "./touch-hold";
@@ -29,6 +29,7 @@ const reveal = FadeIn.duration(150).delay(100);
 const glass = isLiquidGlassAvailable();
 
 const inset = 3;
+const segmentCorner = corners.control - inset;
 const gap = 2;
 /** A touch that moves less than this is a tap, not a drag. */
 const tapSlop = 8;
@@ -382,25 +383,28 @@ export function SegmentedControl<T extends string>({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    track: { borderRadius: 11, backgroundColor: colors.segmentTrack },
+    track: {
+      borderRadius: corners.control,
+      backgroundColor: colors.segmentTrack,
+    },
     row: { flexDirection: "row", gap, padding: inset },
     scroller: { flexGrow: 0 },
     filling: { flexGrow: 1 },
     thumb: { position: "absolute", top: inset, bottom: inset },
     surface: {
       ...StyleSheet.absoluteFill,
-      borderRadius: 8,
+      borderRadius: segmentCorner,
       backgroundColor: colors.segmentSelected,
       boxShadow: "0 1px 3px rgba(0, 0, 0, 0.12)",
     },
-    lens: { ...StyleSheet.absoluteFill, borderRadius: 8 },
+    lens: { ...StyleSheet.absoluteFill, borderRadius: segmentCorner },
     grip: { position: "absolute", top: 0, bottom: 0 },
     segment: {
       flexDirection: "row",
       gap: 6,
       minHeight: 44,
       paddingHorizontal: 4,
-      borderRadius: 8,
+      borderRadius: segmentCorner,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",

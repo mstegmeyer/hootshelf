@@ -30,7 +30,7 @@ const keys: Key[] = ["name", "wideName", "description", "signedOut"];
 
 /** The theme colours the widget uses, under its own names. */
 export const widgetColors = (colors: Colors) => ({
-  ground: colors.ground,
+  ground: colors.surface,
   ink: colors.ink,
   inkMuted: colors.inkMuted,
   accent: colors.accent,

@@ -18,7 +18,7 @@ export default function LibraryLayout() {
           headerShown: false,
           sheetGrabberVisible: true,
           sheetAllowedDetents: [0.7, 1],
-          contentStyle: { backgroundColor: colors.ground },
+          contentStyle: { backgroundColor: colors.surface },
         }}
       />
     </TabStack>

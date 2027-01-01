@@ -2,24 +2,27 @@
 export type Colors = {
   /** White whatever the appearance, as on a cover or over the camera. */
   white: string;
+  /** Pages that cover the tabs, such as the settings, with `surface` cards. */
   ground: string;
+  /** Every other page and the sheets, with `raised` cards. */
   surface: string;
-  sidebar: string;
-  sidebarLine: string;
+  raised: string;
   ink: string;
   inkNav: string;
   inkMuted: string;
   border: string;
+  /** The edge of what can be used: a field, a button, a pill. */
   control: string;
   accent: string;
   accentHover: string;
   accentTint: string;
-  accentTintLight: string;
   lent: string;
   lentTint: string;
-  /** The grip of a bar that can be dragged. */
+  /** The grip of a bar that can be dragged, and what waits to be seen. */
   amber: string;
+  onAmber: string;
   danger: string;
+  dangerTint: string;
   /** Text and marks on an accent or danger fill. */
   onAccent: string;
   /** Text and marks on an ink fill, such as the snackbar. */
@@ -28,6 +31,14 @@ export type Colors = {
   onInkMuted: string;
   /** A quiet badge or avatar background. */
   chip: string;
+  /** The room without a book, which else has its cover's colour: `roomOf`. */
+  pine: string;
+  /** The two kinds in a chart, apart for colour-blind readers too. */
+  chartRead: string;
+  chartHeard: string;
+  /** The board under the books on a shelf, lit and in the shade. */
+  plank: string;
+  plankShade: string;
   /** The segmented control's track behind its segments. */
   segmentTrack: string;
   /** The chosen segment's fill. */
@@ -46,30 +57,35 @@ export type Colors = {
 
 export const lightColors: Colors = {
   white: "#ffffff",
-  ground: "#fbfbf9",
+  ground: "#eef2ec",
   surface: "#ffffff",
-  sidebar: "#f2f3ef",
-  sidebarLine: "#d5d9d2",
-  ink: "#1b1e1c",
-  inkNav: "#3c423e",
-  inkMuted: "#5a615c",
-  border: "#e2e4de",
-  control: "#8a908b",
-  accent: "#1f6b52",
-  accentHover: "#174f3d",
-  accentTint: "#dde9e2",
-  accentTintLight: "#e1eee7",
-  lent: "#8a4b08",
-  lentTint: "#fbebd3",
+  raised: "#f1f5ef",
+  ink: "#14201b",
+  inkNav: "#14201b",
+  inkMuted: "#4b5952",
+  border: "#dde5dc",
+  control: "#7d8981",
+  accent: "#1a6a4f",
+  accentHover: "#13523d",
+  accentTint: "#dcefe5",
+  lent: "#7a4700",
+  lentTint: "#fdebcb",
   amber: "#f4a93b",
-  danger: "#9b2c2c",
+  onAmber: "#3a2500",
+  danger: "#ae352c",
+  dangerTint: "#fbe3df",
   onAccent: "#ffffff",
   onInk: "#ffffff",
-  onInkMuted: "#d5d9d4",
-  chip: "#e6e9e3",
-  segmentTrack: "#eceee9",
+  onInkMuted: "#a9b7af",
+  chip: "#e6ece4",
+  pine: "#0f3529",
+  chartRead: "#0d8159",
+  chartHeard: "#5b57b8",
+  plank: "#d9c6a5",
+  plankShade: "#c3ab84",
+  segmentTrack: "#e6ece4",
   segmentSelected: "#ffffff",
-  onSegmentSelected: "#1b1e1c",
+  onSegmentSelected: "#14201b",
   scanner: "#0e1110",
   onDarkMuted: "#d5d9d4",
   scanHighlight: "#7fd1ae",
@@ -82,31 +98,42 @@ export const lightColors: Colors = {
  */
 export const darkColors: Colors = {
   ...lightColors,
-  ground: "#121413",
-  surface: "#1b1e1c",
-  sidebar: "#181b19",
-  sidebarLine: "#2e3430",
-  ink: "#ecefec",
-  inkNav: "#cfd5d0",
-  inkMuted: "#a3aba5",
-  border: "#2b302d",
-  control: "#7d847f",
-  accent: "#5fbf9b",
-  accentHover: "#86d4b6",
-  accentTint: "#1f3a30",
-  accentTintLight: "#213d33",
-  lent: "#f0b46a",
-  lentTint: "#3a2a12",
-  danger: "#f08080",
-  onAccent: "#0b1f17",
-  onInk: "#121413",
-  onInkMuted: "#4f5651",
-  chip: "#2a2f2c",
-  segmentTrack: "#232724",
-  // Lighter than the track, so the chosen segment reads at 3 to 1 (WCAG 1.4.11);
-  // its label turns white, as the ink would fall short of 4.5 to 1 on that fill.
+  ground: "#0b1310",
+  surface: "#121c18",
+  raised: "#1a2621",
+  ink: "#eaf1ec",
+  inkNav: "#eaf1ec",
+  inkMuted: "#a9b7af",
+  border: "#26342e",
+  control: "#76857d",
+  accent: "#6fd0aa",
+  accentHover: "#92e0c2",
+  accentTint: "#17382c",
+  lent: "#f6c478",
+  lentTint: "#3d2c0d",
+  danger: "#ff9d90",
+  dangerTint: "#431c18",
+  onAccent: "#06231a",
+  onInk: "#121c18",
+  onInkMuted: "#4b5952",
+  chip: "#22312b",
+  chartRead: "#2fa278",
+  chartHeard: "#8a86e0",
+  plank: "#4a3d2b",
+  plankShade: "#36301f",
+  // Darker than the chip, so the chosen segment reads at 3 to 1 on it (WCAG
+  // 1.4.11); its label turns white, as the ink would fall short of 4.5 to 1.
+  segmentTrack: "#1a2621",
   segmentSelected: "#6d756b",
   onSegmentSelected: "#ffffff",
+};
+
+/** How round things are. */
+export const corners = {
+  card: process.env.EXPO_OS === "android" ? 24 : 20,
+  control: 12,
+  /** The upper corners of a sheet that the app draws itself. */
+  sheet: 26,
 };
 
 /**

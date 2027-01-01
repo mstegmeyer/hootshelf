@@ -4,6 +4,7 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { sectionTitleStyle } from "../books/section.tsx";
 import { useAboveKeyboard } from "./above-keyboard.ts";
 import { AlertText } from "./announce.tsx";
+import { useCard } from "./card.ts";
 import { readableColumn } from "./layout.ts";
 import { PageScroll } from "./page-scroll.tsx";
 
@@ -30,7 +31,7 @@ export function FormCard({
   const sectionTitle = useThemed(sectionTitleStyle);
   const styles = useThemed(themedStyles);
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, useCard()]}>
       <View style={styles.heading}>
         {title && (
           <Text style={sectionTitle} accessibilityRole="header">
@@ -52,14 +53,7 @@ export function Saved({ text }: { text: string }) {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 16, gap: 16 },
-    card: {
-      gap: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
+    card: { gap: 14, padding: 16 },
     heading: { gap: 4 },
     intro: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     saved: { fontSize: 14, lineHeight: 20, color: colors.ink },

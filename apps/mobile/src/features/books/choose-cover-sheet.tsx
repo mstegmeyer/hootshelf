@@ -216,7 +216,7 @@ export function ChooseCoverSheet() {
           }
           size="small"
           width={coverWidth}
-          backgroundColor={option.kind === "found" ? colors.sidebar : undefined}
+          backgroundColor={option.kind === "found" ? colors.raised : undefined}
           onError={
             option.kind === "found"
               ? () => setFailed((urls) => [...urls, option.key])
@@ -366,7 +366,7 @@ const themedStyles = themed((colors) =>
       marginBottom: 4,
     },
     selected: { borderColor: colors.accent },
-    placeholder: { borderRadius: 4, backgroundColor: colors.sidebar },
+    placeholder: { borderRadius: 4, backgroundColor: colors.raised },
     caption: {
       fontSize: 13,
       lineHeight: 18,

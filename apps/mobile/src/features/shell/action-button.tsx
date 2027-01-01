@@ -12,6 +12,7 @@ import Animated, {
   FadeInDown,
   LayoutAnimationConfig,
 } from "react-native-reanimated";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
@@ -168,7 +169,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 6,
       paddingHorizontal: 14,
       borderWidth: 1,
-      borderRadius: 10,
+      borderRadius: corners.control,
       alignItems: "center",
       justifyContent: "center",
     },

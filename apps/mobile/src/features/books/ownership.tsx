@@ -160,7 +160,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
       justifyContent: "center",
     },
     hint: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
