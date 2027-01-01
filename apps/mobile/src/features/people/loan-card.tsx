@@ -174,8 +174,8 @@ export function LoanCard({
       action={action}
       words={
         isLent
-          ? { idle: t("itsBack"), done: t("itsBack") }
-          : { idle: t("givenBack"), done: t("givenBack") }
+          ? { idle: t("itsBack"), done: t("returned") }
+          : { idle: t("givenBack"), done: t("returned") }
       }
       about={loan.book.title}
       variant={isLate && isLent ? "primary" : "secondary"}
