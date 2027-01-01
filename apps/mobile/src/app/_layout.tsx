@@ -9,6 +9,7 @@ import {
   ThemeProvider,
 } from "expo-router";
 import { StatusBar } from "react-native";
+import { filterHeights } from "../features/library/filter-heights.ts";
 import { useTabBarsHeight } from "../features/player/mini-player.tsx";
 import { useQuickActionsSync } from "../features/quick-actions/quick-actions.ts";
 import {
@@ -160,6 +161,10 @@ export default function RootLayout() {
             <Stack.Screen
               name="pick-shelf"
               options={{ ...pickSheet, sheetAllowedDetents: [0.6, 1] }}
+            />
+            <Stack.Screen
+              name="sort-and-filter"
+              options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
             <Stack.Screen name="finish-date" options={changeSheet} />
             <Stack.Screen name="read-format" options={changeSheet} />
