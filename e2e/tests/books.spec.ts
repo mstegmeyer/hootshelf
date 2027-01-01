@@ -1161,7 +1161,7 @@ test("a refused detail stays in its field with the reason", async ({
     await expect(details.getByText(reason)).toBeVisible();
     await expect(field).toHaveValue(text);
     await expect(field).toHaveAccessibleDescription(
-      new RegExp(reason.replace(/[.?]/g, "\\$&")),
+      new RegExp(reason.replace(/[\\.?]/g, "\\$&")),
     );
     await field.press("Escape");
     await expect(details.getByText(reason)).toHaveCount(0);
