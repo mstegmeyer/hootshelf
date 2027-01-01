@@ -1,3 +1,4 @@
+import { actionTimes } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { BookDetail } from "../../data/library.ts";
@@ -26,6 +27,7 @@ export function useAddCopy(book: BookDetail, onLeave: () => void = () => {}) {
     onSuccess: (copyId) =>
       showSnackbar({
         message: t("house.copyAdded"),
+        undoMs: copyId ? actionTimes.undo : undefined,
         action: copyId
           ? {
               label: t("common:action.undo"),
