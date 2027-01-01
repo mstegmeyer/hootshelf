@@ -1132,6 +1132,32 @@ describe("replacing a file", () => {
     expect(existsSync(onDisk(file.path))).toBe(false);
   });
 
+  it("removes a missing file only while it is not on the disk", async () => {
+    const { call, addFile, onDisk } = await setup();
+    const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))
+      .body as Book;
+    const [file] = files as [BookFile];
+    const remove = () =>
+      call(
+        `/files/${file.id}?createdAt=${file.createdAt}&missing=true`,
+        "DELETE",
+      );
+
+    expect(await remove()).toEqual({
+      status: 200,
+      body: { removed: false, bookKept: true, bookInLibrary: true },
+    });
+    expect((await call(`/books/${id}`)).body.files).toEqual([file]);
+    expect(existsSync(onDisk(file.path))).toBe(true);
+
+    rmSync(onDisk(file.path));
+    expect((await remove()).body).toEqual({
+      removed: true,
+      bookKept: false,
+      bookInLibrary: false,
+    });
+  });
+
   it("keeps the new file from a removal that waits until it is stored", async () => {
     const { app, addFile, onDisk } = await setup();
     const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))

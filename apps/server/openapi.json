@@ -9098,7 +9098,7 @@
     },
     "/api/v1/files/{fileId}": {
       "delete": {
-        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "description": "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false.",
         "parameters": [
           {
             "in": "path",
@@ -9117,6 +9117,17 @@
               "description": "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
               "nullable": true,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only remove an entry of which nothing is on the disk any more, as it can come back after the person saw it `missing`; of an audiobook, not even one track",
+            "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "description": "Only remove an entry of which nothing is on the disk any more, as it can come back after the person saw it `missing`; of an audiobook, not even one track",
+              "enum": ["true", "false"],
+              "type": "string"
             }
           }
         ],
@@ -9141,7 +9152,7 @@
                 }
               }
             },
-            "description": "The file is gone, or was replaced and stays"
+            "description": "The file is gone, or is not the expected one and stays"
           },
           "400": {
             "content": {

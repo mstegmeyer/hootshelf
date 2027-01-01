@@ -176,13 +176,17 @@ export const filesRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove a file",
       description:
-        "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and `removed` is false.",
+        "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false.",
       request: {
         params: FileParams,
         query: z.object({
           createdAt: z.coerce.number().int().optional().openapi({
             description:
               "The `createdAt` of the file the person saw, since one stored in its place keeps the id",
+          }),
+          missing: z.enum(["true", "false"]).optional().openapi({
+            description:
+              "Only remove an entry of which nothing is on the disk any more, as it can come back after the person saw it `missing`; of an audiobook, not even one track",
           }),
         }),
       },
@@ -193,17 +197,20 @@ export const filesRoutes = createRouter()
             bookKept: z.boolean(),
             bookInLibrary: z.boolean(),
           }),
-          "The file is gone, or was replaced and stays",
+          "The file is gone, or is not the expected one and stays",
         ),
         ...errors,
       },
     }),
     async (c) => {
       const file = findFileById(c.var.db, c.req.valid("param").fileId);
-      const { createdAt } = c.req.valid("query");
+      const { createdAt, missing } = c.req.valid("query");
       const { db, paths } = c.var;
       return c.json(
-        await removeFile(db, paths, file.bookId, file.id, createdAt),
+        await removeFile(db, paths, file.bookId, file.id, {
+          createdAt,
+          missing: missing === "true",
+        }),
         200,
       );
     },

@@ -16,6 +16,14 @@ import { heldNames } from "./turns.ts";
 export type FileFormat = (typeof ebookFormats)[number];
 export type AnyFileFormat = (typeof fileFormats)[number];
 
+/** What a removal expects of the file, which otherwise stays. */
+export type Expected = {
+  /** It was not replaced since. */
+  createdAt?: number;
+  /** Nothing of it is on the disk. */
+  missing?: boolean;
+};
+
 /** The SHA-256 and size of a file, read as a stream. */
 export async function hashFile(path: string) {
   const hash = createHash("sha256");
