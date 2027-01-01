@@ -10,7 +10,13 @@ import {
   test,
 } from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
-import { finishBook, holdEdge, setStatus } from "../reading.ts";
+import {
+  finishBook,
+  holdEdge,
+  setStatus,
+  statusButton,
+  today,
+} from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 test.use({ reducedMotion: "no-preference" });
@@ -577,9 +583,10 @@ test("a message leaves under the one that follows", async ({ page }) => {
 test("a message that leaves takes nothing back any more", async ({ page }) => {
   await setupAdmin(page);
   const { id } = await createBook(page, { title: "Dune", copy: {} });
-  await setStatus(page.request, id, "reading");
+  await finishBook(page.request, id, today());
   await page.goto(`/books/${id}`);
-  await page.getByRole("button", { name: "Abandoned", exact: true }).click();
+  await statusButton(page).click();
+  await page.getByRole("menuitem", { name: "Not finished yet" }).click();
   const undo = toasts(page).getByRole("button", { name: "Undo" });
   await expect(undo).toBeVisible();
   await standsStill(page);

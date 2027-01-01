@@ -13,7 +13,14 @@ import {
   test,
 } from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
-import { moment, notFinished, setStatus, signIn, today } from "../reading.ts";
+import {
+  expectStatus,
+  moment,
+  notFinished,
+  setStatus,
+  signIn,
+  today,
+} from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -401,9 +408,7 @@ test("answering that the book is listened to sets the status", async ({
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Yes, track progress" }).click();
   await expect(bar(page)).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Reading", pressed: true }),
-  ).toBeVisible();
+  await expectStatus(page, "Reading");
 });
 
 const reading = (page: Page, bookId: string) =>

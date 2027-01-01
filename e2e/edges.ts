@@ -5,7 +5,7 @@ import { expect, type Page } from "@playwright/test";
  * it, and what the browser paints beyond them: behind its own bars, and where
  * somebody scrolls past the ends of the page.
  */
-async function edges(page: Page) {
+export async function edges(page: Page) {
   // The bar at the bottom casts its shadow as far as the edge.
   const style = "* { box-shadow: none !important }";
   const picture = await page.screenshot({ style });

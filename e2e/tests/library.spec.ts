@@ -1088,8 +1088,9 @@ test("books removed one after the other come back together and go together", asy
   const undo = toasts(page).getByRole("button", { name: "Undo" });
   const removeBoth = async () => {
     await page.getByRole("link", { name: /Dune/ }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await page
-      .getByRole("button", { name: "Remove from library", exact: true })
+      .getByRole("menuitem", { name: "Remove from library", exact: true })
       .evaluate((button: HTMLElement) => {
         button.click();
         button.click();
