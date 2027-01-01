@@ -12,6 +12,7 @@ import {
 import { ImageOff, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import {
+  type ReactNode,
   type RefObject,
   useEffect,
   useId,
@@ -46,7 +47,8 @@ type Tried = { key: string; kind: "current" | "own" | "found"; file?: File };
 
 type Watcher = {
   onChange: () => void;
-  onError: (error: Error) => void;
+  onTaken: () => void;
+  onError: (error: Error, option: Tried) => void;
 };
 
 function makeTrial(book: BookDetail, queryClient: QueryClient) {
@@ -69,25 +71,36 @@ function makeTrial(book: BookDetail, queryClient: QueryClient) {
     return kept;
   };
   let watcher: Watcher | undefined;
+  const send = async (request: Promise<unknown>) => {
+    try {
+      await request;
+      watcher?.onTaken();
+    } finally {
+      // Also after a failure: a lost answer may hide a change on the server.
+      void refreshCatalogue(queryClient);
+    }
+  };
   const cover = createCoverTrial<Tried>({
     // Nothing is tried before the old cover is safe.
     put: async (option) => {
       await keep();
-      await (option.file
-        ? uploadCover(id, option.file)
-        : chooseCover(id, option.key));
-      void refreshCatalogue(queryClient);
+      await send(
+        option.file
+          ? uploadCover(id, option.file)
+          : chooseCover(id, option.key),
+      );
     },
     restore: async () => {
       const old = await keep();
-      await (old
-        ? uploadCover(id, new File([old], "cover", { type: old.type }))
-        : deleteCover(id));
-      void refreshCatalogue(queryClient);
+      await send(
+        old
+          ? uploadCover(id, new File([old], "cover", { type: old.type }))
+          : deleteCover(id),
+      );
     },
     isUnanswered: (error) => !(error instanceof ApiError),
     onChange: () => watcher?.onChange(),
-    onError: (error) => watcher?.onError(error),
+    onError: (error, option) => watcher?.onError(error, option),
     onIdle: () => {
       if (sending.get(id) === trial) sending.delete(id);
     },
@@ -109,6 +122,10 @@ function makeTrial(book: BookDetail, queryClient: QueryClient) {
  * keeps the presses in order, and its first cover stays the first.
  */
 const sending = new Map<string, ReturnType<typeof makeTrial>>();
+
+/** What is said at the end of the choice may lie out of sight. */
+const scrollToIt = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: "nearest" });
 
 const useOnline = () =>
   useSyncExternalStore(
@@ -140,6 +157,7 @@ export function CoverChoice({ book, anchor, onClose }: ChoiceProps) {
   );
   const [, setChanges] = useState(0);
   const [failure, setFailure] = useState<Error | null>(null);
+  const [refusedKeys, setRefusedKeys] = useState<string[]>([]);
 
   const reason = (error: Error) =>
     error instanceof ApiError && error.code === "metadata_unavailable"
@@ -148,11 +166,18 @@ export function CoverChoice({ book, anchor, onClose }: ChoiceProps) {
   useEffect(() => {
     trial.watch({
       onChange: () => setChanges((changes) => changes + 1),
-      onError: setFailure,
+      onTaken: () => setFailure(null),
+      onError: (error, option) => {
+        setFailure(error);
+        if (error instanceof ApiError) {
+          setRefusedKeys((keys) => [...keys, option.key]);
+        }
+      },
     });
     return () =>
       trial.watch({
         onChange: () => {},
+        onTaken: () => {},
         onError: (error) => {
           // The book has gone since: there is nothing left to say about it.
           if (error instanceof ApiError && error.status === 404) return;
@@ -179,6 +204,20 @@ export function CoverChoice({ book, anchor, onClose }: ChoiceProps) {
   const content = (
     <Choices
       book={book}
+      cover={
+        !isWide && (
+          <BookCover
+            id={book.id}
+            title={book.title}
+            authors={book.authors}
+            imageUrl={book.coverUrl}
+            smallUrl={book.thumbnailUrl}
+            size="page"
+            className="self-center"
+          />
+        )
+      }
+      refusedKeys={refusedKeys}
       trial={trial}
       onPress={press}
       failure={failure && reason(failure)}
@@ -195,15 +234,6 @@ export function CoverChoice({ book, anchor, onClose }: ChoiceProps) {
           closeFocus={focusCover}
           className="overflow-hidden"
         >
-          <BookCover
-            id={book.id}
-            title={book.title}
-            authors={book.authors}
-            imageUrl={book.coverUrl}
-            smallUrl={book.thumbnailUrl}
-            size="page"
-            className="self-center"
-          />
           {content}
         </DialogContent>
       </Dialog>
@@ -250,12 +280,18 @@ export function CoverChoice({ book, anchor, onClose }: ChoiceProps) {
 /** The places to press, and the way to an own picture. */
 function Choices({
   book,
+  cover,
+  refusedKeys,
   trial,
   onPress,
   failure,
   loadError,
 }: {
   book: BookDetail;
+  /** The book's cover, where the choice does not open beside it. */
+  cover: ReactNode;
+  /** Own pictures among these were refused by the server. */
+  refusedKeys: string[];
   trial: ReturnType<typeof makeTrial>;
   onPress: (option: Tried) => void;
   failure: string | null;
@@ -266,7 +302,9 @@ function Choices({
   const covers = useQuery(
     coversQuery(book.isbns, book.language, book.title, book.authors[0]),
   );
-  const [own, setOwn] = useState<{ file: File; previewUrl: string }>();
+  const [owns, setOwns] = useState<{ file: File; previewUrl: string }[]>([]);
+  // The one before comes back when the server refuses the last.
+  const own = owns.findLast((each) => !refusedKeys.includes(each.previewUrl));
   const [refused, setRefused] = useState(false);
   const [broken, setBroken] = useState<string[]>([]);
   const [oldUrl, setOldUrl] = useState<string | null>(null);
@@ -295,22 +333,27 @@ function Choices({
       if (url) URL.revokeObjectURL(url);
     };
   }, [trial]);
+  const previews = useRef<string[]>([]);
   useEffect(
     () => () => {
-      if (own) URL.revokeObjectURL(own.previewUrl);
+      for (const url of previews.current) URL.revokeObjectURL(url);
     },
-    [own],
+    [],
   );
 
   const press = (option: Tried) => {
-    if (isOnline) onPress(option);
+    if (!isOnline) return;
+    setRefused(false);
+    onPress(option);
   };
   const take = async (file: File) => {
     if (!isOnline) return;
+    setRefused(false);
     const previewUrl = await coverPreview(file);
     setRefused(!previewUrl);
     if (!previewUrl) return;
-    setOwn({ file, previewUrl });
+    previews.current.push(previewUrl);
+    setOwns((before) => [...before, { file, previewUrl }]);
     press({ key: previewUrl, kind: "own", file });
   };
   const taken = useRef(take);
@@ -322,8 +365,24 @@ function Choices({
       event.preventDefault();
       void taken.current(file);
     };
+    // On the window: a picture that misses the choice would leave the app.
+    const dragOver = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      const file = event.dataTransfer?.files[0];
+      if (!file) return;
+      event.preventDefault();
+      void taken.current(file);
+    };
     window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
+    window.addEventListener("dragover", dragOver);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("paste", paste);
+      window.removeEventListener("dragover", dragOver);
+      window.removeEventListener("drop", drop);
+    };
   }, []);
 
   const options = coverOptions({
@@ -424,20 +483,19 @@ function Choices({
     <div
       role="group"
       aria-label={t("covers.title")}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault();
-        const file = event.dataTransfer.files[0];
-        if (file) void take(file);
-      }}
       className="-m-1.5 flex min-h-0 flex-col gap-4 overflow-y-auto p-1.5"
     >
+      {cover}
       {!isOnline && (
         <p role="status" className="text-ink-muted text-sm">
           {t("covers.offline")}
         </p>
       )}
-      <FormError>{failure}</FormError>
+      {failure && (
+        <div ref={scrollToIt}>
+          <FormError>{failure}</FormError>
+        </div>
+      )}
       <section aria-labelledby={yoursId}>
         <h3 id={yoursId} className={heading}>
           {t("covers.yourEdition")}
@@ -507,7 +565,11 @@ function Choices({
         >
           {t("covers.upload")}
         </Button>
-        {refused && <FormError>{t("form.imageInvalid")}</FormError>}
+        {refused && (
+          <div ref={scrollToIt}>
+            <FormError>{t("form.imageInvalid")}</FormError>
+          </div>
+        )}
       </section>
     </div>
   );

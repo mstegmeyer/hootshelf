@@ -1,6 +1,12 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import sharp from "sharp";
 import { buildPdf } from "../../apps/server/src/test/epub.ts";
-import { createBook, createCopy, createLocation } from "../catalogue.ts";
+import {
+  createBook,
+  createCopy,
+  createLocation,
+  saveCover,
+} from "../catalogue.ts";
 import {
   addToBook,
   bookContents,
@@ -104,8 +110,7 @@ test.describe("choosing a cover", () => {
     await page.goto(`/books/${book.id}`);
     await page
       .getByRole("main")
-      .getByRole("button", { name: "More" })
-      .first()
+      .getByRole("button", { name: "More", exact: true })
       .click();
     await page.getByRole("menuitem", { name: "Choose cover" }).click();
     const picker = page.getByRole("dialog", { name: "Choose cover" });
@@ -165,6 +170,226 @@ test.describe("choosing a cover", () => {
         "The cover of “Notes” was not saved. This file is too large.",
       ),
     ).toBeVisible();
+  });
+
+  /** Hands the picture to the element as a drop or a paste would. */
+  const give = (target: Locator, how: "drop" | "paste") =>
+    target.evaluate(
+      (element, [base64, how]) => {
+        const data = new DataTransfer();
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        data.items.add(new File([bytes], "cover.png", { type: "image/png" }));
+        const event = new Event(how, { bubbles: true, cancelable: true });
+        Object.defineProperty(
+          event,
+          how === "drop" ? "dataTransfer" : "clipboardData",
+          { value: data },
+        );
+        element.dispatchEvent(event);
+      },
+      [png.toString("base64"), how] as const,
+    );
+
+  const openChoice = async (page: Page) => {
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    return page.getByRole("dialog", { name: "Choose cover" });
+  };
+
+  const upload = (picker: Locator) =>
+    picker.getByLabel("Upload image").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+
+  for (const how of ["drop", "paste"] as const) {
+    test(`takes a picture by ${how}, also outside the choice`, async ({
+      page,
+    }) => {
+      await setupAdmin(page);
+      const book = await createBook(page, { title: "Notes", copy: {} });
+      await page.goto(`/books/${book.id}`);
+      const picker = await openChoice(page);
+      await give(page.locator("body"), how);
+      await expect(
+        picker.getByRole("button", { name: "Your image" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(stored(book.id)).first()).toBeAttached();
+    });
+  }
+
+  test("puts the old cover back from its bytes", async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await saveCover(page, book.id, "#ff0000");
+    const served = async (url: string) => {
+      const answer = await page.request.get(url);
+      const image = sharp(await answer.body());
+      const { width, height } = await image.metadata();
+      const [red, green] = (await image.stats()).channels;
+      return {
+        width,
+        height,
+        red: (red?.mean ?? 0) > 200 && (green?.mean ?? 255) < 60,
+      };
+    };
+    const current = async () => {
+      const answer = await page.request.get(`/api/v1/books/${book.id}`);
+      return (await answer.json()).coverUrl as string;
+    };
+    const old = await served(await current());
+
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await upload(picker);
+    await expect
+      .poll(async () => (await served(await current())).width)
+      .toBe(1);
+    await picker.getByRole("button", { name: /^Current, / }).click();
+    await expect.poll(async () => served(await current())).toEqual(old);
+
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("link", { name: "Library", exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    const shown = page
+      .getByRole("link", { name: /Notes/ })
+      .locator(stored(book.id));
+    await expect
+      .poll(async () => {
+        const src = await shown.getAttribute("src");
+        return (await served(src ?? "")).red;
+      })
+      .toBe(true);
+  });
+
+  test("shows the new cover though its answer was lost", async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.route(`**/api/v1/books/${book.id}/cover`, async (route) => {
+      // WebKit hands a route no file, so another cover stands for the sent one.
+      await saveCover(page, book.id, "#ff0000");
+      await route.abort();
+    });
+    await page.goto(`/books/${book.id}`);
+    await upload(await openChoice(page));
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+  });
+
+  test("keeps the presses in order when opened again while sending", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    const answer = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    await page.route(`**/api/v1/books/${book.id}/cover`, async (route) => {
+      sent.push(route.request().method());
+      await answer.promise;
+      await route.continue();
+    });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await upload(picker);
+    await picker.getByRole("button", { name: "Close" }).click();
+    const first = (await openChoice(page)).getByRole("button", {
+      name: /^Current, /,
+    });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(sent).toEqual(["PUT"]);
+    answer.resolve();
+    await expect.poll(() => sent).toEqual(["PUT", "DELETE"]);
+    await expect(page.locator(stored(book.id))).toHaveCount(0);
+  });
+
+  test("shows the last own picture that was taken when the next is refused", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    const own = picker.getByRole("button", { name: "Your image" });
+    await upload(picker);
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+    await expect(own).toHaveAttribute("aria-busy", "false");
+    const taken = await own.locator("img").getAttribute("src");
+
+    await page.route(`**/api/v1/books/${book.id}/cover`, (route) =>
+      route.fulfill({
+        status: 413,
+        json: { error: { code: "file_too_large", message: "too large" } },
+      }),
+    );
+    await upload(picker);
+    await expect(picker.getByText("This file is too large.")).toBeInViewport();
+    await expect(own.locator("img")).toHaveAttribute("src", taken ?? "");
+    await expect(own).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("shows why a picture was refused, until another is pressed", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await picker.getByLabel("Upload image").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("not a picture"),
+    });
+    const refusal = picker.getByText("This file is not an image we can read.");
+    await expect(refusal).toBeInViewport();
+    await picker.getByRole("button", { name: /^Current, / }).click();
+    await expect(refusal).toHaveCount(0);
+  });
+
+  test("drops the message of an older press once a newer one is taken", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    const answer = Promise.withResolvers<void>();
+    let requests = 0;
+    const newer = Promise.withResolvers<void>();
+    await page.route(`**/api/v1/books/${book.id}/cover`, async (route) => {
+      if (++requests > 1) {
+        await newer.promise;
+        return route.continue();
+      }
+      await answer.promise;
+      await route.fulfill({
+        status: 413,
+        json: { error: { code: "file_too_large", message: "too large" } },
+      });
+    });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await upload(picker);
+    await upload(picker);
+    answer.resolve();
+    const refusal = picker.getByText("This file is too large.");
+    await expect(refusal).toBeVisible();
+    newer.resolve();
+    await expect(refusal).toHaveCount(0);
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+    await expect(picker).toBeVisible();
+  });
+
+  test("reaches the choices on a phone held sideways", async ({ page }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    const first = picker.getByRole("button", { name: /^Current, / });
+    await first.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport({ ratio: 0.9 });
   });
 
   test("sends nothing while offline", async ({ page, context }) => {
