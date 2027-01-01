@@ -22,6 +22,9 @@ export default {
     updateServer: "Server aktualisieren",
     updateServerHint: "Diese App braucht zum Abgleichen einen neueren Server.",
   },
+  notDeletedBoth:
+    "{{first}} und {{second}}: Löschen fehlgeschlagen. {{reason}}",
+  notDeletedMany: "{{number}} Löschungen sind fehlgeschlagen. {{reason}}",
   notSent: {
     title: "Nicht gesendet",
     intro:

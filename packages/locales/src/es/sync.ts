@@ -24,6 +24,8 @@ export default {
     updateServerHint:
       "Esta app necesita un servidor más reciente para sincronizar.",
   },
+  notDeletedBoth: "{{first}}, {{second}}: no se pudieron eliminar. {{reason}}",
+  notDeletedMany: "{{number}} eliminaciones han fallado. {{reason}}",
   notSent: {
     title: "Sin enviar",
     intro:

@@ -20,6 +20,8 @@ const sync = {
     updateServer: "Update the server",
     updateServerHint: "This app needs a newer server to sync.",
   },
+  notDeletedBoth: "{{first}} and {{second}} could not be deleted. {{reason}}",
+  notDeletedMany: "{{number}} deletions failed. {{reason}}",
   notSent: {
     title: "Not sent",
     intro:

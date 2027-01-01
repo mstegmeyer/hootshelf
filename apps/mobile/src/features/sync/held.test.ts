@@ -152,6 +152,10 @@ async function setup() {
     undoLabel: "Undo",
     errorMessage: (error: Error) => `Sorry: ${error.constructor.name}.`,
     notDeleted: (name: string, reason: string) => `${name} stays. ${reason}`,
+    notDeletedBoth: (first: string, second: string, reason: string) =>
+      `${first} and ${second} stay. ${reason}`,
+    notDeletedMany: (number: number, reason: string) =>
+      `${number} stay. ${reason}`,
   };
   const deleteGenre = () =>
     callServer((api) => api.genres[":id"].$delete({ param: { id: genre } }));
@@ -184,7 +188,8 @@ async function setup() {
 
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   const pass = async (ms: number) => {
-    await vi.advanceTimersByTimeAsync(ms);
+    // Not the async kind, in which a timer of 0 ms takes one.
+    vi.advanceTimersByTime(ms);
     await answered();
     // The moment in which React Query tells its pages.
     await vi.advanceTimersByTimeAsync(0);
@@ -399,12 +404,68 @@ describe("leaving the app", () => {
     expect(h.isShown()).toBe(true);
     expect(phone.shown).toEqual([]);
     await h.moveApp("active");
+    await h.pass(0);
     expect(phone.shown).toEqual([
       { message: "Fantasy stays. Sorry: Unreachable.", tone: "error" },
     ]);
     await h.moveApp("background");
     await h.moveApp("active");
     expect(phone.shown).toHaveLength(1);
+  });
+
+  const lent = { errorMessage: () => "It is lent out." };
+  const offline = { errorMessage: () => "No connection." };
+  it.each([
+    [
+      "names two that failed meanwhile",
+      [
+        { name: "Dune", ...offline },
+        { name: "Emma", ...offline },
+      ],
+      "Dune and Emma stay. No connection.",
+    ],
+    [
+      "says why each of two failed meanwhile",
+      [
+        { name: "Dune", ...lent },
+        { name: "Emma", ...offline },
+      ],
+      "Dune stays. It is lent out. Emma stays. No connection.",
+    ],
+    [
+      "counts three that failed meanwhile, with each reason once",
+      [
+        { name: "Dune", ...offline },
+        { name: "Emma", ...lent },
+        { name: "Ulysses", ...offline },
+      ],
+      "3 stay. No connection. It is lent out.",
+    ],
+  ])("%s", async (_, deletions, message) => {
+    const h = await setup();
+    for (const [index, deletion] of deletions.entries()) {
+      h.holdGenre({ ...deletion, keys: [`genre:${index}`] });
+    }
+    h.failDeletions("fail");
+    await h.moveApp("background");
+    phone.felt = [];
+    await h.moveApp("active");
+    await h.pass(0);
+    expect(phone.shown).toEqual([{ message, tone: "error" }]);
+    expect(phone.felt).toEqual(["failed"]);
+  });
+
+  it("tells those together whose answers are given up on the way back", async () => {
+    const h = await setup();
+    h.failDeletions("hang");
+    h.holdGenre({ name: "Dune", keys: ["genre:1"] });
+    h.holdGenre({ name: "Emma", keys: ["genre:2"] });
+    await h.moveApp("background");
+    await h.moveApp("active");
+    await h.pass(10_000);
+    expect(phone.shown).toEqual([
+      { message: "Dune and Emma stay. Sorry: Unreachable.", tone: "error" },
+    ]);
   });
 });
 
@@ -504,6 +565,8 @@ describe("removing books", () => {
       undoLabel: "Undo",
       errorMessage: (error: Error) => error.constructor.name,
       notDeleted: (name: string, reason: string) => `${name}: ${reason}`,
+      notDeletedBoth: () => "",
+      notDeletedMany: () => "",
     };
     type Words = Parameters<typeof holdBook>[1];
     const { letters, momo } = h.books;
@@ -689,6 +752,8 @@ describe("clearing a status", () => {
             undoLabel: "",
             errorMessage: () => "",
             notDeleted: (name) => `${name} stays.`,
+            notDeletedBoth: () => "",
+            notDeletedMany: () => "",
           },
         );
       },

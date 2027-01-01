@@ -72,7 +72,12 @@ type Words = {
   undoLabel: string;
   errorMessage(error: Error): string;
   notDeleted(name: string, reason: string): string;
+  notDeletedBoth(first: string, second: string, reason: string): string;
+  /** From three on. */
+  notDeletedMany(number: number, reason: string): string;
 };
+
+type Refusal = { name: string; reason: string };
 
 /** In which a `HeldRow` closes, before its list is refreshed and loses it. */
 export const closingMs = 520;
@@ -86,6 +91,8 @@ const heights = new Map<string, number>();
 const undoneOf = new Map<string, HoldOptions["undone"]>();
 const deleted = new Set<string>();
 const underWay = new Set<Promise<void>>();
+/** What was refused and has not been said yet. */
+let refusals: Refusal[] = [];
 
 store.subscribe(() => {
   for (const key of heights.keys()) {
@@ -129,6 +136,38 @@ async function request(send: () => Promise<unknown>, answeredLate: () => void) {
   }
 }
 
+function refusalMessage(all: Refusal[], words: Words) {
+  const reasons = [...new Set(all.map(({ reason }) => reason))];
+  if (all.length > 2) {
+    return words.notDeletedMany(all.length, reasons.join(" "));
+  }
+  const [first, second] = all;
+  if (first && second && reasons.length === 1) {
+    return words.notDeletedBoth(first.name, second.name, first.reason);
+  }
+  return all
+    .map(({ name, reason }) => words.notDeleted(name, reason))
+    .join(" ");
+}
+
+/**
+ * What is sent on leaving the app fails while nobody is there to feel it, and
+ * a message takes the place of the one before: so one tells all of it, also
+ * what fails at the very moment of coming back.
+ */
+function tellRefusal(refusal: Refusal, words: Words) {
+  refusals.push(refusal);
+  if (refusals.length > 1) return;
+  whenActive(() =>
+    setTimeout(() => {
+      const message = refusalMessage(refusals, words);
+      refusals = [];
+      feel("failed");
+      showSnackbar({ message, tone: "error" });
+    }, 0),
+  );
+}
+
 function undo(...keys: HeldKey[]) {
   const back = keys.filter((key) => store.undo(key));
   if (back.length === 0) return;
@@ -170,15 +209,8 @@ function hold(
       await pagesUpdated();
     },
     failed: (error) => {
-      // What is sent on leaving the app fails while nobody is there to feel it.
-      whenActive(() => {
-        feel("failed");
-        const reason = (errorMessage ?? words.errorMessage)(error);
-        showSnackbar({
-          message: words.notDeleted(name, reason),
-          tone: "error",
-        });
-      });
+      const reason = (errorMessage ?? words.errorMessage)(error);
+      tellRefusal({ name, reason }, words);
       void refreshed();
     },
   });
@@ -266,7 +298,7 @@ onSessionReset(() => {
  * does not change until then.
  */
 export function useHeld() {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "sync"]);
   const errorMessage = useErrorMessage();
   const held = useSyncExternalStore(heldDeletions.subscribe, store.keys);
   return {
@@ -277,6 +309,10 @@ export function useHeld() {
         undoLabel: t("action.undo"),
         errorMessage,
         notDeleted: (name, reason) => t("errors.notDeleted", { name, reason }),
+        notDeletedBoth: (first, second, reason) =>
+          t("sync:notDeletedBoth", { first, second, reason }),
+        notDeletedMany: (number, reason) =>
+          t("sync:notDeletedMany", { number, reason }),
       }),
   };
 }

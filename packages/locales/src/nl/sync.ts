@@ -25,6 +25,8 @@ export default {
     updateServerHint:
       "Deze app heeft een nieuwere server nodig om te synchroniseren.",
   },
+  notDeletedBoth: "{{first}} en {{second}}: verwijderen is mislukt. {{reason}}",
+  notDeletedMany: "{{number}} verwijderingen zijn mislukt. {{reason}}",
   notSent: {
     title: "Niet verzonden",
     intro:

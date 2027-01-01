@@ -25,6 +25,9 @@ export default {
     updateServerHint:
       "Cette application nécessite un serveur plus récent pour synchroniser.",
   },
+  notDeletedBoth:
+    "{{first}} et {{second}} : suppression impossible. {{reason}}",
+  notDeletedMany: "{{number}} suppressions ont échoué. {{reason}}",
   notSent: {
     title: "Non envoyées",
     intro:
