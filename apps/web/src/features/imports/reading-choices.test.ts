@@ -162,6 +162,25 @@ describe("reading-choices", () => {
     expect(readingImportCount(rows, both)).toBe(1);
   });
 
+  it("does not hold an earlier answer against a match found later", () => {
+    const early = new Map<number, RowAction>([[0, "create"]]);
+    expect(resolvedAction(matchedRow, early)).toBe("match");
+    expect(buildApplyDecisions([matchedRow], early)).toEqual([
+      { index: 0, action: "match", bookId: "b1" },
+    ]);
+    const known = new Map<number, RowAction>([[1, "create"]]);
+    expect(readingGroupOf(alreadyRow, known)).toBe("here");
+    expect(resolvedAction(alreadyRow, known)).toBe("skip");
+  });
+
+  it("takes a matched row as a new book only when the person said so", () => {
+    const own = new Map<number, RowAction>([[0, "new"]]);
+    expect(readingGroupOf(matchedRow, own)).toBe("ready");
+    expect(buildApplyDecisions([matchedRow], own)).toEqual([
+      { index: 0, action: "create", isNew: true },
+    ]);
+  });
+
   it("merges lookup batches without losing a choice", () => {
     const preview: ReadingImportPreview = {
       id: "imp-1",
@@ -169,6 +188,7 @@ describe("reading-choices", () => {
       createdAt: 1000,
       rows: [matchedRow, makeRow(1, { lookupState: "pending" })],
       skippedRows: 0,
+      skippedLines: [],
       pendingLookups: 1,
     };
     const merged = mergeLookupBatch(preview, [{ ...lookedUpRow, index: 1 }], 0);

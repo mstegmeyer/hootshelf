@@ -132,7 +132,7 @@ export default {
       running:
         "Angaben werden in den Katalogen gesucht ({{done}} von {{total}}) …",
       unavailable:
-        "Die Kataloge konnten nicht erreicht werden. Du kannst später fortsetzen oder mit den Angaben aus der CSV importieren.",
+        "Die Kataloge konnten nicht erreicht werden. Versuch es noch einmal oder importiere mit den Angaben aus der CSV.",
     },
     statuses: {
       read: "Gelesen",
@@ -151,6 +151,13 @@ export default {
       pages: "Seitenzahl nicht lesbar",
       rating: "Bewertung nicht lesbar",
     },
+    problems_one: "{{formatted}} Zeile ließ sich nicht vollständig lesen.",
+    problems_other: "{{formatted}} Zeilen ließen sich nicht vollständig lesen.",
+    withoutCell_one: "Diese Zeile kommt ohne die betroffene Angabe herein.",
+    withoutCell_other:
+      "Diese Zeilen kommen ohne die betroffenen Angaben herein.",
+    skippedLines: "Zeilen: {{lines}}",
+    broughtIn: "Das wurde schon importiert.",
     inLibrary: "In deiner Bibliothek",
     found: "In Katalogen gefunden",
     line: "Zeile {{line}}",

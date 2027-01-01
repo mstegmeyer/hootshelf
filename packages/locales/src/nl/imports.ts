@@ -130,7 +130,7 @@ export default {
       running:
         "Gegevens worden opgezocht in de catalogi ({{done}} van {{total}})…",
       unavailable:
-        "De catalogi waren niet bereikbaar. Je kunt later verdergaan of importeren met de gegevens uit het csv-bestand.",
+        "De catalogi waren niet bereikbaar. Probeer het opnieuw of importeer met de gegevens uit het csv-bestand.",
     },
     statuses: {
       read: "Gelezen",
@@ -149,6 +149,12 @@ export default {
       pages: "Aantal pagina’s niet leesbaar",
       rating: "Beoordeling niet leesbaar",
     },
+    problems_one: "{{formatted}} regel kon niet helemaal gelezen worden.",
+    problems_other: "{{formatted}} regels konden niet helemaal gelezen worden.",
+    withoutCell_one: "Deze regel komt binnen zonder die cel.",
+    withoutCell_other: "Deze regels komen binnen zonder die cellen.",
+    skippedLines: "Regels: {{lines}}",
+    broughtIn: "Dit is al geïmporteerd.",
     inLibrary: "In je bibliotheek",
     found: "Gevonden in catalogi",
     line: "Regel {{line}}",

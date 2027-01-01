@@ -5,11 +5,14 @@ import type { RowAction } from "./reading-choices";
 export const readingImportKey = "hootshelf.readingImportId";
 const draftKey = "hootshelf.readingImportDraft";
 
-/** What was decided about a preview's rows, and what of it has arrived. */
+/** What was decided about a preview's rows. */
 type Stored = {
   id: string;
   overrides: [number, RowAction][];
-  sent: number[];
+  /** What rows that were left out had been answered before. */
+  before: [number, RowAction][];
+  /** Whether an import was sent and no answer to it arrived. */
+  unanswered: boolean;
 };
 
 const listeners = new Set<() => void>();
@@ -25,40 +28,61 @@ const parse = (raw: string | null, id: string | undefined) => {
   const own = stored && stored.id === id ? stored : null;
   return {
     overrides: new Map(own?.overrides),
-    sent: new Set(own?.sent),
+    before: new Map(own?.before),
+    unanswered: own?.unanswered ?? false,
   };
 };
+
+export const storedDraft = (id: string) =>
+  parse(sessionStorage.getItem(draftKey), id);
 
 function write(id: string, change: (draft: ReturnType<typeof parse>) => void) {
   // A late word on a preview that is gone must not take the next one's place.
   if (sessionStorage.getItem(readingImportKey) !== id) return;
-  const draft = parse(sessionStorage.getItem(draftKey), id);
+  const draft = storedDraft(id);
   change(draft);
   sessionStorage.setItem(
     draftKey,
     JSON.stringify({
       id,
       overrides: [...draft.overrides],
-      sent: [...draft.sent],
+      before: [...draft.before],
+      unanswered: draft.unanswered,
     } satisfies Stored),
   );
   for (const listener of listeners) listener();
 }
 
+const set = (
+  map: Map<number, RowAction>,
+  index: number,
+  action: RowAction | undefined,
+) => {
+  if (action) map.set(index, action);
+  else map.delete(index);
+};
+
 export const decideRows = (
   id: string,
   changes: readonly (readonly [number, RowAction | undefined])[],
 ) =>
-  write(id, ({ overrides }) => {
+  write(id, ({ overrides, before }) => {
     for (const [index, action] of changes) {
-      if (action) overrides.set(index, action);
-      else overrides.delete(index);
+      const had = overrides.get(index);
+      if (action === "skip" && had !== "skip") set(before, index, had);
+      set(overrides, index, action);
     }
   });
 
-export const markSent = (id: string, indices: readonly number[]) =>
-  write(id, ({ sent }) => {
-    for (const index of indices) sent.add(index);
+/** Takes "leave it out" back: the row has its earlier answer again. */
+export const putBackRow = (id: string, index: number) =>
+  write(id, ({ overrides, before }) =>
+    set(overrides, index, before.get(index)),
+  );
+
+export const markUnanswered = (id: string) =>
+  write(id, (draft) => {
+    draft.unanswered = true;
   });
 
 export function forgetReadingImport() {

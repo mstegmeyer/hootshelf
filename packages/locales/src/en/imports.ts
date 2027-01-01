@@ -124,7 +124,7 @@ const imports = {
       looking: "Looking up…",
       running: "Looking up details in catalogues ({{done}} of {{total}})…",
       unavailable:
-        "The catalogues could not be reached. You can resume later or import using the details from the CSV.",
+        "The catalogues could not be reached. Try again, or import with the details from the CSV.",
     },
     statuses: {
       read: "Read",
@@ -142,6 +142,12 @@ const imports = {
       pages: "Page count could not be read",
       rating: "Rating could not be read",
     },
+    problems_one: "{{formatted}} row could not be read in full.",
+    problems_other: "{{formatted}} rows could not be read in full.",
+    withoutCell_one: "This row comes in without that cell.",
+    withoutCell_other: "These rows come in without those cells.",
+    skippedLines: "Lines: {{lines}}",
+    broughtIn: "This was brought in already.",
     inLibrary: "In your library",
     found: "Found in catalogues",
     line: "Line {{line}}",

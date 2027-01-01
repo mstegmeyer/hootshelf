@@ -12,6 +12,7 @@ export type ApplyRowDecision = {
   index: number;
   action: "skip" | "match" | "create";
   bookId?: string;
+  isNew?: boolean;
 };
 
 export const previewReadingCsv = (csv: string) =>
@@ -28,11 +29,16 @@ export const lookupReadingImportBatch = (id: string, limit?: number) =>
     }),
   );
 
-export const applyReadingImport = (id: string, rows: ApplyRowDecision[]) =>
+/** The rows in `keep` stay in the preview; with none of them it goes. */
+export const applyReadingImport = (
+  id: string,
+  rows: ApplyRowDecision[],
+  keep: number[],
+) =>
   unwrap(
     api.imports.reading[":id"].apply.$post({
       param: { id },
-      json: { rows },
+      json: { rows, keep },
     }),
   );
 

@@ -128,7 +128,7 @@ export default {
       looking: "Ricerca…",
       running: "Ricerca dei dettagli nei cataloghi ({{done}} di {{total}})…",
       unavailable:
-        "Non è stato possibile raggiungere i cataloghi. Puoi riprendere più tardi o importare con i dettagli del CSV.",
+        "Non è stato possibile raggiungere i cataloghi. Riprova o importa con i dettagli del CSV.",
     },
     statuses: {
       read: "Letto",
@@ -147,6 +147,12 @@ export default {
       pages: "Numero di pagine illeggibile",
       rating: "Valutazione illeggibile",
     },
+    problems_one: "{{formatted}} riga non è stata letta per intero.",
+    problems_other: "{{formatted}} righe non sono state lette per intero.",
+    withoutCell_one: "Questa riga viene importata senza quella cella.",
+    withoutCell_other: "Queste righe vengono importate senza quelle celle.",
+    skippedLines: "Righe: {{lines}}",
+    broughtIn: "È già stato importato.",
     inLibrary: "Nella tua biblioteca",
     found: "Trovato nei cataloghi",
     line: "Riga {{line}}",

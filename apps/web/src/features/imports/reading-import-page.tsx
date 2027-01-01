@@ -34,13 +34,14 @@ import {
   type RowAction,
   readingGroupOf,
   readingImportCount,
-  resolvedAction,
 } from "./reading-choices";
 import {
   decideRows,
   forgetReadingImport,
-  markSent,
+  markUnanswered,
+  putBackRow,
   readingImportKey,
+  storedDraft,
   useReadingDraft,
 } from "./reading-draft";
 import {
@@ -61,7 +62,7 @@ import {
 } from "./reading-rows";
 import { runOf, useImportRun } from "./run-store";
 
-/** The lookup under way, which the next one and the import wait for. */
+/** The lookup under way, which the next one waits for. */
 let lookupUnderWay: Promise<void> = Promise.resolve();
 
 export function ReadingImportPage() {
@@ -80,6 +81,8 @@ export function ReadingImportPage() {
   const [resuming, setResuming] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [wasBroughtIn, setWasBroughtIn] = useState(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const [resumeError, setResumeError] = useState<Error | null>(null);
   const draft = useReadingDraft(preview?.id);
 
@@ -99,6 +102,7 @@ export function ReadingImportPage() {
       // Only an import the server no longer has is forgotten.
       if (err instanceof ApiError && err.status === 404) {
         forgetReadingImport();
+        setPreview(null);
       } else {
         setResumeError(err as Error);
       }
@@ -110,6 +114,11 @@ export function ReadingImportPage() {
   useEffect(() => {
     void resume();
   }, [resume]);
+
+  // After an import the server holds what is left of the preview.
+  useEffect(() => {
+    if (isEnded) void resume();
+  }, [isEnded, resume]);
 
   // The catalogues are asked by themselves, as long as the preview is shown.
   const pendingLookups = preview?.pendingLookups ?? 0;
@@ -158,6 +167,7 @@ export function ReadingImportPage() {
     setResumeError(null);
     setError(null);
     setLookupError(null);
+    setWasBroughtIn(false);
     setParsing(true);
     try {
       const csv = await file.text();
@@ -183,6 +193,7 @@ export function ReadingImportPage() {
     setPreview(null);
     setError(null);
     setLookupError(null);
+    setWasBroughtIn(false);
   };
 
   const handleDiscard = async () => {
@@ -192,7 +203,7 @@ export function ReadingImportPage() {
     reset();
   };
 
-  const rows = preview?.rows.filter((row) => !draft.sent.has(row.index)) ?? [];
+  const rows = preview?.rows ?? [];
   const { overrides } = draft;
   const clusters = openClusters(rows, overrides);
   const twice = openRepeats(rows, overrides);
@@ -259,6 +270,27 @@ export function ReadingImportPage() {
     });
   };
 
+  /** A row of the ready list keeps the focus, wherever its answer puts it. */
+  const answerReady = (index: number, action: RowAction | "back") => {
+    if (!preview || runOf("reading").state === "running") return;
+    const { id } = preview;
+    flushSync(() => {
+      if (action === "back") putBackRow(id, index);
+      else decideRows(id, [[index, action]]);
+    });
+    const button =
+      action === "new" || action === "match"
+        ? `[data-row="${index}"] [data-answer="new"]`
+        : `[data-row="${index}"] [data-answer="out"]`;
+    const target =
+      document.querySelector<HTMLElement>(button) ??
+      document.querySelector<HTMLElement>(
+        `[data-decision="row-${index}"] button`,
+      );
+    if (target) target.focus({ preventScroll: true });
+    else takeFocus(-1);
+  };
+
   const added = (count: number) =>
     t("readingHistory.moreReady", {
       count,
@@ -278,20 +310,23 @@ export function ReadingImportPage() {
       undecided: questions.length,
       taken: new Set<string>(),
     };
+    const keep = questions.flat().map((row) => row.index);
+    const sent = rows.map((row) => row.index);
     setError(null);
+    setWasBroughtIn(false);
     start(async (report) => {
       report({ state: "running", ...state });
       try {
-        const result = await applyReadingImport(id, decisions);
-        markSent(
-          id,
-          decisions.flatMap((d) => (d.action === "skip" ? [] : d.index)),
-        );
-        if (state.undecided === 0) {
+        const result = await applyReadingImport(id, decisions, keep);
+        if (keep.length === 0) {
           forgetReadingImport();
-          // A lookup that is still out would write the preview back.
-          void lookupUnderWay.then(() =>
-            discardReadingImport(id).catch(() => undefined),
+        } else {
+          setPreview(
+            (current) =>
+              current && {
+                ...current,
+                rows: current.rows.filter((row) => keep.includes(row.index)),
+              },
           );
         }
         report({
@@ -302,7 +337,24 @@ export function ReadingImportPage() {
         });
         await invalidate(queryClient, "bookAdded");
       } catch (err) {
-        report({ state: "stopped", ...state, error: err as Error });
+        const isLost = !(err instanceof ApiError) || err.status >= 500;
+        // What the server has now tells whether an import took rows with it.
+        const left = await getReadingImport(id).catch((error) =>
+          error instanceof ApiError && error.status === 404 ? null : undefined,
+        );
+        const isGone = left === null && (isLost || storedDraft(id).unanswered);
+        const isTaken =
+          left && sent.some((i) => !left.rows.some((row) => row.index === i));
+        if (!isGone && !isTaken) {
+          if (isLost) markUnanswered(id);
+          report({ state: "stopped", ...state, error: err as Error });
+          return;
+        }
+        if (isGone) forgetReadingImport();
+        setPreview(left ?? null);
+        setWasBroughtIn(true);
+        report({ state: "choosing" });
+        await invalidate(queryClient, "bookAdded");
       }
     });
   };
@@ -406,6 +458,21 @@ export function ReadingImportPage() {
     );
   };
 
+  const isAsked = preview?.rows.filter((r) => r.lookupState !== "skipped");
+  const broughtInNote = wasBroughtIn && (
+    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <p ref={takeLostFocus} tabIndex={-1}>
+        {t("readingHistory.broughtIn")}
+      </p>
+      <Link
+        to="/journal"
+        className={buttonVariants({ variant: "secondary", size: "small" })}
+      >
+        {t("readingHistory.toJournal")}
+      </Link>
+    </div>
+  );
+
   return (
     <>
       <PartHeader
@@ -505,6 +572,7 @@ export function ReadingImportPage() {
           )}
 
           <FormError>{error ?? undefined}</FormError>
+          {broughtInNote}
         </section>
       )}
 
@@ -520,16 +588,14 @@ export function ReadingImportPage() {
               </p>
             )}
             {wantsLookups && (
-              <p className="text-ink-muted text-sm">
+              <p
+                ref={statusRef}
+                tabIndex={-1}
+                className="text-ink-muted text-sm"
+              >
                 {t("readingHistory.lookup.running", {
-                  done: format.number(
-                    preview.rows.filter((r) => r.lookupState !== "skipped")
-                      .length - pendingLookups,
-                  ),
-                  total: format.number(
-                    preview.rows.filter((r) => r.lookupState !== "skipped")
-                      .length,
-                  ),
+                  done: format.number((isAsked?.length ?? 0) - pendingLookups),
+                  total: format.number(isAsked?.length ?? 0),
                 })}
               </p>
             )}
@@ -540,16 +606,16 @@ export function ReadingImportPage() {
               <Button
                 variant="secondary"
                 size="small"
-                onClick={() => setLookupError(null)}
+                onClick={() => {
+                  flushSync(() => setLookupError(null));
+                  // The button goes: on to what says that it is asked again.
+                  statusRef.current?.focus();
+                }}
               >
                 {tCommon("errors.retry")}
               </Button>
             </div>
           )}
-          {run.state === "stopped" && run.error && (
-            <FormError>{errorMessage(run.error)}</FormError>
-          )}
-
           <ImportGroups
             ready={{
               count: groups.ready.length,
@@ -565,8 +631,9 @@ export function ReadingImportPage() {
                     <ReadyReadRow
                       key={row.index}
                       row={row}
-                      action={resolvedAction(row, overrides)}
-                      onAction={(action) => decide([[row.index, action]])}
+                      answer={overrides.get(row.index)}
+                      isAsking={wantsLookups}
+                      onAction={(action) => answerReady(row.index, action)}
                     />
                   )}
                 </Paged>
@@ -607,7 +674,7 @@ export function ReadingImportPage() {
             }}
             problems={{
               count: groups.problem.length + skippedRows,
-              title: t("groups.problem", {
+              title: t("readingHistory.problems", {
                 count: groups.problem.length + skippedRows,
                 formatted: format.number(groups.problem.length + skippedRows),
               }),
@@ -617,6 +684,17 @@ export function ReadingImportPage() {
                     <li className="px-4 py-3 text-sm">
                       {t("readingHistory.notices.skipped", {
                         count: skippedRows,
+                      })}{" "}
+                      {preview.skippedLines.length > 0 &&
+                        t("readingHistory.skippedLines", {
+                          lines: format.list(preview.skippedLines.map(String)),
+                        })}
+                    </li>
+                  )}
+                  {groups.problem.length > 0 && (
+                    <li className="border-border border-t px-4 py-3 text-sm first:border-t-0">
+                      {t("readingHistory.withoutCell", {
+                        count: groups.problem.length,
                       })}
                     </li>
                   )}
@@ -673,6 +751,12 @@ export function ReadingImportPage() {
                 >
                   {t("readingHistory.discard")}
                 </Button>
+                {run.state === "stopped" && run.error && (
+                  <div className="w-full">
+                    <FormError>{errorMessage(run.error)}</FormError>
+                  </div>
+                )}
+                {broughtInNote}
               </div>
             }
           />

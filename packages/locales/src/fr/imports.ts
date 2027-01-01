@@ -129,7 +129,7 @@ export default {
       looking: "Recherche…",
       running: "Recherche dans les catalogues ({{done}} sur {{total}})…",
       unavailable:
-        "Les catalogues sont injoignables. Vous pouvez reprendre plus tard ou importer avec les informations du CSV.",
+        "Les catalogues sont injoignables. Réessayez ou importez avec les informations du CSV.",
     },
     statuses: {
       read: "Lu",
@@ -148,6 +148,12 @@ export default {
       pages: "Nombre de pages illisible",
       rating: "Note illisible",
     },
+    problems_one: "{{formatted}} ligne n’a pas pu être lue en entier.",
+    problems_other: "{{formatted}} lignes n’ont pas pu être lues en entier.",
+    withoutCell_one: "Cette ligne est importée sans la case concernée.",
+    withoutCell_other: "Ces lignes sont importées sans les cases concernées.",
+    skippedLines: "Lignes : {{lines}}",
+    broughtIn: "C’est déjà importé.",
     inLibrary: "Dans votre bibliothèque",
     found: "Trouvé dans les catalogues",
     line: "Ligne {{line}}",

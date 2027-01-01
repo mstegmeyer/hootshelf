@@ -6,7 +6,8 @@ import type {
   ReadingImportRow,
 } from "./reading-queries";
 
-export type RowAction = "match" | "create" | "skip";
+/** "new": not the library's book that the row matched, as the person said. */
+export type RowAction = "match" | "create" | "new" | "skip";
 
 /** Where a row stands against the library and the catalogues. */
 export function rowBucket(
@@ -18,20 +19,25 @@ export function rowBucket(
 }
 
 /** Default action for a row when the user has not explicitly overridden it. */
-export function defaultAction(row: ReadingImportRow): RowAction {
+export function defaultAction(
+  row: ReadingImportRow,
+): ApplyRowDecision["action"] {
   if (row.match?.alreadyImported) return "skip";
   if (row.match) return "match";
   return "create";
 }
 
-/** Resolves the effective action for a row given user overrides. */
+/**
+ * What a row goes as. An answer given before the row's match was found does
+ * not hold against it.
+ */
 export function resolvedAction(
   row: ReadingImportRow,
   overrides: ReadonlyMap<number, RowAction>,
-): RowAction {
+): ApplyRowDecision["action"] {
   const override = overrides.get(row.index);
-  if (override === "match" && !row.match) return defaultAction(row);
-  return override ?? defaultAction(row);
+  if (override === "skip") return override;
+  return override === "new" ? "create" : defaultAction(row);
 }
 
 /** Per row, the line of the first row of the file that is the same book. */
@@ -85,8 +91,10 @@ export function readingGroupOf(
   twice?: ReadonlySet<number>,
 ): Group {
   if (twice?.has(row.index)) return "decision";
-  if (overrides.has(row.index)) return "ready";
-  if (row.match?.alreadyImported) return "here";
+  const override = overrides.get(row.index);
+  const isKnown = override !== "skip" && override !== "new";
+  if (row.match?.alreadyImported && isKnown) return "here";
+  if (override) return "ready";
   if (!row.match && row.lookupState === "not_found") return "decision";
   return "ready";
 }
@@ -137,6 +145,9 @@ export function buildApplyDecisions(
         : resolvedAction(row, overrides);
     if (action === "match" && row.match) {
       return { index: row.index, action: "match", bookId: row.match.bookId };
+    }
+    if (overrides.get(row.index) === "new" && action === "create") {
+      return { index: row.index, action, isNew: true };
     }
     return { index: row.index, action: action === "create" ? action : "skip" };
   });

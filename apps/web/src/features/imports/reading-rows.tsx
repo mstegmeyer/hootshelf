@@ -113,26 +113,41 @@ const rowClass =
 
 export function ReadyReadRow({
   row,
-  action,
+  answer,
+  isAsking,
   onAction,
 }: {
   row: ReadingImportRow;
-  action: RowAction;
-  /** With none, the row is as the file and the catalogues have it. */
-  onAction: (action: RowAction | undefined) => void;
+  answer: RowAction | undefined;
+  /** Whether the catalogues are being asked. */
+  isAsking: boolean;
+  /** "back" takes "leave it out" back. */
+  onAction: (action: RowAction | "back") => void;
 }) {
   const { t } = useTranslation("imports");
-  const isLeftOut = action === "skip";
+  const format = useFormat();
+  const isLeftOut = answer === "skip";
+  const isNew = answer === "new";
+  // A title alone can be the wrong book, so it is named and can be refused.
+  const byTitle = row.match?.reason === "title_author" ? row.match : null;
   const note = row.note ? firstLine(row.note) : "";
-  const found = row.match
-    ? t("readingHistory.inLibrary")
-    : row.lookupState === "found"
-      ? t("readingHistory.found")
-      : row.lookupState === "pending"
-        ? t("readingHistory.lookup.looking")
-        : null;
+  const found = isNew
+    ? t("itsNew")
+    : row.match
+      ? [
+          t("readingHistory.inLibrary"),
+          byTitle?.title,
+          byTitle && format.list(byTitle.authors),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : row.lookupState === "found"
+        ? t("readingHistory.found")
+        : row.lookupState === "pending" && isAsking
+          ? t("readingHistory.lookup.looking")
+          : null;
   return (
-    <li aria-label={titleOf(row)} className={rowClass}>
+    <li data-row={row.index} aria-label={titleOf(row)} className={rowClass}>
       <Book row={row}>
         <ReadLine row={row} />
         {note && (
@@ -144,15 +159,28 @@ export function ReadyReadRow({
           {isLeftOut ? t("leftOut") : found}
         </p>
       </Book>
-      <Button
-        variant="ghost"
-        size="small"
-        className="ml-auto"
-        aria-label={`${t(isLeftOut ? "putBack" : "leaveOut")}: ${titleOf(row)}`}
-        onClick={() => onAction(isLeftOut ? undefined : "skip")}
-      >
-        {t(isLeftOut ? "putBack" : "leaveOut")}
-      </Button>
+      <div className="ml-auto flex flex-wrap justify-end gap-1">
+        {byTitle && !isLeftOut && (
+          <Button
+            data-answer="new"
+            variant="ghost"
+            size="small"
+            aria-label={`${t(isNew ? "addToIt" : "itsNew")}: ${titleOf(row)}`}
+            onClick={() => onAction(isNew ? "match" : "new")}
+          >
+            {t(isNew ? "addToIt" : "itsNew")}
+          </Button>
+        )}
+        <Button
+          data-answer="out"
+          variant="ghost"
+          size="small"
+          aria-label={`${t(isLeftOut ? "putBack" : "leaveOut")}: ${titleOf(row)}`}
+          onClick={() => onAction(isLeftOut ? "back" : "skip")}
+        >
+          {t(isLeftOut ? "putBack" : "leaveOut")}
+        </Button>
+      </div>
     </li>
   );
 }

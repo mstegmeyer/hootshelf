@@ -129,7 +129,7 @@ export default {
       looking: "Buscando…",
       running: "Buscando detalles en los catálogos ({{done}} de {{total}})…",
       unavailable:
-        "No se pudo acceder a los catálogos. Puedes reanudar más tarde o importar con los datos del CSV.",
+        "No se pudo acceder a los catálogos. Vuelve a intentarlo o importa con los datos del CSV.",
     },
     statuses: {
       read: "Leído",
@@ -148,6 +148,12 @@ export default {
       pages: "No se pudo leer el número de páginas",
       rating: "No se pudo leer la valoración",
     },
+    problems_one: "{{formatted}} fila no se pudo leer entera.",
+    problems_other: "{{formatted}} filas no se pudieron leer enteras.",
+    withoutCell_one: "Esta fila se importa sin esa casilla.",
+    withoutCell_other: "Estas filas se importan sin esas casillas.",
+    skippedLines: "Líneas: {{lines}}",
+    broughtIn: "Esto ya se había importado.",
     inLibrary: "En tu biblioteca",
     found: "Encontrado en catálogos",
     line: "Línea {{line}}",

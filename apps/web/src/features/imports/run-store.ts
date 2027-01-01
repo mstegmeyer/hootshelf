@@ -7,6 +7,7 @@ import { activities } from "../activity/activities";
 import type { BookMatch, Candidate } from "../books/queries";
 import type { Option } from "./choices";
 import type { RowLookup } from "./lookups";
+import { forgetReadingImport } from "./reading-draft";
 
 type Problem = { code: string };
 export type Failure = { key: string; title: string; problem: Problem };
@@ -251,6 +252,7 @@ export const onDropImports: (() => void)[] = [];
 export function dropImports() {
   runs.clear();
   drafts.clear();
+  forgetReadingImport();
   for (const drop of onDropImports) drop();
   tell();
 }
