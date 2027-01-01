@@ -366,6 +366,7 @@ function useForgetGenre() {
       return;
     }
     void router.navigate({
+      from: "/library",
       to: "/library",
       search: (before) => ({ ...before, genre: undefined }),
       replace: true,

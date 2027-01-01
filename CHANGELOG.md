@@ -62,6 +62,7 @@ Older versions are described on the
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
 - **Web app:** adding someone who can sign in takes a name and an e-mail address.
+- **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
 
 ### Fixed
 
@@ -86,9 +87,6 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
-- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
-- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
-- **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
 
 ## 1.2.1
 
