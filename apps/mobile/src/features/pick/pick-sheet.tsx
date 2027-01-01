@@ -14,6 +14,7 @@ import {
   pickRequest,
   takePick,
 } from "../shell/picker-handover.ts";
+import { useHeld } from "../sync/held.ts";
 import { NamePicker } from "./name-picker.tsx";
 import { PersonList } from "./person-list.tsx";
 import { PlacePicker } from "./place-picker.tsx";
@@ -57,7 +58,9 @@ function GenrePicker({
   const { t, i18n } = useTranslation("genres");
   const genreName = useGenreName();
   const collator = new Intl.Collator(i18n.resolvedLanguage);
+  const { has } = useHeld();
   const options = useLocalData(listGenres)
+    .filter(({ id }) => !has(`genre:${id}`))
     .map((genre) => ({
       value: genre.id,
       label: genreName(genre),

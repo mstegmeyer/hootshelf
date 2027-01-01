@@ -2,8 +2,7 @@ import { findOptions, isNewName, recentPeople } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listContacts } from "../../data/contacts.ts";
-import { useLocalData } from "../../use-local-data.ts";
+import { usePeople } from "../contacts/person-picker.tsx";
 import { ListRow } from "../shell/list-row.tsx";
 import type { PersonChoice, PickRequest } from "../shell/picker-handover.ts";
 import { GroupTitle, PickFrame } from "./pick-frame.tsx";
@@ -16,7 +15,7 @@ export function PersonList({
   answer: (deliver: () => void) => void;
 }) {
   const { t } = useTranslation("contacts");
-  const contacts = useLocalData(listContacts);
+  const contacts = usePeople();
   const [search, setSearch] = useState("");
   const searching = search.trim() !== "";
   const found = searching

@@ -199,7 +199,7 @@ function WantedRow({
 }
 
 /** The total still counts what is cleared or removed but can be brought back. */
-function useWanted(reach: "within" | "wishlist") {
+export function useWanted(reach: "within" | "wishlist") {
   const userId = useSession().user?.id ?? "";
   const { items, total } = useLocalData((db) => listWanted(db, userId, reach));
   const isCleared = useIsCleared();

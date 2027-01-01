@@ -7,12 +7,19 @@ import { useLocalData } from "../../use-local-data.ts";
 import { ChoicePill } from "../shell/choice-pill.tsx";
 import type { PersonChoice } from "../shell/picker-handover.ts";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
+import { useHeld } from "../sync/held.ts";
 
 export type { PersonChoice };
 
+/** Those to choose from: somebody whose deletion is held is as good as gone. */
+export function usePeople() {
+  const { has } = useHeld();
+  return useLocalData(listContacts).filter(({ id }) => !has(`contact:${id}`));
+}
+
 /** The chosen person's name, or undefined while nobody is chosen. */
 export function useChosenName(value: PersonChoice | null) {
-  const contacts = useLocalData(listContacts);
+  const contacts = usePeople();
   if (!value) return undefined;
   if ("name" in value) return value.name.trim() || undefined;
   return contacts.find((c) => c.id === value.id)?.name;
@@ -33,7 +40,7 @@ export function PersonPicker({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
-  const contacts = useLocalData(listContacts);
+  const contacts = usePeople();
   const pick = usePickSheet();
   // A new name that someone already has means that person, as on the server.
   const chosen =
