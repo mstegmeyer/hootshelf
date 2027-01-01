@@ -30,6 +30,7 @@ import { useCameraAccess } from "../camera/use-camera-access.ts";
 import { DemoAccounts } from "../demo/demo-accounts.tsx";
 import { useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { getSession, useSession } from "../session/session.ts";
+import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { AlertText } from "../shell/announce.tsx";
 import {
   Field,
@@ -82,6 +83,7 @@ export function ConnectScreen() {
   const [check, setCheck] = useState<Check>();
   const firstField = useRef<TextInputInstance>(null);
   const page = useRef<ScrollViewInstance>(null);
+  const covered = useCoveredHeight(page);
   const [scanning, setScanning] = useState(false);
   const [typing, setTyping] = useState(false);
   /** The server a link or a code led to. */
@@ -183,6 +185,7 @@ export function ConnectScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
         ref={page}
+        style={{ marginBottom: covered }}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + 34 },

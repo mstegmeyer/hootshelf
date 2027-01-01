@@ -29,6 +29,7 @@ import { FormatSymbol } from "../books/format-symbol.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { useCard } from "../shell/card.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { useChosenBook } from "../shell/chosen-book.ts";
@@ -110,6 +111,7 @@ export function Shelves({
     onAsk: ({ copy, from }) => move(copy, from),
   });
   const { inset, scroll } = usePageEnd(lift.onScroll);
+  const covered = useCoveredHeight(lift.page.ref);
 
   // What a search finds shows in folded rooms too.
   const items = searching
@@ -142,7 +144,11 @@ export function Shelves({
   });
 
   return (
-    <View {...lift.page} collapsable={false} style={styles.page}>
+    <View
+      {...lift.page}
+      collapsable={false}
+      style={[styles.page, { marginBottom: covered }]}
+    >
       <FlashList
         {...scroll}
         {...lift.list}
