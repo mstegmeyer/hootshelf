@@ -27,7 +27,9 @@ export type HeldKind =
   | "genre"
   | "series"
   | "transcript"
-  | "wishlistLink";
+  | "wishlistLink"
+  /** A file kept on this phone; the server's own is `file`. */
+  | "download";
 
 export type HeldKey = `${HeldKind}:${string}`;
 

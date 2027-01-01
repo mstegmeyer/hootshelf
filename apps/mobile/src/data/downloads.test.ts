@@ -253,7 +253,7 @@ test("keeps a removed download off the device while the book is being read", () 
   recordDownload(db, { ...target("book.epub"), how: "auto" });
   declineDownload(db, target("book.epub"));
   expect(isDownloaded(db, "book.epub")).toBe(false);
-  expect(listDownloads(db).items).toEqual([]);
+  expect(listDownloads(db)).toEqual([]);
   // Nor does the other format come instead.
   savePosition(db, "book.pdf", { locator: "p", fraction: 0.5 }, 1000);
   expect(plan(db)).toEqual({ fetch: [], remove: [] });
@@ -316,34 +316,33 @@ test("records how a file came, and by hand wins", () => {
   expect(findDownload(db, "a.epub")).toBeNull();
 });
 
-test("lists downloads by title with their total", () => {
+test("lists downloads by title", () => {
   const db = localCopy();
   for (const title of ["Zebra", "apple", "Mango"]) addBook(db, title);
   recordDownload(db, { ...target("Zebra.pdf", 2500), how: "auto" });
   recordDownload(db, { ...target("apple.epub", 1000), how: "hand" });
   recordDownload(db, { ...target("Mango.epub"), how: "auto" });
   declineDownload(db, target("Mango.epub"));
-  expect(listDownloads(db)).toEqual({
-    items: [
-      {
-        fileId: "apple.epub",
-        bookId: "apple",
-        format: "epub",
-        size: 1000,
-        title: "apple",
-        how: "hand",
-      },
-      {
-        fileId: "Zebra.pdf",
-        bookId: "Zebra",
-        format: "pdf",
-        size: 2500,
-        title: "Zebra",
-        how: "auto",
-      },
-    ],
-    totalSize: 3500,
-  });
+  expect(listDownloads(db)).toEqual([
+    {
+      fileId: "apple.epub",
+      bookId: "apple",
+      format: "epub",
+      size: 1000,
+      title: "apple",
+      how: "hand",
+      thumbnailUrl: null,
+    },
+    {
+      fileId: "Zebra.pdf",
+      bookId: "Zebra",
+      format: "pdf",
+      size: 2500,
+      title: "Zebra",
+      how: "auto",
+      thumbnailUrl: null,
+    },
+  ]);
 });
 
 test("allows mobile data only when switched on", () => {

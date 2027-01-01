@@ -1,0 +1,62 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Tu",
+  open: "{{name}}, impostazioni e server",
+  tabs: {
+    you: "Tu",
+    listening: "Ascolto",
+    phone: "Questo telefono",
+    household: "Casa",
+    genres: "Generi",
+    about: "Info",
+  },
+  saved: "Salvato",
+  nameEmpty: "Inserisci un nome.",
+  nameNotSaved: "Il tuo nome non è stato salvato. {{reason}}",
+  passwordHint: "Se la cambi, esci dagli altri dispositivi",
+  followsPhone: "La lingua e l’aspetto chiaro o scuro seguono il telefono.",
+  listening: {
+    skipBack: "Salto indietro, in secondi",
+    skipForward: "Salto avanti, in secondi",
+    tenHours: "Un libro di 10 ore dura {{time}}",
+  },
+  phone: {
+    synced: "Tutto è sul tuo server",
+    checkedNow: "Controllato adesso",
+    checkedToday: "Controllato oggi alle {{time}}",
+    checkedOn: "Controllato il {{date}}",
+    check: "Controlla",
+    checked: "C’è tutto",
+    unreachable: "Il tuo server non è raggiungibile",
+    waiting_one: "{{count}} modifica in attesa su questo telefono",
+    waiting_other: "{{count}} modifiche in attesa su questo telefono",
+    nothingWaiting: "Niente in attesa",
+    loans: "Ricordami i prestiti",
+    loansHint: "Il giorno in cui un libro va restituito",
+    mobileData: "Scarica con i dati mobili",
+    mobileDataHint: "Altrimenti i libri che stai leggendo aspettano il Wi‑Fi",
+    kept: "Per il viaggio",
+    keptNone: "Su questo telefono non c’è niente.",
+    removed: "{{title}} rimosso",
+  },
+  household: {
+    add: "Aggiungi qualcuno",
+    self: "{{name}} (tu)",
+  },
+  about: {
+    versions: "Server {{server}}, app {{app}}",
+    appVersion: "App {{app}}",
+    copy: "Copia",
+    copied: "Copiato",
+    address: "Cambia l’indirizzo",
+    addressHint: "Se il server si è spostato",
+    openSource: "Software open source",
+    inBrowser:
+      "E-reader, assistenti, cataloghi e cartelle si configurano nel browser, in Impostazioni.",
+  },
+  privacyPolicy: {
+    title: "Informativa sulla privacy",
+    url: "https://hootshelf.com/privacy/",
+  },
+} satisfies Translation<"you">;

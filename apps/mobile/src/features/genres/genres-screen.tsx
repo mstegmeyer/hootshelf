@@ -1,13 +1,7 @@
-import { router, Stack } from "expo-router";
+import { router } from "expo-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  type HostInstance,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { type GenreItem, listGenres } from "../../data/genres.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -16,26 +10,19 @@ import { DeletableRows, NoneBox } from "../books/section.tsx";
 import { callServer } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { SecondaryButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
-import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
-import { PageScroll } from "../shell/page-scroll.tsx";
-import { Toolbar } from "../shell/toolbar";
 import { useHeld } from "../sync/held.ts";
-import {
-  refreshCopy,
-  usePullToRefresh,
-  useServerReachable,
-} from "../sync/refresh.ts";
+import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { useGenreName } from "./genre-name.ts";
 
 /** Every genre with its books, alphabetical in the interface language. */
-export function GenresScreen() {
+export function Genres() {
   const styles = useThemed(themedStyles);
   const { t, i18n } = useTranslation("genres");
   const genreName = useGenreName();
   const reachable = useServerReachable();
-  const { refreshing, onRefresh } = usePullToRefresh();
   const openMenu = useGenreMenu();
   const collator = new Intl.Collator(i18n.resolvedLanguage);
   const genres = useLocalData(listGenres)
@@ -43,38 +30,27 @@ export function GenresScreen() {
     .sort((a, b) => collator.compare(a.label, b.label));
 
   return (
-    <>
-      <Stack.Screen options={{ title: t("title") }} />
-      <Toolbar placement="right">
-        <Toolbar.Button
-          icon="plus"
-          accessibilityLabel={t("add")}
-          disabled={!reachable}
-          onPress={() => router.push("/genre")}
-        />
-      </Toolbar>
-      <PageScroll
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {genres.length === 0 ? (
-          <NoneBox text={t("empty")} />
-        ) : (
-          <DeletableRows>
-            {genres.map((genre) => (
-              <GenreRow
-                key={genre.id}
-                genre={genre}
-                onMenu={() => openMenu(genre, genre.label)}
-              />
-            ))}
-          </DeletableRows>
-        )}
-        {!reachable && <NeedsServerHint />}
-      </PageScroll>
-    </>
+    <View style={styles.content}>
+      {genres.length === 0 ? (
+        <NoneBox text={t("empty")} />
+      ) : (
+        <DeletableRows>
+          {genres.map((genre) => (
+            <GenreRow
+              key={genre.id}
+              genre={genre}
+              onMenu={() => openMenu(genre, genre.label)}
+            />
+          ))}
+        </DeletableRows>
+      )}
+      <SecondaryButton
+        label={t("add")}
+        disabled={!reachable}
+        onPress={() => router.push("/genre")}
+      />
+      {!reachable && <NeedsServerHint />}
+    </View>
   );
 }
 
@@ -148,7 +124,7 @@ function useGenreMenu() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, gap: 16 },
+    content: { gap: 16 },
     row: {
       flexDirection: "row",
       alignItems: "center",

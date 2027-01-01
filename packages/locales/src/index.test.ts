@@ -10,8 +10,6 @@ const mobileOnlyNamespaces = [
   "connect",
   "downloads",
   "journal",
-  "more",
-  "notifications",
   "scan",
   "server",
   "share",
@@ -19,6 +17,7 @@ const mobileOnlyNamespaces = [
   "shortcuts",
   "sync",
   "widget",
+  "you",
 ] as const;
 
 type TranslationTree = { [key: string]: string | TranslationTree };
@@ -211,7 +210,7 @@ describe("translation integrity", () => {
   it.each(languageCodes)(
     "opens the privacy policy in German or English in %s",
     (language) => {
-      expect(resources[language].more.privacyPolicy.url).toBe(
+      expect(resources[language].you.privacyPolicy.url).toBe(
         language === "de"
           ? "https://hootshelf.com/de/datenschutz/"
           : "https://hootshelf.com/privacy/",

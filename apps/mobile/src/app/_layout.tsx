@@ -253,17 +253,12 @@ export default function RootLayout() {
             <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
             <Stack.Screen name="move-location-books" options={changeSheet} />
-            <Stack.Screen name="genres" options={screen} />
-            <Stack.Screen name="downloads" options={screen} />
-            <Stack.Screen name="listening" options={screen} />
-            <Stack.Screen name="notifications" options={screen} />
-            <Stack.Screen name="server" options={screen} />
             <Stack.Screen name="genre" options={changeSheet} />
-            <Stack.Screen name="account" options={screen} />
-            <Stack.Screen name="support" options={screen} />
-            <Stack.Screen name="open-source" options={screen} />
-            <Stack.Screen name="license" options={screen} />
-            <Stack.Screen name="users" options={screen} />
+            <Stack.Screen
+              name="you"
+              // Its pages have headers of their own.
+              options={{ ...modal, headerShown: false }}
+            />
             <Stack.Screen name="user" options={changeSheet} />
             <Stack.Screen name="reset-password" options={changeSheet} />
           </Stack.Protected>

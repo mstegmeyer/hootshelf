@@ -657,3 +657,42 @@ test("signing out deletes the e-book that was shared without being downloaded", 
 
   expect(existsSync(shared)).toBe(false);
 });
+
+test("a removal that waits leaves the copy until it is carried out", async () => {
+  const h = await setup();
+  await h.start("hand");
+  await h.arrive();
+  const remove = files.removeLater(h.fileId);
+  expect(files.downloadedFileUri(h.fileId)).not.toBeNull();
+
+  remove();
+  expect(h.onPhone()).toBe("declined");
+  expect(files.downloadedFileUri(h.fileId)).toBeNull();
+});
+
+test("a removal that waits also takes what arrives by itself meanwhile", async () => {
+  const h = await setup();
+  await h.start("auto");
+  const remove = files.removeLater(h.fileId);
+  await h.arrive();
+  expect(h.onPhone()).toBe("auto");
+  remove();
+  expect(h.onPhone()).toBe("declined");
+});
+
+test("a removal that waits is off once the file is opened, or downloaded by hand", async () => {
+  const h = await setup();
+  await h.start("hand");
+  await h.arrive();
+  const opened = files.removeLater(h.fileId);
+  files.holdFile(h.fileId)();
+  opened();
+  expect(h.onPhone()).toBe("hand");
+
+  const replaced = files.removeLater(h.fileId);
+  files.removeDownload(h.fileId);
+  await h.start("hand");
+  await h.arrive();
+  replaced();
+  expect(h.onPhone()).toBe("hand");
+});

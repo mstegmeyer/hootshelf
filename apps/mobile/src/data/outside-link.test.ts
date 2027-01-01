@@ -39,6 +39,9 @@ describe("outsideLinkHref", () => {
     "hootshelf://reading",
     "hootshelf://statistics",
     "hootshelf://users",
+    "hootshelf://you",
+    "hootshelf://you/password",
+    "hootshelf://account",
     "hootshelf://constructor",
     "https://example.com/scan",
   ])("refuses %s", (url) => {

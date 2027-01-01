@@ -31,7 +31,7 @@ export function ThirdPartyScreen() {
                 accessibilityLabel={`${name}, ${detail}`}
                 onPress={() =>
                   router.push({
-                    pathname: "/license",
+                    pathname: "/you/license",
                     params: { name, license },
                   })
                 }

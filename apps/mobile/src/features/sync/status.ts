@@ -7,6 +7,7 @@ import { isToday, useFormat } from "../../format.ts";
 import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import type { SymbolName } from "../shell/symbol.tsx";
+import { openYou } from "../you/open-you.ts";
 import { refresh, useRefreshing, useSyncState } from "./refresh.ts";
 import { useMarkedUntil } from "./waiting-mark.tsx";
 
@@ -68,7 +69,7 @@ export function useStatus() {
       icon: "server.rack",
       title: t("status.changeServer"),
       subtitle: t("status.changeServerHint"),
-      href: "/server",
+      onPress: () => openYou("about"),
       action: true,
     });
   }

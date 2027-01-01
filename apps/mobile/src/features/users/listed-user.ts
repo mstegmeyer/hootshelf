@@ -9,7 +9,7 @@ export type ListedUser = {
 
 export const usersKey = ["users"];
 
-/** A user as the Users page lists them, or undefined when it lists none. */
+/** A user as the household lists them, or undefined when it lists none. */
 export const useListedUser = (id: string) =>
   useQueryClient()
     .getQueryData<InfiniteData<{ items: ListedUser[] }>>(usersKey)

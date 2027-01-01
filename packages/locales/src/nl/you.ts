@@ -1,0 +1,62 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Jij",
+  open: "{{name}}, instellingen en server",
+  tabs: {
+    you: "Jij",
+    listening: "Luisteren",
+    phone: "Deze telefoon",
+    household: "Huishouden",
+    genres: "Genres",
+    about: "Over",
+  },
+  saved: "Opgeslagen",
+  nameEmpty: "Vul een naam in.",
+  nameNotSaved: "Je naam is niet opgeslagen. {{reason}}",
+  passwordHint: "Als je het wijzigt, word je elders uitgelogd",
+  followsPhone: "Taal en licht of donker volgen je telefoon.",
+  listening: {
+    skipBack: "Terugspringen, in seconden",
+    skipForward: "Vooruitspringen, in seconden",
+    tenHours: "Een boek van 10 uur duurt {{time}}",
+  },
+  phone: {
+    synced: "Alles staat op je server",
+    checkedNow: "Zojuist gecontroleerd",
+    checkedToday: "Vandaag om {{time}} gecontroleerd",
+    checkedOn: "Gecontroleerd op {{date}}",
+    check: "Controleren",
+    checked: "Alles is er",
+    unreachable: "Je server is niet bereikbaar",
+    waiting_one: "{{count}} wijziging wacht op deze telefoon",
+    waiting_other: "{{count}} wijzigingen wachten op deze telefoon",
+    nothingWaiting: "Er wacht niets",
+    loans: "Herinner me aan uitleningen",
+    loansHint: "Op de dag dat een boek terug moet",
+    mobileData: "Downloaden via mobiele data",
+    mobileDataHint: "Anders wachten de boeken die je leest op wifi",
+    kept: "Voor onderweg",
+    keptNone: "Er staat niets op deze telefoon.",
+    removed: "{{title}} verwijderd",
+  },
+  household: {
+    add: "Iemand toevoegen",
+    self: "{{name}} (jij)",
+  },
+  about: {
+    versions: "Server {{server}}, app {{app}}",
+    appVersion: "App {{app}}",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
+    address: "Adres wijzigen",
+    addressHint: "Als je server is verhuisd",
+    openSource: "Opensourcesoftware",
+    inBrowser:
+      "E-readers, assistenten, catalogi en mappen stel je in de browser in, onder Instellingen.",
+  },
+  privacyPolicy: {
+    title: "Privacybeleid",
+    url: "https://hootshelf.com/privacy/",
+  },
+} satisfies Translation<"you">;

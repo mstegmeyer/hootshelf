@@ -230,9 +230,12 @@ export function cancelDownload(fileId: string) {
 }
 
 const held = new Map<string, number>();
+/** What the person has removed while that can still be undone. */
+const leaving = new Set<string>();
 
 /** Marks a file as open in the reader or the player until the returned function is called; the automatic pass leaves its copy alone. */
 export function holdFile(fileId: string): () => void {
+  leaving.delete(fileId);
   held.set(fileId, (held.get(fileId) ?? 0) + 1);
   return () => {
     const count = (held.get(fileId) ?? 1) - 1;
@@ -282,6 +285,7 @@ export async function fetchFile(
   server: string,
   token: string,
 ): Promise<TransferResult> {
+  if (how !== "auto") leaving.delete(file.fileId);
   let running = transfers.get(file.fileId);
   // A stopped transfer that has not settled yet is not joined: its answer would be "cancelled".
   while (running?.controller.signal.aborted && !running.again) {
@@ -543,6 +547,7 @@ async function transferAudiobook(
 
 /** By the person: deletes the file, or stops its transfer, and declines it. */
 export function removeDownload(fileId: string) {
+  leaving.delete(fileId);
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
   if (transfer) stop(transfer);
@@ -553,6 +558,17 @@ export function removeDownload(fileId: string) {
   }
   const target = transfer?.file ?? row;
   if (target) declineDownload(localDb, target);
+}
+
+/**
+ * By the person, who can still undo it: the returned function removes the
+ * file, unless it was opened or asked for again since.
+ */
+export function removeLater(fileId: string): () => void {
+  leaving.add(fileId);
+  return () => {
+    if (leaving.has(fileId)) removeDownload(fileId);
+  };
 }
 
 /** For the automatic pass: deletes the file and forgets it; does nothing while it transfers. */
@@ -568,6 +584,7 @@ export function dropDownload(fileId: string) {
 
 function discardFolder() {
   generation++;
+  leaving.clear();
   for (const transfer of transfers.values()) stop(transfer);
   cancelAllBackgroundJobs();
   deleteIfThere(folder);
