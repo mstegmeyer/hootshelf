@@ -168,6 +168,20 @@ describe("while a screen reader is on", () => {
     expect(second.settled).not.toHaveBeenCalled();
   });
 
+  it("does not offer it where another button was pressed or the screen left meanwhile", async () => {
+    reader.isOn = true;
+    const [first, second] = [setup(), setup()];
+    first.action.press();
+    await pressed(second);
+    expect([first.phase(), second.phase()]).toEqual(["idle", "undo"]);
+    expect(first.settled).toHaveBeenCalledOnce();
+
+    first.action.press();
+    first.action.endOffer();
+    await vi.advanceTimersByTimeAsync(actionTimes.done);
+    expect(first.phase()).toBe("idle");
+  });
+
   it("offers it as long as ever without one", async () => {
     const [first, second] = [setup(), setup()];
     await pressed(first);

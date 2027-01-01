@@ -78,6 +78,7 @@ export function createAction<T>({
   let timer: unknown;
   let hasLeft = false;
   let isResting = false;
+  let isOfferEnded = false;
   type Offer = { result: T; isOpen: boolean; undo(): Promise<unknown> };
   let offer: Offer | null = null;
 
@@ -122,10 +123,14 @@ export function createAction<T>({
     });
   };
 
-  const offerUndo = () =>
-    show("undo", runsOut() ? { run: finish, after: undoMs } : undefined);
+  const offerUndo = () => {
+    if (runsOut()) show("undo", { run: finish, after: undoMs });
+    else if (isOfferEnded) finish();
+    else show("undo");
+  };
 
   const endOffer = () => {
+    isOfferEnded = true;
     if (view.phase === "undo" && timer === undefined) finish();
   };
 
@@ -168,6 +173,7 @@ export function createAction<T>({
   ) => {
     // React's StrictMode leaves and comes back: a button that is pressed is there.
     hasLeft = false;
+    isOfferEnded = false;
     show("pressed", {
       run: () => show("working"),
       after: actionTimes.spinner,
@@ -190,7 +196,10 @@ export function createAction<T>({
       else attempt(run, succeed);
     },
     leave,
-    /** Ends an offer to undo that would not run out. */
+    /**
+     * Ends an offer to undo that would not run out, also one that the last
+     * press has yet to lead to.
+     */
     endOffer,
     view: () => view,
     subscribe(listener: () => void) {

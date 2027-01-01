@@ -219,6 +219,26 @@ describe("an offer that does not run out", () => {
     expect(action.view().phase).toBe("undone");
   });
 
+  it("is not made once it was ended before", async () => {
+    const { clock, calls, action } = setup(
+      async () => "loan",
+      async () => {},
+      undefined,
+      { runsOut: () => false },
+    );
+    const phases: string[] = [];
+    action.subscribe(() => phases.push(action.view().phase));
+    action.press();
+    action.endOffer();
+    await clock.advance(1500);
+    expect(phases).toEqual(["pressed", "done", "idle"]);
+    expect(calls.settled).toHaveBeenCalledExactlyOnceWith("loan");
+
+    action.press();
+    await clock.advance(1500);
+    expect(action.view().phase).toBe("undo");
+  });
+
   it("is not ended for one that runs out by itself", async () => {
     const { clock, action } = await standing(() => true);
     action.endOffer();
