@@ -1,9 +1,15 @@
 import { router } from "expo-router";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { whereOf } from "../../data/find.ts";
-import { lookedAt } from "../../data/looked-at.ts";
+import {
+  lookedAt,
+  lookedAtIds,
+  subscribeLookedAt,
+} from "../../data/looked-at.ts";
 import { listCurrent } from "../../data/reading.ts";
+import { localDb } from "../../local-db.ts";
 import { corners, lightColors } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -25,11 +31,14 @@ export function FindStart({ own }: { own?: string }) {
   const reachable = useServerReachable();
   const userId = useSession().user?.id ?? "";
   const { has } = useHeld();
+  const noted = useSyncExternalStore(subscribeLookedAt, () =>
+    lookedAtIds(localDb),
+  );
   const lately = useLocalData((db) => {
     const reads = new Map(
       listCurrent(db, userId).items.map((read) => [read.book.id, read]),
     );
-    return lookedAt(db, userId).map((item) => ({
+    return lookedAt(db, userId, noted).map((item) => ({
       item,
       where: whereOf(item, reads.get(item.id)),
     }));
