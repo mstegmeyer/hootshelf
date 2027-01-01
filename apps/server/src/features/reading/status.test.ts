@@ -595,6 +595,36 @@ describe("listening time", () => {
     expect(entries()).toHaveLength(2);
   });
 
+  it("keeps the time when a finished book gets another day or is finished again", async () => {
+    const { addBook, setStatus, finish, call, db } = await setup();
+    const id = await addBook({
+      title: "Both",
+      pageCount: 896,
+      duration: 36_000_000,
+    });
+    const heard = (date: string) =>
+      call(`/reading/books/${id}/progress`, "POST", {
+        date,
+        time: 36_000_000,
+      });
+    const entries = () =>
+      db
+        .select({ page: readingProgress.page, time: readingProgress.time })
+        .from(readingProgress)
+        .all();
+    await setStatus(id, "reading", "2026-11-01");
+    await heard("2026-11-10");
+    await finish(id, "2026-11-10");
+    await finish(id, "2026-11-09");
+    expect(entries()).toEqual([{ page: null, time: 36_000_000 }]);
+
+    await call(`/reading/books/${id}/reopen`, "POST", { status: "reading" });
+    // What the phone's `finishAgain` sends.
+    await heard("2026-11-09");
+    await finish(id, "2026-11-09");
+    expect(entries()).toEqual([{ page: null, time: 36_000_000 }]);
+  });
+
   it("finishes without entries in the unit the book has", async () => {
     const { addBook, finish, db } = await setup();
     const heard = await addBook({ title: "Heard", duration: 36_000_000 });

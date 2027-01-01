@@ -440,6 +440,8 @@ export function finish(
     const pageCount = completePageCount(db, found, input.pageCount);
     const duration = completeDuration(db, found, input.duration);
     let id: string;
+    // The unit the book was finished in outlives the final entry that holds it.
+    let marked: LatestEntry | null = null;
     if (!current) {
       id = tx
         .insert(reading)
@@ -459,6 +461,7 @@ export function finish(
       id = current.id;
       // The final entry follows the finish date when that changes.
       if (current.status === "read") {
+        marked = latestOfReadThrough(tx, id);
         deleteFinalEntry(tx, current, { pageCount, duration });
       }
       tx.update(reading)
@@ -482,9 +485,9 @@ export function finish(
       .from(book)
       .where(eq(book.id, bookId))
       .get()?.only;
+    const last = marked?.page != null || marked?.time != null ? marked : latest;
     const unit =
-      latest?.time != null ||
-      (latest?.page == null && (!pageCount || listenedOnly))
+      last?.time != null || (last?.page == null && (!pageCount || listenedOnly))
         ? "time"
         : "page";
     const total = unit === "time" ? duration : pageCount;

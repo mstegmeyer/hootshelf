@@ -588,6 +588,48 @@ describe("undoing a finish", () => {
   });
 });
 
+describe("the moment of a finished book", () => {
+  const length = 75_600_000;
+  const mine = (h: Household) =>
+    getMyReading(h.db, h.admin.id, h.books.dune)?.current;
+  /** Dune in print and as audiobook, finished by ear: its one entry is a time. */
+  const listened = async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.dune;
+    removeProgress(db, actor, {
+      bookId,
+      progressId: mine(h)?.entries[0]?.id ?? "",
+    });
+    logProgress(db, actor, {
+      bookId,
+      date: "2026-11-10",
+      time: length,
+      duration: length,
+    });
+    const readingId = finishBook(db, actor, { bookId, date: "2026-11-10" });
+    return { h, db, actor, bookId, readingId };
+  };
+  const finished = (date: string) =>
+    expect.objectContaining({
+      status: "read",
+      endedOn: date,
+      page: null,
+      time: length,
+    });
+
+  test("keeps the hours when it gets another day", async () => {
+    const { h, db, actor, bookId } = await listened();
+    finishBook(db, actor, { bookId, date: "2026-11-09" });
+    expect(mine(h)).toEqual(
+      expect.objectContaining({ endedOn: "2026-11-09", time: length }),
+    );
+    expect(mine(h)?.entries.map((entry) => entry.page)).not.toContain(600);
+    await expectSynced(h);
+    expect(mine(h)?.entries.map((entry) => entry.page)).not.toContain(600);
+  });
+});
+
 describe("chains made offline", () => {
   test("starting, two progress entries and finishing one book", async () => {
     const h = await setup();
