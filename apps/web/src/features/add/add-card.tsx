@@ -8,7 +8,7 @@ import {
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
@@ -213,7 +213,7 @@ export function AddCard({
     draft !== firstDraft.current || note !== "" || picked !== undefined;
   /** Gone on to the next book: a second click must not go back twice. */
   const left = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (byHand && !left.current) onTyped(!added && dirty);
   });
 

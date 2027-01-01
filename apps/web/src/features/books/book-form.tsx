@@ -2,7 +2,7 @@ import { latestPublishedYear } from "@hootshelf/core";
 import {
   type FormEvent,
   type ReactNode,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -107,8 +107,9 @@ export function BookForm({
     };
   };
   const form = useRef<HTMLFormElement>(null);
-  // Pickers change no input, so every render is a change as well.
-  useEffect(() => {
+  // Pickers change no input, so every render is a change as well. Before
+  // anything can be typed: the first answer is what the fields began with.
+  useLayoutEffect(() => {
     if (form.current) onEdit?.(read(form.current));
   });
 
