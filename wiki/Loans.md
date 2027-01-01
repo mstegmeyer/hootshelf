@@ -35,7 +35,7 @@ send.
 
 "Mark returned" ("It's back" and "Given back" in the phone apps) ends a loan. It
 then moves to "Returned loans" (in the phone apps, to the person's page and the
-book's "Lent before"), with the days it lasted. One press is enough: the book is back today, and for a few seconds "Undo"
+book's "Earlier loans"), with the days it lasted. One press is enough: the book is back today, and for a few seconds "Undo"
 takes that back. For another day, choose "Returned on another day…" in the "…"
 menu.
 

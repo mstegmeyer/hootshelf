@@ -40,5 +40,5 @@ export default {
     title: "La tua lista dei desideri",
     explain: "Ciò che vorresti ricevere in regalo. Si apre senza un account.",
   },
-  history: "Già prestato a",
+  history: "Prestiti precedenti",
 } satisfies Translation<"phone-people">;

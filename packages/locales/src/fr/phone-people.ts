@@ -42,5 +42,5 @@ export default {
     explain:
       "Ce que vous aimeriez recevoir. On peut l’ouvrir sans avoir de compte.",
   },
-  history: "Déjà prêté à",
+  history: "Anciens prêts",
 } satisfies Translation<"phone-people">;

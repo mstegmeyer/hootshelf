@@ -39,7 +39,7 @@ const phonePeople = {
     explain:
       "What you would like to be given. People open it without an account.",
   },
-  history: "Lent before",
+  history: "Earlier loans",
 };
 
 export default phonePeople;

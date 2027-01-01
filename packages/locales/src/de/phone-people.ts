@@ -41,5 +41,5 @@ export default {
     explain:
       "Was du gern geschenkt bekämst. Andere öffnen sie ohne eigenes Konto.",
   },
-  history: "Schon verliehen an",
+  history: "Frühere Ausleihen",
 } satisfies Translation<"phone-people">;

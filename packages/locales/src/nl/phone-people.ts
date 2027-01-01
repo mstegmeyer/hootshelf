@@ -40,5 +40,5 @@ export default {
     title: "Jouw verlanglijst",
     explain: "Wat je graag zou krijgen. Anderen openen hem zonder account.",
   },
-  history: "Eerder uitgeleend aan",
+  history: "Eerdere uitleningen",
 } satisfies Translation<"phone-people">;
