@@ -4,8 +4,6 @@ export default {
   add: "Aggiungi una trascrizione",
   manage: "Gestisci la trascrizione",
   title: "Trascrizione",
-  intro:
-    "Con una trascrizione puoi cercare una frase in questo audiolibro, ascoltare da lì e seguire il testo mentre ascolti.",
   format:
     "Carica un file WebVTT (.vtt), come quelli creati da whisper.cpp e dalla maggior parte degli strumenti: uno per tutto l’audiolibro, o uno per ciascuno dei suoi file.",
   upload: "Carica una trascrizione",
@@ -64,8 +62,15 @@ export default {
     back: "Torna alla riga attuale",
     end: "Trascritto fin qui",
   },
+  pitch:
+    "Cerca una frase in questo libro e leggi mentre ascolti. L’audio resta a casa.",
+  options: "Opzioni",
+  haveOne: "Hai già una trascrizione?",
+  uploadIt: "Caricala",
   transcribe: {
-    action: "Trascrivi in questo browser",
+    asInBook: "{{language}}, come nel libro",
+    chooseFirst: "Scegli prima la lingua",
+    action: "Crea una trascrizione",
     continue: "Continua (fatto: {{done}} di {{total}})",
     language: "Lingua parlata",
     chooseLanguage: "Scegli una lingua",
@@ -89,7 +94,6 @@ export default {
     mobileData: "Meglio non con i dati mobili.",
     loadingModel: "Caricamento del modello vocale: {{loaded}} di {{total}}",
     running: "Trascrizione in corso",
-    progress: "{{done}} di {{total}}",
     left: "ancora circa {{time}}",
     keepOpen:
       "Tieni aperta questa scheda e non lasciare che il computer vada in stop. Puoi continuare a usare Hootshelf.",
@@ -108,7 +112,7 @@ export default {
       "Creata nel browser il {{date}} con {{model}} · {{formatted}} riga",
     made_other:
       "Creata nel browser il {{date}} con {{model}} · {{formatted}} righe",
-    again: "Trascrivi di nuovo",
+    again: "Rifalla",
     startOver: "Ricomincia",
     otherDevice:
       "Questa trascrizione è stata iniziata con {{model}}, che qui non funziona. Continuala su un computer oppure ricomincia qui. Così sostituisci la parte già fatta.",

@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { DialogFooter } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
 import { type Obstacle, usableModels } from "./can-transcribe";
-import type { TranscriptState } from "./queries";
+import { type TranscriptState, transcriptLinesQuery } from "./queries";
 import { type SpeechModel, speechModel } from "./speech-models";
 import { StartForm } from "./start-form";
 import type { TranscriberState } from "./transcriber";
@@ -48,12 +49,34 @@ const keepRunning = isPhone
     ? "transcribe.keepVisible"
     : "transcribe.keepOpen";
 
+/** The last lines of what is written, as they come. */
+function LatestLines({
+  fileId,
+  createdAt,
+}: {
+  fileId: string;
+  createdAt: number;
+}) {
+  const { data } = useQuery(transcriptLinesQuery(fileId, createdAt));
+  const latest = data?.lines.slice(-3) ?? [];
+  if (latest.length === 0) return null;
+  return (
+    <ul className="rounded-xl bg-raised px-3 py-2 text-ink-muted [overflow-wrap:anywhere]">
+      {latest.map(({ start, text }) => (
+        <li key={start}>{text}</li>
+      ))}
+    </ul>
+  );
+}
+
 function Running({
   current,
   onStop,
+  children,
 }: {
   current: NonNullable<TranscriberState["current"]>;
   onStop: () => void;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation("transcripts");
   const format = useFormat();
@@ -75,13 +98,11 @@ function Running({
         max={of > 0 ? of : undefined}
         className="h-2 w-full shrink-0 appearance-none overflow-hidden rounded-full border-0 bg-chip [&::-moz-progress-bar]:bg-accent indeterminate:[&::-moz-progress-bar]:bg-transparent [&::-webkit-progress-bar]:bg-chip [&::-webkit-progress-value]:bg-accent"
       />
+      {children}
       {!isLoading && total > 0 && (
         <p className="text-ink-muted">
           {[
-            t("transcribe.progress", {
-              done: format.length(position),
-              total: format.length(total),
-            }),
+            format.percent(position / total),
             secondsLeft !== null &&
               !current.closing &&
               t("transcribe.left", {
@@ -89,7 +110,7 @@ function Running({
               }),
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </p>
       )}
       {current.offline && <p role="status">{t("transcribe.offline")}</p>}
@@ -114,11 +135,17 @@ export function TranscribeSection({
   file,
   book,
   again,
+  upload,
+  lines = true,
 }: {
   file: TranscriptState;
   book: TranscribedBook;
   /** The transcript is to be made anew; `onClose` once that starts or is given up. */
   again?: { onClose: () => void };
+  /** For a transcript that somebody has already. */
+  upload?: ReactNode;
+  /** Whether the lines show here while they are written. */
+  lines?: boolean;
 }) {
   const { t } = useTranslation(["transcripts", "demo", "common"]);
   const format = useFormat();
@@ -129,7 +156,13 @@ export function TranscribeSection({
   const { current, waiting, ended } = state;
 
   if (current?.fileId === fileId) {
-    return <Running current={current} onStop={() => stop(fileId)} />;
+    return (
+      <Running current={current} onStop={() => stop(fileId)}>
+        {lines && file.transcript && (
+          <LatestLines fileId={fileId} createdAt={file.transcript.createdAt} />
+        )}
+      </Running>
+    );
   }
   const place = waiting.findIndex((other) => other.fileId === fileId);
   if (current && place >= 0) {
@@ -175,6 +208,7 @@ export function TranscribeSection({
               </>
             )}
           </p>
+          {upload}
           {cancel && <DialogFooter>{cancel}</DialogFooter>}
         </>
       );
@@ -233,6 +267,7 @@ export function TranscribeSection({
           bookLanguage={book.language}
           action={t("transcribe.action")}
           onStart={begin(transcript?.createdAt)}
+          upload={upload}
         >
           {cancel}
         </StartForm>

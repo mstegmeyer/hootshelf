@@ -4,8 +4,6 @@ export default {
   add: "Transkript hinzufügen",
   manage: "Transkript verwalten",
   title: "Transkript",
-  intro:
-    "Mit einem Transkript kannst du in diesem Hörbuch nach einer Stelle suchen, von dort aus hören und beim Hören mitlesen.",
   format:
     "Lade eine WebVTT-Datei (.vtt) hoch, wie sie whisper.cpp und die meisten Programme schreiben: eine für das ganze Hörbuch oder eine für jede seiner Dateien.",
   upload: "Transkript hochladen",
@@ -64,8 +62,15 @@ export default {
     back: "Zurück zur aktuellen Zeile",
     end: "Bis hierher transkribiert",
   },
+  pitch:
+    "Durchsuche dieses Buch nach einer Zeile und lies mit. Die Aufnahme bleibt zu Hause.",
+  options: "Optionen",
+  haveOne: "Du hast schon ein Transkript?",
+  uploadIt: "Hochladen",
   transcribe: {
-    action: "In diesem Browser transkribieren",
+    asInBook: "{{language}}, wie im Buch",
+    chooseFirst: "Wähle zuerst die Sprache",
+    action: "Transkript erstellen",
     continue: "Fortsetzen ({{done}} von {{total}} fertig)",
     language: "Gesprochene Sprache",
     chooseLanguage: "Sprache auswählen",
@@ -89,7 +94,6 @@ export default {
     mobileData: "Am besten nicht über mobile Daten.",
     loadingModel: "Sprachmodell wird geladen: {{loaded}} von {{total}}",
     running: "Wird transkribiert",
-    progress: "{{done}} von {{total}}",
     left: "noch etwa {{time}}",
     keepOpen:
       "Lass diesen Tab offen und den Computer wach. Du kannst Hootshelf weiter benutzen.",
@@ -108,7 +112,7 @@ export default {
       "Im Browser erstellt am {{date}} mit {{model}} · {{formatted}} Zeile",
     made_other:
       "Im Browser erstellt am {{date}} mit {{model}} · {{formatted}} Zeilen",
-    again: "Neu transkribieren",
+    again: "Neu erstellen",
     startOver: "Neu beginnen",
     otherDevice:
       "Dieses Transkript wurde mit {{model}} begonnen, das hier nicht läuft. Setze es auf einem Computer fort oder beginne hier neu. Das ersetzt, was schon fertig ist.",

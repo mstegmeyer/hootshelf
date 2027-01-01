@@ -2,8 +2,6 @@ const transcripts = {
   add: "Add a transcript",
   manage: "Manage transcript",
   title: "Transcript",
-  intro:
-    "With a transcript you can search this audiobook for a line, play from there, and read along while you listen.",
   format:
     "Upload a WebVTT file (.vtt), as whisper.cpp and most tools write it: one for the whole audiobook, or one for each of its files.",
   upload: "Upload a transcript",
@@ -62,8 +60,15 @@ const transcripts = {
     back: "Back to the current line",
     end: "Transcribed up to here",
   },
+  pitch:
+    "Search this book for a line, and read along. The audio stays at home.",
+  options: "Options",
+  haveOne: "You have a transcript already?",
+  uploadIt: "Upload it",
   transcribe: {
-    action: "Transcribe in this browser",
+    asInBook: "{{language}}, as in the book",
+    chooseFirst: "Choose the language first",
+    action: "Make a transcript",
     continue: "Continue ({{done}} of {{total}} done)",
     language: "Spoken language",
     chooseLanguage: "Choose a language",
@@ -87,7 +92,6 @@ const transcripts = {
     mobileData: "Better not over mobile data.",
     loadingModel: "Loading the speech model: {{loaded}} of {{total}}",
     running: "Transcribing",
-    progress: "{{done}} of {{total}}",
     left: "about {{time}} left",
     keepOpen:
       "Keep this tab open and the computer awake. You can go on using Hootshelf.",
@@ -104,7 +108,7 @@ const transcripts = {
       "Made in the browser on {{date}} with {{model}} · {{formatted}} line",
     made_other:
       "Made in the browser on {{date}} with {{model}} · {{formatted}} lines",
-    again: "Transcribe again",
+    again: "Make it again",
     startOver: "Start over",
     otherDevice:
       "This transcript was started with {{model}}, which does not run here. Go on with it on a computer, or start over here. That replaces what is done.",

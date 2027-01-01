@@ -1,7 +1,9 @@
-import { type ReactNode, useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { DialogFooter } from "../../components/ui/dialog";
+import { FormError } from "../../components/ui/field";
 import { SelectField } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
@@ -83,12 +85,54 @@ function ModelCard({
   );
 }
 
-/** The language and the model to transcribe with, and what to know before. */
+/** What is folded away until it is asked for. */
+export function Options({
+  open,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("transcripts");
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <Button
+        variant="ghost"
+        size="small"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={onToggle}
+        className="gap-1.5 self-start"
+      >
+        {t("options")}
+        <ChevronDown
+          aria-hidden
+          size={16}
+          className={cn(open && "rotate-180")}
+        />
+      </Button>
+      {open && (
+        <div id={id} className="flex flex-col gap-3">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One button that transcribes with the best model here and the book's
+ * language, and under "Options" what can be chosen instead.
+ */
 export function StartForm({
   models,
   bookLanguage,
   action,
   onStart,
+  upload,
   children,
 }: {
   /** At least one, the best first. */
@@ -96,6 +140,8 @@ export function StartForm({
   bookLanguage: string | null;
   action: string;
   onStart: (chosen: { language: string; model: string }) => Promise<void>;
+  /** For a transcript that somebody has already. */
+  upload?: ReactNode;
   /** More buttons. */
   children?: ReactNode;
 }) {
@@ -108,6 +154,10 @@ export function StartForm({
   );
   const [chosen, setChosen] = useState<string>();
   const [isStarting, setIsStarting] = useState(false);
+  // The button needs a language, so without one the choice is open.
+  const [isOpen, setIsOpen] = useState(!language);
+  const [isMissing, setIsMissing] = useState(false);
+  const languageField = useRef<HTMLSelectElement>(null);
 
   if (bookLanguage && !speechLanguage(bookLanguage, models)) {
     return (
@@ -117,6 +167,7 @@ export function StartForm({
             language: format.language(bookLanguage),
           })}
         </p>
+        {upload}
         {children && <DialogFooter>{children}</DialogFooter>}
       </>
     );
@@ -130,49 +181,34 @@ export function StartForm({
   const languages = [...new Set(models.flatMap((model) => model.languages))]
     .map((code) => ({ code, name: format.language(code) ?? code }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  return (
+  const firstTime = (
+    <p className="text-[13px] text-ink-muted leading-[18px]">
+      {t("transcribe.firstTime", { size: size(model) })}
+      {isPhone && ` ${t("transcribe.mobileData")}`}
+    </p>
+  );
+  // Phones are warned before they start, not only those who look.
+  const warnings = (
     <>
-      <SelectField
-        label={t("transcribe.language")}
-        value={language}
-        onChange={(event) => setLanguage(event.target.value)}
-      >
-        <option value="" disabled>
-          {t("transcribe.chooseLanguage")}
-        </option>
-        {languages.map(({ code, name }) => (
-          <option key={code} value={code}>
-            {name}
-          </option>
-        ))}
-      </SelectField>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 font-semibold text-[13px]">
-          {t("transcribe.model.label")}
-        </legend>
-        <div className="overflow-hidden rounded-xl border border-border">
-          {offered.map((one) => (
-            <ModelCard
-              key={one.name}
-              model={one}
-              group={group}
-              checked={one === model}
-              onChoose={
-                offered.length > 1 ? () => setChosen(one.name) : undefined
-              }
-            />
-          ))}
-        </div>
-      </fieldset>
       <p className="text-sm">
         {t("transcribe.energy")}
         {isPhone && ` ${t("transcribe.keepInFront")}`}
       </p>
-      <DialogFooter>
+      {firstTime}
+    </>
+  );
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
         <Button
-          disabled={!language}
           pending={isStarting}
           onClick={async () => {
+            if (!language) {
+              setIsOpen(true);
+              setIsMissing(true);
+              languageField.current?.focus();
+              return;
+            }
             setIsStarting(true);
             await onStart({ language, model: model.name });
             setIsStarting(false);
@@ -181,11 +217,55 @@ export function StartForm({
           {action}
         </Button>
         {children}
-      </DialogFooter>
-      <p className="text-[13px] text-ink-muted leading-[18px]">
-        {t("transcribe.firstTime", { size: size(model) })}
-        {isPhone && ` ${t("transcribe.mobileData")}`}
-      </p>
+      </div>
+      <p className="text-sm">{t("pitch")}</p>
+      {isPhone && warnings}
+      <Options open={isOpen} onToggle={() => setIsOpen(!isOpen)}>
+        <SelectField
+          ref={languageField}
+          label={t("transcribe.language")}
+          aria-invalid={!language}
+          value={language}
+          onChange={(event) => {
+            setLanguage(event.target.value);
+            setIsMissing(false);
+          }}
+        >
+          <option value="" disabled>
+            {t("transcribe.chooseLanguage")}
+          </option>
+          {languages.map(({ code, name }) => (
+            <option key={code} value={code}>
+              {code === speechLanguage(bookLanguage, models)
+                ? t("transcribe.asInBook", { language: name })
+                : name}
+            </option>
+          ))}
+        </SelectField>
+        <FormError>
+          {isMissing ? t("transcribe.chooseFirst") : undefined}
+        </FormError>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 font-semibold text-[13px]">
+            {t("transcribe.model.label")}
+          </legend>
+          <div className="overflow-hidden rounded-xl border border-border">
+            {offered.map((one) => (
+              <ModelCard
+                key={one.name}
+                model={one}
+                group={group}
+                checked={one === model}
+                onChoose={
+                  offered.length > 1 ? () => setChosen(one.name) : undefined
+                }
+              />
+            ))}
+          </div>
+        </fieldset>
+        {!isPhone && warnings}
+        {upload}
+      </Options>
     </>
   );
 }

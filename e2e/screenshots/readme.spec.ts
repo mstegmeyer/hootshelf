@@ -249,9 +249,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
   await page.goto(`/books/${untranscribed}`);
   await rowAction(page, contentsRow(page, "Audiobook"), "Add a transcript");
   const dialog = page.getByRole("dialog", { name: "Transcript" });
-  await dialog
-    .getByRole("button", { name: "Transcribe in this browser" })
-    .waitFor();
+  await dialog.getByRole("button", { name: "Make a transcript" }).waitFor();
   await shoot(page, "transcript", 1400);
 
   await page.goto("/library");

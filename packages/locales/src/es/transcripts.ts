@@ -4,8 +4,6 @@ export default {
   add: "Añadir una transcripción",
   manage: "Gestionar la transcripción",
   title: "Transcripción",
-  intro:
-    "Con una transcripción puedes buscar una frase en este audiolibro, escuchar desde ahí y seguir el texto mientras escuchas.",
   format:
     "Sube un archivo WebVTT (.vtt), como los que generan whisper.cpp y la mayoría de las herramientas: uno para todo el audiolibro o uno para cada uno de sus archivos.",
   upload: "Subir una transcripción",
@@ -64,8 +62,15 @@ export default {
     back: "Volver a la línea actual",
     end: "Transcrito hasta aquí",
   },
+  pitch:
+    "Busca una frase en este libro y lee mientras escuchas. El audio se queda en casa.",
+  options: "Opciones",
+  haveOne: "¿Ya tienes una transcripción?",
+  uploadIt: "Subirla",
   transcribe: {
-    action: "Transcribir en este navegador",
+    asInBook: "{{language}}, como en el libro",
+    chooseFirst: "Elige primero el idioma",
+    action: "Crear una transcripción",
     continue: "Continuar (hecho: {{done}} de {{total}})",
     language: "Idioma hablado",
     chooseLanguage: "Elige un idioma",
@@ -89,7 +94,6 @@ export default {
     mobileData: "Mejor sin usar datos móviles.",
     loadingModel: "Cargando el modelo de voz : {{loaded}} de {{total}}",
     running: "Transcribiendo",
-    progress: "{{done}} de {{total}}",
     left: "tiempo restante : unos {{time}}",
     keepOpen:
       "Deja esta pestaña abierta y el ordenador encendido, sin suspenderse. Puedes seguir usando Hootshelf.",
@@ -109,7 +113,7 @@ export default {
       "Creada en el navegador el {{date}} con {{model}} · {{formatted}} línea",
     made_other:
       "Creada en el navegador el {{date}} con {{model}} · {{formatted}} líneas",
-    again: "Transcribir de nuevo",
+    again: "Volver a crearla",
     startOver: "Empezar de nuevo",
     otherDevice:
       "Esta transcripción se empezó con {{model}}, que no funciona aquí. Continúala en un ordenador o empieza de nuevo aquí. Eso reemplaza lo que ya está hecho.",
