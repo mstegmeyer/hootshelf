@@ -187,7 +187,19 @@ export default function RootLayout() {
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />
             <Stack.Screen name="lend" options={changeSheet} />
-            <Stack.Screen name="needs-you" options={changeSheet} />
+            <Stack.Screen
+              name="needs-you"
+              // Draws and moves its bubble itself, over the page as it is.
+              options={({ route }) => ({
+                presentation: "transparentModal",
+                animation: "none",
+                contentStyle: { backgroundColor: "transparent" },
+                statusBarStyle:
+                  dark || (route.params as { clock?: string })?.clock
+                    ? "light"
+                    : "dark",
+              })}
+            />
             <Stack.Screen name="loan" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
             <Stack.Screen

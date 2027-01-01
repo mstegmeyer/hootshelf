@@ -69,8 +69,10 @@ export function sideSpace({
   // The tab bar belongs at the side; the stack in each tab spaces its pages.
   if (route.name === "(tabs)") return <Window>{children}</Window>;
   switch (options.presentation) {
-    // The reader and the scanners fill the window and place their controls.
+    // The reader and the scanners fill the window and place their controls, as
+    // a bubble does over the page.
     case "fullScreenModal":
+    case "transparentModal":
       return children;
     // Not padded here, because iOS stretches a scroll view over its whole
     // sheet: the content takes `useSheetSides`.

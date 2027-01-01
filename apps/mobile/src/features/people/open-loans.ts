@@ -12,7 +12,7 @@ export const keptLoans = {
   people: createKeptLoans(clock, closingMs),
   /** A person's own page. */
   person: createKeptLoans(clock, closingMs),
-  /** The sheet behind the bell on Today. */
+  /** The bubble at the bell on Today. */
   today: createKeptLoans(clock, closingMs),
 };
 

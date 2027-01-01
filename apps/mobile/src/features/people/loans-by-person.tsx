@@ -102,7 +102,7 @@ function PersonHead({ person, loans, box }: PersonLoans & { box: CardBox }) {
       accessibilityRole="button"
       accessibilityLabel={[person.name, counts].filter(Boolean).join(", ")}
       onPress={() => {
-        // The bell's sheet closes first.
+        // The bell's bubble closes first.
         if (box === "today") router.back();
         router.push({
           pathname: "/people/contacts/[id]",
