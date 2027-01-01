@@ -45,6 +45,7 @@ export default defineConfig({
       "src/features/reading/progress-form.test.ts",
       "src/features/sync/held.test.ts",
       "src/theme.test.ts",
+      "src/use-colors.test.ts",
     ],
     environment: "node",
   },

@@ -1,5 +1,39 @@
-import { useColorScheme } from "react-native";
+import {
+  Appearance,
+  AppState,
+  DeviceEventEmitter,
+  type TurboModule,
+  TurboModuleRegistry,
+  useColorScheme,
+} from "react-native";
 import { type Colors, darkColors, lightColors } from "./theme.ts";
+
+type NativeAppearance = TurboModule & { getColorScheme(): "light" | "dark" };
+
+/**
+ * Android tells React Native of a change between light and dark through the
+ * app's activity. While "Back" has ended that, nobody hears of it, and
+ * `Appearance` keeps the old answer. So this asks the native side itself and
+ * passes a missed change on with the event that should have come.
+ */
+function catchMissedChange() {
+  const colorScheme =
+    TurboModuleRegistry.get<NativeAppearance>("Appearance")?.getColorScheme();
+  if (colorScheme && colorScheme !== Appearance.getColorScheme()) {
+    DeviceEventEmitter.emit("appearanceChanged", { colorScheme });
+  }
+}
+
+// Not on iOS, which misses none and, for its pictures of the app in the
+// background, switches to the other appearance and back.
+if (process.env.EXPO_OS === "android") {
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") catchMissedChange();
+  });
+  // The quick settings only take the focus. After a missed change, the native
+  // side may hold back the next one as already told.
+  AppState.addEventListener("focus", catchMissedChange);
+}
 
 /** Whether the device shows its dark appearance, which the app follows. */
 export function useIsDark(): boolean {

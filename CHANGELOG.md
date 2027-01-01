@@ -35,13 +35,17 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 
+### Fixed
+
+- Android app: pages no longer keep the old colours when your device changes between light and dark while the app is closed.
+
 ### App stores: English
 
-The app has new colours in light and dark, and calmer cards with rounder corners.
+The app has new colours in light and dark, and calmer cards with rounder corners. It no longer misses when your device changes between light and dark.
 
 ### App stores: Deutsch
 
-Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
+Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken. Sie verpasst nicht mehr, wenn dein Gerät zwischen hell und dunkel wechselt.
 
 ### App stores: English
 
