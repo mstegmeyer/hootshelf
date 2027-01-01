@@ -196,3 +196,12 @@ describe("apiFilters", () => {
     expect(params).not.toHaveProperty("location");
   });
 });
+
+describe("view", () => {
+  it("can be asked for by a link, and is no filter", () => {
+    const search = parseLibrarySearch({ view: "shelves" });
+    expect(search.view).toBe("shelves");
+    expect(hasFilters(filtersOf(search))).toBe(false);
+    expect(parseLibrarySearch({ view: "grid" }).view).toBeUndefined();
+  });
+});

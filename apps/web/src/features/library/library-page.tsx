@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   LayoutGrid,
+  Library,
   List,
   type LucideIcon,
   Plus,
@@ -37,18 +38,26 @@ import {
   filtersOf,
   isNarrowed,
   type LibrarySearch,
+  type LibraryView,
+  parseLibrarySearch,
   showSeriesGaps,
   summaryText,
 } from "./search";
 import { SelectionBar } from "./selection-bar";
 import { withSeriesGaps } from "./series-gaps";
 import { SettlingBooks } from "./settling-books";
+import { ShelvesView, useShelves } from "./shelves-view";
 import { SortMenu } from "./sort-menu";
 import { useFilteredBooks } from "./use-filtered-books";
 import { useLibrarySelection } from "./use-library-selection";
 
 const viewKey = "library.view";
-type View = "grid" | "list";
+
+/** "grid" is what covers were called when there were two views. */
+const storedView = (): LibraryView => {
+  const stored = localStorage.getItem(viewKey);
+  return stored === "list" || stored === "shelves" ? stored : "covers";
+};
 
 export function LibraryPage() {
   const { t } = useTranslation(["library", "books", "common"]);
@@ -67,13 +76,14 @@ export function LibraryPage() {
   useEffect(() => rememberLibrary(filters));
   useEffect(forgetOpenedBook, []);
 
-  const [view, setView] = useState<View>(() =>
-    localStorage.getItem(viewKey) === "list" ? "list" : "grid",
-  );
-  const chooseView = (next: View) => {
-    localStorage.setItem(viewKey, next);
+  const [chosenView, setView] = useState(storedView);
+  const view = search.view ?? chosenView;
+  const chooseView = (next: LibraryView) => {
+    localStorage.setItem(viewKey, next === "covers" ? "grid" : next);
     setView(next);
+    if (search.view) setSearch({ view: undefined });
   };
+  const onShelves = view === "shelves";
   const BookView = view === "list" ? BookList : BookGrid;
 
   const summary = useQuery(summaryQuery);
@@ -127,9 +137,15 @@ export function LibraryPage() {
     (n) => n.id === shownFilters.location,
   );
   const selectedSeries = allSeries.find((s) => s.id === shownFilters.series);
-  const selecting = useLibrarySelection(
-    items.filter((item) => !out.has(item.id)),
+  const shelved = useShelves(filters, onShelves);
+  const selecting = useLibrarySelection<{ id: string }>(
+    onShelves ? shelved.books : items.filter((item) => !out.has(item.id)),
   );
+  const selectedIds = new Set(selecting.bookIds);
+  const selectedBooks = onShelves
+    ? shelved.books.filter(({ id }) => selectedIds.has(id))
+    : items.filter(({ id }) => selectedIds.has(id)).map(removableItem);
+  const isBlocked = onShelves ? shelved.isWaiting : isWaiting;
   const seriesEntries = showSeriesGaps(shownFilters, hasMore)
     ? withSeriesGaps(items)
     : undefined;
@@ -173,7 +189,7 @@ export function LibraryPage() {
             />
             <Link
               to="/library"
-              search={(prev) => ({ ...prev, add: true })}
+              search={(prev) => ({ ...parseLibrarySearch(prev), add: true })}
               aria-label={t("books:add.title")}
               className={cn(buttonVariants(), "max-md:w-11 max-md:px-0")}
             >
@@ -202,10 +218,14 @@ export function LibraryPage() {
             onChange={chooseView}
             items={[
               {
-                value: "grid",
+                value: "covers",
                 label: (
                   <ViewName icon={LayoutGrid} name={t("shelves.covers")} />
                 ),
+              },
+              {
+                value: "shelves",
+                label: <ViewName icon={Library} name={t("shelves.shelves")} />,
               },
               {
                 value: "list",
@@ -233,7 +253,8 @@ export function LibraryPage() {
             className="max-lg:order-last max-lg:w-full"
           />
           <div className="ml-auto flex gap-1">
-            <SortMenu filters={filters} onChange={setSearch} />
+            {/* Shelves keep one order, as on the phone. */}
+            {!onShelves && <SortMenu filters={filters} onChange={setSearch} />}
             <Button
               ref={selecting.start}
               variant="ghost"
@@ -253,6 +274,12 @@ export function LibraryPage() {
         <QueryError
           error={answer.error}
           onRetry={() => void answer.refetch()}
+        />
+      )}
+      {onShelves && shelved.error && !answer.isError && (
+        <QueryError
+          error={shelved.error}
+          onRetry={() => void shelved.refetch()}
         />
       )}
 
@@ -283,58 +310,79 @@ export function LibraryPage() {
           </EmptyState>
         ))}
 
-      <SettlingBooks
-        key={view}
-        cause={
-          list.data &&
-          JSON.stringify([shownFilters, held.map((item) => item.id)])
-        }
-        outdated={isWaiting}
-      >
-        {items.length > 0 && (
-          <BookView
-            items={items}
-            entries={seriesEntries}
-            showSeriesPosition={Boolean(shownFilters.series)}
+      {onShelves ? (
+        shelved.shelves &&
+        !(items.length === 0 && isNarrowed(shownFilters)) && (
+          <ShelvesView
+            shelves={shelved.shelves}
             selection={selecting.selection}
-            out={out}
-            busy={isWaiting}
+            busy={shelved.isWaiting}
           />
-        )}
-      </SettlingBooks>
-
-      <div ref={sentinel} />
-      {(items.length > 0 || hasMore) && (
-        <div className="mt-6 flex flex-col items-center gap-3">
-          <p
-            aria-live="polite"
-            className="text-center text-[13px] text-ink-muted leading-5"
-          >
-            {t("shown", { shown: items.length, total: totalOf(list) })}
-          </p>
-          <LoadMore
-            list={{ hasNextPage: hasMore, isFetchingNextPage, fetchNextPage }}
-            blocked={isWaiting}
-          >
-            {t("loadMore")}
-          </LoadMore>
-        </div>
+        )
+      ) : (
+        <SettlingBooks
+          key={view}
+          cause={
+            list.data &&
+            JSON.stringify([shownFilters, held.map((item) => item.id)])
+          }
+          outdated={isWaiting}
+        >
+          {items.length > 0 && (
+            <BookView
+              items={items}
+              entries={seriesEntries}
+              showSeriesPosition={Boolean(shownFilters.series)}
+              selection={selecting.selection}
+              out={out}
+              busy={isWaiting}
+            />
+          )}
+        </SettlingBooks>
       )}
-      {list.isSuccess && !hasMore && <LibraryLines filters={shownFilters} />}
+
+      {!onShelves && (
+        <>
+          <div ref={sentinel} />
+          {(items.length > 0 || hasMore) && (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <p
+                aria-live="polite"
+                className="text-center text-[13px] text-ink-muted leading-5"
+              >
+                {t("shown", { shown: items.length, total: totalOf(list) })}
+              </p>
+              <LoadMore
+                list={{
+                  hasNextPage: hasMore,
+                  isFetchingNextPage,
+                  fetchNextPage,
+                }}
+                blocked={isWaiting}
+              >
+                {t("loadMore")}
+              </LoadMore>
+            </div>
+          )}
+        </>
+      )}
+      {list.isSuccess && (onShelves || !hasMore) && (
+        <LibraryLines filters={shownFilters} />
+      )}
       {selecting.active && (
         <>
           {/* Room to scroll the last books out from under the bar. */}
           <div aria-hidden className="h-32 md:h-20" />
           <SelectionBar
             bookIds={selecting.bookIds}
-            books={selecting.books.map(removableItem)}
+            books={selectedBooks}
             from={
               selectedLocation && {
                 id: selectedLocation.id,
                 name: formatPath(selectedLocation.path),
               }
             }
-            blocked={isWaiting}
+            blocked={isBlocked}
             onSelectAll={selecting.selectAll}
             onDone={selecting.end}
           />

@@ -1,15 +1,19 @@
 # Library and places
 
-The Library page shows every book the household owns, as a grid of covers or a
-list. Filter by place, genre, reading status, format, series and narrator, or
-search. The **Filter** button holds all filters; those that are set stand beside
-it, each with a cross that takes it away. The filters offer only what you have,
-in the browser with the number of books for each; the series and narrator filters
-appear with your first series and narrator. There, the link "2 of them lent"
-above the books opens who has them.
+The Library page shows every book the household owns, as a grid of covers, as
+spines on their shelves or as a list. Filter by place, genre, reading status,
+format, series and narrator, or search. The **Filter** button holds all filters;
+those that are set stand beside it, each with a cross that takes it away. The
+filters offer only what you have, in the browser with the number of books for
+each; the series and narrator filters appear with your first series and narrator.
+There, the link "2 of them lent" above the books opens who has them.
 
 Books are sorted by the day they were added, or by title or author if you choose
 so, and within a series by their number.
+
+On the shelves every copy stands in its place, by author and title. A lent book
+leaves a gap with the name of who has it. E-books and audiobooks without a
+printed copy have a shelf of their own.
 
 The search looks at titles, authors, narrators, series and ISBNs. In the
 browser, the / key goes to the search field. When no book matches, "Did you

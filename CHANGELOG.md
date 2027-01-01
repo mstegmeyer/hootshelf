@@ -86,6 +86,9 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
+- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
+- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
+- **Web app:** the library can show your books as spines on their shelves.
 
 ## 1.2.1
 

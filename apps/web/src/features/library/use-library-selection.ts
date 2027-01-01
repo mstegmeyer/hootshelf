@@ -1,12 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { BookSelection } from "./book-views";
-import type { LibraryItem } from "./queries";
 import { type Selection, selectedShown, toggled, withAll } from "./selection";
 
 const nothing: Selection = new Set();
 
 /** The library's selection mode over the books shown. */
-export function useLibrarySelection(items: LibraryItem[]) {
+export function useLibrarySelection<T extends { id: string }>(items: T[]) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState(nothing);
   const end = useCallback(() => {
@@ -39,8 +38,6 @@ export function useLibrarySelection(items: LibraryItem[]) {
     active,
     selection,
     bookIds,
-    /** The selected books shown, as `bookIds`. */
-    books: items.filter((item) => selected.has(item.id)),
     toggleActive: () => (active ? end() : setActive(true)),
     selectAll: () =>
       setSelected((current) =>
@@ -49,6 +46,11 @@ export function useLibrarySelection(items: LibraryItem[]) {
           items.map((item) => item.id),
         ),
       ),
+    /** Starts the selection mode with these books in it, or adds them to it. */
+    choose: (ids: string[]) => {
+      setActive(true);
+      setSelected((current) => withAll(current, ids));
+    },
     end,
   };
 }
