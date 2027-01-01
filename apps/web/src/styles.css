@@ -621,3 +621,9 @@
   border-radius: 50%;
   background: currentColor;
 }
+
+/* A setting that the search has just led to. */
+[data-lit] {
+  background: var(--color-accent-tint);
+  box-shadow: 0 0 0 8px var(--color-accent-tint);
+}

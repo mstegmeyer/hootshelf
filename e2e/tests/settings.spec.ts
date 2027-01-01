@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
+import { searchIndex } from "../../apps/web/src/features/settings/settings-search.ts";
 import { languages } from "../../packages/locales/src/web.ts";
 import { createBook } from "../catalogue.ts";
 import {
@@ -500,4 +501,26 @@ test("changing the password", async ({ page }) => {
   await page.getByLabel("New password").fill("password456");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Your password was changed.")).toBeVisible();
+});
+
+test("the search leads to the setting and lights it up", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const search = page.getByRole("searchbox", { name: "Find a setting" });
+  await search.fill("google");
+  await page.getByRole("link", { name: /Google Books API key/ }).click();
+  await expect(page).toHaveURL(/\/settings\/catalogues#google-books-key$/);
+  await expect(currentTab(page)).toHaveText("Catalogues");
+  const key = page.locator("#google-books-key");
+  await expect(key).toHaveAttribute("data-lit");
+  await expect(key).toBeInViewport();
+  await expect(key).not.toHaveAttribute("data-lit");
+});
+
+test("every setting the search knows is on its page", async ({ page }) => {
+  await setupAdmin(page);
+  for (const { tab, anchor } of searchIndex) {
+    await page.goto(`/settings/${tab}`);
+    await expect(page.locator(`[id="${anchor}"]`)).toHaveCount(1);
+  }
 });

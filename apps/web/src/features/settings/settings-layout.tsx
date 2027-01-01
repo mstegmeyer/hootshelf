@@ -5,7 +5,9 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { sessionQuery } from "../../lib/session";
+import { lightUp } from "./light-up";
 import { tabOf } from "./pages";
+import { SettingsSearchField } from "./settings-search-field";
 import { SettingsTabs } from "./settings-tabs";
 
 /** The settings: all tabs at the top, and below them the page of the chosen one. */
@@ -39,7 +41,17 @@ export function SettingsLayout() {
 
   return (
     <div className="@container">
-      <PageHeader title={t("title")} />
+      <PageHeader
+        title={t("title")}
+        actions={
+          <SettingsSearchField
+            isAdmin={isAdmin}
+            onChoose={({ anchor }) => {
+              if (content.current) lightUp(content.current, anchor);
+            }}
+          />
+        }
+      />
       <SettingsTabs
         ref={tabs}
         isAdmin={isAdmin}
