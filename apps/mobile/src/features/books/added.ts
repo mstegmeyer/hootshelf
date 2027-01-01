@@ -30,18 +30,13 @@ export const useAdded = () => useSyncExternalStore(subscribe, () => added);
 
 export const getAdded = () => added;
 
-// Spoken here rather than by the screens that draw it: they lie on top of each
-// other and would say it twice.
-export function reportAdded(message: string) {
-  announce(message);
-  countAdded(message);
-}
-
-/** As `reportAdded`, where something else speaks the message. */
+/** Counts a book whose message something else speaks. */
 export function countAdded(message: string) {
   update({ count: added.count + 1, message });
 }
 
+// Spoken here rather than by the screens that draw it: they lie on top of each
+// other and would say it twice.
 /** Shows a message without counting a book, such as one kept for later. */
 export function reportMessage(message: string | undefined) {
   if (message) announce(message);

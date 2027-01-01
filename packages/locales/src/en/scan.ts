@@ -5,7 +5,6 @@ const scan = {
   hint: "Hold the barcode on the back cover inside the frame",
   notIsbn: "This barcode is not an ISBN.",
   enterByHand: "Enter by hand",
-  foundOn: "found on {{sources}}",
   withoutScanning: "Add without scanning",
   done: "Done",
   denied:
@@ -68,6 +67,7 @@ const scan = {
   },
   toAdd: {
     discard: "Discard",
+    addAll: "Add all {{count}}",
     scannedToday: "Scanned today at {{time}}",
     scannedOn: "Scanned {{date}}",
     borrowedFrom: "Borrowed from {{name}} since {{date}}",

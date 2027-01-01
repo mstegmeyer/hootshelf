@@ -7,7 +7,6 @@ export default {
   hint: "Inquadra il codice a barre sul retro del libro",
   notIsbn: "Questo codice a barre non è un ISBN.",
   enterByHand: "Inserisci a mano",
-  foundOn: "trovato in: {{sources}}",
   withoutScanning: "Aggiungi senza scansione",
   done: "Fine",
   denied:
@@ -71,6 +70,7 @@ export default {
   },
   toAdd: {
     discard: "Scarta",
+    addAll: "Aggiungi tutti ({{count}})",
     scannedToday: "Scansionato oggi, {{time}}",
     scannedOn: "Scansionato: {{date}}",
     borrowedFrom: "Preso in prestito da {{name}} ({{date}})",

@@ -7,7 +7,6 @@ export default {
   hint: "Encuadra el código de barras de la contraportada",
   notIsbn: "Este código de barras no es un ISBN.",
   enterByHand: "Añadir a mano",
-  foundOn: "encontrado en {{sources}}",
   withoutScanning: "Añadir sin escanear",
   done: "Listo",
   denied:
@@ -71,6 +70,7 @@ export default {
   },
   toAdd: {
     discard: "Descartar",
+    addAll: "Añadir los {{count}}",
     scannedToday: "Escaneado hoy, {{time}}",
     scannedOn: "Escaneado el {{date}}",
     borrowedFrom: "Tomado prestado de {{name}} desde el {{date}}",

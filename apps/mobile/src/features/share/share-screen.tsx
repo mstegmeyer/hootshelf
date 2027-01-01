@@ -3,16 +3,13 @@ import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { AddCard } from "../add/add-card.tsx";
+import { Card } from "../add/add-screen.tsx";
+import { EditionHits } from "../add/edition-choice.tsx";
 import {
   type Candidate,
   lookupIsbn,
@@ -20,38 +17,20 @@ import {
   searchCatalogues,
   useAddBook,
 } from "../books/add-book-flow.ts";
-import { reportAdded } from "../books/added.ts";
-import { BookCover } from "../books/book-cover.tsx";
-import type { Ownership } from "../books/ownership.tsx";
 import { checkServer } from "../connect/server.ts";
-import { FoundCard } from "../scan/found-card.tsx";
 import { KeepForLater, KnownOffline } from "../scan/offline-isbn.tsx";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
-import { useCard } from "../shell/card.ts";
-import {
-  Field,
-  RowButton,
-  SecondaryButton,
-  TextButton,
-} from "../shell/form-controls.tsx";
+import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
-import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { Problem } from "../shell/problem.tsx";
-import { RefusalText } from "../shell/sheet.tsx";
-import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
-const wantToRead: Ownership = {
-  kind: "reading-list",
-  locationId: null,
-  format: null,
-  person: null,
-};
+const own = "wishlist";
 
 type OfflineIsbn = {
   isbn13: string;
@@ -63,7 +42,7 @@ type Mode =
   | { kind: "isbn"; isbn13: string }
   | { kind: "search" }
   | { kind: "offline-no-isbn" }
-  | { kind: "empty" };
+  | { kind: "by-hand"; notice?: string; isbn13?: string };
 
 /**
  * Throws `Unreachable` when a server the last sync did not find is still not
@@ -81,10 +60,9 @@ function closeShare() {
 }
 
 /**
- * Handles books shared from outside Hootshelf via `hootshelf://share`.
- * Extracts an ISBN directly when present, otherwise asks the server to inspect
- * a shared URL (such as Thalia or Amazon short links) or falls back to a title
- * search, pre-selecting "Want to read" with all scanner destinations available.
+ * Handles books shared from outside Hootshelf via `hootshelf://share`: finds the
+ * book behind an ISBN, a link (such as a Thalia or Amazon short link, which the
+ * server inspects) or a title, and then is the card to put it on the wishlist.
  */
 export function ShareScreen() {
   const params = useLocalSearchParams<{
@@ -113,49 +91,33 @@ function ShareContent({
   title?: string;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["share", "scan", "books", "common"]);
+  const { t } = useTranslation(["share", "books", "common", "scan"]);
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
   const [parsed] = useState(() => parseSharedBook({ url, text, title }));
+  const [query, setQuery] = useState(parsed.query ?? "");
+  const byHand = (isbn13?: string, notice?: string): Mode => ({
+    kind: "by-hand",
+    isbn13,
+    notice,
+  });
   const [mode, setMode] = useState<Mode>(() => {
     if (parsed.isbn13) return { kind: "isbn", isbn13: parsed.isbn13 };
     if (parsed.url) return { kind: "resolving" };
     if (parsed.query) return { kind: "search" };
-    return { kind: "empty" };
+    return byHand(undefined, t("nothingUsable"));
   });
-  const [query, setQuery] = useState(parsed.query ?? "");
   const [chosen, setChosen] = useState<Candidate>();
-  const [genreId, setGenreId] = useState<string | null>(null);
   const [offline, setOffline] = useState<OfflineIsbn>();
 
-  const close = useCloseWhileOpen(closeShare);
   const flow = useAddBook({
-    initial: wantToRead,
-    onAdded: ({ message }) => {
-      reportAdded(message);
-      close();
+    initial: {
+      kind: "reading-list",
+      locationId: null,
+      format: null,
+      person: null,
     },
-  });
-
-  const showOfflineIsbn = (isbn13: string) => {
-    setOffline({ isbn13, bookId: bookIdForIsbn(localDb, isbn13) });
-  };
-
-  const isbnLookup = useMutation({
-    mutationFn: async (isbn13: string) => {
-      if (!reachable) await checkAgain();
-      return lookupIsbn(isbn13);
-    },
-    onSuccess: (found) => {
-      setGenreId(found.genreId);
-      flow.prefillFormat(found);
-    },
-    onError: (error, isbn13) => {
-      if (error instanceof Unreachable) {
-        isbnLookup.reset();
-        showOfflineIsbn(isbn13);
-      }
-    },
+    onAdded: () => {},
   });
 
   const titleSearch = useMutation({
@@ -163,10 +125,36 @@ function ShareContent({
       if (!reachable) await checkAgain();
       return searchCatalogues(title);
     },
+    onSuccess: (found) => {
+      if (found.length === 0) setMode(byHand());
+    },
     onError: (error) => {
       if (error instanceof Unreachable) {
         titleSearch.reset();
         setMode({ kind: "offline-no-isbn" });
+      }
+    },
+  });
+
+  const search = (words: string) => {
+    setQuery(words);
+    setMode({ kind: "search" });
+    titleSearch.mutate(words);
+  };
+
+  const isbnLookup = useMutation({
+    // The words go along: a callback still knows the ones of before.
+    mutationFn: async ({ isbn13 }: { isbn13: string; words: string }) => {
+      if (!reachable) await checkAgain();
+      return lookupIsbn(isbn13);
+    },
+    onError: (error, { isbn13, words }) => {
+      if (error instanceof Unreachable) {
+        isbnLookup.reset();
+        setOffline({ isbn13, bookId: bookIdForIsbn(localDb, isbn13) });
+      } else if (errorCode(error) === "metadata_not_found") {
+        if (words) search(words);
+        else setMode(byHand(isbn13, t("isbnNotFound", { isbn: isbn13 })));
       }
     },
   });
@@ -177,59 +165,50 @@ function ShareContent({
       return resolveBookUrl(link);
     },
     onSuccess: (resolved) => {
+      const words = resolved.query ?? parsed.query ?? "";
       if (resolved.isbn13) {
+        setQuery(words);
         setMode({ kind: "isbn", isbn13: resolved.isbn13 });
-        isbnLookup.mutate(resolved.isbn13);
-        return;
-      }
-      const nextQuery = resolved.query ?? parsed.query ?? "";
-      setQuery(nextQuery);
-      if (nextQuery) {
-        setMode({ kind: "search" });
-        titleSearch.mutate(nextQuery);
-      } else {
-        setMode({ kind: "empty" });
-      }
+        isbnLookup.mutate({ isbn13: resolved.isbn13, words });
+      } else if (words) search(words);
+      else setMode(byHand(undefined, t("nothingUsable")));
     },
     onError: (error) => {
-      if (error instanceof Unreachable) {
-        setMode({ kind: "offline-no-isbn" });
-        return;
-      }
-      if (parsed.query) {
-        setMode({ kind: "search" });
-        titleSearch.mutate(parsed.query);
-      } else {
-        setMode({ kind: "empty" });
-      }
+      if (error instanceof Unreachable) setMode({ kind: "offline-no-isbn" });
+      else if (parsed.query) search(parsed.query);
+      else setMode(byHand(undefined, t("nothingUsable")));
     },
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once per shared payload
   useEffect(() => {
     refresh();
-    if (parsed.isbn13) isbnLookup.mutate(parsed.isbn13);
-    else if (parsed.url) urlLookup.mutate(parsed.url);
+    if (parsed.isbn13) {
+      isbnLookup.mutate({ isbn13: parsed.isbn13, words: query });
+    } else if (parsed.url) urlLookup.mutate(parsed.url);
     else if (parsed.query) titleSearch.mutate(parsed.query);
   }, []);
 
-  const submitSearch = (value = query) => {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    setChosen(undefined);
-    setMode({ kind: "search" });
-    titleSearch.mutate(trimmed);
-  };
-
-  const openManual = (isbn?: string) => {
-    router.replace({
-      pathname: "/add-book",
-      params: isbn ? { isbn } : { tab: "manual" },
-    });
-  };
-
-  const isbnCode = errorCode(isbnLookup.error);
-  const searchCode = errorCode(titleSearch.error);
+  const handCard = (isbn13?: string, notice?: string) => (
+    <AddCard
+      key="by-hand"
+      start={{
+        byHand: { title: query, isbns: isbn13 ? [isbn13] : undefined },
+      }}
+      notice={notice}
+      own={own}
+      onClose={closeShare}
+    />
+  );
+  const card = (found: Candidate, onNotRight: () => void) => (
+    <Card
+      key={`${found.isbn13 ?? ""}:${found.title}`}
+      found={found}
+      own={own}
+      onNotRight={onNotRight}
+      onClose={closeShare}
+    />
+  );
 
   let content: ReactNode;
   if (offline) {
@@ -248,189 +227,97 @@ function ShareContent({
         )}
       </>
     );
+  } else if (mode.kind === "by-hand") {
+    return handCard(mode.isbn13, mode.notice);
   } else if (mode.kind === "resolving") {
     content = <Waiting text={t("checkingLink")} />;
   } else if (mode.kind === "isbn") {
     if (isbnLookup.data) {
-      content = (
-        <FoundCard
-          key={`${isbnLookup.data.isbn13 ?? ""}:${isbnLookup.data.title}:${isbnLookup.data.matches.map((m) => m.book.id).join(",")}`}
-          candidate={isbnLookup.data}
-          flow={flow}
-          genreId={genreId}
-          onGenreChange={setGenreId}
-          addLabel={t("books:add.submit")}
-        >
-          {parsed.query && (
-            <TextButton
-              label={t("searchInstead")}
-              onPress={() => {
-                isbnLookup.reset();
-                submitSearch(parsed.query ?? "");
-              }}
-            />
-          )}
-          <TextButton
-            label={t("scan:enterByHand")}
-            onPress={() => openManual(mode.isbn13)}
-          />
-        </FoundCard>
-      );
-    } else if (isbnLookup.isPending) {
-      content = <Waiting text={t("books:lookup.searching")} />;
-    } else if (isbnCode === "metadata_not_found") {
-      content = (
-        <Problem text={t("isbnNotFound", { isbn: mode.isbn13 })}>
-          {parsed.query && (
-            <SecondaryButton
-              label={t("searchInstead")}
-              onPress={() => {
-                isbnLookup.reset();
-                submitSearch(parsed.query ?? "");
-              }}
-            />
-          )}
-          <SecondaryButton
-            label={t("scan:enterByHand")}
-            onPress={() => openManual(mode.isbn13)}
-          />
-        </Problem>
-      );
-    } else if (isbnCode === "metadata_unavailable") {
-      content = (
-        <Problem text={t("books:lookup.unavailable")}>
-          <SecondaryButton
-            label={t("books:lookup.tryAgain")}
-            onPress={() => isbnLookup.mutate(mode.isbn13)}
-          />
-          <SecondaryButton
-            label={t("scan:enterByHand")}
-            onPress={() => openManual(mode.isbn13)}
-          />
-        </Problem>
-      );
-    } else if (isbnLookup.error) {
-      content = (
-        <Problem text={errorMessage(isbnLookup.error)}>
-          <SecondaryButton
-            label={t("books:lookup.tryAgain")}
-            onPress={() => isbnLookup.mutate(mode.isbn13)}
-          />
-        </Problem>
-      );
+      return card(isbnLookup.data, () => {
+        isbnLookup.reset();
+        if (query) search(query);
+        else setMode(byHand(mode.isbn13));
+      });
     }
-  } else if (mode.kind === "search") {
-    if (chosen) {
+    if (isbnLookup.error) {
+      const unavailable =
+        errorCode(isbnLookup.error) === "metadata_unavailable";
       content = (
-        <FoundCard
-          key={`${chosen.isbn13 ?? ""}:${chosen.title}:${chosen.matches.map((m) => m.book.id).join(",")}`}
-          candidate={chosen}
-          flow={flow}
-          genreId={genreId}
-          onGenreChange={setGenreId}
-          addLabel={t("books:add.submit")}
+        <Problem
+          text={
+            unavailable
+              ? t("books:lookup.unavailable")
+              : errorMessage(isbnLookup.error)
+          }
         >
-          <TextButton
-            label={t("backToResults")}
-            onPress={() => {
-              flow.reset();
-              setChosen(undefined);
-            }}
+          <SecondaryButton
+            label={t("books:lookup.tryAgain")}
+            onPress={() =>
+              isbnLookup.mutate({ isbn13: mode.isbn13, words: query })
+            }
           />
-          <TextButton
+          <SecondaryButton
             label={t("scan:enterByHand")}
-            onPress={() => openManual(chosen.isbn13 ?? undefined)}
+            onPress={() => setMode(byHand(mode.isbn13))}
           />
-        </FoundCard>
+        </Problem>
       );
     } else {
+      content = <Waiting text={t("books:lookup.searching")} />;
+    }
+  } else if (mode.kind === "search") {
+    const hits = titleSearch.data ?? [];
+    const only = hits.length === 1 ? hits[0] : undefined;
+    const found = only ?? chosen;
+    if (found) {
+      return card(found, () => {
+        if (only) setMode(byHand());
+        else setChosen(undefined);
+      });
+    }
+    if (titleSearch.error) {
+      content = (
+        <Problem
+          text={
+            errorCode(titleSearch.error) === "metadata_unavailable"
+              ? t("books:lookup.unavailable")
+              : errorMessage(titleSearch.error)
+          }
+        >
+          <SecondaryButton
+            label={t("books:lookup.tryAgain")}
+            onPress={() => titleSearch.mutate(query)}
+          />
+          <SecondaryButton
+            label={t("scan:enterByHand")}
+            onPress={() => setMode(byHand())}
+          />
+        </Problem>
+      );
+    } else if (hits.length > 0) {
       content = (
         <>
-          <View style={styles.searchRow}>
-            <View style={styles.searchField}>
-              <Field
-                label={t("books:lookup.query")}
-                value={query}
-                onChangeText={setQuery}
-                maxLength={200}
-                returnKeyType="search"
-                autoCorrect={false}
-                onSubmitEditing={(event) =>
-                  submitSearch(event.nativeEvent.text)
-                }
-              />
-            </View>
-            <RowButton
-              label={t("books:lookup.search")}
-              disabled={titleSearch.isPending}
-              onPress={() => submitSearch()}
-            />
-          </View>
-          {titleSearch.isPending && (
-            <Waiting text={t("books:lookup.searching")} />
-          )}
-          {searchCode === "metadata_unavailable" && (
-            <Problem text={t("books:lookup.unavailable")}>
-              <SecondaryButton
-                label={t("books:lookup.tryAgain")}
-                onPress={() => submitSearch()}
-              />
-              <SecondaryButton
-                label={t("scan:enterByHand")}
-                onPress={() => openManual()}
-              />
-            </Problem>
-          )}
-          {titleSearch.error && searchCode !== "metadata_unavailable" && (
-            <RefusalText message={errorMessage(titleSearch.error)} />
-          )}
-          {titleSearch.data?.length === 0 && (
-            <Problem text={t("books:lookup.noResults")}>
-              <SecondaryButton
-                label={t("scan:enterByHand")}
-                onPress={() => openManual()}
-              />
-            </Problem>
-          )}
-          {titleSearch.data && titleSearch.data.length > 0 && (
-            <View style={styles.results}>
-              {titleSearch.data.map((candidate, index) => (
-                <SearchResultRow
-                  // The list is replaced whole for each query, and catalogue
-                  // results without an ISBN can match in every other field.
-                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                  key={index}
-                  candidate={candidate}
-                  onPress={() => {
-                    flow.reset();
-                    flow.prefillFormat(candidate);
-                    setGenreId(candidate.genreId);
-                    setChosen(candidate);
-                  }}
-                />
-              ))}
-            </View>
-          )}
+          <EditionHits candidates={hits} onChoose={setChosen} />
+          <TextButton
+            label={t("scan:enterByHand")}
+            onPress={() => setMode(byHand())}
+          />
         </>
       );
+    } else {
+      content = <Waiting text={t("books:lookup.searching")} />;
     }
-  } else if (mode.kind === "offline-no-isbn") {
+  } else {
     content = (
       <Problem text={t("offlineNoIsbn")}>
         <NeedsServerHint />
-      </Problem>
-    );
-  } else {
-    content = (
-      <Problem text={t("nothingUsable")}>
-        <SecondaryButton label={t("openAdd")} onPress={() => openManual()} />
       </Problem>
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ title: t("title") }} />
+      <Stack.Screen options={{ title: t("title"), gestureEnabled: true }} />
       <Toolbar placement="left">
         <Toolbar.Button onPress={closeShare}>
           {t("common:form.cancel")}
@@ -454,51 +341,6 @@ function Waiting({ text }: { text: string }) {
   );
 }
 
-function SearchResultRow({
-  candidate,
-  onPress,
-}: {
-  candidate: Candidate;
-  onPress: () => void;
-}) {
-  const styles = useThemed(themedStyles);
-  const card = useCard();
-  const { t } = useTranslation("books");
-  const facts = [
-    candidate.publishedYear,
-    candidate.pageCount && t("page.pages", { count: candidate.pageCount }),
-  ].filter(Boolean);
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.result, card, pressed && styles.pressed]}
-    >
-      <BookCover
-        id={candidate.isbn13 ?? candidate.title}
-        title={candidate.title}
-        authors={candidate.authors}
-        thumbnailUrl={null}
-        previewUrl={candidate.coverPreviewUrl}
-        size="small"
-        width={48}
-      />
-      <View style={styles.resultText}>
-        <Text style={styles.resultTitle}>{candidate.title}</Text>
-        {candidate.authors.length > 0 && (
-          <Text style={styles.resultAuthors}>
-            {candidate.authors.join(", ")}
-          </Text>
-        )}
-        {facts.length > 0 && (
-          <Text style={styles.resultFacts}>{facts.join(" · ")}</Text>
-        )}
-      </View>
-    </Pressable>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20, gap: 14 },
@@ -510,23 +352,5 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
     },
     waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
-    searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-    searchField: { flex: 1 },
-    results: { gap: 10 },
-    result: {
-      flexDirection: "row",
-      gap: 12,
-      padding: 12,
-    },
-    pressed: { opacity: 0.6 },
-    resultText: { flex: 1, gap: 2 },
-    resultTitle: {
-      ...titleFont,
-      fontSize: 16,
-      lineHeight: 21,
-      color: colors.ink,
-    },
-    resultAuthors: { fontSize: 14, lineHeight: 19, color: colors.ink },
-    resultFacts: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
   }),
 );

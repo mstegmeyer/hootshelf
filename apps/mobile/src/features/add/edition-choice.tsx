@@ -56,6 +56,42 @@ export function EditionChoice({
   );
 }
 
+/** The catalogues' books that a title may mean. */
+export function EditionHits({
+  candidates,
+  onChoose,
+}: {
+  candidates: Candidate[];
+  onChoose: (candidate: Candidate) => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("add");
+  return (
+    <View style={styles.section}>
+      <Text style={styles.heading} accessibilityRole="header">
+        {t("edition.ask")}
+      </Text>
+      <View style={styles.editions}>
+        {candidates.map((candidate, index) => (
+          <Edition
+            // Catalogue results without an ISBN can match in every field.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={index}
+            id={candidate.isbn13 ?? candidate.title}
+            title={candidate.title}
+            authors={candidate.authors}
+            previewUrl={candidate.coverPreviewUrl}
+            facts={[candidate.publisher, candidate.publishedYear]}
+            pages={candidate.pageCount}
+            note={candidate.title}
+            onPress={() => onChoose(candidate)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Mine({
   book,
   selected,
@@ -98,7 +134,8 @@ function Edition({
   facts: (string | number | null | undefined)[];
   pages: number | null | undefined;
   note: string;
-  selected: boolean;
+  /** Left out where pressing one goes on at once. */
+  selected?: boolean;
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -108,9 +145,11 @@ function Edition({
     .join(", ");
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={selected === undefined ? "button" : "radio"}
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={[cover.title, line, note].filter(Boolean).join(", ")}
+      accessibilityLabel={[...new Set([cover.title, line, note])]
+        .filter(Boolean)
+        .join(", ")}
       onPress={onPress}
       style={[styles.edition, selected && styles.selected]}
     >

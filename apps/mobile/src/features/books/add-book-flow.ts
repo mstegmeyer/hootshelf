@@ -24,8 +24,8 @@ import { refresh } from "../sync/refresh.ts";
 import { type PickedCover, sendCover } from "./cover-choice.ts";
 import { type Ownership, ownershipJson } from "./ownership.tsx";
 
-// Adding a book, shared by the scanner, the Add sheet and the To add list,
-// as the web's add-book-flow.
+// Adding a book, shared by the scanner's pile and the card, as the web's
+// add-book-flow.
 
 export { fromCandidate } from "../add/from-candidate.ts";
 
@@ -369,23 +369,7 @@ export function useAddBook({
       setPersonMissing(false);
     },
     personMissing,
-    /** Starts the new copy's format from what a lookup found. */
-    prefillFormat: (candidate: Candidate | null) =>
-      setOwnership((value) => ({
-        ...value,
-        format: candidate?.format ?? null,
-      })),
     ready,
-    /** As `create` and `addToMatch`, for a button that says how it went. */
     send: (request: Save) => save.mutateAsync(request),
-    create: (payload: BookPayload, cover?: PickedCover) => {
-      if (ready()) save.mutate({ kind: "create", payload, cover });
-    },
-    addToMatch: (match: BookMatch, isbn13: string | null) => {
-      if (ready()) save.mutate({ kind: "match", match, isbn13 });
-    },
-    isPending: save.isPending,
-    error: save.error,
-    reset: () => save.reset(),
   };
 }

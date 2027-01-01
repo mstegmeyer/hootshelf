@@ -7,7 +7,6 @@ export default {
   hint: "Halte den Barcode auf der Rückseite in den Rahmen",
   notIsbn: "Dieser Barcode ist keine ISBN.",
   enterByHand: "Von Hand eingeben",
-  foundOn: "gefunden in: {{sources}}",
   withoutScanning: "Ohne Scannen hinzufügen",
   done: "Fertig",
   denied:
@@ -71,6 +70,7 @@ export default {
   },
   toAdd: {
     discard: "Verwerfen",
+    addAll: "Alle {{count}} hinzufügen",
     scannedToday: "Heute um {{time}} gescannt",
     scannedOn: "Gescannt am {{date}}",
     borrowedFrom: "Geliehen von {{name}} seit {{date}}",

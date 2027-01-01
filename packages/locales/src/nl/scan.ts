@@ -7,7 +7,6 @@ export default {
   hint: "Houd de barcode op de achterkant binnen het kader",
   notIsbn: "Deze barcode is geen ISBN.",
   enterByHand: "Zelf invullen",
-  foundOn: "gevonden in {{sources}}",
   withoutScanning: "Toevoegen zonder scannen",
   done: "Klaar",
   denied:
@@ -70,6 +69,7 @@ export default {
   },
   toAdd: {
     discard: "Weghalen",
+    addAll: "Alle {{count}} toevoegen",
     scannedToday: "Vandaag om {{time}} gescand",
     scannedOn: "Gescand op {{date}}",
     borrowedFrom: "Geleend van {{name}} sinds {{date}}",
