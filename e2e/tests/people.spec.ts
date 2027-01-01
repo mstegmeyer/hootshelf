@@ -1333,3 +1333,37 @@ test("a member's finished books carry the day", async ({ page }) => {
     section(page, "Finished last").getByRole("listitem"),
   ).toContainText("October 18");
 });
+
+test("a loan that was somebody else keeps the focus in its new place", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await lend(page, "Dune", { name: "Lena" }, "2026-10-03");
+  await lend(page, "Momo", { name: "Tobias" }, "2026-10-02");
+  await page.goto("/people");
+  await button(page, "More for Dune, lent to Lena").click();
+  await page.getByRole("menuitem", { name: "It was someone else" }).click();
+  await button(page, "Tobias").click();
+  await expect(button(page, "More for Dune, lent to Tobias")).toBeFocused();
+});
+
+test("two returned loans of one book and person are named apart", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const copyId = book.copies[0]?.id ?? "";
+  let contactId = "";
+  for (const day of ["2026-10-01", "2026-11-01"]) {
+    const loan = await lendCopy(page, copyId, { name: "Lena" }, day);
+    contactId = loan.contact.id;
+    await returnLoan(page, loan.id, day);
+  }
+  await page.goto(`/people/${contactId}`);
+  for (const day of ["Oct 1, 2026", "Nov 1, 2026"]) {
+    await expect(
+      button(page, `More for Dune (${day}), lent to Lena`),
+    ).toBeVisible();
+  }
+});

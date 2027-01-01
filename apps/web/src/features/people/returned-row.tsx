@@ -12,6 +12,7 @@ import {
 } from "../loans/loan-details";
 import { heldLoan } from "../loans/loan-dialogs";
 import type { Loan } from "../loans/queries";
+import { whichCopy } from "./by-person";
 import { personPage } from "./links";
 
 /** The days from the start of a loan to its end, once where they are the same. */
@@ -43,17 +44,37 @@ export function LoanPerson({ loan }: { loan: Loan }) {
 /** A loan that came back, which can still be corrected or deleted. */
 export function ReturnedRow({
   loan,
+  among,
   showPerson,
 }: {
   loan: Loan;
+  /** The loans of the list, to tell two of one book and person apart. */
+  among: readonly Loan[];
   /** Where the list is not about one person. */
   showPerson?: boolean;
 }) {
-  const { t } = useTranslation("loans");
+  const { t } = useTranslation(["loans", "books"]);
   const period = useLoanPeriod();
   const { book, startedOn, endedOn } = loan;
   const days = daysBetween(startedOn, endedOn ?? startedOn);
-  const details = useLoanDetails(loan);
+  const twins = among.filter(
+    (other) =>
+      other.id !== loan.id &&
+      other.book.title === book.title &&
+      other.contact.id === loan.contact.id,
+  );
+  // The copy, or else the days, where either tells them apart.
+  const which =
+    whichCopy(loan, [loan, ...twins], (format) =>
+      t(`books:copies.formats.${format}`),
+    ) ??
+    (twins.some((other) => period(other) !== period(loan))
+      ? period(loan)
+      : undefined);
+  const details = useLoanDetails(
+    loan,
+    which ? `${book.title} (${which})` : book.title,
+  );
   return (
     <HeldRow
       held={heldLoan(loan)}

@@ -78,7 +78,8 @@ const placeLook =
  * it: "Has Dune since October 18". The list has to show the loans that are
  * `kept` with its own, so that one marked returned stays while "Undo" is on
  * offer. In a wide list the first row's cover stands beside the name too, if
- * the list says in `--name-line` how high that is.
+ * the list says in `--name-line` how high that is. In a narrow one the chips and
+ * buttons take the room under an avatar as wide as `--beside-avatar`.
  */
 export function LoanRow({
   loan,
@@ -98,7 +99,8 @@ export function LoanRow({
   );
   const title = which ? `${book.title} (${which})` : book.title;
   const details = useLoanDetails(loan, title);
-  const remind = remindsInRow(loan, useToday()) && !kept.has(loan);
+  // Keeps its room once the book is marked returned, as the chips do.
+  const remind = remindsInRow(loan, useToday());
   const isBack = loan.direction === "lent" && kept.has(loan);
   const itsPlace =
     isBack && copy?.locationPath.length
@@ -116,70 +118,91 @@ export function LoanRow({
       className="group/loan py-1.5"
     >
       {/* The menu stands beside the sentence on a phone, or the button would
-          not have the room for its longest words. */}
+          not have the room for its longest words. There the chips and the
+          buttons have the whole width below, and the cover goes up. */}
       <div
         {...place}
-        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-3"
+        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-start gap-x-2.5"
       >
-        <div className="@min-[38rem]:pr-2.5 @min-[38rem]:group-first/loan:self-start">
+        <div className="@max-[38rem]:col-start-2 @max-[38rem]:row-start-1 @min-[38rem]:col-start-1 @min-[38rem]:row-start-1 @min-[38rem]:pr-2.5">
           <p className="text-ink-muted [overflow-wrap:anywhere]">
             <Sentence loan={loan} title={title} />
           </p>
           {itsPlace && (
             <p className={cn(placeLook, "@max-[38rem]:hidden")}>{itsPlace}</p>
           )}
-          {/* Given back they keep their room, so that "Undo" stays put. */}
+        </div>
+        {/* Given back they keep their room, so that "Undo" stays put. */}
+        <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:col-span-1 col-span-full @min-[38rem]:col-start-1 @min-[38rem]:row-start-2 row-start-2">
           <LoanChips
             details={details}
             className={cn("pt-1.5", kept.has(loan) && "invisible")}
           />
           <ActionReason action={action} />
         </div>
-        <div
+        <Link
+          to="/books/$bookId"
+          params={{ bookId: book.id }}
+          tabIndex={-1}
+          aria-hidden
           className={cn(
-            "@min-[38rem]:col-span-1 col-span-full @min-[38rem]:col-start-2 row-start-2 @min-[38rem]:row-start-1 flex items-center gap-2.5",
+            "@max-[14rem]:hidden @min-[38rem]:col-start-2 col-start-1 @min-[38rem]:row-span-2 row-start-1 shrink-0 @min-[38rem]:self-center",
             besideName,
           )}
         >
-          <Link
-            to="/books/$bookId"
-            params={{ bookId: book.id }}
-            tabIndex={-1}
-            aria-hidden
-            className="shrink-0"
+          <BookCover
+            id={book.id}
+            title={book.title}
+            authors={book.authors}
+            imageUrl={book.thumbnailUrl}
+            size="small"
+            className="h-[75px] w-[50px]"
+          />
+        </Link>
+        <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:contents col-span-full row-start-3 flex flex-wrap items-start gap-2 pt-3">
+          <div
+            className={cn(
+              "@min-[38rem]:col-start-3 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1 flex min-w-0 flex-col items-start @min-[38rem]:self-center",
+              // In rem: large text puts them one below the other.
+              remind && "@max-[38rem]:flex-[1_1_8rem]",
+              besideName,
+            )}
           >
-            <BookCover
-              id={book.id}
-              title={book.title}
-              authors={book.authors}
-              imageUrl={book.thumbnailUrl}
-              size="small"
-              className="h-[75px] w-[50px]"
-            />
-          </Link>
-          {/* On a phone the place comes below the button, beside the cover:
-              above, it would push "Undo" from under the finger. */}
-          <div className="flex min-w-0 flex-col items-start @max-[38rem]:self-start @max-[38rem]:pt-[15px]">
             <ReturnButton
               action={action}
               book={title}
               word={t(isLent ? "itsBack" : "givenBack")}
               icon={<Icon aria-hidden size={18} />}
               className={cn(
-                "wrap-anywhere touch:h-11",
+                "wrap-anywhere touch:h-auto touch:min-h-11",
+                remind && "@max-[38rem]:w-full",
                 kept.hasMoved(loan) && "pointer-events-none",
               )}
             />
-            {itsPlace && (
-              <p className={cn(placeLook, "@min-[38rem]:hidden")}>{itsPlace}</p>
-            )}
           </div>
+          {remind && (
+            <div
+              className={cn(
+                "@max-[38rem]:flex-[1_1_8rem] @min-[38rem]:col-span-full @min-[38rem]:row-start-3 @min-[38rem]:pt-3",
+                kept.has(loan) && "invisible",
+              )}
+            >
+              <RemindButton details={details} className="@max-[38rem]:w-full" />
+            </div>
+          )}
+          {/* Below the button: above, it would push "Undo" from under the
+              finger. */}
+          {itsPlace && (
+            <p className={cn(placeLook, "@min-[38rem]:hidden w-full")}>
+              {itsPlace}
+            </p>
+          )}
         </div>
         <div
           className={cn(
             // No higher than a line on a phone, or a short sentence would stand
             // in the middle of its room.
-            "@min-[38rem]:my-0 -my-[11px] @min-[38rem]:flex @min-[38rem]:h-[75px] items-center self-start @min-[38rem]:self-center",
+            "@min-[38rem]:col-start-4 col-start-3 @min-[38rem]:row-span-2 row-start-1 @min-[38rem]:my-0 -my-[11px] @min-[38rem]:flex @min-[38rem]:h-[75px] items-center @min-[38rem]:self-center",
             besideName,
           )}
         >
@@ -189,10 +212,9 @@ export function LoanRow({
             disabled={kept.has(loan)}
           />
         </div>
-        {(remind || details.field) && (
-          <div className="col-span-full flex flex-col items-start gap-2 empty:hidden">
-            {remind && <RemindButton details={details} />}
-            {!kept.has(loan) && <LoanField details={details} />}
+        {details.field && !kept.has(loan) && (
+          <div className="col-span-full flex flex-col items-start gap-2 pt-3">
+            <LoanField details={details} />
           </div>
         )}
       </div>

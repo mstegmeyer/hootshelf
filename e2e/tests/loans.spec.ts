@@ -1719,3 +1719,132 @@ test("covers and faces keep apart with text twice as large", async ({
     .locator("button > span:first-child");
   expect(await overlap(faces)).toBe(false);
 });
+
+/** Dune lent to Lena on December 1, with the clock stopped later that month. */
+async function lendDune(page: Page, dueOn: string | null = null) {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const copyId = book.copies[0]?.id ?? "";
+  const lena = { name: "Lena" };
+  const loan = await lendCopy(page, copyId, lena, "2026-12-01", dueOn);
+  return { book, loan };
+}
+
+const lentNow = async (page: Page) =>
+  (await (await page.request.get("/api/v1/loans/lent")).json()).items;
+
+async function chooseFor(page: Page, menu: string, item: string | RegExp) {
+  await button(page, menu).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+
+const lenasMenu = "More for Dune, lent to Lena";
+
+test("an entry deleted on the book page can be taken back in its row", async ({
+  page,
+}) => {
+  const { book } = await lendDune(page);
+  await page.goto(`/books/${book.id}`);
+  await chooseFor(page, "More for Dune, lent to Lena", "Delete this entry");
+  const undo = button(page, "Undo: Loan of “Dune” deleted");
+  await expect(undo).toBeFocused();
+  await undo.press("Enter");
+  await expect(button(page, lenasMenu)).toBeVisible();
+  expect(await lentNow(page)).toHaveLength(1);
+});
+
+test("an entry deleted on Today can be taken back in its row", async ({
+  page,
+}) => {
+  await lendDune(page, "2026-12-03");
+  await page.goto("/today");
+  await chooseFor(page, lenasMenu, "Delete this entry");
+  const undo = button(page, "Undo: Loan of “Dune” deleted");
+  await expect(undo).toBeFocused();
+  await undo.press("Enter");
+  await expect(button(page, lenasMenu)).toBeVisible();
+});
+
+test("a first day before 1900 is not saved", async ({ page }) => {
+  await lendDune(page);
+  await page.goto("/people");
+  await chooseFor(page, lenasMenu, /^Since /);
+  const since = page.getByLabel("Started on");
+  await since.fill("0202-12-01");
+  await since.press("Enter");
+  await expect(
+    page.getByText("A loan cannot start before 1900."),
+  ).toBeVisible();
+  expect((await lentNow(page))[0].startedOn).toBe("2026-12-01");
+});
+
+test("a return day typed is sent when the page is left", async ({ page }) => {
+  await lendDune(page);
+  await page.goto("/people");
+  await chooseFor(page, lenasMenu, "It came back another day");
+  await page.getByLabel("Returned on").fill("2026-12-10");
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Library" })
+    .filter({ visible: true })
+    .dispatchEvent("click");
+  await expect(toasts(page)).toContainText("“Dune” is back");
+  await expect.poll(() => lentNow(page)).toHaveLength(0);
+});
+
+test("a refused return day stays in its field with the reason", async ({
+  page,
+}) => {
+  const { loan } = await lendDune(page);
+  await page.goto("/people");
+  await chooseFor(page, lenasMenu, "It came back another day");
+  const day = page.getByLabel("Returned on");
+  await expect(day).toBeFocused();
+  await page.request.patch(`/api/v1/loans/${loan.id}`, {
+    data: { startedOn: "2026-12-12" },
+  });
+  await day.fill("2026-12-10");
+  await day.press("Enter");
+  await expect(
+    page.getByText("A loan cannot end before it starts."),
+  ).toBeVisible();
+  await expect(day).toHaveValue("2026-12-10");
+});
+
+test("a first day after the due day takes the due day along", async ({
+  page,
+}) => {
+  await lendDune(page, "2026-12-03");
+  await page.goto("/people");
+  await chooseFor(page, lenasMenu, /^Since /);
+  const since = page.getByLabel("Started on");
+  await since.fill("2026-12-10");
+  await since.press("Enter");
+  await expect(toasts(page)).toContainText(
+    "The due date moved to December 10 too",
+  );
+  const days = async () => {
+    const [{ startedOn, dueOn }] = await lentNow(page);
+    return [startedOn, dueOn];
+  };
+  await expect.poll(days).toEqual(["2026-12-10", "2026-12-10"]);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(days).toEqual(["2026-12-01", "2026-12-03"]);
+});
+
+test("a note leaves a person changed elsewhere meanwhile", async ({ page }) => {
+  const { loan } = await lendDune(page);
+  await page.goto("/people");
+  await button(page, "Add a note, Dune").click();
+  await page.request.patch(`/api/v1/loans/${loan.id}`, {
+    data: { contact: { name: "Tom" } },
+  });
+  await page.getByRole("textbox", { name: "Note" }).fill("Signed");
+  await page.keyboard.press("Enter");
+  await expect(button(page, "More for Dune, lent to Tom")).toBeVisible();
+  expect((await lentNow(page))[0]).toMatchObject({
+    note: "Signed",
+    contact: { name: "Tom" },
+  });
+});

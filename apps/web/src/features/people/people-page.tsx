@@ -257,7 +257,7 @@ function PersonBlock({
           </Link>
         </h3>
         {/* The name's line and the padding above the row. */}
-        <ul className="[--name-line:calc(1.75rem+6px)]">
+        <ul className="[--beside-avatar:calc(46px+0.875rem)] [--name-line:calc(1.75rem+6px)]">
           {loans.map((loan) => (
             <LoanRow key={loan.id} loan={loan} among={loans} kept={kept} />
           ))}
