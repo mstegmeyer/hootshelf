@@ -22,17 +22,6 @@ export function loanActions(
   ];
 }
 
-/** A due day cannot lie before the loan began, so it moves along. */
-export function sinceChange(
-  loan: Pick<LoanItem, "dueOn">,
-  day: string,
-): { startedOn: string; dueOn?: string } {
-  return {
-    startedOn: day,
-    ...(loan.dueOn !== null && loan.dueOn < day && { dueOn: day }),
-  };
-}
-
 /** What to save for a typed note, or undefined where it says the same. */
 export function noteChange(
   stored: string | null,

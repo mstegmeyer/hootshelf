@@ -15,7 +15,6 @@ export default {
     itsPlace: "Gehört nach: {{place}}",
     noPlace: "Hat noch keinen Ort",
     hasItAgain: "{{name}} hat es wieder",
-    dueMoved: "Das Rückgabedatum ist jetzt auch der {{date}}",
   },
   before: {
     title: "Leute, denen du schon etwas geliehen hast",

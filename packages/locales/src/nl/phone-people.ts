@@ -15,7 +15,6 @@ export default {
     itsPlace: "Hoort hier: {{place}}",
     noPlace: "Heeft nog geen plek",
     hasItAgain: "{{name}} heeft het weer",
-    dueMoved: "De inleverdatum is nu ook {{date}}",
   },
   before: {
     title: "Mensen aan wie je al iets uitleende",

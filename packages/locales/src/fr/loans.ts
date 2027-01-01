@@ -112,6 +112,7 @@ export default {
     cameBack: "Il est revenu un autre jour",
     deleteEntry: "Supprimer cette entrée",
     returnedOn: "Rendu le {{date}}",
+    dueMoved: "La date de retour passe aussi au {{date}}",
   },
   menu: {
     label: "Options pour {{title}}",
@@ -139,6 +140,7 @@ export default {
   loanOf: "Prêt de « {{title}} »",
   loanGone: "Ce prêt n’existe plus.",
   copyGone: "Cet exemplaire n’est plus dans la bibliothèque.",
+  startTooOld: "Un prêt ne peut pas commencer avant 1900.",
   endBeforeStart: "Un prêt ne peut pas se terminer avant d’avoir commencé.",
   dueBeforeStart: "Le retour ne peut pas être prévu avant le début du prêt.",
   dueReminders: {

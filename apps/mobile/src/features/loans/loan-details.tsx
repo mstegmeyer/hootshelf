@@ -1,4 +1,9 @@
-import { actionTimes, loanChanges, maxLoanNote } from "@hootshelf/core";
+import {
+  actionTimes,
+  loanChanges,
+  maxLoanNote,
+  sinceChange,
+} from "@hootshelf/core";
 import { useFocusEffect } from "expo-router";
 import {
   useCallback,
@@ -32,12 +37,7 @@ import { whenInterrupted } from "../shell/while-active.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { choseDay, endChoice, holdCard } from "./due-choice.ts";
 import { ReminderNote } from "./due-day-field.tsx";
-import {
-  createOpenField,
-  type LoanField,
-  noteChange,
-  sinceChange,
-} from "./loan-actions.ts";
+import { createOpenField, type LoanField, noteChange } from "./loan-actions.ts";
 import { useLoanRefusal } from "./refusal.ts";
 import { offerLoanReminders, useRemindersState } from "./reminders.ts";
 
@@ -298,7 +298,9 @@ function SinceField({ loan }: { loan: LoanItem }) {
   ) => {
     const { id, startedOn, dueOn } = loan;
     showSnackbar({
-      message: t("card.dueMoved", { date: format.shortDay(moved, today) }),
+      message: t("loans:card.dueMoved", {
+        date: format.shortDay(moved, today),
+      }),
       action: {
         label: t("loans:return.undo"),
         onPress: () => {

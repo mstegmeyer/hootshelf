@@ -112,6 +112,7 @@ export default {
     cameBack: "È tornato un altro giorno",
     deleteEntry: "Elimina questa voce",
     returnedOn: "Restituito il {{date}}",
+    dueMoved: "Anche la data di restituzione passa al {{date}}",
   },
   menu: {
     label: "Altre azioni per {{title}}",
@@ -139,6 +140,7 @@ export default {
   loanOf: "Prestito di “{{title}}”",
   loanGone: "Questo prestito non esiste più.",
   copyGone: "Questa copia non è più nella biblioteca.",
+  startTooOld: "Un prestito non può iniziare prima del 1900.",
   endBeforeStart: "Un prestito non può finire prima di iniziare.",
   dueBeforeStart: "Un prestito non può scadere prima di iniziare.",
   dueReminders: {

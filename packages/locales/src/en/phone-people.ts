@@ -13,7 +13,6 @@ const phonePeople = {
     itsPlace: "Its place is {{place}}",
     noPlace: "It has no place yet",
     hasItAgain: "{{name}} has it again",
-    dueMoved: "The due date moved to {{date}} too",
   },
   before: {
     title: "People you lent to before",

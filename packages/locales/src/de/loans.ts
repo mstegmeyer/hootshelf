@@ -113,6 +113,7 @@ export default {
     cameBack: "Es kam an einem anderen Tag zurück",
     deleteEntry: "Diesen Eintrag löschen",
     returnedOn: "Zurück am {{date}}",
+    dueMoved: "Das Rückgabedatum ist jetzt auch der {{date}}",
   },
   menu: {
     label: "Mehr zu {{title}}",
@@ -140,6 +141,7 @@ export default {
   loanOf: "Ausleihe von „{{title}}“",
   loanGone: "Diese Ausleihe gibt es nicht mehr.",
   copyGone: "Dieses Exemplar ist nicht mehr in der Bibliothek.",
+  startTooOld: "Eine Ausleihe kann nicht vor 1900 beginnen.",
   endBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn enden.",
   dueBeforeStart: "Eine Ausleihe kann nicht vor ihrem Beginn fällig sein.",
   dueReminders: {

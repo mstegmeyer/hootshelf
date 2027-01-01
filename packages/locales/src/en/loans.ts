@@ -113,6 +113,7 @@ const loans = {
     cameBack: "It came back another day",
     deleteEntry: "Delete this entry",
     returnedOn: "Returned {{date}}",
+    dueMoved: "The due date moved to {{date}} too",
   },
   menu: {
     label: "More for {{title}}",
@@ -140,6 +141,7 @@ const loans = {
   loanOf: "The loan of “{{title}}”",
   loanGone: "This loan no longer exists.",
   copyGone: "This copy is no longer in the library.",
+  startTooOld: "A loan cannot start before 1900.",
   endBeforeStart: "A loan cannot end before it starts.",
   dueBeforeStart: "A loan cannot be due before it starts.",
   dueReminders: {

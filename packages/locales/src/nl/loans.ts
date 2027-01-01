@@ -112,6 +112,7 @@ export default {
     cameBack: "Het kwam op een andere dag terug",
     deleteEntry: "Dit item verwijderen",
     returnedOn: "Teruggekomen op {{date}}",
+    dueMoved: "De inleverdatum is nu ook {{date}}",
   },
   menu: {
     label: "Meer voor {{title}}",
@@ -139,6 +140,7 @@ export default {
   loanOf: "Uitlening van “{{title}}”",
   loanGone: "Deze uitlening bestaat niet meer.",
   copyGone: "Dit exemplaar staat niet meer in de bibliotheek.",
+  startTooOld: "Een uitlening kan niet vóór 1900 beginnen.",
   endBeforeStart: "Een uitlening kan niet voor de begindatum eindigen.",
   dueBeforeStart:
     "De uiterste datum kan niet voor het begin van de uitlening liggen.",

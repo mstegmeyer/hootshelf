@@ -15,7 +15,6 @@ export default {
     itsPlace: "Su sitio: {{place}}",
     noPlace: "Todavía no tiene sitio",
     hasItAgain: "{{name}} lo tiene otra vez",
-    dueMoved: "La fecha de devolución también pasa al {{date}}",
   },
   before: {
     title: "Personas a las que ya prestaste algo",
