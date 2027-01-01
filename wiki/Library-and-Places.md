@@ -56,6 +56,9 @@ them to another place, set their genre or remove them from the library.
   <img src="images/app-android-library.webp" width="32%" alt="The library in the Android app">
 </p>
 
+A cover says who has a lent book, in red once it should be back, or how far you
+are in a book you are reading.
+
 The chips above the covers show only unread books, those on paper, e-books,
 audiobooks or lent ones; tap a chip again to see the others too. **Filter** has
 the rest: reading status, genre, narrator, series and place, and what the books

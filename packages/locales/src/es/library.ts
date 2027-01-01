@@ -84,6 +84,7 @@ export default {
   },
   youReadThis: "Ya has leído este libro",
   lentTo: "Prestado a {{name}}",
+  late: "atrasado",
   noLocation: "Sin ubicación",
   readingProgress: "Leyendo · {{progress}}\u00a0%",
   shown: "Se muestran {{shown}} de {{total}}",

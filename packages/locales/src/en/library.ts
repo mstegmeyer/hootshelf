@@ -82,6 +82,7 @@ const library = {
   },
   youReadThis: "You have read this",
   lentTo: "Lent to {{name}}",
+  late: "late",
   noLocation: "No location",
   readingProgress: "Reading · {{progress}}%",
   shown: "{{shown}} of {{total}} shown",

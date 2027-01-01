@@ -84,6 +84,7 @@ export default {
   },
   youReadThis: "L’hai letto",
   lentTo: "Prestato a {{name}}",
+  late: "in ritardo",
   noLocation: "Nessun luogo",
   readingProgress: "In lettura · {{progress}}%",
   shown: "{{shown}} di {{total}} visualizzati",

@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   notInArray,
   or,
   type SQL,
@@ -118,3 +119,20 @@ export function listLoans(
   }));
   return { items, total: items.length };
 }
+
+/** The lent books that were due back before `today`. */
+export const lateBookIds = (db: LocalDb, today: string): Set<string> =>
+  new Set(
+    db
+      .select({ bookId: loan.bookId })
+      .from(loan)
+      .where(
+        and(
+          eq(loan.direction, "lent"),
+          isNull(loan.endedOn),
+          lt(loan.dueOn, today),
+        ),
+      )
+      .all()
+      .map(({ bookId }) => bookId),
+  );

@@ -84,6 +84,7 @@ export default {
   },
   youReadThis: "Je hebt dit gelezen",
   lentTo: "Uitgeleend aan {{name}}",
+  late: "te laat",
   noLocation: "Geen locatie",
   readingProgress: "Aan het lezen · {{progress}}%",
   shown: "{{shown}} van {{total}} getoond",

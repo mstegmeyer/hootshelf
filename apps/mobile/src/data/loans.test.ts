@@ -1,7 +1,7 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { type LoanList, listLoans } from "./loans.ts";
+import { type LoanList, lateBookIds, listLoans } from "./loans.ts";
 import { loan } from "./schema.ts";
 import { buildLibrary, localCopy, ok, pullInto } from "./test/fixture.ts";
 
@@ -111,6 +111,33 @@ describe("loans parity", () => {
         (item) => item.dueOn !== null,
       ),
     ).toBe(true);
+  });
+
+  test("books are late from the day after they were due, unless borrowed or back", async () => {
+    const { db } = await setup();
+    const [lent, other] = listLoans(db, "lent").items;
+    const [borrowed] = listLoans(db, "borrowed").items;
+    if (!lent || !other || !borrowed) throw new Error("the fixture changed");
+    expect(lateBookIds(db, "2026-12-20")).toEqual(new Set());
+
+    for (const { id } of [lent, borrowed]) {
+      db.update(loan).set({ dueOn: "2026-12-19" }).where(eq(loan.id, id)).run();
+    }
+    db.update(loan)
+      .set({ dueOn: "2026-12-20" })
+      .where(eq(loan.id, other.id))
+      .run();
+    expect(lateBookIds(db, "2026-12-19")).toEqual(new Set());
+    expect(lateBookIds(db, "2026-12-20")).toEqual(new Set([lent.book.id]));
+    expect(lateBookIds(db, "2026-12-21")).toEqual(
+      new Set([lent.book.id, other.book.id]),
+    );
+
+    db.update(loan)
+      .set({ endedOn: "2026-12-20" })
+      .where(eq(loan.id, lent.id))
+      .run();
+    expect(lateBookIds(db, "2026-12-20")).toEqual(new Set());
   });
 
   test("a loan just returned keeps its place while it is kept", async () => {

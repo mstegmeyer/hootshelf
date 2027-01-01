@@ -13,8 +13,10 @@ import {
 } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import { type LibraryItem, suggestBooks } from "../../data/library.ts";
+import { lateBookIds } from "../../data/loans.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
 import { heldBook } from "../books/removal.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -73,6 +75,8 @@ function LibraryGrid() {
   const { t } = useTranslation(["library", "common", "books"]);
   const query = useLibraryQuery();
   const items = useShownBooks();
+  const today = useToday();
+  const late = useLocalData((db) => lateBookIds(db, today));
   const width = usePaneWidth();
   const { fontScale, height } = useWindowDimensions();
   const columns = coverColumns(width, pageMargin, gap, fontScale);
@@ -194,7 +198,7 @@ function LibraryGrid() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.cell}>
-            <GridBook item={item} width={coverWidth} />
+            <GridBook item={item} late={late} width={coverWidth} />
           </View>
         )}
         ListHeaderComponent={
