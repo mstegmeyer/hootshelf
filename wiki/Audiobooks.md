@@ -63,30 +63,28 @@ The page lists one row per audiobook:
 The books are described by [the files' tags](#details-from-the-files). Without
 tags, a book is named after its folder or file.
 
-Each row proposes what to do: add the audiobook to a book of the library with
-the same ISBN, or with the same title and first author, otherwise add a new
-book. Two kinds of books may be other ones, so their rows propose a new book and
-have the one of the library to choose: one whose title only adds a volume in
-brackets, such as "(Band 2)", and one that has the subtitle in its title, such
-as "Emma - A Novel" for "Emma" with the subtitle "A Novel". A book that has an
-audiobook already is skipped. Change any row before starting the import.
+The page sorts them as [the e-books](E-books.md#importing-many-e-books-at-once):
+what is ready, what needs a decision, what cannot be read and what is in the
+library already. An audiobook is added to the book of the library with the same
+ISBN, or with the same title and first author. A title that only adds a volume in
+brackets, such as "(Band 2)", or has the subtitle in it, and a book that has an
+audiobook already, need your decision.
 
 ### What the files leave out
 
 When the files name no author, description, year or cover, or no genre that
-Hootshelf recognises, the row says what is missing. The button beside it asks the
-[catalogues](Book-Catalogues-and-Covers.md), and "Fetch details" above the list
-does so for all new books that name an ISBN or an author. They are asked for the
-ISBN first, then for the title and the first author.
+Hootshelf recognises, the book's line says what is missing. The
+[catalogues](Book-Catalogues-and-Covers.md) are asked for all new audiobooks that
+name an ISBN or an author, first by the ISBN, then by the title and the first
+author.
 
 The catalogues mostly know printed editions, so they only fill in what is missing.
 What the files say stays, and neither the ISBN nor the page count of what was
-found is saved. When no result is certain, "Choose the book" lists what was found,
-and you can search with other words.
+found is saved. When no result is certain, the finds are the answers to choose
+from, and "Look for it" searches with other words.
 
-The import looks up the rows you did not fetch in the same way, when it is sure of
-the book. An audiobook with neither ISBN nor author is only looked up when you
-press its button.
+An audiobook with neither ISBN nor author is only looked up when you press its
+refresh button.
 
 ### What happens to the files
 

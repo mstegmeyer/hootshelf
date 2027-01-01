@@ -32,22 +32,27 @@ The genre is one of Hootshelf's own, when Calibre's tags or the EPUB's subjects
 clearly point to one: "Historical Fiction" does, "Dragons" does not. Then the
 catalogues are asked, as for the other details.
 
-Each row proposes what to do: add it to a book of the library with the same
-ISBN, unless both its title and its authors differ, or with the same title and
-first author; otherwise add a new book, whose missing details and cover are
-looked up in the catalogues. "The Mistake (Off-Campus Book 2)" goes to "The
-Mistake", but "One Piece (Band 2)" may be another volume of "One Piece": the row
-proposes a new book and has the other one to choose, as it does for a book that
-has the subtitle in its title ("Emma - A Novel"). Files the library has already,
-and matches that have a file of that format, are skipped. Change any row before
-starting the import. The rows of a large folder appear bit by bit, and the import
-can start once all of them are there.
+The page sorts the books by what there is to do:
+
+- **Ready:** nothing to do. A book whose ISBN, or title and first author, match
+  a book of the library is added to it; any other becomes a new book. "Show the
+  list" lets you leave one out, fetch or drop the catalogues' details, or choose
+  another edition or cover.
+- **Needs a decision:** the catalogues are not sure which book it is, the
+  library has a book that may or may not be it ("One Piece (Band 2)" beside "One
+  Piece"), or that book has a file of this format already. One press on the
+  right answer makes it ready, and "Undo" takes it back.
+- **Cannot be read**, with the reason, and **in the library already**.
+
+"Import" takes what is ready, never what still needs a decision. You do not have
+to wait for the catalogues: a book they have not answered for within ten seconds
+is imported with its file's details. The import goes on while you use other
+pages, and your decisions are kept until you reload.
 
 ### Details from the catalogues
 
-A new book has a refresh button, and "Fetch details" above the list does the
-same for all new books that name an ISBN or an author, one after another. The
-catalogues are asked for:
+The catalogues are asked about all new books that name an ISBN or an author, one
+after another, for:
 
 1. the ISBN in the book's metadata;
 2. an ISBN printed in the text of an EPUB, if the catalogue's title fits, since
@@ -65,18 +70,17 @@ taken for a wrong one: the row names that book, and the search by title and
 author decides. When it finds the book, the wrong ISBN is not saved.
 
 "Choose another" is there for every book that was fetched; "Choose the book"
-stands there when no result is certain or none was found. Both search for the
-title and the author, and you can enter other words or the right ISBN. The
-edition you pick replaces the file's details, its ISBN included.
+stands there when none was found. Both search for the title and the author, and
+you can enter other words or the right ISBN. The edition you pick replaces the
+file's details, its ISBN included. When the catalogues are not sure, their
+finds are the answers to choose from under "Needs a decision".
 
 The pencil on a fetched book's cover lists the covers of all its editions that
 the catalogues have. The arrow back returns to Calibre's (or the file's)
 details.
 
-The import takes what the row shows. It looks up the rows you did not fetch in
-the same way, but only fills in what their files leave out, and only when it is
-sure of the book. A book with neither ISBN nor author, such as a PDF known by its
-file name, is only looked up when you press its refresh button.
+A book with neither ISBN nor author, such as a PDF known by its file name, is
+only looked up when you press its refresh button.
 
 Calibre's own files leave the import folder with the last file of their book.
 

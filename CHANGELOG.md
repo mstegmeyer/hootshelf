@@ -39,6 +39,7 @@ Older versions are described on the
 - **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
 - **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Web app:** revoking an app password or an API key asks first, because it stops working at once.
+- **Web app:** an import is sorted into what is ready, what needs your decision and what cannot be read, and starts without waiting for the catalogues.
 - **Web app:** on your own page, drag your wishes into order and see your wishlist as others do.
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
 - **A loan** in the phone apps is changed on its card: due date and note right there, the rest from the "…" menu.

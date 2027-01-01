@@ -61,13 +61,13 @@ server, one for each kind. An admin then adds many books at once:
 
 E-books in `/audiobook/_import` are listed too, but only until version 2.0.
 
-Wait until everything is copied before you open the page. It lists one row per
-book and proposes what to do with each: a new book, a file for a book you have
-already, or nothing. Change any row before starting the import.
+Wait until everything is copied before you open the page. It sorts what it finds
+into what is ready, what needs your decision, what cannot be read and what is in
+the library already. "Import" takes what is ready; the rest waits.
 
-The books are added one after another while the page shows how far it is. What
-is stored leaves the import folder; what fails stays there, and the page says
-why. "Check again" lists what is left.
+The books are added one after another while the page shows how far it is, and
+the import goes on while you use other pages. What is stored leaves the import
+folder; what fails stays there, and the page says why.
 
 ## Exporting
 
