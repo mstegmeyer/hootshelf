@@ -155,9 +155,7 @@ export function LibraryPage() {
   const lent = new Set(
     onShelves
       ? spines.filter((spine) => spine.lent).map((spine) => spine.book.id)
-      : items
-          .filter((item) => item.availability === "lent")
-          .map((item) => item.id),
+      : items.filter((item) => item.hasLentCopy).map((item) => item.id),
   );
   const isBlocked = onShelves ? shelved.isWaiting : isWaiting;
   const selectLabel = t(

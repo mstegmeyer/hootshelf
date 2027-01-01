@@ -189,6 +189,9 @@ const LibraryItem = z
       description:
         "`lent` when the household has copies and every one is lent out",
     }),
+    hasLentCopy: z.boolean().openapi({
+      description: "At least one of the household's copies is lent out",
+    }),
     locationPath: z.array(z.string()).openapi({
       description: "Where the first available copy is; empty if not placed",
     }),

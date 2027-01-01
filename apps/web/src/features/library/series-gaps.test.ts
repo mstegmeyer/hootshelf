@@ -20,6 +20,7 @@ const book = (id: string, position: number | null): LibraryItem => ({
   genre: null,
   series: { id: "s1", name: "Harry Potter", position },
   availability: "shelf",
+  hasLentCopy: false,
   locationPath: [],
   lentTo: null,
   reading: null,

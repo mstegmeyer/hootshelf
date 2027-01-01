@@ -2632,6 +2632,10 @@
               }
             ]
           },
+          "hasLentCopy": {
+            "description": "At least one of the household's copies is lent out",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -2706,6 +2710,7 @@
           "genre",
           "series",
           "availability",
+          "hasLentCopy",
           "locationPath",
           "lentTo",
           "reading"

@@ -646,6 +646,7 @@ export function libraryItems(
           : null,
       availability:
         own.length > 0 && !available ? ("lent" as const) : ("shelf" as const),
+      hasLentCopy: own.some((c) => c.contactName !== null),
       locationPath: available?.locationId
         ? (paths.get(available.locationId) ?? [])
         : [],
