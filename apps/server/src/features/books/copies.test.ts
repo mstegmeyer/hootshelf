@@ -249,7 +249,29 @@ describe("changing several books at once", () => {
       items: before,
       from: study.id,
     });
-    expect(again.body).toEqual({ moved: 0, skipped: 3 });
+    // Those that are back already count as taken back.
+    expect(again.body).toEqual({ moved: 2, skipped: 1 });
+    expect(await where(two.id)).toEqual(["Home"]);
+  });
+
+  it("answers an Undo sent again as the first time", async () => {
+    const { call, addBook, study, shelf, where } = await shelves();
+    const one = await addBook({ title: "One", copy: { locationId: shelf.id } });
+    const two = await addBook({ title: "Two", copy: {} });
+    const res = await call("/books/move-copies", "POST", {
+      bookIds: [one.id, two.id],
+      to: study.id,
+    });
+    const body = {
+      items: (res.body as { before: unknown }).before,
+      from: study.id,
+    };
+    for (let sent = 0; sent < 2; sent += 1) {
+      const back = await call("/books/move-copies/back", "POST", body);
+      expect(back.body).toEqual({ moved: 2, skipped: 0 });
+    }
+    expect(await where(one.id)).toEqual(["Home / Shelf"]);
+    expect(await where(two.id)).toEqual([null]);
   });
 
   it("leaves a copy whose former place is gone", async () => {

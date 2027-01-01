@@ -501,6 +501,13 @@ describe("changing several books at once", () => {
     expect(back).toEqual({ status: 200, body: { changed: 1, skipped: 2 } });
     expect(await titles("genre=none&sort=title")).toEqual(["One", "Two"]);
     expect(await titles(`genre=${crime.id}`)).toEqual(["Three"]);
+
+    // Sent again, the one that is back already counts as taken back.
+    const again = await call("/books/genre/back", "POST", {
+      items: before,
+      from: crime.id,
+    });
+    expect(again.body).toEqual({ changed: 1, skipped: 2 });
   });
 
   it("answers 404 for an unknown book or genre and changes nothing", async () => {

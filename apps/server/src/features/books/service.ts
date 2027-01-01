@@ -1,5 +1,5 @@
 import { guessSortKey } from "@hootshelf/core";
-import { and, eq, inArray, max, ne, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, max, ne, or, type SQL, sql } from "drizzle-orm";
 import {
   ApiError,
   sqliteErrorCode,
@@ -464,7 +464,8 @@ export function setGenre(
 
 /**
  * Takes a change of genre back: each book that still has the genre `from`
- * gets its former one. One changed since, gone or whose former genre is gone
+ * gets its former one. One that has it already counts as changed, as in
+ * `moveCopiesBack`. One changed since, gone or whose former genre is gone
  * stays.
  */
 export function setGenreBack(
@@ -488,7 +489,15 @@ export function setGenreBack(
       changed += tx
         .update(book)
         .set({ genreId })
-        .where(and(eq(book.id, bookId), sql`${book.genreId} is ${input.from}`))
+        .where(
+          and(
+            eq(book.id, bookId),
+            or(
+              sql`${book.genreId} is ${input.from}`,
+              sql`${book.genreId} is ${genreId}`,
+            ),
+          ),
+        )
         .run().changes;
     }
     return { changed, skipped: input.items.length - changed };

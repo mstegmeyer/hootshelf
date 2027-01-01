@@ -6606,7 +6606,7 @@
     },
     "/api/v1/books/genre/back": {
       "post": {
-        "description": "Gives each book of `items` that still has the genre `from` its `genreId` again. `skipped` counts the items left as they are: the book was changed since or is gone, or its former genre is gone.",
+        "description": "Gives each book of `items` that still has the genre `from` its `genreId` again. A book that has its `genreId` already counts as changed. `skipped` counts the items left as they are: the book was changed since or is gone, or its former genre is gone.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7066,7 +7066,7 @@
     },
     "/api/v1/books/move-copies/back": {
       "post": {
-        "description": "Returns each copy of `items` that still stands at `from` (the `to` of the move) to its `locationId`. `skipped` counts the items left as they are: the copy moved on since or is gone, or its former place is gone. An unknown `from` moves nothing.",
+        "description": "Returns each copy of `items` that still stands at `from` (the `to` of the move) to its `locationId`. A copy that stands at its `locationId` already counts as moved. `skipped` counts the items left as they are: the copy moved on since or is gone, or its former place is gone. An unknown `from` moves nothing.",
         "requestBody": {
           "content": {
             "application/json": {

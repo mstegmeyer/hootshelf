@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
 import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
@@ -140,7 +140,9 @@ export function moveCopies(
 
 /**
  * Takes a move back: each copy that still stands at `from` returns to its
- * former place. One that moved on, is gone or whose place is gone stays.
+ * former place. One that is there already counts as moved, so that an Undo
+ * sent again, after its answer was lost, answers as the first one did. One
+ * that moved on, is gone or whose place is gone stays.
  */
 export function moveCopiesBack(
   db: Db,
@@ -164,7 +166,13 @@ export function moveCopiesBack(
         .update(copy)
         .set({ locationId })
         .where(
-          and(eq(copy.id, copyId), sql`${copy.locationId} is ${input.from}`),
+          and(
+            eq(copy.id, copyId),
+            or(
+              sql`${copy.locationId} is ${input.from}`,
+              sql`${copy.locationId} is ${locationId}`,
+            ),
+          ),
         )
         .run().changes;
     }
