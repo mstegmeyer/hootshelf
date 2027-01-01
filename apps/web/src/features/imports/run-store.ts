@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
@@ -40,6 +40,29 @@ const tell = () => {
 };
 const activityOf = (kind: ImportKind) => `import-${kind}`;
 
+function clear(kind: ImportKind) {
+  runs.delete(kind);
+  tell();
+  activities.remove(activityOf(kind));
+}
+
+/** How many pages of a kind are open. */
+const pagesOpen = { ebooks: 0, audiobooks: 0 };
+
+/** What came of an import goes with the page that showed it. */
+function showOn(kind: ImportKind) {
+  pagesOpen[kind] += 1;
+  return () => {
+    pagesOpen[kind] -= 1;
+    // In development React leaves and opens each page once more at its start.
+    queueMicrotask(() => {
+      const run = runs.get(kind)?.run;
+      const isOver = run?.state === "done" || run?.state === "stopped";
+      if (isOver && pagesOpen[kind] === 0) clear(kind);
+    });
+  };
+}
+
 /** The import of a folder, which the menu shows while it runs. */
 export function useImportRun(kind: ImportKind) {
   const { t } = useTranslation("activity");
@@ -50,6 +73,7 @@ export function useImportRun(kind: ImportKind) {
     subscribe,
     () => runs.get(kind)?.run ?? choosing,
   );
+  useEffect(() => showOn(kind), [kind]);
   return {
     run,
     /** `work` ends early once `isStopped`, and reports that as its last run. */
@@ -85,7 +109,12 @@ export function useImportRun(kind: ImportKind) {
               ? "done"
               : "running",
           reason: run.error && errorMessage(run.error),
-          open: () => void router.navigate({ to: pages[kind] }),
+          open: () => {
+            const opened = router.navigate({ to: pages[kind] });
+            // The word of an ended one goes, and the focus would go with it.
+            if (run.state !== "running")
+              void opened.then(() => document.getElementById("main")?.focus());
+          },
         });
       };
       void work(report, () => own.isStopped || isOver());
@@ -95,11 +124,7 @@ export function useImportRun(kind: ImportKind) {
       if (own) own.isStopped = true;
     },
     /** Back to choosing. */
-    clear() {
-      runs.delete(kind);
-      tell();
-      activities.remove(activityOf(kind));
-    },
+    clear: () => clear(kind),
   };
 }
 

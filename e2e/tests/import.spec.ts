@@ -221,10 +221,42 @@ test("the menu says that an import has ended, and opens what came of it", async 
   await ended.click();
   await expect(page.getByText("1 book imported.")).toBeVisible();
   await expect(ended).toBeHidden();
+  await expect(page.getByRole("main")).toBeFocused();
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(
     page.getByText("The import folder holds no e-books."),
   ).toBeVisible();
+});
+
+test("the import folder is read again after leaving what came of an import", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  const put = (title: string) =>
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: ["Ada Author"] }),
+    );
+  put("First Import");
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const ended = menu.getByRole("button", { name: "Import finished" });
+  await page.goto("/settings/import-ebooks");
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await expect(ended).toBeVisible();
+
+  await menu.getByRole("link", { name: "Loans" }).click();
+  await expect(page.getByRole("heading", { name: "Loans" })).toBeVisible();
+  await expect(ended).toBeHidden();
+  put("Second Import");
+  await page.goBack();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Second Import" }),
+  ).toBeVisible();
+  await expect(page.getByText("1 book imported.")).toBeHidden();
 });
 
 test("a large import folder is offered as a whole", async ({
