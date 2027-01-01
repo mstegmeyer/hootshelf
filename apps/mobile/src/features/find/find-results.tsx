@@ -11,6 +11,8 @@ import type { LocalDb } from "../../data/schema.ts";
 import { bookIdForIsbn, listToAdd } from "../../data/to-add.ts";
 import { useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { openAddCard } from "../add/open-add-card.ts";
+import { useStandingWords } from "../add/standing-words.ts";
 import { type Candidate, useAddBook } from "../books/add-book-flow.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { heldBook } from "../books/removal.ts";
@@ -187,14 +189,7 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
     <RowButton
       label={t("add")}
       accessibilityLabel={t("addBook", { title: candidate.title })}
-      onPress={() =>
-        router.navigate({
-          pathname: "/add-book",
-          params: candidate.isbn13
-            ? { lookupIsbn: candidate.isbn13 }
-            : { title: candidate.title },
-        })
-      }
+      onPress={() => openAddCard({ candidate })}
     />
   );
   return (
@@ -228,16 +223,8 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
 
 function WhereItStands({ standing }: { standing: Standing }) {
   const styles = useThemed(hitStyles);
-  const { t } = useTranslation("add");
-  const words =
-    standing.text === "here"
-      ? standing.place
-        ? t("where.here", { place: standing.place })
-        : t("where.noPlace")
-      : standing.text === "file"
-        ? t(`where.${standing.format}`)
-        : t(`where.${standing.text}`, { person: standing.person });
-  return <Text style={styles.detail}>{words}</Text>;
+  const words = useStandingWords();
+  return <Text style={styles.detail}>{words(standing)}</Text>;
 }
 
 /** An ISBN typed while the server is away can be looked up later. */

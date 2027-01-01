@@ -7,6 +7,51 @@ const add = {
     audiobook: "Yours, as an audiobook",
     borrowed: "Borrowed from {{person}}",
   },
+  edition: {
+    ask: "Which one is in your hand?",
+    mine: "You have this one",
+    other: "It is another book",
+    choose: "First choose the one you have.",
+    pages_one: "{{count}} page",
+    pages_other: "{{count}} pages",
+  },
+  whose: {
+    ours: "It is ours",
+    more: "One more copy",
+    wishlist: "Wishlist",
+    where: "Where does it go?",
+    without: "Without a place",
+    elsewhere: "Another place",
+    who: "Who does it belong to?",
+    wishHint:
+      "It goes on your wishlist, which others can see if you share it. It does not count as yours.",
+  },
+  more: {
+    title: "More",
+    reading: "I am reading it",
+    series: "Series",
+    position: "Number in the series",
+  },
+  button: {
+    place: "Add to {{place}}",
+    library: "Add to your library",
+    borrowed: "Add as borrowed from {{person}}",
+    borrowedNobody: "Add as borrowed",
+    wish: "Put on my wishlist",
+  },
+  done: {
+    place: "On {{place}}",
+    library: "In your library",
+    borrowed: "Borrowed",
+    wish: "On your wishlist",
+    kept: "Kept for later",
+  },
+  added: {
+    place: "{{title}} is on {{place}}",
+    library: "{{title}} is in your library",
+    borrowed: "{{title}} is borrowed from {{person}}",
+    wish: "{{title}} is on your wishlist",
+  },
 };
 
 export default add;

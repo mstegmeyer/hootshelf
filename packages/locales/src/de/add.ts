@@ -9,6 +9,51 @@ const add = {
     audiobook: "Deins, als Hörbuch",
     borrowed: "Von {{person}} geliehen",
   },
+  edition: {
+    ask: "Welches hast du in der Hand?",
+    mine: "Dieses hast du",
+    other: "Es ist ein anderes Buch",
+    choose: "Wähle zuerst das, das du hast.",
+    pages_one: "{{count}} Seite",
+    pages_other: "{{count}} Seiten",
+  },
+  whose: {
+    ours: "Gehört uns",
+    more: "Noch ein Exemplar",
+    wishlist: "Wunschliste",
+    where: "Wohin kommt es?",
+    without: "Ohne Ort",
+    elsewhere: "Anderer Ort",
+    who: "Wem gehört es?",
+    wishHint:
+      "Es kommt auf deine Wunschliste, die andere sehen, wenn du sie teilst. Es zählt nicht als deines.",
+  },
+  more: {
+    title: "Mehr",
+    reading: "Ich lese es",
+    series: "Reihe",
+    position: "Nummer in der Reihe",
+  },
+  button: {
+    place: "Zu {{place}} hinzufügen",
+    library: "Zur Bibliothek hinzufügen",
+    borrowed: "Als geliehen von {{person}} hinzufügen",
+    borrowedNobody: "Als geliehen hinzufügen",
+    wish: "Auf meine Wunschliste",
+  },
+  done: {
+    place: "In {{place}}",
+    library: "In deiner Bibliothek",
+    borrowed: "Geliehen",
+    wish: "Auf deiner Wunschliste",
+    kept: "Für später gemerkt",
+  },
+  added: {
+    place: "{{title}} steht jetzt in {{place}}",
+    library: "{{title}} ist in deiner Bibliothek",
+    borrowed: "{{title}} ist von {{person}} geliehen",
+    wish: "{{title}} steht auf deiner Wunschliste",
+  },
 } satisfies Translation<"add">;
 
 export default add;
