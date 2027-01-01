@@ -217,23 +217,24 @@ function Choices({
   children,
 }: {
   filter: Filter;
-  /** After the pills, in their row. */
+  /** After the pills, in their row, which is then there without them too. */
   children?: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
-  if (!filter.visible) return null;
+  if (!filter.visible && !children) return null;
   return (
     <View style={styles.choices}>
       <GroupTitle>{filter.label}</GroupTitle>
       <View style={styles.pills}>
-        {filter.options.map(({ value, label }) => (
-          <ChoicePill
-            key={value}
-            label={label}
-            selected={filter.value === value}
-            onPress={() => toggleFilter(filter.key, value)}
-          />
-        ))}
+        {filter.visible &&
+          filter.options.map(({ value, label }) => (
+            <ChoicePill
+              key={value}
+              label={label}
+              selected={filter.value === value}
+              onPress={() => toggleFilter(filter.key, value)}
+            />
+          ))}
         {children}
       </View>
     </View>
