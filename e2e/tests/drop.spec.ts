@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, audiobookFixtures, createBook } from "../catalogue.ts";
+import { chooseFiles, findWindow, openFind, uploadFiles } from "../files.ts";
 import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import { signIn } from "../reading.ts";
 
@@ -11,31 +12,6 @@ const epub = (title: string, name = "book.epub", author = "Umberto Eco") => ({
   mimeType: "application/epub+zip",
   buffer: Buffer.from(buildEpub({ title, authors: [author] })),
 });
-
-const window_ = (page: Page) =>
-  page.getByRole("dialog", { name: "Find or add" });
-
-async function openFind(page: Page) {
-  await page.goto("/library");
-  await page.getByRole("button", { name: "Find or add" }).first().click();
-  return window_(page);
-}
-
-async function chooseFiles(
-  page: Page,
-  files: ReturnType<typeof epub>[] | string,
-  command = "Upload files",
-) {
-  const chooser = page.waitForEvent("filechooser");
-  await window_(page).getByRole("option", { name: command }).click();
-  await (await chooser).setFiles(files);
-}
-
-async function upload(page: Page, ...files: ReturnType<typeof epub>[]) {
-  await openFind(page);
-  await chooseFiles(page, files);
-  return window_(page);
-}
 
 /** A drag of files over the page, as the browser reports one. */
 async function drop(page: Page, files: ReturnType<typeof epub>[]) {
@@ -81,7 +57,7 @@ test("an e-book dropped on the page makes a new book, and Undo takes it away", a
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await drop(page, [epub("Baudolino")]);
 
-  const card = window_(page);
+  const card = findWindow(page);
   await expect(card.getByRole("heading", { name: "Baudolino" })).toBeVisible();
   await expect(card).toContainText("With the file book.epub");
   await card.getByRole("button", { name: "Add to your library" }).click();
@@ -100,7 +76,7 @@ test("an e-book of a book on the shelf goes to that book, also by Undo back", as
 }) => {
   await setupAdmin(page);
   const book = await shelved(page, "Baudolino");
-  const card = await upload(page, epub("Baudolino"));
+  const card = await uploadFiles(page, [epub("Baudolino")]);
 
   await expect(card).toContainText("book.epub goes with Baudolino");
   await card.getByRole("button", { name: "Add to this book" }).click();
@@ -129,14 +105,14 @@ test("a file the book has already is replaced only after a yes", async ({
     }),
   );
 
-  let card = await upload(page, revised);
+  let card = await uploadFiles(page, [revised]);
   await card.getByRole("button", { name: "Add to this book" }).click();
   await card.getByRole("button", { name: "Keep the old one" }).click();
   await expect(card.getByRole("combobox")).toBeVisible();
   expect(await filesOf(page, book.id)).toEqual([before]);
 
   await card.getByRole("button", { name: "Close" }).click();
-  card = await upload(page, revised);
+  card = await uploadFiles(page, [revised]);
   await card.getByRole("button", { name: "Add to this book" }).click();
   await card.getByRole("button", { name: "Replace" }).click();
   await expect(
@@ -153,11 +129,13 @@ test("a file that says nothing goes with the book chosen in the field", async ({
 }) => {
   await setupAdmin(page);
   const book = await shelved(page, "Baudolino");
-  const card = await upload(page, {
-    name: "scan.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from(buildPdf()),
-  });
+  const card = await uploadFiles(page, [
+    {
+      name: "scan.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(buildPdf()),
+    },
+  ]);
 
   await expect(card).toContainText("scan.pdf goes with the book you choose");
   await card.getByRole("combobox").fill("Baudo");
@@ -172,12 +150,11 @@ test("several e-books follow one another, and closing keeps the rest", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const card = await upload(
-    page,
+  const card = await uploadFiles(page, [
     epub("Baudolino", "a.epub"),
     epub("Foucault's Pendulum", "b.epub"),
     epub("The Island of the Day Before", "c.epub"),
-  );
+  ]);
 
   await card.getByRole("button", { name: "Add to your library" }).click();
   await card.getByRole("button", { name: "Next: b.epub, 1 more" }).click();
@@ -189,7 +166,7 @@ test("several e-books follow one another, and closing keeps the rest", async ({
 
   // The pill opens the card again.
   await page.getByRole("button", { name: /Which book is it\?/ }).click();
-  await expect(window_(page)).toContainText("With the file");
+  await expect(findWindow(page)).toContainText("With the file");
 });
 
 test("a folder of audio files is one audiobook", async ({ page }) => {
@@ -197,7 +174,7 @@ test("a folder of audio files is one audiobook", async ({ page }) => {
   await openFind(page);
   await chooseFiles(page, audiobookFixtures, "Upload a folder");
 
-  const card = window_(page);
+  const card = findWindow(page);
   await card.getByRole("button", { name: "Add to your library" }).click();
   await expect(
     card.getByRole("heading", { name: /in your library/ }),
@@ -219,7 +196,7 @@ test("what is no e-book and no audio is named and left out", async ({
       "Only e-books and audio files can be added. cover.psd was left out.",
     ),
   ).toBeVisible();
-  await expect(window_(page)).toBeHidden();
+  await expect(findWindow(page)).toBeHidden();
 });
 
 test("a member is offered no upload, and a drop does not leave the page", async ({
@@ -237,5 +214,16 @@ test("a member is offered no upload, and a drop does not leave the page", async 
 
   await drop(page, [epub("Baudolino")]);
   await expect(page).toHaveURL(/\/library$/);
+  await expect(card).toBeHidden();
+});
+
+test("many e-books lead to the import of a whole folder", async ({ page }) => {
+  await setupAdmin(page);
+  const many = Array.from({ length: 10 }, (_, i) =>
+    epub(`Volume ${i + 1}`, `${i + 1}.epub`),
+  );
+  const card = await uploadFiles(page, many);
+  await card.getByRole("link", { name: /^For a whole folder/ }).click();
+  await expect(page).toHaveURL(/\/settings\/import-ebooks$/);
   await expect(card).toBeHidden();
 });
