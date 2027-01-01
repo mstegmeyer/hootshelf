@@ -38,6 +38,7 @@ import { useSheetBottom } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
+import { useHeld } from "../sync/held.ts";
 import { AboutTab } from "./about-tab.tsx";
 import { Avatar } from "./avatar.tsx";
 import { HouseholdTab } from "./household-tab.tsx";
@@ -150,7 +151,9 @@ function Head() {
 function ActivityRow() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("sync");
-  const count = useLocalData(activityCount) + useTransfers().length;
+  const { has } = useHeld();
+  const count =
+    useLocalData((db) => activityCount(db, has)) + useTransfers().length;
   if (count === 0) return null;
   return (
     <Pressable

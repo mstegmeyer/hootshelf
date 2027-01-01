@@ -7,7 +7,12 @@ import {
   type StuckChange,
 } from "./queue-list.ts";
 import type { LocalDb } from "./schema.ts";
-import { listToAdd, type ToAddEntry } from "./to-add.ts";
+import {
+  type IsScanHeld,
+  listToAdd,
+  type ToAddEntry,
+  toAddCount,
+} from "./to-add.ts";
 
 export type Activity =
   | { kind: "refused"; change: RefusedChange }
@@ -22,4 +27,6 @@ export function listActivity(db: LocalDb): Activity[] {
   ];
 }
 
-export const activityCount = (db: LocalDb) => listActivity(db).length;
+export const activityCount = (db: LocalDb, isHeld?: IsScanHeld) =>
+  listActivity(db).filter((item) => item.kind !== "toAdd").length +
+  toAddCount(db, isHeld);

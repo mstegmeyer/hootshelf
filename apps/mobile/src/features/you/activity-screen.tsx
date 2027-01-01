@@ -23,6 +23,7 @@ import {
 import {
   bookIdForIsbn,
   removeToAdd,
+  scanKey,
   type ToAddEntry,
 } from "../../data/to-add.ts";
 import { isToday, useFormat } from "../../format.ts";
@@ -49,7 +50,7 @@ import { PageScroll } from "../shell/page-scroll.tsx";
 import { Arc } from "../shell/ring.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
-import { type HeldKey, useHeld } from "../sync/held.ts";
+import { useHeld } from "../sync/held.ts";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { attempt, reason, typedDetails } from "./change-words.ts";
 
@@ -385,8 +386,6 @@ function Change({
   );
 }
 
-const heldKey = (seq: number): HeldKey => `scan:${seq}`;
-
 function Scan({
   entry,
   reachable,
@@ -419,7 +418,7 @@ function Scan({
     });
   const remove = () =>
     hold({
-      keys: [heldKey(entry.seq)],
+      keys: [scanKey(entry.seq)],
       name,
       send: async () => removeToAdd(localDb, entry.seq),
       refresh: null,
@@ -427,7 +426,7 @@ function Scan({
 
   return (
     <HeldRow
-      held={heldKey(entry.seq)}
+      held={scanKey(entry.seq)}
       label={t("activity.removed", { name })}
       nameRef={undoFocus}
       slimStyle={styles.slim}

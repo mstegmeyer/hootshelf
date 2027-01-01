@@ -2,7 +2,7 @@
 // each with where it goes. Only this phone knows them; once the server
 // answers, each is looked up and confirmed or discarded.
 
-import { asc, count, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { lastingContact } from "./queue.ts";
 import {
   bookIdentifier,
@@ -48,8 +48,13 @@ export function getToAdd(db: LocalDb, seq: number): ToAddEntry | null {
   return db.select().from(toAdd).where(eq(toAdd.seq, seq)).get() ?? null;
 }
 
-export function toAddCount(db: LocalDb) {
-  return db.select({ n: count() }).from(toAdd).get()?.n ?? 0;
+/** The name a scan is held by while its removal can still be undone. */
+export const scanKey = (seq: number) => `scan:${seq}` as const;
+
+export type IsScanHeld = (key: ReturnType<typeof scanKey>) => boolean;
+
+export function toAddCount(db: LocalDb, isHeld: IsScanHeld = () => false) {
+  return listToAdd(db).filter(({ seq }) => !isHeld(scanKey(seq))).length;
 }
 
 /** Takes an entry off the list once it was added or discarded. */

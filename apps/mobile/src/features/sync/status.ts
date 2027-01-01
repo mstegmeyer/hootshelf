@@ -8,6 +8,7 @@ import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import type { SymbolName } from "../shell/symbol.tsx";
 import { openYou } from "../you/open-you.ts";
+import { useHeld } from "./held.ts";
 import { refresh, useRefreshing, useSyncState } from "./refresh.ts";
 import { useMarkedUntil } from "./waiting-mark.tsx";
 
@@ -40,7 +41,8 @@ export function useStatus() {
   );
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
-  const toAdd = useLocalData(toAddCount);
+  const { has } = useHeld();
+  const toAdd = useLocalData((db) => toAddCount(db, has));
   const checks = useLocalData(listChecks);
 
   const lines: StatusLine[] = [];
