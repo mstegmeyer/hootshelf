@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/cn";
 import type { Box } from "./foliate-engine";
-import { type ReaderTheme, readerPalettes } from "./settings";
+import { dangerOn, type ReaderTheme, readerPalettes } from "./settings";
 
 const width = 312;
 const gap = 8;
@@ -199,9 +199,7 @@ export function HighlightPopover({
             type="button"
             onClick={onRemove}
             className={`${row} cursor-pointer`}
-            style={{
-              color: palette.colorScheme === "dark" ? "#f08080" : "#9b2c2c",
-            }}
+            style={{ color: dangerOn(palette) }}
           >
             <Trash2 aria-hidden size={18} />
             {t("removeHighlight")}

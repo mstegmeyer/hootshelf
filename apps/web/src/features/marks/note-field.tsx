@@ -1,14 +1,24 @@
 import { maxMarkNote } from "@hootshelf/core";
-import { useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
+import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { dangerOn, type ReaderPalette } from "../reader/settings";
 import type { Mark } from "./marks";
 
 /** Notes a save was refused for, which their field opens with again. */
 const refused = new Map<string, { text: string; reason: string }>();
+
+const fieldColours = (palette: ReaderPalette) =>
+  ({
+    borderColor: palette.muted,
+    // The muted ink alone is too faint on sepia.
+    "--note-hint": `color-mix(in srgb, ${palette.ink} 85%, ${palette.surface})`,
+    "--note-error": dangerOn(palette),
+  }) as CSSProperties;
 
 /**
  * A mark's note on its card. A press makes it a field; leaving the field or
@@ -17,11 +27,17 @@ const refused = new Map<string, { text: string; reason: string }>();
 export function NoteField({
   mark,
   onSave,
+  palette,
+  about,
   startOpen = false,
   onClose,
 }: {
   mark: Mark;
   onSave: (mark: Mark, note: string | null) => Promise<void>;
+  /** The reader's theme; elsewhere the field has the app's colours. */
+  palette?: ReaderPalette;
+  /** The id of what says which mark the note belongs to. */
+  about?: string;
   startOpen?: boolean;
   onClose?: () => void;
 }) {
@@ -42,6 +58,10 @@ export function NoteField({
   /** Held while a save runs, and once the field is given up: both blur it. */
   const isDone = useRef(false);
   const isThere = useRef(true);
+  const openedWith = useRef(mark.note ?? "");
+  const isPressing = useRef(false);
+
+  const isUntouched = (text: string) => text.trim() === openedWith.current;
 
   const close = () => {
     const hadFocus = field.current === document.activeElement;
@@ -79,23 +99,49 @@ export function NoteField({
 
   const commit = () => {
     if (draft === undefined || isDone.current) return;
-    if (draft.trim() === (mark.note ?? "")) close();
-    else void save(draft);
+    if (!isUntouched(draft)) void save(draft);
+    else if (!isPressing.current) close();
+    else {
+      // Closing moves what is below, which may be what is being pressed.
+      window.addEventListener(
+        "mouseup",
+        () =>
+          setTimeout(() => {
+            if (isThere.current && field.current !== document.activeElement) {
+              close();
+            }
+          }),
+        { once: true },
+      );
+    }
   };
 
   // What is typed is also kept when the card goes or the page is left, and
   // neither of those blurs the field.
   const leave = useRef(() => {});
   leave.current = () => {
-    if (draft === undefined || isDone.current || error !== undefined) return;
-    if (draft.trim() !== (mark.note ?? "")) void save(draft);
+    if (draft === undefined || isDone.current) return;
+    // Not tried again, but what was typed since is what comes back.
+    if (error !== undefined) {
+      refused.set(mark.id, { text: draft, reason: error });
+    } else if (!isUntouched(draft)) void save(draft);
   };
   useEffect(() => {
     isThere.current = true;
     const onHide = () => leave.current();
+    const onDown = () => {
+      isPressing.current = true;
+    };
+    const onUp = () => {
+      isPressing.current = false;
+    };
+    window.addEventListener("mousedown", onDown, true);
+    window.addEventListener("mouseup", onUp, true);
     window.addEventListener("pagehide", onHide);
     return () => {
       window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("mousedown", onDown, true);
+      window.removeEventListener("mouseup", onUp, true);
       isThere.current = false;
       leave.current();
     };
@@ -107,9 +153,12 @@ export function NoteField({
         ref={button}
         type="button"
         title={mark.note ? t("editNote") : undefined}
+        aria-describedby={about}
+        style={mark.note ? undefined : { color: palette?.accent }}
         onClick={() => {
           isDone.current = false;
           setAsked(true);
+          openedWith.current = mark.note ?? "";
           setDraft(mark.note ?? "");
         }}
         className={
@@ -146,6 +195,11 @@ export function NoteField({
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
+          // Ends or confirms what an input method is composing.
+          if (event.nativeEvent.isComposing) {
+            event.stopPropagation();
+            return;
+          }
           if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             commit();
@@ -155,9 +209,17 @@ export function NoteField({
             close();
           }
         }}
-        className="block w-full resize-y rounded-lg border border-control bg-transparent p-2 text-sm"
+        className={cn(
+          "block w-full resize-y rounded-lg border border-control bg-transparent p-2 text-sm",
+          palette && "placeholder:text-(--note-hint)",
+        )}
+        style={palette && fieldColours(palette)}
       />
-      <span id={errorId} className="block text-sm">
+      <span
+        id={errorId}
+        className={cn("block text-sm", palette && "[&_p]:text-(--note-error)")}
+        style={palette && fieldColours(palette)}
+      >
         <FormError>{error}</FormError>
       </span>
     </div>
