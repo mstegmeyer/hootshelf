@@ -61,6 +61,7 @@ export default defineConfig({
       "src/features/reading/page-moves.test.ts",
       "src/features/reading/progress-form.test.ts",
       "src/features/reading/still-wanted.test.ts",
+      "src/features/today/pager-math.test.ts",
       "src/features/statistics/goal-steps.test.ts",
       "src/features/sync/held.test.ts",
       "src/features/you/field-saver.test.ts",
