@@ -258,6 +258,7 @@ function Results({
     "add",
     "common",
   ]);
+  const { t: tReading } = useTranslation("reading");
   useAboveKeyboard();
   const navigate = useNavigate();
   const found = useResults(text);
@@ -366,9 +367,7 @@ function Results({
                   pageCount: book.pageCount,
                   duration: book.duration,
                 },
-                placeTranslate(
-                  t as unknown as Parameters<typeof placeTranslate>[0],
-                ),
+                placeTranslate(tReading),
               ) ?? undefined),
           choose: () => toBook(book.id),
         };

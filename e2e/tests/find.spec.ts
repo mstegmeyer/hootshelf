@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { expect, find, setLanguage, setupAdmin, test } from "../fixtures.ts";
+import { addProgress, setStatus, today } from "../reading.ts";
 
 const dialog = (page: Page) =>
   page.getByRole("dialog", { name: "Find or add" });
@@ -42,11 +43,14 @@ test("an empty field has what can be done, and Escape gives the focus back", asy
   page,
 }) => {
   await setupAdmin(page);
-  await createBook(page, dune);
+  const book = await createBook(page, { ...dune, pageCount: 896 });
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 412);
   await page.goto("/library");
   const button = page.getByRole("button", { name: "Find or add" });
   await button.click();
 
+  await expect(option(page, "Dune")).toContainText("Page 412 of 896");
   await expect(option(page, "Lend a book")).toBeVisible();
   await expect(option(page, "Enter a book by hand")).toBeVisible();
   await page.keyboard.press("Escape");
