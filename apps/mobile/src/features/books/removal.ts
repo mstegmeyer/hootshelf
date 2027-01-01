@@ -16,3 +16,9 @@ export function lastToGo(
   const going = [...held].filter((key) => copies.has(key));
   return going.length === copies.size ? going.at(-1) : undefined;
 }
+
+/** Whether the book is about to go, by itself or with its last copy. */
+export const isLeaving = (
+  book: { id: string } & Parameters<typeof lastToGo>[0],
+  held: ReadonlySet<string>,
+) => held.has(heldBook(book.id)) || lastToGo(book, held) !== undefined;

@@ -201,6 +201,8 @@ export const heldDeletions = {
     if (deleted.has(key)) return "gone";
     return store.sending().has(key) ? "sending" : "held";
   },
+  /** Changes when a thing is held anew. */
+  endsAt: (key: HeldKey) => endsAt.get(key),
   /** How long a held thing can still be taken back. */
   msLeft: (key: HeldKey) => (endsAt.get(key) ?? 0) - performance.now(),
   /**

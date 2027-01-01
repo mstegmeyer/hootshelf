@@ -469,6 +469,136 @@ describe("a refusal", () => {
   });
 });
 
+describe("removing books", () => {
+  /** How the book page removes a book, and one of its copies. */
+  async function setupRemoving() {
+    const h = await setup();
+    const { getBook } = await import("../../data/library.ts");
+    const { heldBook, heldCopy } = await import("../books/removal.ts");
+    const { holdBook } = await import("../books/hold-removal.ts");
+    const words = {
+      undoLabel: "Undo",
+      errorMessage: (error: Error) => error.constructor.name,
+      notDeleted: (name: string, reason: string) => `${name}: ${reason}`,
+    };
+    type Words = Parameters<typeof holdBook>[1];
+    const { letters, momo } = h.books;
+    return {
+      ...h,
+      isHeld: (bookId: string) => h.heldDeletions.keys().has(heldBook(bookId)),
+      removeBook: (bookId: string) => {
+        const book = getBook(h.db, bookId);
+        if (!book) throw new Error("no such book");
+        holdBook(book, {
+          hold: (options) => h.heldDeletions.hold(options, words),
+          t: ((key: string, values: object) =>
+            [key, ...Object.values(values ?? {})].join(" ")) as Words["t"],
+          errorMessage: words.errorMessage,
+        });
+      },
+      removeCopy: (bookId: string, copyId: string) =>
+        h.heldDeletions.hold(
+          {
+            keys: [heldCopy(copyId)],
+            name: "The copy",
+            send: async () => {
+              const param = { id: bookId, copyId };
+              await h.admin.api.books[":id"].copies[":copyId"].$delete({
+                param,
+              });
+            },
+            refresh: h.refresh,
+          },
+          words,
+        ),
+      onServer: async () => {
+        const has = async (id: string) =>
+          (await h.member.api.books[":id"].$get({ param: { id } })).ok;
+        return { letters: await has(letters), momo: await has(momo) };
+      },
+      undoMessage: () => phone.shown.at(-1)?.action?.onPress(),
+      letters,
+      momo,
+    };
+  }
+
+  it("brings back the copy that was removed before its book", async () => {
+    const h = await setupRemoving();
+    h.removeCopy(h.letters, h.copies.letters);
+    h.removeBook(h.letters);
+    h.undoMessage();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    await h.passAll();
+    expect(await h.onServer()).toEqual({ letters: true, momo: true });
+  });
+
+  it("joins one that can still be undone, for another ten seconds", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    await h.pass(6_000);
+    h.removeBook(h.momo);
+    expect(phone.shown.map(({ message }) => message)).toEqual([
+      "copies.removedBook Letters",
+      "remove.done 2",
+    ]);
+    expect(phone.felt).toEqual(["press", "press"]);
+    await h.pass(actionTimes.held - 1);
+    expect(h.sent()).toEqual([]);
+    h.undoMessage();
+    expect([h.isHeld(h.letters), h.isHeld(h.momo)]).toEqual([false, false]);
+    await h.passAll();
+    expect(await h.onServer()).toEqual({ letters: true, momo: true });
+  });
+
+  it("sends those that joined together", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    h.removeBook(h.momo);
+    await h.passAll();
+    expect(h.sent()).toEqual(["POST /api/v1/books/remove"]);
+    expect(await h.onServer()).toEqual({ letters: false, momo: false });
+  });
+
+  it("joins none that was undone or sent", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    h.undoMessage();
+    h.removeBook(h.momo);
+    expect(phone.shown.at(-1)?.message).toBe("copies.removedBook Momo");
+    await h.passAll();
+    h.removeBook(h.letters);
+    expect(phone.shown.at(-1)?.message).toBe("copies.removedBook Letters");
+  });
+
+  it("goes on without a book that somebody else has deleted", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    h.removeBook(h.momo);
+    const { removeBooks } = await import("../../data/queue.ts");
+    removeBooks(h.db, h.actor, { bookIds: [h.letters] });
+    await h.passAll();
+    expect(await h.onServer()).toEqual({ letters: false, momo: false });
+  });
+
+  it("brings all back when one was lent, and names that one", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    h.removeBook(h.momo);
+    const { lendCopy } = await import("../../data/queue.ts");
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.momo,
+      contact: { name: "Lena" },
+      startedOn: "2026-11-20",
+    });
+    await h.pass(actionTimes.held);
+    expect(phone.shown.at(-1)).toEqual({
+      message: "library:books 2: remove.lent Momo",
+      tone: "error",
+    });
+    expect([h.isHeld(h.letters), h.isHeld(h.momo)]).toEqual([false, false]);
+  });
+});
+
 describe("clearing a status", () => {
   /** Dune, which is being read, and how its status is cleared. */
   async function setupClearing() {

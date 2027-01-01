@@ -11,6 +11,7 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { AudiobookRow } from "./audiobook-section.tsx";
 import { CopyRow } from "./copies-section.tsx";
 import { EbookRow, type EbookUpload } from "./ebook-section.tsx";
+import { useIsLeaving } from "./hold-removal.ts";
 import { DeletableRows, Section } from "./section.tsx";
 
 /**
@@ -30,6 +31,8 @@ export function CopiesAndFiles({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["books", "common", "sync"]);
   const reachable = useServerReachable();
+  // Dimmed instead of gone, so that the rows below keep their places.
+  const isLeaving = useIsLeaving(book);
   useAnnounce(upload.pending && t("ebook.uploading"));
   const audio = book.files.filter((file) => file.format === "audio");
   const ebooks = book.files.filter((file) => file.format !== "audio");
@@ -61,8 +64,13 @@ export function CopiesAndFiles({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("contents.add")}
+          accessibilityState={{ disabled: isLeaving }}
+          disabled={isLeaving}
           onPress={openAddMenu}
-          style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.add,
+            (pressed || isLeaving) && styles.pressed,
+          ]}
         >
           <Text style={styles.addLabel}>{t("contents.add")}</Text>
           <Chevron direction="down" />

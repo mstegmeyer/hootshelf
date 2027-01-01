@@ -59,6 +59,9 @@ function Row({ held, label, nameRef, slimStyle, children }: HeldRowProps) {
   const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
     heldDeletions.phase(held),
   );
+  const endsAt = useSyncExternalStore(heldDeletions.subscribe, () =>
+    heldDeletions.endsAt(held),
+  );
   const isLargeText = useWindowDimensions().fontScale > ordinaryTextScale;
   // One that was gone before this was mounted has nothing left to close.
   const [height, setHeight] = useState(() =>
@@ -99,6 +102,7 @@ function Row({ held, label, nameRef, slimStyle, children }: HeldRowProps) {
         {label}
       </Text>
       <Undo
+        key={endsAt}
         ref={undoButton}
         held={held}
         label={label}

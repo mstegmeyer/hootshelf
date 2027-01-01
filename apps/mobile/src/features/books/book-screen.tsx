@@ -54,7 +54,12 @@ import { CoverPencil } from "./cover-pencil.tsx";
 import { useDescription } from "./description.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
-import { removalOf, useHoldBook } from "./hold-removal.ts";
+import {
+  dropCopies,
+  removalOf,
+  useHoldBook,
+  useIsLeaving,
+} from "./hold-removal.ts";
 import { OpenActions } from "./open-actions.tsx";
 import { heldBook } from "./removal.ts";
 import { Section } from "./section.tsx";
@@ -181,8 +186,9 @@ export function BookPage({
 function useEditBook(book: BookDetail) {
   const pathname = usePathname();
   const reachable = useServerReachable();
+  const isLeaving = useIsLeaving(book);
   return {
-    disabled: !reachable,
+    disabled: !reachable || isLeaving,
     edit: () =>
       router.push({
         pathname: "/edit-book",
@@ -224,6 +230,7 @@ function BookHeader({ book }: { book: BookDetail }) {
   const { t } = useTranslation("books");
   const format = useFormat();
   const reachable = useServerReachable();
+  const isLeaving = useIsLeaving(book);
   const length = book.duration ? format.length(book.duration) : null;
   const facts = [
     book.publishedYear,
@@ -243,7 +250,7 @@ function BookHeader({ book }: { book: BookDetail }) {
       <View style={styles.header}>
         <CoverPencil
           size="page"
-          disabled={!reachable}
+          disabled={!reachable || isLeaving}
           onPress={() =>
             router.push({
               pathname: "/choose-cover",
@@ -466,9 +473,10 @@ function RemoveBook({
     const refused = saveChange((db, actor) =>
       removeBooks(db, actor, removalOf(book)),
     );
-    if (refused === "copy_lent") tellLent();
+    if (refused === "copy_lent") return tellLent();
     // Removed, or already gone from the copy.
-    else onLeave();
+    dropCopies(book);
+    onLeave();
   };
   const confirm = () =>
     Alert.alert(
