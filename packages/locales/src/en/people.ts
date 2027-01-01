@@ -45,7 +45,9 @@ const people = {
   wishes: "What everyone wishes for",
   noWishes: "Nobody has a book on their wishlist.",
   nothing: "Nothing of yours at the moment",
-  returned: { everything: "Everything that came back" },
+  returned: {
+    everything: "Everything that came back",
+  },
   person: {
     lend: "Lend {{name}} a book",
     delete: "Delete {{name}}",
@@ -58,7 +60,10 @@ const people = {
     year: "Everything {{name}} read in {{year}}",
     yearYou: "Everything you read in {{year}}",
   },
-  wishlist: { title: "Your wishlist", add: "Add a wish" },
+  wishlist: {
+    title: "Your wishlist",
+    add: "Add a wish",
+  },
   history: "Lent before",
 };
 

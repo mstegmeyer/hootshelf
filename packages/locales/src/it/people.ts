@@ -44,7 +44,9 @@ export default {
   wishes: "Cosa desidera ciascuno",
   noWishes: "Nessuno ha un libro nella lista dei desideri.",
   nothing: "Ora non hanno nulla di tuo",
-  returned: { everything: "Tutto quello che è tornato" },
+  returned: {
+    everything: "Tutto quello che è tornato",
+  },
   person: {
     lend: "Presta un libro a {{name}}",
     delete: "Elimina {{name}}",
