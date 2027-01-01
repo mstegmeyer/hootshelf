@@ -224,7 +224,9 @@ export function LibraryPage() {
             button={filterButton}
           />
           <ActiveFilters
-            q={filters.q}
+            // On a phone its chip takes a line, which is to push the books
+            // down when they change and not while those of before still show.
+            q={filters.q && shownFilters.q}
             filters={offered}
             onChange={setSearch}
             afterLast={filterButton}
