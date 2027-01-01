@@ -18,10 +18,10 @@ import {
 
 /** Where each step is done. */
 const targets = {
-  people: { to: "/settings/users" },
+  people: { to: "/settings/household" },
   places: { to: "/locations" },
   books: { to: "/library", search: { add: true } },
-  phone: { to: "/settings/apps", hash: phoneAppSectionId },
+  phone: { to: "/settings/devices", hash: phoneAppSectionId },
 } satisfies Record<GettingStartedStep, LinkProps>;
 
 /**

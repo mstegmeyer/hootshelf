@@ -23,7 +23,7 @@ try {
   );
   console.log(`New password for ${name}: ${password}`);
   console.log(
-    `${name} is signed out on all devices. Change the password under Account.`,
+    `${name} is signed out on all devices. Change the password under You in the settings.`,
   );
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   const keys = `${count(appPasswords, "app password")} and ${count(apiKeys, "API key")}`;
