@@ -48,7 +48,7 @@ const inLibrary = (db: LocalDb, userId: string) =>
     readLibrary(db, userId).items.flatMap((item) => [item.id, ...item.isbns]),
   );
 
-export function FindResults({ q }: { q: string }) {
+export function FindResults({ q, own }: { q: string; own?: string }) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation(["find", "library", "books"]);
   const errorMessage = useErrorMessage();
@@ -168,6 +168,7 @@ export function FindResults({ q }: { q: string }) {
           )}
           {toAdd.map((candidate, index) => (
             <Offer
+              own={own}
               // Replaced as a whole, never reordered.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               key={index}
@@ -177,7 +178,7 @@ export function FindResults({ q }: { q: string }) {
           ))}
         </View>
       )}
-      {nothing && <Nothing q={q} />}
+      {nothing && <Nothing q={q} own={own} />}
       {/* Last, because they come late and would push what is above them. */}
       <LibraryLines q={q} />
     </>
@@ -198,7 +199,15 @@ function useSaid(q: string, counts: string | null) {
 }
 
 /** A catalogue's book that is not in the library. */
-function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
+function Offer({
+  candidate,
+  q,
+  own,
+}: {
+  candidate: Candidate;
+  q: string;
+  own?: string;
+}) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation("find");
   const isLarge = useWindowDimensions().fontScale > largeTextScale;
@@ -209,7 +218,7 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
     <RowButton
       label={t("add")}
       accessibilityLabel={t("addBook", { title: candidate.title })}
-      onPress={() => openAddCard({ candidate })}
+      onPress={() => openAddCard({ candidate, own })}
     />
   );
   return (
@@ -268,7 +277,7 @@ function KeepIsbn({ isbn13 }: { isbn13: string }) {
   );
 }
 
-function Nothing({ q }: { q: string }) {
+function Nothing({ q, own }: { q: string; own?: string }) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation("find");
   const reachable = useServerReachable();
@@ -288,8 +297,8 @@ function Nothing({ q }: { q: string }) {
               pathname: "/add-book",
               params:
                 asked?.kind === "isbn"
-                  ? { isbn: asked.value }
-                  : { tab: "manual", title: q },
+                  ? { isbn: asked.value, own }
+                  : { tab: "manual", title: q, own },
             })
           }
         />

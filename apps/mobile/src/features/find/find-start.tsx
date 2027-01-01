@@ -18,7 +18,7 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { BookHit, hitStyles } from "./book-hit.tsx";
 
 /** What Find offers before anything is typed. */
-export function FindStart() {
+export function FindStart({ own }: { own?: string }) {
   const styles = useThemed(themedStyles);
   const hits = useThemed(hitStyles);
   const { t } = useTranslation("find");
@@ -35,7 +35,7 @@ export function FindStart() {
     }));
   }).filter(({ item }) => !has(heldBook(item.id)));
   const addBy = (tab: "upload" | "manual") =>
-    router.navigate({ pathname: "/add-book", params: { tab } });
+    router.navigate({ pathname: "/add-book", params: { tab, own } });
 
   return (
     <>

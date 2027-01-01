@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { BackHandler, Platform, ScrollView } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
 import { useColors } from "../../use-colors.ts";
+import { addedCount, subscribeAdding } from "../add/adding.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
@@ -41,7 +42,27 @@ function Find() {
   const [q, setQ] = useState<string>();
   const searching = q !== undefined;
 
-  const { q: asked } = useLocalSearchParams<{ q?: string }>();
+  const { q: asked, own } = useLocalSearchParams<{
+    q?: string;
+    own?: string;
+  }>();
+  // "Add a borrowed book" holds until one is added or the search is left.
+  const [borrowing, setBorrowing] = useState<string>();
+  useEffect(() => {
+    if (!own) return;
+    setBorrowing(own);
+    router.setParams({ own: undefined });
+  }, [own]);
+  useEffect(() => {
+    const since = addedCount();
+    return subscribeAdding(() => {
+      if (addedCount() > since) setBorrowing(undefined);
+    });
+  }, []);
+  const leaveSearch = () => {
+    setQ(undefined);
+    setBorrowing(undefined);
+  };
   useEffect(() => {
     if (!asked) return;
     setQ(asked);
@@ -71,6 +92,7 @@ function Find() {
         () => {
           searchBar.current?.cancelSearch();
           setQ(undefined);
+          setBorrowing(undefined);
           return true;
         },
       );
@@ -97,8 +119,8 @@ function Find() {
           Platform.OS === "ios" && Platform.isPad ? "stacked" : "automatic"
         }
         onChangeText={(event) => setQ(event.nativeEvent.text)}
-        onCancelButtonPress={() => setQ(undefined)}
-        onClose={() => setQ(undefined)}
+        onCancelButtonPress={leaveSearch}
+        onClose={leaveSearch}
       />
       <Toolbar placement="right">
         <Toolbar.Button
@@ -120,7 +142,11 @@ function Find() {
           gap: 24,
         }}
       >
-        {q?.trim() ? <FindResults q={q.trim()} /> : <FindStart />}
+        {q?.trim() ? (
+          <FindResults q={q.trim()} own={borrowing} />
+        ) : (
+          <FindStart own={borrowing} />
+        )}
       </ScrollView>
     </>
   );

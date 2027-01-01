@@ -10,10 +10,19 @@ let count = 0;
 onSessionReset(forgetAdding);
 
 /** Opens the card for a book already found, without asking the server again. */
-export function openAddCard({ candidate }: { candidate: Candidate }) {
+export function openAddCard({
+  candidate,
+  own,
+}: {
+  candidate: Candidate;
+  own?: string;
+}) {
   handed = candidate;
   count += 1;
-  router.navigate({ pathname: "/add-book", params: { card: String(count) } });
+  router.navigate({
+    pathname: "/add-book",
+    params: { card: String(count), own },
+  });
 }
 
 export const handedCandidate = () => handed;
