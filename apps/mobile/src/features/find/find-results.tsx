@@ -1,3 +1,4 @@
+import { isCertainMatch, type Standing, whereItStands } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -179,6 +180,9 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
   const styles = useThemed(hitStyles);
   const { t } = useTranslation("find");
   const isLarge = useWindowDimensions().fontScale > largeTextScale;
+  const standing = whereItStands(
+    candidate.matches.filter((match) => isCertainMatch(candidate.title, match)),
+  );
   const add = (
     <RowButton
       label={t("add")}
@@ -212,12 +216,28 @@ function Offer({ candidate, q }: { candidate: Candidate; q: string }) {
             .filter(Boolean)
             .join(", ")}
           q={q}
+          lines={2}
         />
+        {standing && <WhereItStands standing={standing} />}
         {isLarge && <View style={styles.actions}>{add}</View>}
       </View>
       {!isLarge && add}
     </View>
   );
+}
+
+function WhereItStands({ standing }: { standing: Standing }) {
+  const styles = useThemed(hitStyles);
+  const { t } = useTranslation("add");
+  const words =
+    standing.text === "here"
+      ? standing.place
+        ? t("where.here", { place: standing.place })
+        : t("where.noPlace")
+      : standing.text === "file"
+        ? t(`where.${standing.format}`)
+        : t(`where.${standing.text}`, { person: standing.person });
+  return <Text style={styles.detail}>{words}</Text>;
 }
 
 /** An ISBN typed while the server is away can be looked up later. */

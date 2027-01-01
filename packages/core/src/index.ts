@@ -321,4 +321,9 @@ export {
 export { type UndoFinish, undoFinish } from "./undo-finish.ts";
 export { type Beside, placeWanted, type Wanted } from "./want-order.ts";
 export { readWebVtt, type TranscriptLine, writeWebVtt } from "./web-vtt.ts";
+export {
+  type Standing,
+  type StandingMatch,
+  whereItStands,
+} from "./where-it-stands.ts";
 export { isHomeOnlyAddress, wishlistText } from "./wishlist.ts";

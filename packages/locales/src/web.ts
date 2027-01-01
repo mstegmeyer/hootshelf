@@ -1,5 +1,6 @@
 import deAccount from "./de/account.ts";
 import deActivity from "./de/activity.ts";
+import deAdd from "./de/add.ts";
 import deAudiobooks from "./de/audiobooks.ts";
 import deAuth from "./de/auth.ts";
 import deBooks from "./de/books.ts";
@@ -33,6 +34,7 @@ import deUsers from "./de/users.ts";
 import deWishlist from "./de/wishlist.ts";
 import account from "./en/account.ts";
 import activity from "./en/activity.ts";
+import add from "./en/add.ts";
 import audiobooks from "./en/audiobooks.ts";
 import auth from "./en/auth.ts";
 import books from "./en/books.ts";
@@ -66,6 +68,7 @@ import users from "./en/users.ts";
 import wishlist from "./en/wishlist.ts";
 import esAccount from "./es/account.ts";
 import esActivity from "./es/activity.ts";
+import esAdd from "./es/add.ts";
 import esAudiobooks from "./es/audiobooks.ts";
 import esAuth from "./es/auth.ts";
 import esBooks from "./es/books.ts";
@@ -99,6 +102,7 @@ import esUsers from "./es/users.ts";
 import esWishlist from "./es/wishlist.ts";
 import frAccount from "./fr/account.ts";
 import frActivity from "./fr/activity.ts";
+import frAdd from "./fr/add.ts";
 import frAudiobooks from "./fr/audiobooks.ts";
 import frAuth from "./fr/auth.ts";
 import frBooks from "./fr/books.ts";
@@ -132,6 +136,7 @@ import frUsers from "./fr/users.ts";
 import frWishlist from "./fr/wishlist.ts";
 import itAccount from "./it/account.ts";
 import itActivity from "./it/activity.ts";
+import itAdd from "./it/add.ts";
 import itAudiobooks from "./it/audiobooks.ts";
 import itAuth from "./it/auth.ts";
 import itBooks from "./it/books.ts";
@@ -165,6 +170,7 @@ import itUsers from "./it/users.ts";
 import itWishlist from "./it/wishlist.ts";
 import nlAccount from "./nl/account.ts";
 import nlActivity from "./nl/activity.ts";
+import nlAdd from "./nl/add.ts";
 import nlAudiobooks from "./nl/audiobooks.ts";
 import nlAuth from "./nl/auth.ts";
 import nlBooks from "./nl/books.ts";
@@ -216,6 +222,7 @@ export const resources = {
   en: {
     account,
     activity,
+    add,
     audiobooks,
     auth,
     books,
@@ -251,6 +258,7 @@ export const resources = {
   de: {
     account: deAccount,
     activity: deActivity,
+    add: deAdd,
     audiobooks: deAudiobooks,
     auth: deAuth,
     books: deBooks,
@@ -286,6 +294,7 @@ export const resources = {
   fr: {
     account: frAccount,
     activity: frActivity,
+    add: frAdd,
     audiobooks: frAudiobooks,
     auth: frAuth,
     books: frBooks,
@@ -321,6 +330,7 @@ export const resources = {
   es: {
     account: esAccount,
     activity: esActivity,
+    add: esAdd,
     audiobooks: esAudiobooks,
     auth: esAuth,
     books: esBooks,
@@ -356,6 +366,7 @@ export const resources = {
   it: {
     account: itAccount,
     activity: itActivity,
+    add: itAdd,
     audiobooks: itAudiobooks,
     auth: itAuth,
     books: itBooks,
@@ -391,6 +402,7 @@ export const resources = {
   nl: {
     account: nlAccount,
     activity: nlActivity,
+    add: nlAdd,
     audiobooks: nlAudiobooks,
     auth: nlAuth,
     books: nlBooks,
