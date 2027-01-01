@@ -45,6 +45,7 @@ export function SheetContent({
   footer,
   ink,
   lead,
+  inSight,
 }: {
   title: string;
   subtitle?: string;
@@ -54,6 +55,11 @@ export function SheetContent({
   ink?: string;
   /** What stands before the title, such as the book's cover. */
   lead?: ReactNode;
+  /**
+   * While it holds a place in the content, that of the focused field, the sheet
+   * keeps it in sight rather than the buttons.
+   */
+  inSight?: { readonly current: number | null };
 }) {
   const styles = useThemed(themedStyles);
   const bottom = useSheetBottom();
@@ -64,13 +70,20 @@ export function SheetContent({
   // screen; a taller sheet keeps its bottom behind the keyboard. Scrolled to
   // the end, also when a message or the progress bar appears, the buttons
   // show above it, with the fields above them.
+  const show = () => {
+    const y = inSight?.current ?? null;
+    if (y === null) scroll.current?.scrollToEnd();
+    else scroll.current?.scrollTo({ y: y - sheetMargin });
+  };
+  const latestShow = useRef(show);
+  latestShow.current = show;
   const showButtons = () => {
-    if (keyboardUp.current) scroll.current?.scrollToEnd();
+    if (keyboardUp.current) show();
   };
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", () => {
       keyboardUp.current = true;
-      scroll.current?.scrollToEnd();
+      latestShow.current();
     });
     const hidden = Keyboard.addListener("keyboardDidHide", () => {
       keyboardUp.current = false;

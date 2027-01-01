@@ -1,6 +1,6 @@
 import { maxReviewNote, readFormats } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   StyleSheet,
@@ -68,6 +68,8 @@ export function ReadingEntry({
   const entry = current ?? mine?.earlier.find(({ id }) => id === readingId);
   const choices = useReadingChoices(bookId, readingId, entry?.note);
   const close = useCloseWhileOpen();
+  const noteTop = useRef(0);
+  const noteInSight = useRef<number | null>(null);
   const isGone =
     !book || (entry?.status !== "read" && entry?.status !== "abandoned");
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes once
@@ -108,6 +110,7 @@ export function ReadingEntry({
   return (
     <SheetContent
       title={book.title}
+      inSight={noteInSight}
       footer={<PrimaryButton label={t("done")} onPress={() => router.back()} />}
     >
       <RatingStars
@@ -139,7 +142,16 @@ export function ReadingEntry({
         placeholderTextColor={colors.inkMuted}
         value={choices.note}
         onChangeText={choices.typeNote}
-        onBlur={choices.keepNote}
+        onLayout={({ nativeEvent }) => {
+          noteTop.current = nativeEvent.layout.y;
+        }}
+        onFocus={() => {
+          noteInSight.current = noteTop.current;
+        }}
+        onBlur={() => {
+          noteInSight.current = null;
+          choices.keepNote();
+        }}
         maxLength={maxReviewNote}
         multiline
         // Five lines, then the text scrolls and the sheet stops growing.
