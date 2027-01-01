@@ -3346,6 +3346,29 @@ describe("undoing a loan", () => {
     expect(tablesOf(h.db)).toEqual(before);
   });
 
+  test("takes back a loan made offline soon after a run", async () => {
+    const h = await returnFirst();
+    h.net.fault = () => "fail";
+    const loanId = lendToNina(h);
+    expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+    expect(forgetLend(h.db, loanId)).toBe(true);
+    h.net.reached = [];
+    await expectSynced(h);
+    expect(h.net.reached.join()).not.toContain("/lent");
+  });
+
+  test("sends nothing of a loan undone while the server is asked", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    h.net.reached = [];
+    h.net.fault = (request) => {
+      if (request.url.endsWith("/instance")) forgetLend(h.db, loanId);
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(h.net.reached.join()).not.toContain("/lent");
+  });
+
   test("deletes on the server what was sent", async () => {
     const h = await returnFirst();
     const loanId = lendToNina(h);
