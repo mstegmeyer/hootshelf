@@ -1,3 +1,4 @@
+import { fromIsoDate } from "@hootshelf/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Plus, Share } from "lucide-react";
@@ -8,6 +9,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { useDocumentTitle } from "../../lib/document-title";
+import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { BookCover } from "../books/book-cover";
@@ -51,6 +53,7 @@ function Member({
 }) {
   const { t } = useTranslation(["people", "reading"]);
   useDocumentTitle(name);
+  const format = useFormat();
   const year = new Date().getFullYear();
   const own = useQuery({ ...currentQuery, enabled: isYou });
   const others = useQuery({ ...householdCurrentQuery, enabled: !isYou });
@@ -100,8 +103,13 @@ function Member({
             done.length > 0 && (
               <Section title={t("member.finished")}>
                 <Books>
-                  {done.map(({ readingId, book, rating }) => (
+                  {done.map(({ readingId, book, endedOn, rating }) => (
                     <BookRow key={readingId} book={book}>
+                      {endedOn && (
+                        <span className="text-[13px] text-ink-muted">
+                          {format.dayMonth(fromIsoDate(endedOn))}
+                        </span>
+                      )}
                       {rating && <Stars rating={rating} size={15} />}
                     </BookRow>
                   ))}
@@ -112,7 +120,7 @@ function Member({
           <Link
             to="/journal"
             search={{ who: isYou ? undefined : id }}
-            className="-mt-6 self-start font-semibold text-sm"
+            className="-mt-6 self-start font-semibold text-sm [overflow-wrap:anywhere]"
           >
             {isYou
               ? t("member.yearYou", { year })

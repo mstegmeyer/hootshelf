@@ -70,15 +70,16 @@ export function ReturnedRow({
           >
             {book.title}
           </Link>
-          <p>
-            {showPerson ? (
+          {showPerson ? (
+            <p>
               <LoanPerson loan={loan} />
-            ) : (
-              t(loan.direction === "lent" ? "lentToName" : "borrowedFromName", {
-                name: loan.contact.name,
-              })
-            )}
-          </p>
+            </p>
+          ) : (
+            // One person's page: that it was lent to them goes without saying.
+            loan.direction === "borrowed" && (
+              <p>{t("borrowedFromName", { name: loan.contact.name })}</p>
+            )
+          )}
           <p>
             {period(loan)} ·{" "}
             {days === 0 ? t("sameDay") : t("days", { count: days })}
