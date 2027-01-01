@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   heldBook,
   heldCopy,
+  isLastFile,
   isLeaving,
   lastToGo,
   takesBookAlong,
@@ -42,6 +43,17 @@ describe("a copy that would take the book along", () => {
     ["is not one beside a file", book(["a"], ["f"]), [], false],
   ])("%s", (_, of, held, expected) => {
     expect(takesBookAlong(of, "a", new Set(held))).toBe(expected);
+  });
+});
+
+describe("a file that is all a book has", () => {
+  it.each([
+    ["is the only one without a copy", book([], ["f"]), [], true],
+    ["is left once the held copies go", book(["a"], ["f"]), ["a"], true],
+    ["is not one beside a copy", book(["a", "b"], ["f"]), ["a"], false],
+    ["is not one of several", book([], ["f", "g"]), [], false],
+  ])("%s", (_, of, held, expected) => {
+    expect(isLastFile(of, new Set(held.map(heldCopy)))).toBe(expected);
   });
 });
 

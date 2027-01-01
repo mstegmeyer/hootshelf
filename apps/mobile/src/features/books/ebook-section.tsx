@@ -34,7 +34,11 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
-import { ebookUploadKey, useIsUploading } from "./hold-removal.ts";
+import {
+  ebookUploadKey,
+  useIsLastFile,
+  useIsUploading,
+} from "./hold-removal.ts";
 import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
@@ -176,7 +180,7 @@ export function EbookRow({
       format: file.format,
       size: file.size,
     });
-  const last = book.copies.length === 0 && book.files.length === 1;
+  const last = useIsLastFile(book);
   const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(
@@ -187,7 +191,12 @@ export function EbookRow({
         {
           text: t("ebook.removeFromLibrary"),
           style: "destructive",
-          onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
+          onPress: () =>
+            remove.mutate({
+              // The server still has a held copy, which nobody added meanwhile.
+              last: last && book.copies.length === 0,
+              createdAt: file.createdAt,
+            }),
         },
       ],
     );

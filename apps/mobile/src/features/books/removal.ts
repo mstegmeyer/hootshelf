@@ -24,6 +24,14 @@ export const takesBookAlong = (
   held: ReadonlySet<string>,
 ) => lastToGo(book, new Set([...held, heldCopy(copyId)])) !== undefined;
 
+/** Whether the book has nothing but one file, once the held copies are gone. */
+export const isLastFile = (
+  book: Parameters<typeof lastToGo>[0],
+  held: ReadonlySet<string>,
+) =>
+  book.files.length === 1 &&
+  book.copies.every(({ id }) => held.has(heldCopy(id)));
+
 /** Whether the book is about to go, by itself or with its last copy. */
 export const isLeaving = (
   book: { id: string } & Parameters<typeof lastToGo>[0],

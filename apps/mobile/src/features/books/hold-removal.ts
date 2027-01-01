@@ -14,6 +14,7 @@ import { queueChange } from "../sync/save-change.ts";
 import {
   heldBook,
   heldCopy,
+  isLastFile,
   isLeaving,
   lastToGo,
   takesBookAlong,
@@ -111,6 +112,12 @@ export function useHoldBook() {
 export function useIsLeaving(book: BookDetail) {
   return useSyncExternalStore(heldDeletions.subscribe, () =>
     isLeaving(book, heldDeletions.keys()),
+  );
+}
+
+export function useIsLastFile(book: BookDetail) {
+  return useSyncExternalStore(heldDeletions.subscribe, () =>
+    isLastFile(book, heldDeletions.keys()),
   );
 }
 

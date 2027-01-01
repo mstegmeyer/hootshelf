@@ -14,7 +14,7 @@ import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { transcriptQuery } from "../transcripts/queries.ts";
-import { useIsUploading } from "./hold-removal.ts";
+import { useIsLastFile, useIsUploading } from "./hold-removal.ts";
 import { useListenButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 
@@ -64,7 +64,7 @@ export function AudiobookRow({
     ...transcriptQuery(file.id),
     enabled: offersTranscripts && reachable,
   });
-  const last = book.copies.length === 0 && book.files.length === 1;
+  const last = useIsLastFile(book);
   const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
@@ -72,7 +72,12 @@ export function AudiobookRow({
       {
         text: t("remove.fromLibrary"),
         style: "destructive",
-        onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
+        onPress: () =>
+          remove.mutate({
+            // The server still has a held copy, which nobody added meanwhile.
+            last: last && book.copies.length === 0,
+            createdAt: file.createdAt,
+          }),
       },
     ]);
   const title = t("downloads.row", { size: format.fileSize(file.size) });
