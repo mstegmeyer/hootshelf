@@ -15,6 +15,7 @@ export default defineConfig({
       "src/features/books/cover-choice.test.ts",
       "src/features/books/cover-options.test.ts",
       "src/features/books/cover-place.test.ts",
+      "src/features/books/detail-editor.test.ts",
       "src/features/books/note-draft.test.ts",
       "src/features/books/place-line.test.ts",
       "src/features/books/removal.test.ts",

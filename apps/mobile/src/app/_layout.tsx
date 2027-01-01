@@ -241,7 +241,6 @@ export default function RootLayout() {
             <Stack.Screen name="add-book" options={modal} />
             <Stack.Screen name="share" options={modal} />
             <Stack.Screen name="confirm-to-add" options={modal} />
-            <Stack.Screen name="edit-book" options={modal} />
             <Stack.Screen name="choose-cover" options={coverSheet} />
             <Stack.Screen
               name="statistics-books"

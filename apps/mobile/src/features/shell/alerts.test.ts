@@ -14,7 +14,6 @@ const questions = {
   "features/books/ebook-section.tsx": 2,
   // Of a book with files, which leave the disk.
   // The catalogue's details in place of what was typed.
-  "features/books/edit-book-sheet.tsx": 1,
   "features/books/remove-book.tsx": 1,
   "features/connect/connect-screen.tsx": 1,
   // The same rating, before a finish is taken back.
