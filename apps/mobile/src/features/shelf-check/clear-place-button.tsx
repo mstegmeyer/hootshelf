@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 import { LocalRefusal } from "../../data/queue.ts";
 import { useErrorMessage } from "../server/call.ts";
-import { ActionButton } from "../shell/action-button.tsx";
+import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useAction } from "../shell/use-action.ts";
 
 /** "Not here", which says how it went and offers to take it back. */
@@ -35,11 +36,18 @@ export function ClearPlaceButton({
         : errorMessage(error),
   });
   return (
-    <ActionButton
-      action={action}
-      words={{ idle: t("clearPlace"), done: t("common:form.done") }}
-      about={title}
-      variant="secondary"
-    />
+    <View style={styles.place}>
+      <ActionButton
+        action={action}
+        words={{ idle: t("clearPlace"), done: t("common:form.done") }}
+        about={title}
+        variant="secondary"
+      />
+      <ActionReason action={action} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  place: { flexShrink: 1, alignItems: "flex-start", gap: 4 },
+});
