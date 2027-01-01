@@ -11,9 +11,9 @@ import { useHeld } from "../../lib/held";
 import { useRoom } from "../../lib/room";
 import { knownBook } from "../library/queries";
 import { lastLibraryFilters } from "../library/return-to-library";
+import { BookMarks } from "../marks/book-marks";
 import { YourReading } from "../reading/book-reading";
 import { BookHead } from "./book-head";
-import { BookMarks } from "./book-marks";
 import { CopiesAndFiles } from "./copies-and-files";
 import { CoverPicker, type PickedCover } from "./cover-picker";
 import { Details } from "./details";
@@ -118,7 +118,7 @@ export function BookPage() {
             </div>
             <div className="flex min-w-0 flex-col gap-8">
               <CopiesAndFiles book={book} />
-              <BookMarks book={book} />
+              <BookMarks bookId={book.id} />
             </div>
           </>
         )}

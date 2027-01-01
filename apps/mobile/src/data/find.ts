@@ -1,7 +1,7 @@
 // What the tab Find shows from the phone's copy, and what of the catalogues'
 // answers is still worth offering.
 
-import { fold, isCertainMatch } from "@hootshelf/core";
+import { type catalogueAsk, fold, isCertainMatch } from "@hootshelf/core";
 import { type LibraryItem, listLibrary, suggestBooks } from "./library.ts";
 import { listCurrent, type ReadingItem } from "./reading.ts";
 import type { LocalDb } from "./schema.ts";

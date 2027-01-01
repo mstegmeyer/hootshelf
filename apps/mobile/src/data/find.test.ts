@@ -1,3 +1,4 @@
+import { catalogueAsk } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { beforeAll, describe, expect, test } from "vitest";
 import { findBooks, foundParts, keepsIsbn, offered, whereOf } from "./find.ts";
