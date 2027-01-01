@@ -746,3 +746,32 @@ test("after a reload the window stays closed, and Back does not open it", async 
   await expect(button).toBeVisible();
   await expect(dialog(page)).toBeHidden();
 });
+
+test("a press on a row lasts while the catalogues answer", async ({ page }) => {
+  await setupAdmin(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/v1/metadata/search?*", async (route) => {
+    await answered;
+    await route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/library");
+  const asked = page.waitForRequest("**/api/v1/metadata/search?*");
+  await find(page, "by hand");
+  const row = option(page, "Enter a book by hand");
+  await asked;
+  await row.hover();
+  await page.mouse.down();
+  const answerIn = page.waitForResponse("**/api/v1/metadata/search?*");
+  answer();
+  await answerIn;
+  // Long enough for the answer to be drawn, if it would be.
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "by hand",
+  );
+});

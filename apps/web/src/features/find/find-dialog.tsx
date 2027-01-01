@@ -763,8 +763,10 @@ function Results({
     held: found.held,
   });
   // Until one's own books are there for these words, those of before stay.
+  // So do the rows under a press: a click is lost when its row moves away.
+  const isPressing = usePressedRow();
   const last = useRef(groups);
-  if (found.answered) last.current = groups;
+  if (found.answered && !isPressing) last.current = groups;
   // For a file only a book is to be chosen, or typed by hand.
   const offered = chosenFile
     ? last.current.flatMap((group) => {
@@ -857,6 +859,29 @@ function Results({
       </p>
     </>
   );
+}
+
+/** Whether a row is held down. */
+function usePressedRow() {
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    const press = ({ target }: PointerEvent) => {
+      if (target instanceof Element && target.closest('[role="option"]')) {
+        setPressed(true);
+      }
+    };
+    // The click comes after the release, and needs the row where it was.
+    const release = () => setTimeout(() => setPressed(false));
+    window.addEventListener("pointerdown", press);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerdown", press);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, []);
+  return pressed;
 }
 
 /** Opened by its command; a choice made twice counts both times. */
