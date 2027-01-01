@@ -1,4 +1,6 @@
 const add = {
+  back: "Back to the results",
+  another: "Add another",
   where: {
     here: "Yours, on {{place}}",
     noPlace: "Yours, without a place",

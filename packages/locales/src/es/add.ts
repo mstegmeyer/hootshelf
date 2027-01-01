@@ -1,6 +1,8 @@
 import type { Translation } from "../types.ts";
 
 const add = {
+  back: "Volver a los resultados",
+  another: "Añadir otro",
   where: {
     here: "Tuyo, en {{place}}",
     noPlace: "Tuyo, sin lugar",

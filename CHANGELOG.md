@@ -25,7 +25,7 @@ Older versions are described on the
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
-- **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones.
+- **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones, on a card with Undo.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.

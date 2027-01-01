@@ -50,9 +50,10 @@ export type BookPayload = Omit<BookFormValues, "sortAs" | "narrators"> & {
   seriesSuggestion?: SeriesSuggestion;
 };
 
-type Save =
+type Save = { note?: string } & (
   | { kind: "create"; payload: BookPayload; cover: File | null }
-  | { kind: "match"; match: BookMatch; isbn13: string | null };
+  | { kind: "match"; match: BookMatch; isbn13: string | null }
+);
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
   title: candidate.title,
@@ -77,6 +78,18 @@ export const fromCandidate = (candidate: Candidate): BookPayload => ({
 });
 
 export type AddBookFlow = ReturnType<typeof useAddBook>;
+
+/** What an adding made, which is all that taking it back may remove. */
+export type Made = {
+  /** The book itself came into the library with it. */
+  newBook: boolean;
+  copyIds: string[];
+  borrowed?: boolean;
+  loanId?: string;
+  wished?: boolean;
+};
+
+const nothing: Made = { newBook: false, copyIds: [] };
 
 /** A book that was added, with the confirmation to show. */
 export type Added = {
@@ -185,12 +198,18 @@ export function useAddBook({
         series,
         seriesPosition,
       );
+      const goes = ownershipJson(chosen);
+      const { note } = request;
       const book = await unwrap(
         api.books.$post({
           json: {
             ...rest,
             ...seriesFields,
-            ...(file ? { upload: file.id } : ownershipJson(chosen)),
+            ...(file
+              ? { upload: file.id }
+              : "copy" in goes && goes.copy && note
+                ? { copy: { ...goes.copy, note } }
+                : goes),
             ...(start ? { startedOn: todayIso() } : {}),
           },
         }),
@@ -211,6 +230,12 @@ export function useAddBook({
         title: book.title,
         statusKept: false,
         coverError,
+        made: {
+          newBook: true,
+          copyIds: book.copies.map((copy) => copy.id),
+          borrowed: "borrowedFrom" in ownershipJson(chosen),
+          wished: chosen.kind === "reading-list",
+        } satisfies Made as Made,
       };
     }
 
@@ -244,23 +269,35 @@ export function useAddBook({
         bookId: action.bookId,
         title: updated.title,
         statusKept: false,
+        made: nothing,
       };
     }
     if (action.kind === "copy") {
       const updated = await unwrap(
         api.books[":id"].copies.$post({
           param: { id: action.bookId },
-          json: { locationId: action.locationId, format: action.format },
+          json: {
+            locationId: action.locationId,
+            format: action.format,
+            ...(request.note ? { note: request.note } : {}),
+          },
         }),
       );
+      const had = new Set(request.match.copies.map((copy) => copy.id));
       return {
         bookId: action.bookId,
         title: updated.title,
         statusKept: false,
+        made: {
+          newBook: false,
+          copyIds: updated.copies
+            .map((copy) => copy.id)
+            .filter((id) => !had.has(id)),
+        },
       };
     }
     if (action.kind === "borrowed") {
-      await unwrap(
+      const loan = await unwrap(
         api.loans.borrowed.$post({
           json: {
             bookId: action.bookId,
@@ -274,6 +311,7 @@ export function useAddBook({
         bookId: request.match.book.id,
         title: request.match.book.title,
         statusKept: false,
+        made: { ...nothing, loanId: loan.id },
       };
     }
     // Starting it replaces "want to read".
@@ -293,6 +331,7 @@ export function useAddBook({
           bookId: request.match.book.id,
           title: request.match.book.title,
           statusKept: false,
+          made: { ...nothing, wished: true },
         };
       } catch (error) {
         if (error instanceof ApiError && error.code === "reading_changed") {
@@ -300,6 +339,7 @@ export function useAddBook({
             bookId: request.match.book.id,
             title: request.match.book.title,
             statusKept: true,
+            made: nothing,
           };
         }
         throw error;
@@ -309,6 +349,7 @@ export function useAddBook({
       bookId: request.match.book.id,
       title: request.match.book.title,
       statusKept: true,
+      made: nothing,
     };
   };
 
@@ -354,6 +395,9 @@ export function useAddBook({
     addToMatch: (match: BookMatch, isbn13: string | null) => {
       if (ready()) save.mutate({ kind: "match", match, isbn13 });
     },
+    /** False, with `personMissing`, while somebody has yet to be chosen. */
+    ready,
+    send: save.mutateAsync,
     reset: () => save.reset(),
     isPending: save.isPending,
     error: save.error,

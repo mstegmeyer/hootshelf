@@ -114,10 +114,10 @@ test("after adding an offered book the field is back with its text", async ({
   await find(page, "9780140328721");
 
   await option(page, /^Fantastic Mr\. Fox/).click();
-  await expect(addWindow(page)).toContainText("Fantastic Mr. Fox");
-  await addWindow(page)
-    .getByRole("button", { name: "Add", exact: true })
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
     .click();
+  await dialog(page).getByRole("button", { name: "Add another" }).click();
 
   await expect(field(page)).toHaveValue("9780140328721");
   await expect(field(page)).toBeFocused();
@@ -138,7 +138,14 @@ test("a wish added from one's own page goes on the wishlist", async ({
   await field(page).fill("9780140328721");
   await option(page, /^Fantastic Mr\. Fox/).click();
 
-  await expect(page).toHaveURL(/own=reading-list/);
+  await dialog(page)
+    .getByRole("button", { name: "Put on my wishlist" })
+    .click();
+  await expect(
+    dialog(page).getByRole("heading", {
+      name: "Fantastic Mr. Fox is on your wishlist",
+    }),
+  ).toBeVisible();
 });
 
 test("a search with a typo suggests the book that was meant", async ({
@@ -366,7 +373,9 @@ test("a scanner's Enter acts once the ISBN's answer is there", async ({
   ).toBeVisible();
   answer();
 
-  await expect(addWindow(page)).toContainText("Fantastic Mr. Fox");
+  await expect(
+    dialog(page).getByRole("heading", { name: "Fantastic Mr. Fox" }),
+  ).toBeVisible();
 });
 
 test("a kept Enter is dropped once the row is marked by hand", async ({
@@ -381,7 +390,7 @@ test("a kept Enter is dropped once the row is marked by hand", async ({
   answer();
 
   await expect(option(page, /^Fantastic Mr\. Fox/)).toBeVisible();
-  await expect(addWindow(page)).toBeHidden();
+  await expect(field(page)).toBeVisible();
 });
 
 test("Back closes the window and stays on the page", async ({ page }) => {
@@ -396,18 +405,15 @@ test("Back closes the window and stays on the page", async ({ page }) => {
   await expect(page).toHaveURL(/\/library$/);
 });
 
-test("the added book is opened from its message, not covered", async ({
-  page,
-}) => {
+test("the added book is opened from its card", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library");
   await find(page, fox);
   await option(page, /^Fantastic Mr\. Fox/).click();
-  await addWindow(page)
-    .getByRole("button", { name: "Add", exact: true })
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
     .click();
-  await expect(field(page)).toBeFocused();
-  await page.getByText("Open", { exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Open", exact: true }).click();
 
   await expect(dialog(page)).toBeHidden();
   await expect(
@@ -497,4 +503,42 @@ test("a late answer for the words before is not shown", async ({ page }) => {
   await expect(
     dialog(page).getByRole("group", { name: "Add to your library" }),
   ).toHaveCount(0);
+});
+
+test("a found ISBN is added on a card inside the window, and Undo removes it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, "9780140328721");
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+
+  const heading = dialog(page).getByRole("heading", {
+    name: "Fantastic Mr. Fox",
+  });
+  await expect(heading).toBeFocused();
+  await page.goBack();
+  await expect(field(page)).toHaveValue("9780140328721");
+  await expect(field(page)).toBeFocused();
+
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
+    .click();
+  await expect(
+    dialog(page).getByRole("heading", {
+      name: "Fantastic Mr. Fox is in your library",
+    }),
+  ).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Undo" }).click();
+  await expect(
+    dialog(page).getByRole("button", { name: "Undone" }),
+  ).toBeVisible();
+
+  const books = await page.request.get("/api/v1/books");
+  expect((await books.json()).items).toHaveLength(0);
 });

@@ -30,7 +30,9 @@ import {
   PickList,
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
+import { AddCard, certainMatch } from "../add/add-card";
 import { BookCover } from "../books/book-cover";
+import type { Candidate } from "../books/queries";
 import type { LibraryItem } from "../library/queries";
 import type { AddBookSearch } from "../library/search";
 import { LendDialog } from "../loans/lend-panel";
@@ -55,6 +57,8 @@ declare module "@tanstack/react-router" {
   interface HistoryState {
     /** The window "Find or add" is open over the page. */
     find?: boolean;
+    /** In it, the card of a found book stands in place of the results. */
+    findCard?: boolean;
   }
 }
 
@@ -79,6 +83,12 @@ export function FindProvider({ children }: { children: ReactNode }) {
   const [text, setText] = useState("");
   const [wish, setWish] = useState(false);
   const [lending, setLending] = useState(false);
+  const [card, setCard] = useState<FindCard>();
+  const [typed, setTyped] = useState(false);
+  const router = useRouter();
+  const hasCard = useRouterState({
+    select: (state) => state.location.state.findCard === true,
+  });
   const opener = useRef<Element>(null);
   /** The window that takes the focus after this one is elsewhere. */
   const went = useRef(false);
@@ -91,6 +101,8 @@ export function FindProvider({ children }: { children: ReactNode }) {
         opener.current = document.activeElement;
         went.current = false;
         resume.current = null;
+        setCard(undefined);
+        setTyped(false);
         setText(options.text ?? "");
         setWish(options.wish ?? false);
         openedOn.current = window.location.pathname;
@@ -117,6 +129,19 @@ export function FindProvider({ children }: { children: ReactNode }) {
     resume.current = null;
   }, [adding, path, show]);
 
+  const showCard = (next: FindCard) => {
+    setCard(next);
+    setTyped(false);
+    void router.navigate({
+      to: ".",
+      search: true,
+      hash: true,
+      state: (previous) => ({ ...previous, findCard: true }),
+      resetScroll: false,
+    });
+  };
+  const shownCard = hasCard ? card : undefined;
+
   const back = () => {
     const before = opener.current;
     return before instanceof HTMLElement &&
@@ -141,6 +166,11 @@ export function FindProvider({ children }: { children: ReactNode }) {
       {children}
       <Dialog open={isOpen} onOpenChange={(next) => !next && close()}>
         <FindWindow
+          dirty={shownCard !== undefined && typed}
+          card={shownCard}
+          onCard={showCard}
+          onCardBack={() => router.history.back()}
+          onTyped={setTyped}
           text={text}
           onText={setText}
           wish={wish}
@@ -186,7 +216,8 @@ function useFindEntry() {
     // Going back takes a moment, and twice would leave the page as well.
     if (isClosing.current || !router.history.location.state.find) return;
     isClosing.current = true;
-    router.history.back();
+    // The card lies on the results, as an entry of its own.
+    router.history.go(router.history.location.state.findCard ? -2 : -1);
   }, [router]);
   return { isOpen, show, close };
 }
@@ -214,7 +245,14 @@ function useAboveKeyboard() {
 
 type Leaving = "page" | "add" | "lend";
 
+type FindCard = { candidate: Candidate; wish: boolean };
+
 type WindowProps = {
+  dirty: boolean;
+  card: FindCard | undefined;
+  onCard: (card: FindCard) => void;
+  onCardBack: () => void;
+  onTyped: (typed: boolean) => void;
   text: string;
   onText: (text: string) => void;
   wish: boolean;
@@ -222,9 +260,23 @@ type WindowProps = {
   onLeave: (to: Leaving) => void;
 };
 
-function FindWindow({ closeFocus, ...props }: WindowProps) {
+function FindWindow({
+  closeFocus,
+  dirty,
+  card,
+  onCardBack,
+  onTyped,
+  ...props
+}: WindowProps) {
   const { t } = useTranslation("find");
+  const navigate = useNavigate();
   const field = useRef<HTMLInputElement>(null);
+  const hadCard = useRef(false);
+  // Back on the results, which kept their words and the marked row.
+  useEffect(() => {
+    if (hadCard.current && !card) field.current?.focus();
+    hadCard.current = card !== undefined;
+  }, [card]);
   return (
     <DialogContent
       title={t("title")}
@@ -232,8 +284,28 @@ function FindWindow({ closeFocus, ...props }: WindowProps) {
       bare
       initialFocus={field}
       closeFocus={closeFocus}
+      dirty={dirty}
     >
-      <Results {...props} field={field} />
+      <div className={card ? "hidden" : "contents"}>
+        <Results {...props} field={field} />
+      </div>
+      {card && (
+        <AddCard
+          key={card.candidate.isbn13 ?? card.candidate.title}
+          candidate={card.candidate}
+          own={card.wish ? "reading-list" : undefined}
+          onBack={onCardBack}
+          onTyped={onTyped}
+          onOpenBook={(bookId) => {
+            props.onLeave("page");
+            void navigate({
+              to: "/books/$bookId",
+              params: { bookId },
+              replace: true,
+            });
+          }}
+        />
+      )}
     </DialogContent>
   );
 }
@@ -243,8 +315,9 @@ function Results({
   onText,
   wish,
   onLeave,
+  onCard,
   field,
-}: Omit<WindowProps, "closeFocus"> & {
+}: Pick<WindowProps, "text" | "onText" | "wish" | "onLeave" | "onCard"> & {
   field: React.RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useTranslation([
@@ -427,6 +500,10 @@ function Results({
       case "offered": {
         const { candidate } = hit;
         const choose = () => {
+          // Which of several it is, the old window still asks.
+          if (certainMatch(candidate) !== undefined) {
+            return onCard({ candidate, wish: hit.wish });
+          }
           onLeave("add");
           addBook({
             ...(candidate.isbn13
