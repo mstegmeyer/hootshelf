@@ -22,6 +22,12 @@ const open = { playerOpen: true };
 const closed = { playerOpen: false };
 
 describe("shortcutFor", () => {
+  it("keeps the search shut behind the large player", () => {
+    const inPlayer = true;
+    expect(shortcutFor(press("/", { inPlayer }), open)).toBeNull();
+    expect(shortcutFor(press(" ", { inPlayer }), open)).toBe("toggle");
+  });
+
   it("maps the keys", () => {
     expect(shortcutFor(press("/"), closed)).toBe("search");
     expect(shortcutFor(press(" "), open)).toBe("toggle");

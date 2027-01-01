@@ -29,6 +29,7 @@ Older versions are described on the
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** have a search field on top, and on the web one button makes one.
+- **The player** in the web app is a small bar that grows into a large player with the transcript.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
 - **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.

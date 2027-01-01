@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { importAudiobook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { openTranscriptView } from "../player-view.ts";
 
 // The text glides from line to line, which must not pass for a hand's scrolling.
 test.use({ reducedMotion: "no-preference" });
@@ -10,13 +11,9 @@ const isDesktop = () => test.info().project.name === "desktop";
 const bar = (page: Page) =>
   page.getByRole("region", { name: "Audiobook player" });
 
-/** Where the player's controls are: in the bar, or at phone width in its sheet. */
-async function controls(page: Page, title: string) {
-  if (isDesktop()) return bar(page);
-  await bar(page)
-    .getByRole("button", { name: "Show the player controls" })
-    .click();
-  return page.getByRole("dialog", { name: title });
+async function showView(player: Locator, name: "Player" | "Transcript") {
+  const view = player.getByRole("button", { name, exact: true });
+  if (await view.isVisible()) await view.click();
 }
 
 /** One line every `step` milliseconds, each until the next. */
@@ -54,8 +51,7 @@ async function readAlong(
   await page.goto(`/books/${book.id}`);
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Just looking" }).click();
-  const player = await controls(page, book.title);
-  await player.getByRole("button", { name: "Transcript", exact: true }).click();
+  const player = await openTranscriptView(page, book.title);
   await expect(line(player, 0)).toBeVisible();
   return player;
 }
@@ -95,6 +91,8 @@ test("the text follows the audio at any speed and after a jump", async ({
     { speed: "0.75×", from: 4 },
     { speed: "2×", from: 9 },
   ]) {
+    // A narrow window keeps the speed in the player's other view.
+    await showView(player, "Player");
     await player.getByRole("button", { name: "Speed" }).click();
     if (speed === "2×") {
       await speeds.getByRole("button", { name: speed, exact: true }).click();
@@ -107,6 +105,7 @@ test("the text follows the audio at any speed and after a jump", async ({
     await expect(player.getByRole("button", { name: "Speed" })).toContainText(
       speed,
     );
+    await showView(player, "Transcript");
     await line(player, from).click();
     // Which line it is by then is up to the machine: at twice the speed one is marked for half a second.
     await expect
@@ -192,12 +191,14 @@ test("Space pauses after a click on a line", async ({ page, audiobookDir }) => {
   ).toBeVisible();
   await expect(line(player, 3)).toBeVisible();
 
-  await player.getByRole("button", { name: "Close the transcript" }).click();
+  await player.getByRole("button", { name: "Back to the page" }).click();
+  await expect(player).toBeHidden();
+  // On the cover, which has the focus, Space would open the player again.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("Space");
   await expect(
-    player.getByRole("button", { name: "Pause", exact: true }),
+    bar(page).getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible();
-  await expect(line(player, 3)).toBeHidden();
 });
 
 test("the text has the chapters of an M4B", async ({ page, audiobookDir }) => {
@@ -258,17 +259,9 @@ test("reading along with the keyboard", async ({ page, audiobookDir }) => {
     step: 1000,
   });
   await pause(player);
-  const button = player.getByRole("button", {
-    name: "Transcript",
-    exact: true,
-  });
-  await expect(button).toHaveAttribute("aria-expanded", "true");
   await expect(player.locator("[data-line][tabindex='0']")).toHaveCount(1);
 
-  await player.getByRole("button", { name: "Close the transcript" }).focus();
-  // Past the search field and "More".
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  await player.getByRole("button", { name: "More", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expect(player.locator("[data-line]:focus")).toHaveCount(1);
   const from = await player
@@ -291,9 +284,10 @@ test("reading along with the keyboard", async ({ page, audiobookDir }) => {
   await expect(back(player)).toBeHidden();
 
   await page.keyboard.press("Escape");
-  await expect(line(player, from + 2)).toBeHidden();
-  await expect(button).toBeFocused();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(player).toBeHidden();
+  await expect(
+    bar(page).getByRole("button", { name: "Show the player controls" }),
+  ).toBeFocused();
 });
 
 test("the open text grows with its transcript and goes with it", async ({
@@ -326,11 +320,6 @@ test("the open text grows with its transcript and goes with it", async ({
 
   expect((await page.request.delete(url)).ok()).toBe(true);
   await comeBack();
-  const button = player.getByRole("button", {
-    name: "Transcript",
-    exact: true,
-  });
-  await expect(button).toBeHidden();
   await expect(line(player, 0)).toBeHidden();
 
   const another = await page.request.post(`${url}/lines`, {
@@ -338,8 +327,5 @@ test("the open text grows with its transcript and goes with it", async ({
   });
   expect(another.status()).toBe(200);
   await comeBack();
-  await expect(button).toHaveAttribute(
-    isDesktop() ? "aria-expanded" : "aria-pressed",
-    "false",
-  );
+  await expect(line(player, 0)).toBeVisible();
 });

@@ -195,7 +195,8 @@ function Shell() {
           while one is open the toast goes to the top instead of covering them. */}
       <ToastViewport
         ref={toast}
-        className="md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
+        // Over the large player it stands at the bottom, where room is left.
+        className="in-[body:has([data-player-full])]:top-auto! in-[body:has([data-player-full])]:bottom-3! in-[body:has([data-player-full])]:items-end! md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
       <AddBookDialog
         open={search.add === true}

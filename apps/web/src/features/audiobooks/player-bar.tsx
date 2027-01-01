@@ -1,517 +1,21 @@
-import { chapterAt, clock } from "@hootshelf/core";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import {
-  Captions,
-  ChevronDown,
-  Pause,
-  Play,
-  RotateCcw,
-  RotateCw,
-  X,
-} from "lucide-react";
-import { Slider } from "radix-ui";
-import { type ComponentProps, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent } from "../../components/ui/dialog";
-import { useToast } from "../../components/ui/toast";
-import { cn } from "../../lib/cn";
-import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
-import { useEditRead } from "../finish/finish-provider";
-import { NoteDialog } from "../marks/note-dialog";
-import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
-import { useFinish } from "../reading/use-finish";
-import { useTranscript } from "../transcripts/queries";
 import {
-  TranscriptView,
   useDropLineSearch,
-  useTranscriptPanel,
+  useLineSearchAsked,
 } from "../transcripts/transcript-view";
-import { ChapterList, useChapterName } from "./chapter-list";
-import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
-import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
-import { seekKeyTarget } from "./seek-keys";
+import { useFullPlayer, useLeaveFullPlayer } from "./full-player";
+import { usePlayer } from "./player";
+import { PlayerFull } from "./player-full";
+import { usePlayerMarks } from "./player-marks";
+import { iconButton, Progress, Transport, useNow } from "./player-progress";
 import { SleepButton } from "./sleep-button";
 import { SpeedButton } from "./speed-button";
-import type { PlayerBook } from "./tracking";
 
-const iconButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10";
-
-function useNow() {
-  const { line, book } = usePlayer();
-  const time = usePlayerTime();
-  const chapterName = useChapterName();
-  if (!line || !book) return null;
-  const chapter = chapterAt(line, time);
-  return {
-    book,
-    chapter,
-    name: chapterName(chapter),
-    ended: time >= line.duration,
-  };
-}
-
-function Cover({ book, size }: { book: PlayerBook; size: "spine" | "page" }) {
-  return (
-    <BookCover
-      id={book.id}
-      title={book.title}
-      authors={book.authors}
-      imageUrl={book.coverUrl}
-      size={size}
-    />
-  );
-}
-
-function PlayPause({ className }: { className?: string }) {
-  const { t } = useTranslation("audiobooks");
-  const { isPlaying, toggle } = usePlayer();
-  const Icon = isPlaying ? Pause : Play;
-  return (
-    <button
-      type="button"
-      aria-label={isPlaying ? t("player.pause") : t("player.play")}
-      title={isPlaying ? t("player.pauseShortcut") : t("player.playShortcut")}
-      onClick={toggle}
-      className={cn(
-        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent hover:bg-accent-hover",
-        className,
-      )}
-    >
-      <Icon aria-hidden size={20} fill="currentColor" />
-    </button>
-  );
-}
-
-function Skips() {
-  const { t } = useTranslation("audiobooks");
-  const { skipBack, skipForward } = usePlayer();
-  const { settings } = usePlayerSettings();
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={t("player.back", { count: settings.skipBack })}
-        title={t("player.backShortcut", { count: settings.skipBack })}
-        onClick={skipBack}
-        className={iconButton}
-      >
-        <RotateCcw aria-hidden size={20} />
-        <span aria-hidden className="absolute font-semibold text-[8px]">
-          {settings.skipBack}
-        </span>
-      </button>
-      <PlayPause />
-      <button
-        type="button"
-        aria-label={t("player.forward", { count: settings.skipForward })}
-        title={t("player.forwardShortcut", { count: settings.skipForward })}
-        onClick={skipForward}
-        className={iconButton}
-      >
-        <RotateCw aria-hidden size={20} />
-        <span aria-hidden className="absolute font-semibold text-[8px]">
-          {settings.skipForward}
-        </span>
-      </button>
-    </>
-  );
-}
-
-/** The scrubber over the current chapter, with the time into it and what is left. */
-function Scrubber({
-  marks,
-  className,
-}: {
-  marks: PlayerMarks;
-  className?: string;
-}) {
-  const { t } = useTranslation("audiobooks");
-  const { seek, save } = usePlayer();
-  const time = usePlayerTime();
-  const now = useNow();
-  if (!now) return null;
-  const { start, end } = now.chapter;
-  const max = Math.max(end, start + 1);
-  const value = Math.min(Math.max(time, start), max);
-  // Steps of about a second that end exactly at the chapter's end.
-  const step = (max - start) / Math.max(1, Math.round((max - start) / 1000));
-
-  return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <span className="w-14 text-right text-ink-muted text-xs tabular-nums">
-        {clock(value - start)}
-      </span>
-      <Slider.Root
-        min={start}
-        max={max}
-        step={step}
-        value={[value]}
-        onKeyDown={(event) => {
-          const target = seekKeyTarget(event.key, value, { start, end: max });
-          if (target === null) return;
-          event.preventDefault();
-          seek(target);
-        }}
-        onValueChange={([next]) => seek(next ?? start, { save: false })}
-        onValueCommit={save}
-        className="relative flex h-6 min-w-24 flex-1 touch-none select-none items-center"
-      >
-        <Slider.Track className="relative h-1 grow rounded-full bg-border">
-          <Slider.Range className="absolute h-full rounded-full bg-accent" />
-          {marks.marks.map(
-            (mark) =>
-              mark.found &&
-              mark.time !== null &&
-              mark.time >= start &&
-              mark.time < max && (
-                <span
-                  key={mark.id}
-                  aria-hidden
-                  data-testid="bookmark-tick"
-                  className="-translate-x-1/2 -top-1 absolute h-3 w-0.5 rounded-full bg-ink"
-                  style={{
-                    left: `${((mark.time - start) / (max - start)) * 100}%`,
-                  }}
-                />
-              ),
-          )}
-        </Slider.Track>
-        <Slider.Thumb
-          aria-label={t("player.position")}
-          aria-valuetext={clock(value - start)}
-          className="block size-4 cursor-pointer rounded-full bg-accent shadow focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
-        />
-      </Slider.Root>
-      <span className="w-14 text-ink-muted text-xs tabular-nums">
-        −{clock(max - value)}
-      </span>
-    </div>
-  );
-}
-
-function CloseButton({ withText = false }: { withText?: boolean }) {
-  const { t } = useTranslation("audiobooks");
-  const { close } = usePlayer();
-  if (withText) {
-    return (
-      <Button variant="ghost" onClick={() => void close()} className="px-2.5">
-        {t("player.close")}
-      </Button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      aria-label={t("player.close")}
-      onClick={() => void close()}
-      className={iconButton}
-    >
-      <X aria-hidden size={20} />
-    </button>
-  );
-}
-
-function usePlayingTranscript() {
-  const { playing } = usePlayer();
-  return useTranscript(playing?.fileId) ?? null;
-}
-
-/** What the bar says instead of the scrubber when the audio cannot play or has ended. */
-function Status({ className }: { className?: string }) {
-  const { t } = useTranslation("audiobooks");
-  const { failed, book } = usePlayer();
-  const now = useNow();
-  const finish = useFinish();
-  const { edit, opening } = useEditRead();
-  const toast = useToast();
-  const errorMessage = useErrorMessage();
-  const { data: reading } = useQuery({
-    ...myReadingQuery(book?.id ?? ""),
-    enabled: book !== null,
-  });
-  if (now?.ended) {
-    return (
-      <div className={cn("flex flex-wrap items-center gap-3", className)}>
-        <p className="text-sm">{t("player.ended")}</p>
-        <Button
-          className="h-9"
-          pending={finish.isPending || opening !== undefined}
-          onClick={() => {
-            const current = reading?.current;
-            // One that is read already keeps its day, which the window changes.
-            if (current?.status === "read") {
-              edit({ book: now.book, readingId: current.id });
-              return;
-            }
-            finish.mutate(
-              // Unknown until the status has loaded: nothing is offered back.
-              { book: now.book, before: reading && (current ?? null) },
-              {
-                onError: (error) =>
-                  toast({ message: errorMessage(error), tone: "error" }),
-              },
-            );
-          }}
-        >
-          {t("player.finish")}
-        </Button>
-      </div>
-    );
-  }
-  if (!failed) return null;
-  return (
-    <p role="alert" className={cn("text-danger text-sm", className)}>
-      {t("player.failed")}
-    </p>
-  );
-}
-
-/** After a jump to a bookmark, until the next move. */
-function BackToPlace({ className }: { className?: string }) {
-  const { t } = useTranslation("marks");
-  const { backTo, seek } = usePlayer();
-  if (backTo === null) return null;
-  return (
-    <div className={cn("flex", className)}>
-      <Button variant="secondary" onClick={() => seek(backTo)} className="h-8">
-        {t("backToPlace")}
-      </Button>
-    </div>
-  );
-}
-
-/** The text above the computer's controls. */
-function ReadAlongPanel({
-  id,
-  title,
-  onClose,
-  ...transcript
-}: {
-  id: string;
-  title: string;
-  onClose: (byKeyboard: boolean) => void;
-} & ComponentProps<typeof TranscriptView>) {
-  const { t } = useTranslation("transcripts");
-  return (
-    <section
-      id={id}
-      aria-label={t("readAlong.action")}
-      onKeyDown={(event) => event.key === "Escape" && onClose(true)}
-      className="hidden h-[min(420px,50dvh)] border-border border-b px-3 pt-2 md:block"
-    >
-      <div className="mx-auto flex h-full max-w-[720px] flex-col">
-        <div className="flex items-center justify-between gap-3 pl-[15px]">
-          <h2 className="truncate font-semibold font-serif text-[17px]">
-            {title}
-          </h2>
-          <button
-            type="button"
-            aria-label={t("readAlong.close")}
-            onClick={(event) => onClose(event.detail === 0)}
-            className={iconButton}
-          >
-            <X aria-hidden size={20} />
-          </button>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col border-border border-t">
-          <TranscriptView {...transcript} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function DesktopBar({ marks }: { marks: PlayerMarks }) {
-  const { t } = useTranslation(["audiobooks", "transcripts"]);
-  const { playing } = usePlayer();
-  const now = useNow();
-  const transcript = usePlayingTranscript();
-  const [isReading, setIsReading] = useTranscriptPanel(playing?.fileId, {
-    desktop: true,
-  });
-  const readButton = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-  if (!now || !playing) return null;
-  const { book } = now;
-  const bar = (
-    <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 md:flex">
-      <Link
-        to="/books/$bookId"
-        params={{ bookId: book.id }}
-        aria-label={t("player.openBook")}
-        className="shrink-0"
-      >
-        <Cover book={book} size="spine" />
-      </Link>
-      <div
-        className={cn(
-          "flex flex-1 flex-col xl:flex-none",
-          // The transcript's buttons take their room from the title, not the scrubber.
-          transcript ? "min-w-32 xl:w-40 2xl:w-56" : "min-w-40 xl:w-56",
-        )}
-      >
-        <span className="truncate font-semibold text-sm">{book.title}</span>
-        <span className="truncate text-ink-muted text-xs">
-          <span>{now.name}</span>
-          {book.authors.length > 0 && ` · ${book.authors.join(", ")}`}
-        </span>
-      </div>
-      <div className="relative flex shrink-0 items-center gap-1">
-        <Skips />
-      </div>
-      <div className="order-first flex min-w-0 basis-full flex-col justify-center xl:order-none xl:flex-1 xl:basis-0">
-        <Scrubber marks={marks} />
-        <Status className="justify-center" />
-        <BackToPlace className="justify-center" />
-      </div>
-      {/* With the transcript's two buttons the row is full. */}
-      <div
-        className={transcript ? "flex shrink-0 items-center gap-1" : "contents"}
-      >
-        <MarkButton marks={marks} />
-        <SpeedButton />
-        <SleepButton />
-        <ChapterList marks={marks} />
-        {(transcript || isReading) && (
-          <Button
-            ref={readButton}
-            variant="ghost"
-            aria-label={t("transcripts:readAlong.action")}
-            title={t("transcripts:readAlong.action")}
-            aria-expanded={isReading}
-            aria-controls={isReading ? panelId : undefined}
-            onClick={() => setIsReading(!isReading)}
-            className="gap-1.5 px-2.5 aria-expanded:bg-accent-tint"
-          >
-            <Captions aria-hidden size={18} />
-            <span className="hidden 2xl:inline">
-              {t("transcripts:readAlong.action")}
-            </span>
-          </Button>
-        )}
-        <CloseButton />
-      </div>
-    </div>
-  );
-  return (
-    <>
-      {isReading && (
-        <ReadAlongPanel
-          id={panelId}
-          title={`${book.title} · ${now.name}`}
-          fileId={playing.fileId}
-          book={book}
-          onClose={(byKeyboard) => {
-            setIsReading(false);
-            // After a click, Space would open the text again instead of pausing.
-            if (byKeyboard) readButton.current?.focus();
-          }}
-        />
-      )}
-      {bar}
-    </>
-  );
-}
-
-function CompactBar({ marks }: { marks: PlayerMarks }) {
-  const { t } = useTranslation(["audiobooks", "common", "transcripts"]);
-  const { playing } = usePlayer();
-  const [expanded, setExpanded] = useState(false);
-  const now = useNow();
-  const transcript = usePlayingTranscript();
-  const [isReading, setIsReading, isAsked] = useTranscriptPanel(
-    playing?.fileId,
-    { desktop: false },
-  );
-  // A search that was asked for opens the sheet with the transcript.
-  if (isAsked && !expanded) setExpanded(true);
-  if (!now || !playing) return null;
-  const { book } = now;
-  return (
-    <div className="flex flex-wrap items-center gap-3 px-3 py-2 md:hidden">
-      <button
-        type="button"
-        aria-label={t("player.expand")}
-        onClick={() => setExpanded(true)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-      >
-        <Cover book={book} size="spine" />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-sm">{now.name}</span>
-          <span className="truncate text-ink-muted text-xs">{book.title}</span>
-        </span>
-      </button>
-      <PlayPause />
-      {now.ended && <Status className="basis-full" />}
-      <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent
-          title={book.title}
-          layout="sheet"
-          className={isReading ? "h-dvh" : undefined}
-        >
-          <div
-            className={cn(
-              "flex flex-col items-center gap-4",
-              isReading && "grow",
-            )}
-          >
-            <ListeningStartBar />
-            {isReading ? (
-              <div className="flex min-h-56 w-full shrink-0 grow basis-0 flex-col overflow-hidden rounded-xl border border-border bg-raised px-1.5">
-                <TranscriptView fileId={playing.fileId} book={book} />
-              </div>
-            ) : (
-              <Cover book={book} size="page" />
-            )}
-            <p className="font-semibold text-base">{now.name}</p>
-            <Scrubber marks={marks} className="w-full" />
-            <Status />
-            <BackToPlace />
-            <div className="relative flex items-center gap-4">
-              <Skips />
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <SpeedButton />
-              <SleepButton />
-              <MarkButton marks={marks} />
-              <ChapterList marks={marks} />
-              {(transcript || isReading) && (
-                <Button
-                  variant="ghost"
-                  aria-pressed={isReading}
-                  onClick={() => setIsReading(!isReading)}
-                  className="gap-1.5 px-2.5 aria-pressed:bg-accent-tint"
-                >
-                  <Captions aria-hidden size={18} />
-                  {t("transcripts:readAlong.action")}
-                </Button>
-              )}
-            </div>
-            <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
-              <Link
-                to="/books/$bookId"
-                params={{ bookId: book.id }}
-                onClick={() => setExpanded(false)}
-                className="flex items-center gap-1 text-sm"
-              >
-                <ChevronDown aria-hidden size={16} className="-rotate-90" />
-                {t("player.openBook")}
-              </Link>
-              <CloseButton withText />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-function ListeningStartBar({ className }: { className?: string }) {
+export function ListeningStartBar({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
   const { book } = usePlayer();
   if (!book) return null;
@@ -526,27 +30,86 @@ function ListeningStartBar({ className }: { className?: string }) {
   );
 }
 
+function OpenBar({ fileId }: { fileId: string }) {
+  const { t } = useTranslation("audiobooks");
+  const { close } = usePlayer();
+  const marks = usePlayerMarks();
+  const now = useNow();
+  const full = useFullPlayer();
+  const isAsked = useLineSearchAsked(fileId);
+
+  // A search that was asked for is answered in the large player.
+  useEffect(() => {
+    if (isAsked) full.open();
+  }, [isAsked, full.open]);
+
+  if (!now) return null;
+  const { book } = now;
+  return (
+    <>
+      <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:gap-x-4 md:px-6 md:py-3">
+        <button
+          type="button"
+          aria-label={`${t("player.expand")}: ${book.title}`}
+          title={t("player.expand")}
+          onClick={full.open}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left md:min-w-40 xl:w-56 xl:flex-none"
+        >
+          <span data-player-cover className="shrink-0">
+            <BookCover
+              id={book.id}
+              title={book.title}
+              authors={book.authors}
+              imageUrl={book.coverUrl}
+              size="spine"
+            />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-semibold text-sm">{book.title}</span>
+            <span className="truncate text-ink-muted text-xs">{now.name}</span>
+          </span>
+        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Transport skipClassName="max-md:hidden" />
+        </div>
+        <Progress
+          marks={marks}
+          className="basis-full xl:order-none xl:flex-1 xl:basis-0 md:order-first"
+        />
+        <div className="flex shrink-0 items-center gap-1 max-md:hidden">
+          <SpeedButton />
+          <SleepButton />
+          <button
+            type="button"
+            aria-label={t("player.close")}
+            onClick={() => void close()}
+            className={iconButton}
+          >
+            <X aria-hidden size={20} />
+          </button>
+        </div>
+      </div>
+      <PlayerFull open={full.isOpen} onClose={full.close} marks={marks} />
+    </>
+  );
+}
+
 /** The bar at the bottom of every signed-in page while an audiobook is open. */
 export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
   const { playing } = usePlayer();
-  const marks = usePlayerMarks();
   useDropLineSearch(playing?.fileId);
+  useLeaveFullPlayer(playing !== null);
   if (!playing) return null;
   return (
     <section
+      data-player-bar
       aria-label={t("player.region")}
       // In a low window it scrolls, and the menu below it stays whole.
       className="min-h-0 overflow-y-auto rounded-3xl bg-surface shadow-float md:mb-2.5 forced-colors:border"
     >
-      <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
-      <DesktopBar key={`bar ${playing.fileId}`} marks={marks} />
-      <CompactBar key={`sheet ${playing.fileId}`} marks={marks} />
-      <NoteDialog
-        mark={marks.noted}
-        onClose={() => marks.setNoted(null)}
-        onSave={(mark) => void marks.actions.edit(mark)}
-      />
+      <OpenBar key={playing.fileId} fileId={playing.fileId} />
     </section>
   );
 }

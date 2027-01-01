@@ -1,6 +1,7 @@
 import { chapterAt, clock } from "@hootshelf/core";
 import { List } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
@@ -12,6 +13,7 @@ import {
 import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { MarkList } from "../marks/mark-list";
+import type { Mark } from "../marks/marks";
 import { usePlayer, usePlayerTime } from "./player";
 import type { PlayerMarks } from "./player-marks";
 
@@ -23,19 +25,15 @@ export function useChapterName() {
 }
 
 /** The chapters with their lengths and the bookmarks; choosing one jumps to it. */
-export function ChapterList({
-  marks,
-  className,
-}: {
-  marks: PlayerMarks;
-  className?: string;
-}) {
+export function ChapterList({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation(["audiobooks", "common", "marks"]);
   const { line, jumpToChapter, jumpToMark } = usePlayer();
   const time = usePlayerTime();
   const chapterName = useChapterName();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"chapters" | "bookmarks">("chapters");
+  // Its note is written where the window leads back to.
+  const toNote = useRef<Mark>(null);
   if (!line) return null;
   const hasChapters = line.chapters.length > 0;
   const shown = hasChapters ? tab : "bookmarks";
@@ -45,12 +43,24 @@ export function ChapterList({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" className={cn("gap-1.5 px-2.5", className)}>
+        <Button variant="glass" className="rounded-full">
           <List aria-hidden size={18} />
           {title}
         </Button>
       </DialogTrigger>
-      <DialogContent title={title} layout="sheet">
+      <DialogContent
+        title={title}
+        layout="sheet"
+        closeFocus={() => {
+          const mark = toNote.current;
+          toNote.current = null;
+          if (!mark) return null;
+          flushSync(() => marks.setNoted(mark));
+          return document.querySelector<HTMLElement>(
+            "[data-player-full] textarea",
+          );
+        }}
+      >
         {hasChapters && (
           <Segmented
             kind="switch"
@@ -116,7 +126,10 @@ export function ChapterList({
                 setOpen(false);
               };
             }}
-            onEdit={marks.setNoted}
+            onEdit={(mark) => {
+              toNote.current = mark;
+              setOpen(false);
+            }}
             onRemove={marks.actions.remove}
           />
         )}

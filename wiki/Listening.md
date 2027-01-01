@@ -19,6 +19,13 @@ The full player skips back and forward, changes the speed, lists the chapters
 and has a sleep timer. While an audiobook plays, a mini player stays at the
 bottom of the screen.
 
+In the browser the player bar at the bottom of every page has back, play,
+forward, speed and sleep timer. Press the cover there to open the large player,
+in the colour of the book's cover, with the chapters, bookmarks and the
+[transcript](Transcripts.md#reading-along); "Back to the page", Escape or your
+browser's Back button close it. At the end of a book, **Finish** takes the place
+of the edge.
+
 In the phone apps the full player is in the colour of the book's cover. Drag the
 edge under the cover to move through the whole book; its cuts are the chapters.
 **Transcript**, beside speed and sleep timer, puts the text in the cover's
@@ -63,9 +70,9 @@ of the chapter does not react to shaking.
 
 ## Bookmarks
 
-The bookmark button in the full player, or in the browser's player bar, keeps
+The bookmark button in the full player, or in the browser's large player, keeps
 the moment you are at; tap it again within ten seconds to take it back. The
-phone apps then say the time and offer to add a note right there. Your
+player then says the time and offers to add a note right there. Your
 bookmarks are listed beside the chapters and on the book's page, and only you
 see them. Playing one starts ten seconds before it, and "Back to where you
 were" returns you.

@@ -8,6 +8,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { openPlayer } from "../player-view.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 const chapter = (number: number, title: string) => ({
@@ -393,18 +394,13 @@ test("bookmarking a moment of an audiobook and jumping to it", async ({
   await page.getByRole("button", { name: "Just looking" }).click();
   const bar = page.getByRole("region", { name: "Audiobook player" });
   await expect(bar).toBeVisible();
-  const desktop = test.info().project.name === "desktop";
-  if (!desktop) {
-    await bar.getByRole("button", { name: "Show the player controls" }).click();
-  }
-  const controls = desktop ? bar : page.getByRole("dialog", { name: title });
+  const controls = await openPlayer(page, title);
 
   await controls.getByRole("button", { name: "Bookmark this moment" }).click();
   await expect(
-    controls.getByRole("button", { name: "Remove bookmark" }),
+    controls.getByRole("button", { name: /^Saved at/ }),
   ).toBeVisible();
   await expect(controls.getByTestId("bookmark-tick")).toHaveCount(1);
-  await dismissToast(page);
 
   await controls.getByRole("button", { name: "Chapters" }).click();
   const list = page.getByRole("dialog", { name: "Chapters" });

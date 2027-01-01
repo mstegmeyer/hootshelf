@@ -12,6 +12,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
+import { openPlayer } from "../player-view.ts";
 import { finishBook, signIn, today } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
@@ -313,10 +314,7 @@ for (const { width, text } of [
 
       // The player gives its room back.
       await page.getByRole("button", { name: "Done", exact: true }).click();
-      if (width < 768)
-        await player
-          .getByRole("button", { name: "Show the player controls" })
-          .click();
+      if (width < 768) await openPlayer(page, "Two Files");
       await page.getByRole("button", { name: "Close the player" }).click();
       await expect(player).toBeHidden();
       await select.click();
