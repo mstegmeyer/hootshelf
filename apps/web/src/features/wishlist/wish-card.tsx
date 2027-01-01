@@ -4,7 +4,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Check } from "lucide-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button, PlainButton } from "../../components/ui/button";
 import {
@@ -20,8 +26,14 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
 import type { ChangeMark, MarkAction } from "./queries";
 
-const textButton =
-  "inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent text-sm no-underline hover:text-accent-hover";
+/** The look of the buy link, also where it only stands for one. */
+export const buyLink =
+  "inline-flex min-h-11 items-center font-semibold text-accent text-sm";
+
+const textButton = cn(
+  buyLink,
+  "cursor-pointer no-underline hover:text-accent-hover",
+);
 
 /** One book of a wishlist, with what the reader of the list can do with it. */
 export function WishCard({
@@ -84,7 +96,22 @@ export function WishCard({
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: listKey }),
   });
-  const run = (action: MarkAction) => mutation.mutate(action);
+  const takeButton = useRef<HTMLButtonElement>(null);
+  const freeButton = useRef<HTMLButtonElement>(null);
+  const control = () => takeButton.current ?? freeButton.current;
+  const hasActed = useRef(false);
+  const run = (action: MarkAction) => {
+    hasActed.current = true;
+    mutation.mutate(action);
+  };
+  // The answer can swap the button that was pressed for another one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the mark changed
+  useLayoutEffect(() => {
+    if (!hasActed.current) return;
+    hasActed.current = false;
+    // Only when it is nowhere: one may have gone on since.
+    if (document.activeElement === document.body) control()?.focus();
+  }, [mark]);
   // Somebody else's gift needs no second buyer.
   const buy = isbn && mark !== "taken" && mark !== undefined;
 
@@ -102,6 +129,7 @@ export function WishCard({
       {/* One button for both, so that it keeps its place, size and focus. */}
       {(mark === null || isMine) && (
         <Button
+          ref={takeButton}
           variant={isMine ? "secondary" : "primary"}
           aria-label={
             isMine
@@ -127,6 +155,7 @@ export function WishCard({
             {t("mark.taken")}
           </span>
           <PlainButton
+            ref={freeButton}
             aria-label={t("mark.freeNamed", { title: book.title })}
             pending={mutation.isPending}
             onClick={() => setAsking(true)}
@@ -161,6 +190,7 @@ export function WishCard({
           layout="sheet"
           describedBy={warning}
           initialFocus={keep}
+          closeFocus={control}
         >
           <p id={warning} className="text-ink-nav text-sm leading-5">
             {t("freeConfirm.text", { title: book.title })}
