@@ -19,6 +19,7 @@ import {
   expect,
   openDetail,
   rowAction,
+  setLanguage,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -432,6 +433,11 @@ const headLine = (page: Page) =>
 /** The button of the place, in the head or in a copy's row. */
 const mover = (within: Locator) =>
   within.getByRole("button", { name: /Moves the book\.$|Undo$/ });
+/** Waits out the "Undo" that the button offers, so that it opens again. */
+const dismissUndo = async (page: Page, line: Locator) => {
+  await page.reload();
+  await expect(line).not.toContainText("Undo");
+};
 /** Where the copies stand on the server. */
 const placesOnServer = async (page: Page, bookId: string) => {
   const res = await page.request.get(`/api/v1/books/${bookId}`);
@@ -469,9 +475,14 @@ test("Undo brings a copy back to its place, also to none", async ({ page }) => {
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
   const line = mover(headLine(page));
+  const said = headLine(page).getByRole("status");
+  await expect(said).toBeAttached();
+  await expect(said).toBeEmpty();
   await choose(line, "Study");
+  await expect(said).toHaveText("Moved to Study");
   await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
   await line.click();
+  await expect(said).toHaveText("Now without a place");
   await expect(line).toHaveText("Without a place");
   await expect(line).toBeFocused();
   await expect.poll(() => placesOnServer(page, book.id)).toEqual([null]);
@@ -498,6 +509,70 @@ test("a move to a place that is gone brings the old place back", async ({
     page.getByText("This place is gone. The book stays put: Shelf A."),
   ).toBeVisible();
   await expect(line).toHaveText("Shelf A");
+  await page.setViewportSize({ width: 360, height: 800 });
+  const button = await line.boundingBox();
+  const reason = await headLine(page).getByRole("alert").boundingBox();
+  expect(reason?.y).toBeGreaterThanOrEqual(
+    (button?.y ?? 0) + (button?.height ?? 0),
+  );
+});
+
+test("a move without a connection is refused and the place stays", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const line = mover(headLine(page));
+  await line.click();
+  const study = page.getByRole("treeitem", { name: "Study" });
+  await expect(study).toBeVisible();
+  await context.setOffline(true);
+  await study.click();
+  await expect(headLine(page).getByRole("alert")).toBeVisible();
+  await expect(line).toHaveText("Without a place");
+  await context.setOffline(false);
+});
+
+test("a place whose removal can still be undone is not offered", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const attic = await createLocation(page, "Attic");
+  await createLocation(page, "Study");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: attic.id },
+  });
+  await page.goto(`/books/${book.id}`);
+  const line = mover(headLine(page));
+  // Makes "Attic" one of the places used lately.
+  await choose(line, "Study");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
+  await dismissUndo(page, line);
+  await choose(line, "Attic");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Attic"]);
+  await dismissUndo(page, line);
+  await choose(line, "Study");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
+  await page.goto("/library?view=shelves");
+  await page
+    .getByRole("button", { name: "More for Attic", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Undo: Attic deleted." }),
+  ).toBeVisible();
+  // Within the app, which alone remembers what is being deleted.
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await line.click();
+  await expect(
+    page.getByRole("treeitem", { name: "Without a place" }),
+  ).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: "Attic" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Attic" })).toBeHidden();
 });
 
 test("only the copy pressed moves, and the last of two quick choices stays", async ({
@@ -531,6 +606,20 @@ test("only the copy pressed moves, and the last of two quick choices stays", asy
     .poll(() => placesOnServer(page, book.id))
     .toEqual(["Hall", "Attic"]);
   await expect(mover(rows.nth(1))).toHaveText("Attic");
+});
+
+test("It is here now makes a copy at its place, which Undo takes back", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", wantToRead: true });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "It is here now" }).click();
+  await page.getByRole("treeitem", { name: "Study" }).click();
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(removedCopy(page)).toBeVisible();
 });
 
 test("moving a copy to a new place inside a room", async ({ page }) => {
@@ -1906,6 +1995,72 @@ test("another copy gets its place, then its format and note, and can be undone",
   await expect(rows.filter({ hasText: "Copy removed" })).toBeVisible();
 });
 
+test("a second copy is not asked for while one is being made", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/copies", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const add = bookContents(page).getByRole("button", {
+    name: "Add",
+    exact: true,
+  });
+  await addToBook(page, "Another copy");
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
+  await expect(add).toHaveAttribute("aria-busy", "true");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeHidden();
+  release.resolve();
+  await expect(bookContents(page).getByRole("listitem")).toHaveCount(2);
+  await add.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+});
+
+test("the focus goes on to the place when a new copy's Undo ends", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await addToBook(page, "Another copy");
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
+  const made = bookContents(page).getByRole("listitem").nth(1);
+  await made.getByRole("button", { name: "Undo" }).focus();
+  await page.clock.fastForward(10_000);
+  await expect(mover(made)).toBeFocused();
+});
+
+test("format and note of a copy are sent one after the other", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const release = Promise.withResolvers<void>();
+  let sent = 0;
+  await page.route("**/copies/*", async (route) => {
+    sent++;
+    await release.promise;
+    await route.continue();
+  });
+  const row = bookContents(page).getByRole("listitem");
+  await row.getByRole("button", { name: "Format: Copy" }).click();
+  await page.getByRole("menuitemradio", { name: "Hardcover" }).click();
+  await row.getByRole("button", { name: "Add a note" }).click();
+  await row.getByRole("textbox", { name: "Note (optional)" }).fill("Signed");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => sent).toBe(1);
+  release.resolve();
+  await expect.poll(() => sent).toBe(2);
+});
+
 test("the add menu offers only what the book lacks", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
@@ -1953,6 +2108,101 @@ test("the books beside this one stand under its place", async ({
   await page.getByRole("link", { name: "Emma" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Emma");
 });
+
+test("the row of neighbours has its room early and keeps its books", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a narrow window has no room for them");
+  await setupAdmin(page);
+  const shelf = await createLocation(page, "Shelf");
+  await createLocation(page, "Study");
+  const copy = { locationId: shelf.id };
+  await createBook(page, { title: "Emma", authors: ["Austen"], copy });
+  const book = await createBook(page, {
+    title: "Dune",
+    authors: ["Herbert"],
+    copy,
+  });
+  let release = Promise.withResolvers<void>();
+  await page.route("**/books/shelves*", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  await page.goto(`/books/${book.id}`);
+  const below = page.getByRole("heading", { name: "Copies and files" });
+  const line = mover(headLine(page));
+  await expect(line).toBeVisible();
+  await expect(below).toBeVisible();
+  const before = await below.boundingBox();
+  release.resolve();
+  const emma = page.getByRole("link", { name: "Emma" });
+  await expect(emma).toBeVisible();
+  expect((await below.boundingBox())?.y).toBe(before?.y);
+
+  release = Promise.withResolvers<void>();
+  await choose(line, "Study");
+  await expect.poll(() => placesOnServer(page, book.id)).toContain("Study");
+  await expect(emma).toBeVisible();
+  release.resolve();
+  await expect(emma).toBeHidden();
+  expect((await below.boundingBox())?.y).toBe(before?.y);
+});
+
+test("a lent copy and a narrow window have no neighbours", async ({ page }) => {
+  await setupAdmin(page);
+  const shelf = await createLocation(page, "Shelf");
+  const copy = { locationId: shelf.id };
+  await createBook(page, { title: "Emma", authors: ["Austen"], copy });
+  const lent = await createBook(page, { title: "Dune", copy });
+  await lendCopy(page, lent.copies[0]?.id ?? "", { name: "Lena" });
+  const home = await createBook(page, { title: "Momo", copy });
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/books/shelves")) asked++;
+  });
+  const emma = page.getByRole("link", { name: "Emma" });
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto(`/books/${lent.id}`);
+  await expect(
+    page.getByRole("button", { name: /^Lena has it/ }),
+  ).toBeVisible();
+  await expect(emma).toBeHidden();
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto(`/books/${home.id}`);
+  await expect(mover(headLine(page))).toHaveText("Shelf");
+  await page.waitForLoadState("networkidle");
+  await expect(emma).toBeHidden();
+  expect(asked).toBe(0);
+});
+
+for (const [language, start, lend] of [
+  ["en", "Start reading", "Lend"],
+  ["de", "Lesen beginnen", "Verleihen"],
+] as const) {
+  test(`the head's buttons stand in one row at 360 px (${language})`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    await setLanguage(page, language);
+    const book = await createBook(page, { title: "Dune", copy: {} });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto(`/books/${book.id}`);
+    const topOf = async (name: string) =>
+      (
+        await page
+          .getByRole("button", { name, exact: true })
+          .first()
+          .boundingBox()
+      )?.y;
+    await expect(
+      page.getByRole("button", { name: lend, exact: true }).first(),
+    ).toBeVisible();
+    const top = await topOf(start);
+    expect(await topOf(lend)).toBe(top);
+    expect(await topOf(language === "en" ? "More" : "Mehr")).toBe(top);
+  });
+}
 
 test("the place line says who has a lent book and where it belongs", async ({
   page,
