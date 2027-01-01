@@ -448,17 +448,49 @@ export function setGenre(
         .get();
       if (!found) throw new ApiError(404, "not_found", "Genre not found");
     }
-    const changed = tx
-      .update(book)
-      .set({ genreId: input.genreId })
-      .where(
-        and(
-          inArray(book.id, bookIds),
-          sql`${book.genreId} is not ${input.genreId}`,
-        ),
-      )
-      .returning({ id: book.id })
+    const changing = and(
+      inArray(book.id, bookIds),
+      sql`${book.genreId} is not ${input.genreId}`,
+    );
+    const before = tx
+      .select({ bookId: book.id, genreId: book.genreId })
+      .from(book)
+      .where(changing)
       .all();
-    return { changed: changed.length };
+    tx.update(book).set({ genreId: input.genreId }).where(changing).run();
+    return { changed: before.length, before };
+  });
+}
+
+/**
+ * Takes a change of genre back: each book that still has the genre `from`
+ * gets its former one. One changed since, gone or whose former genre is gone
+ * stays.
+ */
+export function setGenreBack(
+  db: Db,
+  input: {
+    items: { bookId: string; genreId: string | null }[];
+    from: string | null;
+  },
+) {
+  return db.transaction((tx) => {
+    const genres = new Set<string | null>(
+      tx
+        .select({ id: genre.id })
+        .from(genre)
+        .all()
+        .map(({ id }) => id),
+    ).add(null);
+    let changed = 0;
+    for (const { bookId, genreId } of input.items) {
+      if (!genres.has(genreId)) continue;
+      changed += tx
+        .update(book)
+        .set({ genreId })
+        .where(and(eq(book.id, bookId), sql`${book.genreId} is ${input.from}`))
+        .run().changes;
+    }
+    return { changed, skipped: input.items.length - changed };
   });
 }

@@ -6521,11 +6521,28 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "before": {
+                      "description": "The former genre of each book changed, for `/books/genre/back`",
+                      "items": {
+                        "properties": {
+                          "bookId": {
+                            "type": "string"
+                          },
+                          "genreId": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": ["bookId", "genreId"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "changed": {
                       "type": "integer"
                     }
                   },
-                  "required": ["changed"],
+                  "required": ["changed", "before"],
                   "type": "object"
                 }
               }
@@ -6584,6 +6601,119 @@
           }
         },
         "summary": "Set the genre of several books",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/genre/back": {
+      "post": {
+        "description": "Gives each book of `items` that still has the genre `from` its `genreId` again. `skipped` counts the items left as they are: the book was changed since or is gone, or its former genre is gone.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "from": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "bookId": {
+                          "type": "string"
+                        },
+                        "genreId": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": ["bookId", "genreId"],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": ["items", "from"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "changed": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["changed", "skipped"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The former genres are set"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Take a change of genre back",
         "tags": ["Books"]
       }
     },
@@ -6845,6 +6975,23 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "before": {
+                      "description": "Where each copy that now stands elsewhere was, for `/books/move-copies/back`",
+                      "items": {
+                        "properties": {
+                          "copyId": {
+                            "type": "string"
+                          },
+                          "locationId": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": ["copyId", "locationId"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "moved": {
                       "type": "integer"
                     },
@@ -6855,7 +7002,7 @@
                       "type": "array"
                     }
                   },
-                  "required": ["moved", "skipped"],
+                  "required": ["moved", "skipped", "before"],
                   "type": "object"
                 }
               }
@@ -6914,6 +7061,119 @@
           }
         },
         "summary": "Move the copies of several books",
+        "tags": ["Books"]
+      }
+    },
+    "/api/v1/books/move-copies/back": {
+      "post": {
+        "description": "Returns each copy of `items` that still stands at `from` (the `to` of the move) to its `locationId`. `skipped` counts the items left as they are: the copy moved on since or is gone, or its former place is gone. An unknown `from` moves nothing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "from": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "copyId": {
+                          "type": "string"
+                        },
+                        "locationId": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": ["copyId", "locationId"],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": ["items", "from"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "moved": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["moved", "skipped"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The copies moved back"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Take a move of several books back",
         "tags": ["Books"]
       }
     },

@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { bookFile, contact, loan } from "../../db/schema.ts";
+import { bookFile, contact, loan, location } from "../../db/schema.ts";
 import { bareBook } from "../../test/books.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
 import { setup, shelves } from "./test-setup.ts";
@@ -132,7 +133,7 @@ describe("changing several books at once", () => {
       bookIds: [one.id, two.id, one.id],
       to: study.id,
     });
-    expect(res).toEqual({ status: 200, body: { moved: 3, skipped: [] } });
+    expect(res.body).toMatchObject({ moved: 3, skipped: [] });
     expect(await where(one.id)).toEqual(["Study", "Study"]);
     expect(await where(two.id)).toEqual(["Study"]);
 
@@ -140,7 +141,7 @@ describe("changing several books at once", () => {
       bookIds: [two.id],
       to: null,
     });
-    expect(cleared.body).toEqual({ moved: 1, skipped: [] });
+    expect(cleared.body).toMatchObject({ moved: 1, skipped: [] });
     expect(await where(two.id)).toEqual([null]);
   });
 
@@ -169,7 +170,7 @@ describe("changing several books at once", () => {
       from: home.id,
       to: study.id,
     });
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({
       moved: 1,
       skipped: [elsewhere.id, ebookOnly],
     });
@@ -180,7 +181,7 @@ describe("changing several books at once", () => {
       bookIds: [ebookOnly],
       to: study.id,
     });
-    expect(all.body).toEqual({ moved: 0, skipped: [ebookOnly] });
+    expect(all.body).toEqual({ moved: 0, skipped: [ebookOnly], before: [] });
   });
 
   it("answers 404 for an unknown book or location and moves nothing", async () => {
@@ -201,5 +202,69 @@ describe("changing several books at once", () => {
       to: null,
     });
     expect(empty.status).toBe(400);
+  });
+
+  it("takes a move back, but not for what moved on since or lost its place", async () => {
+    const { call, addBook, study, shelf, home, where } = await shelves();
+    const lake = (await call("/locations", "POST", { name: "Lake" })).body as {
+      id: string;
+    };
+    const one = await addBook({ title: "One", copy: { locationId: shelf.id } });
+    const two = await addBook({ title: "Two", copy: { locationId: lake.id } });
+    const three = await addBook({ title: "Three", copy: {} });
+    const four = await addBook({
+      title: "Four",
+      copy: { locationId: study.id },
+    });
+    const res = await call("/books/move-copies", "POST", {
+      bookIds: [one.id, two.id, three.id, four.id],
+      to: study.id,
+    });
+    const { before } = res.body as {
+      before: { copyId: string; locationId: string | null }[];
+    };
+    // The one that stood there already did not move.
+    expect(before).toHaveLength(3);
+    await call(`/books/${two.id}/copies/${two.copies[0]?.id}`, "PATCH", {
+      locationId: home.id,
+    });
+
+    const unknown = await call("/books/move-copies/back", "POST", {
+      items: before,
+      from: "nope",
+    });
+    expect(unknown.body).toEqual({ moved: 0, skipped: 3 });
+
+    const back = await call("/books/move-copies/back", "POST", {
+      items: [...before, { copyId: "nope", locationId: null }],
+      from: study.id,
+    });
+    expect(back).toEqual({ status: 200, body: { moved: 2, skipped: 2 } });
+    expect(await where(one.id)).toEqual(["Home / Shelf"]);
+    expect(await where(two.id)).toEqual(["Home"]);
+    expect(await where(three.id)).toEqual([null]);
+    expect(await where(four.id)).toEqual(["Study"]);
+
+    const again = await call("/books/move-copies/back", "POST", {
+      items: before,
+      from: study.id,
+    });
+    expect(again.body).toEqual({ moved: 0, skipped: 3 });
+  });
+
+  it("leaves a copy whose former place is gone", async () => {
+    const { db, call, addBook, study, shelf, where } = await shelves();
+    const one = await addBook({ title: "One", copy: { locationId: shelf.id } });
+    const res = await call("/books/move-copies", "POST", {
+      bookIds: [one.id],
+      to: study.id,
+    });
+    db.delete(location).where(eq(location.id, shelf.id)).run();
+    const back = await call("/books/move-copies/back", "POST", {
+      items: (res.body as { before: unknown }).before,
+      from: study.id,
+    });
+    expect(back.body).toEqual({ moved: 0, skipped: 1 });
+    expect(await where(one.id)).toEqual(["Study"]);
   });
 });
