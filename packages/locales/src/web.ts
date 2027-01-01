@@ -11,6 +11,7 @@ import deExport from "./de/export.ts";
 import deFilePatterns from "./de/file-patterns.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
+import deJournal from "./de/journal.ts";
 import deLibrary from "./de/library.ts";
 import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
@@ -40,6 +41,7 @@ import exportStrings from "./en/export.ts";
 import filePatterns from "./en/file-patterns.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
+import journal from "./en/journal.ts";
 import library from "./en/library.ts";
 import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
@@ -69,6 +71,7 @@ import esExport from "./es/export.ts";
 import esFilePatterns from "./es/file-patterns.ts";
 import esGenres from "./es/genres.ts";
 import esImports from "./es/imports.ts";
+import esJournal from "./es/journal.ts";
 import esLibrary from "./es/library.ts";
 import esLoans from "./es/loans.ts";
 import esLocations from "./es/locations.ts";
@@ -98,6 +101,7 @@ import frExport from "./fr/export.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
 import frGenres from "./fr/genres.ts";
 import frImports from "./fr/imports.ts";
+import frJournal from "./fr/journal.ts";
 import frLibrary from "./fr/library.ts";
 import frLoans from "./fr/loans.ts";
 import frLocations from "./fr/locations.ts";
@@ -127,6 +131,7 @@ import itExport from "./it/export.ts";
 import itFilePatterns from "./it/file-patterns.ts";
 import itGenres from "./it/genres.ts";
 import itImports from "./it/imports.ts";
+import itJournal from "./it/journal.ts";
 import itLibrary from "./it/library.ts";
 import itLoans from "./it/loans.ts";
 import itLocations from "./it/locations.ts";
@@ -156,6 +161,7 @@ import nlExport from "./nl/export.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
 import nlGenres from "./nl/genres.ts";
 import nlImports from "./nl/imports.ts";
+import nlJournal from "./nl/journal.ts";
 import nlLibrary from "./nl/library.ts";
 import nlLoans from "./nl/loans.ts";
 import nlLocations from "./nl/locations.ts";
@@ -203,6 +209,7 @@ export const resources = {
     "file-patterns": filePatterns,
     genres,
     imports,
+    journal,
     library,
     loans,
     locations,
@@ -234,6 +241,7 @@ export const resources = {
     "file-patterns": deFilePatterns,
     genres: deGenres,
     imports: deImports,
+    journal: deJournal,
     library: deLibrary,
     loans: deLoans,
     locations: deLocations,
@@ -265,6 +273,7 @@ export const resources = {
     "file-patterns": frFilePatterns,
     genres: frGenres,
     imports: frImports,
+    journal: frJournal,
     library: frLibrary,
     loans: frLoans,
     locations: frLocations,
@@ -296,6 +305,7 @@ export const resources = {
     "file-patterns": esFilePatterns,
     genres: esGenres,
     imports: esImports,
+    journal: esJournal,
     library: esLibrary,
     loans: esLoans,
     locations: esLocations,
@@ -327,6 +337,7 @@ export const resources = {
     "file-patterns": itFilePatterns,
     genres: itGenres,
     imports: itImports,
+    journal: itJournal,
     library: itLibrary,
     loans: itLoans,
     locations: itLocations,
@@ -358,6 +369,7 @@ export const resources = {
     "file-patterns": nlFilePatterns,
     genres: nlGenres,
     imports: nlImports,
+    journal: nlJournal,
     library: nlLibrary,
     loans: nlLoans,
     locations: nlLocations,

@@ -1,0 +1,65 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Dein {{year}}",
+  titleOf: "{{year}} von {{name}}",
+  titleHousehold: "{{year}} im Haushalt",
+  chooseYear: "Jahr wählen",
+  earlier: "Früher",
+  everyone: "Alle zu Hause",
+  kinds: {
+    all: "Alle",
+    print: "Gedruckt",
+    ebook: "E-Books",
+    audiobook: "Hörbücher",
+  },
+  lede: {
+    you: "Du hast",
+    member: "{{name}} hat",
+    household: "Zusammen habt ihr",
+    print_one: "{{value}} gedrucktes Buch",
+    print_other: "{{value}} gedruckte Bücher",
+    ebook_one: "{{value}} E-Book",
+    ebook_other: "{{value}} E-Books",
+    unknown_one: "{{value}} Buch",
+    unknown_other: "{{value}} Bücher",
+    others_one: "{{value}} weiteres Buch",
+    others_other: "{{value}} weitere Bücher",
+    audiobook_one: "{{value}} Hörbuch",
+    audiobook_other: "{{value}} Hörbücher",
+    someAudiobooks: "Hörbücher",
+    pages_one: "{{value}} Seite",
+    pages_other: "{{value}} Seiten",
+    hours_one: "{{value}} Stunde",
+    hours_other: "{{value}} Stunden",
+    minutes_one: "{{value}} Minute",
+    minutes_other: "{{value}} Minuten",
+    read: "{{who}} {{books}} gelesen.",
+    readPages: "{{who}} {{books}} gelesen, insgesamt {{pages}}.",
+    heard: "{{who}} {{audiobooks}} gehört.",
+    heardTime: "{{who}} {{audiobooks}} gehört, insgesamt {{time}}.",
+    readHeard: "{{who}} {{books}} gelesen und {{audiobooks}} gehört.",
+    readHeardTime:
+      "{{who}} {{books}} gelesen und {{audiobooks}} gehört, insgesamt {{time}}.",
+    readPagesHeard:
+      "{{who}} {{books}} gelesen, insgesamt {{pages}}, und {{audiobooks}} gehört.",
+    readPagesHeardTime:
+      "{{who}} {{books}} gelesen, insgesamt {{pages}}, und {{audiobooks}} gehört, insgesamt {{time}}.",
+    bestMonth: "Die meisten Seiten waren im {{month}}.",
+    bestMonthBook:
+      "Die meisten Seiten waren im {{month}}, die meisten davon in „{{title}}“.",
+  },
+  shelf: {
+    rated_one: "{{count}} Stern",
+    rated_other: "{{count}} Sterne",
+    undated_one: "{{count}} Buch ohne Datum",
+    undated_other: "{{count}} Bücher ohne Datum",
+    asList: "Als Liste zeigen",
+    asShelf: "Als Regal zeigen",
+    listened: "{{length}} gehört",
+    emptyYet: "{{year}} ist noch nichts beendet.",
+    emptyYours:
+      "{{year}} ist noch nichts beendet. Das erste Buch, das du beendest, steht hier.",
+    emptyPast: "{{year}} wurde nichts beendet.",
+  },
+} satisfies Translation<"journal">;

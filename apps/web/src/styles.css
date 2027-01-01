@@ -100,6 +100,11 @@
   /* The same in both sets. */
   --color-amber: #f4a93b;
   --color-pine: #0f3529;
+  /* A shelf and what stands on it. */
+  --color-plank: light-dark(#d9c6a5, #4a3d2b);
+  --color-plank-shade: light-dark(#c3ab84, #36301f);
+  --color-device: #1a2320;
+  --color-device-edge: light-dark(transparent, #76857d);
   /*
    * Dims the page behind a dialog. Not overridden in the dark set: a fill of
    * the ink colour would lighten the dark page instead.
@@ -183,6 +188,7 @@
   --animate-menu-in:
     menu-in var(--d-snap) var(--ease-snap), fade-in var(--d-quick);
   --animate-thumb: thumb var(--d-snap) var(--ease-snap);
+  --animate-stand: stand var(--d-bounce) var(--ease-bounce) backwards;
   --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
@@ -283,6 +289,13 @@
       width: var(--from-width, 100%);
       height: var(--from-height, 100%);
       translate: var(--from-x, 0) var(--from-y, 0);
+    }
+  }
+  @keyframes stand {
+    from {
+      translate: 0 -60px;
+      rotate: 7deg;
+      opacity: 0;
     }
   }
   @keyframes added {
@@ -521,6 +534,8 @@
     --d-settle: 0.01ms;
     /* Runs for as long as it waits, so with a short time it would flicker. */
     --animate-pulse: none;
+    /* Each book waits for the one before it, which would leave gaps. */
+    --animate-stand: none;
     /* Of windows and menus the fade is left. */
     --animate-window-in: fade-in var(--d-quick);
     --animate-window-out: fade-out var(--d-quick) forwards;

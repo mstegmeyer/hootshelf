@@ -120,6 +120,8 @@ export const queryKeys = {
       ["statistics", userId ?? "household", year, today] as const,
     books: (userId: string | undefined, bar: object) =>
       ["statistics", "books", userId ?? "household", bar] as const,
+    journal: (userId: string | undefined, year: number, today: string) =>
+      ["statistics", "journal", userId ?? "household", year, today] as const,
   },
 
   uploads: {

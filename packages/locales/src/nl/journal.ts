@@ -1,0 +1,65 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Jouw {{year}}",
+  titleOf: "{{year}} van {{name}}",
+  titleHousehold: "{{year}} in huis",
+  chooseYear: "Kies een jaar",
+  earlier: "Eerder",
+  everyone: "Iedereen thuis",
+  kinds: {
+    all: "Alle",
+    print: "Gedrukt",
+    ebook: "E-books",
+    audiobook: "Luisterboeken",
+  },
+  lede: {
+    you: "Je hebt",
+    member: "{{name}} heeft",
+    household: "Samen hebben jullie",
+    print_one: "{{value}} gedrukt boek",
+    print_other: "{{value}} gedrukte boeken",
+    ebook_one: "{{value}} e-book",
+    ebook_other: "{{value}} e-books",
+    unknown_one: "{{value}} boek",
+    unknown_other: "{{value}} boeken",
+    others_one: "{{value}} ander boek",
+    others_other: "{{value}} andere boeken",
+    audiobook_one: "{{value}} luisterboek",
+    audiobook_other: "{{value}} luisterboeken",
+    someAudiobooks: "luisterboeken",
+    pages_one: "{{value}} pagina",
+    pages_other: "{{value}} pagina’s",
+    hours_one: "{{value}} uur",
+    hours_other: "{{value}} uur",
+    minutes_one: "{{value}} minuut",
+    minutes_other: "{{value}} minuten",
+    read: "{{who}} {{books}} gelezen.",
+    readPages: "{{who}} {{books}} gelezen, in totaal {{pages}}.",
+    heard: "{{who}} naar {{audiobooks}} geluisterd.",
+    heardTime: "{{who}} naar {{audiobooks}} geluisterd, in totaal {{time}}.",
+    readHeard: "{{who}} {{books}} gelezen en naar {{audiobooks}} geluisterd.",
+    readHeardTime:
+      "{{who}} {{books}} gelezen en naar {{audiobooks}} geluisterd, in totaal {{time}}.",
+    readPagesHeard:
+      "{{who}} {{books}} gelezen, in totaal {{pages}}, en naar {{audiobooks}} geluisterd.",
+    readPagesHeardTime:
+      "{{who}} {{books}} gelezen, in totaal {{pages}}, en naar {{audiobooks}} geluisterd, in totaal {{time}}.",
+    bestMonth: "De meeste pagina’s waren in {{month}}.",
+    bestMonthBook:
+      "De meeste pagina’s waren in {{month}}, de meeste daarvan in “{{title}}”.",
+  },
+  shelf: {
+    rated_one: "{{count}} ster",
+    rated_other: "{{count}} sterren",
+    undated_one: "{{count}} boek zonder datum",
+    undated_other: "{{count}} boeken zonder datum",
+    asList: "Als lijst tonen",
+    asShelf: "Als plank tonen",
+    listened: "{{length}} geluisterd",
+    emptyYet: "Nog niets uitgelezen in {{year}}.",
+    emptyYours:
+      "Nog niets uitgelezen in {{year}}. Het eerste boek dat je uitleest, staat hier.",
+    emptyPast: "Niets uitgelezen in {{year}}.",
+  },
+} satisfies Translation<"journal">;

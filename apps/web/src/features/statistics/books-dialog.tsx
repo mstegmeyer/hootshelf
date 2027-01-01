@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { useFormat } from "../../lib/format";
-import { BookCover } from "../books/book-cover";
-import { FormatIcon } from "../books/format-icon";
+import { useIsCleared } from "../reading/clear-status";
+import { BookRow } from "./book-row";
 import { type Bar, barBooksQuery } from "./queries";
 
 /**
@@ -22,10 +21,15 @@ export function BooksDialog({
   bar: Bar;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(["statistics", "common", "library"]);
+  const { t } = useTranslation(["statistics", "common"]);
   const format = useFormat();
   const list = useRef<HTMLDivElement>(null);
   const query = useQuery(barBooksQuery(userId, bar));
+  const isCleared = useIsCleared();
+  const items = (query.data ?? []).filter(
+    ({ readingId }) =>
+      !readingId || !isCleared({ id: readingId, status: "read" }),
+  );
   const monthName = (year: number, month: number) =>
     format.monthYear(new Date(year, month - 1));
   const title = () => {
@@ -61,61 +65,23 @@ export function BooksDialog({
               error={query.error}
               onRetry={() => void query.refetch()}
             />
-          ) : query.data?.length === 0 ? (
+          ) : query.data && items.length === 0 ? (
             <p className="text-ink-muted text-sm">{t("finished.empty")}</p>
           ) : (
             <ul className="flex flex-col gap-3">
-              {query.data?.map((item) => (
+              {items.map((item) => (
                 <li key={item.readingId ?? `${item.user.id} ${item.book.id}`}>
-                  <Link
-                    to="/books/$bookId"
-                    params={{ bookId: item.book.id }}
-                    onClick={onClose}
-                    className="flex min-w-0 items-center gap-3 rounded-lg text-ink no-underline hover:text-ink [&:hover_.title]:underline"
-                  >
-                    <BookCover
-                      id={item.book.id}
-                      title={item.book.title}
-                      authors={item.book.authors}
-                      imageUrl={item.book.thumbnailUrl}
-                      size="spine"
-                      className="h-12 w-8"
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="title truncate font-semibold text-sm leading-5">
-                        {item.book.title}
-                      </span>
-                      {item.book.authors.length > 0 && (
-                        <span className="truncate text-ink-muted text-[13px] leading-[18px]">
-                          {item.book.authors.join(", ")}
-                        </span>
-                      )}
-                      {userId === undefined && (
-                        <span className="truncate text-ink-muted text-xs leading-[18px]">
-                          {t("finished.readBy", { name: item.user.name })}
-                        </span>
-                      )}
-                    </span>
-                    {item.amount !== undefined && (
-                      <span className="shrink-0 font-semibold text-[13px] tabular-nums leading-[18px]">
-                        {amountText(item.amount)}
-                      </span>
-                    )}
-                    {bar.kind !== "format" && (
-                      // As wide without an icon, so that the columns line up.
-                      <span className="flex w-5 shrink-0 justify-end">
-                        {item.format && (
-                          <FormatIcon
-                            format={item.format}
-                            label={t(`library:format.${item.format}`)}
-                            size={19}
-                            strokeWidth={1.8}
-                            className="text-ink-muted"
-                          />
-                        )}
-                      </span>
-                    )}
-                  </Link>
+                  <BookRow
+                    item={item}
+                    namesReader={userId === undefined}
+                    showsFormat={bar.kind !== "format"}
+                    amount={
+                      item.amount === undefined
+                        ? undefined
+                        : amountText(item.amount)
+                    }
+                    onOpen={onClose}
+                  />
                 </li>
               ))}
             </ul>

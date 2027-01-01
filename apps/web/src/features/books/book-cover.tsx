@@ -52,7 +52,7 @@ export const coverColors = [
 ];
 
 export function coverColor(seed: string) {
-  return coverColors[coverColorIndex(seed, coverColors.length)];
+  return coverColors[coverColorIndex(seed, coverColors.length)] as string;
 }
 
 function placeColor(id: string, imageUrl: string | null) {

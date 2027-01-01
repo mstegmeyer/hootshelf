@@ -1,0 +1,65 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Votre année {{year}}",
+  titleOf: "{{name}} en {{year}}",
+  titleHousehold: "Le foyer en {{year}}",
+  chooseYear: "Choisir une année",
+  earlier: "Avant",
+  everyone: "Tout le foyer",
+  kinds: {
+    all: "Tous",
+    print: "Imprimés",
+    ebook: "E-books",
+    audiobook: "Livres audio",
+  },
+  lede: {
+    you: "Vous avez",
+    member: "{{name}} a",
+    household: "Ensemble, vous avez",
+    print_one: "{{value}} livre imprimé",
+    print_other: "{{value}} livres imprimés",
+    ebook_one: "{{value}} e-book",
+    ebook_other: "{{value}} e-books",
+    unknown_one: "{{value}} livre",
+    unknown_other: "{{value}} livres",
+    others_one: "{{value}} autre livre",
+    others_other: "{{value}} autres livres",
+    audiobook_one: "{{value}} livre audio",
+    audiobook_other: "{{value}} livres audio",
+    someAudiobooks: "des livres audio",
+    pages_one: "{{value}} page",
+    pages_other: "{{value}} pages",
+    hours_one: "{{value}} heure",
+    hours_other: "{{value}} heures",
+    minutes_one: "{{value}} minute",
+    minutes_other: "{{value}} minutes",
+    read: "{{who}} lu {{books}}.",
+    readPages: "{{who}} lu {{books}}, {{pages}} en tout.",
+    heard: "{{who}} écouté {{audiobooks}}.",
+    heardTime: "{{who}} écouté {{audiobooks}} pendant {{time}}.",
+    readHeard: "{{who}} lu {{books}} et écouté {{audiobooks}}.",
+    readHeardTime:
+      "{{who}} lu {{books}} et écouté {{audiobooks}} pendant {{time}}.",
+    readPagesHeard:
+      "{{who}} lu {{books}}, {{pages}} en tout, et écouté {{audiobooks}}.",
+    readPagesHeardTime:
+      "{{who}} lu {{books}}, {{pages}} en tout, et écouté {{audiobooks}} pendant {{time}}.",
+    bestMonth: "Le plus grand nombre de pages a été lu en {{month}}.",
+    bestMonthBook:
+      "Le plus grand nombre de pages a été lu en {{month}}, la plupart dans « {{title}} ».",
+  },
+  shelf: {
+    rated_one: "{{count}} étoile",
+    rated_other: "{{count}} étoiles",
+    undated_one: "{{count}} livre sans date",
+    undated_other: "{{count}} livres sans date",
+    asList: "Afficher la liste",
+    asShelf: "Afficher l’étagère",
+    listened: "{{length}} d’écoute",
+    emptyYet: "Rien de terminé pour l’instant en {{year}}.",
+    emptyYours:
+      "Rien de terminé pour l’instant en {{year}}. Le premier livre que vous terminerez aura sa place ici.",
+    emptyPast: "Rien de terminé en {{year}}.",
+  },
+} satisfies Translation<"journal">;

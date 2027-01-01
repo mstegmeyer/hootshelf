@@ -1,0 +1,503 @@
+import type { Page } from "@playwright/test";
+import { createBook } from "../catalogue.ts";
+import {
+  createMember,
+  december,
+  expect,
+  setupAdmin,
+  stopClock,
+  test,
+} from "../fixtures.ts";
+import {
+  addProgress,
+  addTimeProgress,
+  finishBook,
+  rateBook,
+  setStatus,
+  signIn,
+} from "../reading.ts";
+
+const hour = 3_600_000;
+const year = december.getFullYear();
+
+const shelf = (page: Page) =>
+  page.getByRole("region", {
+    name: new RegExp(`^(Your|Ben’s|The h).*${year}`),
+  });
+const month = (page: Page, name: string) =>
+  shelf(page).getByRole("list", { name, exact: true });
+const kinds = (page: Page) => page.getByRole("group", { name: "Format" });
+const years = (page: Page) =>
+  page.getByRole("group", { name: "Choose a year" });
+const whose = (page: Page) =>
+  page.getByRole("combobox", { name: "Whose reading" });
+/** What fades and moves of a book on the shelf. */
+const spine = (page: Page, title: string) =>
+  shelf(page).getByRole("link", { name: title }).locator("> *");
+
+/** Dune in print and Emma as an audiobook in March, Kindred as an e-book in May. */
+async function threeKinds(page: Page) {
+  const dune = await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    pageCount: 412,
+    copy: {},
+  });
+  const kindred = await createBook(page, {
+    title: "Kindred",
+    authors: ["Octavia E. Butler"],
+    pageCount: 288,
+    copy: {},
+  });
+  const emma = await createBook(page, {
+    title: "Emma",
+    duration: 16 * hour,
+    copy: {},
+  });
+  await finishBook(page.request, dune.id, `${year}-03-03`);
+  await rateBook(page.request, dune.id, 5, null, "print");
+  await finishBook(page.request, kindred.id, `${year}-05-20`);
+  await rateBook(page.request, kindred.id, null, null, "ebook");
+  await setStatus(page.request, emma.id, "reading", `${year}-03-01`);
+  await addTimeProgress(page.request, emma.id, `${year}-03-10`, 16 * hour);
+  await finishBook(page.request, emma.id, `${year}-03-28`);
+  await rateBook(page.request, emma.id, 4, null, "audiobook");
+  return { dune, kindred, emma };
+}
+
+test("the finished books stand in their months, told apart by their type", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.goto("/journal");
+  await expect(page).toHaveTitle(`Your ${year} · Hootshelf`);
+  await expect(
+    page.getByRole("heading", { name: String(year), level: 1 }),
+  ).toBeVisible();
+
+  const march = month(page, "March").getByRole("link");
+  await expect(march).toHaveCount(2);
+  await expect(march.first()).toHaveAccessibleName(
+    "Dune, Frank Herbert, Print, 5 stars, March 3",
+  );
+  await expect(march.last()).toHaveAccessibleName(
+    "Emma, Audiobook, 4 stars, March 28",
+  );
+  await expect(month(page, "May").getByRole("link")).toHaveAccessibleName(
+    "Kindred, Octavia E. Butler, E-book, May 20",
+  );
+  await expect(
+    page.getByText(
+      "You read 1 printed book and 1 e-book, 700 pages in all, and listened to 1 audiobook for 16 hours. Most pages were in March, most of them in “Dune”.",
+    ),
+  ).toBeVisible();
+
+  await march.first().click();
+  await expect(
+    page.getByRole("heading", { name: "Dune", level: 1 }),
+  ).toBeVisible();
+});
+
+test("choosing a type fades the other books and moves none", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.goto("/journal");
+  await expect(kinds(page).getByRole("button")).toHaveText([
+    "All3",
+    "Print1",
+    "E-books1",
+    "Audiobooks1",
+  ]);
+  const books = shelf(page).getByRole("link");
+  await expect(books).toHaveCount(3);
+  const lefts = () =>
+    books.evaluateAll((links) =>
+      links.map((link) => (link as HTMLElement).offsetLeft),
+    );
+  const before = await lefts();
+
+  await kinds(page).getByRole("button", { name: "E-books" }).click();
+  await expect(page).toHaveURL(/kind=ebook/);
+  await expect(books).toHaveCount(3);
+  await expect(spine(page, "Kindred")).toHaveCSS("opacity", "1");
+  await expect(spine(page, "Dune")).toHaveCSS("opacity", "0.2");
+  await expect(spine(page, "Emma")).toHaveCSS("opacity", "0.2");
+  expect(await lefts()).toEqual(before);
+
+  await kinds(page).getByRole("button", { name: "E-books" }).click();
+  await expect(spine(page, "Dune")).toHaveCSS("opacity", "1");
+  await expect(page).not.toHaveURL(/kind=/);
+});
+
+test("the year is in the address, and a type it has no book of fades none", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  const stoner = await createBook(page, { title: "Stoner", copy: {} });
+  await finishBook(page.request, stoner.id, `${year - 1}-07-01`);
+  await rateBook(page.request, stoner.id, null, null, "print");
+
+  await page.goto("/journal?kind=ebook");
+  await years(page)
+    .getByRole("button", { name: String(year - 1) })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`year=${year - 1}`));
+  await page.reload();
+  const past = page.getByRole("region", { name: `Your ${year - 1}` });
+  const book = past.getByRole("link", { name: "Stoner" });
+  await expect(book.locator("> *")).toHaveCSS("opacity", "1");
+  await expect(
+    kinds(page).getByRole("button", { name: "All" }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  await years(page)
+    .getByRole("button", { name: String(year) })
+    .click();
+  await expect(page).not.toHaveURL(/year=/);
+  await expect(spine(page, "Dune")).toHaveCSS("opacity", "0.2");
+});
+
+test("the books of a year stay until those of the next are there", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  const stoner = await createBook(page, { title: "Stoner", copy: {} });
+  await finishBook(page.request, stoner.id, `${year - 1}-07-01`);
+  await page.goto("/journal");
+  await expect(shelf(page).getByRole("link")).toHaveCount(3);
+
+  const answer = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/statistics/finished?*`, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await years(page)
+    .getByRole("button", { name: String(year - 1) })
+    .click();
+  await expect(shelf(page)).toHaveAttribute("aria-busy", "true");
+  await expect(shelf(page).getByRole("link")).toHaveCount(3);
+  await expect(
+    page.getByRole("heading", { name: String(year), level: 1 }),
+  ).toBeVisible();
+
+  answer.resolve();
+  await expect(
+    page.getByRole("heading", { name: String(year - 1), level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: `Your ${year - 1}` }).getByRole("link"),
+  ).toHaveCount(1);
+});
+
+test("the journal of a member and of everyone at home", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const owned = await createBook(page, {
+    title: "Stoner",
+    pageCount: 300,
+    copy: {},
+  });
+  const outside = await createBook(page, {
+    title: "Kindred",
+    pageCount: 200,
+    wantToRead: true,
+  });
+  const current = await createBook(page, {
+    title: "Dune",
+    pageCount: 100,
+    copy: {},
+  });
+  await finishBook(page.request, owned.id, `${year}-01-10`);
+  await finishBook(page.request, outside.id, `${year}-01-20`);
+  await rateBook(page.request, owned.id, 5);
+  await rateBook(page.request, outside.id, 4);
+  await setStatus(page.request, current.id, "reading", `${year}-01-05`);
+  await addProgress(page.request, current.id, `${year}-01-05`, 40);
+
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await finishBook(ben, owned.id, `${year}-02-03`);
+  await rateBook(ben, owned.id, 2);
+  await ben.dispose();
+
+  await page.goto("/journal");
+  await expect(
+    page.getByText("You read 1 printed book and 1 other book, 540 pages"),
+  ).toBeVisible();
+  await expect(month(page, "January").getByRole("link")).toHaveCount(2);
+  await expect(
+    kinds(page).getByRole("button", { name: "Not specified" }),
+  ).toHaveText("Not specified1");
+
+  await whose(page).selectOption("Ben");
+  await expect(page).toHaveURL(/who=/);
+  await expect(
+    page.getByText("Ben read 1 printed book, 300 pages"),
+  ).toBeVisible();
+  await expect(month(page, "February").getByRole("link")).toHaveAccessibleName(
+    "Stoner, Print, 2 stars, February 3",
+  );
+  await page.reload();
+  await expect(whose(page)).toContainText("Ben");
+  await expect(
+    page.getByText("Ben read 1 printed book, 300 pages"),
+  ).toBeVisible();
+
+  await whose(page).selectOption("Everyone at home");
+  await expect(
+    page.getByText(
+      "Together, you read 2 printed books and 1 other book, 840 pages",
+    ),
+  ).toBeVisible();
+  await expect(shelf(page).getByRole("link")).toHaveCount(3);
+  await expect(month(page, "February").getByRole("link")).toHaveAccessibleName(
+    "Stoner, Print, 2 stars, February 3, Read by Ben",
+  );
+});
+
+test("the year and everyone at home work without the members", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  // Unlike a 5xx, this is not retried.
+  await page.route("**/api/v1/statistics/members", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await page.goto("/journal");
+  await whose(page).selectOption("Everyone at home");
+  await expect(page.getByText("Together, you read 1 printed")).toBeVisible();
+  await whose(page).selectOption("Mara");
+  await expect(page.getByText("You read 1 printed")).toBeVisible();
+});
+
+test("a month and the books without a date open as lists", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  const stoner = await createBook(page, { title: "Stoner", copy: {} });
+  await finishBook(page.request, stoner.id, null);
+
+  await page.goto("/journal");
+  await shelf(page)
+    .getByRole("button", { name: /^March/ })
+    .click();
+  const march = page.getByRole("dialog", { name: `Finished in March ${year}` });
+  const dune = march.getByRole("link", { name: /Dune/ });
+  await expect(dune).toContainText("March 3");
+  await expect(dune.getByRole("img", { name: "5 of 5 stars" })).toBeVisible();
+  await expect(dune.getByRole("img", { name: "Print" })).toBeVisible();
+  await march.getByRole("button", { name: "Close" }).click();
+  await expect(march).toHaveCount(0);
+
+  await page.getByRole("button", { name: "1 book without a date" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Finished without a date" })
+      .getByRole("listitem"),
+  ).toHaveText([/Stoner/]);
+});
+
+test("the shelf shows as a list, also the next time", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.goto("/journal");
+  await page.getByRole("button", { name: "Show as a list" }).click();
+  await expect(
+    month(page, "March").getByRole("listitem").filter({ hasText: "Dune" }),
+  ).toContainText("Frank Herbert");
+
+  await page.reload();
+  await expect(month(page, "May").getByRole("listitem")).toHaveText([
+    /Kindred/,
+  ]);
+  await kinds(page).getByRole("button", { name: "Audiobooks" }).click();
+  await expect(shelf(page).getByRole("listitem")).toHaveText([/Emma/]);
+
+  await page.getByRole("button", { name: "Show as a shelf" }).click();
+  await expect(shelf(page).getByRole("link")).toHaveCount(3);
+});
+
+test("a read that is being cleared is not on the shelf, a book that leaves the library is", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const { dune, kindred } = await threeKinds(page);
+  // The copies go without a question, and both wait ten seconds.
+  await page.goto("/journal");
+  await shelf(page).getByRole("link", { name: "Dune" }).click();
+  await page.getByRole("button", { name: "More about your reading" }).click();
+  await page.getByRole("menuitem", { name: "Clear status" }).click();
+  await page.goBack();
+  await expect(shelf(page).getByRole("link")).toHaveCount(2);
+  await expect(kinds(page).getByRole("button", { name: "All" })).toHaveText(
+    "All2",
+  );
+  await expect(page.getByText(/^You read 1 e-book, .* Dune/)).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("You read 1 e-book, 288 pages")).toBeVisible();
+  expect(
+    (await page.request.get(`/api/v1/reading/books/${dune.id}`)).ok(),
+  ).toBe(true);
+
+  const res = await page.request.post("/api/v1/books/remove", {
+    data: { bookIds: [kindred.id] },
+  });
+  expect(res.status()).toBe(200);
+  await page.reload();
+  await expect(
+    shelf(page).getByRole("link", { name: "Kindred" }),
+  ).toBeVisible();
+});
+
+test("a year without books has its empty board", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await page.goto("/journal");
+  await expect(
+    page.getByText(
+      `Nothing finished yet in ${year}. The first book you finish stands here.`,
+    ),
+  ).toBeVisible();
+  await expect(shelf(page).getByText("Dec", { exact: true })).toBeVisible();
+  await expect(kinds(page)).toHaveCount(0);
+
+  await page.goto(`/journal?year=${year - 3}`);
+  await expect(
+    page.getByText(`Nothing finished in ${year - 3}.`),
+  ).toBeVisible();
+});
+
+test("an error stays on the shelf and can be tried again", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.route(
+    "**/api/v1/statistics/finished?*",
+    (route) => route.fulfill({ status: 404 }),
+    { times: 1 },
+  );
+  await page.goto("/journal");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(years(page).or(whose(page)).first()).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(shelf(page).getByRole("link")).toHaveCount(3);
+});
+
+/** Four books a month, "Book 1" to "Book 48"; those of January are e-books. */
+async function fullYear(page: Page) {
+  for (let at = 0; at < 48; at += 1) {
+    const book = await createBook(page, {
+      title: `Book ${at + 1}`,
+      pageCount: 600,
+      copy: {},
+    });
+    const inMonth = String(Math.floor(at / 4) + 1).padStart(2, "0");
+    await finishBook(
+      page.request,
+      book.id,
+      `${year}-${inMonth}-0${(at % 4) + 1}`,
+    );
+    if (at < 4) await rateBook(page.request, book.id, null, null, "ebook");
+  }
+}
+
+test("the shelf scrolls by itself, starts at this month and follows the focus", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await fullYear(page);
+  await page.goto("/journal");
+  const first = shelf(page).getByRole("link", { name: "Book 1," });
+  const last = shelf(page).getByRole("link", { name: "Book 48," });
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(first).not.toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  await first.focus();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 1 });
+
+  // The e-books are all in January, out of sight.
+  await kinds(page).getByRole("button", { name: "E-books" }).click();
+  await expect(first).toBeInViewport({ ratio: 1 });
+});
+
+test.describe("with motion", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("the figures run to those of another year while the old books fade", async ({
+    page,
+  }) => {
+    await stopClock(page, december);
+    await setupAdmin(page);
+    await threeKinds(page);
+    const stoner = await createBook(page, {
+      title: "Stoner",
+      pageCount: 300,
+      copy: {},
+    });
+    await finishBook(page.request, stoner.id, `${year - 1}-03-01`);
+    await rateBook(page.request, stoner.id, null, null, "print");
+    await page.goto("/journal");
+    await expect(shelf(page).getByRole("link")).toHaveCount(3);
+
+    await years(page)
+      .getByRole("button", { name: String(year - 1) })
+      .click();
+    await expect(
+      page.getByText("You read 1 printed book, 300 pages in all.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    const march = page
+      .getByRole("region", { name: `Your ${year - 1}` })
+      .getByRole("listitem")
+      .filter({ hasText: "Mar" });
+    await expect(march.getByText("300", { exact: true })).toBeVisible();
+    await expect(march.locator("a")).toHaveCount(1);
+  });
+
+  test("the way back from a book leads to its place on the shelf", async ({
+    page,
+  }) => {
+    await stopClock(page, december);
+    await setupAdmin(page);
+    await fullYear(page);
+    await page.goto("/journal");
+    const book = shelf(page).getByRole("link", { name: "Book 20," });
+    await book.scrollIntoViewIfNeeded();
+    await expect(book).toBeInViewport({ ratio: 1 });
+    await book.click();
+    await expect(page.getByRole("heading", { name: "Book 20" })).toBeVisible();
+    await page.goBack();
+    await expect(shelf(page).getByRole("link")).toHaveCount(48);
+    await expect(book).toBeInViewport({ ratio: 1 });
+    await expect(
+      shelf(page).getByRole("link", { name: "Book 48," }),
+    ).not.toBeInViewport();
+  });
+});

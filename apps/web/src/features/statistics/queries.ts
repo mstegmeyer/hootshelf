@@ -10,8 +10,15 @@ export const membersQuery = queryOptions({
 
 /**
  * Statistics of one user, or of the household when `userId` is missing. The
- * per-day figures count the days of `year` up to the browser's today.
+ * per-day figures count the days of `year` up to the browser's `today`.
  */
+export const fetchStatistics = (
+  userId: string | undefined,
+  year: number,
+  today: string,
+) =>
+  unwrap(api.statistics.$get({ query: { userId, year: String(year), today } }));
+
 export const statisticsQuery = (
   userId: string | undefined,
   year: number,
@@ -19,12 +26,7 @@ export const statisticsQuery = (
 ) =>
   queryOptions({
     queryKey: queryKeys.statistics.report(userId, year, today),
-    queryFn: () =>
-      unwrap(
-        api.statistics.$get({
-          query: { userId, year: String(year), today },
-        }),
-      ),
+    queryFn: () => fetchStatistics(userId, year, today),
   });
 
 /** A bar of a chart, whose books a dialog shows; a `month` is 1 to 12. */
@@ -40,7 +42,8 @@ export type Bar =
   | { kind: "undated" }
   | { kind: "pages" | "time"; year: number; month: number };
 
-type BarBook = {
+export type BarBook = {
+  /** Of a finished read, as are `endedOn` and `rating`. */
   readingId?: string;
   user: { id: string; name: string };
   book: {
@@ -50,11 +53,13 @@ type BarBook = {
     thumbnailUrl: string | null;
   };
   format: ReadFormat | null;
+  endedOn?: string;
+  rating?: number | null;
   /** Pages or milliseconds, behind a bar that counts these. */
   amount?: number;
 };
 
-async function booksBehind(
+export async function booksBehind(
   userId: string | undefined,
   bar: Bar,
 ): Promise<{ items: BarBook[] }> {
