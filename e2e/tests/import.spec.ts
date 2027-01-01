@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
-import { coverBehind } from "../catalogue.ts";
+import { coverBehind, createBook } from "../catalogue.ts";
 import {
   contentsRow,
   expect,
@@ -257,6 +257,57 @@ test("the import folder is read again after leaving what came of an import", asy
     page.getByRole("listitem").filter({ hasText: "Second Import" }),
   ).toBeVisible();
   await expect(page.getByText("1 book imported.")).toBeHidden();
+});
+
+test("the page's end stays where it is when the word of an ended import goes", async ({
+  page,
+  ebookDir,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  for (let i = 10; i < 40; i++) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "first.epub"),
+    buildEpub({ title: "First Import", authors: ["Ada Author"] }),
+  );
+  let goOn = () => {};
+  const held = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  await page.route("**/api/v1/uploads/import-batch", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.goto("/settings/import-ebooks");
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Library", exact: true }).click();
+  goOn();
+  const ended = menu.getByRole("button", { name: "Import finished" });
+  await expect(ended).toBeVisible();
+  await expect(page.getByRole("link", { name: /First Import/ })).toBeVisible();
+
+  const last = page.getByRole("link", { name: /Book 10/ });
+  const bottom = () =>
+    last.evaluate((link) => link.getBoundingClientRect().bottom);
+  await expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(200);
+    const left = await page.evaluate(
+      () => document.documentElement.scrollHeight - innerHeight - scrollY,
+    );
+    expect(left).toBeLessThan(1);
+  }).toPass();
+  const before = await bottom();
+  await page.clock.fastForward(61_000);
+  await expect(ended).toBeHidden();
+  // The page gets its room a frame later.
+  await page.waitForTimeout(200);
+  expect(await bottom()).toBe(before);
 });
 
 test("a large import folder is offered as a whole", async ({

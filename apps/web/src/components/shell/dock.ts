@@ -29,50 +29,55 @@ function set(name: string, value: number) {
   if (style.getPropertyValue(name) !== length) style.setProperty(name, length);
 }
 
+const heights: Record<Part, number> = { dock: 0, bar: 0, toast: 0 };
+
 /**
- * A message leaves by itself. At the page's end the page would slide down with
- * it, away from under a finger, so its room stays until the page is scrolled.
+ * A message leaves by itself, and so does the word that something is done. At
+ * the page's end the page would slide down with them, away from under a finger,
+ * so their room stays until the page is scrolled.
  */
-function measureToast() {
+function giveRoom() {
   const { scrollHeight, style } = document.documentElement;
-  const height = highest("toast", heightOf);
-  const given = Number.parseFloat(style.getPropertyValue("--toast")) || 0;
-  const end = Math.max(0, scrollHeight - innerHeight - (given - height));
-  if (height < given && scrollY > end) {
-    addEventListener("scroll", measureToast, { passive: true, once: true });
+  const room = heights.dock + heights.bar + heights.toast;
+  const given = Number.parseFloat(style.getPropertyValue("--page-end")) || 0;
+  const end = Math.max(0, scrollHeight - innerHeight - (given - room));
+  if (room < given && scrollY > end) {
+    addEventListener("scroll", giveRoom, { passive: true, once: true });
   } else {
-    set("--toast", height);
+    set("--page-end", room);
   }
 }
 
-const measure: Record<Part, () => void> = {
-  dock: () => set("--dock", highest("dock", topOf)),
-  bar: () => set("--bar", highest("bar", heightOf)),
-  toast: measureToast,
-};
+function measure(...parts: Part[]) {
+  for (const part of parts) {
+    heights[part] = highest(part, part === "dock" ? topOf : heightOf);
+  }
+  set("--dock", heights.dock);
+  set("--bar", heights.bar);
+  giveRoom();
+}
 
 let observer: ResizeObserver | undefined;
 
 /**
  * For the `ref` of what stands there. `--dock` is how far the top of the dock
- * is from the bottom of the window, `--bar` and `--toast` are heights, 0
- * without one: whatever has to keep clear counts from these.
+ * is from the bottom of the window and `--bar` a height, 0 without one: what
+ * stands above them counts from these. `--page-end` is the room for all three
+ * at the end of the page.
  */
 export function useDock(part: Part): RefCallback<HTMLElement> {
   return useCallback(
     (element) => {
       if (!element) return;
-      observer ??= new ResizeObserver(() => {
-        for (const part of Object.values(measure)) part();
-      });
+      observer ??= new ResizeObserver(() => measure("dock", "bar", "toast"));
       standing[part].add(element);
       observer.observe(element);
       // Only its own: the others may be half drawn now, and not change again.
-      measure[part]();
+      measure(part);
       return () => {
         standing[part].delete(element);
         observer?.unobserve(element);
-        measure[part]();
+        measure(part);
       };
     },
     [part],

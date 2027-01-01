@@ -443,7 +443,8 @@
   /* What stands at the bottom of the window, as `components/shell/dock.ts` measures it. */
   --dock: 0px;
   --bar: 0px;
-  --toast: 0px;
+  /* The room that the page leaves for it at its end. */
+  --page-end: 0px;
   /* From the edges of the window to the page's sheet, which fills it on phones. */
   --sheet-top: env(safe-area-inset-top);
   --sheet-right: 0px;
@@ -451,7 +452,7 @@
   --sheet-left: 0px;
   /* The Tab key leads to nothing that is hidden at the edges. */
   scroll-padding-top: calc(var(--sheet-top) + 12px);
-  scroll-padding-bottom: calc(var(--dock) + var(--bar) + var(--toast) + 12px);
+  scroll-padding-bottom: calc(var(--page-end) + 12px);
 
   /* As long as `--d-settle`, which reduced motion cuts: here nothing moves. */
   transition: --room 520ms var(--ease-settle);

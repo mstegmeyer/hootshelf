@@ -175,7 +175,7 @@ function Shell() {
       <main
         id="main"
         tabIndex={-1}
-        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--dock)+var(--bar)+var(--toast)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
+        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--page-end)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
       >
         <InShellContext value={true}>
           <Outlet />
