@@ -4,20 +4,14 @@ import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { useCard } from "../shell/card.ts";
-import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
+import { SecondaryButton } from "../shell/form-controls.tsx";
+import { SendAndCopy } from "../shell/send-and-copy.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
 
 /**
@@ -106,8 +100,7 @@ export function PasswordField({
 
 /**
  * What a member needs to sign in, shown once after an admin added them or
- * reset their password, with the system share sheet to hand them over. The
- * password is kept nowhere else.
+ * reset their password, to send or copy. The password is kept nowhere else.
  */
 export function SignInDetailsSheet({
   name,
@@ -133,22 +126,19 @@ export function SignInDetailsSheet({
     { label: t("detailsPassword"), value: password },
   ];
 
-  const share = () => {
-    void Share.share({ message }).catch(() => {});
-  };
-
   return (
     <SheetContent
       title={t("detailsTitle", { name })}
       footer={
         <>
-          <PrimaryButton label={t("detailsShare")} onPress={share} />
-          <SecondaryButton label={t("done")} onPress={onDone} />
+          <SendAndCopy message={message} copied={message} />
+          <Text style={styles.once}>{t("shownOnce")}</Text>
+          <SecondaryButton label={t("sent")} onPress={onDone} />
         </>
       }
     >
       {notice && <AlertText style={styles.notice}>{notice}</AlertText>}
-      <Text style={styles.intro}>{t("detailsIntro")}</Text>
+      <Text style={styles.intro}>{t("signsInNow", { name })}</Text>
       <View style={[styles.card, useCard()]}>
         {rows.map((row) => (
           <View key={row.label} style={styles.detailRow}>
@@ -210,6 +200,12 @@ const themedStyles = themed((colors) =>
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     notice: { fontSize: 15, lineHeight: 22, color: colors.ink },
     intro: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
+    once: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.inkMuted,
+      textAlign: "center",
+    },
     card: {
       gap: 12,
       padding: 16,

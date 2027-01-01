@@ -256,6 +256,7 @@ export default function RootLayout() {
             />
             <Stack.Screen name="user" options={changeSheet} />
             <Stack.Screen name="reset-password" options={changeSheet} />
+            <Stack.Screen name="remove-user" options={changeSheet} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="connect" options={{ contentStyle: ground }} />

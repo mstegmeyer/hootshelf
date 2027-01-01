@@ -25,7 +25,6 @@ export default {
   detailsEmail: "E-mail",
   detailsPassword: "Mot de passe",
   detailsCopy: "Copier",
-  detailsShare: "Partager",
   detailsCopied: "Identifiants copiés",
   detailsCopyFailed:
     "Les identifiants n’ont pas pu être copiés. Le texte est sélectionné : copiez-le vous-même.",
@@ -67,6 +66,18 @@ export default {
     intro: "Elles pourront la changer plus tard.",
     demo: "Ce réglage ne peut pas être modifié dans la démo.",
   },
+  signsInNow:
+    "{{name}} peut maintenant se connecter. Envoyez ceci à {{name}} :",
+  shownOnce: "Cela ne s’affiche qu’une fois.",
+  sent: "Je l’ai envoyé",
+  choosePassword: "Choisir le mot de passe vous-même",
+  addNamed: "Ajouter {{name}}",
+  emailInUse: "Cette adresse e-mail est déjà utilisée.",
+  removeAccount:
+    "Le compte de {{name}} est supprimé, avec l’historique de lecture, les étoiles, les notes, les signets et la liste d’envies.",
+  removeStays:
+    "Les livres de la bibliothèque, les emplacements et les prêts restent.",
+  removeKeep: "Garder {{name}}",
   loadMore: "Charger plus",
   menu: "Options pour {{name}}",
   done: "OK",

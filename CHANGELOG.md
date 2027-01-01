@@ -44,6 +44,7 @@ Older versions are described on the
 - **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
 - **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
+- **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 

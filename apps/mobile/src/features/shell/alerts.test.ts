@@ -26,7 +26,7 @@ const questions = {
   "features/wishlist/household-wishlists.tsx": 1,
   // A new link, with which the one sent before stops working.
   "features/wishlist/share-sheet.tsx": 1,
-  // Admin rights, and removing a user.
+  // Admin rights. Removing a user is a sheet.
   "features/you/household-tab.tsx": 1,
   // Every download at once.
   "features/you/this-phone-tab.tsx": 1,

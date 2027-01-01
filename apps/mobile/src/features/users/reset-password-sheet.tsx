@@ -35,6 +35,8 @@ function ResetPassword({ user: { id, name, email } }: { user: ListedUser }) {
           json: { password: nextPassword, revokeKeys },
         }),
       ),
+    // It holds the password, which is kept no longer than the sheet.
+    gcTime: 0,
   });
 
   if (reset.isSuccess) {

@@ -133,22 +133,6 @@ function useUserMenu() {
     await queryClient.invalidateQueries({ queryKey: usersKey });
   };
 
-  const confirm = (
-    title: string,
-    text: string,
-    submit: string,
-    action: () => void,
-    destructive = false,
-  ) =>
-    Alert.alert(title, text, [
-      { text: t("common:form.cancel"), style: "cancel" },
-      {
-        text: submit,
-        style: destructive ? "destructive" : "default",
-        onPress: action,
-      },
-    ]);
-
   return (member: Member) => {
     // Offline the role is not known; the actions are dimmed then anyway.
     const role = member.role === "admin" ? "member" : "admin";
@@ -171,17 +155,22 @@ function useUserMenu() {
           label: t(roleKey),
           disabled: !reachable || !member.role,
           onPress: () =>
-            confirm(
+            Alert.alert(
               t(`${roleKey}Title`, { name: member.name }),
               t(`${roleKey}Text`, { name: member.name }),
-              t(roleKey),
-              () =>
-                change((api) =>
-                  api.users[":id"].role.$put({
-                    param: { id: member.id },
-                    json: { role },
-                  }),
-                ),
+              [
+                { text: t("common:form.cancel"), style: "cancel" },
+                {
+                  text: t(roleKey),
+                  onPress: () =>
+                    change((api) =>
+                      api.users[":id"].role.$put({
+                        param: { id: member.id },
+                        json: { role },
+                      }),
+                    ),
+                },
+              ],
             ),
         },
         {
@@ -189,16 +178,10 @@ function useUserMenu() {
           destructive: true,
           disabled: !reachable || !member.role,
           onPress: () =>
-            confirm(
-              t("removeTitle", { name: member.name }),
-              t("removeText", { name: member.name }),
-              t("removeSubmit"),
-              () =>
-                change((api) =>
-                  api.users[":id"].$delete({ param: { id: member.id } }),
-                ),
-              true,
-            ),
+            router.push({
+              pathname: "/remove-user",
+              params: { id: member.id },
+            }),
         },
       ],
     });
