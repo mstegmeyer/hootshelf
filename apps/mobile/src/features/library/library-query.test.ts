@@ -24,6 +24,7 @@ const {
   clearFilters,
   currentSort,
   filterCount,
+  forgetGenre,
   getLibraryQuery,
   isQuickChip,
   showGenreInLibrary,
@@ -122,4 +123,13 @@ test("only a series offers its order, which is then the default", () => {
   expect(getLibraryQuery().sort).toBe("added");
   chooseSort("series");
   expect(getLibraryQuery().sort).toBeUndefined();
+});
+
+test("a deleted genre takes the filter for it along", () => {
+  changeLibraryQuery({ genre: "g1", format: "ebook" });
+  forgetGenre("g2");
+  expect(getLibraryQuery().genre).toBe("g1");
+  forgetGenre("g1");
+  expect(getLibraryQuery().genre).toBeUndefined();
+  expect(getLibraryQuery().format).toBe("ebook");
 });

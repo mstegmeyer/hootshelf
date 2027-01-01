@@ -70,6 +70,11 @@ export function showPlaceInLibrary(locationId: string) {
   showOnly({ locationId });
 }
 
+/** A filter for a genre that is deleted would leave no book and have no name. */
+export function forgetGenre(genreId: string) {
+  if (query.genre === genreId) changeLibraryQuery({ genre: undefined });
+}
+
 export const filterKeys = [
   "locationId",
   "genre",
