@@ -54,6 +54,8 @@ export function playerColors(room: string): Colors {
       accentTint: whiteOver(room, 0.18),
       chip: whiteOver(room, 0.18),
       segmentTrack: whiteOver(room, 0.12),
+      // A held main button, whose label is the room's colour.
+      accentHover: whiteOver(room, 0.84),
       onAccent: room,
     };
     players.set(room, colors);

@@ -44,9 +44,9 @@ describe("the player's colours", () => {
           expect(contrast(text, ground)).toBeGreaterThanOrEqual(4.5);
         }
       }
-      expect(contrast(colors.onAccent, colors.accent)).toBeGreaterThanOrEqual(
-        4.5,
-      );
+      for (const fill of [colors.accent, colors.accentHover]) {
+        expect(contrast(colors.onAccent, fill)).toBeGreaterThanOrEqual(4.5);
+      }
     },
   );
 
