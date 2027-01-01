@@ -46,7 +46,9 @@ The page sorts the books by what there is to do:
 
 "Import" takes what is ready, never what still needs a decision. You do not have
 to wait for the catalogues: a book they have not answered for within ten seconds
-is imported with its file's details. The import goes on while you use other
+is sent as it is, and the server looks it up as it adds it. An edition you picked
+is never replaced that way: without an answer for it, the book stays in the
+folder, and the page says why. The import goes on while you use other
 pages, and your decisions are kept until you reload.
 
 ### Details from the catalogues
