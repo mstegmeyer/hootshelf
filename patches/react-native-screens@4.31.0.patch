@@ -1,15 +1,16 @@
 diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
-index 088fb6882a217ea903f75dfa8347c0e929cbe53d..2a55036b806782c98f4c2e62d0c5e481703048e7 100644
+index 088fb6882a217ea903f75dfa8347c0e929cbe53d..6b44c4f1e3fc6548fe3e1583889540138583c07e 100644
 --- a/ios/RNSScreen.mm
 +++ b/ios/RNSScreen.mm
-@@ -534,6 +534,11 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -534,6 +534,12 @@ RNS_IGNORE_SUPER_CALL_END
  
      if (_sheetAllowedDetents.count > 0 && _sheetAllowedDetents[0].intValue == SHEET_FIT_TO_CONTENTS) {
        _sheetContentHeight = reactFrame.size.height;
-+      // Hootshelf: on the iPad a form sheet is a card of a fixed size, which cuts a taller detent off.
++      // Hootshelf: on the iPad a form sheet is a card of 580 x 660, which cuts a taller detent off. UIKit ignores a
++      // preferred size without a width, so it gets the card's own.
 +      if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
 +        _controller.preferredContentSize =
-+            CGSizeMake(0, reactFrame.size.height + _contentWrapperBox.contentHeightErrata);
++            CGSizeMake(580, reactFrame.size.height + _contentWrapperBox.contentHeightErrata);
 +      }
        auto detents = [self detentsFromMaxHeights:@[ [NSNumber numberWithFloat:reactFrame.size.height +
                                                                _contentWrapperBox.contentHeightErrata] ]];
