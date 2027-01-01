@@ -311,6 +311,7 @@ export {
 } from "./sleep-timer.ts";
 export { guessSortKey } from "./sort-key.ts";
 export { bookThickness, spineSize } from "./spine.ts";
+export { takeBackParts } from "./take-back.ts";
 export {
   type Notice,
   type Software,

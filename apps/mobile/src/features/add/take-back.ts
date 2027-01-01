@@ -1,3 +1,4 @@
+import { takeBackParts } from "@hootshelf/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { getBook } from "../../data/library.ts";
 import type { Intents } from "../../data/queue-types.ts";
@@ -137,14 +138,8 @@ export async function takeBack(
 
   const book = getBook(db, added.bookId, userId);
   if (!book) return "gone";
-  const copies = book.copies.filter(({ id }) => added.copyIds.includes(id));
-  const copyIds = copies.filter((copy) => !copy.loan).map(({ id }) => id);
-  const files = added.files.filter((made) =>
-    book.files.some(
-      (file) => file.id === made.id && file.createdAt === made.createdAt,
-    ),
-  );
-  if (copyIds.length < copies.length) kept = true;
+  const { copyIds, files, ...parts } = takeBackParts(added, book);
+  if (parts.kept) kept = true;
   if (copyIds.length + files.length > 0) {
     server.remove({ bookIds: [added.bookId], only: { copyIds, files } });
   }
