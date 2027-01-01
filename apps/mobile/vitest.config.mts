@@ -39,6 +39,7 @@ export default defineConfig({
       "src/features/reader/moves.test.ts",
       "src/features/reader/search-store.test.ts",
       "src/features/shell/slider-math.test.ts",
+      "src/features/shell/snack-place.test.ts",
       "src/features/shell/snack-time.test.ts",
       "src/features/shell/use-action.test.ts",
       "src/features/shell/way-back.test.ts",

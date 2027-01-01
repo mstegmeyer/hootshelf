@@ -1,8 +1,7 @@
 import { router } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,31 +11,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useThemed } from "../../use-colors.ts";
 import { TextButton } from "../shell/form-controls.tsx";
+import { useKeyboardTop } from "../shell/keyboard-top.ts";
 import { readableColumn, sheetMargin } from "../shell/layout.ts";
 import { SearchField } from "../shell/search-field.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
-
-function useKeyboardHeight() {
-  const [height, setHeight] = useState(() => Keyboard.metrics()?.height ?? 0);
-  useEffect(() => {
-    // Android tells only afterwards.
-    const isIos = process.env.EXPO_OS === "ios";
-    const shown = Keyboard.addListener(
-      isIos ? "keyboardWillShow" : "keyboardDidShow",
-      (event) => setHeight(event.endCoordinates.height),
-    );
-    const hidden = Keyboard.addListener(
-      isIos ? "keyboardWillHide" : "keyboardDidHide",
-      () => setHeight(0),
-    );
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  return height;
-}
 
 /**
  * A picker's sheet: title, search and list, with a footer that stays above
@@ -69,12 +48,7 @@ export function PickFrame({
   const { t } = useTranslation("common");
   const insets = useSafeAreaInsets();
   const sides = useSheetSides(sheetMargin);
-  const keyboard = useKeyboardHeight();
-  // Android's keyboard height stops above the navigation bar.
-  const paddingBottom =
-    keyboard === 0 || process.env.EXPO_OS === "android"
-      ? keyboard + insets.bottom
-      : keyboard;
+  const paddingBottom = Math.max(useKeyboardTop(), insets.bottom);
 
   return (
     <View collapsable={false} style={[styles.sheet, sides, { paddingBottom }]}>

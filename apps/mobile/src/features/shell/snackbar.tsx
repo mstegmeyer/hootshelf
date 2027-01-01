@@ -8,9 +8,11 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -19,13 +21,18 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useKeyboardTop } from "./keyboard-top.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
 import { Ring } from "./ring.tsx";
 import { useScreenReader } from "./screen-reader.ts";
+import { snackBottom } from "./snack-place.ts";
 import { snackMs } from "./snack-time.ts";
 import { PlatformSymbol } from "./symbol.tsx";
 import { afterActive, whenActive } from "./while-active.ts";
@@ -42,6 +49,10 @@ export type Snack = {
   /** Something failed. */
   tone?: "error";
 };
+
+const sheetGap = 16;
+/** With "Save", which has to stay free. */
+const titleBarHeight = 64;
 
 const rising = { mass: 1, stiffness: 700, damping: 48 };
 const leaving = { duration: 160 };
@@ -73,8 +84,8 @@ const closing = (id: number) => (messages: Shown[]) =>
 let present: ((snack: Snack) => () => void) | undefined;
 
 /**
- * Shows a short message above the tab bar and the mini player, in place of
- * the one shown before, as long as its undo is on offer or for six seconds,
+ * Shows a short message above the tab bar and the mini player, or above the
+ * keyboard, in place of the one shown before, as long as its undo is on offer or for six seconds,
  * longer when it says more; only the time counts in which the app is in front.
  * While a screen reader is on it stays until dismissed. Returns a function
  * that closes this message earlier, and does nothing once it is gone.
@@ -104,11 +115,9 @@ function OverSheets({ children }: { children: ReactNode }) {
  * window's bottom the tab bars reach.
  */
 export function SnackbarHost({ bottom }: { bottom: number }) {
-  const styles = useThemed(themedStyles);
   // The last one is shown, those before it and closed ones are on their way out.
   const [messages, setMessages] = useState<Shown[]>([]);
   const screenReader = useScreenReader();
-  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let id = 0;
@@ -125,27 +134,60 @@ export function SnackbarHost({ bottom }: { bottom: number }) {
 
   return messages.map((message, index) => (
     <OverSheets key={message.id}>
-      <View
-        pointerEvents="box-none"
-        style={[
-          styles.place,
-          {
-            bottom: bottom + 8,
-            left: Math.max(insets.left, 12),
-            right: Math.max(insets.right, 12),
-          },
-        ]}
-      >
-        <Message
-          id={message.id}
-          snack={message.snack}
-          leaves={message.closed || index < messages.length - 1}
-          screenReader={screenReader}
-          setMessages={setMessages}
-        />
-      </View>
+      <Message
+        id={message.id}
+        snack={message.snack}
+        leaves={message.closed || index < messages.length - 1}
+        bars={bottom}
+        screenReader={screenReader}
+        setMessages={setMessages}
+      />
     </OverSheets>
   ));
+}
+
+/**
+ * The place of a message of this `height`, above the keyboard and the field
+ * that is typed in.
+ */
+function usePlace(bars: number, height: number) {
+  const insets = useSafeAreaInsets();
+  const windowHeight = useSafeAreaFrame().height;
+  const keyboard = useKeyboardTop();
+  const [field, setField] = useState<{ y: number; height: number } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (keyboard === 0) {
+      setField(null);
+      return;
+    }
+    const measure = () =>
+      TextInput.State.currentlyFocusedInput()?.measureInWindow(
+        (_x, y, _width, height) => setField({ y, height }),
+      );
+    measure();
+    // Only then has the page moved the field out of the keyboard's way.
+    const shown = Keyboard.addListener("keyboardDidShow", measure);
+    return () => shown.remove();
+  }, [keyboard]);
+
+  const bottom = snackBottom({
+    bars,
+    keyboard,
+    height,
+    field,
+    // iOS measures from the upper edge of a sheet, which ends a little below
+    // the status bar.
+    lowerBy: process.env.EXPO_OS === "ios" ? insets.top + sheetGap : 0,
+    windowHeight,
+    top: insets.top + titleBarHeight,
+  });
+  const moved = useAnimatedStyle(() => ({ bottom: withTiming(bottom) }));
+  return [
+    { left: Math.max(insets.left, 12), right: Math.max(insets.right, 12) },
+    moved,
+  ];
 }
 
 /**
@@ -156,6 +198,7 @@ function Message({
   id,
   snack,
   leaves,
+  bars,
   screenReader,
   setMessages,
 }: {
@@ -163,6 +206,8 @@ function Message({
   snack: Snack;
   /** It was closed, or a newer message has come. */
   leaves: boolean;
+  /** How far from the window's bottom the tab bars reach. */
+  bars: number;
   screenReader: boolean;
   setMessages: Dispatch<SetStateAction<Shown[]>>;
 }) {
@@ -170,6 +215,8 @@ function Message({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("common");
   const close = () => setMessages(closing(id));
+  const [height, setHeight] = useState(0);
+  const place = usePlace(bars, height);
   // Large words need the whole width, so the buttons may go under them.
   const wrapped =
     useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
@@ -217,53 +264,56 @@ function Message({
   const actionColor = failed ? colors.onAccent : colors.accentTint;
 
   return (
-    <Animated.View
-      entering={rise}
-      pointerEvents="box-none"
-      style={styles.moving}
-    >
+    <Animated.View pointerEvents="box-none" style={[styles.place, place]}>
       <Animated.View
-        pointerEvents={leaves ? "none" : "auto"}
-        style={[styles.snackbar, failed && styles.failed, wrapped, fading]}
+        entering={rise}
+        pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+        style={styles.moving}
       >
-        <View style={styles.message}>
-          {failed && (
-            <PlatformSymbol
-              name="exclamationmark.circle"
-              size={20}
-              color={color}
-            />
-          )}
-          <Text style={[styles.text, { color }]}>{snack.message}</Text>
-        </View>
-        {(action || screenReader) && (
-          <View style={[styles.buttons, wrapped]}>
-            {action && (
-              <SnackButton
-                label={action.label}
-                color={actionColor}
-                // While a screen reader is on the offer does not run out.
-                endsAfter={
-                  screenReader || snack.undoMs === undefined
-                    ? undefined
-                    : msLeft
-                }
-                onPress={() => {
-                  if (leaves) return;
-                  close();
-                  action.onPress();
-                }}
+        <Animated.View
+          pointerEvents={leaves ? "none" : "auto"}
+          style={[styles.snackbar, failed && styles.failed, wrapped, fading]}
+        >
+          <View style={styles.message}>
+            {failed && (
+              <PlatformSymbol
+                name="exclamationmark.circle"
+                size={20}
+                color={color}
               />
             )}
-            {screenReader && (
-              <SnackButton
-                label={t("toast.close")}
-                color={actionColor}
-                onPress={close}
-              />
-            )}
+            <Text style={[styles.text, { color }]}>{snack.message}</Text>
           </View>
-        )}
+          {(action || screenReader) && (
+            <View style={[styles.buttons, wrapped]}>
+              {action && (
+                <SnackButton
+                  label={action.label}
+                  color={actionColor}
+                  // While a screen reader is on the offer does not run out.
+                  endsAfter={
+                    screenReader || snack.undoMs === undefined
+                      ? undefined
+                      : msLeft
+                  }
+                  onPress={() => {
+                    if (leaves) return;
+                    close();
+                    action.onPress();
+                  }}
+                />
+              )}
+              {screenReader && (
+                <SnackButton
+                  label={t("toast.close")}
+                  color={actionColor}
+                  onPress={close}
+                />
+              )}
+            </View>
+          )}
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );
