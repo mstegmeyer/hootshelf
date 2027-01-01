@@ -1,8 +1,8 @@
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { FormError } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { FormError } from "./field";
 
 /**
  * Text that becomes a field on a press. Enter or leaving the field saves,
