@@ -53,7 +53,7 @@ export default {
   wishlistLinks: {
     title: "Link alle liste dei desideri",
     label: "Consenti a chi non ha un account di aprire le liste dei desideri",
-    hint: "Il server deve essere raggiungibile da fuori casa.",
+    hint: "Il server deve essere raggiungibile da fuori casa. I link già inviati funzionano solo finché l’opzione è attiva.",
     demo: "Nella demo non è possibile modificare le impostazioni di condivisione.",
   },
   defaultLanguage: {

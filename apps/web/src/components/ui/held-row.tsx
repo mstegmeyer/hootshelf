@@ -64,7 +64,10 @@ export function HeldRow({
   className?: string;
   /** For the slim row, such as the padding that `children` bring along. */
   slimClassName?: string;
-  /** Takes the focus from "Undo", in place of the row or the next one. */
+  /**
+   * Takes the focus from "Undo", in place of the row's first control. Null is
+   * for the next row once this one is away.
+   */
   focusAfter?: () => HTMLElement | null;
   children: ReactNode;
 }) {
@@ -99,7 +102,7 @@ export function HeldRow({
     } else if (!undoHadFocus.current) {
       return;
     } else if (state === "gone") {
-      const next = focusAfter ? focusAfter() : controlBeside(element);
+      const next = focusAfter?.() ?? controlBeside(element);
       next?.focus({ preventScroll: true });
       focusLeftOn.current = document.activeElement;
     } else if (isFocusFree || document.activeElement === focusLeftOn.current) {

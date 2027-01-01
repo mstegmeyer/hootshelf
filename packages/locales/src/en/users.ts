@@ -51,7 +51,7 @@ const users = {
   wishlistLinks: {
     title: "Wishlist links",
     label: "Let people without an account open wishlists",
-    hint: "Needs a server that can be reached from outside your home.",
+    hint: "Needs a server that can be reached from outside your home. Links already sent work only while this is on.",
     demo: "Sharing settings cannot be changed in the demo.",
   },
   defaultLanguage: {

@@ -52,7 +52,7 @@ export default {
   wishlistLinks: {
     title: "Links naar verlanglijsten",
     label: "Mensen zonder account mogen verlanglijsten openen",
-    hint: "Daarvoor moet de server van buiten jullie huis bereikbaar zijn.",
+    hint: "Daarvoor moet de server van buiten jullie huis bereikbaar zijn. Eerder verstuurde links werken alleen zolang dit aanstaat.",
     demo: "In de demo kun je de instellingen voor delen niet wijzigen.",
   },
   defaultLanguage: {

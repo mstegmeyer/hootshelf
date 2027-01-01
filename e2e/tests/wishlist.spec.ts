@@ -280,6 +280,9 @@ test("the switch for links acts at once, and goes back when it is refused", asyn
     await route.abort();
   });
 
+  await expect(
+    page.getByText("Links already sent work only while this is on."),
+  ).toBeVisible();
   await linksSwitch(page).focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -350,6 +353,7 @@ test("switching off the link can be undone, and until then it works", async ({
   await expect(linkField(page)).toHaveCount(0);
   await undoSwitchOff(page).click();
   await expect(linkField(page)).toHaveValue(url);
+  await expect(linkField(page)).toBeFocused();
 
   await switchOff.click();
   await page.clock.fastForward(9_000);
@@ -370,6 +374,26 @@ test("switching off the link can be undone, and until then it works", async ({
   ).toBeVisible();
 });
 
+test("the focus stays in the window when the list is empty too", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const made = await page.request.post("/api/v1/reading/wishlist-link", {
+    headers: { origin: new URL(baseURL ?? "").origin },
+  });
+  expect(made.ok()).toBe(true);
+  const dialog = await openShareDialog(page);
+  await dialog.getByRole("button", { name: "Switch off link" }).click();
+  await expect(undoSwitchOff(page)).toBeFocused();
+  await page.clock.fastForward(10_000);
+  await expect(
+    dialog.getByRole("button", { name: "Create link" }),
+  ).toBeVisible();
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+});
+
 test("a link that cannot be switched off comes back and says why", async ({
   page,
 }) => {
@@ -382,7 +406,7 @@ test("a link that cannot be switched off comes back and says why", async ({
   await expect(undoSwitchOff(page)).toBeVisible();
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
-    "Link to your wishlist could not be deleted. The server cannot be reached.",
+    "The link to your wishlist could not be switched off. The server cannot be reached.",
   );
   await expect(linkField(page)).toHaveValue(url);
   expect(await status()).toBe(200);

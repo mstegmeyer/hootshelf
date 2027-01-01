@@ -29,8 +29,6 @@ export type HeldKey = `${HeldKind}:${string}`;
 export type HoldOptions = {
   /** The things that go, all of which an undo brings back. */
   keys: HeldKey[];
-  /** What a refusal calls them, such as "Dune" or "3 books". */
-  name: string;
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
    * that can be left at any moment.
@@ -42,7 +40,16 @@ export type HoldOptions = {
   message?: string;
   /** Why it was refused, where `useErrorMessage` has no words of its own. */
   errorMessage?(error: Error): string;
-};
+} & (
+  | {
+      /** What a refusal calls them, such as "Dune" or "3 books". */
+      name: string;
+    }
+  | {
+      /** All that a refusal says, where "could not be deleted" does not fit. */
+      refusal(reason: string): string;
+    }
+);
 
 type Shown = {
   /** Returns how to close it. */
@@ -87,10 +94,8 @@ export function createHeldDeletions(queryClient: QueryClient) {
       void store.send(key);
       await Promise.allSettled(underWay);
     },
-    hold(
-      { keys, name, send, refresh, message, errorMessage }: HoldOptions,
-      shown: Shown,
-    ) {
+    hold(options: HoldOptions, shown: Shown) {
+      const { keys, send, refresh, message, errorMessage } = options;
       const end = performance.now() + actionTimes.held;
       for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
       let closeMessage: (() => void) | undefined;
@@ -109,7 +114,10 @@ export function createHeldDeletions(queryClient: QueryClient) {
         failed: (error) => {
           const reason = (errorMessage ?? shown.errorMessage)(error);
           shown.toast({
-            message: shown.notDeleted(name, reason),
+            message:
+              "refusal" in options
+                ? options.refusal(reason)
+                : shown.notDeleted(options.name, reason),
             tone: "error",
           });
           void refreshed();

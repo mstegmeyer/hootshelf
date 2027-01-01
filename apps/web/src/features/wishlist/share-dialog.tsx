@@ -73,7 +73,7 @@ function ShareWishlist() {
   const switchOff = () =>
     hold({
       keys: [ownLink],
-      name: t("dialog.linkLabel"),
+      refusal: (reason) => t("dialog.notSwitchedOff", { reason }),
       send: removeWishlistLink,
       refresh: () =>
         invalidateHeld(queryClient, "wishlistLink", wishlistLinkQuery.queryKey),
@@ -181,6 +181,7 @@ function ShareWishlist() {
                 as="div"
                 held={ownLink}
                 label={t("dialog.goingOff")}
+                focusAfter={() => linkField.current}
                 className="flex flex-col gap-1.5"
               >
                 <label htmlFor={linkId} className="font-semibold text-[13px]">
