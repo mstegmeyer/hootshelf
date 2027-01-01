@@ -17,6 +17,7 @@ import {
   inArray,
   isNull,
   not,
+  notInArray,
   or,
   type SQL,
   type SQLWrapper,
@@ -153,6 +154,8 @@ export type LibraryFilters = {
   narrator?: string;
   /** What the books do not have. */
   missing?: "cover" | "isbn";
+  /** Books to leave out; the phone has some that are about to go. */
+  without?: readonly string[];
 };
 
 const hasCopy = ({ book, copy }: LibrarySource) =>
@@ -295,6 +298,9 @@ function filterConditions(
     conditions.narrator = exists(
       sql`(select 1 from json_each(${book.narrators}) where value = ${filters.narrator})`,
     );
+  }
+  if (filters.without?.length) {
+    conditions.without = notInArray(book.id, [...filters.without]);
   }
   if (filters.missing === "cover") conditions.missing = isNull(book.coverPath);
   else if (filters.missing === "isbn") {

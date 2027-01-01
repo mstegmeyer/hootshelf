@@ -256,6 +256,23 @@ describe("books", () => {
     });
   });
 
+  it("counts the filters' values without the books that are about to go", async () => {
+    const { addBook, read, call } = await setup();
+    const [a, b] = [await addBook({ title: "A" }), await addBook({ title: "B" })];
+    await addBook({ title: "C" });
+    read(a.id, "read");
+
+    const { body } = await call(`/books/facets?without=${a.id},${b.id},gone`);
+    expect(body.format).toEqual({
+      any: 1,
+      options: [{ value: "print", count: 1 }],
+    });
+    expect(body.reading).toEqual({
+      any: 1,
+      options: [{ value: "none", count: 1 }],
+    });
+  });
+
   it("filters by the current user's reading status and shows progress", async () => {
     const { db, addBook, titles, read, call } = await setup();
     const want = await addBook({ title: "Want" });

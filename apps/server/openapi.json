@@ -6269,6 +6269,16 @@
               "enum": ["cover", "isbn"],
               "type": "string"
             }
+          },
+          {
+            "description": "Ids of books to leave out, separated by commas, such as those a client is about to remove",
+            "in": "query",
+            "name": "without",
+            "required": false,
+            "schema": {
+              "description": "Ids of books to leave out, separated by commas, such as those a client is about to remove",
+              "type": "string"
+            }
           }
         ],
         "responses": {
