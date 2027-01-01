@@ -67,6 +67,12 @@ export default {
     keep: "Continua a modificare",
     confirm: "Scarta",
   },
+  dayMenu: {
+    today: "Oggi",
+    yesterday: "Ieri",
+    other: "Un altro giorno",
+    unknown: "Non ricordo",
+  },
   duration: {
     hoursMinutes: "{{hours}} h {{minutes}} min",
     minutes: "{{minutes}} min",

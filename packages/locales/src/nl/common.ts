@@ -67,6 +67,12 @@ export default {
     keep: "Verder bewerken",
     confirm: "Weggooien",
   },
+  dayMenu: {
+    today: "Vandaag",
+    yesterday: "Gisteren",
+    other: "Een andere dag",
+    unknown: "Weet ik niet meer",
+  },
   duration: {
     hoursMinutes: "{{hours}} u {{minutes}} min",
     minutes: "{{minutes}} min",

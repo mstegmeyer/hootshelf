@@ -65,6 +65,12 @@ const common = {
     keep: "Keep editing",
     confirm: "Discard",
   },
+  dayMenu: {
+    today: "Today",
+    yesterday: "Yesterday",
+    other: "Another day",
+    unknown: "I do not remember",
+  },
   duration: {
     hoursMinutes: "{{hours}} h {{minutes}} min",
     minutes: "{{minutes}} min",

@@ -60,6 +60,7 @@ export {
   usesSeries,
   wordsOf,
 } from "./file-patterns.ts";
+export { type GoalLine, momentTexts } from "./finish-moment.ts";
 export { fold } from "./fold.ts";
 export {
   daysInYear,

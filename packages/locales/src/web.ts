@@ -9,6 +9,7 @@ import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
 import deFilePatterns from "./de/file-patterns.ts";
 import deFind from "./de/find.ts";
+import deFinish from "./de/finish.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
 import deJournal from "./de/journal.ts";
@@ -40,6 +41,7 @@ import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
 import filePatterns from "./en/file-patterns.ts";
 import find from "./en/find.ts";
+import finish from "./en/finish.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
 import journal from "./en/journal.ts";
@@ -71,6 +73,7 @@ import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
 import esFilePatterns from "./es/file-patterns.ts";
 import esFind from "./es/find.ts";
+import esFinish from "./es/finish.ts";
 import esGenres from "./es/genres.ts";
 import esImports from "./es/imports.ts";
 import esJournal from "./es/journal.ts";
@@ -102,6 +105,7 @@ import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
 import frFind from "./fr/find.ts";
+import frFinish from "./fr/finish.ts";
 import frGenres from "./fr/genres.ts";
 import frImports from "./fr/imports.ts";
 import frJournal from "./fr/journal.ts";
@@ -133,6 +137,7 @@ import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
 import itFilePatterns from "./it/file-patterns.ts";
 import itFind from "./it/find.ts";
+import itFinish from "./it/finish.ts";
 import itGenres from "./it/genres.ts";
 import itImports from "./it/imports.ts";
 import itJournal from "./it/journal.ts";
@@ -164,6 +169,7 @@ import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
 import nlFind from "./nl/find.ts";
+import nlFinish from "./nl/finish.ts";
 import nlGenres from "./nl/genres.ts";
 import nlImports from "./nl/imports.ts";
 import nlJournal from "./nl/journal.ts";
@@ -209,6 +215,7 @@ export const resources = {
     books,
     catalogues,
     common,
+    finish,
     contacts,
     demo,
     find,
@@ -242,6 +249,7 @@ export const resources = {
     books: deBooks,
     catalogues: deCatalogues,
     common: deCommon,
+    finish: deFinish,
     contacts: deContacts,
     demo: deDemo,
     find: deFind,
@@ -275,6 +283,7 @@ export const resources = {
     books: frBooks,
     catalogues: frCatalogues,
     common: frCommon,
+    finish: frFinish,
     contacts: frContacts,
     demo: frDemo,
     find: frFind,
@@ -308,6 +317,7 @@ export const resources = {
     books: esBooks,
     catalogues: esCatalogues,
     common: esCommon,
+    finish: esFinish,
     contacts: esContacts,
     demo: esDemo,
     find: esFind,
@@ -341,6 +351,7 @@ export const resources = {
     books: itBooks,
     catalogues: itCatalogues,
     common: itCommon,
+    finish: itFinish,
     contacts: itContacts,
     demo: itDemo,
     find: itFind,
@@ -374,6 +385,7 @@ export const resources = {
     books: nlBooks,
     catalogues: nlCatalogues,
     common: nlCommon,
+    finish: nlFinish,
     contacts: nlContacts,
     demo: nlDemo,
     find: nlFind,
