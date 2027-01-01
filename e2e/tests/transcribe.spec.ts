@@ -288,7 +288,7 @@ test.describe("on a computer", () => {
 
     const changes: string[] = [];
     page.on("request", (request) => {
-      if (/\/transcript(\/lines)?$/.test(request.url())) {
+      if (/\/transcript(\/lines)?$/.test(new URL(request.url()).pathname)) {
         if (request.method() !== "GET") changes.push(request.method());
       }
     });
@@ -297,7 +297,15 @@ test.describe("on a computer", () => {
     await expect(
       dialog.getByRole("button", { name: "Undo: Transcript removed" }),
     ).toBeVisible();
+    const release = Promise.withResolvers<void>();
+    await page.route("**/transcript?*", async (route) => {
+      await release.promise;
+      await route.continue();
+    });
     await transcribe(dialog).click();
+    // While the old one is being removed.
+    await expect(transcribe(dialog)).toHaveAttribute("aria-busy", "true");
+    release.resolve();
     const second = await startedWorker(page, 2);
     expect(second.message).toMatchObject({ from: 0 });
     await finish(page, second, "Der Schnee lag hoch.");

@@ -22,6 +22,7 @@ import { transcriberCalls } from "./transcriber-calls";
 
 const TranscriberContext = createContext<{
   state: TranscriberState;
+  /** Over once the removal of the transcript from before was answered. */
   start(book: Book): Promise<void>;
   stop(fileId: string): void;
 } | null>(null);
