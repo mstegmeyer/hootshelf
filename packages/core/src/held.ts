@@ -3,6 +3,8 @@ import { actionTimes, type Clock } from "./action.ts";
 /** A deletion that waits before it is sent, of one thing or several at once. */
 export type Held = {
   keys: readonly string[];
+  /** What the things are a part of, whose undo brings them back as well. */
+  within?: string;
   /** `leaving` when the page is being left, which a request has to outlive. */
   send(options: { leaving: boolean }): Promise<unknown>;
   failed(error: Error): void;
@@ -78,10 +80,11 @@ export function createHeldStore(clock: Clock) {
   return {
     /**
      * Does nothing, and returns false, when all of it is held already, as
-     * after a double click.
+     * after a double click, or goes with what it is a part of.
      */
     hold(held: Held) {
       if (held.keys.every((key) => keys.has(key))) return false;
+      if (held.within !== undefined && keys.has(held.within)) return false;
       const entry: Entry = {
         held,
         timer: null,
@@ -94,12 +97,13 @@ export function createHeldStore(clock: Clock) {
       return true;
     },
     /**
-     * Takes back every deletion that the thing is in. Whether it is back:
-     * false once a deletion of it is being sent.
+     * Takes back every deletion that the thing is in, and those of its parts.
+     * Whether it is back: false once a deletion of it is being sent.
      */
     undo(key: string) {
       const unsent = [...entries].filter(
-        ({ held, isSent }) => !isSent && held.keys.includes(key),
+        ({ held, isSent }) =>
+          !isSent && (held.keys.includes(key) || held.within === key),
       );
       if (unsent.length === 0) return false;
       remove(...unsent);

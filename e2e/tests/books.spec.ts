@@ -794,6 +794,40 @@ test("undoing the removal of a book brings back the copy removed before it", asy
   expect(await isOnServer(page, dune.id)).toBe(true);
 });
 
+for (const first of ["book", "copy"]) {
+  test(`Undo brings back a book and its copy while the library still loads, the ${first} removed first`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await setupAdmin(page);
+    const dune = await createBook(page, { title: "Dune", copy: {} });
+    const load = Promise.withResolvers<void>();
+    await page.route(/\/assets\/library-/, async (route) => {
+      await load.promise;
+      await route.continue();
+    });
+    await page.goto(`/books/${dune.id}`);
+    const remove = {
+      book: () =>
+        page
+          .getByRole("button", { name: "Remove from library", exact: true })
+          .click(),
+      copy: () => rowAction(page, bookContents(page), "Remove this copy"),
+    };
+    await remove[first === "book" ? "book" : "copy"]();
+    await page.clock.fastForward(1_000);
+    await remove[first === "book" ? "copy" : "book"]();
+    await expect(removedCopy(page)).toHaveCount(0);
+
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await page.clock.fastForward(20_000);
+    load.resolve();
+    await expect(libraryBooks(page)).toHaveText([/Dune/]);
+    const answer = await page.request.get(`/api/v1/books/${dune.id}`);
+    expect((await answer.json()).copies).toHaveLength(1);
+  });
+}
+
 test("undoing the removal of a book leaves out a copy that was being removed already", async ({
   page,
 }) => {

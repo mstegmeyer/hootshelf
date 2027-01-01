@@ -18,7 +18,6 @@ import {
 } from "./queries";
 import {
   heldBook,
-  heldContents,
   heldCopy,
   heldFile,
   lastToGo,
@@ -77,9 +76,8 @@ export function useHoldBooks() {
     heldTogether = books;
     const only = books.length === 1 ? books[0] : undefined;
     const count = books.length;
-    for (const { id } of waiting) undo(heldBook(id));
-    // They go with their book, and have to come back with it.
-    for (const key of added.flatMap(heldContents)) undo(key);
+    // Its copies and files as well, which go with it and come back with it.
+    for (const { id } of books) undo(heldBook(id));
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),
@@ -178,6 +176,7 @@ export function useHoldContents(book: BookDetail) {
     removeCopy: (copy: CopyDetail) =>
       hold({
         keys: [heldCopy(copy.id)],
+        within: heldBook(book.id),
         name: t("copies.copyOf", { title: book.title }),
         send: async (init) =>
           gone(
@@ -197,6 +196,7 @@ export function useHoldContents(book: BookDetail) {
     removeMissingFile: (file: FileDetail) =>
       hold({
         keys: [heldFile(file.id)],
+        within: heldBook(book.id),
         name: t("ebook.missingOf", { title: book.title }),
         send: async (init) => {
           const { removed, ...left } = await removeFile(

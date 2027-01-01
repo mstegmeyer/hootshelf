@@ -29,6 +29,8 @@ export type HeldKey = `${HeldKind}:${string}`;
 export type HoldOptions = {
   /** The things that go, all of which an undo brings back. */
   keys: HeldKey[];
+  /** What they are a part of: nothing is held that goes with it already. */
+  within?: HeldKey;
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
    * that can be left at any moment. `leaving` when it is being left right now.
@@ -95,7 +97,7 @@ export function createHeldDeletions(queryClient: QueryClient) {
       await Promise.allSettled(underWay);
     },
     hold(options: HoldOptions, shown: Shown) {
-      const { keys, send, refresh, message, errorMessage } = options;
+      const { keys, within, send, refresh, message, errorMessage } = options;
       const end = performance.now() + actionTimes.held;
       for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
       let closeMessage: (() => void) | undefined;
@@ -103,6 +105,7 @@ export function createHeldDeletions(queryClient: QueryClient) {
       const refreshed = () => refresh().catch(reportError);
       const isNew = store.hold({
         keys,
+        within,
         send: async (options) => {
           closeMessage?.();
           const answer = request.mutate(() =>

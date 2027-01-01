@@ -54,6 +54,31 @@ describe("holding", () => {
     expect(second).not.toHaveBeenCalled();
   });
 
+  it("holds no part of what is held already", async () => {
+    const part = vi.fn(async () => {});
+    store.hold({ keys: ["book:1"], send, failed });
+    const copy = { keys: ["copy:1"], within: "book:1", send: part, failed };
+    expect(store.hold(copy)).toBe(false);
+    expect([...store.keys()]).toEqual(["book:1"]);
+    store.undo("book:1");
+    await clock.advance(20_000);
+    expect(part).not.toHaveBeenCalled();
+    expect(store.hold(copy)).toBe(true);
+  });
+
+  it("takes the parts back with the whole, unless they are being sent", async () => {
+    const sent = Promise.withResolvers<void>();
+    const part = (id: string, send: () => Promise<void>) =>
+      store.hold({ keys: [id], within: "book:1", send, failed });
+    part("copy:1", () => sent.promise);
+    await clock.advance(4_000);
+    part("copy:2", send);
+    store.hold({ keys: ["copy:3"], within: "book:2", send, failed });
+    await clock.advance(6_000);
+    store.undo("book:1");
+    expect([...store.keys()]).toEqual(["copy:1", "copy:3"]);
+  });
+
   it("does not hold a thing again while it is being sent", async () => {
     const sent = Promise.withResolvers<void>();
     store.hold({ keys: ["book:1"], send: () => sent.promise, failed });
