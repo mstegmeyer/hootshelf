@@ -9,6 +9,7 @@ export default defineConfig({
       "src/features/books/book-buttons.test.ts",
       "src/features/books/book-details.test.ts",
       "src/features/books/book-href.test.ts",
+      "src/features/books/cover-choice.test.ts",
       "src/features/books/cover-options.test.ts",
       "src/features/books/cover-place.test.ts",
       "src/features/books/note-draft.test.ts",
