@@ -94,6 +94,7 @@ type StoredSession = {
   createdAt: number;
   rows: ReadingImportRow[];
   skippedRows?: number;
+  skippedLines?: number[];
 };
 
 export type ReadingImportPreview = {
@@ -102,6 +103,7 @@ export type ReadingImportPreview = {
   createdAt: number;
   rows: ReadingImportRow[];
   skippedRows: number;
+  skippedLines: number[];
   pendingLookups: number;
 };
 
@@ -109,6 +111,8 @@ export type ApplyRowDecision = {
   index: number;
   action: "skip" | "match" | "create";
   bookId?: string;
+  /** With "create": not the library's book of the same title. */
+  isNew?: boolean;
 };
 
 export type ApplyResult = {
@@ -189,10 +193,13 @@ function toPreview(session: StoredSession): ReadingImportPreview {
       unreadable: row.unreadable ?? [],
     })),
     skippedRows: session.skippedRows ?? 0,
-    pendingLookups: session.rows.filter((r) => r.lookupState === "pending")
-      .length,
+    skippedLines: session.skippedLines ?? [],
+    pendingLookups: pendingOf(session.rows),
   };
 }
+
+const pendingOf = (rows: ReadingImportRow[]) =>
+  rows.filter((r) => r.lookupState === "pending").length;
 
 /** Whether the user already has a reading entry with the same book, status and end date. */
 function hasReadingEntry(
@@ -320,7 +327,8 @@ export async function createReadingImport(
     source: parsed.source,
     createdAt: clock.now(),
     rows,
-    skippedRows: parsed.skippedRows,
+    skippedRows: parsed.skippedLines.length,
+    skippedLines: parsed.skippedLines,
   };
   await pruneExpiredSessions(paths, clock.now());
   await writeSession(paths, session);
@@ -343,8 +351,10 @@ export async function deleteReadingImport(
   userId: string,
   id: string,
 ): Promise<void> {
-  await readSession(paths, id, userId);
-  await rm(sessionPath(paths, id), { force: true });
+  await inTurn("reading-import", async () => {
+    await readSession(paths, id, userId);
+    await rm(sessionPath(paths, id), { force: true });
+  });
 }
 
 function isLocalCatalogues(catalogues: Catalogues): boolean {
@@ -455,48 +465,48 @@ export async function lookupReadingImportBatch(
   const catalogues = resolveCatalogues(db, config.catalogues);
   const delay = isLocalCatalogues(catalogues) ? 0 : lookupDelayMs;
 
-  const pendingIndices = session.rows
+  const pending = session.rows
     .filter((row) => row.lookupState === "pending")
-    .slice(0, limit)
-    .map((row) => row.index);
+    .slice(0, limit);
 
-  if (pendingIndices.length === 0) {
+  if (pending.length === 0) {
     return { id: session.id, updatedRows: [], pendingLookups: 0 };
   }
 
   const isbnCache = new Map<string, Candidate | "not_found">();
-  const updatedRows: ReadingImportRow[] = [];
+  const updated = new Map<number, ReadingImportRow>();
+  // The catalogues take long: rows that were brought in meanwhile stay gone.
+  const save = () =>
+    inTurn("reading-import", async () => {
+      const current = await readSession(paths, id, userId);
+      current.rows = current.rows.map((row) => updated.get(row.index) ?? row);
+      await writeSession(paths, current);
+      return current.rows;
+    });
 
-  for (let i = 0; i < pendingIndices.length; i++) {
-    const rowIndex = pendingIndices[i];
-    if (rowIndex === undefined) continue;
-    const row = session.rows[rowIndex];
-    if (!row) continue;
-
+  for (const [i, row] of pending.entries()) {
     if (i > 0) await pause(delay);
 
     const result = await lookupRowInCatalogues(catalogues, row, isbnCache);
     if (result === "unavailable") {
       // Save whatever succeeded before failing so the client can resume here.
-      if (updatedRows.length > 0) await writeSession(paths, session);
+      if (updated.size > 0) await save();
       throw unavailableError();
     }
 
-    const updated: ReadingImportRow =
+    updated.set(
+      row.index,
       result === "not_found"
         ? { ...row, lookupState: "not_found" }
-        : attachCandidateToRow(db, userId, row, result);
-
-    session.rows[rowIndex] = updated;
-    updatedRows.push(updated);
+        : attachCandidateToRow(db, userId, row, result),
+    );
   }
 
-  await writeSession(paths, session);
+  const rows = await save();
   return {
     id: session.id,
-    updatedRows,
-    pendingLookups: session.rows.filter((r) => r.lookupState === "pending")
-      .length,
+    updatedRows: rows.filter((row) => updated.has(row.index)),
+    pendingLookups: pendingOf(rows),
   };
 }
 
@@ -588,13 +598,10 @@ async function applyDecisions(
   result: ApplyResult;
   coversToFetch: Array<{ bookId: string; coverUrl: string }>;
 }> {
+  const rowsByIndex = new Map(session.rows.map((row) => [row.index, row]));
   const seenIndices = new Set<number>();
   for (const decision of decisions) {
-    if (
-      decision.index < 0 ||
-      decision.index >= session.rows.length ||
-      seenIndices.has(decision.index)
-    ) {
+    if (!rowsByIndex.has(decision.index) || seenIndices.has(decision.index)) {
       throw new ApiError(
         400,
         "validation_failed",
@@ -635,7 +642,7 @@ async function applyDecisions(
         continue;
       }
 
-      const row = session.rows[decision.index];
+      const row = rowsByIndex.get(decision.index);
       if (!row) continue;
 
       let bookId: string;
@@ -665,7 +672,9 @@ async function applyDecisions(
           createdByTitle.get(key),
           allIsbns.length > 0
             ? findExistingBookByIsbns(db, allIsbns)
-            : libraryByTitle.get(key),
+            : decision.isNew
+              ? undefined
+              : libraryByTitle.get(key),
         ].find(isInLibrary);
 
         if (known !== undefined) {
@@ -771,7 +780,8 @@ export async function importCoversStored() {
 
 /**
  * Applies the user's confirmed row decisions (never creating copies) and
- * removes the preview. The rows are written in parts, each in a transaction:
+ * removes the preview, or leaves in it only the rows in `keep`. The rows are
+ * written in parts, each in a transaction:
  * when one fails, the preview stays and applying it again goes on after the
  * parts before. Imports take turns, so that none misses the books another is
  * creating. The covers of the new books are downloaded afterwards, without the
@@ -783,12 +793,23 @@ export async function applyReadingImport(
   userId: string,
   id: string,
   decisions: ApplyRowDecision[],
+  keep: number[] = [],
 ): Promise<ApplyResult> {
   const { result, coversToFetch } = await inTurn("reading-import", async () => {
     const session = await readSession(paths, id, userId);
+    const staying = new Set(keep);
+    const rows = session.rows.filter((row) => staying.has(row.index));
+    if (rows.length < staying.size) {
+      throw new ApiError(
+        400,
+        "validation_failed",
+        "A row to keep is not in the preview",
+      );
+    }
     const applied = await applyDecisions(db, clock, userId, session, decisions);
-    // A preview can be applied once: a second apply answers 404.
-    await rm(sessionPath(paths, id), { force: true });
+    // What is gone is applied once: a second apply answers 404, or 400.
+    if (rows.length === 0) await rm(sessionPath(paths, id), { force: true });
+    else await writeSession(paths, { ...session, rows });
     return applied;
   });
 
