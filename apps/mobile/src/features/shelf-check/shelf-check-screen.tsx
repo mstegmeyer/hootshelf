@@ -152,7 +152,17 @@ function CheckList({
       return;
     }
     onSheet();
-    pick({ kind: "shelf", title, subtitle, places: scope, onPick: onPlace });
+    pick({
+      kind: "place",
+      title,
+      subtitle,
+      value: null,
+      within: scope.map((place) => place.id),
+      allowNew: false,
+      onPick: (locationId) => {
+        if (locationId) onPlace(locationId);
+      },
+    });
   };
   const move = (copyIds: string[], locationId: string) =>
     saveChange((db, actor) =>

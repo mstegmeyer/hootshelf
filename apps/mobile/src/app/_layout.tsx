@@ -159,10 +159,6 @@ export default function RootLayout() {
             <Stack.Screen name="pick" options={pickSheet} />
             <Stack.Screen name="pick-status" options={changeSheet} />
             <Stack.Screen
-              name="pick-shelf"
-              options={{ ...pickSheet, sheetAllowedDetents: [0.6, 1] }}
-            />
-            <Stack.Screen
               name="sort-and-filter"
               options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />

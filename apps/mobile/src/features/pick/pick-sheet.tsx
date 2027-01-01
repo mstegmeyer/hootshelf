@@ -18,7 +18,6 @@ import { useHeld } from "../sync/held.ts";
 import { NamePicker } from "./name-picker.tsx";
 import { PersonList } from "./person-list.tsx";
 import { PlacePicker } from "./place-picker.tsx";
-import { ShelfList } from "./shelf-list.tsx";
 import { StatusList } from "./status-list.tsx";
 
 /** The `/pick` routes: a place, genre, language, person or status for the opener. */
@@ -41,8 +40,6 @@ export function PickSheet() {
       return <PersonList request={request} answer={answer} />;
     case "status":
       return <StatusList request={request} answer={answer} />;
-    case "shelf":
-      return <ShelfList request={request} answer={answer} />;
     default:
       return null;
   }

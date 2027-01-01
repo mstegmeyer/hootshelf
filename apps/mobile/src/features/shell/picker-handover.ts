@@ -1,4 +1,4 @@
-import type { TreePlace } from "@hootshelf/core";
+import { placesOutside, type TreePlace } from "@hootshelf/core";
 import type { ReadingStatus } from "../../data/queue-types.ts";
 
 /** A reading status, or what takes the current one back. */
@@ -11,10 +11,14 @@ export type PersonChoice = { id: string } | { name: string };
 export type PickRequest = { title: string } & (
   | {
       kind: "place";
+      subtitle?: string;
       value: string | null;
-      noneLabel: string;
+      /** Without it no place is no answer. */
+      noneLabel?: string;
       /** A place that cannot be chosen, nor any inside it. */
       exclude?: string;
+      /** The ids of the only places to choose from. */
+      within?: string[];
       allowNew: boolean;
       onPick: (id: string | null) => void;
     }
@@ -42,13 +46,16 @@ export type PickRequest = { title: string } & (
       value: ReadingStatus | undefined;
       onPick: (choice: StatusChoice) => void;
     }
-  | {
-      kind: "shelf";
-      subtitle: string;
-      places: readonly TreePlace[];
-      onPick: (id: string) => void;
-    }
 );
+
+/** The places to choose from, in the order of `places`. */
+export const placesToPick = <T extends TreePlace>(
+  places: readonly T[],
+  { exclude, within }: { exclude?: string; within?: readonly string[] },
+): T[] =>
+  placesOutside(places, exclude).filter(
+    ({ id }) => within?.includes(id) ?? true,
+  );
 
 // By token, since one picker can be open below another.
 const open = new Map<string, PickRequest>();

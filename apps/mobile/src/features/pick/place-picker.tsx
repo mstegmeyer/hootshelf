@@ -1,4 +1,3 @@
-import { placesOutside } from "@hootshelf/core";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +12,7 @@ import {
 import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { ListRow } from "../shell/list-row.tsx";
-import type { PickRequest } from "../shell/picker-handover.ts";
+import { type PickRequest, placesToPick } from "../shell/picker-handover.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
 import { PickFrame } from "./pick-frame.tsx";
@@ -27,7 +26,7 @@ export function PlacePicker({
   answer: (deliver: () => void) => void;
 }) {
   const { t } = useTranslation("locations");
-  const places = placesOutside(useLocalData(listLocations), request.exclude);
+  const places = placesToPick(useLocalData(listLocations), request);
   const [search, setSearch] = useState("");
   const searching = search.trim() !== "";
   const choose = (id: string | null) => {
@@ -38,6 +37,7 @@ export function PlacePicker({
   return (
     <PickFrame
       title={request.title}
+      subtitle={request.subtitle}
       findLabel={t("find")}
       onSearch={setSearch}
       footer={
@@ -49,7 +49,7 @@ export function PlacePicker({
         )
       }
     >
-      {!searching && (
+      {request.noneLabel !== undefined && !searching && (
         <ListRow
           label={request.noneLabel}
           selected={request.value === null}
@@ -61,6 +61,7 @@ export function PlacePicker({
         places={places}
         value={request.value}
         search={search}
+        unfolded={request.within !== undefined}
         onChoose={choose}
       />
     </PickFrame>
