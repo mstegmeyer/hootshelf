@@ -47,7 +47,10 @@ const setup = () => {
     saved,
     finished,
     outranked,
-    toast: (options) => void toasts.push(options),
+    toast: (options) => {
+      toasts.push(options);
+      return () => void toasts.splice(toasts.indexOf(options), 1);
+    },
     errorMessage: (error) => `Refused: ${error.message}`,
     isFinal: (error) => error.message === "refused",
     retryLabel: "Try again",
@@ -344,6 +347,16 @@ describe("a move that is kept", () => {
     saver.press();
     await pass();
     expect([...pages.keys()]).toEqual(["old"]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("takes its undo out of the message it was offered in", async () => {
+    const { saver, move, toasts, pass } = setup();
+    move("a", 90, "Page 90");
+    saver.leave();
+    await pass();
+    expect(toasts).toHaveLength(1);
+    saver.keep();
     expect(toasts).toEqual([]);
   });
 

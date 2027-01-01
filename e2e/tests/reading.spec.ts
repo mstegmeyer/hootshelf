@@ -1571,6 +1571,22 @@ test("a page that gets no answer does not hold back Finished for good", async ({
   expect(await readThroughs(page, book.id)).toEqual(["reading"]);
 });
 
+test("clearing the status takes away the offer to undo a page", async ({
+  page,
+}) => {
+  const { card } = await openAtPage60(page);
+  await page.goto("/reading");
+  await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
+  await page.getByRole("link", { name: "Dune" }).last().click();
+  await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
+  await expect(card).toContainText("Page 90 of 300");
+  await clearStatus(page);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0, {
+    timeout: 1000,
+  });
+  await expect(undoClearing(page)).toBeVisible();
+});
+
 test("a page can no longer be undone while the book is being finished", async ({
   page,
 }) => {

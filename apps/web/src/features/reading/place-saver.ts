@@ -34,7 +34,8 @@ type Given<State> = {
   finished(state: State): void;
   /** Another entry would stay the latest, so this one was not sent. */
   outranked(entry: Entry): void;
-  toast(options: ToastOptions): void;
+  /** Returns how to close it. */
+  toast(options: ToastOptions): () => void;
   errorMessage(error: Error): string;
   /** Whether trying again cannot help. */
   isFinal(error: Error): boolean;
@@ -67,6 +68,8 @@ type Move = Told & {
   isKept: boolean;
   isRefreshed: boolean;
   isPressed: boolean;
+  /** Closes the message that offers its undo. */
+  closeOffer(): void;
   action: ReturnType<typeof createButtonAction>;
 };
 
@@ -268,6 +271,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       isKept: false,
       isRefreshed: false,
       isPressed: false,
+      closeOffer: () => {},
       action: createButtonAction({
         run: async () => {
           if (move.state === "failed") {
@@ -289,8 +293,9 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
         },
         gone: told.gone,
         toast: (options) => {
-          const isOver = move.isKept && options.undo;
-          if (move === last && !isOver) given.toast(options);
+          if (move !== last || (move.isKept && options.undo)) return;
+          const close = given.toast(options);
+          if (options.undo) move.closeOffer = close;
         },
         errorMessage: (error) => given.errorMessage(error),
         retryLabel: given.retryLabel,
@@ -308,6 +313,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     for (let move = last; move; move = move.before) {
       move.isKept = true;
       if (move.state === "saved") move.action.leave();
+      move.closeOffer();
     }
   };
 

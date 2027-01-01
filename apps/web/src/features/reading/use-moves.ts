@@ -295,7 +295,8 @@ export function useMoves({
       // What is still on its way may have to hurry yet.
       void saver.answered().then(() => {
         window.removeEventListener("pagehide", onHide);
-        unlist();
+        // The undo may still be on offer in a message.
+        setTimeout(unlist, actionTimes.undo);
       });
     };
   }, [saver, queryClient, bookId]);
