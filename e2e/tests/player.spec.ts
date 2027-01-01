@@ -361,6 +361,9 @@ async function pauseAndJumpToTwo(page: Page) {
     .getByRole("button", { name: /^Two/ })
     .click();
   await expect(shown(player, "Two")).toBeVisible();
+  // It gets the focus back a moment after the list has gone, and would take a
+  // key that is meant for what is focused next.
+  await expect(player.getByRole("button", { name: "Chapters" })).toBeFocused();
   return player;
 }
 
