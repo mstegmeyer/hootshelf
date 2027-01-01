@@ -6,6 +6,7 @@ import { addFile, audiobookFixtures, createBook } from "../catalogue.ts";
 import { chooseFiles, findWindow, openFind, uploadFiles } from "../files.ts";
 import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import { signIn } from "../reading.ts";
+import { toasts } from "../toast.ts";
 
 const epub = (title: string, name = "book.epub", author = "Umberto Eco") => ({
   name,
@@ -191,11 +192,9 @@ test("what is no e-book and no audio is named and left out", async ({
     { name: "cover.psd", mimeType: "image/psd", buffer: Buffer.from("x") },
   ]);
 
-  await expect(
-    page.getByText(
-      "Only e-books and audio files can be added. cover.psd was left out.",
-    ),
-  ).toBeVisible();
+  await expect(toasts(page)).toContainText(
+    "Only e-books and audio files can be added. cover.psd was left out.",
+  );
   await expect(findWindow(page)).toBeHidden();
 });
 
