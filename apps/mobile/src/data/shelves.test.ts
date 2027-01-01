@@ -5,7 +5,12 @@ import { listLibrary } from "./library.ts";
 import { applyPull } from "./pull.ts";
 import { copy, type LocalDb, location } from "./schema.ts";
 import { finishCheck, startCheck } from "./shelf-check.ts";
-import { listShelves, type ShelfCopy, type Shelves } from "./shelves.ts";
+import {
+  listShelves,
+  type ShelfCopy,
+  type Shelves,
+  standsAt,
+} from "./shelves.ts";
 import {
   buildLibrary,
   type Library,
@@ -226,6 +231,19 @@ describe("rooms", () => {
   test("are the only place itself while nothing is in it", () => {
     expect(rooms(withPlaces([["Home", null]]))).toEqual(["Home"]);
   });
+});
+
+test("a copy stands at a place until it is moved or goes", () => {
+  const db = localCopy();
+  applyPull(db, largeLibrary(6));
+  const id = db.select().from(copy).all()[0]?.id ?? "";
+  const ofCopy = eq(copy.id, id);
+  db.update(copy).set({ locationId: "shelf" }).where(ofCopy).run();
+  expect(standsAt(db, id, "shelf")).toBe(true);
+  db.update(copy).set({ locationId: "study" }).where(ofCopy).run();
+  expect(standsAt(db, id, "shelf")).toBe(false);
+  db.delete(copy).where(ofCopy).run();
+  expect(standsAt(db, id, "study")).toBe(false);
 });
 
 test("a copy without books and places has nothing to show", () => {

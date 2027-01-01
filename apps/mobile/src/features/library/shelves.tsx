@@ -11,6 +11,7 @@ import {
   listShelves,
   type ShelfCopy,
   type SpineBook,
+  standsAt,
 } from "../../data/shelves.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -246,7 +247,10 @@ function usePutAway() {
           undoMs: actionTimes.undo,
           action: {
             label: t("common:action.undo"),
-            onPress: () => move(copyId, null),
+            onPress: () => {
+              // Not when somebody has put it elsewhere in the meantime.
+              if (standsAt(localDb, copyId, locationId)) move(copyId, null);
+            },
           },
         });
       },

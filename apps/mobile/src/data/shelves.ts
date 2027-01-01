@@ -2,10 +2,10 @@
 
 import { isOverdue } from "@hootshelf/core";
 import { groupBy } from "@hootshelf/queries";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { libraryShelves } from "./library.ts";
 import { loadLocations } from "./locations.ts";
-import { type LocalDb, shelfCheck } from "./schema.ts";
+import { copy, type LocalDb, shelfCheck } from "./schema.ts";
 
 export type SpineBook = {
   id: string;
@@ -165,4 +165,12 @@ const isBeingChecked = (db: LocalDb, locationId: string) =>
     .select({ locationId: shelfCheck.locationId })
     .from(shelfCheck)
     .where(eq(shelfCheck.locationId, locationId))
+    .get() !== undefined;
+
+/** Whether a copy is at this very place, and not moved on or gone. */
+export const standsAt = (db: LocalDb, copyId: string, locationId: string) =>
+  db
+    .select({ id: copy.id })
+    .from(copy)
+    .where(and(eq(copy.id, copyId), eq(copy.locationId, locationId)))
     .get() !== undefined;
