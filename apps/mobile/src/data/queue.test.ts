@@ -2440,6 +2440,33 @@ describe("rating and a note", () => {
     await expectSynced(h);
   });
 
+  test("an earlier read-through is changed alone, stars and note as one item", async () => {
+    const h = await setup();
+    const { db, actor } = h;
+    const bookId = h.books.momo;
+    const first = finishBook(db, actor, { bookId, date: "2025-03-01" });
+    setReadingStatus(db, actor, {
+      bookId,
+      status: "reading",
+      date: "2026-11-01",
+    });
+    finishBook(db, actor, { bookId, date: "2026-11-20" });
+    await expectSynced(h);
+
+    setReview(db, actor, { bookId, readingId: first, rating: 2 });
+    setReview(db, actor, { bookId, readingId: first, note: "Slow" });
+
+    expect(waitingCount(db)).toBe(1);
+    expect(getMyReading(db, h.admin.id, bookId)).toMatchObject({
+      current: { rating: null, note: null },
+      earlier: [{ id: first, rating: 2, note: "Slow" }],
+    });
+    await expectSynced(h);
+    expect(getMyReading(db, h.admin.id, bookId)?.earlier).toMatchObject([
+      { id: first, rating: 2, note: "Slow" },
+    ]);
+  });
+
   test("undoing a finish made offline forgets the reviews built on it", async () => {
     const h = await setup();
     const { db, actor } = h;
