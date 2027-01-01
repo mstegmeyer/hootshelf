@@ -317,7 +317,9 @@ function Player({
           <View
             style={[
               styles.column,
-              beside && reads ? styles.half : readableColumn,
+              beside && reads
+                ? styles.half
+                : [styles.fillColumn, readableColumn],
             ]}
           >
             <ListeningStartBar bookId={session.bookId} />
@@ -481,7 +483,9 @@ function Player({
               </>
             )}
           </View>
-          {beside && reads && <View style={styles.column}>{text}</View>}
+          {beside && reads && (
+            <View style={[styles.column, styles.half]}>{text}</View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -537,10 +541,11 @@ const themedStyles = themed((colors) =>
     topEnd: { flexDirection: "row", alignItems: "center", gap: 4 },
     // On the unfolded iPhone Duo each half takes its side of the fold.
     beside: { flexDirection: "row", gap: 2 * sheetMargin, paddingTop: 12 },
-    column: { flex: 1, gap: 12 },
-    // Says so itself: iOS keeps the whole width of a column that only loses it
-    // when the transcript arrives.
-    half: { width: "auto", maxWidth: "100%", alignSelf: "stretch" },
+    column: { gap: 12 },
+    fillColumn: { flex: 1 },
+    // Not by `flex: 1`: Yoga remembers what that came to in the column, a height,
+    // and takes it for the width when the transcript arrives.
+    half: { flexGrow: 1, flexShrink: 1, width: 0 },
     stage: { flex: 1, alignItems: "center", justifyContent: "center" },
     heading: { flexDirection: "row", alignItems: "center", gap: 14 },
     titles: { flex: 1, gap: 2 },
