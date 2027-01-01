@@ -286,3 +286,21 @@ test("a picked cover can be taken away again", async ({ page }) => {
   const [book] = await books(page);
   expect(book.thumbnailUrl).toBeNull();
 });
+
+test("on touch the card's controls are large enough", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "the touch screen");
+  await setupAdmin(page);
+  await byHand(page, "Momo");
+  await more(page).click();
+  for (const name of ["Close", "Add listening length"]) {
+    const box = await dialog(page).getByRole("button", { name }).boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(44);
+  }
+  // The words switch it too, as those of Keep adding do.
+  await dialog(page).getByText("I am reading it").click();
+  await expect(
+    dialog(page).getByRole("switch", { name: "I am reading it" }),
+  ).toBeChecked();
+});

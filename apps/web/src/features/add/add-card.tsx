@@ -686,14 +686,17 @@ export function AddCard({
                 </>
               )}
               {canRead && (
-                <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                  <span id="add-reading">{t("add:more.reading")}</span>
+                <label
+                  htmlFor="add-reading"
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"
+                >
+                  {t("add:more.reading")}
                   <Switch
-                    aria-labelledby="add-reading"
+                    id="add-reading"
                     checked={reading}
                     onCheckedChange={setReading}
                   />
-                </div>
+                </label>
               )}
               {!file && ownership.kind === "library" && (
                 <Field

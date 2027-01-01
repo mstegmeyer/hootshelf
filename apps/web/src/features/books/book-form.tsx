@@ -281,7 +281,7 @@ export function BookForm({
           <button
             type="button"
             onClick={() => setAskLength(true)}
-            className="h-10 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
+            className="h-10 touch:min-h-11 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
           >
             {t("form.addLength")}
           </button>

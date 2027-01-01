@@ -270,7 +270,7 @@ export function DialogContent({
                 setConfirming(true);
               }
             }}
-            className="-my-1 -mr-2 flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised"
+            className="-my-1 -mr-2 flex size-[42px] touch:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised"
           >
             <X aria-hidden size={20} />
           </Primitive.Close>
