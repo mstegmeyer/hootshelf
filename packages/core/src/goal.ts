@@ -112,3 +112,37 @@ export function goalProgress(
         : null,
   };
 }
+
+const PAGE_STEP = 500;
+
+/** A goal to start from: a tenth more than last year, or a book a month for somebody without books in that year. */
+export function suggestedGoal(last: { books: number; pages: number } | null): {
+  books: number;
+  pages: number;
+} {
+  if (!last?.books) return { books: 12, pages: 4000 };
+  const more = (count: number) => (count * 11) / 10;
+  const steps = (pages: number) => pages / PAGE_STEP;
+  return {
+    books: Math.max(Math.round(more(last.books)), last.books + 1),
+    pages:
+      PAGE_STEP *
+      Math.max(
+        Math.round(steps(more(last.pages))),
+        Math.ceil(steps(last.pages)) + 1,
+      ),
+  };
+}
+
+/** What it takes to get through the `left` books or pages of a goal in `days`: one every so many days, or so many a week or a day. */
+export function goalRate(
+  left: number,
+  days: number,
+): { everyDays: number; perWeek: number; perDay: number } {
+  const time = Math.max(1, days);
+  return {
+    everyDays: Math.max(1, Math.round(time / left)),
+    perWeek: Math.max(1, Math.min(left, Math.ceil((left * 7) / time))),
+    perDay: Math.max(1, Math.ceil(left / time)),
+  };
+}

@@ -68,9 +68,11 @@ export {
   type GoalTarget,
   goalPace,
   goalProgress,
+  goalRate,
   goalTarget,
   isLeapYear,
   plannedCount,
+  suggestedGoal,
 } from "./goal.ts";
 export { createHeldStore, type Held } from "./held.ts";
 export {

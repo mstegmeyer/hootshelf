@@ -4,8 +4,10 @@ import {
   daysPassed,
   goalPace,
   goalProgress,
+  goalRate,
   isLeapYear,
   plannedCount,
+  suggestedGoal,
 } from "./goal.ts";
 
 describe("daysInYear / isLeapYear", () => {
@@ -125,5 +127,50 @@ describe("plannedCount", () => {
     expect(
       plannedCount({ current: 0, pace: { status: "upcoming" } }),
     ).toBeNull();
+  });
+});
+
+describe("suggestedGoal", () => {
+  it("asks for a tenth more than last year", () => {
+    expect(suggestedGoal({ books: 20, pages: 6879 })).toEqual({
+      books: 22,
+      pages: 7500,
+    });
+  });
+
+  it("asks for at least one book and 500 pages more", () => {
+    expect(suggestedGoal({ books: 3, pages: 900 })).toEqual({
+      books: 4,
+      pages: 1500,
+    });
+  });
+
+  it("starts with a book a month after a year without any", () => {
+    const first = { books: 12, pages: 4000 };
+    expect(suggestedGoal(null)).toEqual(first);
+    expect(suggestedGoal({ books: 0, pages: 120 })).toEqual(first);
+  });
+});
+
+describe("goalRate", () => {
+  it("spreads what is left over the days", () => {
+    expect(goalRate(22, 365).everyDays).toBe(17);
+    expect(goalRate(7500, 365)).toEqual({
+      everyDays: 1,
+      perWeek: 144,
+      perDay: 21,
+    });
+  });
+
+  it("asks for no more in a week than is left", () => {
+    expect(goalRate(121, 1)).toEqual({
+      everyDays: 1,
+      perWeek: 121,
+      perDay: 121,
+    });
+  });
+
+  it("counts the last day as a day", () => {
+    expect(goalRate(9, 0).perDay).toBe(9);
   });
 });
