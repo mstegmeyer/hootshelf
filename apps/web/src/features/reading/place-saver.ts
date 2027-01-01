@@ -11,9 +11,10 @@ export type Entry = Place & { id: string; date: string; readingId: string };
  * the place or at the bottom.
  */
 export class PlaceNotSaved extends Error {
-  readonly reason: Error;
+  /** Null when it would not have counted, and so was not sent. */
+  readonly reason: Error | null;
 
-  constructor(reason: Error) {
+  constructor(reason: Error | null) {
     super("place_not_saved");
     this.reason = reason;
   }
@@ -61,7 +62,7 @@ type Move = Told & {
   /** The entry its undo brings back. */
   restores: Entry | null;
   /** "over" once it can no longer be undone, or was. */
-  state: "checking" | "saving" | "failed" | "saved" | "over";
+  state: "checking" | "outranked" | "saving" | "failed" | "saved" | "over";
   /** Why its last step did not get through. */
   error: Error | null;
   /** It is for good: no undo is offered once it is saved. */
@@ -212,6 +213,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       if (move !== last) return;
       if (isOutranked) {
         last = move.before;
+        move.state = "outranked";
         move.action.leave();
         show();
         given.outranked(move.entry);
@@ -355,6 +357,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       const known = move?.error;
       keep();
       await turn;
+      if (move?.state === "outranked") throw new PlaceNotSaved(null);
       if (!move?.error || move.error === known) return;
       move.isKept = false;
       throw new PlaceNotSaved(move.error);

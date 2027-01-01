@@ -133,7 +133,10 @@ export function ProgressDialog({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
       // Its undo would be taken for one of what is saved here.
-      await whileHere(awaitMoves(book.id));
+      await whileHere(awaitMoves(book.id)).catch((error) => {
+        // One that would not count leads to this dialog, so it is no hindrance.
+        if (!(error instanceof PlaceNotSaved) || error.reason) throw error;
+      });
       if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
         await whileHere(sendRemoved(book.id));
       }

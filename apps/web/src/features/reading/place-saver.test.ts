@@ -436,6 +436,15 @@ describe("waiting for a move", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects when it would not count, without a reason", async () => {
+    const { saver, move, isOutranked, sent } = setup();
+    isOutranked.mockResolvedValueOnce(true);
+    move("a", 30);
+    await expect(saver.arrive()).rejects.toMatchObject({ reason: null });
+    expect(sent).toEqual([]);
+    await saver.arrive();
+  });
+
   it("does not mind that one failed which the last one replaces", async () => {
     const { saver, move, add, pages, pass } = setup();
     const answer = Promise.withResolvers<never>();

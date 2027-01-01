@@ -1532,6 +1532,36 @@ test("a page that failed does not keep a cleared status", async ({ page }) => {
   await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
 });
 
+test("a status does not go past a page that would not count", async ({
+  page,
+}) => {
+  const { book, sent } = await openAtPage60(page, today());
+  const checked = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/reading/books/${book.id}`, async (route) => {
+    if (route.request().method() === "GET") await checked.promise;
+    await route.continue();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), -0.1);
+  await statusButton(page, "Abandoned").click();
+  await page.waitForTimeout(300);
+  checked.resolve();
+
+  // As without the status, and nothing takes it away again.
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("30");
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  expect(changes).toEqual([]);
+  expect(sent).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(yourReading(page).getByRole("alert")).toHaveCount(0);
+
+  await statusButton(page, "Abandoned").click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
 test("a page saved in the dialog ends the undo of the one before", async ({
   page,
 }) => {
