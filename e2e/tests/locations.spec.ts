@@ -324,6 +324,34 @@ test("saving right after Add waits for the new place", async ({ page }) => {
   expect(await places()).toContain("Attic");
 });
 
+test("a place that is made late changes nothing else about a new book", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await page.goto("/library?add=true");
+  const release = await holdNewPlaces(page);
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  const text = dialog.getByRole("searchbox", { name: "Title, author or ISBN" });
+  await text.fill("9780140328721");
+  await text.press("Enter");
+  const place = dialog.getByLabel("Shelf");
+  await place.click();
+  const search = page.getByRole("combobox", { name: "Find or add a place" });
+  await search.fill("Attic");
+  await page.getByRole("treeitem", { name: "Add “Attic”" }).click();
+  await search.press("Escape");
+  const wish = dialog.getByRole("radio", { name: /reading list/i });
+  await wish.check();
+  const made = page.waitForResponse(
+    (res) => res.request().method() === "POST" && res.status() === 201,
+  );
+  release();
+  await made;
+  await expect(place).toContainText("Attic");
+  await expect(wish).toBeChecked();
+});
+
 test("the latest places are told apart, and a nested name can be used on top", async ({
   page,
 }) => {

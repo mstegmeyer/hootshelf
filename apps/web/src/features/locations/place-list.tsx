@@ -45,7 +45,7 @@ export function PlaceList({
     "places.open",
     undefined,
   );
-  const [addingKey, setAddingKey] = useState<string>();
+  const [addingLabel, setAddingLabel] = useState<string>();
   const open = toggled ?? openAtFirst(places, chosen);
   const searching = search.trim() !== "";
   const extra = ({ id, ...row }: Extra): PickItem => ({
@@ -84,11 +84,13 @@ export function PlaceList({
     key,
     label,
     accent: true,
-    busy: key === addingKey,
+    busy: label === addingLabel,
     icon: <Plus aria-hidden size={16} className="shrink-0" />,
     choose: () => {
-      setAddingKey(key);
-      void onCreate?.(name, parentId).finally(() => setAddingKey(undefined));
+      setAddingLabel(label);
+      void onCreate?.(name, parentId).finally(() =>
+        setAddingLabel((now) => (now === label ? undefined : now)),
+      );
     },
   });
   const adding: PickItem[] = [];

@@ -1,6 +1,6 @@
 import { formatPath, placesOutside } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
-import { type Ref, useEffect } from "react";
+import { type Ref, useEffect, useRef } from "react";
 import { PickerField } from "../../components/ui/picker";
 import { readLatest } from "./latest";
 import { type NewPlace, useCreatePlace } from "./new-place";
@@ -41,9 +41,13 @@ export function LocationSelect({
     },
     [newPlace],
   );
+  // A place may be made long after "Add" was pressed, when other answers of
+  // the same form have changed.
+  const latestOnChange = useRef(onChange);
+  latestOnChange.current = onChange;
   const choose = (id: string, close: () => void) => {
     if (newPlace) newPlace.current = undefined;
-    onChange(id);
+    latestOnChange.current(id);
     close();
   };
   const create = async (

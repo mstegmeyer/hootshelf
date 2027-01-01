@@ -7,7 +7,8 @@ import { queryKeys } from "../../lib/query-keys";
 import { useLocationErrorMessage } from "./location-error-message";
 import { locationsQuery } from "./queries";
 
-let making: { key: string; place: Promise<string> } | undefined;
+/** The places being made, by where and how they are called. */
+const making = new Map<string, Promise<string>>();
 
 /**
  * The place still being made for one field, which a save of that field waits
@@ -41,11 +42,10 @@ export function useCreatePlace() {
 
   return (name: string, parentId: string | null) => {
     const key = JSON.stringify([parentId, fold(name)]);
-    if (making?.key === key) return making.place;
-    const place = create(name, parentId).finally(() => {
-      if (making?.place === place) making = undefined;
-    });
-    making = { key, place };
+    const already = making.get(key);
+    if (already) return already;
+    const place = create(name, parentId).finally(() => making.delete(key));
+    making.set(key, place);
     place.catch((error: Error) =>
       toast({ message: errorMessage(error), tone: "error" }),
     );

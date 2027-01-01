@@ -175,10 +175,8 @@ export function useAddBook({
   const sentTo = useRef("");
   const add = async (request: Save) => {
     // A place still being made counts as chosen.
-    const chosen = {
-      ...current,
-      locationId: (await newPlace.current) ?? current.locationId,
-    };
+    const made = current.kind === "library" ? await newPlace.current : null;
+    const chosen = { ...current, locationId: made ?? current.locationId };
     sentTo.current = chosen.locationId;
     if (request.kind === "create") {
       const { series, seriesPosition, ...rest } = request.payload;
