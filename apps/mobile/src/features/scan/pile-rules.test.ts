@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { BookMatch, Candidate } from "../books/add-book-flow.ts";
 import {
   buttonWords,
+  commonDestination,
+  dropsByItself,
   editionOf,
   isYours,
   scanOutcome,
@@ -45,6 +47,46 @@ describe("isYours", () => {
     expect(isYours(match({ copies: [{}, {}] }), { ...library, had: 1 })).toBe(
       true,
     );
+  });
+});
+
+test("only what the pile put there leaves it by itself", () => {
+  const own = { ...library, pile: true } as const;
+  expect(dropsByItself(match(), own)).toBe(true);
+  // Kept from a card, Find, a share or an older version: maybe a second copy.
+  expect(dropsByItself(match(), library)).toBe(false);
+  expect(dropsByItself(match(), { ...own, had: 1 })).toBe(false);
+});
+
+describe("commonDestination", () => {
+  const borrowed = (name: string, borrowedOn: string) =>
+    ({ kind: "borrowed", contact: { name }, borrowedOn }) as const;
+
+  test("names where all entries go", () => {
+    expect(commonDestination([])).toBeUndefined();
+    expect(
+      commonDestination([library, { ...library, had: 1, format: "ebook" }]),
+    ).toEqual(library);
+    expect(
+      commonDestination([
+        borrowed("Lena", "2027-01-01"),
+        borrowed("Lena", "2027-01-02"),
+      ]),
+    ).toMatchObject({ kind: "borrowed" });
+  });
+
+  test("is null where they differ", () => {
+    const wish = { kind: "reading-list" } as const;
+    expect(commonDestination([library, wish])).toBeNull();
+    expect(
+      commonDestination([library, { ...library, locationId: "t" }]),
+    ).toBeNull();
+    expect(
+      commonDestination([
+        borrowed("Lena", "2027-01-01"),
+        borrowed("Ben", "2027-01-01"),
+      ]),
+    ).toBeNull();
   });
 });
 
@@ -108,6 +150,11 @@ describe("buttonWords", () => {
       { person: "Lena" },
     ]);
     expect(words(borrowed)).toEqual(["borrowedNobody", {}]);
+  });
+
+  test("only adds where the entries go to different places", () => {
+    expect(words(null)).toEqual(["add", {}]);
+    expect(words(null, { reachable: false })).toEqual(["keep", {}]);
   });
 
   test("says what waits and what did not go", () => {

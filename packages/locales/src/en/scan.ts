@@ -16,6 +16,12 @@ const scan = {
   unavailable: "This device has no camera to scan with.",
   openSettings: "Open Settings",
   pile: {
+    places: "Different places",
+    oneMoreEach: "One more copy of each",
+    add_one: "Add {{count}} book",
+    add_other: "Add {{count}} books",
+    yoursMany_one: "{{count}} book is yours already",
+    yoursMany_other: "{{count}} books are yours already",
     hold: "Hold a barcode in the frame",
     lands: "Each book lands on the stack",
     next: "{{author}}. Hold up the next one.",

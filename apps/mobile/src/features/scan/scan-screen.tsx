@@ -15,7 +15,7 @@ import { TextButton } from "../shell/form-controls.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { Pile } from "./pile.tsx";
-import { readScan } from "./pile-store.ts";
+import { readScan, usePileState } from "./pile-store.ts";
 import {
   CameraProblem,
   isBookBarcode,
@@ -38,6 +38,15 @@ export function ScanScreen() {
   const { camera, torch, setTorch } = scanner;
   const [signal, setSignal] = useState<{ color: string }>();
   const [wide, setWide] = useState(false);
+  const { told } = usePileState();
+
+  // Also for what is found to be yours only once it is looked up.
+  useEffect(() => {
+    if (told?.kind === "scanned") setSignal({ color: signals.add });
+    else if (told?.kind === "owned" || told?.kind === "onPile") {
+      setSignal({ color: signals.owned });
+    }
+  }, [told]);
 
   useEffect(() => {
     // Books are looked up only while the server answers, so it asks whether it
@@ -53,12 +62,9 @@ export function ScanScreen() {
 
   const onCode = (code: string) => {
     const outcome = readScan(isBookBarcode(code) ? normalizeIsbn(code) : null);
-    if (outcome === "add" || outcome === "owned") {
-      feel(outcome === "add" ? "done" : "failed");
-      setSignal({ color: signals[outcome] });
-    } else {
-      feel("press");
-    }
+    feel(
+      outcome === "add" ? "done" : outcome === "notIsbn" ? "press" : "failed",
+    );
   };
 
   const measure = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>

@@ -18,6 +18,12 @@ export default {
   unavailable: "Este dispositivo no tiene cámara para escanear.",
   openSettings: "Abrir ajustes",
   pile: {
+    places: "Destinos distintos",
+    oneMoreEach: "Un ejemplar más de cada uno",
+    add_one: "Añadir {{count}} libro",
+    add_other: "Añadir {{count}} libros",
+    yoursMany_one: "{{count}} libro ya es tuyo",
+    yoursMany_other: "{{count}} libros ya son tuyos",
     hold: "Pon un código de barras en el marco",
     lands: "Cada libro cae en la pila",
     next: "{{author}}. Acerca el siguiente.",

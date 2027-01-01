@@ -66,6 +66,34 @@ export const isYours = (
   destination: ToAddDestination,
 ) => holdings(match, destination) > (destination.had ?? 0);
 
+/** Whether an entry leaves the pile without anybody saying so. */
+export const dropsByItself = (
+  match: BookMatch | null,
+  destination: ToAddDestination,
+) => destination.pile === true && isYours(match, destination);
+
+const goesTo = (destination: ToAddDestination) => {
+  if (destination.kind === "reading-list") return destination.kind;
+  if (destination.kind === "library") return destination.locationId ?? "";
+  const { contact, dueOn } = destination;
+  const who = "id" in contact ? contact.id : contact.name;
+  return `${destination.kind} ${who} ${dueOn ?? ""}`;
+};
+
+/**
+ * Where all of these go; null where they differ, undefined when there are none.
+ */
+export function commonDestination(all: ToAddDestination[]) {
+  const [first] = all;
+  if (!first) return undefined;
+  const same = all.every(
+    (each) => each.kind === first.kind && goesTo(each) === goesTo(first),
+  );
+  if (!same) return null;
+  const { had: _had, pile: _pile, ...destination } = first;
+  return destination as ToAddDestination;
+}
+
 /** The book of the phone's copy with this ISBN, as a lookup would name it. */
 export function localMatch(
   db: LocalDb,
@@ -128,18 +156,20 @@ export function buttonWords({
   reachable,
   person,
 }: {
-  destination: ToAddDestination;
+  /** Null where the entries go to different places. */
+  destination: ToAddDestination | null;
   count: number;
   /** Of these, how many a run could not add. */
   failed: number;
   reachable: boolean;
   person: string | null;
 }): [
-  "keep" | "retry" | "put" | "wish" | "borrowed" | "borrowedNobody",
+  "keep" | "retry" | "add" | "put" | "wish" | "borrowed" | "borrowedNobody",
   { person?: string },
 ] {
   if (!reachable) return ["keep", {}];
   if (failed >= count) return ["retry", {}];
+  if (!destination) return ["add", {}];
   if (destination.kind === "reading-list") return ["wish", {}];
   if (destination.kind === "library") return ["put", {}];
   return person ? ["borrowed", { person }] : ["borrowedNobody", {}];

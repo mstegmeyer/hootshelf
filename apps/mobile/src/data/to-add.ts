@@ -29,17 +29,32 @@ export function setDestination(
 ) {
   for (const entry of listToAdd(db)) {
     if (!seqs.includes(entry.seq)) continue;
-    const { had } = entry.destination;
+    const { had, pile } = entry.destination;
     db.update(toAdd)
       .set({
         destination: {
           ...lasting(db, destination),
           ...(had !== undefined && { had }),
+          ...(pile && { pile }),
         },
       })
       .where(eq(toAdd.seq, entry.seq))
       .run();
   }
+  dataChanged();
+}
+
+/**
+ * Makes an entry the pile's own: the household had the book `had` times before
+ * it was to be added.
+ */
+export function markToAdd(db: LocalDb, seq: number, had: number) {
+  const entry = getToAdd(db, seq);
+  if (!entry) return;
+  db.update(toAdd)
+    .set({ destination: { ...entry.destination, had, pile: true } })
+    .where(eq(toAdd.seq, seq))
+    .run();
   dataChanged();
 }
 

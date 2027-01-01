@@ -70,6 +70,26 @@ describe("shelve", () => {
     expect(left).toHaveBeenCalledWith(dune.seq);
   });
 
+  test("leaves out what is gone from the list by the time it is its turn", async () => {
+    let listed = true;
+    const send = vi.fn(async ({ isbn13 }: PileEntry) => {
+      listed = false;
+      return added(isbn13);
+    });
+    const left = vi.fn();
+
+    const result = await shelve(
+      [dune, emma],
+      send,
+      left,
+      (entry) => entry.seq === dune.seq || listed,
+    );
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(left.mock.calls).toEqual([[dune.seq]]);
+    expect(result.failed).toEqual([]);
+  });
+
   test("signing out stops before the next one and leaves the list alone", async () => {
     const left = vi.fn();
     const send = vi.fn(async () => {
@@ -100,8 +120,37 @@ describe("sendEntry", () => {
   test("does not add what the household has, as after a lost answer", async () => {
     forgetAdding();
     const via = way(candidate("Dune", [owned]));
-    expect(await sendEntry({ ...dune, candidate: null }, via)).toBeNull();
+    const mine = {
+      ...dune,
+      destination: { ...dune.destination, pile: true },
+      candidate: null,
+    };
+    expect(await sendEntry(mine, via)).toBeNull();
     expect(via.add).not.toHaveBeenCalled();
+  });
+
+  test("keeps what others kept for later and the household has", async () => {
+    forgetAdding();
+    const via = way(candidate("Dune", [owned]));
+    await expect(sendEntry({ ...dune, candidate: null }, via)).rejects.toThrow(
+      "yours",
+    );
+    expect(via.add).not.toHaveBeenCalled();
+  });
+
+  test("notes how often the household had it before it sends", async () => {
+    forgetAdding();
+    const order: string[] = [];
+    const via = {
+      ...way(),
+      mark: vi.fn((_seq: number, had: number) => order.push(`had ${had}`)),
+      add: vi.fn(async () => {
+        order.push("add");
+        return added("Dune");
+      }),
+    };
+    await sendEntry(dune, via);
+    expect(order).toEqual(["had 0", "add"]);
   });
 
   test("adds one more copy where that was asked for", async () => {
@@ -176,4 +225,19 @@ test("looks two up at a time and asks each once", async () => {
   await new Promise((resolve) => setTimeout(resolve));
   expect(look).toHaveBeenCalledTimes(3);
   expect(lookups.get("a")).toEqual({ found: "A" });
+});
+
+test("asks a failed lookup again, but not what no catalogue knows", async () => {
+  const look = vi.fn(async (isbn: string) => {
+    throw new Error(isbn);
+  });
+  const lookups = createLookups<string>(look);
+  lookups.ask("a", "unknown");
+  lookups.ask("b", "down");
+  await new Promise((resolve) => setTimeout(resolve));
+
+  lookups.retry((error) => error.message === "unknown");
+
+  expect(lookups.get("a")).toBeDefined();
+  expect(lookups.get("b")).toBeUndefined();
 });

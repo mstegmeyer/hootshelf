@@ -339,6 +339,11 @@ export type ToAddDestination = {
    * more than that says that this one is there.
    */
   had?: number;
+  /**
+   * The scanner's pile read or sent it, and may take it off by itself once the
+   * household has it. Anything else was kept on purpose and stays.
+   */
+  pile?: true;
 } & (
   | {
       kind: "library";

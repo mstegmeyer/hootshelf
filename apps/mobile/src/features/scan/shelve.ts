@@ -1,7 +1,13 @@
 import { addOnce, bookKey, isAdding } from "../add/adding.ts";
 import type { Added } from "../add/take-back.ts";
 import type { BookMatch, Candidate } from "../books/add-book-flow.ts";
-import { editionOf, isYours, type PileEntry } from "./pile-rules.ts";
+import {
+  dropsByItself,
+  editionOf,
+  holdings,
+  isYours,
+  type PileEntry,
+} from "./pile-rules.ts";
 
 // Putting the pile on the shelf, apart from the screen, which may be left while
 // it runs.
@@ -20,6 +26,13 @@ export class AskEdition extends Error {
   }
 }
 
+/** The household has a book that was not kept as one more of it. */
+export class AlreadyYours extends Error {
+  constructor() {
+    super("yours");
+  }
+}
+
 /**
  * Sends one book after the other. One leaves the pile once the server has it,
  * also where it had it before: `send` answers null then.
@@ -28,6 +41,8 @@ export async function shelve(
   entries: PileEntry[],
   send: (entry: PileEntry) => Promise<Added | null>,
   left: (seq: number) => void,
+  /** Whether it is still to be added, asked when it is its turn. */
+  listed: (entry: PileEntry) => boolean = () => true,
 ) {
   const own = session;
   const added: Added[] = [];
@@ -35,6 +50,7 @@ export async function shelve(
   let already = 0;
   for (const entry of entries) {
     if (own !== session) break;
+    if (!listed(entry)) continue;
     try {
       const made = await send(entry);
       if (own !== session) break;
@@ -58,19 +74,28 @@ export async function sendEntry(
     lookup,
     add,
     copied,
+    mark,
   }: {
     lookup: (isbn13: string) => Promise<Candidate>;
     add: (candidate: Candidate, match: BookMatch | null) => Promise<Added>;
     /** Resolves once the phone's copy has what was added. */
     copied: () => Promise<unknown>;
+    /** Keeps how often the household had it, in case the answer is lost. */
+    mark?: (seq: number, had: number) => void;
   },
 ): Promise<Added | null> {
   const candidate = entry.candidate ?? (await lookup(entry.isbn13));
   const { match } = editionOf(candidate, entry.chosen);
   if (match === undefined) throw new AskEdition();
-  if (isYours(match, entry.destination)) return null;
+  if (isYours(match, entry.destination)) {
+    if (dropsByItself(match, entry.destination)) return null;
+    throw new AlreadyYours();
+  }
   const key = bookKey(candidate);
-  const send = () => add(candidate, match);
+  const send = () => {
+    mark?.(entry.seq, holdings(match, entry.destination));
+    return add(candidate, match);
+  };
   if (!isAdding(key)) return addOnce(key, send, copied);
   // The card is sending it: it is not this run's to add or to take back.
   await addOnce(key, send, copied);
@@ -133,6 +158,17 @@ export function createLookups<T>(
       waiting.push({ key, isbn13 });
       next();
       changed();
+    },
+    /** Forgets the failed answers, to ask again; `final` ones stay. */
+    retry(final: (error: Error) => boolean) {
+      let forgot = false;
+      for (const [key, answer] of answers) {
+        if ("error" in answer && !final(answer.error)) {
+          answers.delete(key);
+          forgot = true;
+        }
+      }
+      if (forgot) changed();
     },
     forget(key: string) {
       answers.delete(key);

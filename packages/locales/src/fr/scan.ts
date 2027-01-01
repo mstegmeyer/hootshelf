@@ -18,6 +18,12 @@ export default {
   unavailable: "Aucun appareil photo n’est disponible pour scanner.",
   openSettings: "Ouvrir les réglages",
   pile: {
+    places: "Plusieurs destinations",
+    oneMoreEach: "Un exemplaire de plus de chacun",
+    add_one: "Ajouter {{count}} livre",
+    add_other: "Ajouter {{count}} livres",
+    yoursMany_one: "{{count}} livre est déjà à vous",
+    yoursMany_other: "{{count}} livres sont déjà à vous",
     hold: "Placez un code-barres dans le cadre",
     lands: "Chaque livre se pose sur la pile",
     next: "{{author}}. Présentez le suivant.",

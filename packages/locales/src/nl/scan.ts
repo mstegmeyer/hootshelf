@@ -18,6 +18,12 @@ export default {
   unavailable: "Dit apparaat heeft geen camera om mee te scannen.",
   openSettings: "Instellingen openen",
   pile: {
+    places: "Verschillende bestemmingen",
+    oneMoreEach: "Van elk nog een exemplaar",
+    add_one: "{{count}} boek toevoegen",
+    add_other: "{{count}} boeken toevoegen",
+    yoursMany_one: "{{count}} boek is al van je",
+    yoursMany_other: "{{count}} boeken zijn al van je",
     hold: "Houd een streepjescode in het kader",
     lands: "Elk boek komt op de stapel",
     next: "{{author}}. Houd het volgende voor.",

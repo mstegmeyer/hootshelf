@@ -9,6 +9,7 @@ import {
   getToAdd,
   keepToAdd,
   listToAdd,
+  markToAdd,
   removeToAdd,
   setDestination,
   toAddCount,
@@ -132,5 +133,18 @@ test("a new destination reaches the named entries alone", () => {
     locationId: "attic",
     format: null,
     had: 1,
+  });
+});
+
+test("what the pile says of an entry stays through a new destination", () => {
+  const { db, first } = listWithTwo();
+  markToAdd(db, first, 2);
+
+  setDestination(db, [first], { kind: "reading-list" });
+
+  expect(getToAdd(db, first)?.destination).toEqual({
+    kind: "reading-list",
+    had: 2,
+    pile: true,
   });
 });

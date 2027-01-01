@@ -18,6 +18,12 @@ export default {
   unavailable: "Dieses Gerät hat keine Kamera zum Scannen.",
   openSettings: "Einstellungen öffnen",
   pile: {
+    places: "Verschiedene Ziele",
+    oneMoreEach: "Von jedem ein weiteres Exemplar",
+    add_one: "{{count}} Buch hinzufügen",
+    add_other: "{{count}} Bücher hinzufügen",
+    yoursMany_one: "{{count}} Buch gehört dir schon",
+    yoursMany_other: "{{count}} Bücher gehören dir schon",
     hold: "Halte einen Barcode in den Rahmen",
     lands: "Jedes Buch landet auf dem Stapel",
     next: "{{author}}. Halte das nächste hin.",

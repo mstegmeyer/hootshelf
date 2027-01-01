@@ -18,6 +18,12 @@ export default {
   unavailable: "Questo dispositivo non ha una fotocamera per scansionare.",
   openSettings: "Apri Impostazioni",
   pile: {
+    places: "Destinazioni diverse",
+    oneMoreEach: "Un’altra copia di ciascuno",
+    add_one: "Aggiungi {{count}} libro",
+    add_other: "Aggiungi {{count}} libri",
+    yoursMany_one: "{{count}} libro è già tuo",
+    yoursMany_other: "{{count}} libri sono già tuoi",
     hold: "Inquadra un codice a barre",
     lands: "Ogni libro finisce sulla pila",
     next: "{{author}}. Mostra il prossimo.",
