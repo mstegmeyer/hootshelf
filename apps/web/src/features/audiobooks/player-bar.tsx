@@ -637,7 +637,7 @@ export function PlayerBar() {
     <section
       aria-label={t("player.region")}
       // In a low window it scrolls, and the menu below it stays whole.
-      className="min-h-0 overflow-y-auto overscroll-contain rounded-3xl bg-surface shadow-float md:mb-2.5 forced-colors:border"
+      className="min-h-0 overflow-y-auto rounded-3xl bg-surface shadow-float md:mb-2.5 forced-colors:border"
     >
       <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
       <DesktopBar key={`bar ${playing.fileId}`} marks={marks} />

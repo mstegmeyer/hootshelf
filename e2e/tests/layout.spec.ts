@@ -386,6 +386,31 @@ test("the player scrolls where the window is lower than it", async ({
   await expect(looking).toBeHidden();
 });
 
+test("the wheel moves the page over the player too", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a phone has none");
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
+  const player = page.getByRole("region", { name: "Audiobook player" });
+  await player.getByRole("button", { name: "Just looking" }).click();
+  for (const width of [1280, 600]) {
+    await page.setViewportSize({ width, height: 400 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await player.hover();
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(120);
+  }
+});
+
 test("the rail's foot stays in sight in a low window", async ({
   page,
   ebookDir,
