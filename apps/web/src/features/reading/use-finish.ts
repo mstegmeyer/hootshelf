@@ -13,7 +13,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { fetchBook } from "../books/queries";
 import { useClearStatus, useDropClearing } from "./clear-status";
 import { formatsOf, useFormatQuestion } from "./format-question";
-import { keepMoves } from "./open-moves";
+import { awaitMoves } from "./open-moves";
 import { type CurrentReading, type MyReading, refreshReading } from "./queries";
 import { useReviewDialog } from "./review";
 import { useSendRemoved } from "./use-logged";
@@ -149,7 +149,7 @@ export function useFinish() {
   return useMutation({
     mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
       dropClearing(book.id);
-      await keepMoves(book.id);
+      await awaitMoves(book.id);
       await sendRemoved(book.id);
       return unwrap(
         api.reading.books[":bookId"].finish.$post({

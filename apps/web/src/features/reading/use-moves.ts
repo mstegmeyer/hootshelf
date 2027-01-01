@@ -145,6 +145,7 @@ export function useMoves({
     outranked,
     toast,
     errorMessage,
+    isFinal: (error: Error) => error instanceof ApiError && error.status < 500,
     retryLabel: t("errors.retry"),
   };
   const [saver] = useState(() => createPlaceSaver<MyReading>(given));
@@ -258,7 +259,10 @@ export function useMoves({
       keep: () => {
         if (isHere.current) latest.current.settleAll();
         saver.keep();
-        return saver.answered();
+      },
+      arrive: () => {
+        if (isHere.current) latest.current.settleAll();
+        return saver.arrive();
       },
     });
     return () => {

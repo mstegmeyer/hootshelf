@@ -57,7 +57,8 @@ import {
 import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
-import { keepMoves } from "./open-moves";
+import { awaitMoves } from "./open-moves";
+import { PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import {
   type CurrentReading,
@@ -195,7 +196,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       cleared: CurrentReading | null;
     }) => {
       const before = current;
-      await keepMoves(book.id);
+      await awaitMoves(book.id);
       const state = await (cleared
         ? correctStatus(cleared, status)
         : putStatus(status));
@@ -212,6 +213,7 @@ export function YourReading({ book }: { book: BookDetail }) {
     return error && <QueryError error={error} onRetry={() => void refetch()} />;
   }
   const pending = change.isPending || finish.isPending;
+  const failure = change.error ?? finish.error;
   // A second change waits for nothing to be saving; the controls stay enabled
   // so that the keyboard focus stays on them.
   const choose = (status: Status, byFinished = false) => {
@@ -281,11 +283,9 @@ export function YourReading({ book }: { book: BookDetail }) {
         onChange={choose}
       />
       <FormError>
-        {change.error
-          ? errorMessage(change.error)
-          : finish.error
-            ? errorMessage(finish.error)
-            : undefined}
+        {failure && !(failure instanceof PlaceNotSaved)
+          ? errorMessage(failure)
+          : undefined}
       </FormError>
       {current && (
         <HeldRow

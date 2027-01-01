@@ -41,6 +41,7 @@ import { ShareWishlistDialog } from "../wishlist/share-dialog";
 import { placeTranslate } from "./book-reading";
 import { useIsCleared } from "./clear-status";
 import { CurrentPlace } from "./current-place";
+import { PlaceNotSaved } from "./place-saver";
 import {
   abandonedQuery,
   currentQuery,
@@ -389,11 +390,13 @@ function CurrentlyReading() {
                             before: { status: "reading" },
                           },
                           {
-                            onError: (error) =>
+                            onError: (error) => {
+                              if (error instanceof PlaceNotSaved) return;
                               toast({
                                 message: errorMessage(error),
                                 tone: "error",
-                              }),
+                              });
+                            },
                           },
                         )
                       }

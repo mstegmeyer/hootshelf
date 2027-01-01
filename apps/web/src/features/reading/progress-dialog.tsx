@@ -25,8 +25,8 @@ import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { keepMoves } from "./open-moves";
-import type { Place } from "./place-saver";
+import { awaitMoves } from "./open-moves";
+import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
@@ -132,7 +132,7 @@ export function ProgressDialog({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
       if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
-        await keepMoves(book.id);
+        await awaitMoves(book.id);
         await sendRemoved(book.id);
       }
       const param = { bookId: book.id };
@@ -172,6 +172,9 @@ export function ProgressDialog({
   const beyondLastPage =
     !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
   const errorId = `${pageId}-error`;
+  // What is said beside the place is behind the dialog.
+  const failure =
+    save.error instanceof PlaceNotSaved ? save.error.reason : save.error;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -415,8 +418,8 @@ export function ProgressDialog({
           <FormError>
             {beyondEnd
               ? t("refused.beyondEnd", { total: format.length(duration) })
-              : save.error
-                ? errorMessage(save.error)
+              : failure
+                ? errorMessage(failure)
                 : undefined}
           </FormError>
           <DialogFooter>

@@ -1170,7 +1170,20 @@ test("a move that is removed has only the undo of its removal", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
 
-for (const { name, change, after, places } of [
+/** What the page sends to change a status, as opposed to its progress. */
+function changesOf(page: Page) {
+  const changes: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET" && !/\/progress(\/|$)/.test(pathname)) {
+      changes.push(request.method());
+    }
+  });
+  return changes;
+}
+
+const progressOf = "**/api/v1/reading/books/*/progress";
+const statusChanges = [
   {
     name: "finishing",
     change: clickFinished,
@@ -1183,6 +1196,16 @@ for (const { name, change, after, places } of [
     after: ["abandoned"],
     places: [90, 60],
   },
+  {
+    name: "putting the book back",
+    change: (page: Page) => statusButton(page, "Want to read").click(),
+    after: ["want"],
+    places: [90, 60],
+  },
+];
+
+for (const { name, change, after, places } of [
+  ...statusChanges,
   {
     name: "clearing",
     change: async (page: Page) => {
@@ -1206,17 +1229,11 @@ for (const { name, change, after, places } of [
     await page.clock.install();
     const { book } = await openAtPage60(page);
     const saved = Promise.withResolvers<void>();
-    await page.route("**/api/v1/reading/books/*/progress", async (route) => {
+    await page.route(progressOf, async (route) => {
       await saved.promise;
       await route.continue();
     });
-    const changes: string[] = [];
-    page.on("request", (request) => {
-      const { pathname } = new URL(request.url());
-      if (request.method() !== "GET" && !pathname.endsWith("/progress")) {
-        changes.push(request.method());
-      }
-    });
+    const changes = changesOf(page);
 
     await dragEdge(edge(page), 0.1);
     await change(page);
@@ -1230,6 +1247,170 @@ for (const { name, change, after, places } of [
     }
   });
 }
+
+for (const { name, change, after, places } of statusChanges) {
+  test(`${name} does not go past a page that could not be saved`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    const refused = Promise.withResolvers<void>();
+    await page.route(
+      progressOf,
+      async (route) => {
+        await refused.promise;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    const changes = changesOf(page);
+
+    await dragEdge(edge(page), 0.1);
+    await change(page);
+    refused.resolve();
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(changes).toEqual([]);
+    await expect(card).toContainText("Page 90 of 300");
+    await expect(card.getByRole("alert")).toHaveCount(1);
+    await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+    // The next press tries the page again as well.
+    await change(page);
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(after);
+    expect(await loggedPlaces(page.request, book.id)).toEqual(places);
+  });
+}
+
+test("a status does not go past the undo of a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  const refused = Promise.withResolvers<void>();
+  await page.route(
+    `${progressOf}/*`,
+    async (route) => {
+      await refused.promise;
+      await route.fulfill({ status: 503, body: "" });
+    },
+    { times: 1 },
+  );
+  const changes = changesOf(page);
+
+  await undoMove(page).click();
+  await statusButton(page, "Abandoned").click();
+  refused.resolve();
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(card.getByRole("alert")).toHaveCount(1);
+
+  await statusButton(page, "Abandoned").click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
+test("a page that fails offline is not lost to the status pressed next", async ({
+  page,
+  context,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await context.setOffline(true);
+  await dragEdge(edge(page), 0.1);
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await statusButton(page, "Abandoned").click();
+  await context.setOffline(false);
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("finishing on the Reading page does not go past a page that failed", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  await page.goto("/reading");
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: "Finished", exact: true })
+    .click();
+  refused.resolve();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("finishing in the dialog does not go past a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), 0.1);
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("button", { name: "I finished the book" }).click();
+  refused.resolve();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The server cannot be reached.",
+  );
+  expect(changes).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(card).toContainText("Page 90 of 300");
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("a cleared status is not corrected past a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), 0.1);
+  await clearStatus(page);
+  await statusButton(page, "Abandoned").click();
+  refused.resolve();
+  await expect(toasts(page)).toContainText("The server cannot be reached.");
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await expect(card).toContainText("Page 60 of 300");
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("a page that failed does not keep a cleared status", async ({ page }) => {
+  await page.clock.install();
+  const { book } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  await dragEdge(edge(page), 0.1);
+  await clearStatus(page);
+  await sendDeletions(page);
+  refused.resolve();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
+});
 
 test("a page can no longer be undone while the book is being finished", async ({
   page,

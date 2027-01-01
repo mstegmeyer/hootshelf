@@ -1,7 +1,7 @@
 import { actionTimes } from "@hootshelf/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToastOptions } from "../../components/ui/toast";
-import { createPlaceSaver, type Entry } from "./place-saver";
+import { createPlaceSaver, type Entry, PlaceNotSaved } from "./place-saver";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -46,6 +46,7 @@ const setup = () => {
     outranked,
     toast: (options) => void toasts.push(options),
     errorMessage: (error) => `Refused: ${error.message}`,
+    isFinal: (error) => error.message === "refused",
     retryLabel: "Try again",
   });
   const move = (id: string, page: number, gone = "") =>
@@ -354,6 +355,82 @@ describe("a move that is kept", () => {
     await pass();
     expect([...pages.keys()]).toEqual(["old", "a"]);
     expect(sent).toEqual(["add a", "add b", "remove b"]);
+  });
+});
+
+describe("waiting for a move", () => {
+  it("ends its undo and resolves once it is saved", async () => {
+    const { saver, move, pages, pass } = setup();
+    move("a", 90);
+    await saver.arrive();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+    await pass(10_000);
+    expect(saver.view().phase).toBe("idle");
+  });
+
+  it("rejects when it fails, which is still there to try again", async () => {
+    const { saver, move, add, pages, pass, untilUndo } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    const arrived = saver.arrive();
+    await expect(arrived).rejects.toThrow(PlaceNotSaved);
+    await expect(arrived).rejects.toMatchObject({
+      reason: new Error("offline"),
+    });
+    await pass();
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+
+    saver.press();
+    await untilUndo();
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old"]);
+  });
+
+  it("rejects when its undo fails, which can still be tried again", async () => {
+    const { saver, move, remove, pages, toasts, pass, untilUndo } = setup();
+    move("a", 90, "Page 90");
+    await untilUndo();
+    remove.mockImplementationOnce(offline);
+    saver.press();
+    await expect(saver.arrive()).rejects.toThrow(PlaceNotSaved);
+    await pass();
+    expect(saver.view().phase).toBe("failed");
+    saver.leave();
+    expect(toasts).toMatchObject([{ message: "Page 90", undo: {} }]);
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
+  it("tries one again that had failed before", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    await pass();
+    await saver.arrive();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
+  it("does not wait for one that the server has refused", async () => {
+    const { saver, move, add, pass } = setup();
+    add.mockImplementationOnce(() => Promise.reject(new Error("refused")));
+    move("a", 90);
+    await expect(saver.arrive()).rejects.toThrow(PlaceNotSaved);
+    await pass();
+    await saver.arrive();
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not mind that one failed which the last one replaces", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    const answer = Promise.withResolvers<never>();
+    add.mockReturnValueOnce(answer.promise);
+    move("a", 90);
+    await pass();
+    move("b", 120);
+    const arrived = saver.arrive();
+    answer.reject(new Error("offline"));
+    await arrived;
+    expect([...pages.keys()]).toEqual(["old", "b"]);
   });
 });
 

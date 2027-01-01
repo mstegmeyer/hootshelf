@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
-import { keepMoves } from "./open-moves";
+import { awaitMoves, keepMoves } from "./open-moves";
 import type { CurrentReading } from "./queries";
 
 export type Seen = Pick<CurrentReading, "id" | "status">;
@@ -72,13 +72,14 @@ export function useHoldClearing(book: { id: string; title: string }) {
   const clearStatus = useClearStatus();
   return (seen: Seen) => {
     // Their undo would look like that of the clearing.
-    void keepMoves(book.id);
+    keepMoves(book.id);
     hold({
       keys: [statusKey(seen), clearingKey(book.id)],
       name: t("book.statusOf", { title: book.title }),
       send: async (init, { leaving }) => {
-        // What waits when the page goes away is never sent.
-        if (!leaving) await keepMoves(book.id);
+        // What waits when the page goes away is never sent. A place that does
+        // not arrive would go with the status anyway.
+        if (!leaving) await awaitMoves(book.id).catch(() => {});
         return clearStatus(book.id, seen, init).catch(ignoreChanged);
       },
       refresh: () =>

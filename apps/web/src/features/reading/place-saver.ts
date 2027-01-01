@@ -6,6 +6,19 @@ import type { ToastOptions } from "../../components/ui/toast";
 export type Place = { page: number } | { time: number };
 export type Entry = Place & { id: string; date: string };
 
+/**
+ * For whoever waits for a place: it did not arrive. Why is said already, beside
+ * the place or at the bottom.
+ */
+export class PlaceNotSaved extends Error {
+  readonly reason: Error;
+
+  constructor(reason: Error) {
+    super("place_not_saved");
+    this.reason = reason;
+  }
+}
+
 type Given<State> = {
   /** Once `hurried` resolves, the request must not wait for anything. */
   add(entry: Entry, hurried: Promise<void>): Promise<State>;
@@ -20,6 +33,8 @@ type Given<State> = {
   outranked(entry: Entry): void;
   toast(options: ToastOptions): void;
   errorMessage(error: Error): string;
+  /** Whether trying again cannot help. */
+  isFinal(error: Error): boolean;
   retryLabel: string;
 };
 
@@ -43,6 +58,8 @@ type Move = Told & {
   restores: Entry | null;
   /** "over" once it can no longer be undone, or was. */
   state: "checking" | "saving" | "failed" | "saved" | "over";
+  /** Why its last step did not get through. */
+  error: Error | null;
   /** It is for good: no undo is offered once it is saved. */
   isKept: boolean;
   isRefreshed: boolean;
@@ -227,10 +244,12 @@ export function createPlaceSaver<
     step: typeof takeBack,
     failed: Move["state"],
   ) => {
+    move.error = null;
     try {
       await inTurn((hurried) => step(move, hurried));
     } catch (error) {
       move.state = failed;
+      move.error = error as Error;
       // Some of it may have arrived.
       void given.refresh();
       throw error;
@@ -244,6 +263,7 @@ export function createPlaceSaver<
       entry,
       ...following(last),
       state: "checking",
+      error: null,
       isKept: false,
       isRefreshed: false,
       isPressed: false,
@@ -282,6 +302,14 @@ export function createPlaceSaver<
     move.action.press();
   };
 
+  /** Ends the undo of what is saved, and of what will be by and by. */
+  const keep = () => {
+    for (let move = last; move; move = move.before) {
+      move.isKept = true;
+      if (move.state === "saved") move.action.leave();
+    }
+  };
+
   return {
     save,
     /** For the button beside the place: takes the move back, or tries it again. */
@@ -302,12 +330,27 @@ export function createPlaceSaver<
         .catch(() => {})
         .then(() => given.refresh());
     },
-    /** Ends the undo of what is saved, and of what will be by and by. */
-    keep() {
-      for (let move = last; move; move = move.before) {
-        move.isKept = true;
-        if (move.state === "saved") move.action.leave();
+    keep,
+    /**
+     * Resolves once the last move is through, which is then for good. One that
+     * has failed is tried again, unless that cannot help: then it is given up
+     * for whatever waits here. Rejects when it fails now.
+     */
+    async arrive() {
+      const move = last;
+      if (
+        move?.error &&
+        move.action.view().phase === "failed" &&
+        !given.isFinal(move.error)
+      ) {
+        move.action.press();
       }
+      const known = move?.error;
+      keep();
+      await turn;
+      if (!move?.error || move.error === known) return;
+      move.isKept = false;
+      throw new PlaceNotSaved(move.error);
     },
     /** Resolves once everything sent so far is answered. */
     answered: () => turn,
