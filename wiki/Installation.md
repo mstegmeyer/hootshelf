@@ -65,7 +65,7 @@ into them.
 ### Syncing the folders
 
 If you sync `/audiobook` (`AUDIOBOOK_DIR`), exclude `_uploads`, `_import`,
-`.replaced-*` and `.moving-*` from your sync tool — for example, in Syncthing's
+`.replaced-*` and `.moving-*` from your sync tool, for example, in Syncthing's
 `.stignore`:
 
 ```text
