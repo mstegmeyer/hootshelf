@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -7,6 +7,7 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { ReadingItem } from "../../data/reading.ts";
@@ -44,24 +45,39 @@ export function CoverPager({
   // Where it starts; later only the finger and the screen reader move it.
   const [start] = useState(index * pagerStep);
 
-  const onScroll = useAnimatedScrollHandler((event) => {
-    x.value = event.contentOffset.x;
+  // Only what the finger or a screen reader moves chooses a book.
+  const byHand = useSharedValue(false);
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      byHand.value = true;
+    },
+    onScroll: (event) => {
+      x.value = event.contentOffset.x;
+    },
   });
   useAnimatedReaction(
     () => pagerPlace(x.value, pagerStep, count).near,
     (near, before) => {
-      if (before !== null && near !== before) scheduleOnRN(onIndex, near);
+      if (byHand.value && before !== null && near !== before) {
+        scheduleOnRN(onIndex, near);
+      }
     },
     [count, onIndex],
   );
 
-  // A finished book leaves a gap, which the pager closes without being asked.
-  useEffect(() => {
-    x.value = Math.min(x.value, (count - 1) * pagerStep);
-  }, [count, x]);
+  // When books come or go, the one in the middle is put there without a move.
+  const row = items.map((item) => item.id).join();
+  const settle = () => {
+    byHand.value = false;
+    x.value = index * pagerStep;
+    scroll.current?.scrollTo({ x: index * pagerStep, animated: false });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a changed row moves the pager, a swipe has moved it already
+  useLayoutEffect(settle, [row]);
 
   const move = (by: number) => {
     const to = Math.min(count - 1, Math.max(0, index + by));
+    byHand.value = true;
     scroll.current?.scrollTo({ x: to * pagerStep, animated: true });
   };
   const current = items[index];
@@ -92,6 +108,10 @@ export function CoverPager({
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
           onScroll={onScroll}
+          // A row that grew is only now wide enough to be scrolled there.
+          onContentSizeChange={() => {
+            if (!byHand.value) settle();
+          }}
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.covers,

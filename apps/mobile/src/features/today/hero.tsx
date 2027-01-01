@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -39,6 +39,7 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { AvatarButton } from "../you/avatar-button.tsx";
 import { CoverPager, pagerStep } from "./cover-pager.tsx";
+import { followBook, isSettled, turnTo } from "./pager-math.ts";
 
 /** The book the pager stands at, kept while the app runs. */
 let keptBook: string | undefined;
@@ -57,15 +58,22 @@ export function Hero({
   /** The status bar the colour reaches under. */
   top: number;
 }) {
-  const [at, setAt] = useState(() =>
-    Math.max(
-      0,
-      items.findIndex((item) => item.book.id === keptBook),
-    ),
+  const ids = items.map((each) => each.book.id);
+  const [kept, setMiddle] = useState(() =>
+    followBook({ id: keptBook, at: 0, changes: 0 }, ids),
   );
-  // A finished book may have been the last one.
-  const index = Math.min(at, Math.max(0, items.length - 1));
+  const middle = followBook(kept, ids);
+  if (middle !== kept) setMiddle(middle);
+  const index = middle.at;
   const item = items[index];
+  const changedAt = useRef(Number.NEGATIVE_INFINITY);
+  const shown = useRef(middle.changes);
+  useLayoutEffect(() => {
+    keptBook = middle.id;
+    if (shown.current === middle.changes) return;
+    shown.current = middle.changes;
+    changedAt.current = performance.now();
+  }, [middle]);
   const x = useSharedValue(index * pagerStep);
   const isReduced = useReducedMotion();
   // Only the server's address of a cover has its tone.
@@ -84,9 +92,10 @@ export function Hero({
 
   const onIndex = useCallback(
     (next: number) => {
+      const id = items[next]?.book.id;
+      if (id === undefined) return;
       feel("tick");
-      keptBook = items[next]?.book.id;
-      setAt(next);
+      setMiddle((now) => turnTo(now, id, next));
     },
     [items],
   );
@@ -106,7 +115,12 @@ export function Hero({
             onIndex={onIndex}
             onOpen={(bookId) => openBook(rootPath.today, bookId)}
           />
-          <OpenedBook key={item.id} item={item} room={still} />
+          <OpenedBook
+            key={item.id}
+            item={item}
+            room={still}
+            takesFinish={() => isSettled(changedAt.current, performance.now())}
+          />
         </>
       ) : (
         <NoBook />
@@ -134,7 +148,16 @@ function Head() {
   );
 }
 
-function OpenedBook({ item, room }: { item: ReadingItem; room: string }) {
+function OpenedBook({
+  item,
+  room,
+  takesFinish,
+}: {
+  item: ReadingItem;
+  room: string;
+  /** False just after the book has taken another's place. */
+  takesFinish: () => boolean;
+}) {
   const { t } = useTranslation(["today", "downloads", "sync", "common"]);
   const { t: tAudio } = useTranslation("audiobooks");
   const { fontScale } = useWindowDimensions();
@@ -172,6 +195,7 @@ function OpenedBook({ item, room }: { item: ReadingItem; room: string }) {
     }
   };
   const done = () => {
+    if (!takesFinish()) return;
     const { refused } = finish(book, { status: "reading" });
     if (refused) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
