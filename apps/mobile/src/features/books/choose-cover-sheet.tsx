@@ -1,3 +1,4 @@
+import { type CoverOption, coverOptions } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import {
   type NativeStackNavigationProp,
@@ -44,7 +45,6 @@ import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
 import { bookTrial, coverRequest } from "./cover-choice.ts";
-import { type CoverOption, coverOptions } from "./cover-options.ts";
 import { useCoverSources } from "./cover-picker.ts";
 import { usePageScrolled } from "./cover-sight.ts";
 import { Rows } from "./section.tsx";

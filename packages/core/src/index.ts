@@ -28,8 +28,10 @@ export { catalogueAsk } from "./catalogue-ask.ts";
 export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
+export { type CoverOption, coverOptions } from "./cover-options.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
 export { contrast, coverTone, coverTones, toneOf } from "./cover-tone.ts";
+export { createCoverTrial } from "./cover-trial.ts";
 export {
   daysBetween,
   fromIsoDate,
