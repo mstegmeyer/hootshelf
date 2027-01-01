@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { networkInterfaces } from "node:os";
+import type { Page } from "@playwright/test";
 import {
   admin,
   createMember,
@@ -69,6 +70,37 @@ test("changing one's own name and password", async ({
   await otherDevice.close();
 });
 
+/** Chooses what to connect and returns the part that unfolds. */
+async function connect(page: Page, choice: RegExp, region: string) {
+  await page.getByRole("button", { name: choice }).click();
+  return page.getByRole("region", { name: region });
+}
+
+const phoneChoice = /^A phone/;
+const readerChoice = /^An e-reader/;
+const assistantChoice = /^An assistant or a script/;
+
+const connected = (page: Page) =>
+  page.getByRole("region", { name: "Connected" });
+
+/** Takes the phone's first step and returns its region. */
+async function scanStep(page: Page) {
+  const phone = await connect(page, phoneChoice, "Phone app");
+  await phone.getByRole("button", { name: "I have the app" }).click();
+  return phone;
+}
+
+async function makePassword(page: Page, name?: string) {
+  const card = await connect(page, readerChoice, "E-readers");
+  if (name) await card.getByLabel("Device or app name").fill(name);
+  await card.getByRole("button", { name: "Make a password" }).click();
+  await expect(card.locator("code")).toBeVisible();
+  return card;
+}
+
+const basicAuth = (secret: string) =>
+  `Basic ${Buffer.from(`${admin.email}:${secret}`).toString("base64")}`;
+
 test("a member finds what to enter in the phone app", async ({
   page,
   context,
@@ -84,7 +116,12 @@ test("a member finds what to enter in the phone app", async ({
   await expect(page).toHaveURL(/\/library$/);
 
   await openSettings(page, "Devices");
-  const phone = page.getByRole("region", { name: "Phone app" });
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
+  const phone = await connect(page, phoneChoice, "Phone app");
+  await expect(phone.getByRole("heading", { name: "Phone app" })).toBeFocused();
+  await expect(phone.getByRole("link")).toHaveCount(0);
+  await phone.getByRole("button", { name: "I have the app" }).click();
+
   const origin = new URL(baseURL ?? "").origin;
   await expect(
     phone.getByRole("textbox", { name: "In the app, enter this address:" }),
@@ -96,7 +133,6 @@ test("a member finds what to enter in the phone app", async ({
   await expect(phone).toContainText(
     "This address only works on this computer.",
   );
-  await expect(phone.getByRole("link")).toHaveCount(0);
   // A QR code of an address only this computer reaches would be no use.
   await expect(phone.getByRole("img", { name: /QR code/ })).toHaveCount(0);
 
@@ -110,6 +146,34 @@ test("a member finds what to enter in the phone app", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     origin,
   );
+  await expect(phone).toContainText("This page notices by itself.");
+});
+
+test("a phone that signs in turns the waiting step into connected", async ({
+  page,
+  request,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  const phone = await scanStep(page);
+  await phone.getByRole("button", { name: "I have it" }).click();
+  await expect(phone).toContainText("Waiting for the phone");
+
+  const res = await request.post("/api/v1/session", {
+    data: { email: admin.email, password: admin.password, token: true },
+  });
+  expect(res.status()).toBe(200);
+  await expect(phone).toContainText("Your phone is connected.");
+  await phone.getByRole("button", { name: "Done" }).click();
+  await expect(phone).toHaveCount(0);
+  await expect(page.getByRole("button", { name: phoneChoice })).toBeFocused();
+  await expect(connected(page).getByRole("listitem")).toContainText(
+    "Phone app",
+  );
+  // A phone is signed out on the phone.
+  await expect(
+    connected(page).getByRole("button", { name: "Revoke" }),
+  ).toHaveCount(0);
 });
 
 test("the phone app's QR code shows for an address on the network", async ({
@@ -132,7 +196,7 @@ test("the phone app's QR code shows for an address on the network", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/settings\/devices$/);
 
-  const phone = page.getByRole("region", { name: "Phone app" });
+  const phone = await scanStep(page);
   await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
   await expect(phone).not.toContainText("only works on this computer");
 });
@@ -145,27 +209,29 @@ test("creating and revoking an app password", async ({
 }, testInfo) => {
   await setupAdmin(page);
   await page.goto("/settings/devices");
-
-  const card = page.getByRole("region", { name: "E-readers" });
   const origin = new URL(baseURL ?? "").origin;
-  await expect(
-    card.getByRole("textbox", { name: "OPDS catalogue address" }),
-  ).toHaveValue(`${origin}/opds`);
-  await expect(
-    card.getByRole("textbox", { name: "KOReader sync address" }),
-  ).toHaveValue(`${origin}/kosync`);
-  await expect(card).toContainText("No app passwords yet.");
 
-  await card.getByLabel("Device or app name").fill("KOReader");
-  await card.getByRole("button", { name: "Create" }).click();
+  const card = await connect(page, readerChoice, "E-readers");
+  await expect(card.getByRole("radio", { name: "KOReader" })).toBeChecked();
+  await expect(card.getByLabel("Device or app name")).toHaveValue("KOReader");
+  await card.getByRole("radio", { name: "Another with OPDS" }).check();
+  await expect(card.getByLabel("Device or app name")).toHaveValue("E-reader");
+  await card.getByRole("button", { name: "Make a password" }).click();
 
   const shown = card.locator("code");
   await expect(shown).toBeVisible();
   const secret = (await shown.textContent()) ?? "";
   expect(secret).toMatch(/^[a-z2-9]{20}$/);
   await expect(card).toContainText("Shown only once.");
-  await expect(card.getByRole("listitem").first()).toContainText("KOReader");
-  await expect(card.getByRole("listitem").first()).toContainText("Never used");
+  await expect(
+    card.getByRole("textbox", { name: "OPDS catalogue address" }),
+  ).toHaveValue(`${origin}/opds`);
+  await expect(
+    card.getByRole("textbox", { name: "KOReader sync address" }),
+  ).toHaveCount(0);
+  const items = connected(page).getByRole("listitem");
+  await expect(items).toContainText("E-reader");
+  await expect(items).toContainText("Not used yet");
 
   if (testInfo.project.name === "desktop") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -176,23 +242,29 @@ test("creating and revoking an app password", async ({
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       secret,
     );
+  } else {
+    await card.getByRole("button", { name: "I have it" }).click();
   }
+  await expect(card).toContainText("Waiting for the first sync");
+  // The password stays until it is typed in.
+  await expect(shown).toBeVisible();
 
-  // Reloading hides the one-time secret while keeping the app password listed.
-  await page.reload();
-  await expect(card.getByRole("listitem")).toHaveCount(1);
-  await expect(card.locator("code")).toHaveCount(0);
-
-  const basic = Buffer.from(`${admin.email}:${secret}`).toString("base64");
   const catalogue = async () => {
     const res = await request.get("/opds", {
-      headers: { authorization: `Basic ${basic}` },
+      headers: { authorization: basicAuth(secret) },
     });
     return res.status();
   };
   expect(await catalogue()).toBe(200);
-  const revoke = card.getByRole("button", { name: "Revoke" });
-  const question = page.getByRole("dialog", { name: "Revoke “KOReader”?" });
+  await expect(card).toContainText("Your e-reader is connected.");
+  await card.getByRole("button", { name: "Done" }).click();
+  await expect(shown).toHaveCount(0);
+  await page.reload();
+  await expect(items).toHaveCount(1);
+  expect(await page.content()).not.toContain(secret);
+
+  const revoke = connected(page).getByRole("button", { name: "Revoke" });
+  const question = page.getByRole("dialog", { name: "Revoke “E-reader”?" });
   await revoke.click();
   await expect(question).toContainText("It stops working at once.");
   await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -206,16 +278,41 @@ test("creating and revoking an app password", async ({
   await expect(question).toBeHidden();
   expect(await catalogue()).toBe(401);
   await expect(toasts(page)).toContainText("App password revoked");
-  await expect(card).toContainText("No app passwords yet.");
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
 
   // One that was just made does not stay to be copied once it is revoked.
-  await card.getByLabel("Device or app name").fill("KOReader");
-  await card.getByRole("button", { name: "Create" }).click();
-  await expect(shown).toBeVisible();
-  await revoke.click();
-  await question.getByRole("button", { name: "Revoke" }).click();
-  await expect(card).toContainText("No app passwords yet.");
-  await expect(shown).toHaveCount(0);
+  await makePassword(page, "Kobo");
+  await connected(page).getByRole("button", { name: "Revoke" }).click();
+  await page
+    .getByRole("dialog", { name: "Revoke “Kobo”?" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
+  await expect(page.locator("code")).toHaveCount(0);
+});
+
+test("leaving at the second step loses the password and nothing else", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  const card = await makePassword(page, "Kindle");
+  const secret = (await card.locator("code").textContent()) ?? "";
+  await card.getByRole("button", { name: "Later" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("button", { name: readerChoice })).toBeFocused();
+  const item = connected(page).getByRole("listitem");
+  await expect(item).toContainText("Kindle");
+  await expect(item).toContainText("Not used yet");
+  expect(await page.content()).not.toContain(secret);
+  const stored = await page.evaluate(() =>
+    JSON.stringify([location.href, { ...localStorage }, { ...sessionStorage }]),
+  );
+  expect(stored).not.toContain(secret);
+
+  await page.reload();
+  await expect(item).toContainText("Not used yet");
+  expect(await page.content()).not.toContain(secret);
 });
 
 test("a key that cannot be revoked says so in the window", async ({ page }) => {
@@ -228,9 +325,7 @@ test("a key that cannot be revoked says so in the window", async ({ page }) => {
     expect(res.status()).toBe(201);
   }
   await page.goto("/settings/devices");
-  const items = page
-    .getByRole("region", { name: "E-readers" })
-    .getByRole("listitem");
+  const items = connected(page).getByRole("listitem");
   const answer = Promise.withResolvers<void>();
   await page.route("**/app-passwords/*", async (route) => {
     await answer.promise;
@@ -278,41 +373,28 @@ test("creating and revoking an API key", async ({
 }, testInfo) => {
   await setupAdmin(page);
   await page.goto("/settings/devices");
-
-  const card = page.getByRole("region", { name: "Assistants and scripts" });
-  await expect(card).toContainText("No API keys yet.");
-  const access = card.getByRole("group", { name: "Access" });
-  await expect(
-    access.getByRole("radio", { name: "Read and write" }),
-  ).toBeChecked();
-
   const origin = new URL(baseURL ?? "").origin;
+
+  const card = await connect(page, assistantChoice, "Assistants and scripts");
+  await expect(card.getByRole("radio", { name: "Read only" })).toBeChecked();
+  await expect(card.getByLabel("Name")).toHaveValue("Assistant");
+  await card.getByRole("radio", { name: "Read and change" }).check();
+  await card.getByLabel("Name").fill("Claude");
+  await card.getByRole("button", { name: "Make a key" }).click();
+
+  const shown = card.locator("code");
+  await expect(shown).toBeVisible();
+  const secret = (await shown.textContent()) ?? "";
+  expect(secret).toMatch(/^hoot_[a-z2-9]{32}$/);
+  await expect(card).toContainText("Shown only once.");
   await expect(card.getByRole("textbox", { name: "MCP address" })).toHaveValue(
     `${origin}/mcp`,
   );
-  const command = card.getByRole("textbox", {
-    name: "Command for Claude Code",
-  });
-  const commandWith = (key: string) =>
-    `claude mcp add --transport http hootshelf ${origin}/mcp --header "Authorization: Bearer ${key}"`;
-  await expect(command).toHaveValue(commandWith("<your key>"));
-
-  const shown = card.locator("code");
-  const create = async () => {
-    await card.getByLabel("Name").fill("Claude");
-    await card.getByRole("button", { name: "Create" }).click();
-    await expect(card.getByLabel("Name")).toHaveValue("");
-    await expect(shown).toBeVisible();
-    return (await shown.textContent()) ?? "";
-  };
-
-  const secret = await create();
-  expect(secret).toMatch(/^hoot_[a-z2-9]{32}$/);
-  await expect(command).toHaveValue(commandWith(secret));
-  await expect(card.getByRole("status")).toContainText("Shown only once.");
-  const items = card.getByRole("listitem");
-  await expect(items).toContainText("Read and write");
-  await expect(items).toContainText("Never used");
+  await expect(
+    card.getByRole("textbox", { name: "Command for Claude Code" }),
+  ).toHaveValue(
+    `claude mcp add --transport http hootshelf ${origin}/mcp --header "Authorization: Bearer ${secret}"`,
+  );
 
   if (testInfo.project.name === "desktop") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], {
@@ -323,78 +405,50 @@ test("creating and revoking an API key", async ({
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       secret,
     );
+  } else {
+    await card.getByRole("button", { name: "I have it" }).click();
   }
+  await expect(card).toContainText("Waiting for its first question");
 
-  await page.reload();
-  await expect(items).toHaveCount(1);
-  await expect(shown).toHaveCount(0);
-  await expect(command).toHaveValue(commandWith("<your key>"));
-
-  // A second key of the same name: revoking the other one leaves it shown.
-  await access.getByRole("radio", { name: "Read only" }).check();
-  const second = await create();
-  await expect(items).toHaveCount(2);
   const works = async (key: string) => {
     const res = await request.get("/api/v1/genres", {
       headers: { authorization: `Bearer ${key}` },
     });
     return res.status();
   };
-  const question = page.getByRole("dialog", { name: "Revoke “Claude”?" });
-  const ask = (access: string) =>
-    items
-      .filter({ hasText: access })
-      .getByRole("button", { name: "Revoke" })
-      .click();
-  const revoke = async (access: string) => {
-    await ask(access);
-    await question.getByRole("button", { name: "Revoke" }).click();
-    await expect(question).toBeHidden();
-  };
-
-  await ask("Read and write");
-  await expect(question).toContainText("It stops working at once.");
-  await question.getByRole("button", { name: "Cancel" }).click();
-  await expect(question).toBeHidden();
   expect(await works(secret)).toBe(200);
+  await expect(card).toContainText("Your assistant is connected.");
+  await card.getByRole("button", { name: "Done" }).click();
 
-  await revoke("Read and write");
-  expect(await works(secret)).toBe(401);
-  expect(await works(second)).toBe(200);
-  await expect(toasts(page)).toContainText("API key revoked");
+  const items = connected(page).getByRole("listitem");
+  await expect(items).toContainText("Claude");
+  await expect(items).toContainText("Read and change");
+  await page.reload();
   await expect(items).toHaveCount(1);
-  await expect(items).toContainText("Read only");
-  await expect(shown).toHaveText(second);
-  await expect(command).toHaveValue(commandWith(second));
+  expect(await page.content()).not.toContain(secret);
 
-  await revoke("Read only");
-  await expect(card).toContainText("No API keys yet.");
-  await expect(shown).toHaveCount(0);
-  await expect(command).toHaveValue(commandWith("<your key>"));
+  const question = page.getByRole("dialog", { name: "Revoke “Claude”?" });
+  await items.getByRole("button", { name: "Revoke" }).click();
+  await expect(question).toContainText("It stops working at once.");
+  await question.getByRole("button", { name: "Revoke" }).click();
+  await expect(question).toBeHidden();
+  expect(await works(secret)).toBe(401);
+  await expect(toasts(page)).toContainText("API key revoked");
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
 });
 
 test("setting up KOReader", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/settings/devices");
+  await page.goto("/settings/devices#koreader-setup");
   const card = page.getByRole("region", { name: "E-readers" });
-  const toggle = card.locator("button[aria-expanded]");
+  await expect(card).toContainText("What is it?");
   const firstStep = card.getByText("Open a book downloaded from Hootshelf");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(firstStep).toBeHidden();
-
-  await toggle.click();
+  await card.getByRole("button", { name: "Make a password" }).click();
   await expect(firstStep).toBeVisible();
-  await expect(card).toContainText("First create an app password.");
-  await toggle.click();
-  await expect(firstStep).toBeHidden();
-
-  await card.getByLabel("Device or app name").fill("Kobo");
-  await card.getByRole("button", { name: "Create" }).click();
-  await expect(card.locator("code")).toBeVisible();
-  await card.getByRole("button", { name: "Set up KOReader" }).first().click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(card.locator("#koreader-setup")).toBeFocused();
-  await expect(card).not.toContainText("First create");
+  await expect(
+    card.getByRole("textbox", { name: "KOReader sync address" }),
+  ).toBeVisible();
 
   // A book the server does not have, as KOReader sends it.
   const secret = (await card.locator("code").textContent()) ?? "";
@@ -413,10 +467,9 @@ test("setting up KOReader", async ({ page }) => {
   });
   expect(pushed.status()).toBe(200);
   await page.reload();
-  await expect(card.getByRole("listitem")).toContainText(
+  await expect(connected(page).getByRole("listitem")).toContainText(
     "sent an unknown book",
   );
-  await expect(firstStep).toBeHidden();
 });
 
 test("a long address wraps whole in the phone app and OPDS fields", async ({
@@ -424,14 +477,11 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
 }) => {
   await setupAdmin(page);
   await page.goto("/settings/devices");
+  const reader = await makePassword(page);
 
   const longAddress = `https://books.example.com/${"shelf/".repeat(12)}opds`;
-  const addresses = [
-    page.getByRole("textbox", { name: "In the app, enter this address:" }),
-    page.getByRole("textbox", { name: "OPDS catalogue address" }),
-    page.getByRole("textbox", { name: "KOReader sync address" }),
-  ];
-  for (const address of addresses) {
+  const fits = async (name: string) => {
+    const address = page.getByRole("textbox", { name });
     await address.evaluate((element, value) => {
       (element as HTMLTextAreaElement).value = value;
     }, longAddress);
@@ -447,5 +497,10 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
     expect(size.scrollHeight).toBeLessThanOrEqual(size.clientHeight);
     // A single line is 40 px tall, so the box must have grown to hold the wrap.
     expect(size.clientHeight).toBeGreaterThan(40);
-  }
+  };
+  await fits("OPDS catalogue address");
+  await fits("KOReader sync address");
+  await reader.getByRole("button", { name: "Later" }).click();
+  await scanStep(page);
+  await fits("In the app, enter this address:");
 });

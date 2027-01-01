@@ -11,6 +11,7 @@ export function Address({
   value,
   copied,
   copyFailed,
+  onCopy,
 }: {
   /** "Address" without it. */
   label?: string;
@@ -20,6 +21,8 @@ export function Address({
   copied: string;
   /** What to say if copying fails, where it is not an address. */
   copyFailed?: string;
+  /** After the copying was tried. */
+  onCopy?: () => void;
 }) {
   const { t } = useTranslation("account");
   const toast = useToast();
@@ -34,6 +37,7 @@ export function Address({
       input.current?.select();
       toast({ message: copyFailed ?? t("phoneCopyFailed") });
     }
+    onCopy?.();
   };
 
   return (

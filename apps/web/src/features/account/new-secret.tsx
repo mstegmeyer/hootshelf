@@ -11,7 +11,7 @@ export function NewSecret({
   copiedMessage,
   copyFailedMessage,
   hint,
-  children,
+  onCopy,
 }: {
   title: string;
   secret: string;
@@ -21,7 +21,8 @@ export function NewSecret({
   copiedMessage: string;
   copyFailedMessage: string;
   hint: string;
-  children?: ReactNode;
+  /** After the copying was tried. */
+  onCopy?: () => void;
 }) {
   const toast = useToast();
   const code = useRef<HTMLElement>(null);
@@ -36,6 +37,7 @@ export function NewSecret({
       }
       toast({ message: copyFailedMessage });
     }
+    onCopy?.();
   };
 
   return (
@@ -57,7 +59,6 @@ export function NewSecret({
         </Button>
       </div>
       <p className="text-ink-muted text-sm">{hint}</p>
-      {children}
     </div>
   );
 }

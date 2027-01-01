@@ -6,6 +6,7 @@ import deAuth from "./de/auth.ts";
 import deBooks from "./de/books.ts";
 import deCatalogues from "./de/catalogues.ts";
 import deCommon from "./de/common.ts";
+import deConnectDevices from "./de/connect-devices.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
 import deFilePatterns from "./de/file-patterns.ts";
@@ -40,6 +41,7 @@ import auth from "./en/auth.ts";
 import books from "./en/books.ts";
 import catalogues from "./en/catalogues.ts";
 import common from "./en/common.ts";
+import connectDevices from "./en/connect-devices.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
 import filePatterns from "./en/file-patterns.ts";
@@ -74,6 +76,7 @@ import esAuth from "./es/auth.ts";
 import esBooks from "./es/books.ts";
 import esCatalogues from "./es/catalogues.ts";
 import esCommon from "./es/common.ts";
+import esConnectDevices from "./es/connect-devices.ts";
 import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
 import esFilePatterns from "./es/file-patterns.ts";
@@ -108,6 +111,7 @@ import frAuth from "./fr/auth.ts";
 import frBooks from "./fr/books.ts";
 import frCatalogues from "./fr/catalogues.ts";
 import frCommon from "./fr/common.ts";
+import frConnectDevices from "./fr/connect-devices.ts";
 import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
@@ -142,6 +146,7 @@ import itAuth from "./it/auth.ts";
 import itBooks from "./it/books.ts";
 import itCatalogues from "./it/catalogues.ts";
 import itCommon from "./it/common.ts";
+import itConnectDevices from "./it/connect-devices.ts";
 import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
 import itFilePatterns from "./it/file-patterns.ts";
@@ -176,6 +181,7 @@ import nlAuth from "./nl/auth.ts";
 import nlBooks from "./nl/books.ts";
 import nlCatalogues from "./nl/catalogues.ts";
 import nlCommon from "./nl/common.ts";
+import nlConnectDevices from "./nl/connect-devices.ts";
 import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
@@ -229,6 +235,7 @@ export const resources = {
     catalogues,
     common,
     finish,
+    "connect-devices": connectDevices,
     contacts,
     demo,
     find,
@@ -265,6 +272,7 @@ export const resources = {
     catalogues: deCatalogues,
     common: deCommon,
     finish: deFinish,
+    "connect-devices": deConnectDevices,
     contacts: deContacts,
     demo: deDemo,
     find: deFind,
@@ -301,6 +309,7 @@ export const resources = {
     catalogues: frCatalogues,
     common: frCommon,
     finish: frFinish,
+    "connect-devices": frConnectDevices,
     contacts: frContacts,
     demo: frDemo,
     find: frFind,
@@ -337,6 +346,7 @@ export const resources = {
     catalogues: esCatalogues,
     common: esCommon,
     finish: esFinish,
+    "connect-devices": esConnectDevices,
     contacts: esContacts,
     demo: esDemo,
     find: esFind,
@@ -373,6 +383,7 @@ export const resources = {
     catalogues: itCatalogues,
     common: itCommon,
     finish: itFinish,
+    "connect-devices": itConnectDevices,
     contacts: itContacts,
     demo: itDemo,
     find: itFind,
@@ -409,6 +420,7 @@ export const resources = {
     catalogues: nlCatalogues,
     common: nlCommon,
     finish: nlFinish,
+    "connect-devices": nlConnectDevices,
     contacts: nlContacts,
     demo: nlDemo,
     find: nlFind,

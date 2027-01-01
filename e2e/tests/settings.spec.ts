@@ -174,7 +174,7 @@ test("a tab pressed far down shows its page from the top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await setupAdmin(page);
   await page.goto("/settings/devices");
-  const last = page.getByRole("region", { name: "Assistants and scripts" });
+  const last = page.getByRole("region", { name: "Connected" });
   await last.scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const tab = settingsTabs(page).filter({ hasText: "Listening" });
@@ -351,7 +351,7 @@ test("the old addresses lead to the settings and keep the hash", async ({
   }
   await page.goto("/settings/apps#koreader-setup");
   await expect(
-    page.getByText("Open a book downloaded from Hootshelf"),
+    page.getByRole("region", { name: "E-readers" }),
   ).toBeInViewport();
 });
 
@@ -402,7 +402,7 @@ test("no settings page scrolls sideways", async ({ page, ebookDir }) => {
     for (const [path, ready] of [
       ["/you", page.getByLabel("Name", { exact: true })],
       ["/listening", page.getByRole("switch")],
-      ["/devices", page.getByText("Noch keine App-Passwörter.")],
+      ["/devices", page.getByText("Noch ist nichts verbunden.")],
       ["/household", page.getByText("maximiliane.oberhuber")],
       ["/genres", page.getByRole("button", { name: /^Krimi/ })],
       ["/catalogues", page.getByText("Open Library").first()],

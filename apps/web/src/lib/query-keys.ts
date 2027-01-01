@@ -18,6 +18,7 @@ export const queryKeys = {
   session: ["session"] as const,
   appPasswords: ["app-passwords"] as const,
   apiKeys: ["api-keys"] as const,
+  phones: ["phones"] as const,
   playerSettings: ["player-settings"] as const,
 
   library: {

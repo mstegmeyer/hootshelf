@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, type Ref, useId } from "react";
 
 /**
  * One part of a page in the settings: its heading and explanation in a column
@@ -9,6 +9,7 @@ export function Section({
   intro,
   anchor,
   action,
+  headingRef,
   children,
 }: {
   title: string;
@@ -18,6 +19,8 @@ export function Section({
   /** Under the explanation. */
   action?: ReactNode;
   children: ReactNode;
+  /** For moving the focus to the heading. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const id = useId();
   return (
@@ -27,7 +30,12 @@ export function Section({
       className="grid max-w-[980px] grid-cols-[minmax(0,1fr)] gap-4 border-border border-t py-7 first:border-t-0 @min-[46rem]:grid-cols-[236px_minmax(0,1fr)] @min-[46rem]:gap-x-14 @min-[46rem]:py-8.5"
     >
       <header className="flex flex-col items-start gap-1.5">
-        <h2 id={id} className="break-words font-serif text-[21px] leading-7">
+        <h2
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          id={id}
+          className="break-words font-serif text-[21px] leading-7"
+        >
           {title}
         </h2>
         {intro && <p className="text-ink-muted">{intro}</p>}

@@ -155,3 +155,16 @@ test("shows Mara in the middle of an audiobook", async ({ page }) => {
     card.getByRole("button", { name: "Continue listening" }),
   ).toBeVisible();
 });
+
+test("says what a demo account cannot connect", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign in as Ben" }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.goto("/settings/devices");
+  await page.getByRole("button", { name: /^An e-reader/ }).click();
+  const card = page.getByRole("region", { name: "E-readers" });
+  await expect(card).toContainText("Demo accounts cannot make passwords.");
+  await expect(
+    card.getByRole("button", { name: "Make a password" }),
+  ).toHaveAttribute("aria-disabled", "true");
+});
