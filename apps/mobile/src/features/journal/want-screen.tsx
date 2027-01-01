@@ -11,7 +11,7 @@ import {
 import { moveWanted } from "../../data/queue.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { usePageEnd, useTabBarsHeight } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
@@ -33,8 +33,7 @@ export function WantScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["journal", "reading"]);
   const { height, placeBelow } = wantedRow(useWindowDimensions().fontScale);
-  const tabBarsHeight = useTabBarsHeight();
-  const { inset, scroll } = usePageEnd();
+  const { inset, scroll, covered } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
   const { wantOrder } = useSyncState();
   const wanted = useWantedBooks();
@@ -47,7 +46,7 @@ export function WantScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshing={refreshing}
         onRefresh={onRefresh}
-        coveredBelow={tabBarsHeight}
+        coveredBelow={covered}
       >
         {wanted.length === 0 ? (
           <Text style={styles.empty}>{t("want.empty")}</Text>

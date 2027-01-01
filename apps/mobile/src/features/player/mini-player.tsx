@@ -49,7 +49,8 @@ export function useTabBarsHeight() {
 /**
  * How much room a tab's page leaves below its last row for the mini player and
  * for a message, as long as they are there. `scroll` goes to its scroll view,
- * `onScroll` is another listener for that.
+ * `onScroll` is another listener for that. `covered` is how far from the
+ * window's bottom the bars reach over the page.
  */
 export function usePageEnd(onScroll?: OnScroll) {
   const { bottom } = useSafeAreaInsets();
@@ -64,7 +65,7 @@ export function usePageEnd(onScroll?: OnScroll) {
   const pageEnd =
     process.env.EXPO_OS === "ios" ? bottom + miniInset : barsHeight;
   const { room, scroll } = useMessageRoom(pageEnd, onScroll);
-  return { inset: miniInset + room, scroll };
+  return { inset: miniInset + room, scroll, covered: pageEnd };
 }
 
 /**

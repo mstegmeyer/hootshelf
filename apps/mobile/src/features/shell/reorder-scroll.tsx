@@ -2,10 +2,8 @@ import { HeaderHeightContext } from "expo-router/react-navigation";
 import {
   createContext,
   type ReactNode,
-  type Ref,
   type RefObject,
   use,
-  useImperativeHandle,
   useRef,
   useState,
 } from "react";
@@ -44,7 +42,6 @@ export function useReorderPage(): Page {
  * a row is dragged to its edge, and refreshes when pulled down.
  */
 export function ReorderScroll({
-  ref,
   refreshing,
   onRefresh,
   coveredBelow,
@@ -54,14 +51,12 @@ export function ReorderScroll({
   children,
   ...props
 }: Omit<ScrollViewProps, "refreshControl"> & {
-  ref?: Ref<ScrollViewInstance | null>;
   refreshing: boolean;
   onRefresh: () => void;
   /** How far from the window's bottom the bars reach. */
   coveredBelow: number;
 }) {
   const view = useRef<ScrollViewInstance>(null);
-  useImperativeHandle(ref, () => view.current as ScrollViewInstance, []);
   const [place] = useState({ offset: 0, height: 0, contentHeight: 0 });
   const [listeners] = useState(() => new Set<() => void>());
   const [lifted, setLifted] = useState<ReactNode>(null);
