@@ -301,7 +301,10 @@ function GenreRow({
       send: async () => {
         await callServer((api) =>
           api.genres[":id"].$delete({ param: { id: genre.id } }),
-        );
+        ).catch((error) => {
+          // Deleted by another device already: as wished, so the filter goes too.
+          if (errorCode(error) !== "not_found") throw error;
+        });
         forgetGenre(genre.id);
       },
       refresh: refreshCopy,
