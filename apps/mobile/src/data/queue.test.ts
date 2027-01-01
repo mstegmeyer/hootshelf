@@ -8,6 +8,7 @@ import {
   correctReadingStatus,
   editLoan,
   finishBook,
+  forgetLend,
   isRemovableEntry,
   LocalRefusal,
   lendCopy,
@@ -24,6 +25,7 @@ import {
   setReadingStatus,
   setReview,
   undoFinishBook,
+  undoLend,
 } from "./queue.ts";
 import { listRefused, waitingCount, waitingIds } from "./queue-list.ts";
 import { reapplyWaiting, takeForSending } from "./queue-send.ts";
@@ -3275,5 +3277,146 @@ describe("how a book was read", () => {
     expect(() =>
       setReview(db, actor, { bookId, readingId, format: "vinyl" as "print" }),
     ).toThrow(LocalRefusal);
+  });
+});
+
+describe("undoing a loan", () => {
+  const lendToNina = (h: Household) =>
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.hobbit,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-17",
+    });
+  const returnFirst = async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    await sync(h.db, h.server);
+    return h;
+  };
+  const ninas = (h: Household) =>
+    listContacts(h.db).filter(({ name }) => name === "Nina");
+  /** The server as the app reaches it for "Delete this entry". */
+  const server = (h: Household) => ({
+    sync: () => sync(h.db, h.server),
+    remove: async (id: string) =>
+      void (await ok(h.member.api.loans[":id"].$delete({ param: { id } }))),
+  });
+  const onServer = async (h: Household) =>
+    JSON.stringify((await h.serverTables()).loan);
+
+  test("before anything was sent leaves no loan, person or change", async () => {
+    const h = await returnFirst();
+    const before = tablesOf(h.db);
+    const loanId = lendToNina(h);
+    expect(forgetLend(h.db, loanId)).toBe(true);
+    expect(waitingCount(h.db)).toBe(0);
+    expect(tablesOf(h.db)).toEqual(before);
+    expect(ninas(h)).toEqual([]);
+  });
+
+  test("takes the changes of the loan along", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    editLoan(h.db, h.actor, { loanId, note: "with care" });
+    expect(forgetLend(h.db, loanId)).toBe(true);
+    expect(waitingCount(h.db)).toBe(0);
+  });
+
+  test("keeps the person another waiting loan names", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    lendCopy(h.db, h.actor, {
+      copyId: h.copies.momo,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-17",
+    });
+    forgetLend(h.db, loanId);
+    expect(ninas(h)).toHaveLength(1);
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
+  test("changes nothing once it was sent or is on its way", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    const row = h.db.select().from(queuedChange).get();
+    if (row) takeForSending(h.db, asChange(row), Date.now());
+    const before = tablesOf(h.db);
+    expect(forgetLend(h.db, loanId)).toBe(false);
+    expect(waitingCount(h.db)).toBe(1);
+    expect(tablesOf(h.db)).toEqual(before);
+  });
+
+  test("deletes on the server what was sent", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    await sync(h.db, h.server);
+    expect(await undoLend(h.db, loanId, server(h))).toBe("undone");
+    expect(await onServer(h)).not.toContain(loanId);
+  });
+
+  test("sends a loan whose answer was lost again before deleting it", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    h.net.fault = (request) =>
+      request.url.endsWith("/lent") ? "drop" : undefined;
+    await sync(h.db, h.server);
+    h.net.fault = () => undefined;
+    expect(await undoLend(h.db, loanId, server(h))).toBe("undone");
+    expect(waitingCount(h.db)).toBe(0);
+    expect(await onServer(h)).not.toContain(loanId);
+  });
+
+  test("needs the server while the loan may be on its way", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    h.net.fault = (request) =>
+      request.url.endsWith("/lent") ? "drop" : undefined;
+    await sync(h.db, h.server);
+    h.net.fault = () => "fail";
+    const remove = vi.fn();
+    expect(await undoLend(h.db, loanId, { ...server(h), remove })).toBe(
+      "needs-server",
+    );
+    expect(remove).not.toHaveBeenCalled();
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
+  test("passes on why the deletion failed", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    await sync(h.db, h.server);
+    const remove = () => Promise.reject(new Error("unreachable"));
+    await expect(
+      undoLend(h.db, loanId, { ...server(h), remove }),
+    ).rejects.toThrow("unreachable");
+  });
+
+  test("does nothing when the book has come back since", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    returnLoan(h.db, h.actor, { loanId, endedOn: "2026-11-18" });
+    const remove = vi.fn();
+    expect(await undoLend(h.db, loanId, { ...server(h), remove })).toBe(
+      "returned",
+    );
+    expect(waitingCount(h.db)).toBe(2);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  test("leaves a later loan alone", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    await sync(h.db, h.server);
+    await ok(
+      h.member.api.loans[":id"].return.$post({
+        param: { id: loanId },
+        json: { endedOn: "2026-11-18" },
+      }),
+    );
+    const remove = vi.fn();
+    expect(await undoLend(h.db, loanId, { ...server(h), remove })).toBe(
+      "returned",
+    );
+    expect(remove).not.toHaveBeenCalled();
   });
 });

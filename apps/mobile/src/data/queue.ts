@@ -1283,6 +1283,69 @@ const isOfLoan = (c: Change, loanId: string) =>
   (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
   c.refs.loanId === loanId;
 
+/**
+ * Takes a loan back out of the queue as long as the server cannot have heard of
+ * it, with what was changed about it since and the person it made up. False
+ * once it was sent, or tried: a lost answer leaves the loan on the server.
+ */
+export function forgetLend(db: LocalDb, loanId: string): boolean {
+  const forgotten = db.transaction((tx) => {
+    const changes = waiting(tx).filter((c) => isOfLoan(c, loanId));
+    const lend = changes.find((c) => c.kind === "lend");
+    if (!lend || lend.attempts > 0 || changes.some((c) => c.sending)) {
+      return false;
+    }
+    for (const change of changes) takeOut(tx, change);
+    tx.delete(loan).where(eq(loan.id, loanId)).run();
+    const { contactId } = lend.refs;
+    const isNamed =
+      contactId !== undefined &&
+      tx
+        .select({ id: loan.id })
+        .from(loan)
+        .where(eq(loan.contactId, contactId))
+        .get() !== undefined;
+    if (contactId !== undefined && !isNamed) {
+      tx.delete(contact).where(eq(contact.id, contactId)).run();
+    }
+    return true;
+  });
+  if (forgotten) dataChanged();
+  return forgotten;
+}
+
+export type LendUndone = "undone" | "returned" | "needs-server";
+
+/**
+ * Undoes the loan `loanId`, and no other: nothing happens once it has ended. A
+ * loan that is on its way is sent first, again if its answer was lost, so that
+ * the deletion cannot overtake it and leave it on the server.
+ */
+export async function undoLend(
+  db: LocalDb,
+  loanId: string,
+  server: {
+    sync(): Promise<unknown>;
+    remove(loanId: string): Promise<unknown>;
+  },
+): Promise<LendUndone> {
+  const hasEnded = () =>
+    !!db
+      .select({ endedOn: loan.endedOn })
+      .from(loan)
+      .where(eq(loan.id, loanId))
+      .get()?.endedOn;
+  if (hasEnded()) return "returned";
+  if (forgetLend(db, loanId)) return "undone";
+  await server.sync();
+  if (hasEnded()) return "returned";
+  if (waiting(db).some((c) => c.kind === "lend" && c.refs.loanId === loanId)) {
+    return "needs-server";
+  }
+  await server.remove(loanId);
+  return "undone";
+}
+
 /** Marks a lent or borrowed loan returned on `endedOn`. */
 export function returnLoan(
   db: LocalDb,
