@@ -235,9 +235,9 @@ test("an overdue loan is given more time, and that is undone", async ({
   await expect(section).toContainText("Lena still has Der Schwarm");
   await expect(section).toContainText("15 days late");
   await section.getByRole("button", { name: /More time/ }).click();
-  await page.getByRole("menuitem", { name: "Two more weeks" }).click();
+  await page.getByRole("menuitem", { name: "One more week" }).click();
   await expect(section).toContainText("Lena has more time");
-  await expect(section).toContainText("Der Schwarm is due back on December 29");
+  await expect(section).toContainText("Der Schwarm is due back on December 22");
   await section.getByRole("button", { name: /Undo/ }).click();
   await expect(section).toContainText("Lena still has Der Schwarm");
 
@@ -646,7 +646,7 @@ test("a late loan gets a month more, or a day of one's own", async ({
     "Pick a day",
   ]);
   await page.getByRole("menuitem", { name: "One more month" }).click();
-  await expect(section).toContainText("is due back on January");
+  await expect(section).toContainText("is due back on Jan 15, 2027");
   await undo.click();
 
   await moreTime.click();
@@ -665,7 +665,7 @@ test("a late loan gets a month more, or a day of one's own", async ({
   await expect(section).toContainText("Choose a day from");
   await day.fill("2027-03-05");
   await page.keyboard.press("Enter");
-  await expect(section).toContainText("is due back on March 5");
+  await expect(section).toContainText("is due back on Mar 5, 2027");
   await expect(undo).toBeFocused();
 });
 
