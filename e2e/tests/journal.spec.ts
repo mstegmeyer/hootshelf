@@ -4,6 +4,7 @@ import {
   createMember,
   december,
   expect,
+  setLanguage,
   setupAdmin,
   stopClock,
   test,
@@ -1008,8 +1009,10 @@ for (const width of [320, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await stopClock(page, december);
     await setupAdmin(page);
-    // The highest months two apart, where their numbers would meet.
+    // In German, whose times are the widest.
+    await setLanguage(page, "de");
     for (const [month, ms] of [
+      ["06", 12 * hour + 25 * 60_000],
       ["10", 12 * hour + 25 * 60_000],
       ["12", 11 * hour + 25 * 60_000],
     ] as const) {
@@ -1022,8 +1025,10 @@ for (const width of [320, 768]) {
       await addTimeProgress(page.request, book.id, `${year}-${month}-02`, ms);
     }
     await page.goto("/journal");
-    const labels = chart(page, "Hours listened per month").getByText(/ min$/);
-    await expect(labels.first()).toBeVisible();
+    const labels = chart(page, "Gehörte Stunden pro Monat").getByText(
+      / Min\.$/,
+    );
+    await expect(labels).toHaveCount(2);
     const boxes = await labels.evaluateAll((spans) =>
       spans.map((span) => span.getBoundingClientRect().toJSON()),
     );

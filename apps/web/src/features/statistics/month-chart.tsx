@@ -4,6 +4,9 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { Card } from "./card";
 
+/** What a month is wide at the chart's narrowest, beside another on a tablet. */
+const charactersPerMonth = 2.5;
+
 /** A round axis maximum whose half, the middle grid line, is whole too. */
 function axisTop(max: number) {
   for (let scale = 1; ; scale *= 10) {
@@ -56,17 +59,17 @@ export function MonthBars({
     monthLabel(i, format.month(months[i] ?? new Date()));
   const max = Math.max(...values);
   const top = axisTop(max);
-  // The highest months and then the current one. A number is wider than a
-  // month, so none stands within two months of another.
+  const text = (i: number) => write?.(i) ?? format.number(values[i] ?? 0);
+  // The highest months and then the current one, where their numbers have room.
   const labelled: number[] = [];
   const highest = [...values.keys()].filter((i) => values[i] === max);
   for (const i of [...highest, currentMonth]) {
-    if (i === null) continue;
-    const value = values[i] ?? 0;
-    if (value === 0) continue;
-    if (labelled.every((other) => Math.abs(other - i) > 2)) labelled.push(i);
+    if (i === null || (values[i] ?? 0) === 0) continue;
+    const hasRoom = (other: number) =>
+      Math.abs(other - i) * charactersPerMonth >=
+      Math.max(text(other).length, text(i).length);
+    if (labelled.every(hasRoom)) labelled.push(i);
   }
-  const text = (i: number) => write?.(i) ?? format.number(values[i] ?? 0);
 
   return (
     <>

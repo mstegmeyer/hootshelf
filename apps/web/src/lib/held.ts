@@ -183,9 +183,8 @@ export function useHeld() {
   const held = useSyncExternalStore(subscribe, keys);
   return {
     has: (key: HeldKey) => held.has(key),
-    undo: (key: HeldKey) => {
-      undo(key);
-    },
+    /** Whether it is back: false once its deletion is being sent. */
+    undo: (key: HeldKey) => undo(key),
     hold: (options: HoldOptions) =>
       hold(options, {
         toast,

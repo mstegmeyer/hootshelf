@@ -187,8 +187,7 @@ function GoalForm({
       }),
     run: () => {
       // A removal that still waits would take the new goal away again.
-      gaveUpRemoval.current ||= held.has(`goal:${year}`);
-      held.undo(`goal:${year}`);
+      if (held.undo(`goal:${year}`)) gaveUpRemoval.current = true;
       const json = {
         books: targets.books ?? null,
         pages: targets.pages ?? null,
@@ -387,7 +386,10 @@ function Stepper({
           ref={ref}
           inputMode="numeric"
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            setSaid("");
+            onChange(event.target.value);
+          }}
           onKeyDown={(event) => {
             // With two fields a form does not submit by itself.
             if (event.key === "Enter") {
