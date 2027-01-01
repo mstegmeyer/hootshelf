@@ -1,15 +1,14 @@
 import {
   onlineManager,
-  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Heart, LogOut, MapPin, Settings, Users } from "lucide-react";
+import { Heart, LogOut, Settings, Smartphone } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { phoneAppSectionId } from "../../features/account/phone-app";
 import { usePlayer } from "../../features/audiobooks/player";
-import { membersQuery } from "../../features/statistics/queries";
 import { api, unwrap } from "../../lib/api";
 import { useHeldDeletions } from "../../lib/held";
 import { isUnauthorizedError } from "../../lib/query-client";
@@ -53,8 +52,6 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
 export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
   const { t } = useTranslation(["common", "settings", "support"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
-  const { data: members } = useQuery(membersQuery);
-  const hasHousehold = (members?.length ?? 0) > 1;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -114,13 +111,20 @@ export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
       <DropdownMenuContent align={variant === "rail" ? "start" : "end"}>
         <DropdownMenuLabel>{t("account.appearance")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
+          aria-label={t("account.appearance")}
           value={theme}
           onValueChange={(value) => {
             saveTheme(parseTheme(value));
           }}
+          className="mx-1 flex gap-0.5 rounded-control bg-chip p-0.5"
         >
           {themeChoices.map((choice) => (
-            <DropdownMenuRadioItem key={choice} value={choice}>
+            <DropdownMenuRadioItem
+              key={choice}
+              value={choice}
+              // A segment shows which one is chosen, not a dot.
+              className="flex-1 justify-center px-2.5 text-sm data-[state=checked]:bg-thumb data-[state=checked]:shadow-sm data-[highlighted]:data-[state=unchecked]:bg-chip-hover [&>span]:hidden forced-colors:data-[state=checked]:border-3"
+            >
               {t(
                 choice === "auto"
                   ? "account.appearanceAuto"
@@ -132,27 +136,16 @@ export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {/* The bottom bar has no room for Household or Locations, so on phones they are here. */}
-        {variant === "avatar" && hasHousehold && (
-          <DropdownMenuItem asChild>
-            <Link to="/household">
-              <Users aria-hidden size={16} />
-              {t("nav.household")}
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {variant === "avatar" && (
-          <DropdownMenuItem asChild>
-            <Link to="/locations">
-              <MapPin aria-hidden size={16} />
-              {t("nav.locations")}
-            </Link>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem asChild>
           <Link to="/settings">
             <Settings aria-hidden size={16} />
             {t("settings:title")}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/settings/devices" hash={phoneAppSectionId}>
+            <Smartphone aria-hidden size={16} />
+            {t("account.connectPhone")}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
