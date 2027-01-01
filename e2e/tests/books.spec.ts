@@ -46,7 +46,7 @@ test.describe("choosing a cover", () => {
     await expect(other).toHaveAttribute("aria-pressed", "true");
     await use.click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
 
     await page
       .getByRole("link", { name: "Library", exact: true })
@@ -77,7 +77,7 @@ test.describe("choosing a cover", () => {
       .click();
     await picker.getByRole("button", { name: "Use this cover" }).click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
   });
 
   test("takes an own image, and refuses a file that is none", async ({
@@ -113,7 +113,7 @@ test.describe("choosing a cover", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await picker.getByRole("button", { name: "Use this cover" }).click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
   });
 
   test("says so when the catalogues cannot be reached", async ({ page }) => {

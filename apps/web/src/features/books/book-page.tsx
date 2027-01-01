@@ -15,6 +15,7 @@ import { useHeld } from "../../lib/held";
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { useGenreName } from "../genres/queries";
+import { knownBook, type LibraryItem } from "../library/queries";
 import {
   lastLibraryFilters,
   useReturnToLibrary,
@@ -24,6 +25,13 @@ import { ReadButton } from "../reader/read-button";
 import { YourReading } from "../reading/book-reading";
 import { BookAside } from "./book-aside";
 import { BookCover } from "./book-cover";
+import {
+  CoverLoading,
+  FactsLoading,
+  lateIn,
+  SectionsLoading,
+  TitleLoading,
+} from "./book-page-loading";
 import { CopiesAndFiles } from "./copies-and-files";
 import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { EditBookDialog } from "./edit-book-dialog";
@@ -49,6 +57,8 @@ export function BookPage() {
   const { t } = useTranslation("books");
   const { bookId } = useParams({ from: "/_app/books/$bookId" });
   const { data: book, error, isError, refetch } = useQuery(bookQuery(bookId));
+  const queryClient = useQueryClient();
+  const shown = book ?? knownBook(queryClient, bookId);
   const back = useReturnToLibrary(bookId);
   const navigate = useNavigate();
   useDocumentTitle(book?.title);
@@ -80,12 +90,13 @@ export function BookPage() {
   if (isError) {
     return <QueryError error={error} onRetry={() => void refetch()} />;
   }
-  if (!book) return null;
-  if (isRemoved) return <RemovedBook book={book}>{toLibrary}</RemovedBook>;
+  if (isRemoved && shown) {
+    return <RemovedBook book={shown}>{toLibrary}</RemovedBook>;
+  }
 
   const leave = () =>
     navigate({ to: "/library", search: lastLibraryFilters(), replace: true });
-  const books = [removableBook(book)];
+  const books = book ? [removableBook(book)] : [];
   const remove = () => {
     if (needsQuestion(books)) {
       setDialog("remove");
@@ -96,8 +107,13 @@ export function BookPage() {
     void leave();
   };
 
+  // One page before and after the details have come: the browser stops moving
+  // a cover that is replaced by another element on its way.
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      className={cn("flex flex-col gap-6", !shown && lateIn.className)}
+      style={shown ? undefined : lateIn.style}
+    >
       <div className="-mx-2 -mt-2 flex h-11 items-center justify-between md:hidden">
         <Link
           {...back}
@@ -127,53 +143,66 @@ export function BookPage() {
           {t("page.library")}
         </Link>
         <ChevronRight aria-hidden size={14} />
-        <span className="truncate text-ink">{book.title}</span>
+        <span className="truncate text-ink">{shown?.title}</span>
       </nav>
 
       <div className="grid items-start gap-6 md:gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_auto_1fr] xl:gap-x-10">
         <BookHeader
           titleRef={title}
           book={book}
+          shown={shown}
           isGoing={isGoing}
           onEdit={() => setDialog("edit")}
           onChooseCover={() => setDialog("cover")}
         />
-        <div className="min-w-0 empty:hidden xl:col-start-1">
-          <YourReading key={book.id} book={book} />
-        </div>
-        <aside className="flex flex-col gap-4 empty:hidden max-xl:contents xl:col-start-2 xl:row-span-3 xl:row-start-1">
-          <BookAside book={book} />
-        </aside>
-        <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
-          <CopiesAndFiles book={book} />
-          <Details book={book} />
-          {!isUploading && (
-            <button
-              type="button"
-              onClick={remove}
-              className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
-            >
-              {t(needsQuestion(books) ? "remove.action" : "remove.actionNow")}
-            </button>
-          )}
-        </div>
+        {book ? (
+          <>
+            <div className="min-w-0 empty:hidden xl:col-start-1">
+              <YourReading key={book.id} book={book} />
+            </div>
+            <aside className="flex flex-col gap-4 empty:hidden max-xl:contents xl:col-start-2 xl:row-span-3 xl:row-start-1">
+              <BookAside book={book} />
+            </aside>
+            <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
+              <CopiesAndFiles book={book} />
+              <Details book={book} />
+              {!isUploading && (
+                <button
+                  type="button"
+                  onClick={remove}
+                  className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
+                >
+                  {t(
+                    needsQuestion(books) ? "remove.action" : "remove.actionNow",
+                  )}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <SectionsLoading />
+        )}
       </div>
-      <BookCoverPicker
-        book={book}
-        open={dialog === "cover"}
-        onOpenChange={dialogOpenChange("cover")}
-      />
-      <EditBookDialog
-        book={book}
-        open={dialog === "edit"}
-        onOpenChange={dialogOpenChange("edit")}
-      />
-      <RemoveBooksDialog
-        books={books}
-        open={dialog === "remove"}
-        onOpenChange={dialogOpenChange("remove")}
-        onRemoved={leave}
-      />
+      {book && (
+        <>
+          <BookCoverPicker
+            book={book}
+            open={dialog === "cover"}
+            onOpenChange={dialogOpenChange("cover")}
+          />
+          <EditBookDialog
+            book={book}
+            open={dialog === "edit"}
+            onOpenChange={dialogOpenChange("edit")}
+          />
+          <RemoveBooksDialog
+            books={books}
+            open={dialog === "remove"}
+            onOpenChange={dialogOpenChange("remove")}
+            onRemoved={leave}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -194,12 +223,15 @@ function useFocusOnReturn(isRemoved: boolean) {
 function BookHeader({
   titleRef,
   book,
+  shown,
   isGoing,
   onEdit,
   onChooseCover,
 }: {
   titleRef: Ref<HTMLHeadingElement>;
-  book: BookDetail;
+  book: BookDetail | undefined;
+  /** The book, or what a list has shown of it while its details load. */
+  shown: BookDetail | LibraryItem | undefined;
   /** It is about to leave the library, so nothing of it can be changed. */
   isGoing: boolean;
   onEdit: () => void;
@@ -207,10 +239,10 @@ function BookHeader({
 }) {
   const { t } = useTranslation(["books", "series"]);
   const format = useFormat();
-  const length = book.duration ? format.length(book.duration) : null;
+  const length = book?.duration ? format.length(book.duration) : null;
   const facts = [
-    book.publishedYear,
-    book.pageCount && t("page.pages", { count: book.pageCount }),
+    book?.publishedYear,
+    book?.pageCount && t("page.pages", { count: book.pageCount }),
     length && (
       <span
         role="img"
@@ -222,7 +254,7 @@ function BookHeader({
         {length}
       </span>
     ),
-    book.language && format.language(book.language),
+    book?.language && format.language(book.language),
   ].filter(Boolean);
 
   return (
@@ -231,39 +263,48 @@ function BookHeader({
         inert={isGoing}
         className="flex w-[108px] shrink-0 flex-col items-center gap-0.5 md:w-[180px]"
       >
-        <CoverButton
-          onClick={onChooseCover}
-          badgeClassName={cn(
-            "right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11",
-            isGoing && "invisible",
-          )}
-        >
-          <BookCover
-            id={book.id}
-            title={book.title}
-            authors={book.authors}
-            imageUrl={book.coverUrl}
-            size="page"
-          />
-        </CoverButton>
+        {shown ? (
+          <CoverButton
+            onClick={onChooseCover}
+            badgeClassName={cn(
+              "right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11",
+              isGoing && "invisible",
+            )}
+          >
+            <BookCover
+              id={shown.id}
+              title={shown.title}
+              authors={shown.authors}
+              imageUrl={book?.coverUrl ?? null}
+              smallUrl={shown.thumbnailUrl}
+              size="page"
+            />
+          </CoverButton>
+        ) : (
+          <CoverLoading />
+        )}
       </div>
       <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1 break-words pt-1 md:gap-2.5 md:pt-0">
-        <h1
-          ref={titleRef}
-          tabIndex={-1}
-          className="font-semibold font-serif text-2xl leading-[29px] outline-none [overflow-wrap:anywhere] md:text-[34px] md:leading-10"
-        >
-          {book.title}
-        </h1>
-        {book.subtitle && (
+        {shown ? (
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-semibold font-serif text-2xl leading-[29px] outline-none [overflow-wrap:anywhere] md:text-[34px] md:leading-10"
+          >
+            {shown.title}
+          </h1>
+        ) : (
+          <TitleLoading />
+        )}
+        {book?.subtitle && (
           <p className="text-base text-ink-muted leading-6 [overflow-wrap:anywhere]">
             {book.subtitle}
           </p>
         )}
         <p className="text-base leading-[22px] [overflow-wrap:anywhere] md:text-[17px] md:leading-6">
-          {book.authors.join(", ")}
+          {shown?.authors.join(", ")}
         </p>
-        {book.narrators.length > 0 && (
+        {book && book.narrators.length > 0 && (
           <p className="text-ink-muted text-sm leading-5 [overflow-wrap:anywhere]">
             {t("page.readBy")}{" "}
             {book.narrators.map((name, index) => (
@@ -280,7 +321,7 @@ function BookHeader({
             ))}
           </p>
         )}
-        {book.series && (
+        {book?.series && (
           <p className="text-ink-muted text-sm leading-5">
             {book.series.position !== null ? (
               <Trans
@@ -330,8 +371,12 @@ function BookHeader({
             ))}
           </p>
         )}
-        <BookActions book={book} isGoing={isGoing} onEdit={onEdit} />
-        {book.description && (
+        {book ? (
+          <BookActions book={book} isGoing={isGoing} onEdit={onEdit} />
+        ) : (
+          <FactsLoading />
+        )}
+        {book?.description && (
           <p className="mt-1.5 max-w-[520px] whitespace-pre-line text-[15px] leading-6">
             {book.description}
           </p>

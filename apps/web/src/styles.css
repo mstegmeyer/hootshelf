@@ -216,6 +216,7 @@
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
   --animate-added: added var(--d-quick) var(--added-for) backwards;
+  --animate-late-in: fade-in var(--d-quick) var(--late) backwards;
 }
 
 /*

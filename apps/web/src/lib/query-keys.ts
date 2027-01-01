@@ -22,6 +22,8 @@ export const queryKeys = {
 
   library: {
     all: ["library"] as const,
+    /** The lists of books, whatever their filters. */
+    lists: () => ["library", "books"] as const,
     books: (filters: LibraryFilters) => ["library", "books", filters] as const,
     facets: (filters: LibraryFilters) =>
       ["library", "facets", filters] as const,

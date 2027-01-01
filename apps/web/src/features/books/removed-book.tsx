@@ -14,7 +14,7 @@ export function RemovedBook({
   book,
   children,
 }: {
-  book: BookDetail;
+  book: Pick<BookDetail, "id" | "title">;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation("books");

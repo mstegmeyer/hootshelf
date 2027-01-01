@@ -154,6 +154,15 @@ test("a cover that was loaded before shows at once", async ({ page }) => {
   await open("Library");
   await expect(picture).toHaveCSS("opacity", "1");
   expect(fades).toBe(1);
+
+  // On the book's page the small one is there until the large one has loaded.
+  await picture.click();
+  const pictures = page
+    .getByRole("button", { name: "Choose cover" })
+    .locator("img");
+  await expect(pictures).toHaveCount(2);
+  await expect(pictures.last()).toHaveCSS("opacity", "1");
+  expect(fades).toBe(2);
 });
 
 /** Whether every line of a clamped title is shown. */

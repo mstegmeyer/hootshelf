@@ -1,4 +1,9 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  type QueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { apiFilters, type LibraryFilters } from "./search";
@@ -12,9 +17,8 @@ const fetchPage = (filters: LibraryFilters, cursor?: string) =>
     }),
   );
 
-export type LibraryItem = Awaited<
-  ReturnType<typeof fetchPage>
->["items"][number];
+type LibraryPage = Awaited<ReturnType<typeof fetchPage>>;
+export type LibraryItem = LibraryPage["items"][number];
 
 export const libraryQuery = (filters: LibraryFilters) =>
   infiniteQueryOptions({
@@ -23,6 +27,15 @@ export const libraryQuery = (filters: LibraryFilters) =>
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
+
+/** The book as one of the lists that were loaded shows it. */
+export const knownBook = (queryClient: QueryClient, id: string) =>
+  queryClient
+    .getQueriesData<InfiniteData<LibraryPage>>({
+      queryKey: queryKeys.library.lists(),
+    })
+    .flatMap(([, list]) => list?.pages.flatMap(({ items }) => items) ?? [])
+    .find((item) => item.id === id);
 
 export const summaryQuery = queryOptions({
   queryKey: queryKeys.library.summary(),
