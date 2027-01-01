@@ -50,6 +50,7 @@ function useStageBook(items: ReadingItem[] | undefined) {
       lockedUntil.current = performance.now() + actionTimes.done;
     }
     stood.current = id;
+    byHand.current = null;
   }, [id]);
 
   return {
