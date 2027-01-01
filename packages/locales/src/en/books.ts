@@ -261,7 +261,6 @@ const books = {
     oldPlaceGone: "{{place}} is gone, so the book stays where it is.",
   },
   house: {
-    title: "In this house",
     add: "Add",
     ebook: "An e-book",
     audiobook: "An audiobook",

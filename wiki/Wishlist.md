@@ -53,7 +53,7 @@ same links work again, and taken books are still taken.
 
 ## Wishlists in the household
 
-Household members need no link: **People** shows "What everyone wishes for", and
+Household members need no link: **People** shows "All wishlists", and
 each member's wishlist is on their page, where you can mark books too, also while
 links are turned off. Your own is there too. The marks are the same as on the
 shared page.

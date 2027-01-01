@@ -4,7 +4,6 @@ export default {
   add: "Boek uitlenen of iemand toevoegen",
   addBorrowed: "Geleend boek toevoegen",
   addPerson: "Iemand toevoegen",
-  house: "In huis",
   nothingAway: "Er is niets uitgeleend, en niets hier is van iemand anders.",
   card: {
     has: "{{name}} heeft {{title}}",

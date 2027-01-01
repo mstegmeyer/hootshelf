@@ -267,7 +267,6 @@ export default {
       "{{place}} bestaat niet meer, dus het boek blijft waar het is.",
   },
   house: {
-    title: "In dit huis",
     add: "Toevoegen",
     ebook: "Een e-book",
     audiobook: "Een luisterboek",

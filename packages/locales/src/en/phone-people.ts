@@ -2,7 +2,6 @@ const phonePeople = {
   add: "Lend a book or add someone",
   addBorrowed: "Add a book you borrowed",
   addPerson: "Add someone",
-  house: "In the house",
   nothingAway: "Nothing is lent out, and nothing here belongs to someone else.",
   card: {
     has: "{{name}} has {{title}}",

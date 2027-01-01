@@ -13,7 +13,7 @@ import { titleFont } from "../shell/title-font.ts";
 /** The others in the household and what each did last. */
 export function InTheHouse() {
   const styles = useThemed(themedStyles);
-  const { t, i18n } = useTranslation(["today", "phone-people"]);
+  const { t, i18n } = useTranslation("today");
   const format = useFormat();
   const today = useToday();
   const userId = useSession().user?.id ?? "";
@@ -36,7 +36,7 @@ export function InTheHouse() {
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={styles.title}>
-        {t("phone-people:house")}
+        {t("home.title")}
       </Text>
       <Faces people={people} />
       {news.map((event) => (

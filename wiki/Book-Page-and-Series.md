@@ -8,8 +8,7 @@ details, changes the cover and removes the book. A press on the place moves the
 book, and "Undo" takes that back. Under "Copies and files" each copy has its
 place, format and note, and "Add" adds what the book lacks or another copy.
 
-In the phone apps, a tap on the place moves the book, and the copies and files
-are under "In this house".
+In the phone apps, a tap on the place moves the book.
 
 ![A book's page with its copies, the reader's progress and what the rest of the household read](images/book.webp)
 

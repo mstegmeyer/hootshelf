@@ -64,7 +64,7 @@ export default {
   newBooks: "Neu im Regal",
   lately: "Zuletzt",
   home: {
-    title: "Zu Hause gelesen",
+    title: "Was die anderen lesen",
     everyone: "Alle",
   },
   goal: {

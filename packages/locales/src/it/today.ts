@@ -62,7 +62,7 @@ export default {
   newBooks: "Novità sugli scaffali",
   lately: "Ultimamente",
   home: {
-    title: "Si legge in casa",
+    title: "Cosa leggono gli altri",
     everyone: "Tutti",
   },
   goal: {

@@ -59,7 +59,7 @@ const today = {
   newBooks: "New on the shelves",
   lately: "Lately",
   home: {
-    title: "Reading at home",
+    title: "What the others are reading",
     everyone: "Everyone",
   },
   goal: {

@@ -63,7 +63,7 @@ export default {
   newBooks: "Nieuw in de kast",
   lately: "Onlangs",
   home: {
-    title: "Thuis wordt gelezen",
+    title: "Wat de anderen lezen",
     everyone: "Iedereen",
   },
   goal: {

@@ -31,7 +31,7 @@ const people = {
   /** Under "Undo" of a book that has just come back. */
   itsPlace: "Its place is {{place}}",
   home: {
-    title: "At home",
+    title: "Household",
     invite: "Invite someone",
     you: "You",
     reads: "Reads {{title}}",
@@ -39,7 +39,7 @@ const people = {
     youRead: "You are reading {{title}}",
     youReadNothing: "You are not reading anything now",
   },
-  wishes: "What everyone wishes for",
+  wishes: "All wishlists",
   noWishes: "Nobody has a book on their wishlist.",
   nothing: "Nothing of yours at the moment",
   returned: {

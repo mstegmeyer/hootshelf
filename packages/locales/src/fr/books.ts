@@ -266,7 +266,6 @@ export default {
     oldPlaceGone: "{{place}} n’existe plus, le livre reste où il est.",
   },
   house: {
-    title: "Dans cette maison",
     add: "Ajouter",
     ebook: "Un e-book",
     audiobook: "Un livre audio",

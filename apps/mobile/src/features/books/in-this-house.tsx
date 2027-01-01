@@ -80,7 +80,7 @@ export function InThisHouse({
 
   return (
     <Section
-      title={t("house.title")}
+      title={t("contents.title")}
       aside={
         <Pressable
           accessibilityRole="button"
