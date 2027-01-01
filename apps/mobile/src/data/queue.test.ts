@@ -755,6 +755,76 @@ describe("chains made offline", () => {
     );
   });
 
+  const openLoan = (h: Household) =>
+    listLoans(h.db, "lent").items.find((item) => item.id === h.hobbitLoan);
+
+  test("a return taken back before it was sent leaves nothing to send", async () => {
+    const h = await setup();
+    const before = tablesOf(h.db);
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    expect(waitingCount(h.db)).toBe(1);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(tablesOf(h.db)).toEqual(before);
+    await expectSynced(h);
+    expect(openLoan(h)).toBeDefined();
+  });
+
+  test("a return taken back while it is sent, or after it was tried, is reopened on the server", async () => {
+    for (const attempt of ["sending", "tried"]) {
+      const h = await setup();
+      returnLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        endedOn: "2026-11-15",
+      });
+      if (attempt === "tried") {
+        h.net.fault = (request) =>
+          request.url.endsWith("/return") ? "drop" : undefined;
+        await sync(h.db, h.server);
+      } else {
+        const row = h.db.select().from(queuedChange).get();
+        if (row) takeForSending(h.db, asChange(row), Date.now());
+      }
+      reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+      expect(waitingCount(h.db), attempt).toBe(2);
+      await expectSynced(h);
+      expect(openLoan(h), attempt).toBeDefined();
+    }
+  });
+
+  test("a lend that builds on a return keeps it", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    const again = lendCopy(h.db, h.actor, {
+      copyId: h.copies.hobbit,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-16",
+    });
+    returnLoan(h.db, h.actor, { loanId: again, endedOn: "2026-11-17" });
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(waitingCount(h.db)).toBe(4);
+    await expectSynced(h);
+    expect(openLoan(h)).toBeDefined();
+  });
+
+  test("a loan returned elsewhere meanwhile stays returned when one's own return is taken back", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    await ok(
+      h.member.api.loans[":id"].return.$post({
+        param: { id: h.hobbitLoan },
+        json: { endedOn: "2026-11-14" },
+      }),
+    );
+    // A pull that came although the return still waits behind something held.
+    await pullInto(h.db, h.admin.api);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(openLoan(h)).toBeUndefined();
+    await expectSynced(h);
+    expect(openLoan(h)).toBeUndefined();
+  });
+
   /** Another member sets a due day on the web and corrects the person. */
   const correctedElsewhere = (h: Household) =>
     ok(

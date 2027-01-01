@@ -54,6 +54,7 @@ import {
 import {
   reapplyKeepingOrder,
   rowOf,
+  takeOut,
   waiting,
   waitingAutomatic,
 } from "./queue-send.ts";
@@ -1277,6 +1278,11 @@ export function lendCopy(
   }).refs.loanId;
 }
 
+/** Whether a change made the loan or changes it. */
+const isOfLoan = (c: Change, loanId: string) =>
+  (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
+  c.refs.loanId === loanId;
+
 /** Marks a lent or borrowed loan returned on `endedOn`. */
 export function returnLoan(
   db: LocalDb,
@@ -1411,21 +1417,56 @@ export function editLoan(
       dependsOn: lastWaiting(
         tx,
         actor.userId,
-        (c) =>
-          (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
-          c.refs.loanId === loanId,
+        (c) => isOfLoan(c, loanId),
       ),
     };
   });
 }
 
-/** Takes a loan marked returned back to lent out or borrowed, as the web's "Edit loan" clearing the return day. */
+/**
+ * The loan's waiting return, if forgetting it is enough to take it back: no run
+ * is sending it, it has never been tried (so it cannot have reached the server
+ * with a lost answer), and nothing was made after it that builds on it.
+ */
+function forgettableReturn(db: LocalDb, userId: string, loanId: string) {
+  const seq = lastWaiting(db, userId, (c) => isOfLoan(c, loanId));
+  const change = seq === null ? undefined : rowOf(db, seq);
+  return change?.kind === "return" &&
+    !change.sending &&
+    change.attempts === 0 &&
+    dependants(db, change.seq).length === 0
+    ? change
+    : undefined;
+}
+
+/**
+ * Takes a loan marked returned back to lent out or borrowed. A return that was
+ * never sent is forgotten; otherwise this is the web's "Edit loan" clearing the
+ * return day.
+ */
 export function reopenLoan(
   db: LocalDb,
   actor: Actor,
   input: { loanId: string },
 ) {
-  editLoan(db, actor, { ...input, endedOn: null });
+  const isForgotten = db.transaction((tx) => {
+    const change = forgettableReturn(tx, actor.userId, input.loanId);
+    if (!change) return false;
+    takeOut(tx, change);
+    // Another end came from the server: somebody else returned it too.
+    tx.update(loan)
+      .set({ endedOn: null })
+      .where(
+        and(
+          eq(loan.id, input.loanId),
+          eq(loan.endedOn, change.intent.endedOn),
+        ),
+      )
+      .run();
+    return true;
+  });
+  if (isForgotten) dataChanged();
+  else editLoan(db, actor, { ...input, endedOn: null });
 }
 
 /** The tables removing books writes to. */
