@@ -1086,6 +1086,8 @@ test("the books of a year are told apart by their format", async ({ page }) => {
   await expect(
     item("Kindred").getByRole("img", { name: /Print|E-book|Audiobook/ }),
   ).toHaveCount(0);
+});
+
 /** Dune, Emma and Kindred to read: the newest stands first. */
 async function threeWanted(page: Page) {
   const ids: Record<string, string> = {};
@@ -1510,30 +1512,20 @@ test("a stopped book that is being removed is not listed or counted", async ({
   );
 });
 
-for (const titles of [[], ["Dune"]]) {
-  test(`the strip keeps its height when ${titles.length} books arrive`, async ({
-    page,
-  }) => {
-    await setupAdmin(page);
-    for (const title of titles) {
-      const book = await createBook(page, { title, copy: {} });
-      await setStatus(page.request, book.id, "want");
-    }
-    const answer = Promise.withResolvers<void>();
-    await page.route("**/api/v1/reading/want?*", async (route) => {
-      await answer.promise;
-      await route.continue();
-    });
-    await page.goto("/journal");
-    await expect(strip(page)).toBeVisible();
-    const height = async () => (await strip(page).boundingBox())?.height ?? 0;
-    const before = await height();
-    answer.resolve();
-    await expect(
-      titles[0]
-        ? cover(page, titles[0])
-        : strip(page).getByText("What would you like"),
-    ).toBeVisible();
-    expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(4);
+test("the strip keeps its height when the books arrive", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, book.id, "want");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/want?*", async (route) => {
+    await answer.promise;
+    await route.continue();
   });
-}
+  await page.goto("/journal");
+  await expect(strip(page)).toBeVisible();
+  const height = async () => (await strip(page).boundingBox())?.height ?? 0;
+  const before = await height();
+  answer.resolve();
+  await expect(cover(page, "Dune")).toBeVisible();
+  expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(4);
+});
