@@ -28,6 +28,7 @@ export function ListRow({
   menuRef,
   menuLabel,
   onMenuClosed,
+  menuDisabled,
   children,
 }: {
   /** What its removal is held as, and says while it can be undone. */
@@ -45,6 +46,8 @@ export function ListRow({
   /** Names the "…", where "More for" and the row's name are not enough. */
   menuLabel?: string;
   onMenuClosed?: (event: Event) => void;
+  /** While what the menu holds is still on its way. */
+  menuDisabled?: boolean;
   /** The lines under the name. */
   children: ReactNode;
 }) {
@@ -71,7 +74,8 @@ export function ListRow({
             <DropdownMenuTrigger
               ref={menuRef}
               aria-label={menuLabel ?? t("contents.more", { name })}
-              className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
+              disabled={menuDisabled}
+              className="disabled:pointer-events-none disabled:opacity-60 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
             >
               <MoreHorizontal aria-hidden size={18} />
             </DropdownMenuTrigger>
