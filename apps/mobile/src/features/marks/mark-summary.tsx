@@ -51,7 +51,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     line: { flexDirection: "row", gap: 12 },
     text: { flex: 1, gap: 2 },
-    main: { fontSize: 16, lineHeight: 22, color: colors.ink },
+    main: { fontSize: 15, lineHeight: 21, color: colors.ink },
     passage: { fontFamily: fonts.passage },
     note: {
       fontSize: 15,
