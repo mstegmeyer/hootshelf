@@ -1,4 +1,10 @@
-import { useFocusEffect, useNavigation, useRoute } from "expo-router";
+import {
+  type NativeStackNavigationProp,
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from "expo-router";
+import type { ParamListBase } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
@@ -101,21 +107,30 @@ function useOnceKeyboardCloses(wanted: boolean) {
  * behind it, and nothing makes room. Once the view ends above the keyboard,
  * the system itself scrolls to the field that is being typed in.
  */
-function useCoveredHeight(ref: { current: ScrollViewInstance | null }) {
+export function useCoveredHeight(ref: { current: ScrollViewInstance | null }) {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const [covered, setCovered] = useState(0);
   useEffect(() => {
     if (process.env.EXPO_OS !== "android") return;
-    const shown = Keyboard.addListener("keyboardDidShow", (keyboard) => {
-      const { screenY } = keyboard.endCoordinates;
+    const measure = ({ screenY }: { screenY: number }) =>
       ref.current?.measureInWindow((_x, y, _width, height) =>
         setCovered((before) => Math.max(0, y + height + before - screenY)),
       );
+    const shown = Keyboard.addListener("keyboardDidShow", (keyboard) =>
+      measure(keyboard.endCoordinates),
+    );
+    // A sheet at part of its height rises with the keyboard, which then covers
+    // less of it than at first.
+    const risen = navigation.addListener("sheetDetentChange", ({ data }) => {
+      const keyboard = Keyboard.metrics();
+      if (data.stable && keyboard) measure(keyboard);
     });
     const hidden = Keyboard.addListener("keyboardDidHide", () => setCovered(0));
     return () => {
       shown.remove();
+      risen();
       hidden.remove();
     };
-  }, [ref]);
+  }, [ref, navigation]);
   return covered;
 }

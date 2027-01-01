@@ -1,12 +1,21 @@
 import { findOptions, searchFrom } from "@hootshelf/core";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
+import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { useAnnounce } from "../shell/announce.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { ChoicePill } from "../shell/choice-pill.tsx";
@@ -39,11 +48,18 @@ export function SortFilterSheet() {
   const filters = useFilters();
   const sides = useSheetSides(sheetMargin);
   const sort = currentSort(query);
+  const list = useRef<ScrollViewInstance>(null);
+  const covered = useCoveredHeight(list);
 
   return (
     <View collapsable={false} style={styles.sheet}>
       <ScrollView
+        ref={list}
+        style={{ marginBottom: covered }}
         contentContainerStyle={[styles.content, sides]}
+        // Or a drag down moves Android's sheet instead of the list.
+        nestedScrollEnabled
+        onFocus={() => showHits(list.current)}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -88,6 +104,16 @@ export function SortFilterSheet() {
             ))}
           </View>
         </View>
+        {process.env.EXPO_OS === "android" && (
+          // Its foot lies over the end of the list, which needs as much room.
+          <View
+            style={styles.footRoom}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Foot />
+          </View>
+        )}
       </ScrollView>
       {process.env.EXPO_OS !== "android" && <ShowBooks />}
     </View>
@@ -95,21 +121,45 @@ export function SortFilterSheet() {
 }
 
 /**
+ * Takes the field that is being typed in to the top, which leaves its hits the
+ * room above the keyboard.
+ */
+function showHits(list: ScrollViewInstance | null) {
+  const contents = list?.getInnerViewRef();
+  if (!contents) return;
+  TextInput.State.currentlyFocusedInput()?.measureLayout(contents, (_x, y) =>
+    list?.scrollTo({ y: y - topSpace }),
+  );
+}
+
+/**
  * The foot of the sheet, which says how many books the filters leave. Android
  * lays the sheet out at its full height, so there it is the stack's
- * `unstable_sheetFooter`, which stays at the edge that is seen.
+ * `unstable_sheetFooter`, which stays at the edge that is seen and above the
+ * keyboard. It does not make way for the keyboard: react-native-screens throws
+ * when the footer's height changes while the sheet moves.
  */
 export function ShowBooks() {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
-  const { bottom } = useSafeAreaInsets();
-  const count = useShownBooks().length;
-  const label = count > 0 ? t("chips.show", { count }) : t("chips.noneFit");
+  const label = useShowLabel();
   const query = useLibraryQuery();
   const [atFirst] = useState(query);
   useAnnounce(query !== atFirst && label);
+  return <Foot />;
+}
+
+function useShowLabel() {
+  const { t } = useTranslation("library");
+  const count = useShownBooks().length;
+  return count > 0 ? t("chips.show", { count }) : t("chips.noneFit");
+}
+
+function Foot() {
+  const styles = useThemed(themedStyles);
+  const label = useShowLabel();
+  const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
   return (
-    <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
+    <View style={[styles.foot, sides, { paddingBottom: bottom + 12 }]}>
       <PrimaryButton label={label} onPress={() => router.back()} />
     </View>
   );
@@ -262,12 +312,15 @@ function FilterList({
   );
 }
 
+/** What the sheet's top edge with its grabber needs. */
+const topSpace = 24;
+
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     sheet: { flex: 1 },
     content: {
       ...readableColumn,
-      paddingTop: 24,
+      paddingTop: topSpace,
       paddingBottom: 16,
       paddingHorizontal: sheetMargin,
       gap: 20,
@@ -311,8 +364,8 @@ const themedStyles = themed((colors) =>
     foot: {
       ...readableColumn,
       paddingTop: 8,
-      paddingHorizontal: sheetMargin,
       backgroundColor: colors.surface,
     },
+    footRoom: { marginHorizontal: -sheetMargin, opacity: 0 },
   }),
 );
