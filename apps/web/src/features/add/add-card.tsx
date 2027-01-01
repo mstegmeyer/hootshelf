@@ -724,6 +724,22 @@ export function AddCard({
                       />
                     </CoverButton>
                     <span className="text-sm">{t("books:form.cover")}</span>
+                    {picked && (
+                      <Button
+                        variant="ghost"
+                        size="small"
+                        className="ml-auto"
+                        onClick={(event) => {
+                          // It goes, so the cover takes the focus.
+                          event.currentTarget.parentElement
+                            ?.querySelector("button")
+                            ?.focus();
+                          setPicked(undefined);
+                        }}
+                      >
+                        {t("books:covers.remove")}
+                      </Button>
+                    )}
                   </div>
                   <CoverPicker
                     open={picking}

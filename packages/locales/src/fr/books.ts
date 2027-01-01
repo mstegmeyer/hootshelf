@@ -195,6 +195,7 @@ export default {
     noneFound: "Aucune autre couverture trouvée.",
     upload: "Importer une image",
     use: "Utiliser cette couverture",
+    remove: "Retirer la couverture",
     useShort: "Utiliser",
     failed: "Impossible de charger cette couverture. Choisissez-en une autre.",
     optionAt: "{{name}}, {{position}} sur {{count}}",

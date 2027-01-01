@@ -194,6 +194,7 @@ export default {
     noneFound: "No se encontraron otras portadas.",
     upload: "Subir imagen",
     use: "Usar esta portada",
+    remove: "Quitar la portada",
     useShort: "Usar",
     failed: "No se pudo cargar esta portada. Elige otra.",
     optionAt: "{{name}}, {{position}} de {{count}}",

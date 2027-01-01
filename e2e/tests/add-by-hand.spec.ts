@@ -269,3 +269,20 @@ test("the scrolled card stays below the close button", async ({ page }) => {
   );
   expect(top).toBeGreaterThanOrEqual((close?.y ?? 0) + (close?.height ?? 0));
 });
+
+test("a picked cover can be taken away again", async ({ page }) => {
+  await setupAdmin(page);
+  await byHand(page, "Momo");
+  await chooseCover(page);
+  await dialog(page).getByRole("button", { name: "Remove cover" }).click();
+  await expect(
+    dialog(page).getByRole("button", { name: "Remove cover" }),
+  ).toBeHidden();
+  await add(page).click();
+
+  await expect(
+    dialog(page).getByRole("heading", { name: "In your library" }),
+  ).toBeVisible();
+  const [book] = await books(page);
+  expect(book.thumbnailUrl).toBeNull();
+});

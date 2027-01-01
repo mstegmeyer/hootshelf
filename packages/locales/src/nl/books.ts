@@ -196,6 +196,7 @@ export default {
     noneFound: "Geen andere omslagen gevonden.",
     upload: "Afbeelding uploaden",
     use: "Deze omslag gebruiken",
+    remove: "Omslag verwijderen",
     useShort: "Gebruiken",
     failed: "Deze omslag kon niet worden geladen. Kies een andere.",
     optionAt: "{{name}}, {{position}} van {{count}}",

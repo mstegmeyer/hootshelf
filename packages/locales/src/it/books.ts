@@ -198,6 +198,7 @@ export default {
     noneFound: "Nessun’altra copertina trovata.",
     upload: "Carica immagine",
     use: "Usa questa copertina",
+    remove: "Rimuovi la copertina",
     useShort: "Usa",
     failed: "Impossibile caricare questa copertina. Scegline un’altra.",
     optionAt: "{{name}}, {{position}} di {{count}}",

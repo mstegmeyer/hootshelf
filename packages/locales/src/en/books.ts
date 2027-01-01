@@ -191,6 +191,7 @@ const books = {
     noneFound: "No other covers found.",
     upload: "Upload image",
     use: "Use this cover",
+    remove: "Remove cover",
     useShort: "Use",
     failed: "This cover could not be loaded. Choose another one.",
     optionAt: "{{name}}, {{position}} of {{count}}",

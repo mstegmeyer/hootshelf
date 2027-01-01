@@ -195,6 +195,7 @@ export default {
     noneFound: "Keine weiteren Cover gefunden.",
     upload: "Bild hochladen",
     use: "Dieses Cover verwenden",
+    remove: "Cover entfernen",
     useShort: "Verwenden",
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
     optionAt: "{{name}}, {{position}} von {{count}}",
