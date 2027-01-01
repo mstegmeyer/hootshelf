@@ -12,6 +12,9 @@ import { useErrorMessage } from "../../lib/use-error-message";
 export function EditInPlace({
   value,
   label,
+  pressLabel,
+  maxLength,
+  emptyMessage,
   save,
   reason,
   className,
@@ -19,6 +22,11 @@ export function EditInPlace({
   value: string;
   /** What pressing the text does, which also names the field. */
   label: string;
+  /** Names the button for a screen reader: the text first, then what it does. */
+  pressLabel: string;
+  maxLength: number;
+  /** Said for a field that is left empty, which is not sent. */
+  emptyMessage: string;
   save: (value: string) => Promise<unknown>;
   /** Why the server refused `value`, if the usual message does not say it. */
   reason?: (error: unknown, value: string) => string | undefined;
@@ -51,6 +59,10 @@ export function EditInPlace({
       close();
       return;
     }
+    if (!typed) {
+      setError(emptyMessage);
+      return;
+    }
     isDone.current = true;
     setSaving(true);
     try {
@@ -79,6 +91,7 @@ export function EditInPlace({
         ref={button}
         type="button"
         title={label}
+        aria-label={pressLabel}
         onClick={() => {
           isDone.current = false;
           setDraft(value);
@@ -103,6 +116,7 @@ export function EditInPlace({
         aria-busy={isSaving}
         readOnly={isSaving}
         value={draft}
+        maxLength={maxLength}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
         onBlur={() => void commit()}

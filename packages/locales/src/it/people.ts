@@ -49,6 +49,8 @@ export default {
     lend: "Presta un libro a {{name}}",
     delete: "Elimina {{name}}",
     exists: "C’è già qualcuno che si chiama {{name}}",
+    renamePress: "{{name}}, rinomina",
+    nameEmpty: "Il nome non può essere vuoto.",
   },
   member: {
     finished: "Finiti di recente",

@@ -1,3 +1,4 @@
+import { maxContactName } from "@hootshelf/core";
 import {
   useInfiniteQuery,
   useQuery,
@@ -13,6 +14,7 @@ import { Button } from "../../components/ui/button";
 import { HeldRow } from "../../components/ui/held-row";
 import { LoadMore } from "../../components/ui/load-more";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { type HeldKey, useHeld } from "../../lib/held";
 import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
@@ -27,7 +29,7 @@ import { type Kept, useKept } from "../loans/use-kept";
 import { EditInPlace } from "./edit-in-place";
 import { LoanRow } from "./loan-row";
 import { ReturnedList, useReturned } from "./returned-list";
-import { Section, SectionError } from "./section";
+import { isAwaited, Section, SectionError, useOnce } from "./section";
 
 const heldContact = (id: string): HeldKey => `contact:${id}`;
 
@@ -58,6 +60,11 @@ function Person({ person }: { person: Contact }) {
   const kept = useKept();
   const of = { contactId: person.id };
   const returned = useReturned(of, kept.loans);
+  const open = useOpen(of, kept);
+  const { has } = useHeld();
+  // What comes in above would push the rest away from under a finger.
+  const showsReturned = useOnce(!open.queries.some(isAwaited));
+  const showsDelete = useOnce(showsReturned && !isAwaited(returned.query));
   return (
     <>
       <PageHeader
@@ -66,8 +73,14 @@ function Person({ person }: { person: Contact }) {
           <LendBookDialog
             contact={{ id: person.id }}
             trigger={
-              <Button>
-                <HandHelping aria-hidden size={18} />
+              // Keeps its room, or "Undo" moves under the finger.
+              <Button
+                className={cn(
+                  "max-w-full [overflow-wrap:anywhere]",
+                  has(heldContact(person.id)) && "invisible",
+                )}
+              >
+                <HandHelping aria-hidden size={18} className="shrink-0" />
                 {t("person.lend", { name: person.name })}
               </Button>
             }
@@ -75,13 +88,14 @@ function Person({ person }: { person: Contact }) {
         }
       />
       <div className="flex flex-col gap-10">
-        <Open of={of} kept={kept} />
-        {(returned.loans.length > 0 || returned.query.isLoadingError) && (
-          <Section title={t("loans:sections.returned")}>
-            <ReturnedList {...returned} />
-          </Section>
-        )}
-        {!person.lastLoanOn && <Delete person={person} />}
+        <Open {...open} kept={kept} />
+        {showsReturned &&
+          (returned.loans.length > 0 || returned.query.isLoadingError) && (
+            <Section title={t("loans:sections.returned")}>
+              <ReturnedList {...returned} />
+            </Section>
+          )}
+        {showsDelete && !person.lastLoanOn && <Delete person={person} />}
       </div>
     </>
   );
@@ -94,6 +108,9 @@ function Name({ person }: { person: Contact }) {
     <EditInPlace
       value={person.name}
       label={t("contacts:renameTitle", { name: person.name })}
+      pressLabel={t("person.renamePress", { name: person.name })}
+      maxLength={maxContactName}
+      emptyMessage={t("person.nameEmpty")}
       save={async (name) => {
         await unwrap(
           api.contacts[":id"].$patch({
@@ -113,8 +130,7 @@ function Name({ person }: { person: Contact }) {
 }
 
 /** What they have of ours, and we of theirs. */
-function Open({ of, kept }: { of: { contactId: string }; kept: Kept }) {
-  const { t } = useTranslation(["people", "loans"]);
+function useOpen(of: { contactId: string }, kept: Kept) {
   const lent = useInfiniteQuery(loansQuery("lent", of));
   const borrowed = useInfiniteQuery(loansQuery("borrowed", of));
   const today = useToday();
@@ -131,11 +147,20 @@ function Open({ of, kept }: { of: { contactId: string }; kept: Kept }) {
       today,
     );
   });
-  const queries = [lent, borrowed];
+  return { queries: [lent, borrowed], loans };
+}
+
+function Open({
+  queries,
+  loans,
+  kept,
+}: ReturnType<typeof useOpen> & { kept: Kept }) {
+  const { t } = useTranslation(["people", "loans"]);
   if (queries.some((query) => query.isLoadingError)) {
     return <SectionError queries={queries} />;
   }
-  if (loans.length === 0) return null;
+  // The borrowed ones stand under the lent ones, which may be the later answer.
+  if (queries.some(isAwaited) || loans.length === 0) return null;
   return (
     <Section title={t("away.title")}>
       <ul>
@@ -149,6 +174,9 @@ function Open({ of, kept }: { of: { contactId: string }; kept: Kept }) {
           key={index}
           list={query}
           className="self-start"
+          label={`${t("loans:loadMore")}: ${t(
+            index === 0 ? "loans:sections.lent" : "loans:sections.borrowed",
+          )}`}
         >
           {t("loans:loadMore")}
         </LoadMore>
@@ -185,8 +213,12 @@ function Delete({ person }: { person: Contact }) {
       held={held}
       label={t("contacts:deleted", { name: person.name })}
     >
-      <Button variant="danger" onClick={remove}>
-        <Trash2 aria-hidden size={18} />
+      <Button
+        variant="danger"
+        onClick={remove}
+        className="[overflow-wrap:anywhere]"
+      >
+        <Trash2 aria-hidden size={18} className="shrink-0" />
         {t("person.delete", { name: person.name })}
       </Button>
     </HeldRow>

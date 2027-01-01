@@ -10,7 +10,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
-import { setStatus, signIn } from "../reading.ts";
+import { finishBook, setStatus, signIn } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const section = (page: Page, name: string | RegExp) =>
@@ -1071,11 +1071,31 @@ test("nothing is cut off, however long the names and narrow the window", async (
     borrowedFrom: { name: "Ursula K. Le Guin Jr." },
     borrowedOn: "2026-10-28",
   });
-  await createContact(page, `${endless} the Second`);
+  const second = await createContact(page, `${endless} the Second`);
   const member = await signInAs(page, playwright, baseURL, endless);
   await setStatus(member, long.id, "reading", "2026-10-02");
   const wish = await createBook(page, { title: "Emma", wantToRead: true });
   await setStatus(member, wish.id, "want");
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  const { items } = await (await page.request.get("/api/v1/contacts")).json();
+  const lentTo = items.find(({ name }: { name: string }) => name === endless);
+  const { items: members } = await (
+    await page.request.get("/api/v1/statistics/members")
+  ).json();
+  const ofMember = members.find(
+    ({ name }: { name: string }) => name === endless,
+  );
+  for (const [path, shown] of [
+    [`/people/${lentTo.id}`, `Lend ${endless} a book`],
+    [`/people/${second.id}`, `Delete ${endless} the Second`],
+    [`/people/home/${ofMember.id}`, "Emma"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByText(shown).first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    expect(await cutOff(page), `${path} at 320 px`).toEqual([]);
+  }
 
   const languages = isMobile
     ? ["de", "fr"]
@@ -1120,7 +1140,12 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   await expect(title).toHaveText("Lena");
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   const name = page.getByRole("textbox", { name: "Rename Lena" });
+  await expect(title.getByRole("button")).toHaveAccessibleName("Lena, rename");
   await title.getByRole("button").click();
+  await expect(name).toHaveAttribute("maxlength", "100");
+  await name.fill("   ");
+  await name.press("Enter");
+  await expect(page.getByText("A name cannot be empty.")).toBeVisible();
   await name.fill("Nobody");
   await name.press("Escape");
   await expect(title).toHaveText("Lena");
@@ -1132,9 +1157,16 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   ).toBeVisible();
   await name.fill("Lene");
   await name.press("Enter");
-  await expect(title.getByRole("button", { name: "Lene" })).toBeFocused();
+  await expect(
+    title.getByRole("button", { name: "Lene, rename" }),
+  ).toBeFocused();
 
   await returnLoan(page, loan.id);
+  await page.goto("/people");
+  await expect(away(page).getByText("Every book is at home.")).toBeVisible();
+  await expect(block(page, "Lena")).toHaveCount(0);
+  await expect(away(page).getByRole("link", { name: "Dune" })).toHaveCount(0);
+  await page.goBack();
   await page.reload();
   const returned = section(page, "Returned");
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
@@ -1142,6 +1174,11 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   await page.getByRole("menuitem", { name: "Delete loan" }).click();
   await expect(button(returned, "Undo: Loan of “Dune” deleted")).toBeVisible();
   await page.clock.fastForward(10_000);
+  await button(page, "Delete Lene").click();
+  const lendLene = button(page, "Lend Lene a book");
+  await expect(lendLene).toHaveCount(0);
+  await button(page, "Undo: Lene deleted").click();
+  await expect(lendLene).toBeVisible();
   await button(page, "Delete Lene").click();
   await expect(button(page, "Undo: Lene deleted")).toBeVisible();
   await page.clock.fastForward(10_000);
@@ -1167,6 +1204,8 @@ test("returned loans are on the person's page, in one list and on the book's pag
   await expect(rows).toHaveCount(20);
   await page.getByRole("link", { name: "Lent to Lena" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/people/${contactId}$`));
+  await expect(rows.first()).toContainText("Dune");
+  await expect(rows.first()).not.toContainText("Lent to");
   await expect(section(page, /^Books that are away/)).toHaveCount(0);
   await expect(rows).toHaveCount(20);
   await button(page, "Load more").click();
@@ -1185,6 +1224,9 @@ test("returned loans are on the person's page, in one list and on the book's pag
   await expect(page.getByRole("link", { name: "Lent to Lena" })).toHaveCount(
     20,
   );
+  await expect(
+    page.getByRole("link", { name: "Lent to Lena" }).nth(3),
+  ).toBeFocused();
 
   await page.goto("/people/nobody");
   await expect(
@@ -1194,4 +1236,88 @@ test("returned loans are on the person's page, in one list and on the book's pag
   await expect(
     page.getByRole("heading", { name: "Page not found" }),
   ).toBeVisible();
+});
+
+test("returned loans wait for the open ones above them", async ({ page }) => {
+  await setupAdmin(page);
+  const back = await lend(page, "Emma", { name: "Lena" });
+  await returnLoan(page, back.id);
+  await lend(page, "Dune", { name: "Lena" });
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/loans/lent?*", async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  const returned = page.waitForResponse("**/api/v1/loans/returned?*");
+  await page.goto(`/people/${back.contact.id}`);
+  await (await returned).finished();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lena");
+  await expect(section(page, "Returned")).toHaveCount(0);
+  answer.resolve();
+  await expect(away(page)).toBeVisible();
+  await expect(section(page, "Returned")).toBeVisible();
+});
+
+test("a book's past loans say that they cannot be loaded, and leave out one being deleted", async ({
+  page,
+}) => {
+  test.slow();
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  let contactId = "";
+  for (let i = 0; i < 5; i++) {
+    const loan = await lendCopy(page, book.copies[0]?.id ?? "", {
+      name: "Lena",
+    });
+    contactId = loan.contact.id;
+    await returnLoan(page, loan.id);
+  }
+  const returned = "**/api/v1/loans/returned?*";
+  await page.route(returned, (route) => route.fulfill({ status: 500 }));
+  await page.goto(`/books/${book.id}`);
+  const retry = button(page, "Try again");
+  await expect(retry).toBeVisible({ timeout: 20_000 });
+  await expect(
+    page.getByRole("heading", { name: "Lent before" }),
+  ).toBeVisible();
+  await page.unroute(returned);
+  await retry.click();
+  await expect(button(page, "Show all 5")).toBeVisible();
+
+  await page.goto(`/people/${contactId}`);
+  const rows = section(page, "Returned");
+  await button(rows, "More for Dune").first().click();
+  await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  await rows.getByRole("link", { name: "Dune" }).first().click();
+  await expect(button(page, "Show all 4")).toBeVisible();
+});
+
+test("the two buttons that load more say what they load", async ({ page }) => {
+  test.slow();
+  await setupAdmin(page);
+  const lena = await createContact(page, "Lena");
+  for (let i = 0; i < 21; i++) {
+    await lend(page, `Lent ${i}`, { id: lena.id });
+    await createBook(page, {
+      title: `Borrowed ${i}`,
+      borrowedFrom: { id: lena.id },
+      borrowedOn: "2026-10-28",
+    });
+  }
+  await page.goto(`/people/${lena.id}`);
+  await expect(button(page, "Load more: Lent out")).toBeVisible();
+  await expect(button(page, "Load more: Borrowed")).toBeVisible();
+});
+
+test("a member's finished books carry the day", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Emma", copy: {} });
+  await finishBook(page.request, book.id, "2026-10-18");
+  await page.goto("/people");
+  await section(page, "At home").getByRole("link", { name: /You/ }).click();
+  await expect(
+    section(page, "Finished last").getByRole("listitem"),
+  ).toContainText("October 18");
 });

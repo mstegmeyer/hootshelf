@@ -6,6 +6,7 @@ export function LoadMore({
   list,
   blocked,
   className = "self-center",
+  label,
   children,
 }: {
   list: {
@@ -15,6 +16,8 @@ export function LoadMore({
   };
   blocked?: boolean;
   className?: string;
+  /** Says what is loaded, where two buttons would read alike. */
+  label?: string;
   children: ReactNode;
 }) {
   if (!list.hasNextPage) return null;
@@ -25,6 +28,7 @@ export function LoadMore({
       blocked={blocked}
       onClick={() => list.fetchNextPage()}
       className={className}
+      aria-label={label}
     >
       {children}
     </Button>

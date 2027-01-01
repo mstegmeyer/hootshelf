@@ -38,25 +38,13 @@ import { Avatar } from "./avatar";
 import { keepPlaces, loansByPerson, type PersonLoans } from "./by-person";
 import { addBorrowed, memberWishes, personPage, returnedLoans } from "./links";
 import { LoanRow } from "./loan-row";
-import { Section, SectionError } from "./section";
+import { isAwaited, Section, SectionError, useOnce } from "./section";
 
 /** How many people with books show before "Show all". */
 const shownAtFirst = 10;
 
-/** Whether the first answer is still to come. After a failure that can take long. */
-const isAwaited = (
-  query: Pick<UseQueryResult<unknown>, "isLoading" | "failureCount">,
-) => query.isLoading && query.failureCount === 0;
-
 const isOneAwaited = (queries: UseQueryResult<unknown>[]) =>
   queries.some(isAwaited);
-
-/** Whether it has been so once: what has shown must not go for a new try. */
-function useOnce(isSo: boolean) {
-  const [was, setWas] = useState(isSo);
-  if (isSo && !was) setWas(true);
-  return isSo || was;
-}
 
 export function PeoplePage() {
   const { t } = useTranslation(["people", "loans"]);

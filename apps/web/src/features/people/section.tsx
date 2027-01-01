@@ -1,5 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { type ReactNode, type Ref, useId } from "react";
+import { type ReactNode, type Ref, useId, useState } from "react";
 import { QueryError } from "../../components/shell/error-states";
 
 export function Section({
@@ -41,6 +41,18 @@ export function Section({
       {children}
     </section>
   );
+}
+
+/** Whether the first answer is still to come. After a failure that can take long. */
+export const isAwaited = (
+  query: Pick<UseQueryResult<unknown>, "isLoading" | "failureCount">,
+) => query.isLoading && query.failureCount === 0;
+
+/** Whether it has been so once: what has shown must not go for a new try. */
+export function useOnce(isSo: boolean) {
+  const [was, setWas] = useState(isSo);
+  if (isSo && !was) setWas(true);
+  return isSo || was;
 }
 
 type Query = Pick<UseQueryResult<unknown>, "isLoadingError" | "error"> & {
