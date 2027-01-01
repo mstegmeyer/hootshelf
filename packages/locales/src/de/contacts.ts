@@ -6,9 +6,6 @@ export default {
     "Personen, denen du Bücher leihst oder die dir welche leihen, sind nur Namen. Sie brauchen kein Konto.",
   none: "Noch niemand.",
   has: "Hat {{count}} deiner Bücher",
-  lentYou: "hat dir {{count}} geliehen",
-  onlyLentYou: "Hat dir {{count}} geliehen",
-  noLoans: "Keine offenen Ausleihen",
   add: "Person hinzufügen",
   addSubmit: "Hinzufügen",
   name: "Name",
@@ -17,7 +14,6 @@ export default {
   renameTitle: "{{name}} umbenennen",
   save: "Speichern",
   delete: "Löschen",
-  inUse: "{{name}} kommt noch in Ausleihen vor und kann nicht gelöscht werden.",
   hasLoans:
     "Es gibt noch Ausleihen mit dieser Person, offene oder zurückgegebene.",
   deleted: "{{name}} gelöscht",

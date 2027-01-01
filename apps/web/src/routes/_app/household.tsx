@@ -1,22 +1,14 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { HouseholdPage } from "../../features/reading/household-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/household")({
-  validateSearch: (search: Record<string, unknown>): { view?: "wishlists" } =>
-    search.view === "wishlists" ? { view: "wishlists" } : {},
-  component: function Household() {
-    const { view = "activity" } = Route.useSearch();
-    const navigate = useNavigate({ from: Route.fullPath });
-    return (
-      <HouseholdPage
-        view={view}
-        onViewChange={(next) =>
-          void navigate({
-            search: next === "wishlists" ? { view: next } : {},
-            replace: true,
-          })
-        }
-      />
-    );
+  beforeLoad: ({ search, location: { hash } }) => {
+    // The wishlists were a view of their own; now they are a part of People.
+    const { view, ...rest } = search as typeof search & { view?: string };
+    throw redirect({
+      to: "/people",
+      hash: view === "wishlists" ? "wishes" : hash,
+      search: rest,
+      replace: true,
+    });
   },
 });

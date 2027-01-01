@@ -1,6 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { LocationsPage } from "../../features/locations/locations-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/locations")({
-  component: LocationsPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({
+      to: "/library",
+      hash,
+      search: (prev) => ({ ...prev, view: "shelves" }),
+      replace: true,
+    });
+  },
 });

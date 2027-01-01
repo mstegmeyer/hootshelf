@@ -66,15 +66,6 @@ export const wantQuery = (reach: "within" | "wishlist") =>
     ),
   );
 
-export const finishedQuery = (year: number | "undated") =>
-  pages(queryKeys.reading.finished(year), (cursor) =>
-    unwrap(
-      api.reading.finished.$get({
-        query: { year: String(year), cursor, limit: String(pageSize) },
-      }),
-    ),
-  );
-
 export const abandonedQuery = pages(queryKeys.reading.abandoned(), (cursor) =>
   unwrap(
     api.reading.abandoned.$get({ query: { cursor, limit: String(pageSize) } }),

@@ -67,10 +67,9 @@ function dropFile(file: Staged | undefined) {
   void discardUpload(file.id);
 }
 
-/** The "Add book" control that shows at this width, else the page's heading. */
+/** The button of the menu that shows at this width, else the page's heading. */
 function addBookControl() {
   const control = [
-    ...document.querySelectorAll<HTMLElement>("[data-add-book]"),
     ...document.querySelectorAll<HTMLElement>("[data-find]"),
   ].find((element) => element.checkVisibility());
   if (control) return control;

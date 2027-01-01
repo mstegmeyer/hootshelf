@@ -7,14 +7,13 @@ import {
   Library,
   List,
   type LucideIcon,
-  Plus,
   SquareCheckBig,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
@@ -40,7 +39,6 @@ import {
   isNarrowed,
   type LibrarySearch,
   type LibraryView,
-  parseLibrarySearch,
   showSeriesGaps,
   summaryText,
 } from "./search";
@@ -196,18 +194,6 @@ export function LibraryPage() {
           </>
         }
         subtitlePending={!summary.data}
-        actions={
-          <Link
-            to="/library"
-            search={(prev) => ({ ...parseLibrarySearch(prev), add: true })}
-            data-add-book
-            aria-label={t("books:add.title")}
-            className={cn(buttonVariants(), "max-md:w-11 max-md:px-0")}
-          >
-            <Plus aria-hidden size={18} />
-            <span className="max-md:hidden">{t("books:add.title")}</span>
-          </Link>
-        }
       />
 
       <GettingStarted summary={summary.data} />

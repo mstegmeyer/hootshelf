@@ -91,9 +91,6 @@ export default {
     tooMany: "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
   },
   household: {
-    switchLabel: "Vista del hogar",
-    activity: "Actividad",
-    wishlists: "Listas de deseos",
     hint: "Reserva el libro que vayas a regalar para que no se compre dos veces. Nadie ve las reservas de su propia lista.",
     count_one: "{{count}} libro",
     count_other: "{{count}} libros",

@@ -93,9 +93,6 @@ export default {
     tooMany: "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
   },
   household: {
-    switchLabel: "Weergave huishouden",
-    activity: "Activiteit",
-    wishlists: "Verlanglijsten",
     hint: "Reserveer een boek dat je cadeau wilt geven, zodat niemand het dubbel koopt. Op je eigen lijst zie je de reserveringen niet.",
     count_one: "{{count}} boek",
     count_other: "{{count}} boeken",

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/login")({
     if (await queryClient.ensureQueryData(sessionQuery)) {
       throw search.redirect
         ? redirect({ href: search.redirect })
-        : redirect({ to: "/library" });
+        : redirect({ to: "/today" });
     }
     await showLanguage(null);
   },

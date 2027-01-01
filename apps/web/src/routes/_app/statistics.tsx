@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { StatisticsPage } from "../../features/statistics/statistics-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/statistics")({
-  component: StatisticsPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({ to: "/journal", hash, search: true, replace: true });
+  },
 });
