@@ -247,6 +247,7 @@ const books = {
   },
   remove: {
     action: "Remove from library…",
+    actionNow: "Remove from library",
     title_one: "Remove this book from the library?",
     title_other: "Remove {{count}} books from the library?",
     summary_one: "Removes {{count}} book from the library.",

@@ -251,6 +251,7 @@ export default {
   },
   remove: {
     action: "Retirer de la bibliothèque…",
+    actionNow: "Retirer de la bibliothèque",
     title_one: "Retirer ce livre de la bibliothèque ?",
     title_other: "Retirer {{count}} livres de la bibliothèque ?",
     summary_one: "{{count}} livre sera retiré de la bibliothèque.",

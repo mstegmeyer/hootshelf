@@ -91,6 +91,7 @@ export default {
     move: "Déplacer…",
     genre: "Genre…",
     remove: "Retirer…",
+    removeNow: "Retirer",
     selectAll: "Sélectionner les livres affichés",
     cancel: "Annuler",
     moveTitle: "Déplacer des livres",

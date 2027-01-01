@@ -651,7 +651,9 @@ const libraryBooks = (page: Page) =>
 
 /** Removes the book of the page, which has no files to ask about. */
 async function removeBook(page: Page) {
-  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await page
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/library/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }

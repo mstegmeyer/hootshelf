@@ -308,7 +308,9 @@ test("removing another book leaves the player alone", async ({
   await listen(page);
 
   await page.goto(`/books/${other.id}`);
-  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await page
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
   await expect(toasts(page)).toContainText("Removed “Emma” from the library");
   // A reload restores the bar only if the player was not closed.
   await page.reload();

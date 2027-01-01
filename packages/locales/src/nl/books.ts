@@ -253,6 +253,7 @@ export default {
   },
   remove: {
     action: "Uit de bibliotheek verwijderen…",
+    actionNow: "Uit de bibliotheek verwijderen",
     title_one: "Dit boek uit de bibliotheek verwijderen?",
     title_other: "{{count}} boeken uit de bibliotheek verwijderen?",
     summary_one: "Verwijdert {{count}} boek uit de bibliotheek.",

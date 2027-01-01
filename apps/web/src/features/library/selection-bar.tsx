@@ -26,7 +26,7 @@ type Dialogs = "move" | "genre" | "remove" | null;
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move…",
- * "Genre…", "Remove…", "Select all shown" and "Cancel". It sits above the tab bar and
+ * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the tab bar and
  * the player bar; Escape leaves selection mode as Cancel does.
  */
 export function SelectionBar({
@@ -112,7 +112,11 @@ export function SelectionBar({
               onClick={remove}
               className="disabled:opacity-50"
             >
-              {t("selection.remove")}
+              {t(
+                needsQuestion(books)
+                  ? "selection.remove"
+                  : "selection.removeNow",
+              )}
             </Button>
           </div>
           <div className="order-2 flex md:order-3">

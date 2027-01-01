@@ -504,7 +504,7 @@ async function removeSelected(page: Page, ...titles: string[]) {
     await page.getByRole("checkbox", { name: title }).check();
   }
   const bar = page.getByRole("region", { name: "Selected books" });
-  await bar.getByRole("button", { name: "Remove…" }).click();
+  await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
@@ -633,7 +633,7 @@ test("books removed one after the other come back together and go together", asy
   const removeBoth = async () => {
     await page.getByRole("link", { name: /Dune/ }).click();
     await page
-      .getByRole("button", { name: "Remove from library…" })
+      .getByRole("button", { name: "Remove from library", exact: true })
       .evaluate((button: HTMLElement) => {
         button.click();
         button.click();
@@ -749,7 +749,7 @@ test("the rest of a long library loads when all the books shown are removed", as
   await page.getByRole("button", { name: "Select", exact: true }).click();
   const bar = page.getByRole("region", { name: "Selected books" });
   await bar.getByRole("button", { name: "Select all shown" }).click();
-  await bar.getByRole("button", { name: "Remove…" }).click();
+  await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(listed(page)).toHaveCount(0);
   await expect(page.getByText("Your library is empty.")).toHaveCount(0);
   more.resolve();
@@ -771,7 +771,9 @@ test("a removed book is not suggested, lent or wanted any more", async ({
   await expect(suggestions.getByRole("link")).toHaveText([potter]);
 
   await suggestions.getByRole("link").click();
-  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await page
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
   await expect(page).toHaveURL(/q=harry/);
   await expect(page.getByText("No books match")).toBeVisible();
   await expect(link).toHaveCount(0);

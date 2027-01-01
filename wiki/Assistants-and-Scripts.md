@@ -113,7 +113,7 @@ use the web app there.
 
 Check what an assistant did, and correct it in the web app:
 
-- **A book added by mistake:** on its page, **Remove from library…**. For a
+- **A book added by mistake:** on its page, **Remove from library**. For a
   borrowed book, use **Delete loan** on the Loans page instead, and for one that
   is only on your reading list, **Clear status** (below). If it was also added as
   being read, **Clear status** too.

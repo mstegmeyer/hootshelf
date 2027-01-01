@@ -149,7 +149,7 @@ export function BookPage() {
             onClick={remove}
             className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
           >
-            {t("remove.action")}
+            {t(needsQuestion(books) ? "remove.action" : "remove.actionNow")}
           </button>
         </div>
       </div>
