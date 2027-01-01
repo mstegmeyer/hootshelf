@@ -19,6 +19,7 @@ import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../components/ui/toast";
 import { useAction } from "../../components/ui/use-action";
 import { ApiError } from "../../lib/api";
+import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { fromCandidate, keepsStatus, useAddBook } from "../books/add-book-flow";
 import { BookCover } from "../books/book-cover";
@@ -36,12 +37,13 @@ import {
   type PickedCover,
 } from "../books/cover-picker";
 import type { OwnershipKind } from "../books/ownership";
-import type { Candidate } from "../books/queries";
+import type { BookMatch, Candidate } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import { GenreSelect } from "../genres/genre-select";
 import { locationsQuery } from "../locations/queries";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField } from "../series/series-picker";
+import type { Staged } from "../uploads/queries";
 import { EditionChoice } from "./edition-choice";
 import { PlaceChips } from "./place-chips";
 import { canTakeBack, takeBack } from "./take-back";
@@ -77,8 +79,23 @@ function skipSecondPress(first: Spot) {
 }
 
 /** Where a card starts: a found book, or what is known of one typed by hand. */
-export type CardStart =
-  { candidate: Candidate } | { byHand: { title?: string; isbn?: string } };
+export type CardStart = (
+  | { candidate: Candidate }
+  | { byHand: { title?: string; isbn?: string } }
+) & {
+  /** A file that goes with the book. */
+  upload?: {
+    staged: Staged;
+    name: string;
+    next?: { label: string; press: () => void };
+    /** Gives it to a book the library has. */
+    attach: (match: BookMatch) => void;
+    /** "It is another book": on to choose one. */
+    another: () => void;
+    /** A new book has it. */
+    sent: () => void;
+  };
+};
 
 const formId = "add-by-hand";
 const field = (name: string) =>
@@ -114,10 +131,13 @@ export function AddCard({
     "reading",
   ]);
   const toast = useToast();
+  const format = useFormat();
   const queryClient = useQueryClient();
   const errorMessage = useBookErrorMessage();
   const candidate = "candidate" in start ? start.candidate : null;
   const byHand = "byHand" in start ? start.byHand : null;
+  const upload = start.upload;
+  const file = upload?.staged;
   const [which] = useState(() =>
     whichBook(candidate?.title ?? "", candidate?.matches ?? []),
   );
@@ -190,10 +210,11 @@ export function AddCard({
   });
 
   const flow = useAddBook({
-    own,
+    own: file ? undefined : own,
+    file,
     // The switch goes away with a book that is read already.
     start: reading && !keepsStatus(match?.reading ?? null),
-    initial: keep.carried,
+    initial: file ? undefined : keep.carried,
     onAdded: () => {},
   });
   const { ownership } = flow;
@@ -212,7 +233,10 @@ export function AddCard({
   const keys = addWords({ kind: ownership.kind, person, place });
   const worded = { title, ...keys.values };
   const words = {
-    idle: t(`add:${keys.idle}`, worded),
+    idle:
+      file && match
+        ? t("books:duplicate.addToBook")
+        : t(`add:${keys.idle}`, worded),
     done: t(`add:${keys.done}`, worded),
     added: t(`add:${keys.added}`, worded),
   };
@@ -255,6 +279,8 @@ export function AddCard({
         note,
         payload: {
           ...fromCandidate(candidate),
+          // The server takes the file's own cover.
+          ...(file?.coverUrl && { coverUrl: undefined }),
           seriesSuggestion: undefined,
           genreId: genreId || null,
           series,
@@ -277,6 +303,7 @@ export function AddCard({
   };
 
   const keyOf = () => {
+    if (file) return file.id;
     const book = candidate ?? values.current;
     const isbn = candidate ? candidate.isbn13 : values.current?.isbns[0];
     return isbn ?? fold([book?.title, ...(book?.authors ?? [])].join("\n"));
@@ -288,6 +315,7 @@ export function AddCard({
     const sent =
       sending.get(key) ??
       flow.send(request(extra)).then((done) => {
+        upload?.sent();
         const problem =
           "coverError" in done && done.coverError
             ? t("books:add.coverFailed", {
@@ -320,7 +348,7 @@ export function AddCard({
     settled: () => {
       const done = result.current;
       if (!isShown.current || !done) return;
-      if (byHand && keep.on) return goOn(() => Promise.resolve(done));
+      if (byHand && keep.on && !file) return goOn(() => Promise.resolve(done));
       setAdded(done);
       onTyped(false);
     },
@@ -372,9 +400,10 @@ export function AddCard({
       choice.current?.querySelector("input")?.focus();
       return;
     }
+    if (upload && match) return upload.attach(match);
     if (!flow.ready()) return;
     // What was typed by hand stays until the server has taken it.
-    if (keep.on && !byHand) goOn(send);
+    if (keep.on && !byHand && !file) goOn(send);
     else add.press();
   };
   const unfold = (name: string) => {
@@ -441,9 +470,9 @@ export function AddCard({
               {t("books:add.open")}
             </Button>
           )}
-          <Button onClick={onBack}>
-            <Plus aria-hidden size={18} />
-            {t("add:another")}
+          <Button onClick={upload?.next?.press ?? onBack}>
+            {!upload?.next && <Plus aria-hidden size={18} />}
+            {upload?.next?.label ?? t("add:another")}
           </Button>
           {canTakeBack(added.made) && (
             <ActionButton
@@ -462,7 +491,9 @@ export function AddCard({
   }
 
   const canRead =
-    ownership.kind !== "reading-list" && !keepsStatus(match?.reading ?? null);
+    ownership.kind !== "reading-list" &&
+    !keepsStatus(match?.reading ?? null) &&
+    !(file && match);
   const isNew = chosen === null;
   const wrong = refused && typed ? wrongIn(typed) : null;
 
@@ -483,7 +514,11 @@ export function AddCard({
               id={match?.book.id ?? candidate.isbn13 ?? candidate.title}
               title={candidate.title}
               authors={candidate.authors}
-              imageUrl={match?.book.thumbnailUrl ?? candidate.coverPreviewUrl}
+              imageUrl={
+                match?.book.thumbnailUrl ??
+                file?.coverUrl ??
+                candidate.coverPreviewUrl
+              }
               size="small"
               className="aspect-[2/3] h-auto w-[120px]"
             />
@@ -534,33 +569,56 @@ export function AddCard({
             />
           </div>
         )}
-        <Segmented
-          kind="choice"
-          name="add-whose"
-          label={t("add:whose.is", { count: 1 })}
-          className="grid grid-cols-3"
-          itemClassName="flex min-h-11 items-center justify-center px-1 text-center text-sm"
-          inputClassName="absolute inset-0 size-full cursor-pointer opacity-0"
-          items={[
-            {
-              value: "library",
-              label: t(
-                (match?.copies.length ?? 0) > 0
-                  ? "add:whose.more"
-                  : "add:whose.ours",
-                { count: 1 },
-              ),
-            },
-            { value: "borrowed", label: t("books:add.borrowedShort") },
-            { value: "reading-list", label: t("add:whose.wishlist") },
-          ]}
-          value={ownership.kind}
-          onChange={(kind) => {
-            flow.setOwnership({ ...ownership, kind });
-            if (kind === "reading-list") setReading(false);
-          }}
-        />
-        {ownership.kind === "library" && (
+        {upload && (
+          <div className="flex flex-col items-center gap-1 text-center text-sm">
+            <p className="[overflow-wrap:anywhere]">
+              {match
+                ? t("add:file.goesWith", {
+                    name: upload.name,
+                    title: match.book.title,
+                  })
+                : t("books:upload.withFile", {
+                    name: upload.name,
+                    size: format.fileSize(upload.staged.size),
+                  })}
+            </p>
+            {file?.kind === "ebook" && file.isProtected && (
+              <p className="text-ink-muted">{t("books:upload.protected")}</p>
+            )}
+            <Button variant="ghost" size="small" onClick={upload.another}>
+              {t("add:edition.other")}
+            </Button>
+          </div>
+        )}
+        {!file && (
+          <Segmented
+            kind="choice"
+            name="add-whose"
+            label={t("add:whose.is", { count: 1 })}
+            className="grid grid-cols-3"
+            itemClassName="flex min-h-11 items-center justify-center px-1 text-center text-sm"
+            inputClassName="absolute inset-0 size-full cursor-pointer opacity-0"
+            items={[
+              {
+                value: "library",
+                label: t(
+                  (match?.copies.length ?? 0) > 0
+                    ? "add:whose.more"
+                    : "add:whose.ours",
+                  { count: 1 },
+                ),
+              },
+              { value: "borrowed", label: t("books:add.borrowedShort") },
+              { value: "reading-list", label: t("add:whose.wishlist") },
+            ]}
+            value={ownership.kind}
+            onChange={(kind) => {
+              flow.setOwnership({ ...ownership, kind });
+              if (kind === "reading-list") setReading(false);
+            }}
+          />
+        )}
+        {!file && ownership.kind === "library" && (
           <PlaceChips
             value={ownership.locationId}
             onChoose={(locationId) =>
@@ -599,7 +657,7 @@ export function AddCard({
             />
           </summary>
           <div className="flex flex-col gap-4 pt-1">
-            {ownership.kind === "library" && (
+            {!file && ownership.kind === "library" && (
               <CopyFormatPills
                 value={ownership.format}
                 onChange={(format) =>
@@ -632,7 +690,7 @@ export function AddCard({
                 />
               </div>
             )}
-            {ownership.kind === "library" && (
+            {!file && ownership.kind === "library" && (
               <Field
                 label={t("books:copies.note")}
                 value={note}
@@ -691,17 +749,19 @@ export function AddCard({
           {flow.personMissing ? t("books:add.choosePerson") : null}
         </FormError>
         <div className="flex flex-wrap items-center gap-3">
-          <label
-            htmlFor="add-keep"
-            className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
-          >
-            <Switch
-              id="add-keep"
-              checked={keep.on}
-              onCheckedChange={keep.setOn}
-            />
-            {t("add:keep.switch")}
-          </label>
+          {!file && (
+            <label
+              htmlFor="add-keep"
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+            >
+              <Switch
+                id="add-keep"
+                checked={keep.on}
+                onCheckedChange={keep.setOn}
+              />
+              {t("add:keep.switch")}
+            </label>
+          )}
           <ActionButton
             action={{
               ...add,

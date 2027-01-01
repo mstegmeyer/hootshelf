@@ -51,6 +51,16 @@ const add = {
     noTitle: "Gib dem Buch zuerst einen Titel.",
   },
   file: {
+    goesWithChosen: "{{name}} gehört zu dem Buch, das du wählst",
+    leftOut_one:
+      "Nur E-Books und Audiodateien lassen sich hinzufügen. {{names}} wurde ausgelassen.",
+    leftOut_other:
+      "Nur E-Books und Audiodateien lassen sich hinzufügen. {{names}} wurden ausgelassen.",
+    next: "Weiter: {{name}}",
+    nextMore_one: "Weiter: {{name}}, {{count}} weitere",
+    nextMore_other: "Weiter: {{name}}, {{count}} weitere",
+    folderHint:
+      "Für einen ganzen Ordner schau unter Einstellungen, Dateien nach.",
     goesWith: "{{name}} gehört zu {{title}}",
     dropped: "{{name}} wurde nicht hinzugefügt",
   },

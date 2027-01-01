@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { isUnauthorizedError } from "../../lib/query-client";
 import { type Activity, activities } from "../activity/activities";
+import { madeOfFile, takeBack } from "../add/take-back";
 import { usePlayer } from "../audiobooks/player";
+import type { Made } from "../books/add-book-flow";
 import { bookQuery, refreshCatalogue } from "../books/queries";
 import { useUploadReason } from "./upload-error";
 import { settleUpload, type UploadRun, useUploadRuns } from "./upload-runs";
@@ -16,7 +18,13 @@ const formatOf = (run: UploadRun) =>
 
 /** What the uploads show in the pill, and what follows when one arrives. */
 export function UploadEffects() {
-  const { t } = useTranslation(["uploads", "activity", "books", "audiobooks"]);
+  const { t } = useTranslation([
+    "uploads",
+    "activity",
+    "books",
+    "audiobooks",
+    "common",
+  ]);
   const runs = useUploadRuns();
   const reasonOf = useUploadReason();
   const queryClient = useQueryClient();
@@ -112,10 +120,27 @@ export function UploadEffects() {
     await latestPlayer.current.open(book, fileId);
   }
 
+  async function undo(bookId: string, made: Made) {
+    await takeBack(bookId, made);
+    await refreshCatalogue(queryClient);
+  }
+
   async function arrived(run: UploadRun) {
     const { id, kind, replace } = run;
     const format = formatOf(run);
+    const made =
+      run.undoable && run.bookId && run.fileId
+        ? await madeOfFile(run.bookId, run.fileId).catch(() => null)
+        : null;
     toast({
+      actions: made
+        ? [
+            {
+              label: t("common:action.undo"),
+              onClick: () => void undo(run.bookId as string, made),
+            },
+          ]
+        : undefined,
       message:
         kind === "ebook"
           ? t(replace ? "books:upload.replaced" : "books:upload.added", {

@@ -1,4 +1,5 @@
 import { normalizeIsbn, parseBookQuery, type Standing } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
 import {
   useBlocker,
   useNavigate,
@@ -6,6 +7,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import {
+  FolderUp,
   HandHelping,
   type LucideIcon,
   Pencil,
@@ -15,6 +17,7 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useEffect,
@@ -34,9 +37,14 @@ import {
   PickList,
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
+import { useToast } from "../../components/ui/toast";
+import { sessionQuery } from "../../lib/session";
 import { AddCard, type CardStart } from "../add/add-card";
 import { AddedTray } from "../add/added-tray";
+import { sortDropped } from "../add/dropped-files";
+import { FileCard } from "../add/file-card";
 import { type KeepAdding, useKeepAdding } from "../add/use-keep-adding";
+import { ebookTypes } from "../books/add-book-upload";
 import { BookCover } from "../books/book-cover";
 import type { LibraryItem } from "../library/queries";
 import { LendDialog } from "../loans/lend-panel";
@@ -44,12 +52,20 @@ import { Avatar } from "../people/avatar";
 import { memberPage, personPage } from "../people/links";
 import { placeTranslate } from "../reading/book-reading";
 import { reachedText } from "../reading/reached-text";
+import { audioTypes } from "../uploads/upload";
+import {
+  getUploadRuns,
+  giveUploadTo,
+  startUpload,
+  useUploadRuns,
+} from "../uploads/upload-runs";
 import { findGroups, type Group, type Hit } from "./find-groups";
 import { FindContext, type FindOptions } from "./use-find";
 import { useCommands, useResults } from "./use-results";
 
 const commandIcons: Record<string, LucideIcon> = {
   upload: Upload,
+  folder: FolderUp,
   hand: Pencil,
   lend: HandHelping,
   goal: Target,
@@ -80,6 +96,8 @@ export function FindProvider({ children }: { children: ReactNode }) {
   const [wish, setWish] = useState(false);
   const [lending, setLending] = useState(false);
   const [card, setCard] = useState<FindCard>();
+  /** The upload whose book is being chosen in the field. */
+  const [choosing, setChoosing] = useState<string>();
   const [typed, setTyped] = useState(false);
   const router = useRouter();
   const hasCard = useRouterState({
@@ -89,6 +107,22 @@ export function FindProvider({ children }: { children: ReactNode }) {
   /** The window that takes the focus after this one is elsewhere. */
   const went = useRef(false);
   const openedOn = useRef("");
+  const showCard = useCallback(
+    (next: FindCard) => {
+      setCard(next);
+      setTyped(false);
+      setChoosing(undefined);
+      void router.navigate({
+        to: ".",
+        search: true,
+        hash: true,
+        state: (previous) => ({ ...previous, findCard: true }),
+        replace: router.history.location.state.findCard === true,
+        resetScroll: false,
+      });
+    },
+    [router],
+  );
   const find = useMemo(
     () => ({
       open: (options: FindOptions = {}) => {
@@ -99,25 +133,27 @@ export function FindProvider({ children }: { children: ReactNode }) {
         emptyTray();
         setText(options.text ?? "");
         setWish(options.wish ?? false);
+        setChoosing(undefined);
         openedOn.current = window.location.pathname;
         show();
       },
     }),
     [show, emptyTray],
   );
-
-  const showCard = (next: FindCard) => {
-    setCard(next);
-    setTyped(false);
-    void router.navigate({
-      to: ".",
-      search: true,
-      hash: true,
-      state: (previous) => ({ ...previous, findCard: true }),
-      resetScroll: false,
-    });
-  };
   const shownCard = hasCard ? card : undefined;
+
+  const take = useTakeFiles((first) => {
+    const isBusy =
+      shownCard &&
+      (typed ||
+        ("upload" in shownCard &&
+          getUploadRuns().some(
+            (run) => run.id === shownCard.upload && run.state !== "done",
+          )));
+    // What is being done is not thrown away: the file waits in the pill.
+    if (isBusy) return;
+    showCard({ upload: first, wish: false });
+  });
 
   const back = () => {
     const before = opener.current;
@@ -148,6 +184,9 @@ export function FindProvider({ children }: { children: ReactNode }) {
           card={shownCard}
           onCard={showCard}
           onCardBack={() => router.history.back()}
+          onFiles={take}
+          choosing={choosing}
+          onChoosing={setChoosing}
           onTyped={setTyped}
           text={text}
           onText={setText}
@@ -222,7 +261,46 @@ function useAboveKeyboard() {
 
 type Leaving = "page" | "lend";
 
-type FindCard = { start: CardStart; wish: boolean };
+type FindCard = { wish: boolean } & (
+  | { start: CardStart }
+  | { upload: string; pick?: CardStart }
+);
+
+/** Sends files on their way and says which are left out. */
+function useTakeFiles(onStarted: (first: string) => void) {
+  const { t, i18n } = useTranslation("add");
+  const toast = useToast();
+  const { data: session } = useQuery(sessionQuery);
+  const isAdmin = session?.user.role === "admin";
+  const latest = useRef(onStarted);
+  latest.current = onStarted;
+  return useCallback(
+    (files: File[]) => {
+      if (!isAdmin) return;
+      const { ebooks, audiobooks, refused } = sortDropped(files);
+      if (refused.length > 0) {
+        const names = new Intl.ListFormat(i18n.language).format(
+          refused.slice(0, 3).map((file) => file.name),
+        );
+        toast({
+          message: t("file.leftOut", {
+            count: refused.length,
+            names: refused.length > 3 ? `${names}, …` : names,
+          }),
+          tone: "error",
+        });
+      }
+      const ids = [
+        ...ebooks.map((file) => startUpload({ kind: "ebook", files: [file] })),
+        ...audiobooks.map((tracks) =>
+          startUpload({ kind: "audiobook", files: tracks }),
+        ),
+      ];
+      if (ids[0]) latest.current(ids[0]);
+    },
+    [isAdmin, t, i18n, toast],
+  );
+}
 
 type WindowProps = {
   keep: KeepAdding;
@@ -231,6 +309,9 @@ type WindowProps = {
   onCard: (card: FindCard) => void;
   onCardBack: () => void;
   onTyped: (typed: boolean) => void;
+  onFiles: (files: File[]) => void;
+  choosing: string | undefined;
+  onChoosing: (runId: string | undefined) => void;
   text: string;
   onText: (text: string) => void;
   wish: boolean;
@@ -245,6 +326,9 @@ function FindWindow({
   onCardBack,
   onTyped,
   keep,
+  onFiles,
+  choosing,
+  onChoosing,
   ...props
 }: WindowProps) {
   const { t } = useTranslation("find");
@@ -274,19 +358,15 @@ function FindWindow({
       <div className={card ? "hidden" : "contents"}>
         <Results
           {...props}
+          onFiles={onFiles}
+          choosing={choosing}
           field={field}
           next={keep.on && keep.entries.length > 0}
         />
       </div>
       {card && (
-        <AddCard
-          key={
-            "candidate" in card.start
-              ? (card.start.candidate.isbn13 ?? card.start.candidate.title)
-              : "by-hand"
-          }
-          start={card.start}
-          own={card.wish ? "reading-list" : undefined}
+        <Card
+          card={card}
           keep={keep}
           onBack={onCardBack}
           // The results are for the next book.
@@ -295,6 +375,12 @@ function FindWindow({
             onCardBack();
           }}
           onTyped={onTyped}
+          onChoose={(runId) => {
+            props.onText("");
+            onChoosing(runId);
+            onCardBack();
+          }}
+          onNext={(upload) => props.onCard({ upload, wish: false })}
           onOpenBook={(bookId) => {
             props.onLeave("page");
             void navigate({
@@ -315,6 +401,44 @@ function FindWindow({
   );
 }
 
+function Card({
+  card,
+  onChoose,
+  onNext,
+  ...shared
+}: Omit<ComponentProps<typeof AddCard>, "start" | "own"> & {
+  card: FindCard;
+  onChoose: (runId: string) => void;
+  onNext: (runId: string) => void;
+}) {
+  const own = card.wish ? "reading-list" : undefined;
+  if ("upload" in card) {
+    return (
+      <FileCard
+        {...shared}
+        key={card.upload}
+        runId={card.upload}
+        pick={card.pick}
+        onChoose={() => onChoose(card.upload)}
+        onNext={onNext}
+      />
+    );
+  }
+  const { start } = card;
+  return (
+    <AddCard
+      {...shared}
+      key={
+        "candidate" in start
+          ? (start.candidate.isbn13 ?? start.candidate.title)
+          : "by-hand"
+      }
+      start={start}
+      own={own}
+    />
+  );
+}
+
 function Results({
   text,
   onText,
@@ -323,7 +447,12 @@ function Results({
   onCard,
   field,
   next,
-}: Pick<WindowProps, "text" | "onText" | "wish" | "onLeave" | "onCard"> & {
+  onFiles,
+  choosing,
+}: Pick<
+  WindowProps,
+  "text" | "onText" | "wish" | "onLeave" | "onCard" | "onFiles" | "choosing"
+> & {
   field: React.RefObject<HTMLInputElement | null>;
   next: boolean;
 }) {
@@ -342,8 +471,12 @@ function Results({
   useAboveKeyboard();
   const navigate = useNavigate();
   const found = useResults(text);
+  const files = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const chosenFile = useUploadRuns().find(({ id }) => id === choosing);
   const commands = useCommands({
-    upload: t("find:addFile"),
+    upload: t("find:uploadFiles"),
+    folder: t("find:uploadFolder"),
     hand: t("find:byHandRow"),
     lend: t("loans:lendBook"),
     goal: t("find:goal"),
@@ -355,10 +488,22 @@ function Results({
     onLeave("page");
     void go();
   };
-  const toBook = (bookId: string) =>
+  /** Takes a book's start, for the file whose book is being chosen. */
+  const toCard = (start: CardStart, wish: boolean) =>
+    onCard(
+      chosenFile
+        ? { upload: chosenFile.id, pick: start, wish }
+        : { start, wish },
+    );
+  const toBook = (bookId: string, title: string) => {
+    if (chosenFile) {
+      giveUploadTo(chosenFile.id, { id: bookId, title, undo: true });
+      return onCard({ upload: chosenFile.id, wish: false });
+    }
     goTo(() =>
       navigate({ to: "/books/$bookId", params: { bookId }, replace: true }),
     );
+  };
 
   const run = (key: string) => {
     if (key === "retry") return found.retry();
@@ -366,13 +511,10 @@ function Results({
     if (key === "hand") {
       const isbn = normalizeIsbn(found.q);
       const byHand = isbn ? { isbn } : { title: found.q };
-      return onCard({ start: { byHand }, wish });
+      return toCard({ byHand }, wish);
     }
-    if (key === "upload") {
-      return goTo(() =>
-        navigate({ to: "/settings/import-ebooks", replace: true }),
-      );
-    }
+    if (key === "upload") return files.current?.click();
+    if (key === "folder") return folder.current?.click();
     if (key === "goal") {
       return goTo(() => navigate({ to: "/journal", replace: true }));
     }
@@ -439,7 +581,7 @@ function Results({
                 },
                 placeTranslate(tReading),
               ) ?? undefined),
-          choose: () => toBook(book.id),
+          choose: () => toBook(book.id, book.title),
         };
       }
       case "own":
@@ -449,7 +591,7 @@ function Results({
           note: hit.item.authors.join(", "),
           picture: cover(hit.item),
           count: where(hit.item),
-          choose: () => toBook(hit.item.id),
+          choose: () => toBook(hit.item.id, hit.item.title),
         };
       case "wished":
         return {
@@ -457,7 +599,7 @@ function Results({
           note: hit.item.book.authors.join(", "),
           picture: cover(hit.item.book),
           count: t("find:where.wishlist"),
-          choose: () => toBook(hit.item.book.id),
+          choose: () => toBook(hit.item.book.id, hit.item.book.title),
         };
       case "held":
         return {
@@ -465,7 +607,7 @@ function Results({
           note: hit.book.authors.join(", "),
           picture: cover(hit.book),
           count: stands(hit.standing),
-          choose: () => toBook(hit.book.id),
+          choose: () => toBook(hit.book.id, hit.book.title),
         };
       case "all":
         return {
@@ -496,7 +638,7 @@ function Results({
       }
       case "offered": {
         const { candidate } = hit;
-        const choose = () => onCard({ start: { candidate }, wish: hit.wish });
+        const choose = () => toCard({ candidate }, hit.wish);
         // The second row for one ISBN.
         if (hit.isIsbn && hit.wish && !wish) {
           return { label: t("find:toWishlist"), accent: true, choose };
@@ -568,7 +710,18 @@ function Results({
   // Until one's own books are there for these words, those of before stay.
   const last = useRef(groups);
   if (found.answered) last.current = groups;
-  const shown: PickGroup[] = last.current.map((group) => ({
+  // For a file only a book is to be chosen, or typed by hand.
+  const offered = chosenFile
+    ? last.current.flatMap((group) => {
+        const hits = group.hits.filter((hit) =>
+          hit.kind === "command"
+            ? hit.command.key === "hand" || hit.command.key === "retry"
+            : hit.kind !== "all" && hit.kind !== "person",
+        );
+        return hits.length > 0 ? [{ ...group, hits }] : [];
+      })
+    : last.current;
+  const shown: PickGroup[] = offered.map((group) => ({
     heading: headings[group.heading],
     items: group.hits.map((hit) => {
       const item = row(hit);
@@ -602,8 +755,22 @@ function Results({
 
   return (
     <>
+      <FileInput
+        ref={files}
+        accept={`${ebookTypes},${audioTypes}`}
+        multiple
+        onFiles={onFiles}
+      />
+      <FileInput ref={folder} webkitdirectory="" onFiles={onFiles} />
       <PickList
         label={t("find:title")}
+        above={
+          chosenFile && (
+            <p className="text-sm [overflow-wrap:anywhere]">
+              {t("add:file.goesWithChosen", { name: chosenFile.name })}
+            </p>
+          )
+        }
         search={{
           label: t("find:title"),
           placeholder: next ? t("add:keep.next") : t("find:field"),
@@ -634,6 +801,27 @@ function Results({
         {said}
       </p>
     </>
+  );
+}
+
+/** Opened by its command; a choice made twice counts both times. */
+function FileInput({
+  onFiles,
+  ...props
+}: ComponentProps<"input"> & {
+  onFiles: (files: File[]) => void;
+  webkitdirectory?: string;
+}) {
+  return (
+    <input
+      {...props}
+      type="file"
+      hidden
+      onChange={(event) => {
+        onFiles([...(event.target.files ?? [])]);
+        event.target.value = "";
+      }}
+    />
   );
 }
 

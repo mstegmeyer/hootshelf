@@ -9,6 +9,8 @@ export default {
   scanHint: "Halte einen Strichcode nach dem anderen davor",
   otherWays: "Andere Wege",
   addFile: "E-Book- oder Hörbuchdatei hinzufügen",
+  uploadFiles: "Dateien hochladen",
+  uploadFolder: "Ordner hochladen",
   byHandRow: "Buch von Hand eingeben",
   lately: "Kürzlich angesehen",
   yours: "In deiner Bibliothek",

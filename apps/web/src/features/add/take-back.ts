@@ -6,6 +6,7 @@ import { fetchBook } from "../books/queries";
 export const canTakeBack = (made: Made) =>
   made.newBook ||
   made.copyIds.length > 0 ||
+  (made.files?.length ?? 0) > 0 ||
   made.loanId !== undefined ||
   made.wished === true ||
   made.started === true;
@@ -48,20 +49,38 @@ export async function takeBack(
     await unwrap(api.loans[":id"].$delete({ param: { id: loanId } }));
   }
   // The server deletes a book with its last loan or status.
-  if (made.copyIds.length === 0) return kept ? "kept" : "gone";
+  const files = made.files ?? [];
+  if (made.copyIds.length === 0 && files.length === 0) {
+    return kept ? "kept" : "gone";
+  }
   const parts = takeBackParts(
-    { copyIds: made.copyIds, files: [] },
+    { copyIds: made.copyIds, files },
     await fetchBook(bookId),
   );
-  if (parts.copyIds.length > 0) {
+  if (parts.copyIds.length > 0 || parts.files.length > 0) {
     await unwrap(
       api.books.remove.$post({
         json: {
           bookIds: [bookId],
-          only: { copyIds: parts.copyIds, files: [] },
+          only: { copyIds: parts.copyIds, files: parts.files },
         },
       }),
     );
   }
   return kept || parts.kept ? "kept" : "gone";
+}
+
+/** What `takeBack` removes of a file that a book was given. */
+export async function madeOfFile(
+  bookId: string,
+  fileId: string,
+): Promise<Made> {
+  const { files } = await fetchBook(bookId);
+  return {
+    newBook: false,
+    copyIds: [],
+    files: files
+      .filter((file) => file.id === fileId)
+      .map(({ id, createdAt }) => ({ id, createdAt })),
+  };
 }

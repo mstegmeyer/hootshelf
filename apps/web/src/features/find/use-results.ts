@@ -152,6 +152,7 @@ export function useCommands(labels: Record<string, string>): Command[] {
   const { data: summary } = useQuery(summaryQuery);
   const may: Record<string, boolean> = {
     upload: session?.user.role === "admin",
+    folder: session?.user.role === "admin",
     lend: !!summary?.books,
   };
   return Object.entries(labels)

@@ -51,6 +51,15 @@ const add = {
     noTitle: "Geef het boek eerst een titel.",
   },
   file: {
+    goesWithChosen: "{{name}} hoort bij het boek dat je kiest",
+    leftOut_one:
+      "Alleen e-books en audiobestanden kunnen worden toegevoegd. {{names}} is weggelaten.",
+    leftOut_other:
+      "Alleen e-books en audiobestanden kunnen worden toegevoegd. {{names}} zijn weggelaten.",
+    next: "Volgende: {{name}}",
+    nextMore_one: "Volgende: {{name}}, nog {{count}}",
+    nextMore_other: "Volgende: {{name}}, nog {{count}}",
+    folderHint: "Kijk voor een hele map bij Instellingen, Bestanden.",
     goesWith: "{{name}} hoort bij {{title}}",
     dropped: "{{name}} is niet toegevoegd",
   },

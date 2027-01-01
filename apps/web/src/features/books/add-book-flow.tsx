@@ -85,6 +85,8 @@ export type Made = {
   /** The book itself came into the library with it. */
   newBook: boolean;
   copyIds: string[];
+  /** The file it came with, as it was stored. */
+  files?: { id: string; createdAt: number }[];
   borrowed?: boolean;
   loanId?: string;
   wished?: boolean;
@@ -256,6 +258,8 @@ export function useAddBook({
         made: {
           newBook: true,
           copyIds: book.copies.map((copy) => copy.id),
+          files:
+            file && book.files.map(({ id, createdAt }) => ({ id, createdAt })),
           borrowed: "borrowedFrom" in ownershipJson(chosen),
           wished: chosen.kind === "reading-list",
           started: start,

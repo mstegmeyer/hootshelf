@@ -51,6 +51,15 @@ const add = {
     noTitle: "Donnez d’abord un titre au livre.",
   },
   file: {
+    goesWithChosen: "{{name}} va avec le livre que vous choisissez",
+    leftOut_one:
+      "Seuls les livres numériques et les fichiers audio peuvent être ajoutés. {{names}} a été laissé de côté.",
+    leftOut_other:
+      "Seuls les livres numériques et les fichiers audio peuvent être ajoutés. {{names}} ont été laissés de côté.",
+    next: "Suivant\u00a0: {{name}}",
+    nextMore_one: "Suivant\u00a0: {{name}}, encore {{count}}",
+    nextMore_other: "Suivant\u00a0: {{name}}, encore {{count}}",
+    folderHint: "Pour un dossier entier, voyez dans Réglages, Fichiers.",
     goesWith: "{{name}} va avec {{title}}",
     dropped: "{{name}} n’a pas été ajouté",
   },

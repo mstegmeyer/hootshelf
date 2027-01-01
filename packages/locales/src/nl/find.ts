@@ -9,6 +9,8 @@ export default {
   scanHint: "Richt op de ene streepjescode na de andere",
   otherWays: "Andere manieren",
   addFile: "Een e-book- of luisterboekbestand toevoegen",
+  uploadFiles: "Bestanden uploaden",
+  uploadFolder: "Een map uploaden",
   byHandRow: "Een boek met de hand invoeren",
   lately: "Onlangs bekeken",
   yours: "In je bibliotheek",
