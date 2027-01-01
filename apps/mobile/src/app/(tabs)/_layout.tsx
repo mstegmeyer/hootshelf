@@ -2,7 +2,7 @@ import { Stack, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StatusBar, View } from "react-native";
+import { Platform, StatusBar, View } from "react-native";
 import { todayNeeds } from "../../data/today.ts";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
@@ -22,6 +22,8 @@ import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useColors, useIsDark } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
+
+const isPad = Platform.OS === "ios" && Platform.isPad;
 
 /** A component of its own, so that no navigation redraws the tabs. */
 function NoteTab() {
@@ -69,7 +71,8 @@ export default function TabsLayout() {
       <NoteTab />
       <StatusBarText />
       <NativeTabs
-        tintColor={colors.accent}
+        // On an iPad they also stand over a book's colour, where green on glass is hard to read.
+        tintColor={isPad ? colors.ink : colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
         badgeBackgroundColor={colors.amber}
