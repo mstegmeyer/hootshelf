@@ -131,15 +131,17 @@ export function ProgressDialog({
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
     mutationFn: async (mode: "save" | "finish") => {
-      const finished = mode === "finish";
       // Its page is in the field here, as it was or corrected.
-      if (!finished) giveUpFailed(book.id);
+      if (mode === "save") giveUpFailed(book.id);
       // Its undo would be taken for one of what is saved here.
-      await whileHere(awaitMoves(book.id)).catch((error) => {
+      const last = await whileHere(awaitMoves(book.id)).catch((error) => {
         // One that would not count leads to this dialog, so it is no hindrance.
         if (!(error instanceof PlaceNotSaved) || error.reason) throw error;
       });
-      if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
+      const isLastPage = !inTime && finishesBook(Number(newPage), pageCount);
+      // The one on its way has finished the book, so this is about the day.
+      const finished = mode === "finish" || (last && isLastPage);
+      if (finished || isLastPage) {
         await whileHere(sendRemoved(book.id));
       }
       const param = { bookId: book.id };
@@ -153,10 +155,14 @@ export function ProgressDialog({
           : api.reading.books[":bookId"].progress.$post(
               {
                 param,
-                json:
-                  inTime && newTime !== null
-                    ? { date, time: newTime }
-                    : { date, page: Number(newPage), pageCount: added },
+                json: {
+                  date,
+                  // Without it, a book just finished takes no more places.
+                  readingId: last?.entry.readingId,
+                  ...(inTime && newTime !== null
+                    ? { time: newTime }
+                    : { page: Number(newPage), pageCount: added }),
+                },
               },
               outlivesPage,
             ),

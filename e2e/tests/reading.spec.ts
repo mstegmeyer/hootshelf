@@ -1665,6 +1665,50 @@ test("“Abandoned” wins over a last page that the card does not show yet", as
   expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
 });
 
+for (const { name, label, value, endedOn, undone } of [
+  {
+    name: "another day",
+    label: "Read on",
+    value: "2026-02-01",
+    endedOn: "2026-02-01",
+    undone: "Page 60 of 300",
+  },
+  {
+    name: "another page",
+    label: "I am on page",
+    value: "290",
+    endedOn: today(),
+    undone: "Page 290 of 300",
+  },
+]) {
+  test(`the last page under way tells of the finish when the dialog saves ${name}`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    const saved = Promise.withResolvers<void>();
+    await page.route(progressOf, async (route) => {
+      await saved.promise;
+      await route.continue();
+    });
+    await numberButton(page).click();
+    await page.keyboard.type("300");
+    await page.keyboard.press("Enter");
+    await card.getByRole("button", { name: "Update progress" }).click();
+    const dialog = page.getByRole("dialog", { name: "Update progress" });
+    await expect(dialog.getByLabel("I am on page")).toHaveValue("300");
+    await dialog.getByLabel(label).fill(value);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    saved.resolve();
+    await expect(toasts(page)).toContainText("Marked “Dune” as read");
+    await expect(dialog).toBeHidden();
+    const { current } = await readingOf(page, book.id);
+    expect(current).toMatchObject({ status: "read", endedOn });
+
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await expect(card).toContainText(undone);
+  });
+}
+
 for (const { name, change, entries } of [
   {
     name: "another page",
