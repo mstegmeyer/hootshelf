@@ -1,4 +1,9 @@
-import { suggestedGoal } from "@hootshelf/core";
+import {
+  type GoalMeaning,
+  goalMeaning,
+  steppedGoal,
+  suggestedGoal,
+} from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,12 +24,7 @@ import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useAction } from "../shell/use-action.ts";
 import { queueChange } from "../sync/save-change.ts";
-import {
-  type GoalKind,
-  type GoalMeaning,
-  goalMeaning,
-  steppedGoal,
-} from "./goal-steps.ts";
+import { type GoalKind, goalSteps } from "./goal-steps.ts";
 
 export function GoalSheet() {
   const params = useLocalSearchParams<{ year: string }>();
@@ -192,7 +192,7 @@ function GoalStepper({
 
   const stepped = (by: 1 | -1) => {
     if (value === null) return by > 0 ? start : null;
-    return steppedGoal(kind, value, by);
+    return steppedGoal(value, by, goalSteps[kind]);
   };
   const step = (by: 1 | -1) => {
     const next = stepped(by);

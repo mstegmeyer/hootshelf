@@ -14,7 +14,7 @@ export function latestListened<T extends Listened>(
   const day = (read: T) =>
     (read.status === "reading" ? read.startedOn : read.endedOn) ?? "";
   const isRunning = (read: T) => Number(read.status === "reading");
-  return listened.toSorted(
+  return [...listened].sort(
     (a, b) => isRunning(b) - isRunning(a) || day(b).localeCompare(day(a)),
   );
 }

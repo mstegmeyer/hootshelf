@@ -1,7 +1,8 @@
+import { latestListened } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { latestListened, type Statistics } from "../../data/statistics.ts";
+import type { Statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";

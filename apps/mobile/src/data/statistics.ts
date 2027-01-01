@@ -98,24 +98,3 @@ export const statisticsYears = (
   [
     ...new Set([thisYear, ...dataYears.filter((year) => year <= thisYear + 1)]),
   ].sort((a, b) => b - a);
-
-/**
- * What is being listened to, the last begun first, then what came to an end,
- * the latest first, and last what has no date.
- */
-export const latestListened = <
-  T extends Pick<
-    Statistics["listened"][number],
-    "status" | "startedOn" | "endedOn"
-  >,
->(
-  listened: readonly T[],
-): T[] => {
-  const rank = (read: T) =>
-    read.status === "reading" ? 0 : read.endedOn ? 1 : 2;
-  const day = (read: T) =>
-    (read.status === "reading" ? read.startedOn : read.endedOn) ?? "";
-  return [...listened].sort(
-    (a, b) => rank(a) - rank(b) || day(b).localeCompare(day(a)),
-  );
-};
