@@ -72,6 +72,9 @@ export function LendPanel() {
   const [person, setPerson] = useState<PersonChoice | null>(
     params.contactId ? { id: params.contactId } : null,
   );
+  const [term, setTerm] = useState(2);
+  const [pickedDay, setPickedDay] = useState<string>();
+  const [note, setNote] = useState<string>();
   if (!bookId) {
     return (
       <WhichBook search={search} onSearch={setSearch} onChoose={setBookId} />
@@ -84,6 +87,12 @@ export function LendPanel() {
       copyId={params.copyId}
       person={person}
       onPerson={setPerson}
+      term={term}
+      onTerm={setTerm}
+      pickedDay={pickedDay}
+      onPickedDay={setPickedDay}
+      note={note}
+      onNote={setNote}
       onOtherBook={params.bookId ? undefined : () => setBookId(undefined)}
     />
   );
@@ -149,7 +158,7 @@ function WhichBook({
               title={book.title}
               authors={book.authors}
               thumbnailUrl={book.thumbnailUrl}
-              size="spine"
+              size="small"
               width={coverWidth + 14}
             />
           </Pressable>
@@ -233,12 +242,25 @@ function LendBook({
   copyId: askedCopy,
   person,
   onPerson,
+  term,
+  onTerm: setTerm,
+  pickedDay,
+  onPickedDay: setPickedDay,
+  note,
+  onNote: setNote,
   onOtherBook,
 }: {
   bookId: string;
   copyId?: string;
   person: PersonChoice | null;
   onPerson: (person: PersonChoice) => void;
+  /** Which of the due days, and what else was entered: kept for another book. */
+  term: number;
+  onTerm: (term: number) => void;
+  pickedDay: string | undefined;
+  onPickedDay: (day: string) => void;
+  note: string | undefined;
+  onNote: (note: string) => void;
   onOtherBook?: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -249,12 +271,12 @@ function LendBook({
   const today = useToday();
   const { has } = useHeld();
   const book = useLocalData((db) => getBook(db, bookId));
-  const [copyId, setCopyId] = useState(
-    () => askedCopy ?? book?.copies.find((copy) => !copy.loan)?.id,
-  );
-  const [term, setTerm] = useState(2);
-  const [pickedDay, setPickedDay] = useState<string>();
-  const [note, setNote] = useState<string>();
+  const [copyId, setCopyId] = useState(() => {
+    const isThere = (id: string) => !has(heldCopy(id));
+    return askedCopy && isThere(askedCopy)
+      ? askedCopy
+      : book?.copies.find((copy) => !copy.loan && isThere(copy.id))?.id;
+  });
   const [hop, setHop] = useState(0);
   const [isLent, setIsLent] = useState(false);
   const name = useChosenName(person);
