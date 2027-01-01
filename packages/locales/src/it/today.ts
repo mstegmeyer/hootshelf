@@ -26,6 +26,12 @@ export default {
     add: "Aggiungi un libro",
   },
   needs: {
+    late_one: "{{count}} giorno di ritardo",
+    late_other: "{{count}} giorni di ritardo",
+    remind: "Ricordalo a {{name}}",
+    nothing: "Niente. Tutto ciò che è in prestito è ancora nei tempi.",
+    changed:
+      "Nel frattempo qualcun altro ha modificato questo prestito, quindi non è stato annullato nulla.",
     title: "Da fare",
     stillHas: "{{name}} ha ancora {{title}}",
     youStillHave: "Hai ancora {{title}} di {{name}}",
@@ -40,6 +46,22 @@ export default {
     fourWeeks: "Quattro settimane in più",
     activity_one: "{{count}} cosa da controllare",
     activity_other: "{{count}} cose da controllare",
+  },
+  pace: {
+    pages_one: "Con {{value}} pagina al giorno finisci intorno al {{date}}.",
+    pages_other: "Con {{value}} pagine al giorno finisci intorno al {{date}}.",
+    time: "Con {{time}} al giorno finisci intorno al {{date}}.",
+  },
+  addReading: "Aggiungi un libro che stai leggendo",
+  show: "Mostra {{title}}",
+  more_one: "{{count}} altro libro che stai leggendo",
+  more_other: "{{count}} altri libri che stai leggendo",
+  start: "Inizia",
+  newBooks: "Novità sugli scaffali",
+  lately: "Ultimamente",
+  home: {
+    title: "Si legge in casa",
+    everyone: "Tutti",
   },
   goal: {
     pagesLeft_one: "{{value}} pagina al tuo obiettivo",

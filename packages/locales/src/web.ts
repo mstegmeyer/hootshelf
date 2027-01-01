@@ -26,6 +26,7 @@ import deSettings from "./de/settings.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
 import deThirdParty from "./de/third-party.ts";
+import deToday from "./de/today.ts";
 import deTranscripts from "./de/transcripts.ts";
 import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
@@ -58,6 +59,7 @@ import settings from "./en/settings.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
 import thirdParty from "./en/third-party.ts";
+import today from "./en/today.ts";
 import transcripts from "./en/transcripts.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
@@ -90,6 +92,7 @@ import esSettings from "./es/settings.ts";
 import esStatistics from "./es/statistics.ts";
 import esSupport from "./es/support.ts";
 import esThirdParty from "./es/third-party.ts";
+import esToday from "./es/today.ts";
 import esTranscripts from "./es/transcripts.ts";
 import esUploads from "./es/uploads.ts";
 import esUsers from "./es/users.ts";
@@ -122,6 +125,7 @@ import frSettings from "./fr/settings.ts";
 import frStatistics from "./fr/statistics.ts";
 import frSupport from "./fr/support.ts";
 import frThirdParty from "./fr/third-party.ts";
+import frToday from "./fr/today.ts";
 import frTranscripts from "./fr/transcripts.ts";
 import frUploads from "./fr/uploads.ts";
 import frUsers from "./fr/users.ts";
@@ -154,6 +158,7 @@ import itSettings from "./it/settings.ts";
 import itStatistics from "./it/statistics.ts";
 import itSupport from "./it/support.ts";
 import itThirdParty from "./it/third-party.ts";
+import itToday from "./it/today.ts";
 import itTranscripts from "./it/transcripts.ts";
 import itUploads from "./it/uploads.ts";
 import itUsers from "./it/users.ts";
@@ -186,6 +191,7 @@ import nlSettings from "./nl/settings.ts";
 import nlStatistics from "./nl/statistics.ts";
 import nlSupport from "./nl/support.ts";
 import nlThirdParty from "./nl/third-party.ts";
+import nlToday from "./nl/today.ts";
 import nlTranscripts from "./nl/transcripts.ts";
 import nlUploads from "./nl/uploads.ts";
 import nlUsers from "./nl/users.ts";
@@ -235,6 +241,7 @@ export const resources = {
     settings,
     statistics,
     support,
+    today,
     "third-party": thirdParty,
     transcripts,
     uploads,
@@ -269,6 +276,7 @@ export const resources = {
     settings: deSettings,
     statistics: deStatistics,
     support: deSupport,
+    today: deToday,
     "third-party": deThirdParty,
     transcripts: deTranscripts,
     uploads: deUploads,
@@ -303,6 +311,7 @@ export const resources = {
     settings: frSettings,
     statistics: frStatistics,
     support: frSupport,
+    today: frToday,
     "third-party": frThirdParty,
     transcripts: frTranscripts,
     uploads: frUploads,
@@ -337,6 +346,7 @@ export const resources = {
     settings: esSettings,
     statistics: esStatistics,
     support: esSupport,
+    today: esToday,
     "third-party": esThirdParty,
     transcripts: esTranscripts,
     uploads: esUploads,
@@ -371,6 +381,7 @@ export const resources = {
     settings: itSettings,
     statistics: itStatistics,
     support: itSupport,
+    today: itToday,
     "third-party": itThirdParty,
     transcripts: itTranscripts,
     uploads: itUploads,
@@ -405,6 +416,7 @@ export const resources = {
     settings: nlSettings,
     statistics: nlStatistics,
     support: nlSupport,
+    today: nlToday,
     "third-party": nlThirdParty,
     transcripts: nlTranscripts,
     uploads: nlUploads,

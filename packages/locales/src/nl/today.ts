@@ -26,6 +26,12 @@ export default {
     add: "Boek toevoegen",
   },
   needs: {
+    late_one: "{{count}} dag te laat",
+    late_other: "{{count}} dagen te laat",
+    remind: "{{name}} herinneren",
+    nothing: "Niets. Alles wat uitgeleend is, is nog op tijd.",
+    changed:
+      "Iemand anders heeft deze uitlening intussen gewijzigd, dus er is niets teruggedraaid.",
     title: "Wacht op je",
     stillHas: "{{name}} heeft {{title}} nog",
     youStillHave: "Je hebt {{title}} van {{name}} nog",
@@ -40,6 +46,23 @@ export default {
     fourWeeks: "Vier weken langer",
     activity_one: "{{count}} ding om te bekijken",
     activity_other: "{{count}} dingen om te bekijken",
+  },
+  pace: {
+    pages_one: "Met je {{value}} pagina per dag ben je rond {{date}} klaar.",
+    pages_other:
+      "Met je {{value}} pagina’s per dag ben je rond {{date}} klaar.",
+    time: "Met je {{time}} per dag ben je rond {{date}} klaar.",
+  },
+  addReading: "Boek toevoegen dat je leest",
+  show: "{{title}} tonen",
+  more_one: "Nog {{count}} boek dat je leest",
+  more_other: "Nog {{count}} boeken die je leest",
+  start: "Beginnen",
+  newBooks: "Nieuw in de kast",
+  lately: "Onlangs",
+  home: {
+    title: "Thuis wordt gelezen",
+    everyone: "Iedereen",
   },
   goal: {
     pagesLeft_one: "{{value}} pagina tot je doel",
