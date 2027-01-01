@@ -7,6 +7,7 @@ import {
   useNavigation,
   usePathname,
 } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -98,6 +99,7 @@ export function BookPage({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
+  const colors = useColors();
   // The server answers a deletion long after it was pressed.
   const onLeave = useCloseWhileOpen(close);
   // The moment of a finished book, over this page, may have removed the book.
@@ -111,6 +113,17 @@ export function BookPage({
   if (!book) {
     return (
       <View style={styles.notFound}>
+        {/* The book's page left its bar clear, with white signs. */}
+        {!inPane && (
+          <Stack.Screen
+            options={{
+              title: "",
+              headerTransparent: false,
+              headerTintColor: colors.accent,
+              headerStyle: { backgroundColor: colors.surface },
+            }}
+          />
+        )}
         <Text style={styles.muted}>{t("page.notFound")}</Text>
         <Pressable
           accessibilityRole="button"
@@ -161,9 +174,12 @@ function Page({
   const house = useRef<ViewInstance>(null);
   const others = useRef<ViewInstance>(null);
   const offsets = useRef({ house: 0, others: 0 });
+  const headerHeight = useHeaderHeight();
+  // The bar lies over the page; beside the list there is none.
+  const bar = inPane ? 0 : headerHeight;
   const scrollTo = (part: "house" | "others") =>
     aboveKeyboard.ref.current?.scrollTo({
-      y: sheetTop.current + offsets.current[part],
+      y: sheetTop.current + offsets.current[part] - bar,
       animated: true,
     });
   // White over the head. In a pane the status bar is over the list too.
