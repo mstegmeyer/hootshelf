@@ -35,9 +35,9 @@ describe("playerLayout", () => {
     expect(playerLayout({ ...phone, transcript: true }).cover).toBe(52);
   });
 
-  it("stands the two beside each other from 660 wide", () => {
-    expect(playerLayout({ ...phone, width: 659 }).beside).toBe(false);
-    expect(playerLayout({ ...phone, width: 660, transcript: true })).toEqual({
+  it("stands the two beside each other from 640 wide", () => {
+    expect(playerLayout({ ...phone, width: 639 }).beside).toBe(false);
+    expect(playerLayout({ ...phone, width: 640, transcript: true })).toEqual({
       cover: 222,
       beside: true,
       inPlace: false,
