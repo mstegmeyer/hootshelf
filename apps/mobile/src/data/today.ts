@@ -29,7 +29,12 @@ export function todayNeeds(
 }
 
 /** The new due day: so many weeks from today, not from the old day. */
-export const moreTime = (today: string, weeks: 1 | 2 | 4) =>
+export const moreTimeWeeks = [1, 2, 4] as const;
+
+export const moreTime = (
+  today: string,
+  weeks: (typeof moreTimeWeeks)[number],
+) =>
   new Date(Date.parse(today) + weeks * 7 * 86_400_000)
     .toISOString()
     .slice(0, 10);
