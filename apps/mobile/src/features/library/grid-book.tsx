@@ -1,11 +1,5 @@
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { LibraryItem } from "../../data/library.ts";
 import { lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -40,62 +34,54 @@ export function GridBook({
   const { fontScale } = useWindowDimensions();
 
   return (
-    <CoverLink tab="library" bookId={item.id}>
-      {(onPress, source) => (
-        <Pressable
-          // A link would call itself one.
-          role="button"
-          accessibilityLabel={gridBookLabel(item, mark, t)}
-          onPress={onPress}
-        >
-          {({ pressed }) => (
-            // Kept as a view, so that a press does not move the cover to
-            // another parent.
-            <View collapsable={false} style={pressed && styles.pressed}>
-              {source(
-                <BookCover
-                  id={item.id}
-                  title={item.title}
-                  authors={item.authors}
-                  thumbnailUrl={item.thumbnailUrl}
-                  size="grid"
-                  width={width}
-                  topSpace={mark ? markSpace(fontScale) : undefined}
-                >
-                  {mark ? (
-                    <Mark mark={mark} />
-                  ) : (
-                    item.reading?.status === "read" && (
-                      <View style={styles.readBadge}>
-                        <View style={styles.check} />
-                      </View>
-                    )
-                  )}
-                  {badges.length > 0 && (
-                    <View style={styles.formats}>
-                      {badges.map((key) => (
-                        <FormatSymbol
-                          key={key}
-                          format={
-                            key === "format.ebook" ? "ebook" : "audiobook"
-                          }
-                          size={12}
-                          color={colors.accent}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </BookCover>,
+    <CoverLink
+      tab="library"
+      bookId={item.id}
+      accessibilityLabel={gridBookLabel(item, mark, t)}
+      pressedStyle={styles.pressed}
+    >
+      {(source) => (
+        <>
+          {source(
+            <BookCover
+              id={item.id}
+              title={item.title}
+              authors={item.authors}
+              thumbnailUrl={item.thumbnailUrl}
+              size="grid"
+              width={width}
+              topSpace={mark ? markSpace(fontScale) : undefined}
+            >
+              {mark ? (
+                <Mark mark={mark} />
+              ) : (
+                item.reading?.status === "read" && (
+                  <View style={styles.readBadge}>
+                    <View style={styles.check} />
+                  </View>
+                )
               )}
-              <Text style={styles.title} numberOfLines={2}>
-                {item.title}
-              </Text>
-              <Text style={styles.author} numberOfLines={1}>
-                {authors}
-              </Text>
-            </View>
+              {badges.length > 0 && (
+                <View style={styles.formats}>
+                  {badges.map((key) => (
+                    <FormatSymbol
+                      key={key}
+                      format={key === "format.ebook" ? "ebook" : "audiobook"}
+                      size={12}
+                      color={colors.accent}
+                    />
+                  ))}
+                </View>
+              )}
+            </BookCover>,
           )}
-        </Pressable>
+          <Text style={styles.title} numberOfLines={2}>
+            {item.title}
+          </Text>
+          <Text style={styles.author} numberOfLines={1}>
+            {authors}
+          </Text>
+        </>
       )}
     </CoverLink>
   );

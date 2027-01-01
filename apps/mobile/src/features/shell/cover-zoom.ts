@@ -18,3 +18,20 @@ export const zoomsCover = ({
   Number.parseInt(String(version), 10) >= 18 &&
   !isStill &&
   !isBeside;
+
+/**
+ * What a press on a cover that would grow does. iOS leaves the list touchable
+ * while the page grows over it, where a second press would open a second page.
+ */
+export function coverPress({
+  isFocused,
+  hasPane,
+}: {
+  /** Whether the cover's screen is still the one in front. */
+  isFocused: boolean;
+  /** Whether books show beside their list now. */
+  hasPane: boolean;
+}) {
+  if (!isFocused) return "ignore";
+  return hasPane ? "beside" : "follow";
+}
