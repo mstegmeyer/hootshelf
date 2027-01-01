@@ -1,6 +1,6 @@
 import { actionTimes, fromIsoDate } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { DateChip } from "../../components/ui/date-chip";
@@ -68,7 +68,7 @@ function Undo({
     };
   }, []);
   // Before it is taken from the page, which would leave the focus nowhere.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const own = ref.current;
     return () => {
       if (document.activeElement === own) next.current?.focus();
