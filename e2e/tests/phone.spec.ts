@@ -1,10 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
-  createMember,
   editDetails,
   expect,
-  openAccountMenu,
   openSettings,
   setupAdmin,
   test,
@@ -153,33 +151,11 @@ test("the filter sheet fits the phone in German", async ({ page }) => {
 test("the library's fields do not zoom the page", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/library");
-  await expect(page.getByRole("searchbox")).toBeVisible();
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Find or add" }),
+  ).toBeVisible();
   await expectFieldsZoomFree(page);
-});
-
-test("the account menu leads to the locations", async ({ page }) => {
-  await setupAdmin(page);
-  await page.goto("/library");
-
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Places" }).click();
-
-  await expect(page).toHaveURL(/\/locations$/);
-  await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
-});
-
-test("the account menu on a book page leads to the household", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await createMember(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await page.goto(`/books/${book.id}`);
-
-  await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Household" }).click();
-
-  await expect(page).toHaveURL(/\/household$/);
 });
 
 test("the genres page and the genre and format selects fit in German", async ({
@@ -274,7 +250,7 @@ test("the menu's words stay clear of each other at twice the size", async ({
       return { left, right };
     }),
   );
-  expect(words).toHaveLength(5);
+  expect(words).toHaveLength(4);
   for (const [position, { left }] of words.entries()) {
     expect(left).toBeGreaterThanOrEqual(words[position - 1]?.right ?? 0);
   }
@@ -297,7 +273,8 @@ test("round buttons hold their words in German at twice the size", async ({
   for (const path of [
     "/library",
     `/books/${book.id}`,
-    "/reading",
+    "/today",
+    "/journal",
     "/settings/genres",
     "/settings/import-export",
   ]) {

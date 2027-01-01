@@ -50,9 +50,9 @@ test("a dialog's backdrop darkens the page in dark appearance", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await setupAdmin(page);
-  await page.goto("/locations");
-  await page.getByRole("button", { name: "Add place" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a place" })).toBeVisible();
+  await page.goto("/people");
+  await page.getByRole("button", { name: "Lend a book" }).click();
+  await expect(page.getByRole("dialog", { name: "Which book?" })).toBeVisible();
   // The browser may report the colour in any notation (oklab, for one), so a
   // canvas turns it into the sRGB form every browser serialises the same way.
   const backdrop = await page.evaluate(() => {
@@ -123,7 +123,8 @@ test("a field's example is as readable as other quiet text", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library");
+  await page.goto("/people");
+  await page.getByRole("button", { name: "Lend a book" }).click();
   const colours = await page.getByRole("searchbox").evaluate((field) => {
     const probe = document.body.appendChild(document.createElement("span"));
     probe.style.color = "var(--color-ink-muted)";
@@ -180,7 +181,7 @@ test("the room takes the colour of the open book", async ({ page }) => {
   await move(page, `/books/${red.id}`);
   await expect.poll(() => room(page)).toBe(red.room);
 
-  await move(page, "/loans");
+  await move(page, "/people");
   await expect.poll(() => room(page)).toBe(pine);
 });
 
@@ -272,7 +273,7 @@ for (const width of [600, 1100]) {
           ["Dark", dark],
           ["Automatic", device === "dark" ? dark : light],
         ] as const) {
-          await page.goto("/loans");
+          await page.goto("/people");
           await choose(page, choice);
           expect(await background(page)).toBe(surface);
           await expectEdges(page, isWide(page) ? pine : surface);
@@ -293,7 +294,7 @@ for (const width of [600, 1100]) {
         data: {},
       });
       const { token } = await shared.json();
-      await page.goto("/loans");
+      await page.goto("/people");
       await choose(page, "Dark");
       await move(page, `/wish/${token}`);
       await expect(page.getByRole("heading", { name: /Mara/ })).toBeVisible();
@@ -311,7 +312,7 @@ for (const width of [600, 1100]) {
 
     test("the ground goes on until the app is there", async ({ page }) => {
       await setupAdmin(page);
-      await page.goto("/loans");
+      await page.goto("/people");
       await choose(page, "Dark");
       await page.route("**/assets/*.js", (route) => route.abort());
       await page.reload();
@@ -335,7 +336,7 @@ for (const width of [600, 1100]) {
           }),
         ),
       });
-      await page.goto("/loans");
+      await page.goto("/people");
       await move(page, `/read/${files[0]?.id}`);
       const seen = new Set<string>();
       for (const theme of ["Sepia", "Dark", "Light"]) {
@@ -352,7 +353,7 @@ for (const width of [600, 1100]) {
       }
       expect(seen.size).toBe(3);
 
-      await move(page, "/loans");
+      await move(page, "/people");
       await expectEdges(page, isWide(page) ? pine : light.surface);
     });
   });

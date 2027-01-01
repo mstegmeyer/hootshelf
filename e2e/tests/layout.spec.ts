@@ -34,7 +34,7 @@ test("the bottom bar replaces the rail at phone size", async ({
     // A card that floats 10 px from the edges.
     expect(bar).toMatchObject({ x: 10, width: width - 20 });
     expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(height - 10);
-    for (const name of ["Library", "Reading", "Loans", "Statistics"])
+    for (const name of ["Today", "Library", "Journal", "People"])
       expect((await entry(name).boundingBox())?.height).toBe(52);
     expect(await find.boundingBox()).toMatchObject({
       width: 52,
@@ -45,15 +45,15 @@ test("the bottom bar replaces the rail at phone size", async ({
     await expect(account).toHaveCount(0);
   } else {
     expect(bar).toMatchObject({ x: 0, y: 0, width: 244, height });
-    expect((await entry("Places").boundingBox())?.height).toBe(44);
+    expect((await entry("People").boundingBox())?.height).toBe(44);
     await expect(nav.getByText("Find or add")).toBeVisible();
     await expect(account).toContainText(admin.name);
     const main = await page.getByRole("main").boundingBox();
     expect(main).toMatchObject({ x: 244, width: width - 244 - 10 });
   }
 
-  await entry("Loans").click();
-  await expect(entry("Loans")).toHaveAttribute("aria-current", "page");
+  await entry("People").click();
+  await expect(entry("People")).toHaveAttribute("aria-current", "page");
   await expect(entry("Library")).not.toHaveAttribute("aria-current");
   await page.goto("/settings");
   await expect(nav.locator("[aria-current]")).toHaveCount(0);
@@ -72,17 +72,17 @@ test("Windows contrast mode shows the current entry of the menu", async ({
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/library");
-    const loans = page
+    const people = page
       .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: "Loans" });
+      .getByRole("link", { name: "People" });
     const picture = async () => {
       await page.mouse.move(700, 300);
-      const taken = await loans.screenshot({ animations: "disabled" });
+      const taken = await people.screenshot({ animations: "disabled" });
       return taken.toString("base64");
     };
     const idle = await picture();
-    await loans.click();
-    await expect(loans).toHaveAttribute("aria-current", "page");
+    await people.click();
+    await expect(people).toHaveAttribute("aria-current", "page");
     await expect.poll(async () => (await picture()) === idle).toBe(false);
   }
 });
@@ -119,50 +119,6 @@ test("the edges around the page's sheet take no click and are not printed", asyn
   await expect(bar).toBeHidden();
   expect((await page.getByRole("main").boundingBox())?.x).toBe(0);
 });
-
-// The browser drops a click whose press and release miss each other because
-// the control moved in between.
-for (const { path, late, role, name, subtitle } of [
-  {
-    path: "/library",
-    late: "**/api/v1/books/summary",
-    role: "link",
-    name: "Buch hinzufügen",
-    subtitle: "1 Buch, 1 davon verliehen",
-  },
-  {
-    path: "/loans",
-    late: "**/api/v1/loans/*",
-    role: "button",
-    name: "Buch verleihen",
-    // Two lines on the phone.
-    subtitle: "1 Buch verliehen · 0 von anderen geliehen",
-  },
-] as const) {
-  test(`the subtitle of ${path} does not move the header's controls when it comes in`, async ({
-    page,
-  }) => {
-    await setupAdmin(page);
-    await setLanguage(page, "de");
-    const book = await createBook(page, { title: "Dune", copy: {} });
-    await lendCopy(page, book.copies[0]?.id ?? "", { name: "Sophie" });
-    const answer = Promise.withResolvers<void>();
-    await page.route(late, async (route) => {
-      await answer.promise;
-      await route.continue();
-    });
-
-    await page.goto(path);
-    const control = page.getByRole(role, { name });
-    await expect(control).toBeVisible();
-    await expect(page.getByText(subtitle)).toBeHidden();
-    const before = await control.boundingBox();
-
-    answer.resolve();
-    await expect(page.getByText(subtitle)).toBeVisible();
-    expect(await control.boundingBox()).toEqual(before);
-  });
-}
 
 // Hanken Grotesk has no tabular figures to switch on: its usual ones have to
 // share one width, or a running time and a column of numbers would dance.
@@ -443,7 +399,7 @@ test("the rail's foot stays in sight in a low window", async ({
   for (const control of [pill, account]) {
     await expect(control).toBeInViewport({ ratio: 1 });
   }
-  const locations = rail.getByRole("link", { name: "Places" });
+  const locations = rail.getByRole("link", { name: "People" });
   await locations.focus();
   expect((await edgesOf(locations)).bottom).toBeLessThan(
     (await edgesOf(pill)).top,
@@ -492,17 +448,17 @@ test("a long unbroken title does not make pages scroll sideways", async ({
   const title = "Unbreakable".repeat(28).slice(0, 300);
   const book = await createBook(page, { title, copy: {} });
 
-  // Another member finishes the book, so it appears in the Household feed.
+  // Another member finishes the book, so it appears in Today's "Lately".
   const member = await createMember(page);
   const ben = await playwright.request.newContext({ baseURL });
   await signIn(ben, member);
   await finishBook(ben, book.id, today());
   await ben.dispose();
 
-  await page.goto("/household");
-  await expect(
-    page.getByRole("list", { name: "Recent activity" }),
-  ).toContainText(title);
+  await page.goto("/today");
+  await expect(page.getByRole("region", { name: "Lately" })).toContainText(
+    title,
+  );
   if (isMobile) await expectNoSidewaysScroll(page);
 
   await page.goto("/library");
@@ -535,7 +491,7 @@ test("the user list shows full names in German", async ({ page }) => {
   );
 });
 
-test("a large household's names do not widen the Statistics page", async ({
+test("a large household's names do not widen the Journal page", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -546,16 +502,14 @@ test("a large household's names do not widen the Statistics page", async ({
       password: "password123",
     });
   }
-  await page.goto("/statistics");
-  const household = page.getByRole("button", {
-    name: "Household",
-    exact: true,
-  });
-  await expect(household).toBeAttached();
+  await page.goto("/journal");
+  const whose = page.getByRole("combobox", { name: "Whose reading" });
+  await expect(whose).toBeVisible();
   await expectNoSidewaysScroll(page);
 
-  await household.click();
-  await expect(household).toHaveAttribute("aria-pressed", "true");
+  await whose.selectOption("Everyone at home");
+  await expect(page).toHaveURL(/who=/);
+  await expectNoSidewaysScroll(page);
 });
 
 test.describe("at tablet width (768 px)", () => {
@@ -594,16 +548,16 @@ test.describe("at tablet width (768 px)", () => {
         await daysAgo(page, -4),
       );
 
-      await page.goto("/loans");
+      await page.goto("/people");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(
         page.getByRole("link", { name: dune.title }).first(),
       ).toBeVisible();
       await expectNoSidewaysScroll(page);
-      // Cards, not a table, whose actions would be cut at this width.
+      // Rows, not a table, whose actions would be cut at this width.
       await expect(page.getByRole("table")).toHaveCount(0);
 
-      await page.goto("/statistics");
+      await page.goto("/journal");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectNoSidewaysScroll(page);
 
