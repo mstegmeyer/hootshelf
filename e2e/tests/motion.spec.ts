@@ -42,6 +42,16 @@ async function watchMotion(page: Page) {
   });
   await page.addInitScript(() => {
     const noted = new WeakSet<Animation>();
+    // Not what it takes: a transition that turns round on its way, as when a
+    // button is let go at once, goes back in the time it had been under way.
+    const timeGiven = (target: Element, property: string) => {
+      const style = getComputedStyle(target);
+      const at = style.transitionProperty.split(", ").indexOf(property);
+      const times = style.transitionDuration.split(", ");
+      return (
+        Number.parseFloat(times[Math.max(at, 0) % times.length] ?? "") * 1000
+      );
+    };
     const look = () => {
       for (const animation of document.getAnimations()) {
         if (noted.has(animation) || animation.playState !== "running") continue;
@@ -61,7 +71,10 @@ async function watchMotion(page: Page) {
             .getKeyframes()
             .flatMap((frame) => Object.keys(frame))
             .filter((key) => !about.includes(key)),
-          ms: Number(timing.duration),
+          ms:
+            animation instanceof CSSTransition && target
+              ? timeGiven(target, animation.transitionProperty)
+              : Number(timing.duration),
           delay: Number(timing.delay),
         });
       }
