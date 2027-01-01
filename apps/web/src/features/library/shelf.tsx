@@ -299,8 +299,10 @@ export function ShelfRow({
       aria-label={name}
       className="flex flex-1 flex-col justify-end pb-4"
       style={{
-        // A shelf outside the window is an empty board of the right size.
-        contentVisibility: "auto",
+        // A shelf outside the window is an empty board of the right size. Safari
+        // takes a new one for outside once the focus leaves it, and loses a
+        // press on its name; while it is empty, there is nothing to save.
+        contentVisibility: spines.length > 0 ? "auto" : undefined,
         containIntrinsicSize: `auto ${widthOf(spines) + boardPadding}px auto ${shelfHeight}px`,
       }}
     >
