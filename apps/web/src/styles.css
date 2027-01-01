@@ -524,6 +524,24 @@
   display: none;
 }
 
+/* What is written on the room's colour, with the tokens that it reads. */
+.on-room {
+  --color-ink: #ffffff;
+  --color-ink-muted: rgb(255 255 255 / 0.86);
+  --color-accent: #9fe6c9;
+  --color-accent-hover: #c4f0dd;
+  --color-surface: var(--room);
+  --color-border: rgb(255 255 255 / 0.25);
+  --color-chip: rgb(255 255 255 / 0.14);
+  --color-chip-hover: rgb(255 255 255 / 0.22);
+  --color-danger: #ffc9c2;
+}
+/* Two covers of Today's open books changing places. */
+::view-transition-group(*.stage-cover) {
+  animation-duration: var(--d-snap);
+  animation-timing-function: var(--ease-snap);
+}
+
 /*
  * Whatever moves or changes its size is there at once; fades stay, and so does
  * the ring of a button at work. Not 0, at which a transition has no end that

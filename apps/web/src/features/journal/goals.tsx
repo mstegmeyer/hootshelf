@@ -134,7 +134,7 @@ export function Goals({
 }
 
 /** The goal's window with what it counts from: this year and the one before. */
-function GoalWindow({
+export function GoalWindow({
   userId,
   year,
   onClose,
