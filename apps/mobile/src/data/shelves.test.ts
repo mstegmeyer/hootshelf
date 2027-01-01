@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { listLibrary } from "./library.ts";
 import { applyPull } from "./pull.ts";
 import { copy, type LocalDb, location } from "./schema.ts";
+import { finishCheck, startCheck } from "./shelf-check.ts";
 import { listShelves, type ShelfCopy, type Shelves } from "./shelves.ts";
 import {
   buildLibrary,
@@ -205,6 +206,21 @@ describe("rooms", () => {
       hasPlaces: true,
       shelves: [{ loose: true, copies: [{ book: { id: "book-1" } }] }],
     });
+  });
+
+  test("keep the home while it is being checked, without a book too", () => {
+    const db = withPlaces([
+      ["Home", null],
+      ["Living room", "Home"],
+    ]);
+    startCheck(db, { locationId: "Living room", inside: true }, 1);
+    expect(rooms(db)).toEqual(["Living room"]);
+    startCheck(db, { locationId: "Home", inside: true }, 2);
+    expect(rooms(db)).toEqual(["Living room", "Home"]);
+    expect(listShelves(db, "user-1", today).rooms[1]?.shelves).toEqual([]);
+    expect(listShelves(db, "user-1", today, { q: "story" }).rooms).toEqual([]);
+    finishCheck(db, "Home");
+    expect(rooms(db)).toEqual(["Living room"]);
   });
 
   test("are the only place itself while nothing is in it", () => {

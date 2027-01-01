@@ -2,9 +2,10 @@
 
 import { isOverdue } from "@hootshelf/core";
 import { groupBy } from "@hootshelf/queries";
+import { eq } from "drizzle-orm";
 import { libraryShelves } from "./library.ts";
 import { loadLocations } from "./locations.ts";
-import type { LocalDb } from "./schema.ts";
+import { type LocalDb, shelfCheck } from "./schema.ts";
 
 export type SpineBook = {
   id: string;
@@ -52,7 +53,8 @@ export type Shelves = {
 /**
  * Every copy of the household where it stands, by author and then title. An
  * only place on top is the home, whose places are the rooms; what is in the
- * home but in no room comes last, as a room of its own.
+ * home but in no room comes last, as a room of its own. That one is also there
+ * while the home is being checked, to go on with the check.
  *
  * With a search there are only the books it finds, and the shelves that have
  * one. Without it an empty place is there too, to put books into.
@@ -74,8 +76,8 @@ export function listShelves(
   const answer = libraryShelves(db, userId, { q, sort: "author" });
   const staying = <T extends { id: string }>(rows: T[]) =>
     rows.filter(({ id }) => !going.has(id));
-  const copiesOf = groupBy(staying(answer.copies), (copy) => copy.bookId);
-  const filesOf = groupBy(staying(answer.files), (file) => file.bookId);
+  const copiesOf = groupBy(staying(answer.copies), ({ bookId }) => bookId);
+  const filesOf = groupBy(staying(answer.files), ({ bookId }) => bookId);
 
   const places = loadLocations(db);
   const standing = new Map(places.map(({ id }) => [id, [] as ShelfCopy[]]));
@@ -139,7 +141,9 @@ export function listShelves(
   );
   if (home && roomsAtHome) {
     const inNoRoom = roomAt(home, []);
-    if (inNoRoom.shelves.length > 0) rooms.push(inNoRoom);
+    if (inNoRoom.shelves.length > 0 || isBeingChecked(db, home.id)) {
+      rooms.push(inNoRoom);
+    }
   }
 
   return {
@@ -155,3 +159,10 @@ export function listShelves(
     onDevices,
   };
 }
+
+const isBeingChecked = (db: LocalDb, locationId: string) =>
+  db
+    .select({ locationId: shelfCheck.locationId })
+    .from(shelfCheck)
+    .where(eq(shelfCheck.locationId, locationId))
+    .get() !== undefined;

@@ -79,3 +79,13 @@ export function shelfItems(
   });
   return items;
 }
+
+/**
+ * Whether the row of what lies about in a room stands for the whole room: the
+ * check that is open there counts the books on its shelves too.
+ */
+export const standsForRoom = (
+  room: Room,
+  shelf: Shelf,
+  check: { inside: boolean } | undefined,
+) => shelf.loose && room.hasPlaces && check?.inside === true;

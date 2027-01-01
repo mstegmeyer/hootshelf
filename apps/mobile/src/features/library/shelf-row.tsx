@@ -9,6 +9,7 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Plank } from "./plank.tsx";
+import { standsForRoom } from "./shelf-items.ts";
 import { Spine, spineRowHeight } from "./spine.tsx";
 import { spineGap, spineLayouts } from "./spine-layout.ts";
 
@@ -35,11 +36,14 @@ export function ShelfRow({
     copies.map(({ book }) => spineSize(book).width),
     pageMargin,
   );
-  const name = loose
-    ? t(room.hasPlaces ? "shelves.lyingAbout" : "shelves.allOfIt")
-    : formatPath(shelf.path);
-  const spokenName = loose ? `${room.name}, ${name}` : name;
-  const count = t("books", { count: copies.length });
+  const wholeRoom = standsForRoom(room, shelf, check);
+  const looseName = wholeRoom
+    ? room.name
+    : t(room.hasPlaces ? "shelves.lyingAbout" : "shelves.allOfIt");
+  const name = loose ? looseName : formatPath(shelf.path);
+  const spokenName = loose && !wholeRoom ? `${room.name}, ${name}` : name;
+  // The number of what lies about would not be the one of the room.
+  const count = wholeRoom ? null : t("books", { count: copies.length });
 
   return (
     <View style={styles.shelf}>
@@ -49,18 +53,20 @@ export function ShelfRow({
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${spokenName}, ${count}`}
+          accessibilityLabel={count ? `${spokenName}, ${count}` : spokenName}
           style={styles.title}
         >
           <Text style={styles.name}>
             {name}
-            <Text style={styles.count}>{`  ${count}`}</Text>
+            {count && <Text style={styles.count}>{`  ${count}`}</Text>}
           </Text>
         </View>
         <CheckButton locationId={locationId} name={spokenName} check={check} />
       </View>
       {copies.length === 0 ? (
-        <Text style={styles.empty}>{t("shelves.nothingHere")}</Text>
+        !wholeRoom && (
+          <Text style={styles.empty}>{t("shelves.nothingHere")}</Text>
+        )
       ) : (
         <FlatList
           horizontal

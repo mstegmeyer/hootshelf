@@ -117,7 +117,13 @@ describe("an open check", () => {
       "The Hobbit": "lent",
     });
     expect(listChecks(h.db)).toEqual([
-      { locationId: room, name: "Living room", found: 1, total: 2 },
+      {
+        locationId: room,
+        name: "Living room",
+        inside: true,
+        found: 1,
+        total: 2,
+      },
     ]);
   });
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Room, Shelf, ShelfCopy, SpineBook } from "../../data/shelves.ts";
-import { shelfItems } from "./shelf-items.ts";
+import { shelfItems, standsForRoom } from "./shelf-items.ts";
 
 const book: SpineBook = {
   id: "dune",
@@ -107,4 +107,16 @@ test("what has no place and what is only a file comes last, each if there is any
     "room onDevices",
   ]);
   expect(keysOf({ rooms: [], ...nothingElse }, new Set(), [])).toEqual([]);
+});
+
+test("only a check of a room with all its places makes a row stand for the room", () => {
+  const loose = shelf("living", true);
+  expect(standsForRoom(living, loose, { inside: true })).toBe(true);
+  expect(standsForRoom(living, loose, { inside: false })).toBe(false);
+  expect(standsForRoom(living, loose, undefined)).toBe(false);
+  expect(standsForRoom(living, shelf("big"), { inside: true })).toBe(false);
+  // "All of it" already says so.
+  expect(standsForRoom(study, shelf("study", true), { inside: true })).toBe(
+    false,
+  );
 });

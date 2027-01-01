@@ -199,15 +199,15 @@ export type OpenCheck = NonNullable<ReturnType<typeof getCheck>>;
 /** The open checks, the oldest first. */
 export function listChecks(db: LocalDb) {
   return db
-    .select({ locationId: shelfCheck.locationId })
+    .select({ locationId: shelfCheck.locationId, inside: shelfCheck.inside })
     .from(shelfCheck)
     .orderBy(asc(shelfCheck.startedAt))
     .all()
-    .flatMap(({ locationId }) => {
+    .flatMap(({ locationId, inside }) => {
       const check = getCheck(db, locationId);
       if (!check) return [];
       const { name, found, total } = check;
-      return [{ locationId, name, found, total }];
+      return [{ locationId, name, inside, found, total }];
     });
 }
 
