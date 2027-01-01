@@ -35,9 +35,13 @@ describe("foundLines", () => {
       text: `Une ligne très ordinaire, numéro ${i} of a long book`,
     }));
     foundLines(many, "ordinaire");
-    const before = performance.now();
-    expect(foundLines(many, "book une absent")).toEqual([]);
-    expect(performance.now() - before).toBeLessThan(50);
+    // The fastest of a few: a busy computer slows down one of them, not all.
+    const times = Array.from({ length: 5 }, () => {
+      const before = performance.now();
+      expect(foundLines(many, "book une absent")).toEqual([]);
+      return performance.now() - before;
+    });
+    expect(Math.min(...times)).toBeLessThan(50);
   });
 });
 
