@@ -24,6 +24,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { useGenreName } from "../genres/genre-name.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
+import { useIsCleared } from "../reading/clear-status.ts";
 import { useSession } from "../session/session.ts";
 import { announce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
@@ -111,9 +112,7 @@ function Journal() {
   const { month } = chosen;
 
   const stats = useLocalData((db) => statistics(db, shownUser, year, today));
-  const reads = useLocalData(
-    (db) => finishedIn(db, { userId: shownUser, year })?.items ?? [],
-  );
+  const reads = useFinishedReads(shownUser, year);
   const kinds = readKinds(reads);
   // A sync may take away the last book of the kind that was picked out.
   const kind = kinds.some((each) => each.kind === chosen.kind)
@@ -286,6 +285,21 @@ function Journal() {
         )}
       </ScrollView>
     </>
+  );
+}
+
+/**
+ * What was finished in the year, without what is cleared and can still be
+ * brought back. A hook of its own, so that the React Compiler keeps the same
+ * array until a book comes or goes: another one cuts short how books drop in.
+ */
+function useFinishedReads(userId: string | undefined, year: number) {
+  const isCleared = useIsCleared();
+  const reads = useLocalData(
+    (db) => finishedIn(db, { userId, year })?.items ?? [],
+  );
+  return reads.filter(
+    ({ readingId }) => !isCleared({ id: readingId, status: "read" }),
   );
 }
 
