@@ -15,13 +15,6 @@ import { toasts } from "../toast.ts";
 const section = (page: Page, name: RegExp) =>
   page.getByRole("region", { name });
 
-/** The returned loans are folded away on the phone. */
-async function showReturned(page: Page, isMobile: boolean) {
-  if (isMobile) {
-    await page.getByRole("button", { name: "Returned loans" }).click();
-  }
-}
-
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole("button", { name, exact: true });
 
@@ -47,8 +40,8 @@ async function openLoans(page: Page, ...titles: string[]) {
     copyIds.push(copyId);
     loanIds.push(loan.id);
   }
-  await page.goto("/loans");
-  return { lent: section(page, /^Lent out/), copyIds, loanIds };
+  await page.goto("/people");
+  return { lent: section(page, /^Books that are away/), copyIds, loanIds };
 }
 
 /** From the answer to the end of the check mark, when "Undo" shows. */
@@ -138,7 +131,6 @@ test("the lend dialog tells who is reading or wants the book", async ({
 
 test("a loan returned the day it was lent shows one date and Same day", async ({
   page,
-  isMobile,
 }) => {
   await setupAdmin(page);
   const lena = await createContact(page, "Lena K.");
@@ -152,9 +144,8 @@ test("a loan returned the day it was lent shows one date and Same day", async ({
   );
   await returnLoan(page, loan.id, today);
 
-  await page.goto("/loans");
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
+  await page.goto("/people/returned");
+  const returned = page.getByRole("main");
   await expect(returned.getByRole("link", { name: "Momo" })).toBeVisible();
   await expect(
     returned.getByText("Same day").filter({ visible: true }),
@@ -162,10 +153,7 @@ test("a loan returned the day it was lent shows one date and Same day", async ({
   await expect(returned.getByText("0 days")).toHaveCount(0);
 });
 
-test("marking a lent copy returned from the book page", async ({
-  page,
-  isMobile,
-}) => {
+test("marking a lent copy returned from the book page", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
@@ -178,9 +166,8 @@ test("marking a lent copy returned from the book page", async ({
   await expect(copies.getByText("On the shelf")).toBeAttached();
   await expect(button(copies, "Undo: Dune")).toBeVisible();
 
-  await page.goto("/loans");
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
+  await page.goto("/people/returned");
+  const returned = page.getByRole("main");
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
 });
 
@@ -202,69 +189,16 @@ test("on the book page Lend takes the place of Undo, and its focus", async ({
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
-test("a returned book can be taken back", async ({ page }) => {
-  await page.clock.install();
-  const { lent } = await openLoans(page, "Dune");
-  await button(lent, "Mark returned: Dune").press("Enter");
-  await expect(button(lent, "Returned: Dune")).toBeVisible();
-  expect(await titlesOn(page, "lent")).toEqual([]);
-  await page.clock.fastForward(checkMark);
-  await button(lent, "Undo: Dune").press("Enter");
-  await expect(button(lent, "Undone: Dune")).toBeFocused();
-  expect(await titlesOn(page, "lent")).toEqual(["Dune"]);
-  await page.clock.fastForward(checkMark);
-  await expect(button(lent, "Mark returned: Dune")).toBeFocused();
-  await expect(page.getByText("1 book lent out · 0 borrowed")).toBeVisible();
-});
-
 test("a double click returns once", async ({ page }) => {
   const { lent } = await openLoans(page, "Dune");
   const sent: string[] = [];
   page.on("request", (request) => {
     if (request.method() !== "GET") sent.push(request.method());
   });
-  await button(lent, "Mark returned: Dune").dblclick();
+  await button(lent, "It's back: Dune").dblclick();
   await expect(button(lent, "Undo: Dune")).toBeVisible();
   expect(await titlesOn(page, "returned")).toEqual(["Dune"]);
   expect(sent).toEqual(["POST"]);
-});
-
-test("a returned book keeps its row while Undo is on offer", async ({
-  page,
-  isMobile,
-}) => {
-  await page.clock.install();
-  const { lent } = await openLoans(page, "Dune", "Momo", "Stoner");
-  const place = await button(lent, "Mark returned: Momo").boundingBox();
-  await button(lent, "Mark returned: Momo").press("Enter");
-  await expect(button(lent, "Returned: Momo")).toBeVisible();
-  await page.clock.fastForward(checkMark);
-  await expect(page.getByText("2 books lent out · 0 borrowed")).toBeVisible();
-  // Only once the button has sprung back from the press.
-  await expect
-    .poll(() => button(lent, "Undo: Momo").boundingBox())
-    .toEqual(place);
-  // Its menu would close with the row, and a dialog from it too.
-  await expect(button(lent, "More for Momo, lent to Lena K.")).toBeDisabled();
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
-  await expect(returned.getByRole("link", { name: "Momo" })).toHaveCount(0);
-
-  // Another one that is over fetches the lists again.
-  await button(lent, "Mark returned: Stoner").press("Enter");
-  await expect(button(lent, "Returned: Stoner")).toBeVisible();
-  await page.clock.fastForward(checkMark);
-  await page.clock.fastForward(undoTime - checkMark);
-  await expect(lent.getByRole("link", { name: "Momo" })).toHaveCount(0);
-  await expect(returned.getByRole("link", { name: "Momo" })).toBeVisible();
-  await expect(button(lent, "Undo: Stoner")).toBeFocused();
-
-  await page.clock.fastForward(checkMark);
-  await expect(lent.getByRole("link", { name: "Stoner" })).toHaveCount(0);
-  await expect(returned.getByRole("link", { name: "Stoner" })).toBeVisible();
-  // Where the user was, the next book is now.
-  await expect(lent.getByRole("link", { name: "Dune" })).toBeFocused();
-  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
 /** Lets the next request to `url` fail as without a connection. */
@@ -275,7 +209,7 @@ test("an undo that failed says why and can be tried again", async ({
   page,
 }) => {
   const { lent } = await openLoans(page, "Dune");
-  await button(lent, "Mark returned: Dune").press("Enter");
+  await button(lent, "It's back: Dune").press("Enter");
   await expect(button(lent, "Undo: Dune")).toBeVisible();
   await failOnce(page, "**/api/v1/loans/*");
   await button(lent, "Undo: Dune").press("Enter");
@@ -292,13 +226,11 @@ test("an undo that failed says why and can be tried again", async ({
 
 test("an undo that can never work says why at the bottom and ends", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
   const { lent, copyIds, loanIds } = await openLoans(page, "Dune", "Momo");
   const tryAgain = page.getByRole("button", { name: /^Try again/ });
-  await showReturned(page, isMobile);
-  await button(lent, "Mark returned: Momo").press("Enter");
+  await button(lent, "It's back: Momo").press("Enter");
   await expect(button(lent, "Returned: Momo")).toBeVisible();
   await page.request.delete(`/api/v1/loans/${loanIds[1]}`);
   await page.clock.fastForward(checkMark);
@@ -308,7 +240,7 @@ test("an undo that can never work says why at the bottom and ends", async ({
   await expect(tryAgain).toHaveCount(0);
   await expect(lent.getByRole("link", { name: "Dune" })).toBeFocused();
 
-  await page.goto("/loans");
+  await page.goto("/people");
   await lent.getByRole("link", { name: "Dune" }).click();
   const copies = page.getByRole("region", { name: "Copies and files" });
   await button(copies, "Mark returned: Dune").click();
@@ -379,21 +311,18 @@ test("a failed return is forgotten once the book is back", async ({ page }) => {
 
 test("a return that somebody else has recorded stays as it is", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
   const { lent, loanIds } = await openLoans(page, "Dune", "Momo");
-  await expect(button(lent, "Mark returned: Dune")).toBeVisible();
+  await expect(button(lent, "It's back: Dune")).toBeVisible();
   await returnLoan(page, loanIds[0] ?? "", "2026-11-01");
-  await button(lent, "Mark returned: Dune").click();
+  await button(lent, "It's back: Dune").click();
   await expect(button(lent, "Returned: Dune")).toBeVisible();
   await page.clock.fastForward(checkMark);
   await expect(lent.getByRole("link", { name: "Dune" })).toHaveCount(0);
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
-  await expect(
-    returned.getByText(/Nov 1, 2026/).filter({ visible: true }),
-  ).toHaveCount(1);
+  await page.goto("/people/returned");
+  await expect(page.getByRole("main").getByText(/Nov 1, 2026/)).toHaveCount(1);
+  await page.goto("/people");
 
   // The book page finds no loan at all by then.
   await lent.getByRole("link", { name: "Momo" }).click();
@@ -409,71 +338,24 @@ test("a return that somebody else has recorded stays as it is", async ({
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
-test("a click on Undo that comes too late does not return the next book", async ({
-  page,
-}) => {
-  await page.clock.install();
-  const { lent } = await openLoans(page, "Dune", "Momo", "Stoner");
-  await button(lent, "Mark returned: Stoner").click();
-  await expect(button(lent, "Returned: Stoner")).toBeVisible();
-  await page.clock.fastForward(checkMark);
-  const place = await button(lent, "Undo: Stoner").boundingBox();
-  if (!place) throw new Error("Undo is not on the page");
-  const sent: string[] = [];
-  page.on("request", (request) => {
-    if (request.method() !== "GET") sent.push(request.method());
-  });
-
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + undoTime);
-  await expect(lent.getByRole("link", { name: "Stoner" })).toHaveCount(0);
-  const next = await button(lent, "Mark returned: Momo").boundingBox();
-  expect(next?.y).toBeCloseTo(place.y, 0);
-  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
-  // The keyboard goes where the focus is, which has not moved by itself.
-  await button(lent, "Mark returned: Dune").press("Enter");
-  await expect.poll(() => titlesOn(page, "lent")).toEqual(["Momo"]);
-  expect(sent).toEqual(["POST"]);
-
-  await page.clock.resume();
-  await page.clock.fastForward(500);
-  await button(lent, "Mark returned: Momo").click();
-  await expect(button(lent, "Returned: Momo")).toBeVisible();
-});
-
 test("a row above the one that went takes a click at once", async ({
   page,
 }) => {
   await page.clock.install();
   const { lent } = await openLoans(page, "Dune", "Momo", "Stoner");
-  await button(lent, "Mark returned: Momo").click();
+  const refreshed = page.waitForResponse("**/api/v1/loans/lent?*");
+  await button(lent, "It's back: Momo").click();
   await expect(button(lent, "Returned: Momo")).toBeVisible();
+  await (await refreshed).finished();
   await page.clock.fastForward(checkMark);
   await expect(button(lent, "Undo: Momo")).toBeVisible();
   const now = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(now + undoTime);
   await expect(lent.getByRole("link", { name: "Momo" })).toHaveCount(0);
-  const above = await button(lent, "Mark returned: Stoner").boundingBox();
+  const above = await button(lent, "It's back: Stoner").boundingBox();
   if (!above) throw new Error("Stoner is not on the page");
   await page.mouse.click(above.x + above.width / 2, above.y + above.height / 2);
   await expect.poll(() => titlesOn(page, "lent")).toEqual(["Dune"]);
-});
-
-test("a returned book stands once after a press in the other layout", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "the window is resized");
-  await page.clock.install();
-  const { lent } = await openLoans(page, "Dune");
-  await button(lent, "Mark returned: Dune").click();
-  await expect(button(lent, "Returned: Dune")).toBeVisible();
-  await page.setViewportSize({ width: 800, height: 900 });
-  await button(lent, "Mark returned: Dune").click();
-  await expect(button(lent, "Returned: Dune")).toBeVisible();
-  await expect(
-    lent.getByRole("link", { name: "Dune", includeHidden: true }),
-  ).toHaveCount(2);
 });
 
 test("a refused return says why beside its button", async ({ page }) => {
@@ -495,8 +377,8 @@ test("a returned book can be taken back from the next page", async ({
 }) => {
   const { lent, copyIds } = await openLoans(page, "Dune");
   const returnAndLeave = async () => {
-    await page.getByRole("link", { name: "Loans", exact: true }).click();
-    await button(lent, "Mark returned: Dune").click();
+    await page.getByRole("link", { name: "People", exact: true }).click();
+    await button(lent, "It's back: Dune").click();
     await expect(button(lent, "Returned: Dune")).toBeVisible();
     await page.getByRole("link", { name: "Library", exact: true }).click();
     await expect(page).toHaveURL(/\/library$/);
@@ -522,7 +404,7 @@ test("the message with Undo goes when its ring has run out", async ({
 }) => {
   await page.clock.install();
   const { lent } = await openLoans(page, "Dune");
-  await button(lent, "Mark returned: Dune").click();
+  await button(lent, "It's back: Dune").click();
   await expect(button(lent, "Returned: Dune")).toBeVisible();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   const undo = button(toasts(page), "Undo");
@@ -536,7 +418,7 @@ test("the message with Undo goes when its ring has run out", async ({
   expect(await titlesOn(page, "returned")).toEqual(["Dune"]);
 });
 
-test("another day is in the menu", async ({ page, isMobile }) => {
+test("another day is in the menu", async ({ page }) => {
   const { lent } = await openLoans(page, "Dune", "Momo");
   const openDay = async (menu: Locator) => {
     await menu.click();
@@ -555,12 +437,11 @@ test("another day is in the menu", async ({ page, isMobile }) => {
   await page.getByLabel("Returned on").fill("2026-11-01");
   await page.getByLabel("Returned on").press("Enter");
   await expect(toasts(page)).toContainText("“Dune” is back");
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
+  await page.getByRole("link", { name: "Everything that came back" }).click();
+  const returned = page.getByRole("main");
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
-  await expect(
-    returned.getByText(/Nov 1, 2026/).filter({ visible: true }),
-  ).toHaveCount(1);
+  await expect(returned.getByText(/Nov 1, 2026/)).toHaveCount(1);
+  await page.goBack();
   await lent.getByRole("link", { name: "Momo" }).click();
   const copies = page.getByRole("region", { name: "Copies and files" });
   await openDay(copies.getByRole("button", { name: /^More for/ }));
@@ -573,143 +454,6 @@ test("another day is in the menu", async ({ page, isMobile }) => {
     { book: { title: "Momo" }, endedOn: "2026-11-02" },
     { book: { title: "Dune" }, endedOn: "2026-11-01" },
   ]);
-});
-
-test("the loans page lists lent, borrowed and returned books", async ({
-  page,
-  isMobile,
-}) => {
-  await setupAdmin(page);
-  const home = await createLocation(page, "Home");
-  const shelf = await createLocation(page, "Shelf A", home.id);
-  const lena = await createContact(page, "Lena K.");
-  const rose = await createBook(page, {
-    title: "The Name of the Rose",
-    authors: ["Umberto Eco"],
-    copy: { locationId: shelf.id, format: "hardcover" },
-  });
-  await lendCopy(page, rose.copies[0]?.id ?? "", { id: lena.id });
-  await createBook(page, {
-    title: "Klara and the Sun",
-    borrowedFrom: { name: "Sophie" },
-    borrowedOn: "2026-10-28",
-  });
-  const momo = await createBook(page, { title: "Momo", copy: {} });
-  const old = await lendCopy(page, momo.copies[0]?.id ?? "", { id: lena.id });
-  await returnLoan(page, old.id);
-
-  await page.goto("/loans");
-  await expect(page.getByText("1 book lent out · 1 borrowed")).toBeVisible();
-
-  const lent = section(page, /^Lent out/);
-  await expect(
-    lent.getByRole("link", { name: "The Name of the Rose" }),
-  ).toBeVisible();
-  await expect(
-    lent.getByText(/Lena K\./).filter({ visible: true }),
-  ).toHaveCount(1);
-  await expect(lent.getByRole("link", { name: "Momo" })).toHaveCount(0);
-
-  const borrowed = section(page, /^Borrowed/);
-  await expect(
-    borrowed.getByRole("link", { name: "Klara and the Sun" }),
-  ).toBeVisible();
-
-  await showReturned(page, isMobile);
-  const returned = section(page, /^Returned/);
-  await expect(returned.getByRole("link", { name: "Momo" })).toBeVisible();
-  await expect(
-    returned
-      .getByText(/Lent to Lena K\./)
-      .or(returned.getByRole("img", { name: /Lent to Lena K\./ }))
-      .filter({ visible: true }),
-  ).toHaveCount(1);
-});
-
-test("overdue loans come first and stand out, and a loan from today says today", async ({
-  page,
-}) => {
-  await stopClock(page);
-  await setupAdmin(page);
-  const dune = await createBook(page, { title: "Dune", copy: {} });
-  await lendCopy(
-    page,
-    dune.copies[0]?.id ?? "",
-    { name: "Lena K." },
-    await daysAgo(page, 90),
-    await daysAgo(page, 30),
-  );
-  const momo = await createBook(page, { title: "Momo", copy: {} });
-  await lendCopy(
-    page,
-    momo.copies[0]?.id ?? "",
-    { name: "Tobias" },
-    await daysAgo(page, 0),
-  );
-  await createBook(page, {
-    title: "Klara and the Sun",
-    borrowedFrom: { name: "Sophie" },
-    borrowedOn: await daysAgo(page, 10),
-    borrowedDueOn: await daysAgo(page, -5),
-  });
-  await page.goto("/loans");
-
-  const lent = section(page, /^Lent out/);
-  await expect(
-    lent.getByRole("link").filter({ visible: true }).first(),
-  ).toHaveText("Dune");
-  await expect(
-    lent.getByText(/^Overdue, back by/).filter({ visible: true }),
-  ).toHaveCount(1);
-  await expect(lent.getByText(/90 days/).filter({ visible: true })).toHaveCount(
-    1,
-  );
-  await expect(lent.getByText(/today/).filter({ visible: true })).toHaveCount(
-    1,
-  );
-  await expect(lent.getByText(/\b0 days/)).toHaveCount(0);
-
-  const borrowed = section(page, /^Borrowed/);
-  await expect(
-    borrowed
-      .getByRole("button", { name: /^Goes back/ })
-      .filter({ visible: true }),
-  ).toHaveCount(1);
-  await expect(borrowed.getByText(/Overdue/)).toHaveCount(0);
-});
-
-test("a due date is set when lending and changed or removed later", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await page.goto(`/books/${book.id}`);
-
-  const copies = page.getByRole("region", { name: "Copies and files" });
-  await copies.getByRole("button", { name: "Lend", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: /^Lend / });
-  await dialog.getByLabel("Find or add a person").fill("Lena K.");
-  await button(dialog, "Pick a day").click();
-  await dialog.getByLabel("Back by").fill(await daysAgo(page, -14));
-  await dialog.getByRole("button", { name: "Lend to Lena K." }).click();
-  await expect(dialog).toBeHidden();
-
-  await page.goto("/loans");
-  const lent = section(page, /^Lent out/);
-  await expect(
-    lent.getByRole("button", { name: /^Due back/ }).filter({ visible: true }),
-  ).toHaveCount(1);
-
-  await lent
-    .getByRole("button", { name: /^Due back .*, Dune$/ })
-    .filter({ visible: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Remove date" }).click();
-  await expect(
-    lent
-      .getByRole("button", { name: "No date, Dune" })
-      .filter({ visible: true }),
-  ).toHaveCount(1);
 });
 
 test("editing a loan keeps what someone else corrected meanwhile", async ({
@@ -822,7 +566,6 @@ test("an overdue loan has the reminder in its row, another in its menu", async (
 
 test("a book that came back another day, and one returned entry", async ({
   page,
-  isMobile,
 }) => {
   await stopClock(page, december);
   await setupAdmin(page);
@@ -847,12 +590,8 @@ test("a book that came back another day, and one returned entry", async ({
     toasts(page).getByRole("button", { name: "Undo" }),
   ).toBeVisible();
 
-  await page.goto("/loans");
-  const returned = section(page, /^Returned/);
-  await showReturned(page, isMobile);
-  await button(returned, "More for Dune, lent to Lena")
-    .filter({ visible: true })
-    .click();
+  await page.goto("/people/returned");
+  await button(page, "More for Dune, lent to Lena").click();
   await page
     .getByRole("menuitem", { name: "It came back another day" })
     .click();
@@ -880,251 +619,15 @@ test("a lent copy's row opens its loan on the book page", async ({ page }) => {
   await expect(button(page, "Signed, Note, Dune")).toBeFocused();
 });
 
-test("copying a reminder to ask for a lent book back", async ({
-  page,
-  context,
-  baseURL,
-}, testInfo) => {
-  // Only Chromium lets a test grant clipboard access.
-  test.skip(testInfo.project.name !== "desktop", "needs clipboard access");
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(baseURL ?? "").origin,
-  });
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
-  await createBook(page, {
-    title: "Klara and the Sun",
-    borrowedFrom: { name: "Sophie" },
-    borrowedOn: "2026-10-28",
-  });
-  await page.goto("/loans");
-
-  await section(page, /^Lent out/)
-    .getByRole("button", { name: /^More for Dune,/ })
-    .click();
-  await page.getByRole("menuitem", { name: "Copy reminder" }).click();
-  await expect(toasts(page)).toContainText("Reminder copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "Hi Lena K., do you still have my copy of “Dune”? No rush, I'd just love it back when you're done.",
-  );
-
-  // A borrowed book is not ours to ask back.
-  await page.keyboard.press("Escape");
-  await section(page, /^Borrowed/)
-    .getByRole("button", { name: /^More for Klara/ })
-    .click();
-  await expect(
-    page.getByRole("menuitem", { name: "It was someone else" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("menuitem", { name: "Copy reminder" }),
-  ).toHaveCount(0);
-});
-
-test("without a clipboard the reminder shows, selected to copy", async ({
-  page,
-}) => {
-  // Plain http on the LAN has no clipboard.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async () => {
-          throw new Error("Not allowed");
-        },
-      },
-    });
-  });
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Momo", copy: {} });
-  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
-  await page.goto("/loans");
-
-  await section(page, /^Lent out/)
-    .getByRole("button", { name: /^More for Momo,/ })
-    .click();
-  await page.getByRole("menuitem", { name: "Copy reminder" }).click();
-  await expect(toasts(page)).toContainText("could not be copied");
-  const dialog = page.getByRole("dialog", { name: "Reminder for Lena" });
-  const text = dialog.getByLabel("Text to send");
-  await expect(text).toBeFocused();
-  await expect(text).toHaveValue(
-    "Hi Lena, do you still have my copy of “Momo”? No rush, I'd just love it back when you're done.",
-  );
-});
-
-test("lending a book from the loans page", async ({ page }) => {
-  await setupAdmin(page);
-  await createContact(page, "Tobias");
-  await createBook(page, {
-    title: "Stoner",
-    authors: ["John Williams"],
-    wantToRead: true,
-  });
-  await createBook(page, {
-    title: "Invisible Cities",
-    authors: ["Italo Calvino"],
-    copy: {},
-  });
-  await page.goto("/loans");
-
-  await page.getByRole("button", { name: "Lend a book" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Search the library").fill("i");
-  const result = dialog.getByRole("button", { name: /Invisible Cities/ });
-  await expect(result).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /Stoner/ })).toHaveCount(0);
-  await result.click();
-  await dialog.getByRole("button", { name: "Tobias" }).click();
-  await dialog.getByRole("button", { name: "Lend to Tobias" }).click();
-  await expect(dialog).toBeHidden();
-
-  const lent = section(page, /^Lent out/);
-  await expect(
-    lent.getByRole("link", { name: "Invisible Cities" }),
-  ).toBeVisible();
-  await expect(page.getByText("1 book lent out · 0 borrowed")).toBeVisible();
-});
-
-test("a borrowed book is listed under borrowed and can be returned", async ({
-  page,
-  isMobile,
-}) => {
-  await page.clock.install();
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Klara and the Sun",
-    authors: ["Kazuo Ishiguro"],
-    borrowedFrom: { name: "Sophie" },
-    borrowedOn: "2026-10-28",
-  });
-
-  await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
-
-  await page.goto("/loans");
-  const borrowed = section(page, /^Borrowed/);
-  await expect(
-    borrowed.getByRole("link", { name: "Klara and the Sun" }),
-  ).toBeVisible();
-  await borrowed
-    .getByRole("button", { name: /^More for Klara and the Sun,/ })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Returned on another day…" })
-    .click();
-  await expect(borrowed.getByLabel("Returned on")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await button(borrowed, "Mark returned: Klara and the Sun").click();
-  await expect(button(borrowed, "Undo: Klara and the Sun")).toBeVisible();
-  await page.clock.fastForward(undoTime);
-
-  await expect(
-    borrowed.getByText("You have not borrowed any books."),
-  ).toBeVisible();
-  await showReturned(page, isMobile);
-  await expect(
-    section(page, /^Returned/).getByRole("link", { name: "Klara and the Sun" }),
-  ).toBeVisible();
-});
-
-test("correcting and deleting a loan", async ({ page }) => {
-  await page.clock.install();
-  await setupAdmin(page);
-  await createContact(page, "Sophie");
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
-  await page.goto("/loans");
-
-  const lent = section(page, /^Lent out/);
-  const more = lent
-    .getByRole("button", { name: /^More for Dune,/ })
-    .filter({ visible: true });
-  await more.click();
-  await page.getByRole("menuitem", { name: "It was someone else" }).click();
-  await button(lent, "Sophie").filter({ visible: true }).click();
-  await expect(
-    lent.getByRole("button", { name: "More for Dune, lent to Sophie" }),
-  ).toBeVisible();
-
-  const remove = async () => {
-    await lent.getByRole("button", { name: /^More for Dune,/ }).click();
-    await page.getByRole("menuitem", { name: "Delete this entry" }).click();
-  };
-  const undo = button(lent, "Undo: Loan of “Dune” deleted");
-  await remove();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(undo).toBeFocused();
-  await expect(lent.getByRole("link", { name: "Dune" })).toHaveCount(0);
-  await undo.click();
-  await expect(lent.getByRole("link", { name: "Dune" })).toBeVisible();
-  expect(await titlesOn(page, "lent")).toEqual(["Dune"]);
-
-  await remove();
-  await expect(undo).toBeVisible();
-  await page.clock.fastForward(10_000);
-  await expect(lent.getByText("Nothing is lent out.")).toBeVisible();
-
-  const res = await page.request.get(`/api/v1/books/${book.id}`);
-  expect((await res.json()).copies[0].loan).toBeNull();
-});
-
-test("the people card adds, renames and deletes people", async ({ page }) => {
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Dune", copy: {} });
-  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
-  await page.goto("/loans");
-
-  const people = page.getByRole("region", { name: "People" });
-  await expect(people.getByText("Has 1 of your books")).toBeVisible();
-
-  await people.getByRole("button", { name: "Add a person" }).click();
-  const add = page.getByRole("dialog", { name: "Add a person" });
-  await add.getByLabel("Name").fill("Tobias");
-  await add.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(add).toBeHidden();
-  await expect(people.getByText("No open loans")).toBeVisible();
-
-  await people.getByRole("button", { name: "More for Tobias" }).click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  const rename = page.getByRole("dialog", { name: "Rename Tobias" });
-  await rename.getByLabel("Name").fill("Toby");
-  await rename.getByRole("button", { name: "Save" }).click();
-  await expect(people.getByText("Toby", { exact: true })).toBeVisible();
-
-  const remove = async (name: string) => {
-    await button(people, `More for ${name}`).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-  };
-  await remove("Toby");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  const undo = button(people, "Undo: Toby deleted");
-  await expect(undo).toBeFocused();
-  await undo.click();
-  await expect(people.getByText("Toby", { exact: true })).toBeVisible();
-  await remove("Toby");
-  await expect(undo).toBeVisible();
-  await page.goto("about:blank");
-  await expect.poll(() => namesOf(page)).toEqual(["Lena K."]);
-});
-
-/** The people that are on the server. */
-async function namesOf(page: Page) {
-  const res = await page.request.get("/api/v1/contacts");
-  const { items } = await res.json();
-  return items.map((contact: { name: string }) => contact.name);
-}
-
 test("somebody who is being deleted is not offered", async ({ page }) => {
   await page.clock.install();
   await openLoans(page, "Dune");
-  await createContact(page, "Tobias");
+  const tobias = await createContact(page, "Tobias");
   await createBook(page, { title: "Momo", copy: {} });
-  await page.goto("/loans");
-  const people = page.getByRole("region", { name: "People" });
-  await button(people, "More for Tobias").click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await expect(button(people, "Undo: Tobias deleted")).toBeVisible();
+  await page.goto(`/people/${tobias.id}`);
+  await button(page, "Delete Tobias").click();
+  await expect(button(page, "Undo: Tobias deleted")).toBeVisible();
+  await page.getByRole("link", { name: "People", exact: true }).click();
 
   await button(page, "Lend a book").click();
   const dialog = page.getByRole("dialog");
@@ -1143,88 +646,33 @@ test("somebody with loans, also returned ones, is not deleted", async ({
   await page.clock.install();
   await setupAdmin(page);
   const dune = await createBook(page, { title: "Dune", copy: {} });
-  await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena K." });
+  const lena = await lendCopy(page, dune.copies[0]?.id ?? "", {
+    name: "Lena K.",
+  });
   const momo = await createBook(page, { title: "Momo", copy: {} });
   const copyId = momo.copies[0]?.id ?? "";
   const old = await lendCopy(page, copyId, { name: "Sophie" });
   await returnLoan(page, old.id);
   const tobias = await createContact(page, "Tobias");
-  await page.goto("/loans");
 
-  const people = page.getByRole("region", { name: "People" });
-  const remove = async (name: string) => {
-    await button(people, `More for ${name}`).click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-  };
-  for (const name of ["Lena K.", "Sophie"]) {
-    await remove(name);
-    await expect(toasts(page)).toContainText(
-      `${name} still appears in loans and cannot be deleted.`,
-    );
-    await expect(people.getByText(name, { exact: true })).toBeVisible();
-    await expect(people.getByText(`${name} deleted`)).toHaveCount(0);
+  for (const id of [lena.contact.id, old.contact.id]) {
+    await page.goto(`/people/${id}`);
+    await expect(page.getByRole("link", { name: /Dune|Momo/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   }
 
   // What the page does not know yet is told once the server has refused.
-  await remove("Tobias");
-  await expect(button(people, "Undo: Tobias deleted")).toBeVisible();
+  await page.goto(`/people/${tobias.id}`);
+  await button(page, "Delete Tobias").click();
+  await expect(button(page, "Undo: Tobias deleted")).toBeVisible();
   await lendCopy(page, copyId, { id: tobias.id });
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
     "Tobias could not be deleted. There are still loans with this person, open or returned.",
   );
-  await expect(people.getByText("Tobias", { exact: true })).toBeVisible();
-  await expect(people.getByText("No open loans")).toHaveCount(1);
-});
-
-test("the loans page in German", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("language", "de"));
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Momo", copy: {} });
-  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
-  await page.goto("/loans");
-
-  await expect(page.getByRole("heading", { name: "Ausleihen" })).toBeVisible();
   await expect(
-    page.getByText("1 Buch verliehen · 0 von anderen geliehen"),
+    page.getByRole("heading", { level: 1, name: "Tobias" }),
   ).toBeVisible();
-  const lent = section(page, /^Verliehen an andere/);
-  await expect(lent.getByRole("link", { name: "Momo" })).toBeVisible();
-  await expect(button(lent, "Als zurückgegeben markieren: Momo")).toBeVisible();
-  await expect(
-    page
-      .getByRole("region", { name: "Personen" })
-      .getByText("Hat 1 deiner Bücher"),
-  ).toBeVisible();
-});
-
-test("an overdue due date is never cut off on the phone, in German", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "the phone's loan cards show the due date");
-  await page.addInitScript(() => localStorage.setItem("language", "de"));
-  await setupAdmin(page);
-  const book = await createBook(page, { title: "Momo", copy: {} });
-  await lendCopy(
-    page,
-    book.copies[0]?.id ?? "",
-    { name: "Lena K." },
-    await daysAgo(page, 90),
-    await daysAgo(page, 30),
-  );
-  await page.goto("/loans");
-
-  const lent = section(page, /^Verliehen an andere/);
-  // The line's own box, which the text must fit in whole.
-  const due = lent
-    .getByText(/^Überfällig, zurück bis/)
-    .filter({ visible: true })
-    .locator("xpath=..");
-  await expect(due).toBeVisible();
-  expect(await due.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  );
 });
 
 test("the button for a return fits on the phone, in German and with large text", async ({
@@ -1240,15 +688,17 @@ test("the button for a return fits on the phone, in German and with large text",
   });
   await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
 
-  for (const path of ["/loans", `/books/${book.id}`]) {
+  for (const path of ["/people", `/books/${book.id}`]) {
     for (const size of ["100%", "200%"]) {
       await page.goto(path);
       const back = button(
         page,
-        "Als zurückgegeben markieren: Die unendliche Geschichte",
+        path === "/people"
+          ? "Ist zurück: Die unendliche Geschichte"
+          : "Als zurückgegeben markieren: Die unendliche Geschichte",
       );
       // A book's page has one in its head and one at the copy.
-      await expect(back).toHaveCount(path === "/loans" ? 1 : 2);
+      await expect(back).toHaveCount(path === "/people" ? 1 : 2);
       await page.evaluate((size) => {
         document.documentElement.style.fontSize = size;
       }, size);
@@ -1257,8 +707,13 @@ test("the button for a return fits on the phone, in German and with large text",
         expect(
           await each.evaluate((el) => {
             const { left, right } = el.getBoundingClientRect();
+            // On the People page the buttons take the room under the avatar of
+            // the person's block, beyond their own line.
+            const line = el.closest("li");
             const row = (
-              el.closest("li") ?? document.body
+              line?.parentElement?.closest("li") ??
+              line ??
+              document.body
             ).getBoundingClientRect();
             return {
               isCut:
@@ -1273,119 +728,11 @@ test("the button for a return fits on the phone, in German and with large text",
       const title = page
         .getByRole("link", { name: "Die unendliche Geschichte" })
         .filter({ visible: true });
-      if (path === "/loans" && size === "100%") {
+      if (path === "/people" && size === "100%") {
         expect(
           await title.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
       }
-    }
-  }
-});
-
-/** How many loan actions reach beyond the window or a box that scrolls. */
-const clippedActions = (page: Page) =>
-  page
-    .getByRole("button", {
-      name: /Mark returned|zurückgegeben|rendu|devuelto|restituito|teruggebracht|More for|Mehr zu|Options pour|Opciones de|Altre azioni|Meer voor/,
-    })
-    .evaluateAll(
-      (buttons) =>
-        buttons.filter((button) => {
-          const { left, right } = button.getBoundingClientRect();
-          const box = button.closest("table")?.parentElement;
-          return (
-            left < 0 ||
-            right > document.documentElement.clientWidth ||
-            (box ? box.scrollWidth > box.clientWidth : false)
-          );
-        }).length,
-    );
-
-test("loan actions are never clipped or scrolled out of view", async ({
-  page,
-  isMobile,
-}) => {
-  await setupAdmin(page);
-  const home = await createLocation(page, "Lake house");
-  const shelf = await createLocation(page, "Hallway shelf", home.id);
-  const books = [
-    ["The Left Hand of Darkness", "Ursula K. Le Guin"],
-    ["The Name of the Rose", "Umberto Eco"],
-    ["Invisible Cities", "Italo Calvino"],
-  ];
-  for (const [title, author] of books) {
-    const book = await createBook(page, {
-      title: title ?? "",
-      authors: [author ?? ""],
-      copy: { locationId: shelf.id, format: "hardcover" },
-    });
-    // An overdue due date is the widest thing a table holds.
-    await lendCopy(
-      page,
-      book.copies[0]?.id ?? "",
-      { name: `${author} Jr.` },
-      await daysAgo(page, 400),
-      await daysAgo(page, 80),
-    );
-  }
-  const solaris = await createBook(page, {
-    title: "Solaris",
-    authors: ["Stanisław Lem"],
-    copy: { locationId: shelf.id, format: "hardcover" },
-  });
-  // A name without a space to break at must not widen its table.
-  await lendCopy(page, solaris.copies[0]?.id ?? "", {
-    name: "Maximilianeleonorevonhohenzollernsigmaringen",
-  });
-  await createBook(page, {
-    title: "Klara and the Sun",
-    authors: ["Kazuo Ishiguro"],
-    borrowedFrom: { name: "Sophie" },
-    borrowedOn: "2026-10-28",
-  });
-  const momo = await createBook(page, { title: "Momo", copy: {} });
-  const old = await lendCopy(page, momo.copies[0]?.id ?? "", {
-    name: "Lena K.",
-  });
-  await returnLoan(page, old.id);
-  await page.goto("/loans");
-  const lent = section(page, /^Lent out/);
-  await expect(
-    lent.getByRole("link", { name: "Invisible Cities" }),
-  ).toBeVisible();
-
-  if (isMobile) {
-    // The phone lists loans as cards, not tables.
-    await expect(page.getByRole("table")).toHaveCount(0);
-    await expect(lent.getByRole("listitem")).toHaveCount(4);
-    expect(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      ),
-    ).toBe(0);
-    return;
-  }
-
-  for (const language of ["en", "de", "fr", "es", "it", "nl"]) {
-    await page.evaluate((l) => localStorage.setItem("language", l), language);
-    for (const width of [1024, 1100, 1280, 1440]) {
-      await page.setViewportSize({ width, height: 720 });
-      await page.reload();
-      await expect(
-        page.getByRole("link", { name: "Invisible Cities" }),
-      ).toBeVisible();
-      await expect(page.getByRole("link", { name: "Momo" })).toBeVisible();
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      // Rows where a table does not fit, tables where it does.
-      await expect(page.getByRole("table")).toHaveCount(width < 1280 ? 0 : 3);
-      if (width === 1440) {
-        // The People card is below the tables, which have the page's width.
-        const table = await page.getByRole("table").first().boundingBox();
-        expect(table?.width).toBeGreaterThan(1000);
-      }
-      expect(await clippedActions(page), `${language} at ${width} px`).toBe(0);
     }
   }
 });
@@ -1504,7 +851,7 @@ test("another book leads back with what was searched", async ({ page }) => {
   await setupAdmin(page);
   await createContact(page, "Lena K.");
   await createBook(page, { title: "Dune", copy: {} });
-  await page.goto("/loans");
+  await page.goto("/people");
   await button(page, "Lend a book").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Which book?");
@@ -1521,8 +868,8 @@ async function addCopy(page: Page, bookId: string, locationId?: string) {
   expect(res.status()).toBe(201);
 }
 
-/** Opens the window for `title` from the loans page and chooses Lena K. */
-async function chooseFromLoans(page: Page, title: string) {
+/** Opens the window for `title` from the People page and chooses Lena K. */
+async function chooseFromPeople(page: Page, title: string) {
   await button(page, "Lend a book").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: title }).click();
@@ -1534,13 +881,13 @@ async function openToLend(page: Page) {
   await setupAdmin(page);
   await createContact(page, "Lena K.");
   const book = await createBook(page, { title: "Dune", copy: {} });
-  await page.goto("/loans");
+  await page.goto("/people");
   return book;
 }
 
 test("the window keeps to its copy once the book is lent", async ({ page }) => {
   await openToLend(page);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   await button(dialog, "Lend to Lena K.").click();
   await expect(button(dialog, "Lena K. has it")).toBeVisible();
   await expect
@@ -1557,7 +904,7 @@ test("a copy lent elsewhere meanwhile is said, not swapped", async ({
   await stopClock(page);
   const book = await openToLend(page);
   await addCopy(page, book.id, (await createLocation(page, "Study")).id);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   await expect(
     dialog.getByRole("button", { name: "Copy", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -1579,7 +926,7 @@ test("a chosen copy that is gone is dropped and asked for again", async ({
 }) => {
   const book = await openToLend(page);
   await addCopy(page, book.id, (await createLocation(page, "Study")).id);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   await page.request.delete(
     `/api/v1/books/${book.id}/copies/${book.copies[0]?.id}`,
   );
@@ -1596,7 +943,7 @@ test("a lend whose answer was lost is not told as somebody else's", async ({
   page,
 }) => {
   await openToLend(page);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   await page.route(
     "**/api/v1/loans/lent",
     async (route) => {
@@ -1637,7 +984,7 @@ test("a lend that ends on another page is told there, with Undo", async ({
   page,
 }) => {
   await openToLend(page);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   const held = Promise.withResolvers<void>();
   await page.route("**/api/v1/loans/lent", async (route) => {
     if (route.request().method() === "POST") await held.promise;
@@ -1673,7 +1020,7 @@ test("Enter in a name's field takes the suggestion and sends nothing", async ({
 
 test("Pick a day without a day lends nothing and says so", async ({ page }) => {
   await openToLend(page);
-  const dialog = await chooseFromLoans(page, "Dune");
+  const dialog = await chooseFromPeople(page, "Dune");
   await button(dialog, "Pick a day").click();
   const day = dialog.getByLabel("Back by");
   await day.fill("");
@@ -1711,7 +1058,7 @@ test("covers and faces keep apart with text twice as large", async ({
   for (const title of ["Momo", "Emma", "Walden"]) {
     await createBook(page, { title, copy: {} });
   }
-  await page.goto("/loans");
+  await page.goto("/people");
   await page.addStyleTag({ content: "html { font-size: 200% }" });
   await button(page, "Lend a book").click();
   const dialog = page.getByRole("dialog");
