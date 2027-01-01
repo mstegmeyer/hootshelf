@@ -1,7 +1,7 @@
 import type { Translation } from "../types.ts";
 
 const connectDevices = {
-  title: "¿Qué quieres conectar\u00a0?",
+  title: "¿Qué quieres conectar?",
   phone: "Un teléfono",
   phoneHint: "Escanear, leer y escuchar.",
   reader: "Un lector electrónico",
@@ -18,14 +18,14 @@ const connectDevices = {
   scan: "Escanea esto",
   waitPhone: "Esperando al teléfono",
   phoneDone: "Tu teléfono está conectado.",
-  what: "¿Qué es\u00a0?",
+  what: "¿Qué es?",
   koreader: "KOReader",
   opds: "Otro con OPDS",
   ereaderName: "Lector electrónico",
   enter: "Escribe esto en tu lector",
   waitReader: "Esperando la primera sincronización",
   readerDone: "Tu lector está conectado.",
-  may: "¿Qué puede hacer\u00a0?",
+  may: "¿Qué puede hacer?",
   assistantName: "Asistente",
   giveKey: "Dale esta dirección y la clave",
   waitAssistant: "Esperando su primera pregunta",
