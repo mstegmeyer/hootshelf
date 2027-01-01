@@ -1604,6 +1604,31 @@ for (const { name, press } of [
   }
 }
 
+test("“Want to read” over the last page keeps the review from before", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await setStatus(page.request, book.id, "abandoned", "2026-02-01");
+  await rateBook(page.request, book.id, 2, "Too slow in the middle");
+  await setStatus(page.request, book.id, "reading", "2026-03-01");
+  await page.reload();
+  await expect(card).toContainText("Page 60 of 300");
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await statusButton(page, "Want to read").click();
+  await expect(statusButton(page, "Want to read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+
+  await finishBook(page.request, book.id, today());
+  expect((await readingOf(page, book.id)).current).toMatchObject({
+    rating: 2,
+    note: "Too slow in the middle",
+  });
+});
+
 test("giving up after the last page was typed can be undone", async ({
   page,
 }) => {

@@ -128,27 +128,30 @@ export function YourReading({ book }: { book: BookDetail }) {
   /**
    * Turns the read-through that was seen into `status`, as if it had never
    * been the other one: `putStatus` alone could start a new one beside it.
-   * For whoever clears a status and then picks another, and for an undo.
+   * For whoever clears a status and then picks another, and for an undo. One
+   * `justFinished` keeps its review when it is only wanted from now on.
    */
   const correctStatus = async (
     { id, status: seen, startedOn }: Seen & Pick<CurrentReading, "startedOn">,
     status: Exclude<Status, "read">,
+    { justFinished = false } = {},
   ) => {
     const isBeingRead: Seen = { id, status: "reading" };
     if (seen === "read") {
+      const keepsReview = status !== "want" || justFinished;
       const reopened = await unwrap(
         api.reading.books[":bookId"].reopen.$post({
           param,
           json: {
-            status: status === "want" ? "want" : "reading",
+            status: keepsReview ? "reading" : "want",
             ifCurrent: { id, status: seen },
           },
         }),
       );
-      if (status === "abandoned") return putStatus(status, isBeingRead);
-      return status === "reading" && startedOn === null
-        ? putStartDate(todayIso())
-        : reopened;
+      if (status === "reading") {
+        return startedOn === null ? putStartDate(todayIso()) : reopened;
+      }
+      return keepsReview ? putStatus(status, isBeingRead) : reopened;
     }
     if (seen === "abandoned" && status === "want") {
       await putStatus("reading", { id, status: seen });
@@ -208,7 +211,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       const last = await whileHere(awaitMoves(book.id));
       const seen = last?.state.current ?? cleared;
       let state = await (seen
-        ? correctStatus(seen, status)
+        ? correctStatus(seen, status, { justFinished: last !== undefined })
         : putStatus(status));
       // The page went with the finish, but is where the reader has been.
       if (last) state = await logPage(last.entry);
