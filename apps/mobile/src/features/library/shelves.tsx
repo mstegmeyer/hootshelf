@@ -8,7 +8,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { listChecks } from "../../data/shelf-check.ts";
 import {
   listShelves,
@@ -41,6 +47,7 @@ import {
   useFoldedRooms,
 } from "./library-view.ts";
 import { LibraryViewSwitch } from "./library-view-switch.tsx";
+import { useLift } from "./lifted-spine.tsx";
 import { AddPlace, PlaceName } from "./place-name.tsx";
 import { type ShelfItem, shelfItems } from "./shelf-items.ts";
 import { useShelfMenus } from "./shelf-menu.ts";
@@ -89,10 +96,19 @@ export function Shelves({
   const [renaming, setRenaming] = useState<string | null>(null);
   const menus = useShelfMenus(setRenaming);
   const move = useMoveShelved();
+  const moveCopies = useMoveCopies();
   const { t } = useTranslation(["library", "places"]);
   const list = useRef<FlashListRef<ShelfItem>>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
-  const { inset, scroll } = usePageEnd();
+  const lift = useLift({
+    rooms: shelves.rooms,
+    list,
+    covered: usePageEnd().covered,
+    onDrop: ({ copy: { copyId, book }, from }, to) =>
+      moveCopies([{ copyId, from, to }], book.title),
+    onAsk: ({ copy, from }) => move(copy, from),
+  });
+  const { inset, scroll } = usePageEnd(lift.onScroll);
 
   // What a search finds shows in folded rooms too.
   const items = searching
@@ -125,123 +141,150 @@ export function Shelves({
   });
 
   return (
-    <FlashList
-      {...scroll}
-      ref={list}
-      data={items}
-      keyExtractor={(item) => item.key}
-      getItemType={(item) => item.type}
-      extraData={{ checks, shownBook, search, renaming }}
-      renderItem={({ item }) => {
-        switch (item.type) {
-          case "room":
-            return (
-              <RoomHeading
-                name={item.room.name}
-                open={item.open}
-                onFold={
-                  searching ? undefined : () => toggleRoom(item.room.locationId)
-                }
-                field={
-                  renaming === item.room.locationId && (
-                    <PlaceName
-                      locationId={item.room.locationId}
-                      name={item.room.name}
-                      onDone={() => setRenaming(null)}
-                    />
-                  )
-                }
-                onMenu={() => menus.room(item.room)}
-              />
-            );
-          case "shelf":
-            return (
-              <ShelfRow
-                // Otherwise a row that the list uses again for another shelf
-                // would stay scrolled as far as the one before.
-                key={item.shelf.locationId}
-                room={item.room}
-                shelf={item.shelf}
-                check={checks.find(
-                  (check) => check.locationId === item.shelf.locationId,
-                )}
-                search={search}
-                shownBook={shownBook}
-                renaming={
-                  !item.shelf.loose && renaming === item.shelf.locationId
-                }
-                onRenamed={() => setRenaming(null)}
-                onMenu={(title) => menus.shelf(item.shelf, title)}
-                onMove={(copy) => move(copy, item.shelf.locationId)}
-              />
-            );
-          case "addShelf":
-            return (
-              <AddPlace
-                // A row that is used again would keep what was typed.
-                key={item.key}
-                label={t("places:addShelf")}
-                parentId={item.room.locationId}
-              />
-            );
-          case "addRoom":
-            return (
-              <View style={styles.addRoom}>
-                <AddPlace
-                  label={t("places:addRoom")}
-                  parentId={shelves.homeId}
+    <View {...lift.page} collapsable={false} style={styles.page}>
+      <FlashList
+        {...scroll}
+        {...lift.list}
+        ref={list}
+        data={items}
+        keyExtractor={(item) => item.key}
+        getItemType={(item) => item.type}
+        extraData={{
+          checks,
+          shownBook,
+          search,
+          renaming,
+          lifted: lift.lifted,
+          target: lift.target,
+        }}
+        scrollEnabled={lift.lifted === null}
+        renderItem={({ item }) => {
+          switch (item.type) {
+            case "room":
+              return (
+                <RoomHeading
+                  name={item.room.name}
+                  open={item.open}
+                  onFold={
+                    searching
+                      ? undefined
+                      : () => toggleRoom(item.room.locationId)
+                  }
+                  field={
+                    renaming === item.room.locationId && (
+                      <PlaceName
+                        locationId={item.room.locationId}
+                        name={item.room.name}
+                        onDone={() => setRenaming(null)}
+                      />
+                    )
+                  }
+                  onMenu={() => menus.room(item.room)}
                 />
-                <NeedsServer />
-              </View>
-            );
-          case "stand":
-            return <StandHeading item={item} searching={searching} />;
-          case "withoutPlace":
-            return (
-              <CoverStand
-                items={item.copies}
-                search={search}
-                keyOf={(copy) => copy.copyId}
-                renderItem={(copy) => (
-                  <StandingCover book={copy.book} lent={copy.lent}>
-                    <PutAway copy={copy} onPress={() => move(copy, null)} />
-                  </StandingCover>
-                )}
-              />
-            );
-          case "onDevices":
-            return (
-              <CoverStand
-                items={item.books}
-                search={search}
-                keyOf={(book) => book.id}
-                renderItem={(book) => (
-                  <StandingCover book={book}>
-                    <Formats book={book} />
-                  </StandingCover>
-                )}
-              />
-            );
+              );
+            case "shelf":
+              return (
+                <ShelfRow
+                  // Otherwise a row that the list uses again for another shelf
+                  // would stay scrolled as far as the one before.
+                  key={item.shelf.locationId}
+                  room={item.room}
+                  shelf={item.shelf}
+                  check={checks.find(
+                    (check) => check.locationId === item.shelf.locationId,
+                  )}
+                  search={search}
+                  shownBook={shownBook}
+                  renaming={
+                    !item.shelf.loose && renaming === item.shelf.locationId
+                  }
+                  onRenamed={() => setRenaming(null)}
+                  onMenu={(title) => menus.shelf(item.shelf, title)}
+                  onMove={(copy) => move(copy, item.shelf.locationId)}
+                  lift={{
+                    lifted: lift.lifted?.copy.copyId ?? null,
+                    target: lift.target === item.shelf.locationId,
+                    keep: lift.keep(item.shelf.locationId),
+                    take: (copy, finger) =>
+                      lift.take({ copy, from: item.shelf.locationId }, finger),
+                  }}
+                />
+              );
+            case "addShelf":
+              return (
+                <AddPlace
+                  // A row that is used again would keep what was typed.
+                  key={item.key}
+                  label={t("places:addShelf")}
+                  parentId={item.room.locationId}
+                />
+              );
+            case "addRoom":
+              return (
+                <View style={styles.addRoom}>
+                  <AddPlace
+                    label={t("places:addRoom")}
+                    parentId={shelves.homeId}
+                  />
+                  <NeedsServer />
+                </View>
+              );
+            case "stand":
+              return <StandHeading item={item} searching={searching} />;
+            case "withoutPlace":
+              return (
+                <CoverStand
+                  items={item.copies}
+                  search={search}
+                  keyOf={(copy) => copy.copyId}
+                  renderItem={(copy) => (
+                    <StandingCover book={copy.book} lent={copy.lent}>
+                      <PutAway copy={copy} onPress={() => move(copy, null)} />
+                    </StandingCover>
+                  )}
+                />
+              );
+            case "onDevices":
+              return (
+                <CoverStand
+                  items={item.books}
+                  search={search}
+                  keyOf={(book) => book.id}
+                  renderItem={(book) => (
+                    <StandingCover book={book}>
+                      <Formats book={book} />
+                    </StandingCover>
+                  )}
+                />
+              );
+          }
+        }}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <LibraryViewSwitch />
+            {withoutPlaces && <NoPlaces />}
+          </View>
         }
-      }}
-      ListHeaderComponent={
-        <View style={styles.head}>
-          <LibraryViewSwitch />
-          {withoutPlaces && <NoPlaces />}
-        </View>
-      }
-      ListEmptyComponent={searching ? nothingFound : emptyLibrary}
-      contentInsetAdjustmentBehavior="automatic"
-      // Folding a room must not move the page to wherever its first row is now.
-      maintainVisibleContentPosition={{ disabled: true }}
-      contentContainerStyle={{ paddingBottom: 24 + inset }}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      // Or the keyboard would cover a field near the end of the page.
-      automaticallyAdjustKeyboardInsets
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-    />
+        ListEmptyComponent={searching ? nothingFound : emptyLibrary}
+        contentInsetAdjustmentBehavior="automatic"
+        // Folding a room must not move the page to wherever its first row is now.
+        maintainVisibleContentPosition={{ disabled: true }}
+        contentContainerStyle={{ paddingBottom: 24 + inset }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        // Or the keyboard would cover a field near the end of the page.
+        automaticallyAdjustKeyboardInsets
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            // On Android it takes a drag down for itself, whoever holds the touch.
+            enabled={lift.lifted === null}
+          />
+        }
+      />
+      {lift.above}
+    </View>
   );
 }
 
@@ -394,6 +437,7 @@ function NeedsServer() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    page: { flex: 1 },
     head: { paddingTop: 8, paddingBottom: 8, gap: 16 },
     room: {
       flexDirection: "row",

@@ -1,7 +1,14 @@
 import { formatPath, spineSize } from "@hootshelf/core";
 import { router } from "expo-router";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  View,
+  type ViewInstance,
+} from "react-native";
 import type { listChecks } from "../../data/shelf-check.ts";
 import type { Room, Shelf, ShelfCopy } from "../../data/shelves.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -9,6 +16,7 @@ import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import type { Finger } from "./lifted-spine.tsx";
 import { PlaceName } from "./place-name.tsx";
 import { Plank } from "./plank.tsx";
 import { standsForAllInside } from "./shelf-items.ts";
@@ -29,6 +37,7 @@ export function ShelfRow({
   onRenamed,
   onMenu,
   onMove,
+  lift,
 }: {
   room: Room;
   shelf: Shelf;
@@ -42,6 +51,14 @@ export function ShelfRow({
   onRenamed: () => void;
   onMenu: (title: string) => void;
   onMove: (copy: ShelfCopy) => void;
+  lift: {
+    /** The copy that is being carried, of whichever shelf. */
+    lifted: string | null;
+    /** Whether it is over this shelf. */
+    target: boolean;
+    keep: Ref<ViewInstance>;
+    take: (copy: ShelfCopy, finger: Finger) => void;
+  };
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["library", "shelf-check", "locations"]);
@@ -62,7 +79,11 @@ export function ShelfRow({
   const checksRoom = loose && shelf.hasPlaces && check?.inside === true;
 
   return (
-    <View style={styles.shelf}>
+    <View
+      ref={lift.keep}
+      collapsable={false}
+      style={[styles.shelf, lift.target && styles.target]}
+    >
       <View style={styles.cap}>
         {/* As high as the button, also with large text: a screen reader reads
           first what begins higher up. */}
@@ -107,7 +128,8 @@ export function ShelfRow({
           ref={row}
           horizontal
           data={copies}
-          extraData={{ shownBook, onMove }}
+          extraData={{ shownBook, onMove, lifted: lift.lifted }}
+          scrollEnabled={lift.lifted === null}
           keyExtractor={(copy) => copy.copyId}
           renderItem={({ item }) => (
             <View style={styles.spine}>
@@ -115,6 +137,8 @@ export function ShelfRow({
                 copy={item}
                 shown={item.book.id === shownBook}
                 onMove={() => onMove(item)}
+                lifted={lift.lifted === item.copyId}
+                onLift={(finger) => lift.take(item, finger)}
               />
             </View>
           )}
@@ -177,6 +201,7 @@ function CheckButton({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     shelf: { paddingBottom: 24 },
+    target: { backgroundColor: colors.accentTint },
     cap: {
       flexDirection: "row",
       flexWrap: "wrap",

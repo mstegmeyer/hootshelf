@@ -26,6 +26,7 @@ import { buttonSpring } from "../shell/form-controls.tsx";
 import { useIsBeside } from "../shell/pane-width.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { gridBookLabel } from "./grid-book-text.ts";
+import type { Finger } from "./lifted-spine.tsx";
 
 /** How far a spine is pulled out when its book opens. */
 const pulled = 16;
@@ -43,11 +44,17 @@ const titleInset = 13;
 export function Spine({
   copy: { book, lent },
   shown,
+  onLift,
+  lifted: taken = false,
   onMove,
 }: {
   copy: ShelfCopy;
   /** Whether its page shows beside the shelves. */
   shown: boolean;
+  /** Held long enough to be carried elsewhere. */
+  onLift: (finger: Finger) => void;
+  /** Whether it is being carried, which leaves its place faint. */
+  lifted?: boolean;
   onMove: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -58,7 +65,7 @@ export function Spine({
   useEffect(() => {
     lift.set(withSpring(shown ? -pulled : 0, buttonSpring));
   }, [lift, shown]);
-  const lifted = useAnimatedStyle(() => ({
+  const lifting = useAnimatedStyle(() => ({
     transform: [{ translateY: lift.get() }],
   }));
 
@@ -76,8 +83,6 @@ export function Spine({
   };
   // A lent one is not here to be moved.
   const move = lent ? undefined : onMove;
-  const { backgroundColor, color } = coverPlace(book.id, book.thumbnailUrl);
-
   return (
     <Pressable
       accessibilityRole="button"
@@ -88,13 +93,21 @@ export function Spine({
       )}
       accessibilityState={{ selected: shown }}
       onPress={open}
-      onLongPress={move}
+      onLongPress={
+        move &&
+        (({ nativeEvent }) =>
+          onLift({
+            id: nativeEvent.identifier,
+            x: nativeEvent.pageX,
+            y: nativeEvent.pageY,
+          }))
+      }
       delayLongPress={350}
       accessibilityActions={
         move && [{ name: "move", label: t("places:moveTo") }]
       }
       onAccessibilityAction={move}
-      style={[styles.place, { width: size.width }]}
+      style={[styles.place, { width: size.width }, taken && styles.taken]}
     >
       {lent ? (
         <View style={[styles.gap, size]}>
@@ -107,16 +120,26 @@ export function Spine({
           </Turned>
         </View>
       ) : (
-        <Animated.View
-          style={[styles.spine, size, { backgroundColor }, lifted]}
-        >
-          <View style={[styles.bands, { borderColor: color }]} />
-          <Turned {...size} style={[styles.title, { color }]}>
-            {book.title}
-          </Turned>
+        <Animated.View style={lifting}>
+          <SpineFace book={book} />
         </Animated.View>
       )}
     </Pressable>
+  );
+}
+
+/** The back of a book, in its size. */
+export function SpineFace({ book }: { book: ShelfCopy["book"] }) {
+  const styles = useThemed(themedStyles);
+  const size = spineSize(book);
+  const { backgroundColor, color } = coverPlace(book.id, book.thumbnailUrl);
+  return (
+    <View style={[styles.spine, size, { backgroundColor }]}>
+      <View style={[styles.bands, { borderColor: color }]} />
+      <Turned {...size} style={[styles.title, { color }]}>
+        {book.title}
+      </Turned>
+    </View>
   );
 }
 
@@ -188,6 +211,7 @@ const themedStyles = themed((colors) =>
       opacity: 0.35,
     },
     title: { ...titleFont, fontSize: 12, lineHeight: 16 },
+    taken: { opacity: 0.3 },
     gap: { overflow: "hidden" },
     // Open towards the plank. iOS draws dashes only on a border that is the
     // same on every side, so the lowest one is cut off instead.

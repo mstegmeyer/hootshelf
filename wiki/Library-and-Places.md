@@ -76,8 +76,8 @@ covers.
 
 Places are kept there too. **Add a shelf** stands at the end of each room and
 **Add a room** below the rooms; the "…" of a room or a shelf renames, moves and
-deletes it, and moves all its books at once. Hold a book to move it somewhere
-else. Moving books also works without a connection.
+deletes it, and moves all its books at once. Hold a book and drag it to another
+shelf, or let go to pick the place. Moving books also works without a connection.
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen
 book beside the list.

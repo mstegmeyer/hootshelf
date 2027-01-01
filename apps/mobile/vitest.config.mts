@@ -24,6 +24,7 @@ export default defineConfig({
       "src/features/library/grid-book-text.test.ts",
       "src/features/library/library-query.test.ts",
       "src/features/library/library-view.test.ts",
+      "src/features/library/lift.test.ts",
       "src/features/library/shelf-items.test.ts",
       "src/features/library/spine-layout.test.ts",
       "src/features/locations/targets.test.ts",
