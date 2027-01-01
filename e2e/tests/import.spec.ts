@@ -10,6 +10,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { toasts } from "../toast.ts";
 
 test("e-books in the import folder go into the library at once", async ({
   page,
@@ -460,7 +461,7 @@ test("a book without an ISBN is chosen from what the catalogues find", async ({
   await expect(search).toBeHidden();
 
   await asked.getByRole("button", { name: /9783257229530/ }).click();
-  await expect(page.getByText("One more is ready")).toBeVisible();
+  await expect(toasts(page)).toContainText("One more is ready");
   await showReady(page);
   const chosen = row(page, "EPUB");
   await expect(chosen).toContainText("Bernhard Schlink");
