@@ -31,6 +31,10 @@ export type FinishedRead = Finished["items"][number];
 type BookSpine = YearSpine<FinishedRead>;
 
 const shelfHeight = 150;
+// An empty shelf needs no room for books, which would look like a hole.
+const emptyHeight = 20;
+// Above the stacks is room for the chosen one, which lifts.
+const shelfTop = 6;
 const plankHeight = 10;
 const fade = { duration: 200 };
 /** How many titles a screen reader hears of one month. */
@@ -100,6 +104,7 @@ export function YearShelf({
     none: useKindStyle(kind, "none"),
   };
   const empty = reads.length === 0;
+  const stackHeight = empty ? emptyHeight : shelfHeight;
 
   const labelOf = (month: number) => {
     const name = format.month(month, "long");
@@ -125,7 +130,7 @@ export function YearShelf({
       accessibilityElementsHidden={empty}
       importantForAccessibility={empty ? "no-hide-descendants" : "auto"}
     >
-      <View style={styles.plank} />
+      <View style={[styles.plank, { top: shelfTop + stackHeight }]} />
       {shelf.map(({ month, spines }) => {
         const chosen = month === chosenMonth;
         return (
@@ -140,6 +145,7 @@ export function YearShelf({
           >
             <MonthStack
               spines={spines}
+              height={stackHeight}
               dropping={arrivals.dropping}
               round={arrivals.round}
               delay={month * 30}
@@ -162,6 +168,7 @@ export function YearShelf({
 
 function MonthStack({
   spines,
+  height,
   dropping,
   round,
   delay,
@@ -170,6 +177,7 @@ function MonthStack({
   kindStyles,
 }: {
   spines: BookSpine[];
+  height: number;
   dropping: Set<string>;
   round: number;
   delay: number;
@@ -187,7 +195,7 @@ function MonthStack({
   const isNew = (spine: BookSpine) => dropping.has(spine.read.readingId);
   const arriving = spines.filter(isNew);
   return (
-    <Animated.View pointerEvents="none" style={[shapes.stack, placed]}>
+    <Animated.View pointerEvents="none" style={[{ height }, placed]}>
       <KindLayers
         spines={spines.filter((spine) => !isNew(spine))}
         kindStyles={kindStyles}
@@ -284,7 +292,6 @@ const band = (side: "left" | "right") =>
   `linear-gradient(to ${side}, rgba(255,255,255,0) 4px, rgba(255,255,255,0.35) 4px, rgba(255,255,255,0.35) 5.5px, rgba(255,255,255,0) 5.5px)`;
 
 const shapes = StyleSheet.create({
-  stack: { height: shelfHeight },
   spine: { position: "absolute", left: 0, right: 0, overflow: "hidden" },
   print: { borderRadius: 2 },
   audiobook: {
@@ -326,11 +333,9 @@ const shapes = StyleSheet.create({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    // Above the stacks is room for the chosen one, which lifts.
-    shelf: { flexDirection: "row", gap: 3, paddingTop: 6 },
+    shelf: { flexDirection: "row", gap: 3, paddingTop: shelfTop },
     plank: {
       position: "absolute",
-      top: 6 + shelfHeight,
       left: -pageMargin,
       right: -pageMargin,
       height: plankHeight,

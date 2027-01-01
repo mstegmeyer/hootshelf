@@ -119,6 +119,9 @@ function Journal() {
     ? chosen.kind
     : null;
   const years = statisticsYears(thisYear, [year, ...(stats?.years ?? [])]);
+  const yearBefore = stats?.booksPerYear.findLast(
+    (row) => row.year < year,
+  )?.year;
   const { refreshing, onRefresh } = usePullToRefresh();
   const { inset, scroll } = usePageEnd();
 
@@ -208,13 +211,26 @@ function Journal() {
                 }}
               />
               {reads.length === 0 ? (
-                <Text style={styles.empty}>
-                  {year < thisYear
-                    ? t("shelf.emptyPast", { year })
-                    : isSelf
-                      ? t("shelf.emptyYours", { year })
-                      : t("shelf.emptyYet", { year })}
-                </Text>
+                <>
+                  <Text style={styles.empty}>
+                    {year < thisYear
+                      ? t("shelf.emptyPast", { year })
+                      : isSelf
+                        ? t("shelf.emptyYours", { year })
+                        : t("shelf.emptyYet", { year })}
+                  </Text>
+                  {yearBefore !== undefined && (
+                    <View style={styles.more}>
+                      <TextButton
+                        label={t("shelf.lookBack", { year: yearBefore })}
+                        onPress={() => {
+                          choose({ year: yearBefore, month: null, kind: null });
+                          announce(String(yearBefore));
+                        }}
+                      />
+                    </View>
+                  )}
+                </>
               ) : (
                 <MonthLine
                   reads={reads}
