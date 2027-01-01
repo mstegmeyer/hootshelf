@@ -85,7 +85,7 @@ export function SelectionBar({
             : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
         )}
       >
-        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float [--focus:var(--color-on-ink)]">
+        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float forced-colors:border [--focus:var(--color-on-ink)]">
           <p
             aria-live="polite"
             className="order-1 mr-auto font-semibold text-sm leading-5"

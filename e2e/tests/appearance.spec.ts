@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { coverTones, toneOf } from "../../packages/core/src/cover-tone.ts";
 import { createBook, saveCover } from "../catalogue.ts";
 import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
@@ -75,6 +75,43 @@ test("Dark applies on a light device", async ({ page }) => {
   await openAccountMenu(page);
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect.poll(() => background(page)).toBe(dark.ground);
+});
+
+/** How it looks with the pointer elsewhere. */
+async function pictureOf(part: Locator) {
+  await part.page().mouse.move(0, 0);
+  return (await part.screenshot({ animations: "disabled" })).toString("base64");
+}
+
+test("Windows contrast mode shows what is chosen", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Windows has it");
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto(`/books/${book.id}`);
+
+  const segment = page.getByRole("button", { name: "Abandoned" });
+  const idle = await pictureOf(segment);
+  await segment.click();
+  await expect(segment).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => (await pictureOf(segment)) === idle)
+    .toBe(false);
+
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Copy" }).click();
+  const chip = page.getByRole("dialog").getByRole("button", {
+    name: "Paperback",
+  });
+  const unpressed = await pictureOf(chip);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => (await pictureOf(chip)) === unpressed)
+    .toBe(false);
 });
 
 /** The colour around the page, as it is at this moment. */

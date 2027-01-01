@@ -13,6 +13,8 @@ export const buttonVariants = cva(
   [
     // Words that need a second line make it higher, never stick out of it.
     "inline-flex min-h-fit cursor-pointer items-center justify-center gap-2 rounded-round font-semibold leading-tight no-underline disabled:cursor-default disabled:opacity-60",
+    // Windows contrast mode takes every fill away.
+    "forced-colors:border forced-colors:aria-pressed:border-3",
     press,
   ],
   {

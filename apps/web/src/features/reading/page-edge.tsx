@@ -382,15 +382,15 @@ function Bar({
       style={{ "--at": Math.min(1, shown / total) } as CSSProperties}
       className="group/bar relative h-11 cursor-ew-resize touch-pan-y select-none rounded-lg before:absolute before:-inset-x-[22px] before:inset-y-0 md:h-[34px] md:before:-inset-x-3"
     >
-      <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-md bg-accent/20 after:absolute after:inset-0 after:bg-[repeating-linear-gradient(90deg,rgb(0_0_0/.13)_0_1px,transparent_1px_4px)] transition-[height] duration-(--d-snap) ease-snap motion-safe:group-data-moving/bar:h-5">
-        <span className="absolute inset-y-0 left-0 w-[calc(var(--at)*100%)] bg-accent not-group-data-moving/bar:transition-[width] not-group-data-moving/bar:duration-(--d-settle) not-group-data-moving/bar:ease-settle" />
+      <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-md bg-accent/20 forced-colors:border after:absolute after:inset-0 after:bg-[repeating-linear-gradient(90deg,rgb(0_0_0/.13)_0_1px,transparent_1px_4px)] transition-[height] duration-(--d-snap) ease-snap motion-safe:group-data-moving/bar:h-5">
+        <span className="absolute inset-y-0 left-0 w-[calc(var(--at)*100%)] bg-accent forced-colors:bg-[Highlight] not-group-data-moving/bar:transition-[width] not-group-data-moving/bar:duration-(--d-settle) not-group-data-moving/bar:ease-settle" />
       </span>
-      <span className="absolute top-1/2 left-[calc(var(--at)*100%)] h-[26px] w-1.5 -translate-1/2 rounded-[3px] bg-amber ring-3 ring-surface transition-[left,height] duration-(--d-settle) ease-settle motion-safe:group-data-moving/bar:h-[34px] group-data-moving/bar:transition-[height] group-data-moving/bar:duration-(--d-snap) group-data-moving/bar:ease-snap" />
+      <span className="absolute top-1/2 left-[calc(var(--at)*100%)] h-[26px] w-1.5 -translate-1/2 rounded-[3px] bg-amber ring-3 ring-surface forced-colors:bg-[CanvasText] transition-[left,height] duration-(--d-settle) ease-settle motion-safe:group-data-moving/bar:h-[34px] group-data-moving/bar:transition-[height] group-data-moving/bar:duration-(--d-snap) group-data-moving/bar:ease-snap" />
       {isMoving && (
         <span
           aria-hidden
           // Its own share of the way to the left, so that it ends with the bar.
-          className="pointer-events-none absolute bottom-full left-[calc(var(--at)*100%)] -translate-x-[calc(var(--at)*100%)] whitespace-nowrap rounded-[10px] bg-ink px-[11px] py-[5px] font-semibold text-on-ink text-sm tabular-nums leading-5 animate-pop"
+          className="pointer-events-none absolute bottom-full left-[calc(var(--at)*100%)] -translate-x-[calc(var(--at)*100%)] whitespace-nowrap rounded-[10px] bg-ink px-[11px] py-[5px] font-semibold text-on-ink text-sm tabular-nums leading-5 animate-pop forced-colors:border"
         >
           {bubble}
         </span>

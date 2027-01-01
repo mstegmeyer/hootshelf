@@ -65,7 +65,7 @@ function Thumb({
       ref={thumb}
       aria-hidden
       className={cn(
-        "-z-10 absolute top-0 left-0 size-full animate-thumb rounded-[22px] bg-thumb shadow-sm",
+        "-z-10 absolute top-0 left-0 size-full animate-thumb rounded-[22px] bg-thumb shadow-sm forced-colors:border-3 forced-colors:border-[Highlight]",
         className,
       )}
     />
@@ -90,7 +90,7 @@ export function Segmented<T extends string>(props: Props<T>) {
   } = props;
   const last = useRef<HTMLElement>(null);
   const track = cn(
-    "isolate min-w-0 gap-0.5 rounded-round bg-segment p-1",
+    "isolate min-w-0 gap-0.5 rounded-round bg-segment p-1 forced-colors:border",
     className,
   );
   const segments = items.map((item) => {

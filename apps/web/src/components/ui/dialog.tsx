@@ -208,7 +208,7 @@ export function DialogContent({
           target.focus();
         }}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex animate-window-in data-leaving:animate-window-out max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-panel bg-surface p-6 shadow-float",
+          "fixed top-1/2 left-1/2 z-50 flex animate-window-in data-leaving:animate-window-out max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-panel bg-surface p-6 shadow-float forced-colors:border",
           layouts[layout],
           className,
         )}

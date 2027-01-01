@@ -70,7 +70,7 @@ export function PickerPopup({
             event.preventDefault();
             next.focus();
           }}
-          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float"
+          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border"
         >
           {children}
         </Popover.Content>
