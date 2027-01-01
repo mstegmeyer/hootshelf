@@ -40,7 +40,6 @@ export default {
   undo: "Ongedaan maken",
   undoAll: "Alles terug",
   isThis: "Het is dit boek",
-  addAnyway: "Toch toevoegen",
   allHere: "Alles staat er",
   keepScanning: "Verder scannen",
   finish: "Afronden",

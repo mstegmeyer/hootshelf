@@ -16,6 +16,7 @@ export type AddParams = {
 export function opens(params: AddParams, listed?: string) {
   if (params.tab === "upload") return { kind: "file" as const };
   const isbn = listed ?? params.isbn;
+  if (listed && params.tab !== "manual") return { kind: "lookup" as const };
   if (isbn) return { kind: "byHand" as const, values: { isbns: [isbn] } };
   if (params.tab === "manual") {
     return { kind: "byHand" as const, values: { title: params.title } };

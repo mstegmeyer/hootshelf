@@ -216,7 +216,8 @@ let already = 0;
 let message: (count: number) => string = String;
 type Run = { failed: number; destination: ToAddDestination | null };
 let running: Promise<Run> | null = null;
-let open = false;
+/** How many screens show the pile. */
+let open = 0;
 /** Counts the sign-outs, after which a run's answer is nobody's. */
 let signedOut = 0;
 let reportTimer: ReturnType<typeof setTimeout> | undefined;
@@ -235,7 +236,7 @@ function snack({ message, undo }: Report) {
 
 /** In the scanner while it is open, as a message would lie behind it. */
 function show(report: Report) {
-  if (!open) {
+  if (open === 0) {
     snack(report);
     return;
   }
@@ -321,7 +322,7 @@ export function shelvePile(
         pileLookups.forget(key);
       }
       set({ failures, told: null });
-      if (!open) void tellRun();
+      if (open === 0) void tellRun();
       return { failed: failures.size, destination };
     })
     .finally(() => {
@@ -332,9 +333,10 @@ export function shelvePile(
 
 /** While the pile is on the screen; the returned function says it has left. */
 export function openPile() {
-  open = true;
+  open += 1;
   return () => {
-    open = false;
+    open -= 1;
+    if (open > 0) return;
     const { report } = state;
     if (report?.undo) {
       clearTimeout(reportTimer);

@@ -7,6 +7,7 @@ import { localCopy, ok, pullInto, signInAdmin } from "./test/fixture.ts";
 import {
   bookIdForIsbn,
   getToAdd,
+  isStillListed,
   keepToAdd,
   listToAdd,
   markToAdd,
@@ -60,6 +61,21 @@ describe("To add list", () => {
     expect(listToAdd(db).map((entry) => entry.seq)).toEqual([second]);
     expect(getToAdd(db, first)).toBeNull();
     expect(toAddCount(db)).toBe(1);
+  });
+
+  test("knows an entry that has gone, also when its number is used again", () => {
+    const { db, second } = listWithTwo();
+    const entry = { seq: second, scannedAt: 2 };
+    expect(isStillListed(db, entry)).toBe(true);
+    removeToAdd(db, second);
+    expect(isStillListed(db, entry)).toBe(false);
+    const again = keepToAdd(db, {
+      isbn13: fox,
+      destination: { kind: "reading-list" },
+      scannedAt: 3,
+    });
+    expect(again).toBe(second);
+    expect(isStillListed(db, entry)).toBe(false);
   });
 
   test("survives the copy being changed for new local tables", () => {

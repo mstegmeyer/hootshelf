@@ -175,8 +175,8 @@ function CheckList({
     if (reachable) {
       onSheet();
       router.push({
-        pathname: "/confirm-to-add",
-        params: { isbn: isbn13, locationId: id },
+        pathname: "/add-book",
+        params: { lookupIsbn: isbn13, locationId: id },
       });
       return;
     }

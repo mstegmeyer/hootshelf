@@ -40,7 +40,6 @@ export default {
   undo: "Annulla",
   undoAll: "Annulla tutto",
   isThis: "È questo",
-  addAnyway: "Aggiungi comunque",
   allHere: "C’è tutto",
   keepScanning: "Continua a scansionare",
   finish: "Termina",

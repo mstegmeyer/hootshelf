@@ -106,10 +106,13 @@ const drop = FadeInUp.springify()
 export function Pile({
   children,
   style,
+  hasCamera = true,
 }: {
   /** Above everything else, such as why there is no camera. */
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Without one, nothing is asked to be held in a frame. */
+  hasCamera?: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["scan", "add", "books", "common"]);
@@ -183,7 +186,10 @@ export function Pile({
     return errorMessage(error);
   };
   const enterByHand = ({ row }: Entry) =>
-    router.push({ pathname: "/add-book", params: { entry: String(row.seq) } });
+    router.push({
+      pathname: "/add-book",
+      params: { entry: String(row.seq), tab: "manual" },
+    });
 
   useEffect(openPile, []);
 
@@ -425,7 +431,9 @@ export function Pile({
         };
       }
     }
-    return { title: t("pile.hold"), line: t("pile.lands") };
+    return hasCamera
+      ? { title: t("pile.hold"), line: t("pile.lands") }
+      : { title: "" };
   };
   const { title, line, action } = told();
   const spoken = asking

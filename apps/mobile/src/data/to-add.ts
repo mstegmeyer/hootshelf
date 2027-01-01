@@ -85,6 +85,12 @@ export function getToAdd(db: LocalDb, seq: number): ToAddEntry | null {
   return db.select().from(toAdd).where(eq(toAdd.seq, seq)).get() ?? null;
 }
 
+/** Its number is given to another scan once it was the last one. */
+export const isStillListed = (
+  db: LocalDb,
+  { seq, scannedAt }: Pick<ToAddEntry, "seq" | "scannedAt">,
+) => getToAdd(db, seq)?.scannedAt === scannedAt;
+
 /** The name a scan is held by while its removal can still be undone. */
 export const scanKey = (seq: number) => `scan:${seq}` as const;
 

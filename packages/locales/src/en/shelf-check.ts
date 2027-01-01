@@ -38,7 +38,6 @@ const shelfCheck = {
   undo: "Undo",
   undoAll: "Undo all",
   isThis: "It is this one",
-  addAnyway: "Add anyway",
   allHere: "Everything is here",
   keepScanning: "Keep scanning",
   finish: "Finish",

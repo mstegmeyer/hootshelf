@@ -106,6 +106,7 @@ export function ActivityScreen() {
     if (event.nativeEvent.touches.length === 0) setKnown(null);
   };
   const reachable = useServerReachable();
+  const scans = rows.filter(({ kind }) => kind === "toAdd").length;
   // Only what was added from here, not what the scanner added before.
   const [countBefore] = useState(() => getAdded().count);
   const added = useAdded();
@@ -201,6 +202,14 @@ export function ActivityScreen() {
                     {t(heading)}
                   </Text>
                   {item.kind === "toAdd" && !reachable && <NeedsServerHint />}
+                  {item.kind === "toAdd" && scans > 1 && (
+                    <RowButton
+                      primary
+                      label={t("scan:toAdd.addAll", { count: scans })}
+                      disabled={!reachable}
+                      onPress={() => router.push("/pile")}
+                    />
+                  )}
                 </>
               )}
               {/* Left unseen, so that the row below stays where it is. */}
@@ -508,7 +517,7 @@ function Scan({
     : t("scan:toAdd.scannedOn", { date: format.dateTime(entry.scannedAt) });
   const add = () =>
     router.push({
-      pathname: "/confirm-to-add",
+      pathname: "/add-book",
       params: { entry: entry.seq },
     });
   const remove = () =>

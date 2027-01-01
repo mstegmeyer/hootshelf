@@ -14,8 +14,12 @@ test("a card to type into for an ISBN no catalogue knew", () => {
   });
 });
 
-test("an entry of the To add list brings its ISBN", () => {
-  expect(opens({ entry: "3" }, "9780306406157")).toEqual({
+test("an entry of the To add list is looked up by its ISBN", () => {
+  expect(opens({ entry: "3" }, "9780306406157")).toEqual({ kind: "lookup" });
+});
+
+test("and typed by hand when asked to", () => {
+  expect(opens({ entry: "3", tab: "manual" }, "9780306406157")).toEqual({
     kind: "byHand",
     values: { isbns: ["9780306406157"] },
   });

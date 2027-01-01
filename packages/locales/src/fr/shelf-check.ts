@@ -40,7 +40,6 @@ export default {
   undo: "Annuler",
   undoAll: "Tout annuler",
   isThis: "C’est celui-ci",
-  addAnyway: "Ajouter quand même",
   allHere: "Tout est là",
   keepScanning: "Continuer à scanner",
   finish: "Terminer",

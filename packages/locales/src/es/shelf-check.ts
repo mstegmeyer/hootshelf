@@ -40,7 +40,6 @@ export default {
   undo: "Deshacer",
   undoAll: "Deshacer todo",
   isThis: "Es este",
-  addAnyway: "Añadir de todos modos",
   allHere: "Está todo",
   keepScanning: "Seguir escaneando",
   finish: "Terminar",

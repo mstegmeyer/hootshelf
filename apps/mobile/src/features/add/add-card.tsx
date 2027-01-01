@@ -17,7 +17,13 @@ import {
   View,
 } from "react-native";
 import { listLocations } from "../../data/locations.ts";
-import { keepToAdd, removeToAdd } from "../../data/to-add.ts";
+import { takeAsSame, unscannedBooks } from "../../data/shelf-check.ts";
+import {
+  isStillListed,
+  keepToAdd,
+  removeToAdd,
+  type ToAddEntry,
+} from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -39,10 +45,12 @@ import { BookCover } from "../books/book-cover.tsx";
 import { useBookForm } from "../books/book-form.tsx";
 import { useCoverChoice } from "../books/cover-choice.ts";
 import { CoverPencil } from "../books/cover-pencil.tsx";
-import { FormatRow, type Ownership } from "../books/ownership.tsx";
+import { FormatRow } from "../books/ownership.tsx";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toDestination } from "../scan/destination.ts";
+import { isYours } from "../scan/pile-rules.ts";
+import { ownershipOf } from "../scan/pile-store.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession, useSession } from "../session/session.ts";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
@@ -64,6 +72,8 @@ import {
   addOnce,
   bookKey,
   cardStanding,
+  isAdding,
+  sameFirst,
   withMade,
 } from "./adding.ts";
 import { ByHandHead, ByHandRest } from "./by-hand.tsx";
@@ -86,34 +96,47 @@ export function AddCard({
   own,
   locationId,
   entry,
+  shelf,
   notice,
   onSend,
   onNotRight,
+  onClose,
 }: {
   start: Start;
   /** An e-book file the book is added with, instead of an ownership. */
   file?: Staged;
-  /** "borrowed" starts with a book somebody lent us. */
+  /** "borrowed" starts with a book somebody lent us, "wishlist" with a wish. */
   own?: string;
   /** The place to start with instead of the last one used. */
   locationId?: string;
   /** A book of the "To add" list, which it leaves once added. */
-  entry?: { seq: number; ownership: Ownership };
+  entry?: ToAddEntry;
+  /** A shelf check of that place found the ISBN. */
+  shelf?: { locationId: string; isbn13: string };
   /** Why this card is here in place of another. */
   notice?: string;
   /** Told what is on its way to the server. */
   onSend?: (sent: Promise<unknown>) => void;
   /** "Not the right book?" for what a file says. */
   onNotRight?: () => void;
+  /** Where there may be no page to go back to. */
+  onClose?: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
-  const { t } = useTranslation(["add", "books", "common", "find", "scan"]);
+  const { t } = useTranslation([
+    "add",
+    "books",
+    "common",
+    "find",
+    "scan",
+    "shelf-check",
+  ]);
   const errorMessage = useBookErrorMessage();
   const standingWords = useStandingWords();
   const today = useToday();
   const reachable = useServerReachable();
-  const close = useCloseWhileOpen();
+  const close = useCloseWhileOpen(onClose);
   const navigation = useNavigation();
   const keyboardTop = useKeyboardTop();
   const bottom = useSheetBottom();
@@ -129,20 +152,31 @@ export function AddCard({
   const [untouched] = useState(form.values);
   const [untitled, setUntitled] = useState(false);
 
-  const choices = candidate ? matchesToChoose(candidate.matches) : [];
-  const certain = choices.filter(
+  const missing = useLocalData((db) =>
+    shelf ? unscannedBooks(db, shelf.locationId) : [],
+  );
+  const likely = candidate ? matchesToChoose(candidate.matches) : [];
+  const certain = likely.filter(
     (match) => candidate && isCertainMatch(candidate.title, match),
   );
-  const unsure =
-    choices.length > 0 && (certain.length !== 1 || choices.length > 1);
-  const [chosen, setChosen] = useState(
-    unsure ? undefined : (certain[0]?.book.id ?? null),
+  const { same, choices } = sameFirst(
+    likely,
+    candidate?.matches ?? [],
+    missing,
   );
+  const unsure =
+    same.length > 0 ||
+    (likely.length > 0 && (certain.length !== 1 || likely.length > 1));
+  const [chosen, setChosen] = useState(() => {
+    if (same.length === 1) return same[0]?.book.id;
+    return unsure ? undefined : (certain[0]?.book.id ?? null);
+  });
   /** "It is another book" was said of the one a file goes with. */
   const [refused, setRefused] = useState(false);
   const asks = unsure || refused;
   const [unchosen, setUnchosen] = useState(false);
   const match = choices.find(({ book }) => book.id === chosen) ?? null;
+  const takes = same.some(({ book }) => book.id === chosen) ? chosen : null;
   const standing = cardStanding(chosen, match, certain);
   const replaces =
     match !== null && file !== undefined && replacesExistingFile(match, file);
@@ -169,10 +203,16 @@ export function AddCard({
   }, []);
 
   const flow = useAddBook({
-    initial: entry?.ownership ?? {
-      ...initialOwnership(file ? undefined : own, locationId),
-      format: candidate?.format ?? null,
-    },
+    initial: entry
+      ? {
+          ...ownershipOf(entry.destination),
+          format:
+            ownershipOf(entry.destination).format ?? candidate?.format ?? null,
+        }
+      : {
+          ...initialOwnership(file ? undefined : own, locationId),
+          format: candidate?.format ?? null,
+        },
     ebook: file,
     onAdded: (added) => {
       // Not spoken here: the message with Undo says it.
@@ -227,6 +267,21 @@ export function AddCard({
         idle: t("button.wish"),
         done: t("done.wish"),
         added: t("added.wish", { title }),
+      };
+    }
+    // Scanned for the shelf, though the household has it by now.
+    if (
+      entry &&
+      match &&
+      isYours(match, {
+        ...toDestination(ownership),
+        had: entry.destination.had,
+      })
+    ) {
+      return {
+        idle: t("whose.more"),
+        done: t("done.library"),
+        added: t("added.library", { title }),
       };
     }
     return place
@@ -296,6 +351,7 @@ export function AddCard({
             };
         return flow.send(request);
       };
+      const underWay = !file && isAdding(bookKey(looked));
       const sending = file
         ? addFileOnce(
             localDb,
@@ -306,6 +362,15 @@ export function AddCard({
             refreshCopy,
           )
         : addOnce(bookKey(looked), () => sendTo(match), refreshCopy);
+      // The pile sends this very book: nothing of this card's is sent.
+      if (underWay) {
+        sending.then(
+          () => {
+            if (navigation.isFocused()) close();
+          },
+          () => {},
+        );
+      }
       onSend?.(sending);
       // A card that is gone cannot say why it did not work.
       sending.catch((error: Error) => {
@@ -335,11 +400,17 @@ export function AddCard({
     feel("failed");
     return false;
   };
+  /** The pile has added or dropped it meanwhile: there is nothing to do. */
+  const isGone = () => {
+    const gone = !!entry && !isStillListed(localDb, entry);
+    if (gone) close();
+    return gone;
+  };
   const press = () => {
-    if (ready()) add.press();
+    if (!isGone() && ready()) add.press();
   };
   const keep = () => {
-    if (!flow.ready() || !candidate?.isbn13) return;
+    if (isGone() || !flow.ready() || !candidate?.isbn13) return;
     keepToAdd(localDb, {
       isbn13: candidate.isbn13,
       destination: toDestination(ownership),
@@ -401,7 +472,7 @@ export function AddCard({
         options={{ title: t("books:add.title"), gestureEnabled: !typed }}
       />
       <Toolbar placement="left">
-        <Toolbar.Button onPress={() => router.back()}>
+        <Toolbar.Button onPress={onClose ?? (() => router.back())}>
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
@@ -503,7 +574,7 @@ export function AddCard({
               }}
             />
           )}
-          {!file && (
+          {!file && !takes && (
             <Whose
               value={ownership}
               onChange={flow.setOwnership}
@@ -511,7 +582,7 @@ export function AddCard({
               oneMore={(match?.copies.length ?? 0) > 0}
             />
           )}
-          <View style={styles.more}>
+          <View style={[styles.more, takes && styles.gone]}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: open }}
@@ -598,7 +669,15 @@ export function AddCard({
           <RefusalText
             message={flow.personMissing ? t("books:add.choosePerson") : null}
           />
-          {keeps ? (
+          {shelf && takes ? (
+            <PrimaryButton
+              label={t("shelf-check:isThis")}
+              onPress={() => {
+                takeAsSame(localDb, shelf.locationId, shelf.isbn13, takes);
+                close();
+              }}
+            />
+          ) : keeps ? (
             <PrimaryButton label={t("find:keep")} onPress={keep} />
           ) : (
             <>
@@ -610,6 +689,18 @@ export function AddCard({
               <ActionReason action={add} />
               {!reachable && <NeedsServerHint />}
             </>
+          )}
+          {entry && (
+            <TextButton
+              label={t("scan:toAdd.discard")}
+              danger
+              onPress={() => {
+                if (!isGone()) {
+                  removeToAdd(localDb, entry.seq);
+                  close();
+                }
+              }}
+            />
           )}
         </View>
       </View>
@@ -661,6 +752,7 @@ const themedStyles = themed((colors) =>
     file: { gap: 6, alignItems: "flex-start" },
     fileText: { fontSize: 14, lineHeight: 20, color: colors.ink },
     more: { gap: 12 },
+    gone: { display: "none" },
     moreHeading: {
       flexDirection: "row",
       alignItems: "center",
