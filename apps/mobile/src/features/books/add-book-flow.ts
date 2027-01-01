@@ -101,8 +101,7 @@ export function useBookErrorMessage() {
   const errorMessage = useErrorMessage();
   return (error: Error) => {
     if (error instanceof ApiError) {
-      if (error.code === "validation_failed" && error.message.includes("isbns"))
-        return t("form.isbnInvalid");
+      if (error.code === "invalid_isbn") return t("form.isbnInvalid");
       if (error.code === "invalid_image") return t("form.imageInvalid");
       if (error.code === "file_too_large") return t("uploads:ebook.tooLarge");
       if (error.code === "isbn_taken") return t("edit.isbnTaken");
