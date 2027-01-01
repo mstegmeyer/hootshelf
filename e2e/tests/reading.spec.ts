@@ -3002,7 +3002,6 @@ test("rating a finished book, then editing the note", async ({ page }) => {
   const finished = moment(page);
   await finished.getByRole("radio", { name: "4 of 5 stars" }).check();
   await finished.getByRole("textbox", { name: noteField }).fill("Spice.");
-  await expect(finished).toContainText("visible to everyone in the household");
   await done(finished);
   await expect(card.getByRole("radio", { name: "4 of 5 stars" })).toBeChecked();
   await expect(card).toContainText("Spice.");

@@ -361,7 +361,10 @@ function Choices({
   const nextTitle = next.data?.find((other) => other.bookId === chosen)?.title;
 
   const savedLine = (control: Control) => (
-    <span role="status" className="flex h-5 items-center gap-1 text-[13px]">
+    <span
+      role="status"
+      className="flex h-4 items-center gap-1 text-[13px] leading-4"
+    >
       {saved === control && (
         <>
           <Check aria-hidden size={14} />
@@ -524,9 +527,6 @@ function Choices({
               </p>
             )
           )}
-          <p className="text-[13px] text-ink-muted">
-            {t("reading:review.visible")}
-          </p>
           {count && (
             <div className="flex flex-wrap items-center justify-center gap-3">
               <span className="flex items-center gap-1.5 rounded-round bg-amber px-3 py-1 font-semibold text-sm text-black">
