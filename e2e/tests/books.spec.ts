@@ -1953,3 +1953,22 @@ test("the books beside this one stand under its place", async ({
   await page.getByRole("link", { name: "Emma" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Emma");
 });
+
+test("the place line says who has a lent book and where it belongs", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const shelf = await createLocation(page, "Big shelf");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: shelf.id },
+  });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto(`/books/${book.id}`);
+  await page
+    .getByRole("button", { name: "Lena has it. It belongs on Big shelf." })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Copies and files" }),
+  ).toBeFocused();
+});
