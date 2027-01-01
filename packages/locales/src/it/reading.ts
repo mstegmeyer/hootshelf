@@ -16,7 +16,7 @@ export default {
   timeOf: "{{time}} di {{total}}",
   percent: "{{percent}}%",
   notInLibrary: "Non in biblioteca",
-  borrowedFrom: "Preso in prestito da {{name}}",
+  borrowedFrom: "Prestato da {{name}}",
   showAll: "Mostra tutto",
   showLess: "Mostra meno",
   loadMore: "Carica altri",
