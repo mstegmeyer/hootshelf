@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook, createCopy } from "../catalogue.ts";
+import { uploadFiles } from "../files.ts";
 import {
   addToBook,
   bookContents,
@@ -30,27 +31,22 @@ const pdf = (text?: string) => ({
   buffer: Buffer.from(buildPdf(text)),
 });
 
-async function uploadInDialog(page: Page, file: ReturnType<typeof epub>) {
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByLabel("EPUB or PDF file").setInputFiles(file);
-  return dialog;
-}
-
-test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
+test("a chosen EPUB goes into the library and its folder", async ({
+  page,
+  ebookDir,
+}) => {
   await setupAdmin(page);
-  const dialog = await uploadInDialog(
-    page,
+  const card = await uploadFiles(page, [
     epub({ title: "The Name of the Rose", authors: ["Umberto Eco"] }),
-  );
-  await expect(dialog).toContainText("The Name of the Rose");
-  await expect(dialog).toContainText("Umberto Eco");
-  await expect(dialog).toContainText("Found on the EPUB file");
-  await expect(dialog).toContainText("With the file book.epub");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  ]);
+  await expect(card).toContainText("Umberto Eco");
+  await expect(card).toContainText("With the file book.epub");
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
 
+  await card.getByRole("button", { name: "Close" }).click();
   const book = page.getByRole("link", { name: /The Name of the Rose/ });
   await expect(book).toBeVisible();
   await expect(book.getByRole("img", { name: "E-book" })).toBeVisible();
@@ -59,56 +55,19 @@ test("uploading an EPUB through the add dialog", async ({ page, ebookDir }) => {
   ).toBe(true);
 });
 
-test("adding the next file stays on the upload tab, and a bad file shows no old success", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  const uploadTab = dialog.getByRole("tab", { name: "Upload a file" });
-  await uploadTab.click();
-  const input = dialog.getByLabel("EPUB or PDF file");
-
-  await input.setInputFiles(
-    epub({ title: "The Name of the Rose", authors: ["Umberto Eco"] }),
-  );
-  await expect(dialog).toContainText("The Name of the Rose");
-  await dialog.getByRole("button", { name: "Add and enter next" }).click();
-  await expect(dialog.getByRole("status")).toHaveText(
-    "“The Name of the Rose” was added.",
-  );
-  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
-
-  await input.setInputFiles({
-    name: "broken.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from("not an e-book at all"),
-  });
-  await expect(
-    dialog.getByText("This file could not be read. It may be damaged."),
-  ).toBeVisible();
-  await expect(dialog.getByRole("status")).toBeHidden();
-
-  await input.setInputFiles(
-    epub({ title: "Baudolino", authors: ["Umberto Eco"] }),
-  );
-  await expect(dialog).toContainText("Baudolino");
-  await dialog.getByRole("button", { name: "Add and enter next" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("“Baudolino” was added.");
-  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
-});
-
 test("a damaged e-book says it could not be read", async ({ page }) => {
   await setupAdmin(page);
-  const dialog = await uploadInDialog(page, {
-    name: "broken.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from("not an e-book at all"),
-  });
+  const card = await uploadFiles(page, [
+    {
+      name: "broken.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from("not an e-book at all"),
+    },
+  ]);
   await expect(
-    dialog.getByText("This file could not be read. It may be damaged."),
+    card.getByText("This file could not be read. It may be damaged."),
   ).toBeVisible();
-  await expect(dialog.getByText(/Only EPUB and PDF/)).toBeHidden();
+  await expect(card.getByText(/Only EPUB and PDF/)).toBeHidden();
 });
 
 test("the book page shows the file and downloads it", async ({ page }) => {
@@ -139,14 +98,14 @@ test("an e-book-only book is read from the header and downloaded from its row", 
   page,
 }) => {
   await setupAdmin(page);
-  const dialog = await uploadInDialog(
-    page,
+  const card = await uploadFiles(page, [
     epub({ title: "Middlemarch", authors: ["George Eliot"] }),
-  );
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
-  await page.getByRole("link", { name: /Middlemarch/ }).click();
+  ]);
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
+  await card.getByRole("button", { name: "Open", exact: true }).click();
 
   // The first "Read" is the header's, ahead of the reading status.
   await expect(
@@ -404,17 +363,17 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
   await page.goto("/library");
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  const dialog = await uploadInDialog(
-    page,
+  const card = await uploadFiles(page, [
     epub({ title: "Fantastic Mr Fox", isbn: "9780140328721" }),
-  );
-  await expect(dialog).toContainText("Roald Dahl");
+  ]);
+  await expect(card).toContainText("Roald Dahl");
+  await expect(card).toContainText("book.epub goes with Fantastic Mr. Fox");
+  await card.getByRole("button", { name: "Add to this book" }).click();
   await expect(
-    dialog.getByRole("region", { name: "This book is already known" }),
-  ).toContainText("Fantastic Mr. Fox");
-  await dialog.getByRole("button", { name: "Add to this book" }).click();
-  await expect(dialog).toBeHidden();
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
 
+  await card.getByRole("button", { name: "Close" }).click();
   const book = page.getByRole("link", { name: /Fantastic Mr\. Fox/ });
   await expect(book).toBeVisible();
   await expect(book.getByRole("img", { name: "E-book" })).toBeVisible();
