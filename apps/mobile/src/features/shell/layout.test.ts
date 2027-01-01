@@ -44,6 +44,7 @@ describe("besideMargin", () => {
     expect(coverColumns(beside(466), pageMargin, 12)).toBe(3);
     expect(beside(466)).toBeLessThan(twoPaneMinWidth);
     expect(beside(951)).toBeGreaterThan(twoPaneMinWidth);
+    expect(669).toBeLessThan(twoPaneMinWidth);
   });
 });
 
@@ -100,9 +101,9 @@ describe("listPaneWidth", () => {
 });
 
 describe("readerColumns", () => {
-  it("shows two pages from 660 points on iOS", () => {
-    expect(readerColumns(659, "ios")).toBe(1);
-    expect(readerColumns(660, "ios")).toBe(2);
+  it("shows two pages from 800 points on iOS", () => {
+    expect(readerColumns(799, "ios")).toBe(1);
+    expect(readerColumns(800, "ios")).toBe(2);
   });
 
   it("shows two pages from 960 points on Android, where Readium's stylesheet makes them", () => {

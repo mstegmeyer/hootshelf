@@ -9,7 +9,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { corners } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
 import {
@@ -41,6 +42,8 @@ import { useLightStatusBar } from "./status-bar.ts";
 
 /** The iPad's navigation bar, in which the tabs stand, below the status bar. */
 const padBarHeight = 54;
+/** The space around a book that lies beside the list. */
+const cardMargin = 12;
 
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
@@ -54,7 +57,6 @@ export function TwoPane({
   children: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
-  const colors = useColors();
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
   const { left, top } = useSafeAreaInsets();
@@ -68,18 +70,16 @@ export function TwoPane({
   const sides = usePageSides();
   const [listRoom, setListRoom] = useState<string | null>(null);
   const [bookRoom, setBookRoom] = useState<string | null>(null);
+  // A side bar holds the clock, and lies over the book alone.
   const hasSideBar = useHasSideBar();
   const isIos = process.env.EXPO_OS === "ios";
-  // Android's navigation bar, which only Today hides, is above both panes.
-  const reachesTop = isIos || tab === "today";
-  const isCapped = wide && reachesTop && !hasSideBar;
-  // The strip ends below the iPad's tabs, which Today's safe area has in it.
-  const capHeight = tab === "today" ? top : top + padBarHeight;
-  // A side bar holds the clock, and lies over the book alone.
-  const underClock = hasSideBar ? bookRoom : (listRoom ?? bookRoom);
   useLightStatusBar(
-    useIsFocused() && wide && reachesTop && underClock !== null,
+    useIsFocused() && wide && (hasSideBar ? bookRoom : listRoom) !== null,
   );
+  // What lies above both panes: the clock, and below it the iPad's tabs, which
+  // Today's safe area has in it. Android's pages start below their own bar.
+  const above =
+    tab === "today" ? top : isIos && !hasSideBar ? top + padBarHeight : 0;
 
   return (
     <BesideProvider value={wide}>
@@ -91,43 +91,38 @@ export function TwoPane({
         <PaneRoomProvider value={setListRoom}>
           <PageSidesProvider value={wide ? { ...sides, right: 0 } : sides}>
             <PaneWidthProvider value={ownWidth}>
-              <View style={{ width: ownWidth }}>
-                {children}
-                {isCapped && !listRoom && bookRoom && (
-                  <Cap room={bookRoom} height={capHeight} />
-                )}
-              </View>
+              <View style={{ width: ownWidth }}>{children}</View>
             </PaneWidthProvider>
           </PageSidesProvider>
         </PaneRoomProvider>
         {wide && (
           <>
-            <View style={styles.divider}>
-              {isCapped && underClock && (
-                <Cap room={underClock} height={capHeight} />
-              )}
-            </View>
+            {hasSideBar && <View style={styles.divider} />}
             <PaneRoomProvider value={setBookRoom}>
               <PageSidesProvider value={{ ...sides, left: 0 }}>
-                <PaneWidthProvider value={width - listWidth - 1}>
-                  <View style={styles.fill}>
+                <PaneWidthProvider
+                  value={width - listWidth - (hasSideBar ? 1 : 2 * cardMargin)}
+                >
+                  <View
+                    style={[
+                      styles.fill,
+                      !hasSideBar &&
+                        bookId && [
+                          styles.card,
+                          { marginTop: above + cardMargin },
+                        ],
+                    ]}
+                  >
                     {bookId ? (
                       <BookPage
                         key={bookId}
                         id={bookId}
                         inPane
-                        paneTop={!isIos && reachesTop ? top : 0}
+                        isCard={!hasSideBar}
                         onLeave={() => chooseBook(tab, null)}
                       />
                     ) : (
                       <Placeholder />
-                    )}
-                    {/* Or a scrolled book would run under the clock. */}
-                    {isCapped && !bookRoom && (listRoom || bookId) && (
-                      <Cap
-                        room={listRoom ?? colors.surface}
-                        height={capHeight}
-                      />
                     )}
                   </View>
                 </PaneWidthProvider>
@@ -135,19 +130,15 @@ export function TwoPane({
             </PaneRoomProvider>
           </>
         )}
+        {/* The top belongs to the list, also above the book beside it. */}
+        {wide && !hasSideBar && listRoom && (
+          <View
+            pointerEvents="none"
+            style={[styles.top, { height: above, backgroundColor: listRoom }]}
+          />
+        )}
       </View>
     </BesideProvider>
-  );
-}
-
-/** The strip under the clock and the tabs in the colour that the pane beside it has there. */
-function Cap({ room, height }: { room: string; height: number }) {
-  const styles = useThemed(themedStyles);
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.cap, { height, backgroundColor: room }]}
-    />
   );
 }
 
@@ -193,7 +184,18 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     row: { flex: 1, flexDirection: "row" },
     fill: { flex: 1 },
-    cap: { position: "absolute", top: 0, left: 0, right: 0 },
+    top: { position: "absolute", top: 0, left: 0, right: 0 },
+    // It lies beside the list and goes on below the window's lower edge.
+    card: {
+      marginHorizontal: cardMargin,
+      borderTopLeftRadius: corners.sheet,
+      borderTopRightRadius: corners.sheet,
+      borderCurve: "continuous",
+      borderWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 0,
+      borderColor: colors.border,
+      overflow: "hidden",
+    },
     divider: {
       width: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,

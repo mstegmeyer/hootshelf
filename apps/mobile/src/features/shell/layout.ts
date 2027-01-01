@@ -4,8 +4,12 @@
  * window and a folded phone get the phone's layout.
  */
 
-/** From this width a tab shows its list and the chosen book side by side. */
-export const twoPaneMinWidth = 660;
+/**
+ * From this width a tab shows its list and the chosen book side by side. An
+ * iPad mini and an unfolded iPhone Duo are narrower when they stand upright:
+ * half of them is less than a phone has.
+ */
+export const twoPaneMinWidth = 800;
 
 /** From this width a book's page puts its sections in two columns. */
 export const twoColumnMinWidth = 720;

@@ -88,13 +88,13 @@ export function BookScreen() {
 export function BookPage({
   id,
   inPane = false,
-  paneTop = 0,
+  isCard = false,
   onLeave: close,
 }: {
   id: string;
   inPane?: boolean;
-  /** What the status bar covers of the pane, on Android. */
-  paneTop?: number;
+  /** In a pane that starts below what the system draws at the top. */
+  isCard?: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -141,7 +141,7 @@ export function BookPage({
       key={book.id}
       book={book}
       inPane={inPane}
-      paneTop={paneTop}
+      isCard={isCard}
       onLeave={onLeave}
     />
   );
@@ -155,12 +155,12 @@ const sheetOverlap = 24;
 function Page({
   book,
   inPane,
-  paneTop,
+  isCard,
   onLeave,
 }: {
   book: BookDetail;
   inPane: boolean;
-  paneTop: number;
+  isCard: boolean;
   onLeave: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -181,7 +181,7 @@ function Page({
     aboveKeyboard.onScroll?.(event);
     // The title, which the bar over the page then shows, stands about two
     // thirds down the head. Beside a list it is only the clock that counts.
-    const end = inPane ? headHeight - sheetOverlap - top : headHeight * 0.55;
+    const end = inPane ? headHeight - sheetOverlap : headHeight * 0.55;
     setPast(event.nativeEvent.contentOffset.y > end);
   });
   useEffect(() => {
@@ -207,7 +207,7 @@ function Page({
   // iOS keeps the scrolled page clear of the navigation bar itself, and on a
   // small iPhone the main button has to end above the tab bar.
   const headTop = inPane
-    ? paneTop + 16
+    ? 16
     : process.env.EXPO_OS === "ios"
       ? 4
       : top + androidBar;
@@ -288,7 +288,9 @@ function Page({
         {...aboveKeyboard}
         {...scroll}
         style={{ marginLeft: -sides.left, marginRight: -sides.right }}
-        contentInsetAdjustmentBehavior="automatic"
+        // Or the list's title, whose bar is as wide as both panes, would push
+        // the book down, and up again as the list is scrolled.
+        contentInsetAdjustmentBehavior={isCard ? "never" : "automatic"}
         contentContainerStyle={{ paddingBottom: 32 + inset }}
       >
         <View
