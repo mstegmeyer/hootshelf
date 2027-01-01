@@ -33,9 +33,8 @@ import {
 import { GoalCard } from "./goal-card.tsx";
 import { Head, Hero } from "./hero.tsx";
 import { InTheHouse } from "./in-the-house.tsx";
-import { NeedsYou } from "./needs-you.tsx";
 
-/** The app's start page: what one reads, what needs one, and the household. */
+/** The app's start page: what one reads, the goal, and the household. */
 export function TodayScreen() {
   const state = useLoadState();
   return (
@@ -125,7 +124,6 @@ function Today() {
           ]}
         >
           <OutOfReach />
-          <NeedsYou />
           <GoalCard />
           <InTheHouse />
         </View>

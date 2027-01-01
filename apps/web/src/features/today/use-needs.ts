@@ -8,8 +8,8 @@ import { type Loan, openLoansQuery } from "../loans/queries";
 
 /**
  * The loans that ask for you, lent books first and the longest overdue first.
- * `count` is the number for the badge. `rows` has those too whose entry is
- * about to be deleted, for the row that offers "Undo".
+ * `rows` has those too whose entry is about to be deleted, for the row that
+ * offers "Undo"; `count` does not.
  */
 export function useNeeds() {
   const lent = useQuery(openLoansQuery("lent"));

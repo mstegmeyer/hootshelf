@@ -23,9 +23,10 @@ import { WaysToBegin } from "../library/ways-to-begin";
 import { useIsCleared } from "../reading/clear-status";
 import { currentQuery, type ReadingItem } from "../reading/queries";
 import { statisticsQuery } from "../statistics/queries";
+import { Goal } from "./goal";
 import { Hero, NothingOpen } from "./hero";
 import { Lately, NewOnShelves, ReadingAtHome } from "./lately";
-import { Needs } from "./needs";
+import { NeedsBell } from "./needs";
 import { useNeeds } from "./use-needs";
 
 const chosenKey = "today.book";
@@ -131,8 +132,11 @@ export function TodayPage() {
         onClickCapture={stage.swallow}
         className={cn(isSettling && "*:invisible")}
       >
-        <div className="mb-5 flex items-center justify-between gap-4 md:mb-6">
-          <p className="font-[560] text-[15px] text-ink-muted">{day}</p>
+        <div className="mb-5 flex min-h-11 items-center gap-1 md:mb-6">
+          <p className="font-[560] text-[15px] text-ink-muted max-md:flex-1">
+            {day}
+          </p>
+          <NeedsBell />
           <div className="md:hidden">
             <AccountMenu variant="avatar" />
           </div>
@@ -172,7 +176,7 @@ export function TodayPage() {
         </button>
       </Stage>
       <Sheet className={cn("flex flex-col gap-10", isSettling && "invisible")}>
-        <Needs />
+        <Goal />
         <ReadingAtHome />
         <NewOnShelves />
         <Lately />

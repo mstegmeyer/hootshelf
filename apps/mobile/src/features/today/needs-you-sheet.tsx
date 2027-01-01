@@ -1,23 +1,27 @@
-import { useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { activityCount } from "../../data/activity.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useHeldCard } from "../loans/due-choice.ts";
 import { LoanCard } from "../people/loan-card.tsx";
 import { useKeptLoans, useOpenLoans } from "../people/open-loans.ts";
+import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { useCard } from "../shell/card.ts";
 import { Chevron } from "../shell/chevron.tsx";
+import { readableColumn, sheetMargin } from "../shell/layout.ts";
+import { useSheetBottom } from "../shell/sheet.tsx";
+import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useHeld } from "../sync/held.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { openActivity } from "../you/open-you.ts";
 import { dueBefore, endOffers } from "./more-time.ts";
 
-/** The loans that are late and what else waits for a look. */
-export function NeedsYou() {
+/** The late loans and what else waits for a look; it closes after the last. */
+export function NeedsYouSheet() {
   const styles = useThemed(themedStyles);
   const card = useCard();
   const { t } = useTranslation("today");
@@ -37,9 +41,25 @@ export function NeedsYou() {
   const { has } = useHeld();
   const count = useLocalData((db) => activityCount(db, has));
   useFocusEffect(useCallback(() => endOffers, []));
-  if (loans.length === 0 && count === 0) return null;
+  const isDone = loans.length === 0 && count === 0;
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (isDone && isFocused) router.back();
+  }, [isDone, isFocused]);
+  // For the note of a loan.
+  const aboveKeyboard = useAboveKeyboard();
+  const bottom = useSheetBottom();
+  const sides = useSheetSides(sheetMargin);
   return (
-    <View style={styles.section}>
+    <ScrollView
+      {...aboveKeyboard}
+      style={[styles.scroll, aboveKeyboard.style]}
+      contentContainerStyle={[
+        styles.content,
+        sides,
+        { paddingBottom: bottom + 16 },
+      ]}
+    >
       <Text accessibilityRole="header" style={styles.title}>
         {t("needs.title")}
       </Text>
@@ -57,7 +77,10 @@ export function NeedsYou() {
       {count > 0 && (
         <Pressable
           accessibilityRole="button"
-          onPress={openActivity}
+          onPress={() => {
+            router.back();
+            openActivity();
+          }}
           style={({ pressed }) => [
             card,
             styles.activity,
@@ -68,21 +91,21 @@ export function NeedsYou() {
           <Chevron direction="right" />
         </Pressable>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    section: { gap: 4 },
-    title: { ...titleFont, fontSize: 20, lineHeight: 26, color: colors.ink },
+    scroll: { flexGrow: 0 },
+    content: { ...readableColumn, gap: 12, paddingTop: 28 },
+    title: { ...titleFont, fontSize: 24, lineHeight: 30, color: colors.ink },
     activity: {
       minHeight: 54,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
-      marginTop: 5,
       paddingHorizontal: 16,
       paddingVertical: 12,
     },

@@ -25,7 +25,15 @@ import { toasts } from "../toast.ts";
 
 const stage = (page: Page) =>
   page.getByRole("region", { name: "Books you are reading" });
-const needs = (page: Page) => page.getByRole("region", { name: "Needs you" });
+const goal = (page: Page) => page.getByRole("region", { name: "Reading goal" });
+const bell = (page: Page) =>
+  page.getByRole("button", { name: /things? needs? you$/ });
+const needs = (page: Page) => page.getByRole("dialog", { name: "Needs you" });
+/** Opens Today and, behind its bell, what waits there. */
+async function openNeeds(page: Page) {
+  await page.goto("/today");
+  await bell(page).click();
+}
 const onStage = (page: Page, title: string) =>
   stage(page).getByRole("heading", { level: 1, name: title });
 
@@ -229,7 +237,7 @@ test("an overdue loan is given more time, and that is undone", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
 
   const section = needs(page);
   await expect(section).toContainText("Lena still has Der Schwarm");
@@ -244,9 +252,8 @@ test("an overdue loan is given more time, and that is undone", async ({
   await section.getByRole("button", { name: /More time/ }).click();
   await page.getByRole("menuitem", { name: "One more week" }).click();
   await page.reload();
-  await expect(needs(page)).toContainText(
-    "Nothing. Everything lent out is still in time.",
-  );
+  await expect(goal(page)).toBeVisible();
+  await expect(bell(page)).toHaveCount(0);
 });
 
 /** A change that the page hears of by itself ends its offer of an Undo. */
@@ -262,7 +269,7 @@ test("Undo leaves a due day alone that was changed meanwhile", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   const loan = await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   await needs(page)
     .getByRole("button", { name: /More time/ })
     .click();
@@ -286,7 +293,7 @@ test("Undo of a return leaves a return of another day alone", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   const loan = await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   const refreshed = loansRefreshed(page);
   await needs(page)
     .getByRole("button", { name: /It's back/ })
@@ -314,7 +321,7 @@ test("a book given back and one lent out, lent first", async ({ page }) => {
     borrowedDueOn: "2026-11-01",
   });
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
 
   await expect(needs(page).getByRole("listitem").first()).toContainText(
     "Lena still has Der Schwarm",
@@ -336,10 +343,8 @@ test("the goal says how one stands, and in December the next is set", async ({
   });
   await page.goto("/today");
 
-  await expect(needs(page)).toContainText("12 books to your goal");
-  await needs(page)
-    .getByRole("button", { name: "Set a goal for 2027" })
-    .click();
+  await expect(goal(page)).toContainText("12 books to your goal");
+  await goal(page).getByRole("button", { name: "Set a goal for 2027" }).click();
   await expect(page.getByRole("dialog")).toContainText("2027");
 });
 
@@ -600,7 +605,7 @@ test("one change of a loan at a time, and the focus stays in its row", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   const section = needs(page);
   const moreTime = section.getByRole("button", { name: /More time/ });
 
@@ -635,7 +640,7 @@ test("a late loan gets a month more, or a day of one's own", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   const section = needs(page);
   const moreTime = section.getByRole("button", { name: /More time/ });
   const undo = section.getByRole("button", { name: /Undo/ });
@@ -672,7 +677,7 @@ test("a late loan gets a month more, or a day of one's own", async ({
 test("the focus goes beside a row whose offer ends", async ({ page }) => {
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   const section = needs(page);
   await section.getByRole("button", { name: /More time/ }).click();
   await page.getByRole("menuitem", { name: "One more week" }).click();
@@ -680,6 +685,8 @@ test("the focus goes beside a row whose offer ends", async ({ page }) => {
   await undo.focus();
 
   await expect(undo).toHaveCount(0, { timeout: 10_000 });
+  // The last one is done with.
+  await expect(needs(page)).toHaveCount(0);
   await expect(page.locator("body")).not.toBeFocused();
 });
 
@@ -689,7 +696,7 @@ test("Undo without a connection says why and keeps the offer", async ({
   await stopClock(page, december);
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");
-  await page.goto("/today");
+  await openNeeds(page);
   await needs(page)
     .getByRole("button", { name: /More time/ })
     .click();
@@ -717,7 +724,8 @@ test("a household where nothing happened has no bare headings", async ({
   await page.goto("/today");
   await Promise.all(asked);
 
-  await expect(needs(page)).toBeVisible();
+  await expect(goal(page)).toBeVisible();
+  await expect(bell(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Lately" })).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: "What the others are reading" }),
@@ -773,7 +781,7 @@ test("two reminders to one person say which book each is about", async ({
     "2026-10-02",
     "2026-11-30",
   );
-  await page.goto("/today");
+  await openNeeds(page);
 
   for (const title of ["Der Schwarm", "Emma"]) {
     await expect(

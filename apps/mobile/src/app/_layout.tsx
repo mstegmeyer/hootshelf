@@ -187,6 +187,7 @@ export default function RootLayout() {
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />
             <Stack.Screen name="lend" options={changeSheet} />
+            <Stack.Screen name="needs-you" options={changeSheet} />
             <Stack.Screen name="more-time" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
             <Stack.Screen

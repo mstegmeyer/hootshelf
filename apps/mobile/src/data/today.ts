@@ -1,4 +1,4 @@
-// What asks for the person on Today, which is also the number on its tab.
+// What asks for the person, behind the bell on Today.
 // The goal is no such thing: it has a card of its own, as on the web.
 
 import { eq } from "drizzle-orm";

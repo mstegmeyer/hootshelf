@@ -48,6 +48,7 @@ import { useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { AvatarButton } from "../you/avatar-button.tsx";
 import { CoverPager, pagerStep } from "./cover-pager.tsx";
+import { NeedsYouBell } from "./needs-you-bell.tsx";
 import { followBook, isSettled, standOn, turnTo } from "./pager-math.ts";
 
 /** The book the pager stands at, kept while the app runs. */
@@ -187,7 +188,10 @@ export function Head({ color }: { color?: string }) {
       >
         {date}
       </Text>
-      <AvatarButton />
+      <View style={styles.buttons}>
+        <NeedsYouBell color={color ?? onRoom} />
+        <AvatarButton />
+      </View>
     </View>
   );
 }
@@ -367,6 +371,7 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: onRoom,
   },
+  buttons: { flexDirection: "row" },
   book: { gap: 10, paddingHorizontal: pageMargin },
   title: {
     minHeight: 32,

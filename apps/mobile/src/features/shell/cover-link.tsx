@@ -32,7 +32,6 @@ export function CoverLink({
   tab,
   bookId,
   fromPage = false,
-  zoom = true,
   role = "button",
   style,
   pressedStyle,
@@ -43,8 +42,6 @@ export function CoverLink({
   bookId: string;
   /** On a page above the tab's list: see `openFromPage`. */
   fromPage?: boolean;
-  /** False where the book opens as the system opens a page. */
-  zoom?: boolean;
   style?: StyleProp<ViewStyle>;
   pressedStyle?: ViewStyle;
   children: (source: (cover: ReactElement) => ReactElement) => ReactNode;
@@ -57,15 +54,13 @@ export function CoverLink({
   const hasPane = () => tab !== "find" && isPaneShown();
   const open = () =>
     fromPage ? openFromPage(tab, bookId) : openBook(rootPath[tab], bookId);
-  const zooms =
-    zoom &&
-    zoomsCover({
-      os: Platform.OS,
-      version: Platform.Version,
-      isStill,
-      // A page above the list is not told that there is a pane.
-      isBeside: isBeside || hasPane(),
-    });
+  const zooms = zoomsCover({
+    os: Platform.OS,
+    version: Platform.Version,
+    isStill,
+    // A page above the list is not told that there is a pane.
+    isBeside: isBeside || hasPane(),
+  });
 
   const pressable = (
     <Pressable

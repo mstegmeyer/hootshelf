@@ -1,7 +1,5 @@
 const today = {
   title: "Today",
-  badge_one: "Today, {{count}} thing needs you",
-  badge_other: "Today, {{count}} things need you",
   offline: "Your server is out of reach. What you do is saved on this phone.",
   waiting_one:
     "{{count}} change waits on this phone. It goes out when you are home.",
@@ -27,7 +25,8 @@ const today = {
     late_one: "{{count}} day late",
     late_other: "{{count}} days late",
     remind: "Remind {{name}}",
-    nothing: "Nothing. Everything lent out is still in time.",
+    bell_one: "{{count}} thing needs you",
+    bell_other: "{{count}} things need you",
     changed:
       "Somebody else has changed this loan meanwhile, so nothing was undone.",
     title: "Needs you",
