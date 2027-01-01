@@ -80,7 +80,7 @@ export function Spine({
     <span
       aria-hidden
       className={cn(
-        "relative flex flex-col items-center [transition:opacity_var(--d-quick),translate_var(--d-snap)_var(--ease-snap)]",
+        "relative flex flex-col items-center forced-colors:border [transition:opacity_var(--d-quick),translate_var(--d-snap)_var(--ease-snap)]",
         "group-focus-visible/book:-translate-y-4 group-hover/book:-translate-y-3 group-focus-visible/book:outline-[2.5px] group-focus-visible/book:outline-accent group-focus-visible/book:outline-offset-3",
         dimmed &&
           "opacity-20 group-focus-visible/book:opacity-100 group-hover/book:opacity-100",

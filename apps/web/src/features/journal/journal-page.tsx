@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, Library, List, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -74,7 +74,12 @@ export function JournalPage() {
   const { data: session } = useQuery(sessionQuery);
   const members = useQuery(membersQuery);
   const me = session?.user;
-  const who = search.who ?? me?.id ?? household;
+  // A link can name somebody who has left the household since.
+  const isGone =
+    search.who !== household &&
+    search.who !== me?.id &&
+    members.data?.every(({ id }) => id !== search.who);
+  const who = (isGone ? undefined : search.who) ?? me?.id ?? household;
   const userId = who === household ? undefined : who;
 
   const query = useQuery({
@@ -118,9 +123,9 @@ export function JournalPage() {
       <PageHeader
         title={String(shownYear)}
         actions={
-          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-3 md:w-auto">
             <YearChoice
-              years={journal?.statistics.years ?? []}
+              years={journal?.statistics.years}
               thisYear={thisYear}
               year={year}
               onChoose={(next) =>
@@ -168,18 +173,29 @@ function YearChoice({
   year,
   onChoose,
 }: {
-  years: number[];
+  /** Missing until the first answer. */
+  years: number[] | undefined;
   thisYear: number;
   year: number;
   onChoose: (year: number) => void;
 }) {
   const { t } = useTranslation("journal");
-  const { earlier, last } = yearsToChoose(years, thisYear, year);
+  // Until they are known, two stand in unseen and keep the room.
+  const { earlier, last } = yearsToChoose(
+    years ?? [thisYear - 1],
+    thisYear,
+    year,
+  );
   // One year is no choice.
   if (earlier.length + last.length < 2) return null;
   const isEarlier = earlier.includes(year);
   return (
-    <div className="flex max-w-full items-center gap-2">
+    <div
+      className={cn(
+        "flex max-w-full flex-wrap items-center gap-2 max-md:w-full",
+        !years && "invisible",
+      )}
+    >
       {earlier.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -205,7 +221,7 @@ function YearChoice({
       <Segmented
         kind="switch"
         label={t("chooseYear")}
-        className="flex"
+        className="flex flex-wrap"
         itemClassName="px-3 tabular-nums md:px-[15px]"
         items={last.map((one) => ({ value: String(one), label: one }))}
         value={String(year)}
@@ -411,7 +427,7 @@ function KindChoice({
       </Pill>
       {kinds.map(
         (kind, at) =>
-          (kind !== "unknown" || byKind.unknown > 0) && (
+          byKind[kind] > 0 && (
             <Pill
               key={kind}
               pressed={chosen === kind}
@@ -437,7 +453,7 @@ const nothingRead = { pagesRead: 0, listened: [], pagesPerMonth: [0] };
 
 /** The year in a sentence or two. */
 function Lede({
-  journal: { statistics, inBestMonth, reads: allReads },
+  journal,
   reads,
   who,
   empty,
@@ -451,6 +467,7 @@ function Lede({
 }) {
   const { t } = useTranslation("journal");
   const format = useFormat();
+  const { statistics, inBestMonth, reads: allReads } = journal;
   const { byKind, pages, time, bestMonth } = yearFigures(reads, statistics);
   const [countedPages = 0, countedTime = 0, ...counted] = useCounted([
     pages,
@@ -492,30 +509,56 @@ function Lede({
     mostPages(),
     empty,
   ];
+  const yearBefore =
+    empty &&
+    statistics.booksPerYear.findLast((row) => row.year < journal.year)?.year;
   return (
-    <p className="-mt-3.5 max-w-[40em] font-[440] font-serif text-[21px] leading-normal">
-      {sentences.filter(Boolean).join(" ")}
-    </p>
+    <div className="-mt-3.5">
+      <p className="max-w-[40em] font-[440] font-serif text-[21px] leading-normal">
+        {sentences.filter(Boolean).join(" ")}
+      </p>
+      {yearBefore && (
+        <Link
+          from="/journal"
+          to="."
+          search={(prev) => ({ ...prev, year: yearBefore, kind: undefined })}
+          replace
+          resetScroll={false}
+          className="mt-1 inline-flex min-h-11 items-center font-semibold text-accent-hover underline underline-offset-2"
+        >
+          {t("shelf.lookBack", { year: yearBefore })}
+        </Link>
+      )}
+    </div>
   );
 }
 
 /** In the place of the sentence and the buttons, until the first answer. */
 function FiguresLoading() {
   const line = cn("block h-5 rounded-lg bg-segment", lateIn.className);
+  // As many lines as the sentence of a usual year takes: five on a phone, four
+  // on a tablet, two on a wide window.
   return (
     <div aria-hidden>
       <div className="-mt-3.5 flex max-w-[52rem] flex-col gap-[11.5px] py-[5.75px]">
-        {["w-full", "w-full md:hidden", "w-full md:hidden", "w-2/3"].map(
-          (width, at) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: they never change
-            <span key={at} className={cn(line, width)} style={lateIn.style} />
-          ),
-        )}
+        {[
+          "w-full",
+          "w-full lg:hidden",
+          "w-full lg:hidden",
+          "w-full md:hidden",
+          "w-2/3",
+        ].map((width, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: they never change
+          <span key={at} className={cn(line, width)} style={lateIn.style} />
+        ))}
       </div>
-      <span
-        className={cn(line, "mt-6 h-9 w-2/3 max-w-md rounded-round touch:h-11")}
-        style={lateIn.style}
-      />
+      {/* The buttons take two rows on a phone. */}
+      <div className="mt-6 h-24 md:h-9 md:touch:h-11">
+        <span
+          className={cn(line, "h-full w-2/3 max-w-md rounded-3xl")}
+          style={lateIn.style}
+        />
+      </div>
     </div>
   );
 }

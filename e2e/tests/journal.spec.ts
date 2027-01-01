@@ -20,9 +20,9 @@ import {
 const hour = 3_600_000;
 const year = december.getFullYear();
 
-const shelf = (page: Page) =>
+const shelf = (page: Page, of = year) =>
   page.getByRole("region", {
-    name: new RegExp(`^(Your|Ben’s|The h).*${year}`),
+    name: new RegExp(`^(Your|Ben’s|The h).*${of}`),
   });
 const month = (page: Page, name: string) =>
   shelf(page).getByRole("list", { name, exact: true });
@@ -378,11 +378,29 @@ test("a year without books has its empty board", async ({ page }) => {
   ).toBeVisible();
   await expect(shelf(page).getByText("Dec", { exact: true })).toBeVisible();
   await expect(kinds(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Look at/ })).toHaveCount(0);
 
   await page.goto(`/journal?year=${year - 3}`);
   await expect(
     page.getByText(`Nothing finished in ${year - 3}.`),
   ).toBeVisible();
+});
+
+test("an empty year stands low and leads to the last one with books", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Stoner", copy: {} });
+  await finishBook(page.request, book.id, `${year - 2}-07-01`);
+  await page.goto("/journal");
+  const look = page.getByRole("link", { name: `Look at ${year - 2}` });
+  await expect(look).toBeVisible();
+  const board = await shelf(page).getByRole("list").first().boundingBox();
+  expect(board?.height).toBeLessThan(150);
+  await look.click();
+  await expect(page).toHaveURL(new RegExp(`year=${year - 2}`));
+  await expect(shelf(page, year - 2).getByRole("link")).toHaveCount(1);
 });
 
 test("an error stays on the shelf and can be tried again", async ({ page }) => {
@@ -399,6 +417,108 @@ test("an error stays on the shelf and can be tried again", async ({ page }) => {
   await expect(years(page).or(whose(page)).first()).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(shelf(page).getByRole("link")).toHaveCount(3);
+});
+
+test("the time said is that of the finished audiobooks", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const audiobook = async (title: string, duration?: number) => {
+    const book = await createBook(page, {
+      title,
+      duration,
+      pageCount: 500,
+      copy: {},
+    });
+    await finishBook(page.request, book.id, `${year}-03-03`);
+    await rateBook(page.request, book.id, null, null, "audiobook");
+  };
+  await audiobook("Emma", 10 * hour);
+  const other = await createBook(page, {
+    title: "Dune",
+    duration: hour,
+    copy: {},
+  });
+  await setStatus(page.request, other.id, "reading", `${year}-03-01`);
+  await addTimeProgress(page.request, other.id, `${year}-03-02`, hour / 2);
+
+  await page.goto("/journal");
+  await expect(
+    page.getByText("You listened to 1 audiobook for 10 hours.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  await audiobook("Stoner");
+  await page.reload();
+  await expect(
+    page.getByText("You listened to 2 audiobooks for 10 hours.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("a narrow window never scrolls sideways as a whole", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await stopClock(page, december);
+  await setupAdmin(page);
+  for (let past = 1; past <= 6; past += 1) {
+    const title = `Book ${past}`;
+    const book = await createBook(page, { title, copy: {} });
+    await finishBook(page.request, book.id, `${year - past}-05-05`);
+  }
+  await page.goto("/journal");
+  await expect(
+    years(page).getByRole("button", { name: String(year - 1) }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
+
+for (const width of [390, 768]) {
+  test(`the first answer moves nothing at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await stopClock(page, december);
+    await setupAdmin(page);
+    await threeKinds(page);
+    const stoner = await createBook(page, { title: "Stoner", copy: {} });
+    await finishBook(page.request, stoner.id, `${year - 1}-07-01`);
+    const answer = Promise.withResolvers<void>();
+    await page.route("**/api/v1/statistics/finished?*", async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.goto("/journal");
+    const board = shelf(page).getByRole("list").first();
+    await expect(board).toBeVisible();
+    const top = async () => (await board.boundingBox())?.y ?? 0;
+    // The placeholder waits a moment before it shows, but keeps its room.
+    const before = await top();
+    answer.resolve();
+    await expect(shelf(page).getByRole("link")).toHaveCount(3);
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(4);
+  });
+}
+
+test("a link to somebody who has left shows your own year", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.goto("/journal?who=gone");
+  await expect(page.getByText("You read 1 printed")).toBeVisible();
+  await expect(whose(page)).toContainText("Mara");
+});
+
+test("contrast mode keeps the shape of books and board", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await threeKinds(page);
+  await page.goto("/journal");
+  await expect(spine(page, "Dune")).toHaveCSS("border-top-style", "solid");
+  await expect(spine(page, "Dune")).toHaveCSS("border-top-width", "1px");
 });
 
 /** Four books a month, "Book 1" to "Book 48"; those of January are e-books. */

@@ -33,7 +33,13 @@ function MonthFigures({ pages, time }: { pages: number; time: number }) {
   const { t } = useTranslation(["journal", "statistics", "common"]);
   const format = useFormat();
   const [countedPages = 0, countedTime = 0] = useCounted([pages, time]);
-  const listened = listenedAmount(countedTime);
+  const heard = (ms: number) => {
+    const amount = listenedAmount(ms);
+    if (!amount) return "";
+    return amount.unit === "minutes"
+      ? t("common:duration.minutes", { minutes: amount.value })
+      : `${format.number(amount.value)} ${t("common:time.hoursUnit")}`;
+  };
   return (
     <>
       <span className="block min-h-[19px]">
@@ -50,16 +56,12 @@ function MonthFigures({ pages, time }: { pages: number; time: number }) {
         )}
       </span>
       <span className="flex min-h-[19px] items-center justify-center gap-1 whitespace-nowrap">
-        {listened && (
+        {heard(countedTime) && (
           <>
             <Headphones aria-hidden size={14} />
-            <span aria-hidden>
-              {listened.unit === "minutes"
-                ? t("common:duration.minutes", { minutes: listened.value })
-                : `${format.number(listened.value)} ${t("common:time.hoursUnit")}`}
-            </span>
+            <span aria-hidden>{heard(countedTime)}</span>
             <span className="sr-only">
-              {t("shelf.listened", { length: format.length(time) })}
+              {t("shelf.listened", { length: heard(time) })}
             </span>
           </>
         )}
@@ -143,6 +145,8 @@ export function YearShelf({
   }, [kind]);
 
   let step = 0;
+  // A year without books needs no room for them, which would look like a hole.
+  const isEmpty = journal !== undefined && reads.length === 0;
   return (
     <ol
       ref={scroller}
@@ -162,7 +166,7 @@ export function YearShelf({
           >
             <div
               className="relative flex items-end justify-center px-[7px]"
-              style={{ height: 210 * scale }}
+              style={{ height: isEmpty ? 20 : 210 * scale }}
             >
               {reads.length > 0 && (
                 <ul
@@ -212,7 +216,7 @@ export function YearShelf({
               )}
             </div>
             {/* Under the next month's by a hair, which leaves no seam. */}
-            <div className="-mr-px h-2.5 group-last/month:mr-0 bg-linear-to-b from-plank to-plank-shade group-first/month:rounded-l-sm group-last/month:rounded-r-sm" />
+            <div className="-mr-px h-2.5 group-last/month:mr-0 bg-linear-to-b from-plank to-plank-shade group-first/month:rounded-l-sm group-last/month:rounded-r-sm forced-colors:border-y forced-colors:group-first/month:border-l forced-colors:group-last/month:border-r" />
             <div className="sticky inset-x-0 mx-auto w-max min-w-10 px-1.5 pt-[11px] text-ink-muted text-sm leading-[19px] tabular-nums">
               {reads.length > 0 ? (
                 <button
