@@ -903,7 +903,9 @@ test("a message does not take a press meant for a place", async ({ page }) => {
   ).toBeVisible();
   await move();
   await pick(page, "Study");
-  const message = toasts(page).getByRole("listitem").filter({ hasText: "Study" });
+  const message = toasts(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Study" });
   await expect(message).toBeVisible();
   await move();
   const list = page.getByRole("dialog", { name: "Move to" });
@@ -924,4 +926,26 @@ test("a message does not take a press meant for a place", async ({ page }) => {
     return picker.contains(document.elementFromPoint(x, y));
   }, box ?? { x: 0, y: 0, width: 0, height: 0 });
   expect(onTop).toBe(true);
+});
+
+test("the field of a new place goes as its shelf comes", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await page.goto("/library?view=shelves");
+  await expect(shelf(page, "Study")).toBeVisible();
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+  // The places arrive first, the books on the shelves keep the save waiting.
+  await page.route("**/api/v1/books/shelves?**", async (route) => {
+    await promise;
+    await route.continue();
+  });
+  await addPlace(page).click();
+  await typeName(page, "Loft");
+  await expect(heading(page, "Loft")).toBeVisible();
+
+  // Out of sight, but still there to hold the focus.
+  await expect(page.locator(".sr-only").getByRole("textbox")).toHaveCount(1);
+  resolve();
+  await expect(page.getByRole("button", { name: "Rename Loft" })).toBeFocused();
 });
