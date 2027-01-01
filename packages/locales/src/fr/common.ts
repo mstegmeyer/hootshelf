@@ -47,6 +47,9 @@ export default {
     required: "Obligatoire",
   },
   action: {
+    send: "Envoyer",
+    copy: "Copier",
+    copied: "Copié",
     saved: "Enregistré",
     undo: "Annuler",
     undone: "Annulé",

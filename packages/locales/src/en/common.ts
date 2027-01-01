@@ -45,6 +45,9 @@ const common = {
     required: "Required",
   },
   action: {
+    send: "Send",
+    copy: "Copy",
+    copied: "Copied",
     saved: "Saved",
     undo: "Undo",
     undone: "Undone",

@@ -44,6 +44,7 @@ Older versions are described on the
 - **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
 - **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
+- **Wishlist in the phone apps:** before you share it, you see what others will see.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 
 ### Fixed
@@ -58,7 +59,7 @@ The new start page Today shows your book and what needs you. The Journal shows y
 
 People shows who has which book. The library shows your shelves: move books and set up places there.
 
-New colours, and all settings on one page, "You".
+New colours, one settings page. See your wishlist as others do.
 
 ### App stores: Deutsch
 
@@ -68,7 +69,7 @@ Die neue Startseite „Heute“ zeigt dein Buch und was ansteht. Das Journal zei
 
 „Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben, Einstellungen auf Seite „Du“.
+Neue Farben, Seite „Du“. Wunschliste als Vorschau.
 
 ## 1.2.1
 

@@ -14,7 +14,6 @@ export default {
     createFailed: "Le lien n’a pas pu être créé. Réessayez.",
     copyLink: "Copier le lien",
     copyText: "Copier la liste",
-    sendLink: "Envoyer le lien",
     sendText: "Envoyer la liste",
     message: "Ma liste d’envies : {{url}}",
     linkCopied: "Lien copié",
@@ -24,8 +23,6 @@ export default {
     textNotCopied:
       "La liste n’a pas pu être copiée. Elle est sélectionnée : copiez-la vous-même.",
     notLoaded: "Le lien n’a pas pu être chargé.",
-    offline:
-      "Vous êtes hors ligne. Connectez-vous au serveur pour voir ou modifier le lien.",
     switchedOff: "Lien désactivé",
     goingOff: "Votre lien va bientôt être désactivé",
     notSwitchedOff:
@@ -42,6 +39,16 @@ export default {
     title: "Désactiver le lien ?",
     text: "Plus personne ne pourra ouvrir votre liste d’envies avec ce lien. Les livres réservés le restent pour votre foyer.",
     action: "Désactiver le lien",
+  },
+  preview: {
+    open: "Ouverte à toute personne avec le lien",
+    openHint: "Aucun compte n’est nécessaire.",
+    surprise:
+      "Vous ne voyez pas ce que les autres ont réservé. Mieux vaut ne pas ouvrir le lien vous-même.",
+    between: "Ce qui est pris reste entre les autres.",
+    closed: "Personne ne peut l’ouvrir pour l’instant.",
+    find: "Trouver un livre à souhaiter",
+    menu: "Plus pour la liste d’envies",
   },
   mark: {
     take: "Je l’offre",

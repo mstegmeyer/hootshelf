@@ -66,6 +66,7 @@ export default defineConfig({
       "src/features/sync/held.test.ts",
       "src/features/transcripts/found-lines.test.ts",
       "src/features/you/field-saver.test.ts",
+      "src/features/wishlist/wishlist-preview.test.ts",
       "src/features/you/tabs.test.ts",
       "src/theme.test.ts",
       "src/use-colors.test.ts",

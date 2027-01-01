@@ -47,6 +47,9 @@ export default {
     required: "Verplicht",
   },
   action: {
+    send: "Versturen",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
     saved: "Opgeslagen",
     undo: "Ongedaan maken",
     undone: "Ongedaan gemaakt",

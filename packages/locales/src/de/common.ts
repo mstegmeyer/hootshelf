@@ -47,6 +47,9 @@ export default {
     required: "Pflichtfeld",
   },
   action: {
+    send: "Senden",
+    copy: "Kopieren",
+    copied: "Kopiert",
     saved: "Gespeichert",
     undo: "Rückgängig",
     undone: "Rückgängig gemacht",

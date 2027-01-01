@@ -31,6 +31,11 @@ link signed in. Opened signed out, the link shows you what anybody sees.
 app offers "Undo" for ten seconds, and the link works until they are over. Taken
 books stay taken.
 
+In the phone apps, a switch opens and closes the link, and "Undo" takes the
+closing back for ten seconds. "Make a new link" and "Send as text" are behind
+"…". Below, you see the list as a visitor does, without anything about what is
+taken.
+
 The link works only where your server can be reached. For people outside your
 home network, it has to be reachable from the internet, for example through a
 [reverse proxy](Reverse-Proxy.md). If it is not, "Copy as text" ("Send as text"
