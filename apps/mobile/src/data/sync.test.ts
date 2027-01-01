@@ -1917,6 +1917,7 @@ describe("what the runs found", () => {
       coversByTitle: false,
       reopenKeepsReview: false,
       wantOrder: false,
+      compareDetails: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1941,6 +1942,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
 
     h.net.fault = () => "fail";
@@ -1962,6 +1964,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1981,6 +1984,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
 
     const offeringNewerFormat = {
@@ -2014,6 +2018,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -2033,6 +2038,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
 
     h.net.fault = (request) =>
@@ -2055,6 +2061,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -2081,6 +2088,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
 
     await expectSynced(h);
@@ -2101,6 +2109,7 @@ describe("what the runs found", () => {
       coversByTitle: true,
       reopenKeepsReview: true,
       wantOrder: true,
+      compareDetails: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

@@ -36,6 +36,13 @@ import {
 } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import {
+  CompareButton,
+  CompareOffer,
+  ReloadButton,
+  useCanCompare,
+  useCompare,
+} from "./compare-details.tsx";
+import {
   createDetailEditor,
   type DetailEditor,
   type DetailState,
@@ -103,6 +110,8 @@ export function Details({ book }: { book: BookDetail }) {
   const isLeaving = useIsLeaving(book);
   const editable = reachable && !isLeaving;
   const hasNarrators = useSyncState().format >= narratorsFormat;
+  const canCompare = useCanCompare();
+  const compare = useCompare(book);
   const pathname = usePathname();
   const reasonText = useReason();
   const pick = usePickSheet();
@@ -217,6 +226,7 @@ export function Details({ book }: { book: BookDetail }) {
     const { key, kind, value, fixed } = each;
     const typing = state.open?.key === key;
     const error = state.errors[key];
+    const offered = compare.offer(key);
     const otherId =
       error instanceof ApiError && error.code === "isbn_taken"
         ? String(error.details.bookId)
@@ -272,6 +282,20 @@ export function Details({ book }: { book: BookDetail }) {
             )}
           </View>
         )}
+        {offered !== undefined && editable && (
+          <CompareOffer
+            compare={compare}
+            value={shown(key, offered) ?? String(offered)}
+            onTake={() =>
+              void editor.apply(
+                now(),
+                key,
+                Array.isArray(offered) ? offered.join("\n") : String(offered),
+              )
+            }
+            onKeep={() => compare.keep(key)}
+          />
+        )}
       </EditRow>
     );
   };
@@ -313,6 +337,13 @@ export function Details({ book }: { book: BookDetail }) {
             />
           </View>
         )}
+        {/* The catalogues are asked by the saved ISBNs. */}
+        {book.isbns.length > 0 &&
+          (canCompare ? (
+            <CompareButton compare={compare} disabled={!editable} />
+          ) : (
+            <ReloadButton bookId={book.id} disabled={!editable} />
+          ))}
       </Section>
     </View>
   );
