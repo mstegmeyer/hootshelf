@@ -26,7 +26,7 @@ export type Status = (typeof statuses)[number];
 
 /** The change that can still be taken back. */
 type Offer = {
-  before: Pick<CurrentReading, "status"> | null;
+  before: Pick<CurrentReading, "status" | "startedOn"> | null;
   after: CurrentReading;
 };
 
@@ -128,14 +128,25 @@ export function useBookStatus(book: BookDetail) {
     shown?.id === offer.after.id &&
     shown.status === offer.after.status;
 
+  // A page saved since has its own "Undo", which is the one that counts.
+  const isPassed =
+    canUndo &&
+    (shown.page !== offer.after.page || shown.time !== offer.after.time);
+  useEffect(() => {
+    if (isPassed) setOffer(null);
+  }, [isPassed]);
+
   /** Takes a change back, if the status is still the one that it made. */
   const takeBack = async ({ before, after }: Offer) => {
     const plan = undoFinish(before);
     if (!plan) return;
     dropClearing(book.id);
     try {
-      if (plan.kind === "reopen") await correctStatus(after, plan.status);
-      else await clearStatus(book.id, after);
+      if (plan.kind === "reopen") {
+        await correctStatus(after, plan.status);
+        // Being read or not in between may have given it another start day.
+        await putStartDate(before?.startedOn ?? null);
+      } else await clearStatus(book.id, after);
     } catch (error) {
       toast({ message: errorMessage(error as Error), tone: "error" });
     }
@@ -188,6 +199,8 @@ export function useBookStatus(book: BookDetail) {
   const undo = useMutation({ mutationFn: takeBack });
   const pending = change.isPending || finish.isPending || undo.isPending;
 
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   // A second change waits for nothing to be saving; the controls stay enabled
   // so that the keyboard focus stays on them.
   const choose = (status: Status) => {
@@ -217,7 +230,9 @@ export function useBookStatus(book: BookDetail) {
       : finish.isPending
         ? ("read" as const)
         : shown?.status,
-    isSaving: change.isPending || finish.isPending,
+    isSaving: pending,
+    isMenuOpen,
+    setIsMenuOpen,
     failure: change.error ?? finish.error,
     button,
     row,

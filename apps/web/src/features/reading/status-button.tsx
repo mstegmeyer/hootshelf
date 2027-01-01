@@ -6,7 +6,7 @@ import {
   CircleDashed,
   CircleStop,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -32,13 +32,22 @@ const statusIcons = {
 /** Your status as one button; a press lists the statuses. */
 export function StatusButton({
   book,
-  status: { shown, status, isSaving, button, row, choose, clear },
+  status: {
+    shown,
+    status,
+    isSaving,
+    isMenuOpen: open,
+    setIsMenuOpen: setOpen,
+    button,
+    row,
+    choose,
+    clear,
+  },
 }: {
   book: BookDetail;
   status: BookStatus;
 }) {
   const { t } = useTranslation(["reading", "reader", "books"]);
-  const [open, setOpen] = useState(false);
   const reopen = useReopen(book, shown);
   const isCleared = useRef(false);
   const name = status ? t(`statuses.${status}`) : t("book.notSet");

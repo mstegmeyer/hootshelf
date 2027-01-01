@@ -8,6 +8,7 @@ import { useLogged } from "./use-logged";
 export function CurrentPlace({
   book,
   readingId,
+  isWaiting,
   ...listed
 }: Omit<ComponentProps<typeof PageEdge>, "onOpenDialog">) {
   const { page, time } = useLogged(book.id, listed);
@@ -21,6 +22,7 @@ export function CurrentPlace({
       <PageEdge
         {...reached}
         readingId={readingId}
+        isWaiting={isWaiting}
         onOpenDialog={(opener, start) => setDialog({ opener, start })}
       />
       {dialog && (
