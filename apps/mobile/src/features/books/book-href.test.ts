@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import {
   type BookTab,
   bookRoute,
+  noteTab,
   rootPath,
   tabOfPath,
 } from "../shell/chosen-book.ts";
@@ -49,4 +50,15 @@ test("only a book's page is one that can move beside the list", () => {
   expect(bookRoute("people").exec("/people/contacts/c1")).toBeNull();
   expect(bookRoute("people").exec("/people/members/u1")).toBeNull();
   expect(bookRoute("people").exec("/people")).toBeNull();
+});
+
+test("a book opened from a sheet opens in the tab under it", () => {
+  expect(tabOfPath("/edit-book")).toBe("library");
+  noteTab("/journal/want");
+  noteTab("/edit-book");
+  expect(tabOfPath("/edit-book")).toBe("journal");
+  noteTab("/");
+  expect(tabOfPath("/reading-goal")).toBe("today");
+  noteTab("/more/server");
+  expect(tabOfPath("/add-book")).toBe("library");
 });

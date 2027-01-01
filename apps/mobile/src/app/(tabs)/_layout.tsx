@@ -1,3 +1,4 @@
+import { usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,12 +15,20 @@ import {
   usePlayerSession,
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
+import { noteTab } from "../../features/shell/chosen-book.ts";
 import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useStatus } from "../../features/sync/status.ts";
 import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
+
+/** A component of its own, so that no navigation redraws the tabs. */
+function NoteTab() {
+  const pathname = usePathname();
+  useEffect(() => noteTab(pathname), [pathname]);
+  return null;
+}
 
 export default function TabsLayout() {
   const colors = useColors();
@@ -38,6 +47,7 @@ export default function TabsLayout() {
   const needs = useLocalData((db) => todayNeeds(db, today, has).length);
   return (
     <View style={{ flex: 1 }}>
+      <NoteTab />
       <NativeTabs
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}

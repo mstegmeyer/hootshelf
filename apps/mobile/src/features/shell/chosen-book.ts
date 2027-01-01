@@ -23,10 +23,28 @@ const chosen: Record<BookTab, string | null> = {
 const listeners = new Set<() => void>();
 let paneShown = false;
 
-/** The tab that a pathname is in, as `bookHref` decides it. */
+const isBelow = (pathname: string, root: string) =>
+  pathname === root || pathname.startsWith(`${root}/`);
+
+/** The tab whose stack a pathname is a page of; none for a sheet's. */
+const tabOwning = (pathname: string): BookTab | undefined =>
+  pathname === "/" || isBelow(pathname, "/books")
+    ? "today"
+    : tabs.find((tab) => tab !== "today" && isBelow(pathname, rootPath[tab]));
+
+let under: BookTab = "library";
+
+/** Told by the tabs where the app is, to know which of them lies under a sheet. */
+export function noteTab(pathname: string) {
+  // More has no books of its own.
+  under = isBelow(pathname, "/more")
+    ? "library"
+    : (tabOwning(pathname) ?? under);
+}
+
+/** The tab that the books of a pathname open in. */
 export const tabOfPath = (pathname: string): BookTab =>
-  tabs.find((tab) => tab !== "today" && pathname.startsWith(rootPath[tab])) ??
-  "today";
+  tabOwning(pathname) ?? under;
 
 /** The address of a book's page in a tab, with the book's id. */
 export const bookRoute = (tab: BookTab) =>
@@ -68,10 +86,11 @@ export function openLibrary() {
 
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
+  const tab = tabOfPath(from);
   if (paneShown) {
-    chooseBook(tabOfPath(from), id);
+    chooseBook(tab, id);
   } else {
-    router.push(bookHref(from, id));
+    router.push(bookHref(rootPath[tab], id));
   }
 }
 
