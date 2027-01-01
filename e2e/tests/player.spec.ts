@@ -689,6 +689,24 @@ test("listening logs progress while reading", async ({
   ).toContainText("so far, you are listening");
 });
 
+test("the progress on Today goes along with the player", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/today");
+  const progress = page.getByRole("main").getByText(/^0:00:\d\d of /);
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await listen(page);
+  const seek = bar(page).getByRole("slider", { name: "Position in the book" });
+  await seek.press("ArrowRight");
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await bar(page).getByRole("button", { name: "Pause" }).click();
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+});
+
 test("the Reading page resumes the audiobook", async ({
   page,
   audiobookDir,
