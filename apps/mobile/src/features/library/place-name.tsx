@@ -1,15 +1,25 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, TextInput, View } from "react-native";
+import {
+  StyleSheet,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from "react-native";
+import { listLocations } from "../../data/locations.ts";
+import { localDb } from "../../local-db.ts";
 import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocationError } from "../locations/location-error.ts";
 import { addPlace, changePlace } from "../locations/place-changes.ts";
+import { placeNamed } from "../locations/targets.ts";
+import { errorCode } from "../server/call.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { useServerReachable } from "../sync/refresh.ts";
+import { showShelfAt } from "./library-view.ts";
 
 /** A place's name as a field where it stands, saved with Return or on leaving. */
 export function PlaceName({
@@ -25,9 +35,12 @@ export function PlaceName({
   const { t } = useTranslation("locations");
   const locationError = useLocationError();
   const [value, setValue] = useState(name);
+  const input = useRef<TextInputInstance>(null);
   const save = useMutation({
     mutationFn: (next: string) => changePlace(locationId, { name: next }),
     onSuccess: onDone,
+    // Or nothing would let go of the field again.
+    onError: () => input.current?.focus(),
   });
   // Also after Return, which leaves the field.
   const leave = () => {
@@ -41,6 +54,7 @@ export function PlaceName({
   return (
     <View style={styles.name}>
       <TextInput
+        ref={input}
         accessibilityLabel={t("name")}
         value={value}
         onChangeText={setValue}
@@ -74,6 +88,11 @@ export function AddPlace({
   const add = useMutation({
     mutationFn: (name: string) => addPlace(name, parentId),
     onSuccess: () => setValue(""),
+    onError: (error, name) => {
+      if (errorCode(error) !== "location_exists") return;
+      const there = placeNamed(listLocations(localDb), parentId, name);
+      if (there) showShelfAt(there.id);
+    },
   });
   const submit = () => {
     const name = value.trim();

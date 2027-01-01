@@ -116,7 +116,9 @@ export function Shelves({
       return;
     }
     const index = items.findIndex(
-      (item) => item.type === "shelf" && item.shelf.locationId === asked,
+      (item) =>
+        (item.type === "shelf" && item.shelf.locationId === asked) ||
+        (item.type === "room" && item.room.locationId === asked),
     );
     if (index >= 0) list.current?.scrollToIndex({ index, animated: false });
     shelfShown();
