@@ -33,6 +33,7 @@ Older versions are described on the
 - **Imports** on the web are sorted into what is ready, what needs your decision and what cannot be read, and start without waiting for the catalogues. Files go on uploading while you look at other pages.
 - **Connecting a phone** means scanning the code in the web app. An e-reader or an assistant takes three steps there.
 - **Your wishlist** shows what others will see before you share it.
+- **A new library** starts with its first book: search for it, scan a shelf with your phone or bring your e-books.
 - **Settings** are in tabs on one page and save by themselves.
 - **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones, on a card with Undo. Drop a file on the page to add it.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
