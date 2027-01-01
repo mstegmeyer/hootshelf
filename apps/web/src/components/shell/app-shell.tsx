@@ -183,7 +183,7 @@ function Shell() {
       </main>
       <div
         ref={dock}
-        className="width-before-scroll-bar fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
+        className="width-before-scroll-bar fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex max-h-[calc(100dvh-20px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
       >
         <PlayerBar />
         <BottomBar />

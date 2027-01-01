@@ -24,7 +24,7 @@ export function Rail() {
   return (
     <nav
       aria-label={t("nav.main")}
-      className="fixed inset-y-0 left-0 z-20 hidden w-(--sheet-left) flex-col gap-[18px] overflow-y-auto bg-[color-mix(in_srgb,var(--color-room),#000_16%)] pt-[18px] pr-3.5 pb-3.5 pl-[calc(env(safe-area-inset-left)+14px)] text-white md:flex forced-colors:border-r print:hidden [--focus:var(--color-white)]"
+      className="fixed inset-y-0 left-0 z-20 hidden w-(--sheet-left) flex-col gap-[18px] overflow-y-auto bg-[color-mix(in_srgb,var(--color-room),#000_16%)] scroll-pb-44 pt-[18px] pr-3.5 pl-[calc(env(safe-area-inset-left)+14px)] text-white md:flex forced-colors:border-r print:hidden [--focus:var(--color-white)]"
     >
       <Link
         to="/library"
@@ -67,7 +67,8 @@ export function Rail() {
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex flex-col gap-2">
+      {/* In a low window the entries scroll away under it. */}
+      <div className="sticky bottom-0 z-10 -mx-1 mt-auto flex flex-col gap-2 bg-inherit px-1 pt-2 pb-3.5">
         <ActivityPill variant="rail" />
         <AccountMenu variant="rail" />
       </div>

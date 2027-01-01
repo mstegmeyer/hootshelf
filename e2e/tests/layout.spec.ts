@@ -1,4 +1,7 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   admin,
@@ -351,6 +354,67 @@ test("the page's end stays where it is when a message leaves", async ({
   );
   await toTheEnd();
   expect((await edgesOf(last)).bottom).toBeGreaterThan(bottom);
+});
+
+test("the player scrolls where the window is lower than it", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Listen", exact: true }).click();
+  const player = page.getByRole("region", { name: "Audiobook player" });
+  const looking = player.getByRole("button", { name: "Just looking" });
+  await expect(looking).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const { top, bottom } = await edgesOf(player);
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(bottom).toBeLessThan((await edgesOf(menu)).top);
+  expect((await edgesOf(menu)).bottom).toBeLessThanOrEqual(256);
+  await player.getByRole("button", { name: "Pause" }).click();
+  await looking.click();
+  await expect(looking).toBeHidden();
+});
+
+test("the rail's foot stays in sight in a low window", async ({
+  page,
+  ebookDir,
+  isMobile,
+}) => {
+  test.skip(isMobile, "phones have no rail");
+  await setupAdmin(page);
+  await createMember(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "a.epub"),
+    buildEpub({ title: "A", authors: ["Ada"] }),
+  );
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/v1/uploads/import-batch", async (route) => {
+    if (route.request().method() === "POST") await held.promise;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 853, height: 480 });
+  await page.goto("/settings/import-ebooks");
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const pill = rail.getByRole("button", { name: "Importing books" });
+  const account = rail.getByRole("button", { name: /^Account: / });
+  for (const control of [pill, account]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  const locations = rail.getByRole("link", { name: "Locations" });
+  await locations.focus();
+  expect((await edgesOf(locations)).bottom).toBeLessThan(
+    (await edgesOf(pill)).top,
+  );
+  held.resolve();
 });
 
 test("what gets the focus is not behind what stands at the bottom", async ({

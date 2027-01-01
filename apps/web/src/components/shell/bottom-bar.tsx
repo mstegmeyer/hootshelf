@@ -20,7 +20,7 @@ export function BottomBar() {
   return (
     <nav
       aria-label={t("nav.main")}
-      className="flex flex-col gap-1 rounded-[28px] bg-surface/94 p-1.5 shadow-float backdrop-blur-[18px] backdrop-saturate-[1.6] md:hidden forced-colors:border"
+      className="flex shrink-0 flex-col gap-1 rounded-[28px] bg-surface/94 p-1.5 shadow-float backdrop-blur-[18px] backdrop-saturate-[1.6] md:hidden forced-colors:border"
     >
       <ActivityPill variant="bar" />
       <div className="flex gap-1">
