@@ -287,7 +287,16 @@ test("highlighting a passage and sharing it with the household", async ({
   const typed = page.getByLabel("Your note");
   await expect(typed).toBeFocused();
   await page.keyboard.type(" indeed");
-  await popover.getByRole("button", { name: "Green" }).click();
+  // The note is saved while the button is still held down.
+  const green = popover.getByRole("button", { name: "Green" });
+  await green.hover();
+  const saved = page.waitForResponse(
+    (res) => res.request().method() === "PUT" && res.url().includes("/marks/"),
+  );
+  await page.mouse.down();
+  await saved;
+  await expect(typed).not.toHaveAttribute("aria-busy", "true");
+  await page.mouse.up();
   await expect(popover.getByRole("button", { name: "Green" })).toHaveAttribute(
     "aria-pressed",
     "true",

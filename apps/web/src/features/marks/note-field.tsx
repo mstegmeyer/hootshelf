@@ -80,13 +80,21 @@ export function NoteField({
     onClose?.();
   };
 
+  /** Closing moves what is around, which may be what is being pressed. */
+  const afterPress = (then: () => void) => {
+    if (!isPressing.current) return then();
+    window.addEventListener("mouseup", () => setTimeout(then), { once: true });
+  };
+
   const save = async (text: string) => {
     isDone.current = true;
     setSaving(true);
     try {
       await onSave(mark, text.trim() || null);
       refused.delete(mark.id);
-      if (isThere.current) close();
+      afterPress(() => {
+        if (isThere.current) close();
+      });
     } catch (failure) {
       const reason = errorMessage(failure as Error);
       refused.set(mark.id, { text, reason });
@@ -107,17 +115,11 @@ export function NoteField({
     if (!isUntouched(draft)) void save(draft);
     else if (!isPressing.current) close();
     else {
-      // Closing moves what is below, which may be what is being pressed.
-      window.addEventListener(
-        "mouseup",
-        () =>
-          setTimeout(() => {
-            if (isThere.current && field.current !== document.activeElement) {
-              close();
-            }
-          }),
-        { once: true },
-      );
+      afterPress(() => {
+        if (isThere.current && field.current !== document.activeElement) {
+          close();
+        }
+      });
     }
   };
 
