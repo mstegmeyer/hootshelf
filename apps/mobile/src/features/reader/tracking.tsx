@@ -9,6 +9,7 @@ import { logPageReached } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useIsCleared } from "../reading/clear-status.ts";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { markLogged, sendLogged } from "../reading/tracking.ts";
 import { getSession, useSession } from "../session/session.ts";
@@ -41,10 +42,13 @@ export function logTurn(
 
 export function useStartReading(bookId: string) {
   const startReadThrough = useStartReadThrough();
+  const isCleared = useIsCleared();
   return () => {
-    const status = getMyReading(localDb, getSession().user?.id ?? "", bookId)
-      ?.current?.status;
-    if (startReadThrough(bookId) && status === "read") {
+    const userId = getSession().user?.id ?? "";
+    const current = getMyReading(localDb, userId, bookId)?.current;
+    // One that was just cleared goes on instead, as if it never was finished.
+    const readsAgain = current?.status === "read" && !isCleared(current);
+    if (startReadThrough(bookId) && readsAgain) {
       jumpInReader({ fraction: 0 }, false);
     }
   };
@@ -73,9 +77,11 @@ export function StartCapsule({
 }): ReactNode {
   const { t } = useTranslation(["reader", "reading"]);
   const userId = useSession().user?.id ?? "";
-  const status = useLocalData(
-    (db) => getMyReading(db, userId, bookId)?.current?.status,
-  );
+  const current = useLocalData((db) =>
+    getMyReading(db, userId, bookId),
+  )?.current;
+  const isCleared = useIsCleared();
+  const status = current && !isCleared(current) ? current.status : undefined;
   const start = useStartReading(bookId);
   if (status === "reading") return null;
   const label =
