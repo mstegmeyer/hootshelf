@@ -56,7 +56,7 @@ export function PasswordField({
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus={autoFocus}
-            placeholderTextColor={colors.control}
+            placeholderTextColor={colors.inkMuted}
             style={styles.input}
           />
           <Pressable

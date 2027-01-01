@@ -58,7 +58,7 @@ export function SleepMinutes({
             maxLength={3}
             clearTextOnFocus
             placeholder={String(minutes)}
-            placeholderTextColor={colors.control}
+            placeholderTextColor={colors.inkMuted}
             value={typed ?? String(minutes)}
             onFocus={() => setTyped("")}
             onBlur={() => setTyped(null)}

@@ -57,7 +57,7 @@ export function Field({
       <TextInput
         ref={ref}
         accessibilityLabel={required ? `${label}, ${requiredText}` : label}
-        placeholderTextColor={colors.control}
+        placeholderTextColor={colors.inkMuted}
         style={styles.input}
         editable={!disabled}
         {...input}
