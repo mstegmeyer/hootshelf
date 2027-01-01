@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { File, Paths } from "expo-file-system";
-import { router, useLocalSearchParams } from "expo-router";
+import {
+  type NativeStackNavigationProp,
+  router,
+  useLocalSearchParams,
+  useNavigation,
+} from "expo-router";
+import type { ParamListBase } from "expo-router/react-navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -12,7 +18,6 @@ import {
   View,
 } from "react-native";
 import { getBook } from "../../data/library.ts";
-import { thumbnailName, withoutTone } from "../../data/thumbnail-name.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import {
@@ -22,7 +27,7 @@ import {
   useErrorMessage,
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
-import { getSession } from "../session/session.ts";
+import { useAnnounce } from "../shell/announce.tsx";
 import {
   readableColumn,
   readableWidth,
@@ -35,21 +40,15 @@ import { RefusalText, useSheetBottom } from "../shell/sheet.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { refresh, useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { useBookErrorMessage } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
-import {
-  type CoveredBook,
-  coverRequest,
-  createCoverTrial,
-  restoreCover,
-  sendCover,
-} from "./cover-choice.ts";
+import { bookTrial, coverRequest } from "./cover-choice.ts";
 import { type CoverOption, coverOptions } from "./cover-options.ts";
 import { useCoverSources } from "./cover-picker.ts";
+import { usePageScrolled } from "./cover-sight.ts";
 import { Rows } from "./section.tsx";
 import { sourceNames } from "./source-names.ts";
-import { keepThumbnail } from "./thumbnails.ts";
 
 type Listed = Awaited<
   ReturnType<Awaited<ReturnType<Api["metadata"]["covers"]["$get"]>>["json"]>
@@ -68,43 +67,11 @@ const topWidth = 110;
 
 type Option = CoverOption<Item>;
 
-const address = (coverUrl: string | null) => coverUrl && withoutTone(coverUrl);
-
-/** Puts one of the listed covers on the book and tells every list. */
-async function putOnBook(bookId: string, option: Option): Promise<CoveredBook> {
-  if (option.kind === "own") return sendCover(bookId, option.key);
-  return callServer((api) =>
-    api.books[":id"].cover.choose.$post({
-      param: { id: bookId },
-      json: { url: option.key },
-    }),
-  );
-}
-
-/**
- * The cover the book had when the sheet opened, as a file in the cache folder,
- * from where it can be put back. Fetched once, and again after a failure.
- */
-function keeper(coverUrl: string | null) {
-  let kept: Promise<string | null> | undefined;
-  const fetch = async () => {
-    const { server, token } = getSession();
-    if (!coverUrl) return null;
-    const file = new File(Paths.cache, `cover-${thumbnailName(coverUrl)}.jpg`);
-    await File.downloadFileAsync(`${server}${withoutTone(coverUrl)}`, file, {
-      headers: { Authorization: `Bearer ${token}` },
-      idempotent: true,
-    });
-    return file.uri;
-  };
-  return () => {
-    kept ??= fetch().catch((error: unknown) => {
-      kept = undefined;
-      throw error;
-    });
-    return kept;
-  };
-}
+const stateOf = ({ cover }: ReturnType<typeof bookTrial>) => ({
+  pressed: cover.pressed,
+  current: cover.current,
+  touched: cover.touched,
+});
 
 /**
  * "Choose cover": a cover pressed is on the book `bookId` at once, and the
@@ -117,12 +84,18 @@ export function ChooseCoverSheet() {
   const [request] = useState(() => (bookId ? undefined : coverRequest()));
   const colors = useColors();
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["books", "common"]);
+  const { t } = useTranslation(["books", "common", "scan"]);
   const errorMessage = useErrorMessage();
   const bookErrorMessage = useBookErrorMessage();
   const reachable = useServerReachable();
   const { coversByTitle } = useSyncState();
-  const sources = useCoverSources();
+  const [problem, setProblem] = useState<{
+    message: string;
+    settings: boolean;
+  }>();
+  const sources = useCoverSources(setProblem);
+  const isScrolled = usePageScrolled(bookId);
+  const isFull = useIsFullHeight();
   const paneWidth = usePaneWidth();
   const bottom = useSheetBottom();
   const sides = useSheetSides(sheetMargin);
@@ -137,53 +110,35 @@ export function ChooseCoverSheet() {
   const authors = book?.authors ?? candidate?.authors ?? [];
   const [author] = authors;
 
-  const [opened] = useState(() => ({
-    coverUrl: book?.coverUrl ?? null,
-    thumbnailUrl: book?.thumbnailUrl ?? null,
-  }));
-  const [keep] = useState(() => keeper(opened.coverUrl));
+  const [held] = useState(() =>
+    bookId && book ? bookTrial(bookId, book) : undefined,
+  );
+  const opened = held?.opened;
   const [keptUri, setKeptUri] = useState<string | null>(null);
   const [own, setOwn] = useState(
-    picked && "file" in picked ? picked.file : null,
+    held?.own ?? (picked && "file" in picked ? picked.file : null),
   );
   const [failed, setFailed] = useState<string[]>([]);
   const [selected, setSelected] = useState(() => {
     if (picked) return "file" in picked ? picked.file : picked.url;
     return "current";
   });
-  const [tried, setTried] = useState<{ pressed?: string; current?: string }>();
+  const [tried, setTried] = useState(() => held && stateOf(held));
   const [refused, setRefused] = useState<{ key: string; message: string }>();
   const isOpen = useRef(true);
-  // The addresses this sheet knows the book's cover by.
-  const [known] = useState(() => new Set([address(opened.coverUrl)]));
 
-  const [trial] = useState(() => {
-    if (!bookId) return undefined;
-    const settle = async (change: Promise<CoveredBook>) => {
-      const answer = await change;
-      known.add(address(answer.coverUrl));
-      const { server, token } = getSession();
-      // With its thumbnail on the phone, the cover and its colour change
-      // together.
-      if (answer.thumbnailUrl && server && token) {
-        await keepThumbnail(server, token, answer.thumbnailUrl);
-      }
-      await refresh();
-    };
-    const oldCover = async () => {
-      const uri = await keep();
-      setKeptUri(uri);
-      return uri;
-    };
-    const created = createCoverTrial<Option>({
-      // Nothing is tried before the old cover is safe.
-      put: async (option) => {
-        await oldCover();
-        await settle(putOnBook(bookId, option));
+  // Once per trial: the translating functions are new with every drawing, and
+  // attaching again would draw forever.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    isOpen.current = true;
+    if (!held) return;
+    const showKept = () => void held.keep().then(setKeptUri, () => {});
+    held.watch({
+      onChange: () => {
+        setTried(stateOf(held));
+        showKept();
       },
-      restore: async () => settle(restoreCover(bookId, await oldCover())),
-      onChange: () =>
-        setTried({ pressed: created.pressed, current: created.current }),
       onError: (error, option) => {
         const code = errorCode(error);
         const message =
@@ -195,24 +150,17 @@ export function ChooseCoverSheet() {
         else showSnackbar({ message, tone: "error" });
       },
     });
-    return created;
-  });
-
-  useEffect(() => {
-    isOpen.current = true;
-    if (bookId) {
-      keep().then(setKeptUri, () => {});
-    }
+    setTried(stateOf(held));
+    showKept();
     return () => {
       isOpen.current = false;
     };
-  }, [bookId, keep]);
+  }, [held]);
 
-  // A cover that another device gave the book: what is pressed next is sent.
-  const shownAddress = address(book?.coverUrl ?? null);
+  const shownUrl = book?.coverUrl ?? null;
   useEffect(() => {
-    if (trial && !trial.isSending && !known.has(shownAddress)) trial.forget();
-  }, [trial, known, shownAddress]);
+    held?.shows(shownUrl);
+  }, [held, shownUrl]);
 
   const covers = useQuery({
     queryKey: ["covers", isbns, language, title, author],
@@ -237,20 +185,23 @@ export function ChooseCoverSheet() {
     own: ownOption,
   } = coverOptions({
     items: covers.data?.items ?? [],
-    hasCurrent: Boolean(book) || Boolean(request?.suggested.previewUrl),
     currentUrl: request?.suggested.url ?? null,
     own,
     failed,
   });
   const noneFound =
     covers.data && ![...yours, ...others].some(({ kind }) => kind === "found");
-  const pressed = trial ? (tried ? tried.pressed : "current") : selected;
+  const pressed = held ? tried?.pressed : selected;
   const onServer = tried?.current;
-  const isOffline = Boolean(trial) && !reachable;
+  const isOffline = Boolean(held) && !reachable;
+  const isSaved = Boolean(
+    tried?.touched && pressed && onServer === pressed && !refused,
+  );
+  useAnnounce(isSaved && t("common:action.saved"));
 
   const press = (option: Option) => {
     setRefused(undefined);
-    if (trial) return trial.press(option);
+    if (held) return held.cover.press(option);
     setSelected(option.key);
     request?.onPick(
       option.kind === "found"
@@ -262,9 +213,11 @@ export function ChooseCoverSheet() {
   };
 
   const add = (choose: () => Promise<string | null>) => async () => {
+    setProblem(undefined);
     const uri = await choose();
     if (!uri) return;
     setOwn(uri);
+    if (held) held.own = uri;
     press({ key: uri, kind: "own" });
   };
 
@@ -274,9 +227,12 @@ export function ChooseCoverSheet() {
   const column = Math.floor((width - 2 * gap) / 3);
   const coverWidth = column - 2 * (ring + ringGap);
 
-  // Only a phone's sheet of half the height leaves the book's cover in sight.
+  // Only a phone's sheet of half the height, over a page at its top, leaves
+  // the book's cover in sight.
   const hidesBook =
     !book ||
+    isFull ||
+    isScrolled ||
     process.env.EXPO_OS !== "ios" ||
     (Platform.OS === "ios" && Platform.isPad) ||
     paneWidth >= twoPaneMinWidth;
@@ -289,9 +245,13 @@ export function ChooseCoverSheet() {
         title={title}
         authors={authors}
         thumbnailUrl={
-          option.kind === "current" && !isKept ? opened.thumbnailUrl : null
+          option.kind === "current" && !isKept
+            ? (opened?.thumbnailUrl ?? null)
+            : null
         }
-        coverUrl={option.kind === "current" && !isKept ? opened.coverUrl : null}
+        coverUrl={
+          option.kind === "current" && !isKept ? opened?.coverUrl : null
+        }
         previewUrl={
           option.kind === "found"
             ? option.item.previewUrl
@@ -344,7 +304,8 @@ export function ChooseCoverSheet() {
         accessibilityLabel={label(option)}
         accessibilityState={{
           selected: isPressed,
-          busy: Boolean(trial && tried && isPressed && !isSent),
+          busy: Boolean(tried?.touched && isPressed && !isSent),
+          disabled: isOffline,
         }}
         onPress={() => {
           if (!isOffline) press(option);
@@ -353,7 +314,7 @@ export function ChooseCoverSheet() {
       >
         <View style={[styles.ring, isPressed && styles.selected]}>
           {picture(option, coverWidth)}
-          {trial && tried && isPressed && (
+          {tried?.touched && isPressed && (
             <View style={styles.badge}>
               <Ring
                 phase={isSent ? "done" : "working"}
@@ -470,27 +431,60 @@ export function ChooseCoverSheet() {
           <Rows>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: isOffline }}
+              disabled={isOffline}
               onPress={add(sources.fromCamera)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.row,
+                pressed && styles.pressed,
+                isOffline && styles.dimmed,
+              ]}
             >
               <Text style={styles.rowLabel}>{t("form.coverFromCamera")}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ disabled: isOffline }}
+              disabled={isOffline}
               onPress={add(sources.fromPhotos)}
               style={({ pressed }) => [
                 styles.row,
                 styles.separated,
                 pressed && styles.pressed,
+                isOffline && styles.dimmed,
               ]}
             >
               <Text style={styles.rowLabel}>{t("form.coverFromPhotos")}</Text>
             </Pressable>
           </Rows>
+          {problem && <RefusalText message={problem.message} />}
+          {problem?.settings && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void Linking.openSettings()}
+              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+            >
+              <Text style={styles.rowLabel}>{t("scan:openSettings")}</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </ScrollView>
   );
+}
+
+/** Whether the sheet stands at its full height, over the whole page. */
+function useIsFullHeight() {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+  const [isFull, setFull] = useState(false);
+  useEffect(
+    () =>
+      navigation.addListener("sheetDetentChange", ({ data }) =>
+        setFull(data.index === 1),
+      ),
+    [navigation],
+  );
+  return isFull;
 }
 
 const themedStyles = themed((colors) =>

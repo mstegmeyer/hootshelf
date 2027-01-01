@@ -7,8 +7,6 @@ import {
   UIImagePickerPreferredAssetRepresentationMode,
 } from "expo-image-picker";
 import { useTranslation } from "react-i18next";
-import { Linking } from "react-native";
-import { showSnackbar } from "../shell/snackbar.tsx";
 
 const options: ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -32,36 +30,35 @@ const isCameraMissing = (error: unknown) =>
  * A picture from the camera or the photos; each resolves to the file address
  * of the image, or null.
  */
-export function useCoverSources() {
-  const { t } = useTranslation(["books", "common", "scan"]);
+export function useCoverSources(
+  /** Says why there is no picture; `settings` when the phone's can help. */
+  report: (problem: { message: string; settings: boolean }) => void,
+) {
+  const { t } = useTranslation(["books", "common"]);
 
   const takePhoto = async () => {
     const { granted } = await requestCameraPermissionsAsync();
     if (granted) return chosen(await launchCameraAsync(options));
-    showSnackbar({
+    report({
       message: t(
         process.env.EXPO_OS === "android"
           ? "form.cameraDeniedAndroid"
           : "form.cameraDenied",
       ),
-      action: {
-        label: t("scan:openSettings"),
-        onPress: () => void Linking.openSettings(),
-      },
-      tone: "error",
+      settings: true,
     });
     return null;
   };
 
   const guarded = (choose: () => Promise<string | null>) => () =>
     choose().catch((error: unknown) => {
-      showSnackbar({
+      report({
         message: t(
           isCameraMissing(error)
             ? "form.cameraMissing"
             : "common:errors.generic",
         ),
-        tone: "error",
+        settings: false,
       });
       return null;
     });

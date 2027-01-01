@@ -14,13 +14,11 @@ export function coverOptions<
   Item extends { url: string; sameEdition: boolean },
 >({
   items,
-  hasCurrent,
   currentUrl,
   own,
   failed,
 }: {
   items: Item[];
-  hasCurrent: boolean;
   currentUrl: string | null;
   /** The file address of an image taken or picked on the phone. */
   own: string | null;
@@ -33,8 +31,8 @@ export function coverOptions<
     found
       .filter((item) => item.sameEdition === sameEdition)
       .map((item) => ({ key: item.url, kind: "found", item }));
-  const yours: CoverOption<Item>[] = [];
-  if (hasCurrent) yours.push({ key: "current", kind: "current" });
+  // Also without a cover: the first place takes a tried one off again.
+  const yours: CoverOption<Item>[] = [{ key: "current", kind: "current" }];
   const ownOption: CoverOption<Item> | null = own
     ? { key: own, kind: "own" }
     : null;
