@@ -38,6 +38,9 @@ const request = () => ({
   init: { ...outlivesPage.init, signal: AbortSignal.timeout(20_000) },
 });
 
+/** Refused for now: signed out, too slow, or too many requests. */
+const refusedForNow = [401, 408, 429];
+
 type Entries = CurrentReading["entries"];
 
 /** The place of a book while it is moved and saved. */
@@ -157,7 +160,10 @@ export function useMoves({
     outranked,
     toast,
     errorMessage,
-    isFinal: (error: Error) => error instanceof ApiError && error.status < 500,
+    isFinal: (error: Error) =>
+      error instanceof ApiError &&
+      error.status < 500 &&
+      !refusedForNow.includes(error.status),
     retryLabel: t("errors.retry"),
   };
   const [saver] = useState(() => createPlaceSaver<MyReading>(given));

@@ -1876,6 +1876,24 @@ test("a day refused after the last page is said with the finish", async ({
   await expect(card).toContainText("Page 60 of 300");
 });
 
+for (const status of [408, 429]) {
+  test(`a page held off with ${status} is tried again before a status`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    await page.route(
+      progressOf,
+      (route) => route.fulfill({ status, body: "" }),
+      { times: 1 },
+    );
+    await dragEdge(edge(page), 0.1);
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await statusButton(page, "Abandoned").click();
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+    expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+  });
+}
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);
