@@ -26,6 +26,18 @@ export function scrolledTo(
     : Math.min(offset + step, Math.max(offset, most));
 }
 
+/**
+ * Where the page goes on to after a drag that may have left a large title half
+ * folded, or null where it can stay. How high the folded bar is cannot be
+ * known, only that it reaches below the status bar: short of that, back to rest.
+ */
+export function settleAt(
+  { began, offset }: { began: number; offset: number },
+  { rest, statusBar }: { rest: number; statusBar: number },
+): number | null {
+  return offset !== began && offset > rest && offset < -statusBar ? rest : null;
+}
+
 /** Whether a held copy is still on the shelf it was lifted from. */
 export const stillStands = (
   rooms: readonly {

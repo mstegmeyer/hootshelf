@@ -3,6 +3,7 @@ import {
   type Heard,
   heldAfter,
   scrolledTo,
+  settleAt,
   stillStands,
   targetAt,
 } from "./lift.ts";
@@ -171,4 +172,18 @@ test.each<
   ],
 ])("a spine in the air, %s", (_what, moved, over, steps, result) => {
   expect(ending(moved, over, steps)).toBe(result);
+});
+
+test("a drag leaves no title half folded", () => {
+  const bars = { rest: -210, statusBar: 60 };
+  expect(settleAt({ began: -210, offset: -180 }, bars)).toBe(-210);
+  // Past the status bar, the title has folded for sure.
+  expect(settleAt({ began: -210, offset: -60 }, bars)).toBeNull();
+  expect(settleAt({ began: -210, offset: 400 }, bars)).toBeNull();
+  // A page the drag did not move stays where a finger settled it.
+  expect(settleAt({ began: -180, offset: -180 }, bars)).toBeNull();
+  // Without a title that folds, the resting place is the top.
+  expect(
+    settleAt({ began: 40, offset: 0 }, { rest: 0, statusBar: 60 }),
+  ).toBeNull();
 });

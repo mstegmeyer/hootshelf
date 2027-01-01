@@ -22,6 +22,7 @@ import {
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +34,7 @@ import {
   type Heard,
   heldAfter,
   scrolledTo,
+  settleAt,
   stillStands,
   targetAt,
 } from "./lift.ts";
@@ -74,8 +76,9 @@ export function useLift({
   const headerHeight = use(HeaderHeightContext) ?? 0;
   const windowHeight = useWindowDimensions().height;
   // iOS scrolls that much beyond the contents, for the bar below them.
-  const inset = useSafeAreaInsets().bottom;
-  const below = process.env.EXPO_OS === "ios" ? inset : 0;
+  const insets = useSafeAreaInsets();
+  const below = process.env.EXPO_OS === "ios" ? insets.bottom : 0;
+  const still = useReducedMotion();
   const at = { x: useSharedValue(0), y: useSharedValue(0) };
   const root = useRef<ViewInstance>(null);
   const [shelves] = useState(() => new Map<string, ViewInstance>());
@@ -92,6 +95,8 @@ export function useLift({
     headerHeight,
     windowHeight,
     below,
+    statusBar: insets.top,
+    still,
     onDrop,
     onAsk,
   };
@@ -109,6 +114,8 @@ export function useLift({
     /** Its finger has gone while another still rests on the page. */
     letGo: boolean;
     target: string | null;
+    /** How far the page was scrolled as the spine was lifted, and is now. */
+    began: number;
     offset: number;
     time: number;
     frame: number;
@@ -185,6 +192,12 @@ export function useLift({
     if (!row) return;
     cancelAnimationFrame(row.frame);
     drag.current = null;
+    // iOS unfolds or folds a large title only after a scroll by finger.
+    const { list, headerHeight, statusBar, still } = latest.current;
+    const settled = settleAt(row, { rest: -headerHeight, statusBar });
+    if (settled !== null && process.env.EXPO_OS === "ios") {
+      list.current?.scrollToOffset({ offset: settled, animated: !still });
+    }
     setLifted(null);
     setTarget(null);
     if (then === "ask") latest.current.onAsk(row.lifted);
@@ -233,6 +246,7 @@ export function useLift({
     end();
     root.current?.measureInWindow((x, y, width) => {
       const origin = { x, y };
+      const began = page.current.offset ?? restingOffset();
       drag.current = {
         lifted: what,
         id,
@@ -243,7 +257,8 @@ export function useLift({
         moving: false,
         letGo: false,
         target: null,
-        offset: page.current.offset ?? restingOffset(),
+        began,
+        offset: began,
         time: performance.now(),
         frame: requestAnimationFrame(scrollAtEdge),
       };
