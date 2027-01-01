@@ -1,4 +1,4 @@
-import { chapterAt, clock, sleepMinutesLeft } from "@hootshelf/core";
+import { chapterAt, clock } from "@hootshelf/core";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { stillPlayable } from "../../data/open-player.ts";
 import { playerSettings } from "../../data/player-settings.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -51,6 +50,7 @@ import {
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
+import { SleepTool, SpeedTool } from "./player-tools.tsx";
 import { useSmoothTime } from "./smooth-time.ts";
 
 /** The audiobook whose text is open, also when the player is shown again. */
@@ -59,7 +59,6 @@ let readFileId: string | null = null;
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks", "transcripts"]);
-  const format = useFormat();
   const { bookId, fileId } = useLocalSearchParams<{
     bookId?: string;
     fileId?: string;
@@ -129,25 +128,6 @@ export function PlayerScreen() {
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
 
-  const timeLeft = (until: number) =>
-    format.length(sleepMinutesLeft(until, Date.now()) * 60_000);
-  const sleepStatus = () => {
-    const { sleep } = session;
-    if (!sleep) return null;
-    return sleep.kind === "chapter"
-      ? t("player.sleepOnChapter")
-      : t("player.sleepOn", { time: timeLeft(sleep.until) });
-  };
-
-  // The row keeps one line on a phone only with a short text, so the pill
-  // shows just the time left; its accessibility label is the whole sentence.
-  const sleepPill = () => {
-    const { sleep } = session;
-    if (!sleep) return t("player.sleepPill");
-    return sleep.kind === "chapter"
-      ? t("player.sleepChapter")
-      : timeLeft(sleep.until);
-  };
   const chaptersLabel =
     session.line.chapters.length > 0
       ? t("player.chapters")
@@ -294,18 +274,8 @@ export function PlayerScreen() {
         </View>
 
         <View style={styles.pills}>
-          <PillButton
-            symbol="speedometer"
-            label={`${format.number(session.rate)}×`}
-            accessibilityLabel={t("player.speed")}
-            onPress={() => router.push("/player-speed")}
-          />
-          <PillButton
-            symbol="moon.zzz"
-            label={sleepPill()}
-            accessibilityLabel={sleepStatus() ?? t("player.sleep")}
-            onPress={() => router.push("/player-sleep")}
-          />
+          <SpeedTool />
+          <SleepTool />
           {(session.line.chapters.length > 0 || bookmarks.offered) && (
             <PillButton
               symbol="list.bullet"
@@ -427,6 +397,7 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       justifyContent: "center",
+      alignItems: "center",
       gap: 10,
     },
     end: { alignItems: "center", gap: 10 },

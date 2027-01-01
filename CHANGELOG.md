@@ -42,6 +42,7 @@ Older versions are described on the
 - **Today** in the phone apps is the new start page, in place of Reading: the book you are reading with one button to go on, what needs you, your goal and the household.
 - **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
 - **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
+- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 
 ### Fixed
