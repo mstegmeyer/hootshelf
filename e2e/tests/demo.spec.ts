@@ -19,7 +19,8 @@ test("offers the demo accounts on the sign-in page", async ({ page }) => {
   await expect(page.getByText(/^Forgot your password\?/)).toBeVisible();
 
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByText("Dune").first()).toBeVisible();
 });
 
@@ -65,8 +66,9 @@ test("links to the waiting list for a hosted Hootshelf", async ({ page }) => {
 test("explains that a demo password cannot change", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
   // Leaving while the app is still on its way to the library cancels the load in WebKit.
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/account");
   const password = page.getByRole("region", { name: "Password" });
@@ -84,6 +86,8 @@ test("has a person for each language, and keeps a visitor's choice in the browse
 }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Theo" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Bibliothek" })).toBeVisible();
 
   await page.goto("/settings/account");
@@ -106,6 +110,8 @@ test("has a person for each language, and keeps a visitor's choice in the browse
 test("keeps the language new users start with", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/users");
   await expect(
@@ -121,7 +127,8 @@ test("shows wishlist links as on, and nobody can turn them off", async ({
 }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/users");
   await expect(
@@ -134,7 +141,8 @@ test("shows wishlist links as on, and nobody can turn them off", async ({
 test("shows the demo library without first steps", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByText("Dune").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Get started" })).toHaveCount(
@@ -145,20 +153,24 @@ test("shows the demo library without first steps", async ({ page }) => {
 test("shows Mara in the middle of an audiobook", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Mara" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
-  await page.goto("/reading");
-  const card = page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Aesop's Fables" }) });
+  await page.goto("/today");
+  const stage = page.getByRole("region", { name: "Books you are reading" });
   await expect(
-    card.getByRole("button", { name: "Continue listening" }),
+    stage.getByRole("heading", { name: "Aesop's Fables" }),
+  ).toBeVisible();
+  await expect(
+    stage.getByRole("button", { name: "Continue listening" }),
   ).toBeVisible();
 });
 
 test("says what a demo account cannot connect", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Sign in as Ben" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/devices");
   await page.getByRole("button", { name: /^An e-reader/ }).click();
