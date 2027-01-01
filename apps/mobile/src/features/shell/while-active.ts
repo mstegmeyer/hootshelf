@@ -51,3 +51,16 @@ export function afterActive(
     subscription.remove();
   };
 }
+
+/**
+ * Runs `end` for what cannot go on once anything comes in front of the app: a
+ * finger's place changes while the app is pushed away, and a call or the app
+ * switcher may never put it in the background. Returns a function that stops
+ * listening.
+ */
+export function whenInterrupted(end: () => void): () => void {
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state !== "active") end();
+  });
+  return () => subscription.remove();
+}

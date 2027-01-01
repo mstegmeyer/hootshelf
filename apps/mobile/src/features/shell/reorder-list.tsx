@@ -51,6 +51,7 @@ import {
 import { useReorderPage } from "./reorder-scroll.tsx";
 import { PlatformSymbol } from "./symbol.tsx";
 import { TouchHold } from "./touch-hold";
+import { whenInterrupted } from "./while-active.ts";
 
 /** As wide and as high as the "…" button beside it. */
 const handleSize = 44;
@@ -323,6 +324,10 @@ export function ReorderList<T>({
       onPanResponderTerminate: end,
     }),
   ).current;
+
+  // The row goes back, as where the system takes the touch.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `end` is good from any render
+  useEffect(() => whenInterrupted(end), []);
 
   const lost = held !== null && !(draggable && ids.includes(held.id));
   // biome-ignore lint/correctness/useExhaustiveDependencies: `end` is good from any render

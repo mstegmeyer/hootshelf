@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { afterActive, whenActive } from "./while-active.ts";
+import { afterActive, whenActive, whenInterrupted } from "./while-active.ts";
 
 const app = vi.hoisted(() => ({
   currentState: "active",
@@ -84,4 +84,16 @@ it("tells at once, or once the app is back", () => {
   become("background");
   become("active");
   expect(over).toHaveBeenCalledTimes(2);
+});
+
+it("ends a drag once anything comes in front of the app", () => {
+  const end = vi.fn();
+  const stop = whenInterrupted(end);
+  become("active");
+  expect(end).not.toHaveBeenCalled();
+  // A call or the app switcher, which may never put it in the background.
+  become("inactive");
+  expect(end).toHaveBeenCalledOnce();
+  stop();
+  expect(app.listeners.size).toBe(0);
 });

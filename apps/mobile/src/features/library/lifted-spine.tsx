@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import {
-  AppState,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -29,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Room, ShelfCopy } from "../../data/shelves.ts";
 import { feel } from "../shell/feel.ts";
 import { edgeSpeed } from "../shell/reorder.ts";
+import { whenInterrupted } from "../shell/while-active.ts";
 import {
   type Heard,
   heldAfter,
@@ -216,12 +216,7 @@ export function useLift({
   // The page left, or gone.
   useFocusEffect(useCallback(() => () => end(), [end]));
 
-  useEffect(() => {
-    const listener = AppState.addEventListener("change", (state) => {
-      if (state === "background") end();
-    });
-    return () => listener.remove();
-  }, [end]);
+  useEffect(() => whenInterrupted(end), [end]);
 
   const place = (finger: Point, origin: Point) => {
     at.x.value = finger.x - origin.x;
