@@ -213,7 +213,7 @@ const ringSize = 54;
 const ringLine = 5;
 const filling = { duration: 900, easing: Easing.out(Easing.cubic) };
 
-function GoalRing({
+export function GoalRing({
   share,
   isReached,
   isOver,

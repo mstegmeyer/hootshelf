@@ -8,6 +8,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import type { Colors } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { buttonSpring } from "../shell/form-controls.tsx";
 
@@ -24,14 +25,18 @@ export function EdgeBar({
   held,
   place,
   onWidth,
+  colors,
 }: {
   /** How much of the book lies behind the reader, from 0 to 1. */
   share: number;
   held: boolean;
   place: string;
   onWidth: (width: number) => void;
+  /** For a bar on a room, which has colours of its own. */
+  colors?: Colors;
 }) {
-  const styles = useThemed(themedStyles);
+  const themedSheet = useThemed(themedStyles);
+  const styles = colors ? sheet(colors) : themedSheet;
   const swell = useReducedMotion() ? 0 : 8;
   const at = useSharedValue(share);
   const lifted = useSharedValue(0);
@@ -98,7 +103,7 @@ export function EdgeBar({
   );
 }
 
-const themedStyles = themed((colors) =>
+const sheet = (colors: Colors) =>
   StyleSheet.create({
     slot: { height: 8 },
     bar: {
@@ -140,5 +145,6 @@ const themedStyles = themed((colors) =>
       color: colors.onInk,
       fontVariant: ["tabular-nums"],
     },
-  }),
-);
+  });
+
+const themedStyles = themed(sheet);

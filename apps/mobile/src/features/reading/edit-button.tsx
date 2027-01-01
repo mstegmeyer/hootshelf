@@ -7,10 +7,13 @@ export function EditButton({
   label,
   disabled = false,
   onPress,
+  color,
 }: {
   label: string;
   disabled?: boolean;
   onPress: () => void;
+  /** Where the accent colour does not show. */
+  color?: string;
 }) {
   const colors = useColors();
   return (
@@ -25,7 +28,7 @@ export function EditButton({
       <PlatformSymbol
         name="pencil"
         size={20}
-        color={disabled ? colors.control : colors.accent}
+        color={disabled ? colors.control : (color ?? colors.accent)}
       />
     </Pressable>
   );

@@ -1,3 +1,4 @@
+/** The address of a widget's book, in every version of the widget. */
 const bookPage = /^reading\/books\/[\w-]+$/;
 
 /** The app's routes for the QR code, sharing, quick actions and the widget. */
@@ -19,7 +20,8 @@ export function outsideLinkHref(url: string): string | null {
   const [, path = "", query = ""] =
     /^(?:hootshelf:\/\/)?([^?#]*)(?:\?([^#]*))?/i.exec(url) ?? [];
   const route = path.replace(/^\/+|\/+$/g, "");
-  if (bookPage.test(route)) return `/${route}`;
+  // The books of the start page have no "reading" before them any more.
+  if (bookPage.test(route)) return `/${route.slice("reading/".length)}`;
   const names = openRoutes.get(route);
   if (!names) return null;
   const given = new URLSearchParams(query);

@@ -26,6 +26,7 @@ import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { openFromPage } from "../shell/open-from-page.ts";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
+import { takeBackMoreTime, useGivenTime } from "../today/more-time.ts";
 import { Avatar } from "./avatar.tsx";
 import { Folding } from "./folding.tsx";
 import { type CardBox, keptLoans, useKeptLoans } from "./open-loans.ts";
@@ -36,12 +37,17 @@ const coverWidth = 56;
 const openFrom: Record<CardBox, (bookId: string) => void> = {
   people: (id) => openBook(rootPath.people, id),
   person: (id) => openFromPage("people", id),
-  today: (id) => openBook(rootPath.reading, id),
+  today: (id) => openBook(rootPath.today, id),
 };
 
 /** What a card says under "Lena has Dune", and after the book is back. */
-function useWords(loan: LoanItem, daysLate: number) {
-  const { t } = useTranslation(["phone-people", "loans"]);
+function useWords(
+  loan: LoanItem,
+  daysLate: number,
+  box: CardBox,
+  hasMoreTime: boolean,
+) {
+  const { t } = useTranslation(["phone-people", "loans", "today"]);
   const format = useFormat();
   const today = useToday();
   const { title } = loan.book;
@@ -59,6 +65,30 @@ function useWords(loan: LoanItem, daysLate: number) {
     };
   }
   const date = loan.dueOn && format.shortDay(loan.dueOn, today);
+  if (hasMoreTime) {
+    return {
+      heading: isLent
+        ? t("today:needs.hasMore", { name })
+        : t("today:needs.youHaveMore"),
+      line: date ? t("today:needs.dueBack", { title, date }) : "",
+    };
+  }
+  if (box === "today") {
+    const since = format.shortDay(loan.startedOn, today);
+    return {
+      heading: t(isLent ? "today:needs.stillHas" : "today:needs.youStillHave", {
+        name,
+        title,
+      }),
+      line: t("card.late", { count: daysLate }),
+      more: date
+        ? t(isLent ? "today:needs.lentOn" : "today:needs.borrowedOn", {
+            since,
+            due: date,
+          })
+        : undefined,
+    };
+  }
   return {
     heading: isLent
       ? t("card.has", { name, title })
@@ -92,11 +122,19 @@ export function LoanCard({
   waiting?: boolean;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["loans", "phone-people", "sync"]);
+  const { t } = useTranslation([
+    "loans",
+    "phone-people",
+    "sync",
+    "today",
+    "common",
+  ]);
   const { fontScale } = useWindowDimensions();
   const openMenu = useLoanMenu();
   const remind = useShareReminder();
-  const words = useWords(loan, daysLate);
+  const given = useGivenTime(loan.id);
+  const words = useWords(loan, daysLate, box, given !== undefined);
+  const isToday = box === "today";
   const person = useRef<HostInstance>(null);
   const kept = keptLoans[box];
   const { folding } = useKeptLoans(box);
@@ -113,6 +151,7 @@ export function LoanCard({
   const isBack = loan.endedOn !== null;
   const isLent = loan.direction === "lent";
   const isLate = daysLate > 0;
+  // On Today the words stand beside the cover, and the buttons below.
   const textBelow = fontScale > ordinaryTextScale;
   const isStacked = fontScale > largeTextScale;
   // Below each other, a basis would be the button's height.
@@ -141,7 +180,13 @@ export function LoanCard({
       style={isLate && isLent && half}
     />
   );
-  const label = [words.heading, words.line, isMarked && t("sync:waitingMark")]
+  const more = "more" in words ? words.more : undefined;
+  const label = [
+    words.heading,
+    words.line,
+    more,
+    isMarked && t("sync:waitingMark"),
+  ]
     .filter(Boolean)
     .join(", ");
   const said = (
@@ -150,6 +195,7 @@ export function LoanCard({
       <Text style={[styles.line, isLate && !isBack && styles.late]}>
         {words.line}
       </Text>
+      {more !== undefined && <Text style={styles.line}>{more}</Text>}
       {isMarked && <WaitingMark />}
     </>
   );
@@ -210,7 +256,7 @@ export function LoanCard({
               </View>
               <View style={styles.beside}>
                 {!textBelow && text}
-                {!textBelow && !isLate && (
+                {!textBelow && !isLate && !isToday && (
                   <View pointerEvents={takesPresses} style={styles.button}>
                     {button}
                   </View>
@@ -233,13 +279,42 @@ export function LoanCard({
               </Pressable>
             </View>
             {textBelow && text}
-            {(isLate || textBelow) && (
+            {(isLate || textBelow || isToday) && (
               <View
                 pointerEvents={takesPresses}
                 style={[styles.buttons, isStacked && styles.stacked]}
               >
-                {button}
-                {isLate && isLent && (
+                {given === undefined ? (
+                  button
+                ) : (
+                  <RowButton
+                    label={t("common:action.undo")}
+                    accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
+                    onPress={() => takeBackMoreTime(loan)}
+                  />
+                )}
+                {isToday && given === undefined && (
+                  <View
+                    accessibilityElementsHidden={isBack}
+                    importantForAccessibility={
+                      isBack ? "no-hide-descendants" : "auto"
+                    }
+                    pointerEvents={isBack ? "none" : "auto"}
+                    style={isBack && styles.unseen}
+                  >
+                    <RowButton
+                      label={t("today:needs.moreTime")}
+                      accessibilityLabel={`${t("today:needs.moreTime")}, ${loan.book.title}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/more-time",
+                          params: { loanId: loan.id },
+                        })
+                      }
+                    />
+                  </View>
+                )}
+                {!isToday && isLate && isLent && (
                   // Unseen it keeps its room, so that the button beside it stays
                   // as wide.
                   <View

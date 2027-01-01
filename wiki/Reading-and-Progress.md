@@ -3,8 +3,9 @@
 Each person keeps their own reading: want to read, reading, read or abandoned,
 with progress by page or by listening time. Books you read but do not own
 count too. The Reading page shows what you are reading now, your reading list
-and your wishlist (in the phone apps, the wishlist is under **People**). In the phone apps, your reading list and the books you
-finished or stopped reading are on the **Journal** tab, see
+and your wishlist. The phone apps show what you are reading on **Today**, their
+start page, and have the wishlist under **People**. Your reading list and the
+books you finished or stopped reading are on their **Journal** tab, see
 [Statistics](Statistics.md#in-the-phone-apps).
 
 "Add a book" beside "Currently reading" adds a book you start today, and beside

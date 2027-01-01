@@ -2,6 +2,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
+import { todayNeeds } from "../../data/today.ts";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
   hasTabBarAccessory,
@@ -13,13 +14,16 @@ import {
   usePlayerSession,
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
+import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useStatus } from "../../features/sync/status.ts";
 import { useColors } from "../../use-colors.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
 
 export default function TabsLayout() {
   const colors = useColors();
-  const { t } = useTranslation(["common", "people"]);
+  const { t } = useTranslation(["common", "people", "today"]);
   useRefreshTriggers();
   useQuickActionNavigation();
   useLoanReminders();
@@ -29,13 +33,19 @@ export default function TabsLayout() {
   }, []);
   const playing = usePlayerSession() !== null;
   const { lines, badgeColor } = useStatus();
+  const today = useToday();
+  const { has } = useHeld();
+  const needs = useLocalData((db) => todayNeeds(db, today, has).length);
   return (
     <View style={{ flex: 1 }}>
       <NativeTabs
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
-        badgeBackgroundColor={badgeColor}
+        // One colour for every badge: while something needs you, More's dot
+        // takes it too.
+        badgeBackgroundColor={needs > 0 ? colors.amber : badgeColor}
+        badgeTextColor={colors.onAmber}
         backgroundColor={
           process.env.EXPO_OS === "android" ? colors.raised : undefined
         }
@@ -45,6 +55,24 @@ export default function TabsLayout() {
             <MiniPlayerRow />
           </NativeTabs.BottomAccessory>
         )}
+        <NativeTabs.Trigger
+          name="(today)"
+          // The badge alone says nothing to a screen reader.
+          accessibilityLabel={
+            needs > 0 ? t("today:badge", { count: needs }) : t("nav.today")
+          }
+        >
+          <NativeTabs.Trigger.Icon
+            sf={{ default: "book", selected: "book.fill" }}
+            md="menu_book"
+          />
+          <NativeTabs.Trigger.Label>{t("nav.today")}</NativeTabs.Trigger.Label>
+          {needs > 0 && (
+            <NativeTabs.Trigger.Badge selectedBackgroundColor={colors.amber}>
+              {String(needs)}
+            </NativeTabs.Trigger.Badge>
+          )}
+        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="library">
           <NativeTabs.Trigger.Icon
             sf={{ default: "books.vertical", selected: "books.vertical.fill" }}
@@ -52,15 +80,6 @@ export default function TabsLayout() {
           />
           <NativeTabs.Trigger.Label>
             {t("nav.library")}
-          </NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="reading">
-          <NativeTabs.Trigger.Icon
-            sf={{ default: "book", selected: "book.fill" }}
-            md="menu_book"
-          />
-          <NativeTabs.Trigger.Label>
-            {t("nav.reading")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="people">

@@ -7,7 +7,7 @@ describe("outsideLinkHref", () => {
     ["hootshelf:///", "/"],
     ["hootshelf://", "/"],
     ["hootshelf://scan", "/scan"],
-    ["hootshelf://reading/books/0f3c-1a", "/reading/books/0f3c-1a"],
+    ["hootshelf://reading/books/0f3c-1a", "/books/0f3c-1a"],
     [
       fileRouteUrl("player", { bookId: "b2", fileId: "f2" }),
       "/player?bookId=b2&fileId=f2",

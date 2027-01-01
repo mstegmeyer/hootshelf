@@ -3,20 +3,20 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "library" | "reading" | "people" | "journal";
+export type BookTab = "today" | "library" | "people" | "journal";
 
 /** Where each tab begins; its books open below it, see `bookHref`. */
 export const rootPath: Record<BookTab, string> = {
+  today: "/",
   library: "/library",
-  reading: "/reading",
   people: "/people",
   journal: "/journal",
 };
 const tabs = Object.keys(rootPath) as BookTab[];
 
 const chosen: Record<BookTab, string | null> = {
+  today: null,
   library: null,
-  reading: null,
   people: null,
   journal: null,
 };
@@ -25,12 +25,12 @@ let paneShown = false;
 
 /** The tab that a pathname is in, as `bookHref` decides it. */
 export const tabOfPath = (pathname: string): BookTab =>
-  tabs.find((tab) => tab !== "library" && pathname.startsWith(rootPath[tab])) ??
-  "library";
+  tabs.find((tab) => tab !== "today" && pathname.startsWith(rootPath[tab])) ??
+  "today";
 
 /** The address of a book's page in a tab, with the book's id. */
 export const bookRoute = (tab: BookTab) =>
-  new RegExp(`^${rootPath[tab]}/books/([^/]+)$`);
+  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
 
 /** The book each tab shows in its pane, kept while the app runs. */
 export function useChosenBook(tab: BookTab) {
@@ -72,5 +72,16 @@ export function openBook(from: string, id: string) {
     chooseBook(tabOfPath(from), id);
   } else {
     router.push(bookHref(from, id));
+  }
+}
+
+/** Opens the book on Today from a message, which may be pressed in any tab. */
+export function goToBook(id: string) {
+  if (paneShown) {
+    chooseBook("today", id);
+    router.navigate(rootPath.today);
+  } else {
+    // Not a second time if the page is still open there.
+    router.navigate(bookHref(rootPath.today, id));
   }
 }

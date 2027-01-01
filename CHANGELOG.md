@@ -39,6 +39,7 @@ Older versions are described on the
 - **Genres** in the phone apps are added, renamed and deleted in the list itself, also from the filters.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
 - **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
+- **Today** in the phone apps is the new start page, in place of Reading: the book you are reading with one button to go on, what needs you, your goal and the household.
 - **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
 - **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
@@ -49,23 +50,23 @@ Older versions are described on the
 
 ### App stores: English
 
-The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press marks a lent book as returned.
+The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
-The new Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
+The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
 
 People shows who has which book. The library shows your shelves: move books and set up places there.
 
-New colours, calmer cards, and all settings on one page, "You".
+New colours, and all settings on one page, "You".
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rückgängig“ zurück, und ein Tipp markiert ein Buch als zurückgegeben.
+Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
-Das neue Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Die neue Startseite „Heute“ zeigt dein Buch und was ansteht. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 „Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben, ruhigere Karten, alle Einstellungen auf Seite „Du“.
+Neue Farben, Einstellungen auf Seite „Du“.
 
 ## 1.2.1
 
