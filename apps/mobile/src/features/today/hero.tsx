@@ -20,6 +20,7 @@ import { lightColors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
+import { openFind } from "../find/open-find.ts";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { useOpenFile } from "../reader/open-file.ts";
 import { PageEdge } from "../reading/page-edge.tsx";
@@ -289,9 +290,7 @@ function NoBook() {
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          hasWanted
-            ? router.navigate(rootPath.journal)
-            : router.push("/add-book")
+          hasWanted ? router.navigate(rootPath.journal) : openFind()
         }
         style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
       >

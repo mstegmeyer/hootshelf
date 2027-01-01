@@ -52,12 +52,6 @@ export default {
       manualShort: "A mano",
       uploadShort: "Carica",
     },
-    menu: {
-      scan: "Scansiona codici a barre",
-      search: "Cerca",
-      manual: "Inserisci a mano",
-      upload: "Carica un e-book",
-    },
     field: "Titolo, autore o ISBN",
     details: "Genere, serie ed edizione",
     detailsWithoutSeries: "Genere ed edizione",

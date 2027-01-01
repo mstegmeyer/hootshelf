@@ -50,12 +50,6 @@ export default {
       manualShort: "Von Hand",
       uploadShort: "Hochladen",
     },
-    menu: {
-      scan: "Barcodes scannen",
-      search: "Suchen",
-      manual: "Von Hand eingeben",
-      upload: "E-Book hochladen",
-    },
     field: "Titel, Autor oder ISBN",
     details: "Genre, Reihe und Ausgabe",
     detailsWithoutSeries: "Genre und Ausgabe",

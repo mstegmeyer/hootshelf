@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { corners } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { openFind } from "../find/open-find.ts";
 import { useCard } from "../shell/card.ts";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -33,7 +34,7 @@ export function WishlistPreview({
         label={t("preview.find")}
         onPress={() => {
           router.back();
-          router.push("/add-book");
+          openFind();
         }}
       />
     );

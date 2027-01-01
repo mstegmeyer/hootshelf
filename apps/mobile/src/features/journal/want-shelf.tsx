@@ -1,11 +1,12 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { listWanted } from "../../data/reading.ts";
 import { type WantedPlace, wantedPlaces } from "../../data/wanted-places.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { openFind } from "../find/open-find.ts";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { placeNow, stillWanted } from "../reading/still-wanted.ts";
 import { useSession } from "../session/session.ts";
@@ -65,7 +66,7 @@ function usePlaceText() {
 /** The reading list as a shelf to choose the next book from. */
 export function WantShelf() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["journal", "reading"]);
+  const { t } = useTranslation(["journal", "reading", "common"]);
   const format = useFormat();
   const wanted = useWantedBooks();
   const title = t("reading:want.title");
@@ -84,7 +85,13 @@ export function WantShelf() {
       }
     >
       {wanted.length === 0 ? (
-        <Text style={styles.empty}>{t("want.empty")}</Text>
+        <View style={styles.none}>
+          <Text style={styles.empty}>{t("want.empty")}</Text>
+          <TextButton
+            label={t("common:nav.addBook")}
+            onPress={() => openFind()}
+          />
+        </View>
       ) : (
         <CoverRow
           books={wanted.map(({ id, book, place, waiting }) => ({
@@ -103,6 +110,7 @@ export function WantShelf() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    none: { alignItems: "flex-start", gap: 8 },
     empty: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   }),
 );

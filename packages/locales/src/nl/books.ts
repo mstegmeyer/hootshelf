@@ -50,12 +50,6 @@ export default {
       manualShort: "Zelf",
       uploadShort: "Uploaden",
     },
-    menu: {
-      scan: "Barcodes scannen",
-      search: "Zoeken",
-      manual: "Zelf invullen",
-      upload: "Een e-book uploaden",
-    },
     field: "Titel, auteur of ISBN",
     details: "Genre, reeks en editie",
     detailsWithoutSeries: "Genre en editie",

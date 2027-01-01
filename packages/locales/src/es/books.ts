@@ -50,12 +50,6 @@ export default {
       manualShort: "A mano",
       uploadShort: "Subir",
     },
-    menu: {
-      scan: "Escanear códigos de barras",
-      search: "Buscar",
-      manual: "Añadir a mano",
-      upload: "Subir un e-book",
-    },
     field: "Título, autor o ISBN",
     details: "Género, serie y edición",
     detailsWithoutSeries: "Género y edición",

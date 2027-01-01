@@ -1,28 +1,16 @@
-import { normalizeIsbn } from "@hootshelf/core";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
-import { router, Stack, useFocusEffect, usePathname } from "expo-router";
-import { useCallback, useEffect, useRef } from "react";
+import { router, Stack, usePathname } from "expo-router";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  BackHandler,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import type { SearchBarCommands } from "react-native-screens";
-import { type LibraryItem, suggestBooks } from "../../data/library.ts";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import type { LibraryItem } from "../../data/library.ts";
 import { lateBookIds } from "../../data/loans.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
-import { heldBook } from "../books/removal.ts";
+import { openFind } from "../find/open-find.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
-import { NeedsServerHint } from "../server/needs-server.tsx";
-import { useSession } from "../session/session.ts";
 import { useCard } from "../shell/card.ts";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -31,23 +19,16 @@ import {
 import { coverColumns, pageMargin } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
-import { useHeld } from "../sync/held.ts";
 import { NotLoaded } from "../sync/not-loaded.tsx";
-import {
-  useLoadState,
-  usePullToRefresh,
-  useServerReachable,
-} from "../sync/refresh.ts";
-import { LibraryLines } from "../transcripts/library-lines.tsx";
+import { useLoadState, usePullToRefresh } from "../sync/refresh.ts";
 import { BooksAboveSheet } from "./books-above-sheet.tsx";
 import { GridBook } from "./grid-book.tsx";
 import { LibraryHead } from "./library-head.tsx";
 import {
-  changeLibraryQuery,
   clearFilters,
   filterCount,
+  setLibraryText,
   useLibraryQuery,
 } from "./library-query.ts";
 import { useLibraryView } from "./library-view.ts";
@@ -72,131 +53,21 @@ export function LibraryScreen() {
   );
 }
 
-/** The library as covers or as shelves, with the search that both share. */
+/** The library as covers or as shelves. */
 function Library() {
   const styles = useThemed(themedStyles);
-  const colors = useColors();
-  const { t } = useTranslation(["library", "common", "books"]);
-  const query = useLibraryQuery();
+  const { t } = useTranslation(["library", "common"]);
   const view = useLibraryView();
-  const searchBar = useRef<SearchBarCommands>(null);
-  const reachable = useServerReachable();
-
-  // A book's series line ends the search from outside this screen. Typing
-  // the field empty leaves "", which must not reach back into the field.
-  useEffect(() => {
-    if (query.q === undefined) searchBar.current?.clearText();
-  }, [query.q]);
-
-  // Android's Back does not close the search field, which would leave the
-  // query applied with no field to show it: Back ends the search first.
-  const searching = query.q !== undefined;
-  useFocusEffect(
-    useCallback(() => {
-      if (process.env.EXPO_OS !== "android" || !searching) return;
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          searchBar.current?.cancelSearch();
-          changeLibraryQuery({ q: undefined });
-          return true;
-        },
-      );
-      return () => subscription.remove();
-    }, [searching]),
-  );
-
-  const clearSearch = () => {
-    searchBar.current?.clearText();
-    changeLibraryQuery({ q: undefined });
-  };
-
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.library") }} />
-      <Stack.SearchBar
-        ref={searchBar}
-        placeholder={t("searchPlaceholder")}
-        autoCapitalize="none"
-        // Android paints the field in its own colours: white typed text that
-        // vanishes on the light field, and a dim hint and icons. iOS already
-        // reads its own text colour in both appearances, so it keeps that.
-        textColor={process.env.EXPO_OS === "android" ? colors.ink : undefined}
-        hintTextColor={colors.inkMuted}
-        headerIconColor={colors.inkMuted}
-        // Android: no prop colours the magnifier drawn into the hint, which
-        // stays near-white on the light field.
-        shouldShowHintSearchIcon={false}
-        // iOS: keep the field shown under the large title instead of
-        // hiding it until the list is pulled down. "stacked" stops iOS 26
-        // from folding it into the toolbar, which would crowd the buttons.
-        hideWhenScrolling={false}
-        placement="stacked"
-        onChangeText={(event) =>
-          changeLibraryQuery({ q: event.nativeEvent.text })
-        }
-        onCancelButtonPress={() => changeLibraryQuery({ q: undefined })}
-        // Android has no cancel button: closing the search field ends it.
-        onClose={() => changeLibraryQuery({ q: undefined })}
-      />
-      <Toolbar placement="right">
-        <Toolbar.Menu icon="plus" accessibilityLabel={t("common:nav.addBook")}>
-          <Toolbar.MenuAction
-            icon="barcode.viewfinder"
-            onPress={() => router.push("/scan")}
-          >
-            {t("books:add.menu.scan")}
-          </Toolbar.MenuAction>
-          <Toolbar.MenuAction
-            icon="magnifyingglass"
-            disabled={!reachable}
-            onPress={() => router.push("/add-book")}
-          >
-            {t("books:add.menu.search")}
-          </Toolbar.MenuAction>
-          <Toolbar.MenuAction
-            icon="square.and.pencil"
-            disabled={!reachable}
-            onPress={() =>
-              router.push({
-                pathname: "/add-book",
-                params: { tab: "manual" },
-              })
-            }
-          >
-            {t("books:add.menu.manual")}
-          </Toolbar.MenuAction>
-          <Toolbar.MenuAction
-            icon="square.and.arrow.up"
-            disabled={!reachable}
-            onPress={() =>
-              router.push({
-                pathname: "/add-book",
-                params: { tab: "upload" },
-              })
-            }
-          >
-            {t("books:add.menu.upload")}
-          </Toolbar.MenuAction>
-        </Toolbar.Menu>
-      </Toolbar>
       {view === "covers" ? (
-        <Covers
-          onClearAll={() => {
-            clearSearch();
-            changeLibraryQuery({ sort: undefined });
-            clearFilters();
-          }}
-        />
+        <Covers />
       ) : (
         <Shelves
           nothingFound={
             <View style={styles.grid}>
-              <NothingFound
-                message={t("shelves.noMatches")}
-                clearLabel={t("shelves.clearSearch")}
-                onClear={clearSearch}
-              />
+              <NothingFound />
             </View>
           }
           emptyLibrary={
@@ -210,7 +81,7 @@ function Library() {
   );
 }
 
-function Covers({ onClearAll }: { onClearAll: () => void }) {
+function Covers() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
   const query = useLibraryQuery();
@@ -248,18 +119,13 @@ function Covers({ onClearAll }: { onClearAll: () => void }) {
             {(items.length > 0 || isNarrowed) && <LibraryHead />}
           </View>
         }
-        ListEmptyComponent={
-          isNarrowed ? <NothingFits onClear={onClearAll} /> : <EmptyShelf />
-        }
+        ListEmptyComponent={isNarrowed ? <NothingFits /> : <EmptyShelf />}
         ListFooterComponent={
-          <>
-            {items.length > 0 && (
-              <Text style={styles.count}>
-                {t("books", { count: items.length })}
-              </Text>
-            )}
-            <LibraryLines q={query.q ?? ""} />
-          </>
+          items.length > 0 ? (
+            <Text style={styles.count}>
+              {t("books", { count: items.length })}
+            </Text>
+          ) : null
         }
         contentInsetAdjustmentBehavior="automatic"
         // Otherwise a changed filter scrolls to wherever the first book
@@ -280,78 +146,37 @@ function Covers({ onClearAll }: { onClearAll: () => void }) {
   );
 }
 
-/** What to do when the search and the filters leave no book. */
-function NothingFits({ onClear }: { onClear: () => void }) {
+/** What to do when the words and the filters leave no book. */
+function NothingFits() {
   const styles = useThemed(themedStyles);
   const card = useCard();
   const { t } = useTranslation("library");
-  if (!useLibraryQuery().q?.trim()) {
-    return (
-      <View style={[styles.empty, card]}>
-        <Text style={styles.emptyText}>{t("chips.noneFitAll")}</Text>
-        <TextButton label={t("clearAll")} onPress={clearFilters} />
-      </View>
-    );
-  }
   return (
-    <NothingFound
-      message={t("noMatches")}
-      clearLabel={t("clearFilters")}
-      onClear={onClear}
-    />
+    <View style={[styles.empty, card]}>
+      <Text style={styles.emptyText}>{t("chips.noneFitAll")}</Text>
+      <TextButton
+        label={t("clearAll")}
+        onPress={() => {
+          setLibraryText(null);
+          clearFilters();
+        }}
+      />
+    </View>
   );
 }
 
-/** What to do when a search finds no book. */
-function NothingFound({
-  message,
-  clearLabel,
-  onClear,
-}: {
-  message: string;
-  clearLabel: string;
-  onClear: () => void;
-}) {
+/** Shelves on which the words from Find stand no book. */
+function NothingFound() {
   const styles = useThemed(themedStyles);
   const card = useCard();
   const { t } = useTranslation("library");
-  const userId = useSession().user?.id ?? "";
-  const q = useLibraryQuery().q?.trim() ?? "";
-  const reachable = useServerReachable();
   return (
     <View style={[styles.empty, card]}>
-      <Text style={styles.emptyText}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onClear}
-        style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}
-      >
-        <Text style={styles.emptyActionText}>{clearLabel}</Text>
-      </Pressable>
-      <Suggestions q={q} userId={userId} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !reachable }}
-        disabled={!reachable}
-        onPress={() => {
-          const isbn = normalizeIsbn(q);
-          router.push({
-            pathname: "/add-book",
-            params: isbn ? { lookupIsbn: isbn } : { title: q },
-          });
-        }}
-        style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}
-      >
-        <Text
-          style={[
-            styles.emptyActionText,
-            !reachable && styles.emptyActionDisabled,
-          ]}
-        >
-          {t("lookUpInCatalogues", { q })}
-        </Text>
-      </Pressable>
-      {!reachable && <NeedsServerHint />}
+      <Text style={styles.emptyText}>{t("shelves.noMatches")}</Text>
+      <TextButton
+        label={t("shelves.clearSearch")}
+        onPress={() => setLibraryText(null)}
+      />
     </View>
   );
 }
@@ -360,8 +185,7 @@ function NothingFound({
 function EmptyShelf() {
   const styles = useThemed(themedStyles);
   const card = useCard();
-  const { t } = useTranslation(["library", "books"]);
-  const reachable = useServerReachable();
+  const { t } = useTranslation(["library", "common"]);
   return (
     <View style={[styles.empty, card]}>
       <Text style={styles.emptyTitle} accessibilityRole="header">
@@ -373,43 +197,10 @@ function EmptyShelf() {
           onPress={() => router.push("/scan")}
         />
         <SecondaryButton
-          label={t("books:lookup.enterByHand")}
-          disabled={!reachable}
-          onPress={() =>
-            router.push({ pathname: "/add-book", params: { tab: "manual" } })
-          }
+          label={t("common:nav.addBook")}
+          onPress={() => openFind()}
         />
       </View>
-      {!reachable && <NeedsServerHint />}
-    </View>
-  );
-}
-
-/** "Did you mean": books close to a search with a typo, if any. */
-function Suggestions({ q, userId }: { q: string; userId: string }) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
-  const { has } = useHeld();
-  const items = useLocalData((db) => suggestBooks(db, userId, q)).items.filter(
-    ({ id }) => !has(heldBook(id)),
-  );
-  if (items.length === 0) return null;
-  return (
-    <View style={styles.suggestions}>
-      <Text style={styles.emptyText}>{t("didYouMean")}</Text>
-      {items.map((item) => (
-        <Pressable
-          key={item.id}
-          accessibilityRole="button"
-          onPress={() => openBook(rootPath.library, item.id)}
-          style={({ pressed }) => [
-            styles.emptyAction,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.emptyActionText}>{item.title}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -457,15 +248,5 @@ const themedStyles = themed((colors) =>
       marginBottom: 8,
       gap: 8,
     },
-    suggestions: { marginVertical: 8, alignItems: "center" },
-    emptyAction: { minHeight: 44, justifyContent: "center" },
-    emptyActionText: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: colors.accent,
-      textAlign: "center",
-    },
-    emptyActionDisabled: { color: colors.control },
-    pressed: { opacity: 0.7 },
   }),
 );
