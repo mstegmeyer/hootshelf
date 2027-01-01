@@ -173,6 +173,14 @@ export function DialogContent({
             event.preventDefault();
             return;
           }
+          // A field with something in it that Escape empties first.
+          if (
+            target instanceof HTMLElement &&
+            target.hasAttribute("data-keeps-escape")
+          ) {
+            event.preventDefault();
+            return;
+          }
           if (dirty) {
             event.preventDefault();
             setConfirming(true);

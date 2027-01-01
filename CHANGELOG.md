@@ -57,6 +57,7 @@ Older versions are described on the
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
 - **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
+- **Transcripts** have a search field on top, and on the web one button makes one.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.

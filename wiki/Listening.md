@@ -73,9 +73,9 @@ were" returns you.
 ## Search and read along
 
 When an audiobook has a [transcript](Transcripts.md), the player also has
-**Search in audiobook**, which [finds a line](Transcripts.md#searching-for-a-line)
-and plays from there, and **Transcript**, which
-[shows the text](Transcripts.md#reading-along) while you listen.
+**Transcript**, which [shows the text](Transcripts.md#reading-along) while you
+listen, with a field on top that
+[finds a line](Transcripts.md#searching-for-a-line) and plays from there.
 
 ## In the car
 

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { audiobookFixtures, importAudiobook } from "../catalogue.ts";
 import {
   contentsRow,
@@ -58,6 +58,12 @@ async function seedTranscript(page: Page, audiobookDir: string) {
   const fileId = book.files[0]?.id ?? "";
   await storeTranscript(page, fileId, text);
   return { bookId: book.id, fileId };
+}
+
+/** Presses "Remove" in what is folded under "More". */
+async function removeTranscript(dialog: Locator) {
+  await dialog.getByRole("button", { name: "More", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
 }
 
 const undoRemoval = (page: Page) =>
@@ -148,19 +154,28 @@ test("finding a line in an audiobook and playing from it", async ({
   expect(await playedSeconds(page)).toBeLessThan(15);
 
   const player = await controls(page);
-  await player.getByRole("button", { name: "Search in audiobook" }).click();
-  const search = page.getByRole("dialog", { name: "Search in audiobook" });
-  await search
-    .getByRole("searchbox", { name: "A line you remember" })
-    .fill("hinaus");
-  await search.getByRole("button", { name: /Er ging hinaus/ }).click();
+  await player.getByRole("button", { name: "Transcript", exact: true }).click();
+  const field = player.getByRole("searchbox", { name: "Search for a line" });
+  const spoken = player.locator("[data-line]");
+  await expect(spoken).toHaveCount(3);
+  await field.fill("hinaus");
+  await expect(spoken).toHaveCount(0);
+  const hit = player.getByRole("button", { name: /Er ging hinaus/ });
+  await expect(hit).toHaveCount(1);
+  await field.press("Enter");
   await expect.poll(() => playedSeconds(page)).toBeLessThan(5);
   await expect(
     player.getByRole("button", { name: "Back to where you were" }),
   ).toBeVisible();
+  await expect(field).toHaveValue("hinaus");
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await expect(player.locator("[data-line][aria-current=true]")).toHaveText(
+    "Er ging hinaus.",
+  );
 
   const stored = await openTranscript(page, book.id, "Manage transcript");
-  await stored.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeTranscript(stored);
   await expect(undoRemoval(page)).toBeFocused();
   // Leaving the page sends the removal.
   await page.goto("about:blank");
@@ -180,11 +195,11 @@ test("a removed transcript is nowhere to be read, and Undo brings it back", asyn
   const { bookId, fileId } = await seedTranscript(page, audiobookDir);
   const dialog = await openTranscript(page, bookId, "Manage transcript");
   const remove = dialog.getByRole("button", { name: "Remove", exact: true });
-  await remove.click();
+  await removeTranscript(dialog);
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(undoRemoval(page)).toBeFocused();
   await expect(dialog.getByRole("link", { name: /Download/ })).toHaveCount(0);
-  await expect(dialog.getByText(/^With a transcript/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Upload it" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Close" }).click();
   await contentsRow(page, "Audiobook")
@@ -194,11 +209,12 @@ test("a removed transcript is nowhere to be read, and Undo brings it back", asyn
     page.getByRole("menuitem", { name: "Add a transcript" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("menuitem", { name: "Search in audiobook" }),
+    page.getByRole("menuitem", { name: "Search for a line" }),
   ).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Add a transcript" }).click();
 
   await undoRemoval(page).click();
+  await dialog.getByRole("button", { name: "More", exact: true }).click();
   await expect(remove).toBeVisible();
   expect(await storedLines(page, fileId)).toBe(3);
 
@@ -208,7 +224,7 @@ test("a removed transcript is nowhere to be read, and Undo brings it back", asyn
   await page.clock.fastForward(1_000);
   await expect.poll(() => storedLines(page, fileId)).toBeNull();
   await expect(undoRemoval(page)).toHaveCount(0);
-  await expect(dialog.getByText(/^With a transcript/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Upload it" })).toBeVisible();
   // The focus is still in the window.
   await expect(dialog.locator(":focus")).toHaveCount(1);
 });
@@ -220,7 +236,7 @@ test("the lines of a removed transcript leave the Library's search at once", asy
 }) => {
   const { bookId, fileId } = await seedTranscript(page, audiobookDir);
   const dialog = await openTranscript(page, bookId, "Manage transcript");
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeTranscript(dialog);
   await dialog.getByRole("button", { name: "Close" }).click();
 
   // Without loading the page, which would send the removal.
@@ -256,7 +272,7 @@ test("a removal that is refused brings the transcript back and says why", async 
   );
   const dialog = await openTranscript(page, bookId, "Manage transcript");
   const remove = dialog.getByRole("button", { name: "Remove", exact: true });
-  await remove.click();
+  await removeTranscript(dialog);
   await expect(undoRemoval(page)).toBeVisible();
   await page.clock.fastForward(10_000);
   await expect(toasts(page)).toContainText(
@@ -273,7 +289,7 @@ test("a transcript uploaded after a removal is not removed with the old one", as
   const { bookId, fileId } = await seedTranscript(page, audiobookDir);
   const changes = noteChanges(page, /\/transcript$/);
   const dialog = await openTranscript(page, bookId, "Manage transcript");
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeTranscript(dialog);
   await expect(undoRemoval(page)).toBeVisible();
 
   await dialog
@@ -295,7 +311,7 @@ test("a transcript that somebody else stores meanwhile stays", async ({
   await page.clock.install();
   const { bookId, fileId } = await seedTranscript(page, audiobookDir);
   const dialog = await openTranscript(page, bookId, "Manage transcript");
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeTranscript(dialog);
   await expect(undoRemoval(page)).toBeVisible();
   await storeTranscript(page, fileId, oneLine);
 
@@ -316,7 +332,7 @@ test("a new version of an audiobook keeps the transcript it brings", async ({
   const { bookId, fileId } = await seedTranscript(page, audiobookDir);
   const changes = noteChanges(page, /\/transcript$|\/books\/[^/]+\/files$/);
   const dialog = await openTranscript(page, bookId, "Manage transcript");
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeTranscript(dialog);
   await dialog.getByRole("button", { name: "Close" }).click();
 
   await rowAction(page, contentsRow(page, "Audiobook"), "Upload a new version");
@@ -356,4 +372,63 @@ test("adding an audiobook with its transcript", async ({ page }) => {
   await searchLibrary(page, "waldern tiefer schnee");
   await expect(libraryLines(page)).toHaveCount(1);
   await expect(libraryLines(page)).toContainText("0:12");
+});
+
+test("the book's own search opens the paused player at the field", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { bookId } = await seedTranscript(page, audiobookDir);
+  await page.goto(`/books/${bookId}`);
+  await rowAction(page, contentsRow(page, "Audiobook"), "Search for a line");
+  const field = page
+    .getByRole("searchbox", { name: "Search for a line" })
+    .locator("visible=true");
+  await expect(field).toBeFocused();
+  expect(
+    await page
+      .locator("audio")
+      .evaluate((audio: HTMLAudioElement) => audio.paused),
+  ).toBe(true);
+});
+
+test("the next lines move up for those of a removed transcript", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  const snow = `WEBVTT\n\n${[1, 2, 3]
+    .map((at) => `00:00:0${at}.000 --> 00:00:0${at + 1}.000\nSchnee ${at}.\n`)
+    .join("\n")}`;
+  await setupAdmin(page);
+  const books = [];
+  // Two files, as the server refuses the same audio a second time.
+  for (const [name, file] of [
+    ["First Snow", "long.mp3"],
+    ["Second Snow", "chaptered.mp3"],
+  ] as const) {
+    const book = await importAudiobook(page, audiobookDir, name, [file]);
+    await storeTranscript(page, book.files[0]?.id ?? "", snow);
+    books.push(book);
+  }
+  const found = await (
+    await page.request.get("/api/v1/transcripts/search?q=schnee&limit=100")
+  ).json();
+  const shownFirst = books.find(({ id }) => id === found.items[0].bookId);
+
+  const dialog = await openTranscript(
+    page,
+    shownFirst?.id ?? "",
+    "Manage transcript",
+  );
+  await removeTranscript(dialog);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page
+    .getByRole("link", { name: isMobile ? "Library" : /^Library/ })
+    .first()
+    .click();
+  await page
+    .getByRole("searchbox", { name: "Search the library" })
+    .fill("schnee");
+  await expect(libraryLines(page)).toHaveCount(3);
 });

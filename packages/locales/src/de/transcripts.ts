@@ -43,7 +43,6 @@ export default {
   },
   replaceAudiobook:
     "Falls es ein Transkript hat, wird auch das entfernt, außer die neuen Dateien bringen eines mit.",
-  search: "Im Hörbuch suchen",
   searchField: "Eine Stelle, an die du dich erinnerst",
   searchLine: "Nach einer Stelle suchen",
   searchAll: "In Hörbüchern suchen",

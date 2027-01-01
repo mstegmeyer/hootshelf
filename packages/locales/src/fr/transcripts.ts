@@ -43,7 +43,6 @@ export default {
   },
   replaceAudiobook:
     "S’il a une transcription, elle sera aussi supprimée, sauf si les nouveaux fichiers en apportent une.",
-  search: "Rechercher dans le livre audio",
   searchField: "Une phrase dont vous vous souvenez",
   searchLine: "Chercher une phrase",
   searchAll: "Rechercher dans les livres audio",

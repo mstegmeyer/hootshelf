@@ -8,7 +8,6 @@ import {
   Play,
   RotateCcw,
   RotateCw,
-  TextSearch,
   X,
 } from "lucide-react";
 import { Slider } from "radix-ui";
@@ -22,9 +21,11 @@ import { NoteDialog } from "../marks/note-dialog";
 import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
-import { LineSearchDialog } from "../transcripts/line-search-dialog";
 import { useTranscript } from "../transcripts/queries";
-import { ReadAlong } from "../transcripts/read-along";
+import {
+  TranscriptView,
+  useTranscriptPanel,
+} from "../transcripts/transcript-view";
 import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
@@ -216,35 +217,6 @@ function usePlayingTranscript() {
   return useTranscript(playing?.fileId) ?? null;
 }
 
-/** Only for an audiobook with a transcript. */
-function LineSearchButton({ iconOnly = false }: { iconOnly?: boolean }) {
-  const { t } = useTranslation("transcripts");
-  const { playing } = usePlayer();
-  const [open, setOpen] = useState(false);
-  const transcript = usePlayingTranscript();
-  if (!playing || !transcript) return null;
-  return (
-    <>
-      <Button
-        variant="ghost"
-        aria-label={iconOnly ? t("search") : undefined}
-        title={iconOnly ? t("search") : undefined}
-        onClick={() => setOpen(true)}
-        className="gap-1.5 px-2.5"
-      >
-        <TextSearch aria-hidden size={18} />
-        {!iconOnly && t("search")}
-      </Button>
-      {open && (
-        <LineSearchDialog
-          scope={{ fileId: playing.fileId }}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
-}
-
 /** What the bar says instead of the scrubber when the audio cannot play or has ended. */
 function Status({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
@@ -304,7 +276,7 @@ function ReadAlongPanel({
   id: string;
   title: string;
   onClose: (byKeyboard: boolean) => void;
-} & Omit<ComponentProps<typeof ReadAlong>, "className">) {
+} & ComponentProps<typeof TranscriptView>) {
   const { t } = useTranslation("transcripts");
   return (
     <section
@@ -327,7 +299,9 @@ function ReadAlongPanel({
             <X aria-hidden size={20} />
           </button>
         </div>
-        <ReadAlong {...transcript} className="flex-1 border-border border-t" />
+        <div className="flex min-h-0 flex-1 flex-col border-border border-t">
+          <TranscriptView {...transcript} />
+        </div>
       </div>
     </section>
   );
@@ -338,14 +312,13 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
   const { playing } = usePlayer();
   const now = useNow();
   const transcript = usePlayingTranscript();
-  /** The transcript that is open, by its age: one made later does not open by itself. */
-  const [openTranscript, setOpenTranscript] = useState<number | null>(null);
+  const [isReading, setIsReading] = useTranscriptPanel(playing?.fileId, {
+    desktop: true,
+  });
   const readButton = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   if (!now || !playing) return null;
   const { book } = now;
-  const isReading =
-    transcript !== null && openTranscript === transcript.createdAt;
   const bar = (
     <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 md:flex">
       <Link
@@ -385,7 +358,7 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
         <SpeedButton />
         <SleepButton />
         <ChapterList marks={marks} />
-        {transcript && (
+        {(transcript || isReading) && (
           <Button
             ref={readButton}
             variant="ghost"
@@ -393,9 +366,7 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
             title={t("transcripts:readAlong.action")}
             aria-expanded={isReading}
             aria-controls={isReading ? panelId : undefined}
-            onClick={() =>
-              setOpenTranscript(isReading ? null : transcript.createdAt)
-            }
+            onClick={() => setIsReading(!isReading)}
             className="gap-1.5 px-2.5 aria-expanded:bg-accent-tint"
           >
             <Captions aria-hidden size={18} />
@@ -404,7 +375,6 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
             </span>
           </Button>
         )}
-        <LineSearchButton iconOnly />
         <CloseButton />
       </div>
     </div>
@@ -416,9 +386,9 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
           id={panelId}
           title={`${book.title} · ${now.name}`}
           fileId={playing.fileId}
-          createdAt={transcript.createdAt}
+          book={book}
           onClose={(byKeyboard) => {
-            setOpenTranscript(null);
+            setIsReading(false);
             // After a click, Space would open the text again instead of pausing.
             if (byKeyboard) readButton.current?.focus();
           }}
@@ -435,11 +405,14 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
   const [expanded, setExpanded] = useState(false);
   const now = useNow();
   const transcript = usePlayingTranscript();
-  const [openTranscript, setOpenTranscript] = useState<number | null>(null);
+  const [isReading, setIsReading, isAsked] = useTranscriptPanel(
+    playing?.fileId,
+    { desktop: false },
+  );
+  // A search that was asked for opens the sheet with the transcript.
+  if (isAsked && !expanded) setExpanded(true);
   if (!now || !playing) return null;
   const { book } = now;
-  const isReading =
-    transcript !== null && openTranscript === transcript.createdAt;
   return (
     <div className="flex flex-wrap items-center gap-3 px-3 py-2 md:hidden">
       <button
@@ -470,11 +443,9 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
           >
             <ListeningStartBar />
             {isReading ? (
-              <ReadAlong
-                fileId={playing.fileId}
-                createdAt={transcript.createdAt}
-                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-raised px-1.5"
-              />
+              <div className="flex min-h-56 w-full shrink-0 grow basis-0 flex-col overflow-hidden rounded-xl border border-border bg-raised px-1.5">
+                <TranscriptView fileId={playing.fileId} book={book} />
+              </div>
             ) : (
               <Cover book={book} size="page" />
             )}
@@ -490,20 +461,17 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <SleepButton />
               <MarkButton marks={marks} />
               <ChapterList marks={marks} />
-              {transcript && (
+              {(transcript || isReading) && (
                 <Button
                   variant="ghost"
                   aria-pressed={isReading}
-                  onClick={() =>
-                    setOpenTranscript(isReading ? null : transcript.createdAt)
-                  }
+                  onClick={() => setIsReading(!isReading)}
                   className="gap-1.5 px-2.5 aria-pressed:bg-accent-tint"
                 >
                   <Captions aria-hidden size={18} />
                   {t("transcripts:readAlong.action")}
                 </Button>
               )}
-              <LineSearchButton />
             </div>
             <div className="flex w-full flex-wrap items-center justify-between gap-x-4">
               <Link

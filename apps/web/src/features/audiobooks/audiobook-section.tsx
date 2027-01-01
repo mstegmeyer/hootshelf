@@ -12,6 +12,7 @@ import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { useHoldContents } from "../books/hold-removal";
 import { dangerItem, ListRow, rowDetail } from "../books/list-row";
 import {
@@ -22,9 +23,9 @@ import {
 } from "../books/queries";
 import { heldFile } from "../books/removal";
 import { RemoveFileDialog } from "../books/remove-file-dialog";
-import { LineSearchDialog } from "../transcripts/line-search-dialog";
 import { useSendRemoval, useTranscript } from "../transcripts/queries";
 import { TranscriptDialog } from "../transcripts/transcript-dialog";
+import { askForLineSearch } from "../transcripts/transcript-view";
 import type { StagedAudiobook } from "../uploads/queries";
 import { discardUpload, forgetUpload } from "../uploads/upload";
 import { UploadError } from "../uploads/upload-error";
@@ -157,9 +158,9 @@ export function AudiobookRow({
   const { t } = useTranslation(["audiobooks", "books", "transcripts"]);
   const format = useFormat();
   const player = usePlayer();
-  const [dialog, setDialog] = useState<
-    "search" | "transcript" | "replace" | "remove"
-  >();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  const [dialog, setDialog] = useState<"transcript" | "replace" | "remove">();
   const menu = useRef<HTMLButtonElement>(null);
   const isUploading = useUploadRuns().some(
     (run) =>
@@ -170,6 +171,16 @@ export function AudiobookRow({
   const { mustStay } = useHoldContents(book);
   const transcript = useTranscript(file.id);
   const close = () => setDialog(undefined);
+  const searchLines = async () => {
+    const isPlayingThis = player.playing?.fileId === file.id;
+    if (isPlayingThis && player.isPlaying) player.toggle();
+    try {
+      await player.open(book, file.id, { autoplay: false });
+      askForLineSearch(file.id);
+    } catch (error) {
+      toast({ message: errorMessage(error as Error) });
+    }
+  };
   const last = book.copies.length === 0 && book.files.length === 1;
   const facts = [
     t("file.tracks", { count: file.tracks ?? 0 }),
@@ -185,8 +196,8 @@ export function AudiobookRow({
         menu={
           <>
             {transcript && (
-              <DropdownMenuItem onSelect={() => setDialog("search")}>
-                {t("transcripts:search")}
+              <DropdownMenuItem onSelect={() => void searchLines()}>
+                {t("transcripts:searchLine")}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={() => setDialog("transcript")}>
@@ -223,13 +234,6 @@ export function AudiobookRow({
           </span>
         )}
       </ListRow>
-      {dialog === "search" && (
-        <LineSearchDialog
-          scope={{ fileId: file.id }}
-          closeFocus={() => menu.current}
-          onClose={close}
-        />
-      )}
       {dialog === "transcript" && (
         <TranscriptDialog
           book={{

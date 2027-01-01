@@ -43,7 +43,6 @@ export default {
   },
   replaceAudiobook:
     "Si tiene una transcripción, también se quita, salvo que los archivos nuevos traigan una.",
-  search: "Buscar en el audiolibro",
   searchField: "Una frase que recuerdes",
   searchLine: "Buscar una frase",
   searchAll: "Buscar en audiolibros",

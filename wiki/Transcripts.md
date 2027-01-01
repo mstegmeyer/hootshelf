@@ -12,8 +12,10 @@ one to try.
 
 - **In all audiobooks:** search the [Library](Library-and-Places.md). From three
   letters on, lines are listed under **In audiobooks**, below the books.
-- **In one audiobook, in the browser:** choose **Search in audiobook** in the
-  [player](Listening.md).
+- **In one audiobook, in the browser:** open the **Transcript** in the
+  [player](Listening.md) and type into **Search for a line** above it, or choose
+  that in the audiobook's "…" menu on the book's page. Enter plays the first line
+  found, and Escape brings the text back.
 - **In one audiobook, in the phone apps:** open the **Transcript** in the player
   and type into **Search for a line** above it, or choose that in the audiobook's
   "…" menu on the book's page.
@@ -66,18 +68,20 @@ On the book's page in the web app, open the audiobook's "…" menu and choose
   [made yourself](#making-a-transcript-yourself).
 
 Once there is one, the menu has **Manage transcript** instead, where you can
-download, replace or remove it. "Undo" brings a removed one back for ten
-seconds.
+find under **More** how to make it again, upload another, download or remove
+it. "Undo" brings a removed one back for ten seconds.
 
 Everyone in the household can add and remove transcripts, and one is there for
 all. The phone apps use them, but cannot add or remove any.
 
-![The transcript dialog, with the button to upload a file, the two speech models and the button to transcribe in this browser](images/transcript.webp)
+![The transcript dialog, with the one button that makes a transcript](images/transcript.webp)
 
 ### Transcribing in the browser
 
-**Transcribe in this browser** listens to the audiobook on your own device and
-writes the transcript. The audio goes to no other service. It needs:
+**Make a transcript** listens to the audiobook on your own device and writes the
+transcript. It takes the best speech model that runs there and the book's
+language; **Options** has the language, the model and the upload. The audio goes
+to no other service. It needs:
 
 - A current version of Chrome, Safari (26 or later) or Firefox.
 - A graphics chip that the speech model runs on; the dialog says so if yours
@@ -116,7 +120,7 @@ open the dialog again and choose **Continue**; any device in the household that
 the same model runs on can go on. More audiobooks wait in line in the same tab.
 
 To make a finished transcript anew, such as with the other model, choose
-**Transcribe again**. The old transcript stays until the first lines of the new
+**Make it again** under **More**. The old transcript stays until the first lines of the new
 one are saved, and is replaced then.
 
 If it does not start or stops early, see
