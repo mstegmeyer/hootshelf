@@ -317,3 +317,24 @@ test("closed while sending, the message comes as a toast", async ({ page }) => {
   await find(page, "");
   await expect(tray(page)).toHaveCount(0);
 });
+
+test("an Undo in the toast that fails says so and can be tried again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const release = await holdAdds(page);
+  await start(page);
+  await addKept(page, fox);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  release();
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+
+  await page.route("**/api/v1/books/remove", (route) => route.abort(), {
+    times: 1,
+  });
+  await undo.click();
+  await toasts(page).getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => books(page)).toHaveLength(0);
+});

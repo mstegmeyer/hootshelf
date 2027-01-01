@@ -48,6 +48,7 @@ import { EditionChoice } from "./edition-choice";
 import { PlaceChips } from "./place-chips";
 import { canTakeBack, takeBack } from "./take-back";
 import type { KeepAdding, Result } from "./use-keep-adding";
+import { useToastUndo } from "./use-toast-undo";
 
 // A card that was closed and opened again must not send its book twice.
 const sending = new Map<string, Promise<Result>>();
@@ -250,10 +251,13 @@ export function AddCard({
     added: t(`add:${keys.added}`, worded),
   };
 
+  const toastUndo = useToastUndo();
   const remove = async ({ bookId, made }: Result) => {
-    const outcome = await takeBack(bookId, made);
-    await invalidate(queryClient, "bookAdded");
-    return outcome;
+    try {
+      return await takeBack(bookId, made);
+    } finally {
+      await invalidate(queryClient, "bookAdded");
+    }
   };
   const undo = async (done: Result) => {
     const outcome = await remove(done);
@@ -267,7 +271,12 @@ export function AddCard({
     toast({
       message: done.message,
       actions: canTakeBack(done.made)
-        ? [{ label: t("common:action.undo"), onClick: () => void undo(done) }]
+        ? [
+            {
+              label: t("common:action.undo"),
+              onClick: () => toastUndo(() => undo(done)),
+            },
+          ]
         : undefined,
     });
   const refuse = (error: Error) =>
