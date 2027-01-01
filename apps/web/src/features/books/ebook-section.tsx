@@ -26,6 +26,7 @@ import { dangerItem, ListRow, rowDetail } from "./list-row";
 import {
   attachUpload,
   type BookDetail,
+  ebookUploadKey,
   type FileDetail,
   refreshCatalogue,
 } from "./queries";
@@ -56,6 +57,7 @@ export function useEbookUpload(book: BookDetail) {
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
   const upload = useChunkedUpload({
+    mutationKey: ebookUploadKey(book.id),
     fingerprint: ({ file }: { file: File; replace: boolean }) =>
       ebookFingerprint(file),
     upload: ({ file }, options) => uploadEbook(file, options),
@@ -175,7 +177,7 @@ export function EbookRow({
   const { t } = useTranslation(["books", "reader"]);
   const format = useFormat();
   const [removing, setRemoving] = useState(false);
-  const { heldLabel, removeMissingFile } = useHoldContents(book);
+  const { heldLabel, mustStay, removeMissingFile } = useHoldContents(book);
   const held = heldFile(file.id);
   const last = book.copies.length === 0 && book.files.length === 1;
   const read = showRead && isReadableEpub(file);
@@ -225,6 +227,7 @@ export function EbookRow({
               {t("contents.newVersion")}
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={mustStay(held)}
               className={dangerItem}
               onSelect={() =>
                 file.missing ? removeMissingFile(file) : setRemoving(true)

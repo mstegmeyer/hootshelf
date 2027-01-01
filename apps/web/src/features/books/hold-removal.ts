@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import {
   type BookDetail,
   bookQuery,
   type CopyDetail,
+  ebookUploadKey,
   type FileDetail,
   removeFile,
 } from "./queries";
@@ -111,6 +112,17 @@ export function useHoldBooks() {
   };
 }
 
+/** Which of the copies and files takes the book along, while all of them go. */
+export function useLastToGo(book: BookDetail | undefined) {
+  const { subscribe, keys } = useHeldDeletions();
+  const held = useSyncExternalStore(subscribe, keys);
+  return book && lastToGo(book, held);
+}
+
+/** Whether an e-book is on its way, which would be lost without the book. */
+export const useIsUploading = (bookId: string) =>
+  useIsMutating({ mutationKey: ebookUploadKey(bookId) }) > 0;
+
 /** The same for what a book consists of, which can take the book along. */
 export function useHoldContents(book: BookDetail) {
   const { t } = useTranslation("books");
@@ -119,8 +131,9 @@ export function useHoldContents(book: BookDetail) {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const { hold } = useHeld();
-  const { subscribe, keys, sending } = useHeldDeletions();
-  const last = lastToGo(book, useSyncExternalStore(subscribe, keys));
+  const { keys, sending } = useHeldDeletions();
+  const last = useLastToGo(book);
+  const isUploading = useIsUploading(book.id);
   const refresh = () =>
     invalidateHeld(queryClient, "catalogue", queryKeys.books.detail(book.id));
 
@@ -159,6 +172,9 @@ export function useHoldContents(book: BookDetail) {
     /** What takes the place of the thing: that it was `removed`, and the book. */
     heldLabel: (key: HeldKey, removed: string) =>
       key === last ? t("contents.lastRemoved", { removed }) : removed,
+    /** Whether the book would go with the thing while an e-book arrives. */
+    mustStay: (key: HeldKey) =>
+      isUploading && lastToGo(book, new Set([...keys(), key])) !== undefined,
     removeCopy: (copy: CopyDetail) =>
       hold({
         keys: [heldCopy(copy.id)],

@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/cn";
 import {
   AddAudiobookDialog,
   AudiobookRow,
@@ -16,6 +17,7 @@ import { audiobookOf } from "../audiobooks/queries";
 import { AddCopyDialog } from "./copy-dialogs";
 import { CopyRow } from "./copy-row";
 import { EbookRow, ebookFilesOf, useEbookUpload } from "./ebook-section";
+import { useLastToGo } from "./hold-removal";
 import type { BookDetail } from "./queries";
 import { sectionTitle } from "./section-title";
 
@@ -23,6 +25,7 @@ import { sectionTitle } from "./section-title";
 export function CopiesAndFiles({ book }: { book: BookDetail }) {
   const { t } = useTranslation(["books", "audiobooks"]);
   const ebookUpload = useEbookUpload(book);
+  const isGoing = useLastToGo(book) !== undefined;
   const [dialog, setDialog] = useState<"copy" | "audiobook">();
   const close = () => setDialog(undefined);
   const ebooks = ebookFilesOf(book);
@@ -39,7 +42,10 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
         </h2>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="secondary" className={rowButton}>
+            <Button
+              variant="secondary"
+              className={cn(rowButton, isGoing && "invisible")}
+            >
               {t("contents.add")}
               <ChevronDown aria-hidden size={16} />
             </Button>

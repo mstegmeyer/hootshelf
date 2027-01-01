@@ -28,7 +28,7 @@ import { CopiesAndFiles } from "./copies-and-files";
 import { CoverButton, CoverPicker, type PickedCover } from "./cover-picker";
 import { EditBookDialog } from "./edit-book-dialog";
 import { FormatIcon } from "./format-icon";
-import { useHoldBooks } from "./hold-removal";
+import { useHoldBooks, useIsUploading, useLastToGo } from "./hold-removal";
 import {
   type BookDetail,
   bookQuery,
@@ -60,6 +60,9 @@ export function BookPage() {
   const [isLeaving, setIsLeaving] = useState(false);
   const isRemoved = useHeld().has(heldBook(bookId)) && !isLeaving;
   const title = useFocusOnReturn(isRemoved);
+  // What is changed or added now would be lost with it.
+  const isGoing = useLastToGo(book) !== undefined;
+  const isUploading = useIsUploading(bookId);
 
   const toLibrary = (
     <Link {...back} className="mt-2 inline-block font-semibold">
@@ -104,13 +107,15 @@ export function BookPage() {
           {t("page.library")}
         </Link>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setDialog("edit")}
-            className="h-11 min-w-11 cursor-pointer px-2 font-medium text-accent text-base"
-          >
-            {t("page.edit")}
-          </button>
+          {!isGoing && (
+            <button
+              type="button"
+              onClick={() => setDialog("edit")}
+              className="h-11 min-w-11 cursor-pointer px-2 font-medium text-accent text-base"
+            >
+              {t("page.edit")}
+            </button>
+          )}
           <AccountMenu variant="avatar" />
         </div>
       </div>
@@ -129,6 +134,7 @@ export function BookPage() {
         <BookHeader
           titleRef={title}
           book={book}
+          isGoing={isGoing}
           onEdit={() => setDialog("edit")}
           onChooseCover={() => setDialog("cover")}
         />
@@ -144,13 +150,15 @@ export function BookPage() {
         <div className="flex min-w-0 flex-col gap-8 xl:col-start-1">
           <CopiesAndFiles book={book} />
           <Details book={book} />
-          <button
-            type="button"
-            onClick={remove}
-            className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
-          >
-            {t(needsQuestion(books) ? "remove.action" : "remove.actionNow")}
-          </button>
+          {!isUploading && (
+            <button
+              type="button"
+              onClick={remove}
+              className="h-11 cursor-pointer self-start font-medium text-danger text-sm hover:underline"
+            >
+              {t(needsQuestion(books) ? "remove.action" : "remove.actionNow")}
+            </button>
+          )}
         </div>
       </div>
       <BookCoverPicker
@@ -189,11 +197,14 @@ function useFocusOnReturn(isRemoved: boolean) {
 function BookHeader({
   titleRef,
   book,
+  isGoing,
   onEdit,
   onChooseCover,
 }: {
   titleRef: Ref<HTMLHeadingElement>;
   book: BookDetail;
+  /** It is about to leave the library, so nothing of it can be changed. */
+  isGoing: boolean;
   onEdit: () => void;
   onChooseCover: () => void;
 }) {
@@ -219,10 +230,16 @@ function BookHeader({
 
   return (
     <div className="flex min-w-0 gap-4 md:flex-wrap md:gap-7 xl:col-start-1">
-      <div className="flex w-[108px] shrink-0 flex-col items-center gap-0.5 md:w-[180px]">
+      <div
+        inert={isGoing}
+        className="flex w-[108px] shrink-0 flex-col items-center gap-0.5 md:w-[180px]"
+      >
         <CoverButton
           onClick={onChooseCover}
-          badgeClassName="right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11"
+          badgeClassName={cn(
+            "right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11",
+            isGoing && "invisible",
+          )}
         >
           <BookCover
             id={book.id}
@@ -316,7 +333,7 @@ function BookHeader({
             ))}
           </p>
         )}
-        <BookActions book={book} onEdit={onEdit} />
+        <BookActions book={book} isGoing={isGoing} onEdit={onEdit} />
         {book.description && (
           <p className="mt-1.5 max-w-[520px] whitespace-pre-line text-[15px] leading-6">
             {book.description}
@@ -345,9 +362,11 @@ function openable(book: BookDetail) {
  */
 function BookActions({
   book,
+  isGoing,
   onEdit,
 }: {
   book: BookDetail;
+  isGoing: boolean;
   onEdit: () => void;
 }) {
   const { t } = useTranslation("books");
@@ -373,7 +392,7 @@ function BookActions({
       <Button
         variant="secondary"
         onClick={onEdit}
-        className={cn(headerButton, "max-md:hidden")}
+        className={cn(headerButton, "max-md:hidden", isGoing && "invisible")}
       >
         {t("page.editDetails")}
       </Button>

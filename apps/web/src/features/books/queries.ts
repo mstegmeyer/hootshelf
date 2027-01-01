@@ -35,6 +35,9 @@ export type Candidate = Awaited<ReturnType<typeof lookupIsbn>>;
 /** A book of the library that a lookup or upload may belong to. */
 export type BookMatch = Candidate["matches"][number];
 
+/** Of an e-book on its way to the book on its page. */
+export const ebookUploadKey = (bookId: string) => ["ebookUpload", bookId];
+
 /** Gives the book the e-book or audiobook of a finished upload. */
 export const attachUpload = (
   bookId: string,

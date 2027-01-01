@@ -28,7 +28,7 @@ export function CopyRow({
   const [dialog, setDialog] = useState<"returnedOn" | "move">();
   const close = () => setDialog(undefined);
   const giveBack = useCopyReturn(copy);
-  const { heldLabel, removeCopy } = useHoldContents(book);
+  const { heldLabel, mustStay, removeCopy } = useHoldContents(book);
   const held = heldCopy(copy.id);
   const place = copy.location ? (
     <StatusLine icon="location">{formatPath(copy.location.path)}</StatusLine>
@@ -81,6 +81,7 @@ export function CopyRow({
                 {t("copies.move")}
               </DropdownMenuItem>
               <DropdownMenuItem
+                disabled={mustStay(held)}
                 className={dangerItem}
                 onSelect={() => removeCopy(copy)}
               >

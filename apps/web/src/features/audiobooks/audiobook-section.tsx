@@ -12,6 +12,7 @@ import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
+import { useHoldContents } from "../books/hold-removal";
 import { dangerItem, ListRow, rowDetail } from "../books/list-row";
 import {
   attachUpload,
@@ -19,6 +20,7 @@ import {
   type FileDetail,
   refreshCatalogue,
 } from "../books/queries";
+import { heldFile } from "../books/removal";
 import { RemoveFileDialog } from "../books/remove-file-dialog";
 import { LineSearchDialog } from "../transcripts/line-search-dialog";
 import { transcriptQuery } from "../transcripts/queries";
@@ -127,6 +129,7 @@ export function AudiobookRow({
     "search" | "transcript" | "replace" | "remove"
   >();
   const menu = useRef<HTMLButtonElement>(null);
+  const { mustStay } = useHoldContents(book);
   const { data: transcript } = useQuery(transcriptQuery(file.id));
   const close = () => setDialog(undefined);
   const last = book.copies.length === 0 && book.files.length === 1;
@@ -159,6 +162,7 @@ export function AudiobookRow({
               {t("books:contents.newVersion")}
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={mustStay(heldFile(file.id))}
               className={dangerItem}
               onSelect={() => setDialog("remove")}
             >

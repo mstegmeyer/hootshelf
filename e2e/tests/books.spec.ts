@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
+import { buildPdf } from "../../apps/server/src/test/epub.ts";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import {
+  addToBook,
   bookContents,
   contentsRow,
   editDetails,
@@ -277,6 +279,85 @@ test("only the copy removed last takes the book with it", async ({ page }) => {
   await page.clock.fastForward(10_000);
   await expect(rows).toHaveText([/Cellar/]);
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
+
+test("a book that leaves with its last copy cannot be changed until Undo", async ({
+  page,
+  isMobile,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const cellar = await createLocation(page, "Cellar");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, book.id, { locationId: cellar.id });
+  await page.goto(`/books/${book.id}`);
+  const button = (name: string) =>
+    page.getByRole("main").getByRole("button", { name, exact: true });
+  const changes = [button("Add"), button(isMobile ? "Edit" : "Edit details")];
+  const cover = button("Choose cover");
+  const rows = bookContents(page).getByRole("listitem");
+  const cellarRow = rows.filter({ hasText: "Cellar" });
+
+  await rowAction(page, cellarRow, "Remove this copy");
+  await expect(removedCopy(page)).toBeVisible();
+  for (const change of changes) await expect(change).toBeVisible();
+
+  const before = await rows.first().boundingBox();
+  await rowAction(page, rows.first(), "Remove this copy");
+  await expect(removedCopy(page, leavesWithIt)).toBeVisible();
+  for (const change of changes) await expect(change).toHaveCount(0);
+  expect((await rows.first().boundingBox())?.y).toBe(before?.y);
+  // Inert, which the locator does not know.
+  await cover.click({ force: true });
+  await cover.focus();
+  await expect(cover).not.toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await rows.first().getByRole("button").click();
+  for (const change of changes) await expect(change).toBeVisible();
+  await cover.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the last copy stays while an e-book is on its way to the book", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, book.id);
+  const arrive = Promise.withResolvers<void>();
+  await page.route(/\/uploads\/[^/]+\/files/, async (route) => {
+    await arrive.promise;
+    await route.continue();
+  });
+  await page.goto(`/books/${book.id}`);
+  const rows = bookContents(page).getByRole("listitem");
+  const removeBook = page.getByRole("button", { name: "Remove from library" });
+  const chooser = page.waitForEvent("filechooser");
+  await addToBook(page, "Add e-book");
+  await (await chooser).setFiles({
+    name: "dune.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(buildPdf()),
+  });
+  await expect(bookContents(page).getByRole("progressbar")).toBeVisible();
+  await expect(removeBook).toHaveCount(0);
+
+  await rowAction(page, rows.first(), "Remove this copy");
+  await expect(removedCopy(page)).toBeVisible();
+  const more = rows.last().getByRole("button", { name: /^More for / });
+  const removeCopy = page.getByRole("menuitem", { name: "Remove this copy" });
+  await more.click();
+  await expect(removeCopy).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  arrive.resolve();
+  await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+  await expect(removeBook).toBeVisible();
+  await rowAction(page, rows.nth(1), "Remove this copy");
+  await expect(removedCopy(page)).toHaveCount(2);
+  await expect(removedCopy(page, leavesWithIt)).toHaveCount(0);
 });
 
 test("removing the last copy says that the book stays when another was added since", async ({
