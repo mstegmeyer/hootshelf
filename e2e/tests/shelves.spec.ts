@@ -88,3 +88,167 @@ test("a shelf of 800 books draws them as they are reached", async ({
   await page.keyboard.press("ArrowLeft");
   await expect(books.getByRole("link", { name: "Book 799" })).toBeFocused();
 });
+
+/** Where each copy of the book stands, by its id. */
+async function placesOf(page: Page, bookId: string) {
+  const res = await page.request.get(`/api/v1/books/${bookId}`);
+  const book: { copies: { id: string; location: { id: string } | null }[] } =
+    await res.json();
+  return Object.fromEntries(
+    book.copies.map(({ id, location }) => [id, location?.id ?? null]),
+  );
+}
+
+const spineOn = (page: Page, name: string) =>
+  shelf(page, name).getByRole("link", { name: "Dune" });
+
+async function centre(page: Page, name: string) {
+  const box = await shelf(page, name).getByRole("list").boundingBox();
+  if (!box) throw new Error(`no shelf ${name}`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Drags the book's spine with the mouse, or with a finger that rests first. */
+async function drag(page: Page, from: string, to: string, isMobile: boolean) {
+  // It is there late and pushes the shelves down.
+  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
+  const spine = spineOn(page, from);
+  await spine.scrollIntoViewIfNeeded();
+  const box = await spine.boundingBox();
+  if (!box) throw new Error("no spine");
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const end = await centre(page, to);
+  if (!isMobile) {
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    return;
+  }
+  const finger = (point: { x: number; y: number }) => ({
+    pointerType: "touch",
+    pointerId: 7,
+    button: 0,
+    buttons: 1,
+    clientX: point.x,
+    clientY: point.y,
+  });
+  await spine.dispatchEvent("pointerdown", finger(start));
+  // Longer than a finger rests before the book is lifted.
+  await page.waitForTimeout(600);
+  await page.locator("body").dispatchEvent("pointermove", finger(end));
+  await page.locator("body").dispatchEvent("pointerup", finger(end));
+}
+
+test("dragging a spine moves that copy alone, and Undo brings it back", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(
+    isMobile ? { width: 402, height: 2400 } : { width: 1440, height: 1200 },
+  );
+  const { big, study, bedroom, dune, first } = await seed(page);
+  await page.goto("/library?view=shelves");
+  await expect(spineOn(page, "Study")).toBeVisible();
+
+  await drag(page, "Study", "Living room, Big shelf", isMobile);
+  await expect(spineOn(page, "Living room, Big shelf")).toBeVisible();
+  await expect(
+    page.getByText("Dune is now in Living room, Big shelf"),
+  ).toBeVisible();
+  // A drop opens no page.
+  await expect(page).toHaveURL(/\/library/);
+  await expect
+    .poll(async () => (await placesOf(page, dune.id))[first ?? ""])
+    .toBe(big.id);
+  expect(Object.values(await placesOf(page, dune.id))).toContain(bedroom.id);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(spineOn(page, "Study")).toBeVisible();
+  await expect
+    .poll(async () => (await placesOf(page, dune.id))[first ?? ""])
+    .toBe(study.id);
+});
+
+test("a spine moves without dragging, and Undo says what happened since", async ({
+  page,
+}) => {
+  const { big, bedroom, dune, first } = await seed(page);
+  await page.goto("/library?view=shelves");
+
+  await spineOn(page, "Study").focus();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Move or open: Dune" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Move to…" }).click();
+  const window = page.getByRole("dialog", { name: "Move to…" });
+  await window
+    .getByRole("button", { name: "Show what is in Living room" })
+    .click();
+  await window.getByRole("treeitem", { name: "Big shelf" }).click();
+  await expect(spineOn(page, "Living room, Big shelf")).toBeFocused();
+  await expect(page.getByText("Dune is now in")).toBeVisible();
+
+  // Meanwhile somebody moves it on another device.
+  const moved = await page.request.patch(
+    `/api/v1/books/${dune.id}/copies/${first}`,
+    { data: { locationId: bedroom.id } },
+  );
+  expect(moved.ok()).toBe(true);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    page.getByText("Dune was moved or deleted in the meantime."),
+  ).toBeVisible();
+  expect((await placesOf(page, dune.id))[first ?? ""]).toBe(bedroom.id);
+  expect(big.id).not.toBe(bedroom.id);
+});
+
+test("a refused move goes back and says why", async ({ page, isMobile }) => {
+  await page.setViewportSize(
+    isMobile ? { width: 402, height: 2400 } : { width: 1440, height: 1200 },
+  );
+  await seed(page);
+  await page.route("**/copies/*", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: { code: "conflict", message: "No" } },
+    }),
+  );
+  await page.goto("/library?view=shelves");
+  await expect(spineOn(page, "Study")).toBeVisible();
+
+  await drag(page, "Study", "Living room, Big shelf", isMobile);
+  await expect(page.getByText("Dune could not be moved.")).toBeVisible();
+  await expect(spineOn(page, "Study")).toBeVisible();
+});
+
+test("books chosen on the shelves move from the place that is filtered", async ({
+  page,
+}) => {
+  const { study, big, bedroom, dune, first } = await seed(page);
+  await createBook(page, { title: "Emma", copy: { locationId: study.id } });
+  await page.goto(`/library?view=shelves&location=${study.id}`);
+  await expect(shelf(page, "Study").getByRole("link")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await expect(bar).toContainText("2 selected");
+  // The choice stays when the view changes.
+  await page.getByRole("button", { name: "Covers" }).click();
+  await expect(bar).toContainText("2 selected");
+  await page.getByRole("button", { name: "Shelves" }).click();
+  await bar.getByRole("button", { name: "Move…" }).click();
+  const window = page.getByRole("dialog", { name: "Move books" });
+  await window.getByRole("button", { name: "Move to" }).click();
+  await page.getByRole("treeitem", { name: "No location" }).click();
+  await window.getByRole("button", { name: "Move", exact: true }).click();
+
+  await expect(page.getByText("Moved 2 books.").first()).toBeVisible();
+  const places = await placesOf(page, dune.id);
+  expect(places[first ?? ""]).toBeNull();
+  expect(Object.values(places)).toContain(bedroom.id);
+  expect(big.id).toBeTruthy();
+});

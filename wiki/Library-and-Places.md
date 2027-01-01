@@ -15,6 +15,10 @@ On the shelves every copy stands in its place, by author and title. A lent book
 leaves a gap with the name of who has it. E-books and audiobooks without a
 printed copy have a shelf of their own.
 
+Drag a spine to another shelf to move that copy; on a touch screen, hold it
+until it lifts. Without dragging, right-click the spine or press the context
+menu key. "Undo" takes a move back.
+
 The search looks at titles, authors, narrators, series and ISBNs. In the
 browser, the / key goes to the search field. When no book matches, "Did you
 mean" names books with a similar title or author, and "Look up … in the

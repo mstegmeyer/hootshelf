@@ -1,12 +1,30 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent } from "../../components/ui/dialog";
+import { useDrag } from "../../lib/drag";
 import { useHeldDeletions } from "../../lib/held";
+import { readLatest, rememberPlace } from "../locations/latest";
+import { PlaceList } from "../locations/place-list";
 import { locationsQuery } from "../locations/queries";
 import type { BookSelection } from "./book-views";
 import { shelvesQuery } from "./queries";
 import type { LibraryFilters } from "./search";
-import { ShelfRow, useShelfName } from "./shelf";
-import { shelfBooks, shelvesOf, withoutHeld } from "./shelves";
+import { type ShelfActions, ShelfRow, useShelfName } from "./shelf";
+import {
+  type Shelf,
+  type ShelfSpine,
+  shelfBooks,
+  shelvesOf,
+  withoutHeld,
+} from "./shelves";
+import { type Move, useMoveCopy } from "./use-move-copy";
 
 /** The shelves to draw and their books, without what is about to go. */
 export function useShelves(filters: LibraryFilters, enabled: boolean) {
@@ -37,31 +55,132 @@ export function useShelves(filters: LibraryFilters, enabled: boolean) {
   };
 }
 
+/** Somewhere to drag a book to that is to have no place. */
+const noPlaceShelf: Shelf = {
+  kind: "unplaced",
+  place: null,
+  path: [],
+  count: 0,
+  spines: [],
+};
+
 export function ShelvesView({
   shelves,
   selection,
   busy,
+  onSelect,
 }: {
-  shelves: ReturnType<typeof shelvesOf>;
+  shelves: Shelf[];
   selection?: BookSelection;
   /** Whether others are on their way. */
   busy: boolean;
+  /** Starts the selection with this book. */
+  onSelect: (bookId: string) => void;
 }) {
   const nameOf = useShelfName();
+  const move = useMoveCopy();
+  const [moving, setMoving] = useState<Omit<Move, "to">>();
+  const [focus, setFocus] = useState<{ copyId: string; to: string | null }>();
+  const onFocused = useCallback(() => setFocus(undefined), []);
+
+  /** Found by its copy: an answer may have moved the others meanwhile. */
+  const moveOf = (copyId: string) => {
+    for (const shelf of shelves) {
+      const spine = shelf.spines.find((spine) => spine.copyId === copyId);
+      if (!spine) continue;
+      const { id: bookId, title } = spine.book;
+      return { bookId, copyId, title, from: shelf.place?.id ?? null };
+    }
+  };
+  const drag = useDrag({
+    onDrop: (copyId, target) => {
+      const moved = moveOf(copyId);
+      const to = target === "unplaced" ? null : target;
+      if (moved && moved.from !== to) void move({ ...moved, to });
+    },
+  });
+  const { dragging, cancel } = drag;
+  const isGone = dragging !== null && !moveOf(dragging);
+  useEffect(() => {
+    if (isGone) cancel();
+  }, [isGone, cancel]);
+
+  const actions: ShelfActions = {
+    dragging,
+    over: drag.over,
+    itemProps: (copyId) => drag.itemProps(copyId, { hold: true }),
+    targetProps: drag.targetProps,
+    onMoveTo: ({ copyId }: ShelfSpine) => {
+      if (copyId) setMoving(moveOf(copyId));
+    },
+    onSelect,
+    focus,
+    onFocused,
+  };
+  const offersNoPlace =
+    dragging !== null && !shelves.some(({ kind }) => kind === "unplaced");
+
   return (
     <div
       aria-busy={busy || undefined}
       className="flex flex-wrap gap-x-11 gap-y-9"
     >
-      {shelves.map((shelf) => {
+      {(offersNoPlace ? [...shelves, noPlaceShelf] : shelves).map((shelf) => {
         const key = `${shelf.kind}:${shelf.place?.id ?? ""}`;
         return shelf.kind === "heading" ? (
           <Heading key={key} name={nameOf(shelf)} count={shelf.count} />
         ) : (
-          <ShelfRow key={key} shelf={shelf} selection={selection} />
+          <ShelfRow
+            key={key}
+            shelf={shelf}
+            selection={selection}
+            actions={actions}
+          />
         );
       })}
+      <MoveToDialog
+        from={moving?.from}
+        open={moving !== undefined}
+        onClose={() => setMoving(undefined)}
+        onChoose={(to) => {
+          setMoving(undefined);
+          rememberPlace(to);
+          if (!moving || moving.from === to) return;
+          setFocus({ copyId: moving.copyId, to });
+          void move({ ...moving, to });
+        }}
+      />
     </div>
+  );
+}
+
+function MoveToDialog({
+  from,
+  open,
+  onClose,
+  onChoose,
+}: {
+  from?: string | null;
+  open: boolean;
+  onClose: () => void;
+  onChoose: (locationId: string | null) => void;
+}) {
+  const { t } = useTranslation("library");
+  const { data: locations = [] } = useQuery(locationsQuery);
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent title={t("shelves.moveTo")}>
+        <PlaceList
+          inline
+          label={t("shelves.moveTo")}
+          places={locations}
+          chosen={from ?? ""}
+          none={{ label: t("shelves.withoutPlace") }}
+          latest={readLatest()}
+          onChoose={(id) => onChoose(id || null)}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 

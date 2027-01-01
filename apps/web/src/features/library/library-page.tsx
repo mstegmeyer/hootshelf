@@ -317,6 +317,7 @@ export function LibraryPage() {
             shelves={shelved.shelves}
             selection={selecting.selection}
             busy={shelved.isWaiting}
+            onSelect={(id) => selecting.choose([id])}
           />
         )
       ) : (

@@ -1,6 +1,14 @@
 import { isOverdue, spineSize } from "@hootshelf/core";
-import { Inbox, type LucideIcon, MapPin, TabletSmartphone } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import {
+  Ellipsis,
+  Inbox,
+  type LucideIcon,
+  MapPin,
+  TabletSmartphone,
+} from "lucide-react";
+import {
+  type ComponentProps,
   type KeyboardEvent,
   useEffect,
   useLayoutEffect,
@@ -8,6 +16,12 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import { useToday } from "../../lib/use-today";
 import { Spine } from "../books/spine";
@@ -42,12 +56,28 @@ const icons: Partial<Record<Shelf["kind"], LucideIcon>> = {
   files: TabletSmartphone,
 };
 
+/** What dragging and the menu of a spine need from the view. */
+export type ShelfActions = {
+  /** The copy that hangs on the pointer. */
+  dragging: string | null;
+  over: string | null;
+  itemProps: (copyId: string) => ComponentProps<"a">;
+  targetProps: (key: string) => object;
+  onMoveTo: (spine: ShelfSpine, from: string | null) => void;
+  onSelect: (bookId: string) => void;
+  /** The copy that was just moved without dragging, which takes the focus. */
+  focus?: { copyId: string; to: string | null };
+  onFocused: () => void;
+};
+
 export function ShelfRow({
   shelf,
   selection,
+  actions,
 }: {
   shelf: Shelf;
   selection?: BookSelection;
+  actions: ShelfActions;
 }) {
   const { t } = useTranslation("library");
   const name = useShelfName()(shelf);
@@ -60,6 +90,22 @@ export function ShelfRow({
   const board = useRef<HTMLUListElement>(null);
   const rest = useRef<HTMLLIElement>(null);
   const toFocus = useRef<number>(undefined);
+  /** The key of the spine whose menu is open. */
+  const [menu, setMenu] = useState<string>();
+  const navigate = useNavigate();
+  const placeId = shelf.place?.id ?? null;
+  const dropKey = shelf.kind === "files" ? undefined : (placeId ?? "unplaced");
+
+  const { focus, onFocused } = actions;
+  useEffect(() => {
+    if (!focus || focus.to !== placeId || shelf.kind === "files") return;
+    const index = spines.findIndex(({ copyId }) => copyId === focus.copyId);
+    if (index < 0) return;
+    toFocus.current = index;
+    setAt(index);
+    setDrawn((drawn) => Math.max(drawn, index + 1));
+    onFocused();
+  }, [focus, onFocused, placeId, shelf.kind, spines]);
 
   useEffect(() => {
     const element = rest.current;
@@ -107,6 +153,7 @@ export function ShelfRow({
 
   return (
     <section
+      {...(dropKey && actions.targetProps(dropKey))}
       aria-label={name}
       className="flex min-w-[min(100%,330px)] max-w-full flex-[1_1_auto] flex-col justify-end"
       style={{
@@ -128,14 +175,28 @@ export function ShelfRow({
         ref={board}
         aria-label={`${name}, ${count}`}
         onKeyDown={walk}
-        className="flex min-h-[236px] items-end gap-0.5 overflow-x-auto overflow-y-hidden rounded-t-[14px] px-2.5 pt-[22px] [scrollbar-width:none]"
+        className={cn(
+          "flex min-h-[236px] items-end gap-0.5 overflow-x-auto overflow-y-hidden rounded-t-[14px] px-2.5 pt-[22px] transition-colors [scrollbar-width:none]",
+          dropKey && actions.over === dropKey && "bg-accent-tint",
+        )}
       >
         {spines.slice(0, drawn).map((spine, index) => (
           <li
             key={spine.key}
             aria-posinset={index + 1}
             aria-setsize={spines.length}
-            className="relative shrink-0"
+            className={cn(
+              "relative shrink-0",
+              spine.copyId !== null &&
+                actions.dragging === spine.copyId &&
+                "opacity-25",
+            )}
+            onContextMenu={(event) => {
+              if (selection || spine.lent) return;
+              event.preventDefault();
+              setAt(index);
+              setMenu(spine.key);
+            }}
           >
             <SpineTarget
               spine={spine}
@@ -143,7 +204,56 @@ export function ShelfRow({
               at={index}
               tabIndex={index === current ? 0 : -1}
               onFocus={() => setAt(index)}
+              drag={
+                spine.copyId && !spine.lent
+                  ? actions.itemProps(spine.copyId)
+                  : undefined
+              }
             />
+            {index === current && !selection && !spine.lent && (
+              <DropdownMenu
+                open={menu === spine.key}
+                onOpenChange={(open) => setMenu(open ? spine.key : undefined)}
+              >
+                <DropdownMenuTrigger asChild>
+                  {/* Only there once it has the focus: a pointer is to drag
+                      the spine under it. */}
+                  <button
+                    type="button"
+                    aria-label={`${t("shelves.moveOrOpen")}: ${spine.book.title}`}
+                    title={t("shelves.moveOrOpen")}
+                    tabIndex={0}
+                    className="pointer-events-none absolute bottom-1 left-1/2 flex size-7 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-surface text-ink opacity-0 shadow-float focus-visible:pointer-events-auto focus-visible:opacity-100 data-[state=open]:opacity-100"
+                  >
+                    <Ellipsis aria-hidden size={16} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void navigate({
+                        to: "/books/$bookId",
+                        params: { bookId: spine.book.id },
+                      })
+                    }
+                  >
+                    {t("shelves.open")}
+                  </DropdownMenuItem>
+                  {spine.copyId && (
+                    <DropdownMenuItem
+                      onSelect={() => actions.onMoveTo(spine, placeId)}
+                    >
+                      {t("shelves.moveTo")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onSelect={() => actions.onSelect(spine.book.id)}
+                  >
+                    {t("shelves.select")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </li>
         ))}
         {remaining.length > 0 && (
@@ -173,12 +283,15 @@ function SpineTarget({
   at,
   tabIndex,
   onFocus,
+  drag,
 }: {
   spine: ShelfSpine;
   selection?: BookSelection;
   at: number;
   tabIndex: number;
   onFocus: () => void;
+  /** Absent where the spine cannot be dragged. */
+  drag?: ComponentProps<"a">;
 }) {
   const { t } = useTranslation("library");
   const today = useToday();
@@ -217,7 +330,8 @@ function SpineTarget({
         aria-label={name}
         draggable={false}
         {...common}
-        className="group/book flex select-none no-underline"
+        {...drag}
+        className="group/book flex select-none no-underline [-webkit-touch-callout:none]"
       >
         {look}
       </BookLink>
