@@ -383,6 +383,6 @@ test("the lookups can be tried again, and a book being read stays so", async ({
   await expect(
     page.getByRole("heading", { name: "1 read imported" }),
   ).toBeVisible();
-  await page.goto("/reading");
+  await page.goto("/journal");
   await expect(page.getByRole("main").getByText("Dune").first()).toBeVisible();
 });

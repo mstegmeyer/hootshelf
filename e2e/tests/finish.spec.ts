@@ -284,7 +284,10 @@ test("a late answer does not open the window over another page", async ({
     await route.continue();
   });
   await chooseStatus(page, "Read");
-  await page.getByRole("link", { name: "Library" }).first().click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/library/);
   answer.resolve();
 
@@ -414,7 +417,10 @@ test("a read that is still being fetched opens nothing over another page", async
   const answer = await hold(page, states, "GET");
   await pencil.click();
   await expect(pencil).toHaveAttribute("aria-busy", "true");
-  await page.getByRole("link", { name: "Library" }).first().click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await expect(page).toHaveURL(/\/library/);
   const answered = page.waitForResponse(states);
   answer(200);
@@ -558,7 +564,10 @@ for (const { name, change } of [
     await page.goto(`/books/${book.id}`);
     const answer = await hold(page, "**/api/v1/reading/books/*/finish");
     await chooseStatus(page, "Read");
-    await page.getByRole("link", { name: "Library" }).first().click();
+    await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
     await expect(page).toHaveURL(/\/library/);
     answer(200);
     await expect(toasts(page)).toContainText("Marked “Dune” as read");
