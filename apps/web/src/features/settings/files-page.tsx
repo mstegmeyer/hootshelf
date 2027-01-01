@@ -2,7 +2,8 @@ import { localTimeZone } from "@hootshelf/core";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download, FolderInput, Upload } from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
+import { QueryError } from "../../components/shell/error-states";
 import { buttonVariants } from "../../components/ui/button";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
@@ -24,7 +25,7 @@ const button = buttonVariants({ variant: "secondary" });
 function Folders() {
   const { t } = useTranslation("settings");
   const format = useFormat();
-  const { data } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: [...queryKeys.uploads.all, "waiting"],
     queryFn: () => unwrap(api.uploads.waiting.$get()),
     staleTime: 0,
@@ -39,40 +40,40 @@ function Folders() {
       anchor="import-folders"
       title={t("files.folders")}
       hint={
-        !data ? undefined : total === 0 ? (
-          <Trans
-            t={t}
-            i18nKey="files.nothingWaits"
-            components={{
-              ebooks: <Link to={imports.ebooks} />,
-              audiobooks: <Link to={imports.audiobooks} />,
-            }}
-          />
-        ) : (
-          t("files.waiting", {
-            count: total,
-            books: format.list(
-              kinds.map((kind) => t(`files.${kind}`, { count: data[kind] })),
-            ),
-          })
-        )
+        !data
+          ? undefined
+          : total === 0
+            ? t("files.nothingWaits")
+            : t("files.waiting", {
+                count: total,
+                books: format.list(
+                  kinds.map((kind) =>
+                    t(`files.${kind}`, { count: data[kind] }),
+                  ),
+                ),
+              })
       }
     >
       {() => (
-        <div className="flex flex-wrap gap-2">
-          {kinds.map((kind) => (
-            <Link key={kind} to={imports[kind]} className={button}>
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Link to={imports.ebooks} className={button}>
               <FolderInput aria-hidden size={16} />
-              {t(
-                kinds.length === 1
-                  ? "files.lookThrough"
-                  : kind === "ebooks"
-                    ? "files.lookThroughEbooks"
-                    : "files.lookThroughAudiobooks",
-              )}
+              {t("files.lookThroughEbooks")}
             </Link>
-          ))}
-        </div>
+            <Link to={imports.audiobooks} className={button}>
+              <FolderInput aria-hidden size={16} />
+              {t("files.lookThroughAudiobooks")}
+            </Link>
+          </div>
+          {error && (
+            <QueryError
+              error={error}
+              onRetry={() => void refetch()}
+              className="w-full py-4"
+            />
+          )}
+        </>
       )}
     </SettingRow>
   );

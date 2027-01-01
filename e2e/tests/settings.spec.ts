@@ -252,7 +252,12 @@ test("the files that wait on the server are counted", async ({
   await page.goto("/settings/files");
   const bringIn = page.getByRole("region", { name: "Bring books in" });
   await expect(bringIn).toContainText("Nothing is waiting.");
-  await bringIn.getByRole("link", { name: "audiobooks" }).click();
+  await expect(
+    bringIn.getByRole("link", { name: "Look through the e-books" }),
+  ).toBeVisible();
+  await bringIn
+    .getByRole("link", { name: "Look through the audiobooks" })
+    .click();
   await expect(page).toHaveURL(/\/settings\/import-audiobooks$/);
   await expect(currentTab(page)).toHaveText("Files");
 
@@ -270,7 +275,7 @@ test("the files that wait on the server are counted", async ({
     .last()
     .click();
   await expect(bringIn).toContainText("2 e-books are waiting.");
-  await bringIn.getByRole("link", { name: "Look through them" }).click();
+  await bringIn.getByRole("link", { name: "Look through the e-books" }).click();
   await expect(page).toHaveURL(/\/settings\/import-ebooks$/);
   await expect(currentTab(page)).toHaveText("Files");
 
@@ -283,6 +288,31 @@ test("the files that wait on the server are counted", async ({
     .getByRole("link", { name: "Look through the audiobooks" })
     .click();
   await expect(page).toHaveURL(/\/settings\/import-audiobooks$/);
+});
+
+test("the import pages are linked when the count of waiting files fails", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.route("**/api/v1/uploads/waiting", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.goto("/settings/files");
+  const bringIn = page.getByRole("region", { name: "Bring books in" });
+  const again = bringIn.getByRole("button", { name: "Try again" });
+  // After the tries that go by themselves.
+  await expect(again).toBeVisible({ timeout: 15_000 });
+  await expect(bringIn.getByRole("alert")).toBeVisible();
+  for (const name of ["e-books", "audiobooks"]) {
+    await expect(
+      bringIn.getByRole("link", { name: `Look through the ${name}` }),
+    ).toBeVisible();
+  }
+
+  await page.unroute("**/api/v1/uploads/waiting");
+  await again.click();
+  await expect(bringIn).toContainText("Nothing is waiting.");
+  await expect(bringIn.getByRole("alert")).toHaveCount(0);
 });
 
 test("the account menu has one entry for the settings", async ({
