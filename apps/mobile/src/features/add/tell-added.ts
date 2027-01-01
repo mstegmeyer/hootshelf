@@ -6,7 +6,7 @@ import { clearStatus } from "../reading/clear-status.ts";
 import { callServer, errorCode, Unreachable } from "../server/call.ts";
 import { getSession } from "../session/session.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { refresh, refreshCopy } from "../sync/refresh.ts";
+import { refresh } from "../sync/refresh.ts";
 import { queueChange } from "../sync/save-change.ts";
 import {
   type Added,
@@ -57,13 +57,14 @@ async function undo(userId: string, added: Added) {
  */
 export async function tellAdded(added: Added, message: string) {
   const userId = getSession().user?.id ?? "";
-  if (!canTakeBack(added)) {
+  // Undo works on the copy, which has to have the book first. Without it there
+  // is none later: by then what was added may have been moved or lent.
+  const copied = canTakeBack(added) && (await refresh());
+  if (getSession().user?.id !== userId) return;
+  if (!copied) {
     showSnackbar({ message });
     return;
   }
-  // Undo works on the copy, which has to have the book first.
-  await refreshCopy();
-  if (getSession().user?.id !== userId) return;
   const made = settle(localDb, userId, added);
   showSnackbar({
     message,
