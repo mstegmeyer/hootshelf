@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppProviders } from "../../components/shell/app-shell";
 import { Logo } from "../../components/shell/logo";
@@ -105,11 +105,18 @@ function FirstBook({ name }: { name: string }) {
   const { t } = useTranslation(["auth", "find"]);
   const find = useFind();
   const hasBook = Boolean(useQuery(summaryQuery).data?.books);
+  // The form that had the focus is gone.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[688px] flex-col gap-8 px-6 pt-24 pb-9">
       <Logo />
-      <h1 className="break-words font-serif text-page">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="break-words font-serif text-page outline-none"
+      >
         {t("setup.firstBook", { name })}
       </h1>
       <Button

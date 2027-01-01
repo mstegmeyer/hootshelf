@@ -397,7 +397,12 @@ describe("library parity", () => {
     expect(librarySummary(db)).toEqual(
       await ok(admin.api.books.summary.$get()),
     );
-    expect(librarySummary(db)).toEqual({ books: 16, locations: 3, lentOut: 2 });
+    expect(librarySummary(db)).toEqual({
+      books: 16,
+      known: 18,
+      locations: 3,
+      lentOut: 2,
+    });
   });
 
   test("a book equals GET /books/{id}, apart from whether files are missing", async () => {

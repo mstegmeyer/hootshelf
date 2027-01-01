@@ -98,7 +98,7 @@ export function TodayPage() {
   );
   const stage = useStageBook(items);
   const { shown } = stage;
-  const isNew = !shown && summary.data?.books === 0;
+  const isNew = !shown && summary.data?.known === 0;
   const [moving, setMoving] = useState<string[]>([]);
   useRoom(current.isPending ? undefined : toneOf(shown?.book.coverUrl ?? null));
 

@@ -96,7 +96,7 @@ export function JournalPage() {
   const summary = useQuery(summaryQuery);
   const hasNoReads =
     journal?.reads.length === 0 && journal.statistics.years.length === 0;
-  const isNew = hasNoReads && summary.data?.books === 0;
+  const isNew = hasNoReads && summary.data?.known === 0;
   const nameOf = (id: string | undefined) =>
     [...(members.data ?? []), ...(me ? [me] : [])].find((m) => m.id === id)
       ?.name;

@@ -411,6 +411,7 @@ describe("books", () => {
 
     expect((await call("/books/summary")).body).toEqual({
       books: 2,
+      known: 3,
       locations: 2,
       lentOut: 1,
     });

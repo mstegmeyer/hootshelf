@@ -11,7 +11,7 @@ import { useFind } from "../find/use-find";
 const way =
   "grid cursor-pointer grid-cols-[26px_1fr] content-start items-center gap-x-3 gap-y-2 rounded-xl bg-raised p-4 text-left font-semibold text-ink leading-snug no-underline hover:bg-chip-hover hover:text-ink sm:grid-cols-1 sm:justify-items-start";
 
-/** What a household without a book is offered: three ways to its first one. */
+/** What is offered where no book is yet: three ways to the first one. */
 export function WaysToBegin({ heading = true }: { heading?: boolean }) {
   const { t } = useTranslation("library");
   const find = useFind();

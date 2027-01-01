@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { admin, createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import { setStatus } from "../reading.ts";
 
 const way = (page: Page, name: RegExp) =>
   page
@@ -39,6 +40,9 @@ test("a fresh instance asks for setup and ends with the first book", async ({
 }) => {
   await createAccount(page);
   await expect(page.getByLabel("Password")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /What is your first book/ }),
+  ).toBeFocused();
   await expect(search(page)).toBeVisible();
   await expect(scan(page)).toBeVisible();
   await expect(ebooks(page)).toBeVisible();
@@ -142,6 +146,25 @@ test("no way to begin is shown once there is a book", async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
     await page.waitForLoadState("networkidle");
+    await expect(waiting(page)).toHaveCount(0);
+  }
+});
+
+test("a household that only borrows has begun as well", async ({ page }) => {
+  await setupAdmin(page);
+  const { id } = await createBook(page, {
+    title: "Momo",
+    borrowedFrom: { name: "Anna" },
+    borrowedOn: "2026-12-01",
+  });
+  await setStatus(page.request, id, "want");
+  await page.goto("/library");
+  await expect(waiting(page)).toBeVisible();
+  for (const path of ["/today", "/journal"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("button", { name: "Start: Momo" }),
+    ).toBeVisible();
     await expect(waiting(page)).toHaveCount(0);
   }
 });
