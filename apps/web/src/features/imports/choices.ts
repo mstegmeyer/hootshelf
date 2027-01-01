@@ -122,19 +122,43 @@ export function choicesOf<D = Details>(
   });
 }
 
-/** Imports the choices one at a time, so that progress shows and a stop waits only for one. */
-export async function runImport<R, C>(
-  choices: readonly C[],
-  send: (choice: C) => Promise<R>,
-  onResult: (result: R, done: number) => void,
-  stopped: () => boolean,
+/** What waits to be imported, and until when it may wait for its lookup. */
+export type Queued = { key: string; until: number };
+
+/**
+ * Imports the queue one at a time, those whose lookup has ended first, so that
+ * nobody waits behind a slow one. The queue may grow while it runs; a stop
+ * waits only for the one under way.
+ */
+export async function runQueue(
+  queue: Queued[],
+  {
+    isLookedUp,
+    send,
+    wait,
+    now,
+    isStopped,
+  }: {
+    isLookedUp: (key: string) => boolean;
+    send: (key: string) => Promise<void>;
+    /** Until a lookup ends or a stop is asked, at most `ms`. */
+    wait: (ms: number) => Promise<void>;
+    now: () => number;
+    isStopped: () => boolean;
+  },
 ) {
-  let done = 0;
-  for (const choice of choices) {
-    if (stopped()) return false;
-    const result = await send(choice);
-    done += 1;
-    onResult(result, done);
+  while (queue.length > 0) {
+    if (isStopped()) return false;
+    const index = queue.findIndex(
+      ({ key, until }) => isLookedUp(key) || now() >= until,
+    );
+    const next = queue[index];
+    if (!next) {
+      await wait(Math.min(...queue.map(({ until }) => until)) - now());
+      continue;
+    }
+    queue.splice(index, 1);
+    await send(next.key);
   }
   return true;
 }

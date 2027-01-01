@@ -10,11 +10,8 @@ export default {
     "Sommige van deze e-books staan in _import in de luisterboekenmap. Vanaf versie 2 wordt daar niet meer gezocht: kopieer e-books voortaan naar _import in de e-bookmap.",
   checkAgain: "Opnieuw controleren",
   reading: "De importmap wordt gelezen…",
-  actionLabel: "Wat moet er met {{title}} gebeuren",
   actions: {
-    new: "Nieuw boek",
     attach: "Toevoegen aan “{{title}}”",
-    skip: "Overslaan",
   },
   series: "Deel {{position}} van {{name}}",
   calibre: "Calibre",
@@ -32,14 +29,6 @@ export default {
     unsure: "De catalogi weten niet zeker welk boek dit is.",
     choose: "Kies het boek",
     which: "Welk boek is het?",
-    pending_one:
-      "{{count}} nieuw boek heeft nog geen gegevens uit de catalogi.",
-    pending_other:
-      "{{count}} nieuwe boeken hebben nog geen gegevens uit de catalogi.",
-    start: "Gegevens ophalen",
-    running:
-      "Gegevens worden uit de catalogi opgehaald ({{done}} van {{total}})…",
-    stop: "Stoppen met ophalen",
   },
   problems: {
     duplicate_file: "Al in de bibliotheek",
@@ -54,17 +43,44 @@ export default {
   openBook: "Boek openen",
   start_one: "{{count}} boek importeren",
   start_other: "{{count}} boeken importeren",
-  nothingChosen: "Niets gekozen om te importeren",
   progress: "{{done}} van {{count}} geïmporteerd",
   stop: "Stoppen",
   stopped: "Gestopt. Wat niet is geïmporteerd, staat nog in de importmap.",
-  done_one: "{{count}} boek geïmporteerd.",
-  done_other: "{{count}} boeken geïmporteerd.",
+  groups: {
+    ready_one: "{{formatted}} klaar.",
+    ready_other: "{{formatted}} klaar.",
+    decision_one: "{{formatted}} heeft een keuze nodig.",
+    decision_other: "{{formatted}} hebben een keuze nodig.",
+    problem_one: "{{formatted}} kan niet worden gelezen.",
+    problem_other: "{{formatted}} kunnen niet worden gelezen.",
+    here_one: "{{formatted}} staat al in de bibliotheek.",
+    here_other: "{{formatted}} staan al in de bibliotheek.",
+  },
+  nothingToDo: "Niets te doen.",
+  yourTurn: "Jij bent aan zet.",
+  showList: "Lijst tonen",
+  hideList: "Lijst verbergen",
+  leaveOut: "Weglaten",
+  putBack: "Weer meenemen",
+  leftOut: "Weggelaten",
+  itsNew: "Het is een nieuw boek",
+  addTo: "Toevoegen aan het boek in {{place}}",
+  addToIt: "Toevoegen aan je boek",
+  lookFor: "Zelf zoeken",
+  oneMore: "Er is er nog een klaar",
+  couldBe: "{{title}} kan een van deze zijn:",
+  hereAlready: "{{title}}: het boek heeft al een bestand van dit formaat.",
+  replaceFile: "Vervang het bestand op de pagina van {{title}}",
+  lookAtThem: "Bekijken",
+  backToRest: "Terug naar de rest",
+  importMore_one: "Nog {{count}} importeren",
+  importMore_other: "Nog {{count}} importeren",
+  arrived_one: "{{formatted}} nieuw boek in je bibliotheek",
+  arrived_other: "{{formatted}} nieuwe boeken in je bibliotheek",
   failed_one:
-    "{{count}} kon niet worden geïmporteerd en blijft in de importmap:",
+    "{{count}} kon niet worden geïmporteerd en blijft in de importmap.",
   failed_other:
-    "{{count}} konden niet worden geïmporteerd en blijven in de importmap:",
-  toLibrary: "Naar de bibliotheek",
+    "{{count}} konden niet worden geïmporteerd en blijven in de importmap.",
   audiobooks: {
     title: "Luisterboeken importeren",
     subtitle:
@@ -80,10 +96,6 @@ export default {
       publishedYear: "jaar",
       cover: "omslag",
     },
-    pending_one:
-      "Bij {{count}} nieuw boek ontbreken details die de catalogi misschien kennen.",
-    pending_other:
-      "Bij {{count}} nieuwe boeken ontbreken details die de catalogi misschien kennen.",
     problems: {
       unreadable_file:
         "Een bestand kon niet worden gelezen. Wordt het nog gekopieerd?",

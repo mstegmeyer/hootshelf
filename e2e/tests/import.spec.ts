@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { coverBehind, createBook } from "../catalogue.ts";
 import {
@@ -15,6 +16,7 @@ test("e-books in the import folder go into the library at once", async ({
   ebookDir,
 }) => {
   await setupAdmin(page);
+  await findNothing(page);
   const importDir = join(ebookDir, "_import");
   mkdirSync(join(importDir, "Shelf"), { recursive: true });
   writeFileSync(
@@ -32,16 +34,14 @@ test("e-books in the import folder go into the library at once", async ({
   await expect(
     page.getByRole("heading", { name: "Import e-books" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "What to do with First Import" }),
-  ).toHaveValue("new");
-  await expect(
-    page.getByRole("combobox", { name: "What to do with Second Import" }),
-  ).toHaveValue("new");
+  await expect(page.getByRole("heading", { name: "2 ready." })).toBeVisible();
+  await showReady(page);
+  await expect(row(page, "First Import")).toBeVisible();
+  await expect(row(page, "Second Import")).toBeVisible();
 
-  await page.getByRole("button", { name: "Import 2 books" }).first().click();
-  await expect(page.getByText("2 books imported.")).toBeVisible();
-  await page.getByRole("link", { name: "Go to the library" }).click();
+  await importButton(page, "Import 2 books").click();
+  await expect(arrived(page, 2)).toBeVisible();
+  await page.getByRole("link", { name: "Look at them" }).click();
 
   await expect(page.getByText("First Import").first()).toBeVisible();
   await expect(page.getByText("Second Import").first()).toBeVisible();
@@ -63,9 +63,7 @@ test("e-books in the import folder go into the library at once", async ({
     buildEpub({ title: "Third Import", authors: ["Cai Poet"] }),
   );
   await page.getByRole("button", { name: "Check again" }).click();
-  await expect(
-    page.getByRole("combobox", { name: "What to do with Third Import" }),
-  ).toHaveValue("new");
+  await expect(page.getByRole("heading", { name: "1 ready." })).toBeVisible();
 });
 
 test("e-books in the audiobooks' import folder are listed until version 2", async ({
@@ -74,6 +72,7 @@ test("e-books in the audiobooks' import folder are listed until version 2", asyn
   audiobookDir,
 }) => {
   await setupAdmin(page);
+  await findNothing(page);
   for (const [folder, title] of [
     [ebookDir, "New Place"],
     [audiobookDir, "Old Place"],
@@ -88,19 +87,44 @@ test("e-books in the audiobooks' import folder are listed until version 2", asyn
 
   await page.goto("/settings/import-ebooks");
   await expect(note).toBeVisible();
-  await page.getByRole("button", { name: "Import 2 books" }).first().click();
-  await expect(page.getByText("2 books imported.")).toBeVisible();
+  await importButton(page, "Import 2 books").click();
+  await expect(arrived(page, 2)).toBeVisible();
 
   writeFileSync(
     join(ebookDir, "_import", "next.epub"),
     buildEpub({ title: "Next One", authors: ["Ada Author"] }),
   );
   await page.getByRole("button", { name: "Check again" }).click();
-  await expect(
-    page.getByRole("combobox", { name: "What to do with Next One" }),
-  ).toHaveValue("new");
+  await showReady(page);
+  await expect(row(page, "Next One")).toBeVisible();
   await expect(note).toBeHidden();
 });
+
+/** The stub's search finds its book for any author, which would ask for a decision. */
+const findNothing = (page: Page) =>
+  page.route("**/api/v1/uploads/import-*/lookup*", (route) =>
+    route.fulfill({
+      json: { foundBy: null, match: null, candidates: [], doubtfulIsbns: [] },
+    }),
+  );
+
+/** The rows of what is ready are folded away until asked for. */
+const showReady = (page: Page) =>
+  page
+    .getByRole("region", { name: /ready\.$/ })
+    .getByRole("button", { name: "Show the list" })
+    .click();
+
+const row = (page: Page, text: string | RegExp) =>
+  page.getByRole("listitem").filter({ hasText: text });
+
+const importButton = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+const arrived = (page: Page, count: number) =>
+  page.getByRole("heading", {
+    name: `${count} new book${count === 1 ? "" : "s"} in your library`,
+  });
 
 /** 45 books, "Book 10" to "Book 54": the page loads them in three parts. */
 function fillImportFolder(ebookDir: string) {
@@ -168,7 +192,7 @@ test("an import goes on while other pages are open, and the menu leads back to i
     await route.continue();
   });
   await page.goto("/settings/import-ebooks");
-  await page.getByRole("button", { name: "Import 45 books" }).first().click();
+  await importButton(page, "Import 45 books").click();
   await expect(page.getByText("Imported 9 of 45")).toBeVisible();
 
   const menu = page.getByRole("navigation", { name: "Main" });
@@ -183,7 +207,7 @@ test("an import goes on while other pages are open, and the menu leads back to i
   await expect(page.getByText("Imported 9 of 45")).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   goOn();
-  await expect(page.getByText("10 books imported.")).toBeVisible();
+  await expect(arrived(page, 10)).toBeVisible();
   await expect(page.getByText(/^Stopped\./)).toBeVisible();
   await expect(pill).toBeHidden();
   expect(sent).toBe(10);
@@ -194,6 +218,7 @@ test("the menu says that an import has ended, and opens what came of it", async 
   ebookDir,
 }) => {
   await setupAdmin(page);
+  await findNothing(page);
   const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   writeFileSync(
@@ -209,18 +234,20 @@ test("the menu says that an import has ended, and opens what came of it", async 
     await route.continue();
   });
   await page.goto("/settings/import-ebooks");
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await importButton(page, "Import 1 book").click();
   const menu = page.getByRole("navigation", { name: "Main" });
   await menu.getByRole("link", { name: "Loans" }).click();
   await expect(
     menu.getByRole("button", { name: "Importing books" }),
   ).toBeVisible();
+  // The page counts as left only once the next one is there.
+  await expect(page.getByRole("heading", { name: "Loans" })).toBeVisible();
   goOn();
 
   const ended = menu.getByRole("button", { name: "Import finished" });
-  await expect(ended).toContainText("1 e-book");
+  await expect(ended).toContainText("1 new book");
   await ended.click();
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await expect(arrived(page, 1)).toBeVisible();
   await expect(ended).toBeHidden();
   await expect(page.getByRole("main")).toBeFocused();
   await page.getByRole("button", { name: "Check again" }).click();
@@ -234,6 +261,7 @@ test("the import folder is read again after leaving what came of an import", asy
   ebookDir,
 }) => {
   await setupAdmin(page);
+  await findNothing(page);
   const importDir = join(ebookDir, "_import");
   mkdirSync(importDir, { recursive: true });
   const put = (title: string) =>
@@ -245,8 +273,8 @@ test("the import folder is read again after leaving what came of an import", asy
   const menu = page.getByRole("navigation", { name: "Main" });
   const ended = menu.getByRole("button", { name: "Import finished" });
   await page.goto("/settings/import-ebooks");
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await importButton(page, "Import 1 book").click();
+  await expect(arrived(page, 1)).toBeVisible();
   await expect(ended).toBeVisible();
 
   await menu.getByRole("link", { name: "Loans" }).click();
@@ -254,10 +282,9 @@ test("the import folder is read again after leaving what came of an import", asy
   await expect(ended).toBeHidden();
   put("Second Import");
   await page.goBack();
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Second Import" }),
-  ).toBeVisible();
-  await expect(page.getByText("1 book imported.")).toBeHidden();
+  await showReady(page);
+  await expect(row(page, "Second Import")).toBeVisible();
+  await expect(arrived(page, 1)).toBeHidden();
 });
 
 test("the page's end stays where it is when the word of an ended import goes", async ({
@@ -266,6 +293,7 @@ test("the page's end stays where it is when the word of an ended import goes", a
 }) => {
   await page.clock.install();
   await setupAdmin(page);
+  await findNothing(page);
   for (let i = 10; i < 40; i++) {
     await createBook(page, { title: `Book ${i}`, copy: {} });
   }
@@ -284,7 +312,7 @@ test("the page's end stays where it is when the word of an ended import goes", a
     await route.continue();
   });
   await page.goto("/settings/import-ebooks");
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await importButton(page, "Import 1 book").click();
   const menu = page.getByRole("navigation", { name: "Main" });
   await menu.getByRole("link", { name: "Library", exact: true }).click();
   goOn();
@@ -326,11 +354,9 @@ test("a large import folder is offered as a whole", async ({
   });
 
   await page.goto("/settings/import-ebooks");
-  const start = page.getByRole("button", { name: "Import 45 books" }).first();
-  await expect(start).toBeEnabled();
-  await expect(
-    page.getByRole("combobox", { name: "What to do with Book 54" }),
-  ).toHaveValue("new");
+  await expect(importButton(page, "Import 45 books")).toBeEnabled();
+  await showReady(page);
+  await expect(row(page, "Book 54")).toBeVisible();
   await expect(page.getByText("Reading the import folder…")).toBeHidden();
 });
 
@@ -346,15 +372,13 @@ test("a part of the import folder that fails to load leaves the list and the cho
   await page.goto("/settings/import-ebooks");
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
-  const first = page.getByRole("combobox", { name: "What to do with Book 10" });
-  await first.selectOption("skip");
+  await showReady(page);
+  await page.getByRole("button", { name: "Leave it out: Book 10" }).click();
 
   await page.unroute(nextParts);
   await retry.click();
-  await expect(
-    page.getByRole("button", { name: "Import 44 books" }).first(),
-  ).toBeEnabled();
-  await expect(first).toHaveValue("skip");
+  await expect(importButton(page, "Import 44 books")).toBeEnabled();
+  await expect(row(page, "Book 10")).toContainText("Left out");
   await expect(retry).toBeHidden();
 });
 
@@ -371,23 +395,19 @@ test("a book of the import folder takes the catalogues' details, or goes back to
   );
 
   await page.goto("/settings/import-ebooks");
-  const row = page.getByRole("listitem").filter({ hasText: "fox" });
-  await page
-    .getByRole("button", {
-      name: "Fetch the details of Mr Fox from the catalogues",
-    })
-    .click();
+  await showReady(page);
+  const fox = row(page, "fox");
   const revert = page.getByRole("button", {
     name: "Back to the details from the file",
   });
   await expect(revert).toBeVisible();
-  await expect(row).toContainText("Fantastic Mr. Fox");
-  await expect(row).toContainText("Catalogues");
+  await expect(fox).toContainText("Fantastic Mr. Fox");
+  await expect(fox).toContainText("Catalogues");
 
   await revert.click();
-  await expect(row).toContainText("Mr Fox");
-  await expect(row).toContainText("R. Dahl");
-  await expect(row).not.toContainText("Fantastic");
+  await expect(fox).toContainText("Mr Fox");
+  await expect(fox).toContainText("R. Dahl");
+  await expect(fox).not.toContainText("Fantastic");
 
   await page
     .getByRole("button", {
@@ -395,8 +415,8 @@ test("a book of the import folder takes the catalogues' details, or goes back to
     })
     .click();
   await expect(revert).toBeVisible();
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await importButton(page, "Import 1 book").click();
+  await expect(arrived(page, 1)).toBeVisible();
 
   const res = await page.request.get("/api/v1/books?q=9780140328721");
   const [book] = (
@@ -427,27 +447,28 @@ test("a book without an ISBN is chosen from what the catalogues find", async ({
   );
 
   await page.goto("/settings/import-ebooks");
-  const row = page.getByRole("listitem").filter({ hasText: "EPUB" });
-  const fetchDetails = page.getByRole("button", {
-    name: `Fetch the details of ${vorleser.title} from the catalogues`,
-  });
-  await fetchDetails.click();
-  const dialog = page.getByRole("dialog", { name: "Which book is it?" });
-  await expect(dialog).toContainText("Unknown");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(row).toContainText("The catalogues are not sure");
-
-  await row.getByRole("button", { name: /^Choose the book/ }).click();
-  await dialog.getByRole("button", { name: /9783257229530/ }).click();
-  await expect(dialog).toBeHidden();
-  await expect(row).toContainText("Bernhard Schlink");
-  await expect(row).toContainText("Catalogues");
   await expect(
-    row.getByRole("button", { name: /^Choose another/ }),
+    page.getByRole("heading", { name: "1 needs a decision." }),
+  ).toBeVisible();
+  const asked = row(page, "could be one of these");
+  await expect(asked).toContainText("Unknown");
+  await asked.getByRole("button", { name: "Look for it" }).click();
+  const search = asked.getByRole("region", { name: /^Which book is it\?/ });
+  await search.getByRole("button", { name: "Close" }).click();
+  await expect(search).toBeHidden();
+
+  await asked.getByRole("button", { name: /9783257229530/ }).click();
+  await expect(page.getByText("One more is ready")).toBeVisible();
+  await showReady(page);
+  const chosen = row(page, "EPUB");
+  await expect(chosen).toContainText("Bernhard Schlink");
+  await expect(chosen).toContainText("Catalogues");
+  await expect(
+    chosen.getByRole("button", { name: /^Choose another/ }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await importButton(page, "Import 1 book").click();
+  await expect(arrived(page, 1)).toBeVisible();
   const res = await page.request.get("/api/v1/books?q=9783257229530");
   const { items } = (await res.json()) as { items: { title: string }[] };
   expect(items.map((book) => book.title)).toEqual(["Der Vorleser"]);
@@ -466,37 +487,33 @@ test("an ISBN of another book is found out by title and author", async ({
   );
 
   await page.goto("/settings/import-ebooks");
-  const row = page.getByRole("listitem").filter({ hasText: "EPUB" });
-  await page
-    .getByRole("button", {
-      name: `Fetch the details of ${vorleser.title} from the catalogues`,
-    })
-    .click();
-  await expect(row).toContainText(
+  await showReady(page);
+  const found = row(page, "EPUB");
+  await expect(found).toContainText(
     "The file’s ISBN belongs to “Fantastic Mr. Fox”. Found by title and author.",
   );
 
-  await row.getByRole("button", { name: /^Choose another/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Which book is it?" });
-  await expect(dialog.getByRole("searchbox")).toHaveValue(
+  await found.getByRole("button", { name: /^Choose another/ }).click();
+  const search = found.getByRole("region", { name: /^Which book is it\?/ });
+  await expect(search.getByRole("searchbox")).toHaveValue(
     "Der Vorleser Schlink Bernhard",
   );
   await expect(
-    dialog.getByRole("button", { name: /9780140328721/ }),
+    search.getByRole("button", { name: /9780140328721/ }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: /9783257229530/ }).click();
-  await expect(dialog).toBeHidden();
-  await expect(row).toContainText("Der Vorleser");
-  await expect(row).not.toContainText("Found by");
+  await search.getByRole("button", { name: /9783257229530/ }).click();
+  await expect(search).toBeHidden();
+  await expect(found).toContainText("Der Vorleser");
+  await expect(found).not.toContainText("Found by");
 
   const request = page.waitForRequest(
     (sent) => sent.method() === "POST" && sent.url().endsWith("/import-batch"),
   );
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await importButton(page, "Import 1 book").click();
   expect((await request).postDataJSON().items[0].details).toMatchObject({
     isbns: ["9783257229530"],
   });
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await expect(arrived(page, 1)).toBeVisible();
   const wrong = await page.request.get("/api/v1/books?q=9780140328721");
   expect((await wrong.json()).items).toEqual([]);
 });
@@ -518,20 +535,18 @@ test("a book no catalogue finds is looked up by the ISBN entered, and gets the c
   });
 
   await page.goto("/settings/import-ebooks");
-  const row = page.getByRole("listitem").filter({ hasText: "EPUB" });
-  await page
-    .getByRole("button", { name: "Fetch details", exact: true })
-    .click();
-  await expect(row).toContainText("No catalogue knows this book.");
-  await row.getByRole("button", { name: /^Choose the book/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Which book is it?" });
-  await dialog.getByRole("searchbox").fill("978-1-4091-5054-1");
-  await dialog.getByRole("button", { name: "Search" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(row).toContainText("Catalogues");
+  await showReady(page);
+  const found = row(page, "EPUB");
+  await expect(found).toContainText("No catalogue knows this book.");
+  await found.getByRole("button", { name: /^Choose the book/ }).click();
+  const search = found.getByRole("region", { name: /^Which book is it\?/ });
+  await search.getByRole("searchbox").fill("978-1-4091-5054-1");
+  await search.getByRole("button", { name: "Search" }).click();
+  await expect(search).toBeHidden();
+  await expect(found).toContainText("Catalogues");
   expect(answers).toBe(1);
 
-  const chooseCover = row.getByRole("button", { name: /^Choose cover/ });
+  const chooseCover = found.getByRole("button", { name: /^Choose cover/ });
   await chooseCover.click();
   const picker = page.getByRole("dialog", { name: "Choose cover" });
   await expect(
@@ -549,12 +564,12 @@ test("a book no catalogue finds is looked up by the ISBN entered, and gets the c
   const request = page.waitForRequest(
     (sent) => sent.method() === "POST" && sent.url().endsWith("/import-batch"),
   );
-  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  await importButton(page, "Import 1 book").click();
   expect((await request).postDataJSON().items[0].details).toMatchObject({
     isbns: ["9781409150541"],
     coverUrl: coverBehind(image),
   });
-  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await expect(arrived(page, 1)).toBeVisible();
 });
 
 test("the details of all new books are fetched at once", async ({
@@ -577,26 +592,128 @@ test("the details of all new books are fetched at once", async ({
   writeFileSync(join(importDir, "Letter.pdf"), "%PDF-1.4\n% c\n%%EOF\n");
 
   await page.goto("/settings/import-ebooks");
-  await expect(
-    page.getByText("2 new books have no details from the catalogues yet."),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Fetch details", exact: true })
-    .click();
-
-  const byTitle = page.getByRole("listitem").filter({ hasText: "Vorleser" });
+  await showReady(page);
+  const byTitle = row(page, "Vorleser");
   await expect(byTitle).toContainText("Found by title and author.");
   await expect(byTitle).toContainText(vorleser.title);
-  const byIsbn = page.getByRole("listitem").filter({ hasText: "Fox" });
+  const byIsbn = row(page, "Fox");
   await expect(byIsbn).toContainText("Catalogues");
   await expect(byIsbn).not.toContainText("Puffin");
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "Letter" }),
-  ).not.toContainText("Catalogues");
-  await expect(
-    page.getByRole("button", { name: "Fetch details", exact: true }),
-  ).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Import 3 books" }).first(),
-  ).toBeEnabled();
+  await expect(row(page, "Letter")).not.toContainText("Catalogues");
+  await expect(importButton(page, "Import 3 books")).toBeEnabled();
+});
+
+/** Three that are sure, and one that the catalogues are unsure of. */
+function fillWithOneDoubt(ebookDir: string) {
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  for (const title of ["Alpha", "Beta", "Gamma"]) {
+    writeFileSync(
+      join(importDir, `${title}.epub`),
+      buildEpub({ title, authors: [] }),
+    );
+  }
+  writeFileSync(
+    join(importDir, "doubt.epub"),
+    buildEpub({ ...vorleser, authors: ["Unknown"] }),
+  );
+}
+
+test("only what is ready is imported, and a decision is kept while away", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  fillWithOneDoubt(ebookDir);
+  await page.goto("/settings/import-ebooks");
+  const asked = row(page, "could be one of these");
+  await expect(asked).toBeVisible();
+  await importButton(page, "Import 3 books").click();
+  await expect(arrived(page, 3)).toBeVisible();
+  await page.getByRole("button", { name: "Back to the rest" }).click();
+
+  await asked.getByRole("button", { name: "It is a new book" }).click();
+  await expect(importButton(page, "Import 1 book")).toBeFocused();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.goBack();
+  await expect(importButton(page, "Import 1 book")).toBeVisible();
+  await expect(asked).toBeHidden();
+  await importButton(page, "Import 1 book").click();
+  await expect(arrived(page, 1)).toBeVisible();
+});
+
+test("an import is started without waiting for the last lookup", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "a.epub"),
+    buildEpub({ title: "Hanging", authors: ["Ada Author"] }),
+  );
+  writeFileSync(
+    join(importDir, "b.epub"),
+    buildEpub({ title: "Quick", authors: [] }),
+  );
+  await page.route("**/api/v1/uploads/import-batch/lookup*", () => {});
+  await page.goto("/settings/import-ebooks");
+  await importButton(page, "Import 2 books").click();
+  await expect(page.getByText("Imported 1 of 2")).toBeVisible();
+  await expect(arrived(page, 2)).toBeVisible({ timeout: 20_000 });
+  const res = await page.request.get("/api/v1/books?q=Hanging");
+  expect((await res.json()).items).toHaveLength(1);
+});
+
+test("looking a row up again and checking again keep the focus", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "a.epub"),
+    buildEpub({ title: "Alpha", authors: ["Ada Author"] }),
+  );
+  writeFileSync(join(importDir, "broken.epub"), "not an e-book");
+  const answers: (() => void)[] = [];
+  await page.route("**/api/v1/uploads/import-batch/lookup*", async (route) => {
+    await new Promise<void>((resolve) => answers.push(resolve));
+    await route.fulfill({ status: 429 });
+  });
+  await page.goto("/settings/import-ebooks");
+  await showReady(page);
+  const again = page.getByRole("button", {
+    name: "Fetch the details of Alpha from the catalogues",
+  });
+  await expect.poll(() => answers.length).toBe(1);
+  answers[0]?.();
+  await expect(row(page, "Alpha")).toContainText("cannot be reached");
+  await again.press("Enter");
+  await expect(again).toHaveAttribute("aria-busy", "true");
+  await expect(again).toBeFocused();
+  await expect.poll(() => answers.length).toBe(2);
+  answers[1]?.();
+  await expect(again).not.toHaveAttribute("aria-busy", "true");
+  await expect(again).toBeFocused();
+
+  const checked = Promise.withResolvers<void>();
+  await page.route("**/api/v1/uploads/import-batch?*", async (route) => {
+    await checked.promise;
+    await route.continue();
+  });
+  const check = page
+    .getByRole("region", { name: "1 cannot be read." })
+    .locator("..")
+    .getByRole("button", { name: "Check again" });
+  await check.press("Enter");
+  await expect(check).toHaveAttribute("aria-busy", "true");
+  await expect(check).toBeFocused();
+  checked.resolve();
+  await expect(check).not.toHaveAttribute("aria-busy", "true");
+  await expect(check).toBeFocused();
 });

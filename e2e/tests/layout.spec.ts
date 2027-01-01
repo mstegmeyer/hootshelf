@@ -430,6 +430,12 @@ test("the rail's foot stays in sight in a low window", async ({
     if (route.request().method() === "POST") await held.promise;
     await route.continue();
   });
+  // The stub's search would ask for a decision about the book.
+  await page.route("**/api/v1/uploads/import-batch/lookup*", (route) =>
+    route.fulfill({
+      json: { foundBy: null, match: null, candidates: [], doubtfulIsbns: [] },
+    }),
+  );
   await page.setViewportSize({ width: 853, height: 480 });
   await page.goto("/settings/import-ebooks");
   await page.getByRole("button", { name: "Import 1 book" }).first().click();

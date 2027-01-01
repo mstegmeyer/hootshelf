@@ -22,7 +22,7 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
   const all = useActivities();
   const shown = all.find(({ state }) => state !== "running") ?? all[0];
   if (!shown) return null;
-  const { id, title, share, state, stays, reason, open } = shown;
+  const { id, title, covers, share, state, stays, reason, open } = shown;
   const more = all.reduce((sum, { waiting }) => sum + waiting, all.length - 1);
   const percent =
     state === "running" && share !== null && format.percent(share);
@@ -64,6 +64,18 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
           </small>
         )}
       </span>
+      {covers && covers.length > 0 && (
+        <span aria-hidden className="flex shrink-0 -space-x-2">
+          {covers.map((url) => (
+            <img
+              key={url}
+              src={url}
+              alt=""
+              className="h-7 w-5 rounded-[2px] object-cover"
+            />
+          ))}
+        </span>
+      )}
       {more > 0 && (
         <span className="shrink-0 tabular-nums">
           <span aria-hidden>+{format.number(more)}</span>

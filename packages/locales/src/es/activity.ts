@@ -18,6 +18,8 @@ export default {
   },
   more_one: "{{formatted}} más",
   more_other: "{{formatted}} más",
+  newBooks_one: "{{formatted}} libro nuevo",
+  newBooks_other: "{{formatted}} libros nuevos",
   ebooks_one: "{{formatted}} e-book",
   ebooks_other: "{{formatted}} e-books",
   audiobooks_one: "{{formatted}} audiolibro",

@@ -251,7 +251,7 @@ const maxUnreached = 3;
  * `fetchOne` tells whether they answered.
  */
 export async function fetchEach<T>(
-  items: readonly T[],
+  items: Iterable<T>,
   fetchOne: (item: T) => Promise<boolean>,
   stopped: () => boolean,
 ) {

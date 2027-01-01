@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { activities } from "../activity/activities";
+import type { BookMatch, Candidate } from "../books/queries";
+import type { Option } from "./choices";
+import type { RowLookup } from "./lookups";
 
 type Problem = { code: string };
 export type Failure = { key: string; title: string; problem: Problem };
@@ -15,9 +18,21 @@ export type Run =
       done: number;
       added: number;
       failures: Failure[];
+      /** The books that got something, in the order they came. */
+      arrived: Arrived[];
+      /** The items that wait, are under way or arrived. */
+      taken: ReadonlySet<string>;
       /** What broke it off. */
       error?: Error;
     };
+
+export type Arrived = {
+  key: string;
+  bookId: string;
+  title: string;
+  authors: string[];
+  coverUrl: string | null;
+};
 
 const pages = {
   ebooks: "/settings/import-ebooks",
@@ -39,6 +54,72 @@ const tell = () => {
   for (const listener of listeners) listener();
 };
 const activityOf = (kind: ImportKind) => `import-${kind}`;
+
+/** What was decided about the folder's items, and found out about them. */
+export type Draft = {
+  chosen: ReadonlyMap<string, Option>;
+  // The details are the kind's own, which only its source reads.
+  lookups: ReadonlyMap<string, RowLookup<Candidate, never>>;
+  /** What the catalogues say an item is, with the library's books of it. */
+  offers: ReadonlyMap<string, { title: string; matches: BookMatch[] }>;
+  failures: ReadonlyMap<string, Failure>;
+};
+
+const emptyDraft: Draft = {
+  chosen: new Map(),
+  lookups: new Map(),
+  offers: new Map(),
+  failures: new Map(),
+};
+/** Above the pages too: leaving one loses no decision. */
+const drafts = new Map<ImportKind, Draft>();
+
+export const draftOf = (kind: ImportKind) => drafts.get(kind) ?? emptyDraft;
+
+/** Sets an item's entry in one of the draft's maps, or takes it out. */
+export function setInDraft<K extends keyof Draft>(
+  kind: ImportKind,
+  part: K,
+  key: string,
+  value:
+    | (Draft[K] extends ReadonlyMap<string, infer V> ? V : never)
+    | undefined,
+) {
+  const draft = draftOf(kind);
+  const map = new Map<string, unknown>(draft[part]);
+  if (value === undefined) map.delete(key);
+  else map.set(key, value);
+  drafts.set(kind, { ...draft, [part]: map });
+  tell();
+}
+
+export function clearDraft(kind: ImportKind) {
+  drafts.delete(kind);
+  tell();
+}
+
+export const useDraft = (kind: ImportKind) =>
+  useSyncExternalStore(subscribe, () => draftOf(kind));
+
+export const runOf = (kind: ImportKind) => runs.get(kind)?.run ?? choosing;
+
+export const stopImport = (kind: ImportKind) => {
+  const own = runs.get(kind);
+  if (own) own.isStopped = true;
+  tell();
+};
+
+/** Until something of the imports changes, at most `ms`. */
+export const changeOrAfter = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    const unsubscribe = subscribe(done);
+  });
 
 function clear(kind: ImportKind) {
   runs.delete(kind);
@@ -69,16 +150,12 @@ export function useImportRun(kind: ImportKind) {
   const format = useFormat();
   const router = useRouter();
   const errorMessage = useErrorMessage();
-  const run = useSyncExternalStore(
-    subscribe,
-    () => runs.get(kind)?.run ?? choosing,
-  );
+  const run = useSyncExternalStore(subscribe, () => runOf(kind));
   useEffect(() => showOn(kind), [kind]);
   return {
     run,
     /** `work` ends early once `isStopped`, and reports that as its last run. */
     start(
-      count: number,
       work: (
         report: (run: Run) => void,
         isStopped: () => boolean,
@@ -87,7 +164,13 @@ export function useImportRun(kind: ImportKind) {
       const own = { run: choosing, isStopped: false };
       runs.set(kind, own);
       const isOver = () => runs.get(kind) !== own;
-      const title = t(kind, { count, formatted: format.number(count) });
+      const titleOf = (run: Exclude<Run, { state: "choosing" }>) =>
+        run.state === "done" && run.added > 0
+          ? t("newBooks", {
+              count: run.added,
+              formatted: format.number(run.added),
+            })
+          : t(kind, { count: run.count, formatted: format.number(run.count) });
       const report = (run: Run) => {
         if (isOver()) return;
         own.run = run;
@@ -100,8 +183,14 @@ export function useImportRun(kind: ImportKind) {
         activities.set({
           id: activityOf(kind),
           kind: "import",
-          title,
-          share: run.done / run.count,
+          title: titleOf(run),
+          covers:
+            run.state === "done"
+              ? run.arrived
+                  .flatMap(({ coverUrl }) => coverUrl ?? [])
+                  .slice(0, 4)
+              : undefined,
+          share: run.count === 0 ? 1 : run.done / run.count,
           waiting: 0,
           state: run.error
             ? "failed"
@@ -119,17 +208,19 @@ export function useImportRun(kind: ImportKind) {
       };
       void work(report, () => own.isStopped || isOver());
     },
-    stop() {
-      const own = runs.get(kind);
-      if (own) own.isStopped = true;
-    },
+    stop: () => stopImport(kind),
     /** Back to choosing. */
     clear: () => clear(kind),
   };
 }
 
+/** What else of the imports is the person's. */
+export const onDropImports: (() => void)[] = [];
+
 /** Ends the imports of the person who signs out, after the book under way. */
 export function dropImports() {
   runs.clear();
+  drafts.clear();
+  for (const drop of onDropImports) drop();
   tell();
 }

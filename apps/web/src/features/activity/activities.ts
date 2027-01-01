@@ -5,6 +5,8 @@ export type Activity = {
   id: string;
   kind: "transcript" | "import" | "upload";
   title: string;
+  /** What arrived, once it has ended. */
+  covers?: string[];
   /** From 0 to 1, or null while nobody knows. */
   share: number | null;
   /** How many more wait for it to end. */

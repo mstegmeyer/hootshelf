@@ -18,6 +18,8 @@ export default {
   },
   more_one: "nog {{formatted}}",
   more_other: "nog {{formatted}}",
+  newBooks_one: "{{formatted}} nieuw boek",
+  newBooks_other: "{{formatted}} nieuwe boeken",
   ebooks_one: "{{formatted}} e-book",
   ebooks_other: "{{formatted}} e-books",
   audiobooks_one: "{{formatted}} luisterboek",
