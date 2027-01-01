@@ -42,6 +42,7 @@ export default defineConfig({
       "src/features/shell/lingering.test.ts",
       "src/features/shell/message-room.test.ts",
       "src/features/shell/open-from-page.test.ts",
+      "src/features/shell/path-trail.test.ts",
       "src/features/shell/picker-handover.test.ts",
       "src/features/shell/press-guard.test.ts",
       "src/features/shell/room.test.ts",

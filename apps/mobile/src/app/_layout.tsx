@@ -7,6 +7,7 @@ import {
   Stack,
   type Theme,
   ThemeProvider,
+  usePathname,
 } from "expo-router";
 import { StatusBar } from "react-native";
 import { filterHeights } from "../features/library/filter-heights.ts";
@@ -18,6 +19,7 @@ import {
   useSession,
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
+import { showPath } from "../features/shell/path-trail.ts";
 import { sideSpace, useHeaderEdge } from "../features/shell/side-space.tsx";
 import { SnackbarHost } from "../features/shell/snackbar.tsx";
 import { syncWidget } from "../features/widget/widget.ts";
@@ -116,6 +118,8 @@ export const unstable_settings = {
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
   useQuickActionsSync(signedIn);
+  const pathname = usePathname();
+  useEffect(() => showPath(pathname), [pathname]);
   // On launch, so that the widget follows an update of the app or its
   // language and is empty while signed out; signing in and out reach it
   // through the session.

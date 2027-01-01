@@ -1,9 +1,12 @@
 import { toIsoDate, undoFinish } from "@hootshelf/core";
 import { router, usePathname } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { getBook } from "../../data/library.ts";
 import { finishBook, type RefusalCode } from "../../data/queue.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
 import { getSession } from "../session/session.ts";
+import { isStillAt, placeOfPress } from "../shell/path-trail.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { replaceClearing } from "./clear-status.ts";
@@ -48,6 +51,7 @@ export function openMoment({
  * of it.
  */
 export function useFinish() {
+  const { t } = useTranslation("reading");
   const refusalMessage = useReadingRefusal();
   const replaces = replacedByMoment.includes(usePathname());
 
@@ -55,7 +59,8 @@ export function useFinish() {
     bookId: string,
     before: Before,
     chosen: { date?: string; pageCount?: number },
-    replace: boolean,
+    /** How the moment opens; not at all when null. */
+    replace: boolean | null,
   ): { refused: RefusalCode | null; opened: boolean } => {
     let readingId = "";
     const refused = saveChange((db, actor) => {
@@ -66,8 +71,8 @@ export function useFinish() {
       });
     });
     if (refused) return { refused, opened: false };
-    openMoment({ bookId, readingId, before, replace });
-    return { refused: null, opened: true };
+    if (replace !== null) openMoment({ bookId, readingId, before, replace });
+    return { refused: null, opened: replace !== null };
   };
 
   return (
@@ -77,6 +82,7 @@ export function useFinish() {
   ) => {
     let answer: ReturnType<typeof finish> = { refused: null, opened: false };
     let isLate = false;
+    const place = placeOfPress();
     replaceClearing(book.id, "read", () => {
       if (!isLate) {
         answer = finish(book.id, before, chosen, replaces);
@@ -85,9 +91,19 @@ export function useFinish() {
       // Whoever finished the book has its answer, and a sheet is closed.
       const userId = getSession().user?.id ?? "";
       const current = getMyReading(localDb, userId, book.id)?.current ?? null;
-      const { refused } = finish(book.id, current, chosen, false);
+      // No page over what was opened since; a message names the book instead.
+      const hasLeft = !isStillAt(place);
+      const { refused } = finish(
+        book.id,
+        current,
+        chosen,
+        hasLeft ? null : false,
+      );
       if (refused) {
         showSnackbar({ message: refusalMessage(refused), tone: "error" });
+      } else if (hasLeft) {
+        const title = getBook(localDb, book.id, userId)?.title ?? "";
+        showSnackbar({ message: t("finishedToast.marked", { title }) });
       }
     });
     isLate = true;
