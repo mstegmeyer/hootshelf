@@ -7,6 +7,7 @@ import { listLoans } from "./loans.ts";
 import {
   correctReadingStatus,
   editLoan,
+  finishAgain,
   finishBook,
   forgetLend,
   isRemovableEntry,
@@ -618,6 +619,15 @@ describe("the moment of a finished book", () => {
       time: length,
     });
 
+  test("keeps the hours when it is not finished yet and then undone", async () => {
+    const { h, db, actor, bookId } = await listened();
+    reopenBook(db, actor, { bookId });
+    finishAgain(db, actor, { bookId, endedOn: "2026-11-10", time: length });
+    expect(mine(h)).toEqual(finished("2026-11-10"));
+    await expectSynced(h);
+    expect(mine(h)).toEqual(finished("2026-11-10"));
+  });
+
   test("keeps the hours when it gets another day", async () => {
     const { h, db, actor, bookId } = await listened();
     finishBook(db, actor, { bookId, date: "2026-11-09" });
@@ -627,6 +637,60 @@ describe("the moment of a finished book", () => {
     expect(mine(h)?.entries.map((entry) => entry.page)).not.toContain(600);
     await expectSynced(h);
     expect(mine(h)?.entries.map((entry) => entry.page)).not.toContain(600);
+  });
+
+  test("finished again without a time ends on the last page", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-10" });
+    reopenBook(h.db, h.actor, { bookId });
+    finishAgain(h.db, h.actor, { bookId, endedOn: "2026-11-10", time: null });
+    expect(mine(h)).toEqual(expect.objectContaining({ page: 600, time: null }));
+  });
+
+  test("finished again with the day unknown logs nothing", async () => {
+    const { h, db, actor, bookId } = await listened();
+    reopenBook(db, actor, { bookId });
+    const entries = mine(h)?.entries.length;
+    finishAgain(db, actor, { bookId, endedOn: null, time: length });
+    expect(mine(h)?.endedOn).toBeNull();
+    expect(mine(h)?.entries).toHaveLength(entries ?? -1);
+  });
+
+  test("with its reviews and another day is forgotten as a whole", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    const tables = () => {
+      const { reading, reading_progress, book } = tablesOf(h.db);
+      return { reading, reading_progress, book };
+    };
+    const before = tables();
+    const readingId = finishBook(h.db, h.actor, { bookId, date: "2026-11-10" });
+    setReview(h.db, h.actor, { bookId, readingId, rating: 4 });
+    setReview(h.db, h.actor, { bookId, readingId, note: "Sand." });
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-09" });
+    setReview(h.db, h.actor, { bookId, readingId, rating: 5 });
+    expect(
+      undoFinishBook(h.db, h.actor, {
+        bookId,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(waitingCount(h.db)).toBe(0);
+    expect(tables()).toEqual(before);
+  });
+
+  test("with the day unknown keeps no day and no final entry", async () => {
+    const h = await setup();
+    const bookId = h.books.dune;
+    finishBook(h.db, h.actor, { bookId, date: "2026-11-10" });
+    finishBook(h.db, h.actor, { bookId, date: null });
+    expect(mine(h)).toEqual(
+      expect.objectContaining({ status: "read", endedOn: null, page: 100 }),
+    );
+    await expectSynced(h);
+    expect(mine(h)?.page).toBe(100);
   });
 });
 

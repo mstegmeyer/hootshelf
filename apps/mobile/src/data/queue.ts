@@ -71,6 +71,7 @@ import {
   type Reopened,
   type Seen,
 } from "./queue-types.ts";
+import { getMyReading } from "./reading.ts";
 import {
   book,
   type ChangeKind,
@@ -822,6 +823,34 @@ export function finishBook(
   }).refs.readingId;
 }
 
+/**
+ * Finishes a book once more that was just put back to being read. The time it
+ * was finished at is logged first: its final entry went with the reopening, and
+ * without it the phone and the server would end a book that has both on its
+ * last page.
+ */
+export function finishAgain(
+  db: LocalDb,
+  actor: Actor,
+  input: { bookId: string; endedOn: string | null; time: number | null },
+) {
+  const { bookId, endedOn, time } = input;
+  db.transaction((tx) => {
+    const { duration } = requireBook(tx, bookId);
+    const latest = getMyReading(tx, actor.userId, bookId)?.current?.time;
+    if (
+      endedOn !== null &&
+      time !== null &&
+      time !== latest &&
+      duration !== null &&
+      time <= duration
+    ) {
+      logProgress(tx, actor, { bookId, date: endedOn, time });
+    }
+    finishBook(tx, actor, { bookId, date: endedOn });
+  });
+}
+
 /** Gives the finished read-through `status` again. */
 const reopening = (
   db: LocalDb,
@@ -917,6 +946,10 @@ export type FinishUndone =
    */
   | "needs-server";
 
+/** Only another day for a finished book, or none. */
+const isDayChange = (change: Of<"finish">) =>
+  change.intent.ifCurrent?.status === "read";
+
 /** The waiting finish that made `readingId` read, the newest when several. */
 function waitingFinish(
   db: LocalDb,
@@ -930,7 +963,8 @@ function waitingFinish(
     (c) =>
       c.kind === "finish" &&
       c.refs.bookId === bookId &&
-      c.refs.readingId === readingId,
+      c.refs.readingId === readingId &&
+      !isDayChange(c),
   );
   return seq === null ? undefined : (rowOf(db, seq) as Of<"finish">);
 }
@@ -947,26 +981,31 @@ const dependants = (db: LocalDb, seq: number) =>
 
 /**
  * The waiting changes built on a finish that go with it when it is taken
- * back: reviews of its read-through that no run is sending. Nothing builds on
- * a review, so they leave no dependants behind. Null when anything else
- * builds on the finish.
+ * back: reviews and other days of its read-through that no run is sending,
+ * and what builds on those. Null when anything else builds on one of them.
  */
-function takenBackWith(db: LocalDb, change: Of<"finish">) {
-  const built = dependants(db, change.seq);
-  const reviews = built.filter(
-    (c) =>
-      c.kind === "review" &&
-      !c.sending &&
-      c.refs.readingId === change.refs.readingId,
-  );
-  return reviews.length === built.length ? reviews : null;
+function takenBackWith(db: LocalDb, change: Of<"finish">): Change[] | null {
+  const taken: Change[] = [];
+  for (const built of dependants(db, change.seq)) {
+    const goes =
+      !built.sending &&
+      (built.kind === "review" ||
+        (built.kind === "finish" && isDayChange(built))) &&
+      built.refs.readingId === change.refs.readingId;
+    const further = goes
+      ? takenBackWith(db, { ...change, seq: built.seq })
+      : null;
+    if (!further) return null;
+    taken.push(built, ...further);
+  }
+  return taken;
 }
 
 /**
  * Whether forgetting the waiting finish can give the copy back as it was:
  * no run is sending it, it has never been tried (so it cannot have reached
- * the server with a lost answer), nothing but reviews of its read-through
- * builds on it (they go with it), and the read-through had no end before, so
+ * the server with a lost answer), nothing but reviews and other days of its
+ * read-through builds on it (they go with it), and the read-through had no end before, so
  * finishing lost nothing.
  */
 const isTakeBack = (db: LocalDb, change: Of<"finish">) =>
@@ -983,7 +1022,11 @@ const isTakeBack = (db: LocalDb, change: Of<"finish">) =>
  * status back without its end and its final entry. A page count it saved on
  * the book goes too.
  */
-function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
+function revertFinish(
+  db: LocalDb,
+  { intent, refs }: Of<"finish">,
+  taken: Change[],
+) {
   if (intent.ifCurrent === null) {
     db.delete(readingProgress)
       .where(eq(readingProgress.readingId, intent.id))
@@ -998,8 +1041,11 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
       })
       .where(eq(reading.id, refs.readingId))
       .run();
+    const finals = taken.flatMap((c) =>
+      c.kind === "finish" ? [c.refs.progressId] : [],
+    );
     db.delete(readingProgress)
-      .where(eq(readingProgress.id, refs.progressId))
+      .where(inArray(readingProgress.id, [refs.progressId, ...finals]))
       .run();
   }
   if (intent.pageCount !== undefined) {
@@ -1015,7 +1061,7 @@ function revertFinish(db: LocalDb, { intent, refs }: Of<"finish">) {
 /**
  * Undoes marking a book as read, as `undoFinish` in core planned it from the
  * status before. While the finish still waits untried and nothing but reviews
- * of the read-through builds on it, it is forgotten with them: nothing is
+ * and other days of the read-through builds on it, it is forgotten with them: nothing is
  * sent and the copy is as before. Otherwise a
  * `reopen` is queued, building on the finish when that still waits. A
  * read-through the finish made can then only be cleared by the server, which
@@ -1039,11 +1085,10 @@ export function undoFinishBook(
     }
     const finish = waitingFinish(tx, actor.userId, found.id, current.id);
     if (finish && isTakeBack(tx, finish)) {
-      for (const review of takenBackWith(tx, finish) ?? []) {
-        tx.delete(queuedChange).where(eq(queuedChange.seq, review.seq)).run();
-      }
-      tx.delete(queuedChange).where(eq(queuedChange.seq, finish.seq)).run();
-      revertFinish(tx, finish);
+      const taken = takenBackWith(tx, finish) ?? [];
+      const seqs = [finish, ...taken].map((c) => c.seq);
+      tx.delete(queuedChange).where(inArray(queuedChange.seq, seqs)).run();
+      revertFinish(tx, finish, taken);
       reapplyKeepingOrder(tx);
       return "discarded";
     }
