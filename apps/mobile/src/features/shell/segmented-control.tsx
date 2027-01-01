@@ -17,8 +17,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { corners, darkColors, lightColors } from "../../theme.ts";
-import { themed, useIsDark } from "../../use-colors.ts";
+import { corners } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { readerSegments, type SegmentColors } from "./palette.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import { TouchHold } from "./touch-hold";
 
@@ -63,7 +64,7 @@ export function SegmentedControl<T extends string>({
   onClear,
   lines = 1,
   fitted = false,
-  dark,
+  readerDark,
 }: {
   label: string;
   options: {
@@ -80,13 +81,15 @@ export function SegmentedControl<T extends string>({
   onClear?: () => void;
   lines?: number;
   fitted?: boolean;
-  /** For a surface whose appearance is not the device's, such as the reader's. */
-  dark?: boolean;
+  /** In the reader's sheets: whether its theme is dark, whatever the device is. */
+  readerDark?: boolean;
 }) {
-  const deviceDark = useIsDark();
-  const isDark = dark ?? deviceDark;
-  const colors = isDark ? darkColors : lightColors;
-  const styles = themedStyles[isDark ? "dark" : "light"];
+  const appColors = useColors();
+  const appStyles = useThemed(themedStyles);
+  const inReader = readerDark !== undefined;
+  const readerTheme = readerDark ? "dark" : "light";
+  const colors = inReader ? readerSegments[readerTheme] : appColors;
+  const styles = inReader ? readerStyles[readerTheme] : appStyles;
   const [tapped, setTapped] = useState<T | null>(null);
   const [holding, setHolding] = useState(false);
   const shown = tapped ?? value;
@@ -381,7 +384,7 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const themedStyles = themed((colors) =>
+const createStyles = (colors: SegmentColors) =>
   StyleSheet.create({
     track: {
       borderRadius: corners.control,
@@ -422,5 +425,10 @@ const themedStyles = themed((colors) =>
     },
     labelSelected: { fontWeight: "600", color: colors.onSegmentSelected },
     labelDisabled: { color: colors.control },
-  }),
-);
+  });
+
+const themedStyles = themed(createStyles);
+const readerStyles = {
+  light: createStyles(readerSegments.light),
+  dark: createStyles(readerSegments.dark),
+};

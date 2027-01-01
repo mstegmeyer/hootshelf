@@ -1,4 +1,4 @@
-import { darkColors, lightColors } from "../../theme.ts";
+import { type Colors, darkColors, lightColors } from "../../theme.ts";
 
 export type Palette = {
   page: string;
@@ -54,6 +54,33 @@ export const palettes: Record<"light" | "sepia" | "dark", Palette> = {
     line: "#3a3f3c",
     track: "#4a504c",
     statusBar: "light",
+  },
+};
+
+export type SegmentColors = Pick<
+  Colors,
+  | "segmentTrack"
+  | "segmentSelected"
+  | "onSegmentSelected"
+  | "inkNav"
+  | "control"
+>;
+
+/** The segments in the reader's sheets; sepia has the light ones. */
+export const readerSegments: Record<"light" | "dark", SegmentColors> = {
+  light: {
+    segmentTrack: "#eceee9",
+    segmentSelected: "#ffffff",
+    onSegmentSelected: "#1b1e1c",
+    inkNav: "#3c423e",
+    control: "#8a908b",
+  },
+  dark: {
+    segmentTrack: "#232724",
+    segmentSelected: "#6d756b",
+    onSegmentSelected: "#ffffff",
+    inkNav: "#cfd5d0",
+    control: "#7d847f",
   },
 };
 
