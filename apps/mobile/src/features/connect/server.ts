@@ -207,8 +207,10 @@ export async function signIn(
       const body = (await res.json().catch(() => null)) as {
         error?: { code?: string };
       } | null;
+      // A 400 is an address the server does not take for one: it was typed
+      // wrong, as a password can be.
       return body?.error?.code === "invalid_credentials" ||
-        Number(res.status) === 401
+        [400, 401].includes(res.status)
         ? { ok: false, error: "invalid" }
         : { ok: false, error: "failed" };
     }
