@@ -730,6 +730,41 @@ test("a selection with a file asks before it is removed", async ({ page }) => {
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 });
 
+test("the focus goes to Select when the bar of selected books goes", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Ulysses", copy: {} });
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await addFile(page, emma.id, {
+    name: "emma.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(buildPdf()),
+  });
+  await page.goto("/library");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const bar = page.getByRole("region", { name: "Selected books" });
+  const remove = (name: string) =>
+    bar.getByRole("button", { name, exact: true });
+
+  await select.click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  await remove("Remove").press("Enter");
+  await expect(listed(page)).toHaveCount(2);
+  await expect(select).toBeFocused();
+
+  await select.press("Enter");
+  await page.getByRole("checkbox", { name: "Emma" }).check();
+  await remove("Remove…").press("Enter");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(listed(page)).toHaveText([/Ulysses/]);
+  await expect(select).toBeFocused();
+});
+
 test("the rest of a long library loads when all the books shown are removed", async ({
   page,
 }) => {

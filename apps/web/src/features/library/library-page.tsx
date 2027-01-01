@@ -150,6 +150,7 @@ export function LibraryPage() {
             </div>
             {hasBooks && (
               <Button
+                ref={selecting.start}
                 variant="secondary"
                 aria-pressed={selecting.active}
                 onClick={selecting.toggleActive}
