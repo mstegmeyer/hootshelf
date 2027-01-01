@@ -487,7 +487,12 @@ export function finish(
       .get()?.only;
     const last = marked?.page != null || marked?.time != null ? marked : latest;
     const unit =
-      last?.time != null || (last?.page == null && (!pageCount || listenedOnly))
+      last?.time != null ||
+      (last?.page == null &&
+        (!pageCount ||
+          listenedOnly ||
+          // No entry is left to say it, but the read-through was heard.
+          (current?.format === "audiobook" && !!duration)))
         ? "time"
         : "page";
     const total = unit === "time" ? duration : pageCount;

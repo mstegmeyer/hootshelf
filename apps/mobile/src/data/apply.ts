@@ -335,7 +335,10 @@ function applyFinish(
   const unit =
     last?.time != null ||
     (last?.page == null &&
-      (!pageCount || audiobookOnly(formsOf(db, refs.bookId))))
+      (!pageCount ||
+        audiobookOnly(formsOf(db, refs.bookId)) ||
+        // No entry is left to say it, but the read-through was heard.
+        (current?.format === "audiobook" && !!duration)))
       ? "time"
       : "page";
   const total = unit === "time" ? duration : pageCount;

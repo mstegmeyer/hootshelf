@@ -639,6 +639,15 @@ describe("the moment of a finished book", () => {
     expect(mine(h)?.entries.map((entry) => entry.page)).not.toContain(600);
   });
 
+  test("keeps the hours when the day is forgotten and then set again", async () => {
+    const { h, db, actor, bookId } = await listened();
+    finishBook(db, actor, { bookId, date: null });
+    finishBook(db, actor, { bookId, date: "2026-11-11" });
+    expect(mine(h)).toEqual(finished("2026-11-11"));
+    await expectSynced(h);
+    expect(mine(h)).toEqual(finished("2026-11-11"));
+  });
+
   test("finished again without a time ends on the last page", async () => {
     const h = await setup();
     const bookId = h.books.dune;
