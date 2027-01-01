@@ -62,14 +62,16 @@ export function HeadButtons({
 
   const audio = book.files.find((file) => file.format === "audio");
   const ebook = book.files.find((file) => file.id === ebookId);
-  const due = loans.find((loan) => loan.dueOn);
+  // "It's back" and "More time" mean the same loan: one with a day first.
+  const returning =
+    justReturned ?? loans.find((loan) => loan.dueOn) ?? loans[0];
+  const due = returning?.dueOn ? returning : undefined;
   const buttons = bookButtons(book, status.shown, {
     borrowedFrom: status.data?.borrowedFrom,
     hasDueDay: due !== undefined,
     ebookOpens: ebook !== undefined,
   });
   const main = justReturned ? "back" : buttons.main;
-  const returning = justReturned ?? loans[0];
   const stacked = fontScale > largeTextScale;
 
   const plain = (label: string, onPress: () => void, disabled = false) => (
@@ -77,7 +79,7 @@ export function HeadButtons({
       label={label}
       room={room}
       main
-      disabled={disabled}
+      disabled={disabled || status.isBookHeld}
       onPress={onPress}
     />
   );
@@ -145,6 +147,7 @@ export function HeadButtons({
           <HeadButton
             label={t("loans:lend.submit")}
             room={room}
+            disabled={status.isBookHeld}
             onPress={() =>
               router.push({
                 pathname: "/lend",
