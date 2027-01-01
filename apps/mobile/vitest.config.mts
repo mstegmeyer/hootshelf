@@ -32,6 +32,7 @@ export default defineConfig({
       "src/features/shell/picker-handover.test.ts",
       "src/features/shell/press-guard.test.ts",
       "src/features/shell/room.test.ts",
+      "src/features/shell/reorder.test.ts",
       "src/features/reader/footer-bottom.test.ts",
       "src/features/reader/anchor.test.ts",
       "src/features/reader/moves.test.ts",
