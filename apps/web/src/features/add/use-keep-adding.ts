@@ -8,6 +8,8 @@ export type Result = {
   title: string;
   made: Made;
   message: string;
+  /** What of it went wrong, such as its cover. */
+  problem?: string;
 };
 
 /** What the next book starts with. */

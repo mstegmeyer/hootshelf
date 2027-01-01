@@ -4,7 +4,6 @@ import {
   useNavigate,
   useRouter,
   useRouterState,
-  useSearch,
 } from "@tanstack/react-router";
 import {
   HandHelping,
@@ -35,13 +34,11 @@ import {
   PickList,
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
-import { AddCard } from "../add/add-card";
+import { AddCard, type CardStart } from "../add/add-card";
 import { AddedTray } from "../add/added-tray";
 import { type KeepAdding, useKeepAdding } from "../add/use-keep-adding";
 import { BookCover } from "../books/book-cover";
-import type { Candidate } from "../books/queries";
 import type { LibraryItem } from "../library/queries";
-import type { AddBookSearch } from "../library/search";
 import { LendDialog } from "../loans/lend-panel";
 import { Avatar } from "../people/avatar";
 import { memberPage, personPage } from "../people/links";
@@ -69,16 +66,6 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const noAddSearch = {
-  add: undefined,
-  own: undefined,
-  start: undefined,
-  isbn: undefined,
-  title: undefined,
-  lookupIsbn: undefined,
-  byHand: undefined,
-} satisfies Record<keyof AddBookSearch, undefined>;
-
 const findButton = () =>
   [...document.querySelectorAll<HTMLElement>("[data-find]")].find((element) =>
     element.checkVisibility(),
@@ -101,15 +88,12 @@ export function FindProvider({ children }: { children: ReactNode }) {
   const opener = useRef<Element>(null);
   /** The window that takes the focus after this one is elsewhere. */
   const went = useRef(false);
-  /** The page on which the window comes back when "Add a book" closes. */
-  const resume = useRef<string>(null);
   const openedOn = useRef("");
   const find = useMemo(
     () => ({
       open: (options: FindOptions = {}) => {
         opener.current = document.activeElement;
         went.current = false;
-        resume.current = null;
         setCard(undefined);
         setTyped(false);
         emptyTray();
@@ -121,23 +105,6 @@ export function FindProvider({ children }: { children: ReactNode }) {
     }),
     [show, emptyTray],
   );
-
-  const adding = useSearch({ from: "/_app" }).add;
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  const wasAdding = useRef(false);
-  useEffect(() => {
-    if (adding) {
-      wasAdding.current = true;
-      return;
-    }
-    if (!wasAdding.current) return;
-    wasAdding.current = false;
-    if (resume.current === path) {
-      went.current = false;
-      show();
-    }
-    resume.current = null;
-  }, [adding, path, show]);
 
   const showCard = (next: FindCard) => {
     setCard(next);
@@ -188,8 +155,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
           closeFocus={closeFocus}
           onLeave={(to) => {
             went.current = to === "page";
-            resume.current = to === "add" ? path : null;
-            // Going on to a page or to "Add a book" replaces the entry.
+            // Going on to a page replaces the entry.
             if (to !== "lend") return;
             setLending(true);
             close();
@@ -254,9 +220,9 @@ function useAboveKeyboard() {
   }, []);
 }
 
-type Leaving = "page" | "add" | "lend";
+type Leaving = "page" | "lend";
 
-type FindCard = { candidate: Candidate; wish: boolean };
+type FindCard = { start: CardStart; wish: boolean };
 
 type WindowProps = {
   keep: KeepAdding;
@@ -314,8 +280,12 @@ function FindWindow({
       </div>
       {card && (
         <AddCard
-          key={card.candidate.isbn13 ?? card.candidate.title}
-          candidate={card.candidate}
+          key={
+            "candidate" in card.start
+              ? (card.start.candidate.isbn13 ?? card.start.candidate.title)
+              : "by-hand"
+          }
+          start={card.start}
           own={card.wish ? "reading-list" : undefined}
           keep={keep}
           onBack={onCardBack}
@@ -381,13 +351,6 @@ function Results({
   });
   const { catalogues } = found;
 
-  const addBook = (search: AddBookSearch) =>
-    void navigate({
-      to: ".",
-      search: (prev) => ({ ...prev, ...noAddSearch, ...search, add: true }),
-      replace: true,
-      resetScroll: false,
-    });
   const goTo = (go: () => Promise<void>) => {
     onLeave("page");
     void go();
@@ -401,12 +364,9 @@ function Results({
     if (key === "retry") return found.retry();
     if (key === "lend") return onLeave("lend");
     if (key === "hand") {
-      onLeave("page");
       const isbn = normalizeIsbn(found.q);
-      return addBook({
-        ...(isbn ? { isbn } : { byHand: found.q }),
-        own: wish ? "reading-list" : undefined,
-      });
+      const byHand = isbn ? { isbn } : { title: found.q };
+      return onCard({ start: { byHand }, wish });
     }
     if (key === "upload") {
       return goTo(() =>
@@ -536,7 +496,7 @@ function Results({
       }
       case "offered": {
         const { candidate } = hit;
-        const choose = () => onCard({ candidate, wish: hit.wish });
+        const choose = () => onCard({ start: { candidate }, wish: hit.wish });
         // The second row for one ISBN.
         if (hit.isIsbn && hit.wish && !wish) {
           return { label: t("find:toWishlist"), accent: true, choose };

@@ -4,6 +4,7 @@ import {
   todayIso,
   whereItStands,
   whichBook,
+  wrongFields,
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, Plus } from "lucide-react";
@@ -21,8 +22,19 @@ import { ApiError } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
 import { fromCandidate, keepsStatus, useAddBook } from "../books/add-book-flow";
 import { BookCover } from "../books/book-cover";
-import { useBookErrorMessage } from "../books/book-form";
+import {
+  BookForm,
+  type BookFormParts,
+  type BookFormValues,
+  useBookErrorMessage,
+} from "../books/book-form";
 import { CopyFormatPills } from "../books/copy-format";
+import { coverPreview } from "../books/cover-file";
+import {
+  CoverButton,
+  CoverPicker,
+  type PickedCover,
+} from "../books/cover-picker";
 import type { OwnershipKind } from "../books/ownership";
 import type { Candidate } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
@@ -64,9 +76,17 @@ function skipSecondPress(first: Spot) {
   setTimeout(() => over.abort(), 400);
 }
 
-/** The one card that adds a found book. */
+/** Where a card starts: a found book, or what is known of one typed by hand. */
+export type CardStart =
+  { candidate: Candidate } | { byHand: { title?: string; isbn?: string } };
+
+const formId = "add-by-hand";
+const field = (name: string) =>
+  document.querySelector<HTMLInputElement>(`#${formId} [name="${name}"]`);
+
+/** The one card that adds a book. */
 export function AddCard({
-  candidate,
+  start,
   own,
   onBack,
   onOpenBook,
@@ -77,7 +97,7 @@ export function AddCard({
   keep: KeepAdding;
   /** Sent with "Keep adding": the card has done its work. */
   onKept: () => void;
-  candidate: Candidate;
+  start: CardStart;
   /** A wish starts on the wishlist. */
   own?: OwnershipKind;
   onBack: () => void;
@@ -96,18 +116,31 @@ export function AddCard({
   const toast = useToast();
   const queryClient = useQueryClient();
   const errorMessage = useBookErrorMessage();
-  const [which] = useState(() => whichBook(candidate.title, candidate.matches));
+  const candidate = "candidate" in start ? start.candidate : null;
+  const byHand = "byHand" in start ? start.byHand : null;
+  const [which] = useState(() =>
+    whichBook(candidate?.title ?? "", candidate?.matches ?? []),
+  );
   const [chosen, setChosen] = useState(which.chosen);
   const [unchosen, setUnchosen] = useState(false);
   const choice = useRef<HTMLDivElement>(null);
   const match = which.likely.find(({ book }) => book.id === chosen) ?? null;
-  const [genreId, setGenreId] = useState(candidate.genreId ?? "");
+  const [genreId, setGenreId] = useState(candidate?.genreId ?? "");
   const [series, setSeries] = useState<SeriesChoice | null>(
-    () => fromCandidate(candidate).series,
+    () => candidate && fromCandidate(candidate).series,
   );
   const [position, setPosition] = useState(
-    candidate.series?.id ? candidate.series.position : null,
+    candidate?.series?.id ? candidate.series.position : null,
   );
+  /** What stands in the fields of a book typed by hand, as JSON. */
+  const [draft, setDraft] = useState("");
+  const typed: BookFormValues | null = draft ? JSON.parse(draft) : null;
+  const firstDraft = useRef("");
+  const values = useRef<BookFormValues>(undefined);
+  const [refused, setRefused] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<PickedCover>();
+  const [preview, setPreview] = useState<string>();
   const [note, setNote] = useState("");
   const [reading, setReading] = useState(false);
   const [added, setAdded] = useState<Result>();
@@ -126,11 +159,35 @@ export function AddCard({
       isShown.current = false;
     };
   }, []);
-  // The card and then what became of it: each is read from its heading.
+  // The card and then what became of it: each is read from its heading. A book
+  // typed by hand starts in its title.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on that change
   useEffect(() => {
-    heading.current?.focus();
+    if (byHand && !added) field("title")?.focus();
+    else heading.current?.focus();
   }, [added]);
+  useEffect(() => {
+    if (!picked) return setPreview(undefined);
+    if ("url" in picked) return setPreview(picked.previewUrl);
+    let url: string | null = null;
+    let gone = false;
+    void coverPreview(picked.file).then((made) => {
+      url = made;
+      if (gone && made) URL.revokeObjectURL(made);
+      else setPreview(made ?? undefined);
+    });
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [picked]);
+  const dirty =
+    draft !== firstDraft.current || note !== "" || picked !== undefined;
+  /** Gone on to the next book: a second click must not go back twice. */
+  const left = useRef(false);
+  useEffect(() => {
+    if (byHand && !left.current) onTyped(!added && dirty);
+  });
 
   const flow = useAddBook({
     own,
@@ -146,13 +203,18 @@ export function AddCard({
     ?.find(({ id }) => id === ownership.locationId)
     ?.path.filter(Boolean)
     .at(-1);
-  const title = match?.book.title ?? candidate.title;
+  const title =
+    match?.book.title ??
+    candidate?.title ??
+    typed?.title ??
+    byHand?.title ??
+    "";
   const keys = addWords({ kind: ownership.kind, person, place });
-  const values = { title, ...keys.values };
+  const worded = { title, ...keys.values };
   const words = {
-    idle: t(`add:${keys.idle}`, values),
-    done: t(`add:${keys.done}`, values),
-    added: t(`add:${keys.added}`, values),
+    idle: t(`add:${keys.idle}`, worded),
+    done: t(`add:${keys.done}`, worded),
+    added: t(`add:${keys.added}`, worded),
   };
 
   const remove = async ({ bookId, made }: Result) => {
@@ -178,38 +240,63 @@ export function AddCard({
   const refuse = (error: Error) =>
     toast({ message: errorMessage(error), tone: "error" });
 
-  const key =
-    candidate.isbn13 ??
-    fold([candidate.title, ...candidate.authors].join("\n"));
+  const request = (note: string): Parameters<typeof flow.send>[0] => {
+    if (match) {
+      return {
+        kind: "match",
+        match,
+        isbn13: candidate?.isbn13 ?? null,
+        note,
+      };
+    }
+    if (candidate) {
+      return {
+        kind: "create",
+        note,
+        payload: {
+          ...fromCandidate(candidate),
+          seriesSuggestion: undefined,
+          genreId: genreId || null,
+          series,
+          seriesPosition: series ? position : null,
+        },
+        cover: null,
+      };
+    }
+    const book = values.current as BookFormValues;
+    return {
+      kind: "create",
+      note,
+      payload: {
+        ...book,
+        narrators: book.narrators.length > 0 ? book.narrators : undefined,
+        coverUrl: picked && "url" in picked ? picked.url : undefined,
+      },
+      cover: picked && "file" in picked ? picked.file : null,
+    };
+  };
+
+  const keyOf = () => {
+    const book = candidate ?? values.current;
+    const isbn = candidate ? candidate.isbn13 : values.current?.isbns[0];
+    return isbn ?? fold([book?.title, ...(book?.authors ?? [])].join("\n"));
+  };
   const send = () => {
     message.current = words.added;
-    const underWay = sending.get(key);
+    const key = keyOf();
     const extra = ownership.kind === "library" ? note.trim() : "";
     const sent =
-      underWay ??
-      flow
-        .send(
-          match
-            ? {
-                kind: "match",
-                match,
-                isbn13: candidate.isbn13,
-                note: extra,
-              }
-            : {
-                kind: "create",
-                note: extra,
-                payload: {
-                  ...fromCandidate(candidate),
-                  seriesSuggestion: undefined,
-                  genreId: genreId || null,
-                  series,
-                  seriesPosition: series ? position : null,
-                },
-                cover: null,
-              },
-        )
-        .then((done) => ({ ...done, message: message.current }));
+      sending.get(key) ??
+      flow.send(request(extra)).then((done) => {
+        const problem =
+          "coverError" in done && done.coverError
+            ? t("books:add.coverFailed", {
+                title: done.title,
+                reason: done.coverError,
+              })
+            : undefined;
+        return { ...done, problem, message: problem ?? message.current };
+      });
     sending.set(key, sent);
     const free = () => sending.delete(key);
     sent.then(free, free);
@@ -231,8 +318,10 @@ export function AddCard({
       return sent;
     },
     settled: () => {
-      if (!isShown.current) return;
-      setAdded(result.current);
+      const done = result.current;
+      if (!isShown.current || !done) return;
+      if (byHand && keep.on) return goOn(() => Promise.resolve(done));
+      setAdded(done);
       onTyped(false);
     },
     errorMessage,
@@ -241,22 +330,23 @@ export function AddCard({
   /** The book that has the ISBN which a new one was refused for. */
   const takenBy =
     add.error instanceof ApiError && add.error.code === "isbn_taken"
-      ? add.error.details.bookId
+      ? String(add.error.details.bookId)
       : undefined;
 
   const pressedAt = useRef<Spot>(undefined);
-  /** A second click must not go back twice. */
-  const left = useRef(false);
-  const addAndGoOn = () => {
+  const goOn = (send: () => Promise<Result>) => {
     if (left.current) return;
     left.current = true;
     keep.add(
       {
-        key,
+        key: keyOf(),
         title,
-        authors: candidate.authors,
-        coverId: match?.book.id ?? candidate.isbn13 ?? candidate.title,
-        imageUrl: match?.book.thumbnailUrl ?? candidate.coverPreviewUrl,
+        authors: candidate?.authors ?? values.current?.authors ?? [],
+        coverId: match?.book.id ?? candidate?.isbn13 ?? title,
+        imageUrl:
+          match?.book.thumbnailUrl ??
+          candidate?.coverPreviewUrl ??
+          (picked && "url" in picked ? picked.previewUrl : null),
         where: words.done,
         send,
         tell,
@@ -275,6 +365,40 @@ export function AddCard({
     onKept();
     if (pressedAt.current) skipSecondPress(pressedAt.current);
   };
+
+  const press = () => {
+    if (chosen === undefined) {
+      setUnchosen(true);
+      choice.current?.querySelector("input")?.focus();
+      return;
+    }
+    if (!flow.ready()) return;
+    // What was typed by hand stays until the server has taken it.
+    if (keep.on && !byHand) goOn(send);
+    else add.press();
+  };
+  const unfold = (name: string) => {
+    const input = field(name);
+    const details = input?.closest("details");
+    if (details) details.open = true;
+    input?.focus();
+  };
+  const submit = (next: BookFormValues) => {
+    const wrong = wrongIn(next);
+    setRefused(true);
+    if (wrong.title) return field("title")?.focus();
+    if (wrong.pageCount) return unfold("pageCount");
+    if (wrong.publishedYear) return unfold("publishedYear");
+    values.current = next;
+    press();
+  };
+  const isbnRefused =
+    takenBy !== undefined ||
+    (add.error instanceof ApiError && add.error.code === "invalid_isbn");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per refusal
+  useEffect(() => {
+    if (byHand && isbnRefused) unfold("isbns");
+  }, [add.error]);
 
   const takeItBack = useAction({
     run: async () => {
@@ -338,53 +462,63 @@ export function AddCard({
   const canRead =
     ownership.kind !== "reading-list" && !keepsStatus(match?.reading ?? null);
   const isNew = chosen === null;
+  const wrong = refused && typed ? wrongIn(typed) : null;
 
-  return (
-    <div className="flex min-h-0 flex-col">
+  const card = (fields?: BookFormParts) => (
+    <>
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
         {back}
-        <div className="flex flex-col items-center gap-1 text-center">
-          <BookCover
-            id={match?.book.id ?? candidate.isbn13 ?? candidate.title}
-            title={candidate.title}
-            authors={candidate.authors}
-            imageUrl={match?.book.thumbnailUrl ?? candidate.coverPreviewUrl}
-            size="small"
-            className="aspect-[2/3] h-auto w-[120px]"
-          />
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className="mt-2 font-semibold font-serif text-[22px] leading-7"
-          >
-            {candidate.title}
-          </h2>
-          <p className="text-[15px]">{candidate.authors.join(", ")}</p>
-          <p className="text-[13px] text-ink-muted">
-            {[
-              candidate.publisher,
-              candidate.publishedYear,
-              candidate.pageCount &&
-                t("add:edition.pages", { count: candidate.pageCount }),
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </p>
-          {standing && (
-            <p className="font-semibold text-sm">
-              {standing.text === "here"
-                ? standing.place
-                  ? t("add:where.here", { place: standing.place })
-                  : t("add:where.noPlace")
-                : standing.text === "file"
-                  ? t(`add:where.${standing.format}`)
-                  : t(`add:where.${standing.text}`, {
-                      person: standing.person,
-                    })}
+        {fields ? (
+          <>
+            <h2 className="sr-only">{t("find:byHandRow")}</h2>
+            {fields.title}
+            {fields.authors}
+          </>
+        ) : null}
+        {candidate && (
+          <div className="flex flex-col items-center gap-1 text-center">
+            <BookCover
+              id={match?.book.id ?? candidate.isbn13 ?? candidate.title}
+              title={candidate.title}
+              authors={candidate.authors}
+              imageUrl={match?.book.thumbnailUrl ?? candidate.coverPreviewUrl}
+              size="small"
+              className="aspect-[2/3] h-auto w-[120px]"
+            />
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              className="mt-2 font-semibold font-serif text-[22px] leading-7"
+            >
+              {candidate.title}
+            </h2>
+            <p className="text-[15px]">{candidate.authors.join(", ")}</p>
+            <p className="text-[13px] text-ink-muted">
+              {[
+                candidate.publisher,
+                candidate.publishedYear,
+                candidate.pageCount &&
+                  t("add:edition.pages", { count: candidate.pageCount }),
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </p>
-          )}
-        </div>
-        {which.unsure && (
+            {standing && (
+              <p className="font-semibold text-sm">
+                {standing.text === "here"
+                  ? standing.place
+                    ? t("add:where.here", { place: standing.place })
+                    : t("add:where.noPlace")
+                  : standing.text === "file"
+                    ? t(`add:where.${standing.format}`)
+                    : t(`add:where.${standing.text}`, {
+                        person: standing.person,
+                      })}
+              </p>
+            )}
+          </div>
+        )}
+        {candidate && which.unsure && (
           <div ref={choice}>
             <EditionChoice
               candidate={candidate}
@@ -471,7 +605,7 @@ export function AddCard({
                 }
               />
             )}
-            {isNew && (
+            {isNew && candidate && (
               <>
                 <GenreSelect value={genreId} onChange={setGenreId} />
                 <SeriesField
@@ -507,6 +641,41 @@ export function AddCard({
                 }}
               />
             )}
+            {fields && (
+              <>
+                {fields.subtitle}
+                {fields.rest}
+                <div className="flex items-center gap-4">
+                  <CoverButton
+                    badgeClassName="-right-1.5 -bottom-1.5 size-7"
+                    onClick={() => setPicking(true)}
+                  >
+                    <BookCover
+                      id={formId}
+                      title={title}
+                      authors={typed?.authors ?? []}
+                      imageUrl={preview ?? null}
+                      size="small"
+                    />
+                  </CoverButton>
+                  <span className="text-sm">{t("books:form.cover")}</span>
+                </div>
+                <CoverPicker
+                  open={picking}
+                  onOpenChange={setPicking}
+                  isbns={typed?.isbns ?? []}
+                  language={typed?.language ?? null}
+                  title={typed?.title ?? ""}
+                  authors={typed?.authors ?? []}
+                  currentCover={null}
+                  picked={picked}
+                  onUse={(cover) => {
+                    setPicked(cover);
+                    setPicking(false);
+                  }}
+                />
+              </>
+            )}
           </div>
         </details>
       </div>
@@ -534,28 +703,60 @@ export function AddCard({
           <ActionButton
             action={{
               ...add,
-              press: () => {
-                if (chosen === undefined) {
-                  setUnchosen(true);
-                  choice.current?.querySelector("input")?.focus();
-                  return;
-                }
-                if (!flow.ready()) return;
-                if (keep.on) addAndGoOn();
-                else add.press();
-              },
+              // By hand the form checks its fields first; Enter goes there too.
+              press: fields
+                ? () =>
+                    (
+                      document.getElementById(formId) as HTMLFormElement
+                    ).requestSubmit()
+                : press,
             }}
             words={{ idle: words.idle, done: words.done }}
             className="flex-1"
           />
         </div>
         <ActionReason action={add} />
-        {typeof takenBy === "string" && (
+        {takenBy && (
           <Button variant="ghost" onClick={() => onOpenBook(takenBy)}>
-            {t("books:duplicate.open")}
+            {t("books:edit.openOther")}
           </Button>
         )}
+        {fields && <button type="submit" hidden />}
       </div>
-    </div>
+    </>
+  );
+
+  const frame = "flex min-h-0 flex-col";
+  if (!byHand) return <div className={frame}>{card()}</div>;
+  return (
+    <BookForm
+      id={formId}
+      className={frame}
+      initialValues={{
+        title: byHand.title,
+        isbns: byHand.isbn ? [byHand.isbn] : [],
+      }}
+      wrong={{
+        title: wrong?.title ? t("add:byHand.noTitle") : undefined,
+        pageCount: wrong?.pageCount ? t("books:form.pagesInvalid") : undefined,
+        publishedYear: wrong?.publishedYear
+          ? t("books:form.yearInvalid")
+          : undefined,
+      }}
+      onEdit={(next) => {
+        const json = JSON.stringify(next);
+        firstDraft.current ||= json;
+        setDraft(json);
+      }}
+      onSubmit={submit}
+      arrange={card}
+    />
   );
 }
+
+const wrongIn = ({ title, pageCount, publishedYear }: BookFormValues) =>
+  wrongFields({
+    title,
+    pageCount: String(pageCount ?? ""),
+    publishedYear: String(publishedYear ?? ""),
+  });

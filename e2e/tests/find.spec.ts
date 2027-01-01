@@ -185,9 +185,9 @@ test("without the catalogues the book is entered by hand", async ({ page }) => {
     }),
   ).toBeVisible();
   await option(page, "Enter it by hand").click();
-  await expect(
-    addWindow(page).getByLabel("Title", { exact: true }),
-  ).toHaveValue("Emma");
+  await expect(dialog(page).getByLabel("Title", { exact: true })).toHaveValue(
+    "Emma",
+  );
 });
 
 test("the search in the Library's address opens the field", async ({
@@ -279,10 +279,11 @@ test("by hand after an ISBN keeps the ISBN out of the title", async ({
   await find(page, "978-0-00-000000-2");
   await option(page, "Enter it by hand").click();
 
-  await expect(
-    addWindow(page).getByLabel("Title", { exact: true }),
-  ).toHaveValue("");
-  await expect(addWindow(page).getByLabel(/^ISBN/)).toHaveValue(
+  await expect(dialog(page).getByLabel("Title", { exact: true })).toHaveValue(
+    "",
+  );
+  await dialog(page).getByText("More", { exact: true }).click();
+  await expect(dialog(page).getByRole("textbox", { name: "ISBN" })).toHaveValue(
     "9780000000002",
   );
 });

@@ -148,7 +148,7 @@ function Row({
                 ? entry.reason
                 : entry.state === "sending"
                   ? t("add:keep.adding")
-                  : entry.where}
+                  : (result?.problem ?? entry.where)}
           </p>
         </div>
         {entry.state === "failed" && (
