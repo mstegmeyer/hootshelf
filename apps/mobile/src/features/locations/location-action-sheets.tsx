@@ -14,7 +14,7 @@ import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { useLocationError } from "./location-error.ts";
 import { LocationRow } from "./location-row.tsx";
-import { directChildCount } from "./targets.ts";
+import { directChildCount, mayGoNowhere } from "./targets.ts";
 
 /**
  * Deletes a place that still holds books or other places, moving its contents
@@ -29,6 +29,7 @@ export function DeleteLocationSheet() {
   const locations = useLocalData(listLocations);
   const node = locations.find((other) => other.id === id);
   const childCount = directChildCount(locations, id);
+  const nowhere = mayGoNowhere(locations, id);
   const bookCount = node?.bookCount ?? 0;
   const holds = bookCount > 0 || childCount > 0;
   const [target, setTarget] = useState<string | null>(node?.parentId ?? null);
@@ -48,7 +49,12 @@ export function DeleteLocationSheet() {
       await callServer((api) =>
         api.locations[":id"].$delete({
           param: { id },
-          query: holds ? { moveContentsTo: target ?? "nowhere" } : {},
+          query: holds
+            ? {
+                moveContentsTo:
+                  target ?? (nowhere ? "nowhere" : (node?.parentId ?? "")),
+              }
+            : {},
         }),
       );
       await refresh();
@@ -86,7 +92,7 @@ export function DeleteLocationSheet() {
               ? t("deleteMoveTo", { contents })
               : t("places:deleteBooks", { count: bookCount })
           }
-          noneLabel={t("noLocation")}
+          noneLabel={nowhere ? t("noLocation") : undefined}
           value={target}
           onChange={setTarget}
           exclude={id}
