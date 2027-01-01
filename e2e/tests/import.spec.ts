@@ -28,7 +28,7 @@ test("e-books in the import folder go into the library at once", async ({
 
   await page.goto("/library");
   await openSettings(page, "Files");
-  await page.getByRole("link", { name: "Look through them" }).click();
+  await page.getByRole("link", { name: "Look through the e-books" }).click();
   await expect(
     page.getByRole("heading", { name: "Import e-books" }),
   ).toBeVisible();

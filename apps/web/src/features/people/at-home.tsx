@@ -46,7 +46,7 @@ export function AtHome({ hidden }: { hidden: boolean }) {
       action={
         session?.user.role === "admin" && (
           <Link
-            to="/settings/users"
+            to="/settings/household"
             className={buttonVariants({ variant: "secondary", size: "small" })}
           >
             <UserPlus aria-hidden size={16} />

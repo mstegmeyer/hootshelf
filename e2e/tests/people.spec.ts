@@ -775,7 +775,7 @@ test("only admins can invite someone", async ({
   const ben = await signInAs(page, playwright, baseURL);
   await page.goto("/people");
   await page.getByRole("link", { name: "Invite someone" }).click();
-  await expect(page).toHaveURL(/\/settings\/users$/);
+  await expect(page).toHaveURL(/\/settings\/household$/);
 
   const context = await browser.newContext({
     baseURL,
