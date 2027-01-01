@@ -128,7 +128,6 @@ export default {
   },
   ebook: {
     upload: "Envoyer un e-book",
-    add: "Ajouter un e-book",
     file: "{{format}} · {{size}}",
     download: "Télécharger",
     remove: "Supprimer ce fichier",

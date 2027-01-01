@@ -124,7 +124,7 @@ Check what an assistant did, and correct it in the web app:
   at a book stays: replace a cover with the pencil on it, and correct narrators,
   pages and length under **Edit details**.
 - **A copy too many, or in the wrong place:** the "…" menu of the copy has
-  **Remove this copy** and **Move to another place**.
+  **Remove this copy**; press the copy's place to move it.
 - **A wrong ISBN or other detail:** **Edit details** on the book's page. The
   assistant's answer names the old values.
 - **A series added by mistake:** once no book is left in it, filter the library by

@@ -2,7 +2,6 @@ import type { Translation } from "../types.ts";
 
 export default {
   section: {
-    add: "Luisterboek toevoegen",
     replace: "Vervangen",
   },
   file: {

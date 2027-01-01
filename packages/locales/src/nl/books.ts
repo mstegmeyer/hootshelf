@@ -129,7 +129,6 @@ export default {
   },
   ebook: {
     upload: "E-book uploaden",
-    add: "E-book toevoegen",
     file: "{{format}} · {{size}}",
     download: "Downloaden",
     remove: "Dit bestand verwijderen",
