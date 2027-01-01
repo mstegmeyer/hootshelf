@@ -27,6 +27,7 @@ Older versions are described on the
 - **Genres** are changed in their list in the phone apps.
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
+- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
@@ -76,6 +77,7 @@ Older versions are described on the
 For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
 Today, Library, Journal and People, and one field to find and add books, stacks too. The Journal shows your year as a shelf of finished books, with lists and goals. Drag what you want to read into your own order, also offline.
+The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of finished books, with your lists and goals. Drag the books you want to read into your own order, also offline.
 
 People: lend with a face and a day. The library shows your shelves: move books and add places there.
 
@@ -84,12 +86,16 @@ New colours and player, one settings page. Finished? Add stars and a note.
 ### App stores: Deutsch
 
 Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
+New colours, one settings page, wishlist preview, 45-minute sleep timer.
+Weniger Rückfragen: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
 Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen, auch stapelweise. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
+„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt deine Regale: Dort stellst du um.
+Neue Farben, Seite „Du“, Wunschliste als Vorschau, Sleeptimer 45 Min.
 
 ## 1.2.1
 

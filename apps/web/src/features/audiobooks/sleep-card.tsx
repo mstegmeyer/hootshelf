@@ -1,16 +1,16 @@
 import {
+  countdown,
   nearestSleepMinutes,
-  type SleepChoice,
-  sleepMinutesLeft,
   sleepPresets,
   sleepRange,
   typedSleepMinutes,
 } from "@hootshelf/core";
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { usePlayer } from "./player";
+import { useSecondsLeft } from "./use-seconds-left";
 
 const ownMinutesKey = "player.sleepMinutes";
 
@@ -19,53 +19,72 @@ const preset =
 
 /** The sleep timer: what to start, or what is left of the one that runs. */
 export function SleepCard({ onDone }: { onDone: () => void }) {
+  const { sleep } = usePlayer();
+  return (
+    <KeepsFocus key={sleep ? "running" : "new"}>
+      {sleep ? <RunningTimer onDone={onDone} /> : <NewTimer />}
+    </KeepsFocus>
+  );
+}
+
+/** Takes the focus when the buttons that had it have gone. */
+function KeepsFocus({ children }: { children: ReactNode }) {
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (card.current?.contains(document.activeElement)) return;
+    card.current?.querySelector("button")?.focus();
+  }, []);
+  return <div ref={card}>{children}</div>;
+}
+
+function RunningTimer({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation("audiobooks");
-  const { sleep, setSleep } = usePlayer();
+  const { sleep, setSleep, addSleepMinutes } = usePlayer();
+  const until = sleep?.kind === "time" ? sleep.until : null;
+  const seconds = useSecondsLeft(until);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-center font-semibold text-lg tabular-nums">
+        {until === null
+          ? t("player.sleepOnChapter")
+          : t("player.sleepOn", { time: countdown(seconds * 1000) })}
+      </p>
+      <div className="flex flex-col gap-2">
+        {until !== null && (
+          <Button onClick={() => addSleepMinutes(sleepRange.step)}>
+            {t("player.sleepAdd", { count: sleepRange.step })}
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setSleep("off");
+            onDone();
+          }}
+        >
+          {t("player.sleepTurnOff")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function NewTimer() {
+  const { t } = useTranslation("audiobooks");
+  const { setSleep } = usePlayer();
   const [own, setOwn] = useState(
     () =>
       typedSleepMinutes(localStorage.getItem(ownMinutesKey) ?? "") ??
       sleepRange.first,
   );
-  const setAndClose = (choice: SleepChoice) => {
-    setSleep(choice);
-    onDone();
-  };
 
-  if (sleep) {
-    return (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onDone();
-        }}
-        className="flex flex-col gap-4"
-      >
-        {sleep.kind === "chapter" ? (
-          <p className="text-sm">{t("player.sleepOnChapter")}</p>
-        ) : (
-          <SleepMinutes
-            label={t("player.sleepLeft")}
-            minutes={sleepMinutesLeft(sleep.until, Date.now())}
-            onChange={setSleep}
-          />
-        )}
-        <div className="flex flex-col gap-2">
-          {sleep.kind === "time" && (
-            <Button type="submit">{t("player.sleepDone")}</Button>
-          )}
-          <Button variant="secondary" onClick={() => setAndClose("off")}>
-            {t("player.sleepTurnOff")}
-          </Button>
-        </div>
-      </form>
-    );
-  }
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         localStorage.setItem(ownMinutesKey, String(own));
-        setAndClose(own);
+        setSleep(own);
       }}
       className="flex flex-col gap-4"
     >
@@ -75,13 +94,13 @@ export function SleepCard({ onDone }: { onDone: () => void }) {
             <Button
               key={count}
               className={cn(preset, "flex-1")}
-              onClick={() => setAndClose(count)}
+              onClick={() => setSleep(count)}
             >
               {t("player.sleepMinutes", { count })}
             </Button>
           ))}
         </div>
-        <Button className={preset} onClick={() => setAndClose("chapter")}>
+        <Button className={preset} onClick={() => setSleep("chapter")}>
           {t("player.sleepChapter")}
         </Button>
       </div>
@@ -92,7 +111,9 @@ export function SleepCard({ onDone }: { onDone: () => void }) {
           onChange={setOwn}
         />
       </div>
-      <Button type="submit">{t("player.sleepStart")}</Button>
+      <Button type="submit">
+        {t("player.sleepStartMinutes", { count: own })}
+      </Button>
     </form>
   );
 }
@@ -123,7 +144,7 @@ function SleepMinutes({
         <Button
           variant="secondary"
           aria-label={t("player.sleepLess", { count: sleepRange.step })}
-          disabled={minutes <= sleepRange.min}
+          aria-disabled={minutes <= sleepRange.min}
           onClick={() => step(-sleepRange.step)}
           className="h-11 w-14 rounded-full px-0 font-semibold"
         >
@@ -151,7 +172,7 @@ function SleepMinutes({
         <Button
           variant="secondary"
           aria-label={t("player.sleepMore", { count: sleepRange.step })}
-          disabled={minutes >= sleepRange.max}
+          aria-disabled={minutes >= sleepRange.max}
           onClick={() => step(sleepRange.step)}
           className="h-11 w-14 rounded-full px-0 font-semibold"
         >

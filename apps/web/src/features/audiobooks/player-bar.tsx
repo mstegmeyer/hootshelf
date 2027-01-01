@@ -1,10 +1,9 @@
-import { chapterAt, clock, sleepMinutesLeft, todayIso } from "@hootshelf/core";
+import { chapterAt, clock, todayIso } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Captions,
   ChevronDown,
-  Moon,
   Pause,
   Play,
   RotateCcw,
@@ -12,13 +11,12 @@ import {
   TextSearch,
   X,
 } from "lucide-react";
-import { Popover, Slider } from "radix-ui";
-import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
+import { Slider } from "radix-ui";
+import { type ComponentProps, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { cn } from "../../lib/cn";
-import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { NoteDialog } from "../marks/note-dialog";
 import { DateDialog } from "../reading/date-dialog";
@@ -31,8 +29,8 @@ import { ChapterList, useChapterName } from "./chapter-list";
 import { usePlayer, usePlayerSettings, usePlayerTime } from "./player";
 import { MarkButton, type PlayerMarks, usePlayerMarks } from "./player-marks";
 import { seekKeyTarget } from "./seek-keys";
-import { SleepCard } from "./sleep-card";
-import { SpeedControl } from "./speed-control";
+import { SleepButton } from "./sleep-button";
+import { SpeedButton } from "./speed-button";
 import type { PlayerBook } from "./tracking";
 
 const iconButton =
@@ -188,92 +186,6 @@ function Scrubber({
         −{clock(max - value)}
       </span>
     </div>
-  );
-}
-
-function SpeedMenu() {
-  const { t } = useTranslation("audiobooks");
-  const format = useFormat();
-  const {
-    settings: { rate },
-  } = usePlayerSettings();
-  const label = `${format.number(rate)}×`;
-  return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <Button
-          variant="ghost"
-          aria-label={t("player.speed")}
-          className="px-2.5 tabular-nums"
-        >
-          {label}
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          aria-label={t("player.speed")}
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-50 w-72 rounded-xl border border-border bg-surface p-3 shadow-lg"
-        >
-          <p className="text-center font-semibold text-2xl tabular-nums">
-            {label}
-          </p>
-          <SpeedControl />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
-
-/** The minutes left of a timer; follows the clock while one runs. */
-function useSleepLeft(until: number | null) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (until === null) return;
-    setNow(Date.now());
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
-  }, [until]);
-  return until === null ? 0 : sleepMinutesLeft(until, now);
-}
-
-function SleepMenu() {
-  const { t } = useTranslation("audiobooks");
-  const format = useFormat();
-  const { sleep } = usePlayer();
-  const [open, setOpen] = useState(false);
-  const minutes = useSleepLeft(sleep?.kind === "time" ? sleep.until : null);
-  const left = format.length(minutes * 60_000);
-  const status = !sleep
-    ? null
-    : sleep.kind === "chapter"
-      ? t("player.sleepOnChapter")
-      : t("player.sleepOn", { time: left });
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <Button
-          variant="ghost"
-          aria-label={status ?? t("player.sleep")}
-          title={t("player.sleep")}
-          className="gap-1.5 px-2.5 tabular-nums"
-        >
-          <Moon aria-hidden size={18} fill={sleep ? "currentColor" : "none"} />
-          {sleep?.kind === "time" && <span className="text-xs">{left}</span>}
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          aria-label={t("player.sleep")}
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-50 w-80 rounded-xl border border-border bg-surface p-4 shadow-lg"
-        >
-          <SleepCard onDone={() => setOpen(false)} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
   );
 }
 
@@ -470,8 +382,8 @@ function DesktopBar({ marks }: { marks: PlayerMarks }) {
         className={transcript ? "flex shrink-0 items-center gap-1" : "contents"}
       >
         <MarkButton marks={marks} />
-        <SpeedMenu />
-        <SleepMenu />
+        <SpeedButton />
+        <SleepButton />
         <ChapterList marks={marks} />
         {transcript && (
           <Button
@@ -574,8 +486,8 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <Skips />
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <SpeedMenu />
-              <SleepMenu />
+              <SpeedButton />
+              <SleepButton />
               <MarkButton marks={marks} />
               <ChapterList marks={marks} />
               {transcript && (

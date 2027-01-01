@@ -24,6 +24,25 @@ const bar = (page: Page) =>
 const shown = (where: Locator, text: string) =>
   where.getByText(text, { exact: true }).locator("visible=true");
 
+/** The test's files last a second; for the page, each track lasts an hour. */
+const lengthen = (page: Page) =>
+  page.route("**/files/*/tracks", async (route) => {
+    const response = await route.fetch();
+    const detail = await response.json();
+    const hour = 3_600_000;
+    await route.fulfill({
+      response,
+      json: {
+        ...detail,
+        duration: detail.tracks.length * hour,
+        tracks: detail.tracks.map((track: object) => ({
+          ...track,
+          duration: hour,
+        })),
+      },
+    });
+  });
+
 /** Where the controls are: in the bar, or at phone width in its sheet. */
 async function controls(page: Page) {
   if (test.info().project.name === "desktop") return bar(page);
@@ -189,6 +208,39 @@ test("the speed is remembered", async ({ page, audiobookDir }) => {
   );
 });
 
+test("the speed card says how long the rest takes", async ({
+  page,
+  audiobookDir,
+}) => {
+  await lengthen(page);
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const player = await controls(page);
+  const button = player.getByRole("button", { name: "Speed" });
+  await button.click();
+  const card = page.getByRole("dialog", { name: "Speed" });
+  const rest = card.getByText(/^The rest takes/);
+  const atNormal = await rest.innerText();
+  const slider = card.getByRole("slider", { name: "Speed" });
+  await expect(card.getByRole("button", { name: "Faster" })).toBeHidden();
+  const saved = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/account/player-settings") &&
+      request.method() === "PATCH",
+  );
+  await slider.press("End");
+  await expect(rest).not.toHaveText(atNormal);
+  await expect(card.getByRole("paragraph").first()).toHaveText("2×");
+  await saved;
+  await slider.press("ArrowLeft");
+  await expect(card.getByRole("paragraph").first()).toHaveText("1.95×");
+
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(button).toContainText("1.95×");
+});
+
 test("a changed setting applies in another session", async ({
   page,
   browser,
@@ -227,13 +279,22 @@ test("a changed setting applies in another session", async ({
   await other.close();
 });
 
+/** Stops the page's clock, so that a countdown moves only when the test says. */
+async function holdClock(page: Page) {
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+}
+
 test("the sleep timer pauses the audio", async ({ page, audiobookDir }) => {
   await setUp(page, audiobookDir);
   await listen(page);
   await page.clock.install();
   const player = await controls(page);
   await player.getByRole("button", { name: "Sleep timer" }).click();
-  await page.getByRole("button", { name: "15 minutes", exact: true }).click();
+  const card = page.getByRole("dialog", { name: "Sleep timer" });
+  await card.getByRole("button", { name: "15 minutes", exact: true }).click();
+  await expect(card.getByText(/^Stops in/)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(player.getByRole("button", { name: /^Stops in/ })).toBeVisible();
   await expect(player.getByRole("button", { name: "Pause" })).toBeVisible();
 
@@ -253,27 +314,45 @@ test("the sleep timer takes minutes of one's own, also while it runs", async ({
 }) => {
   await setUp(page, audiobookDir);
   await listen(page);
-  await page.clock.install();
   const player = await controls(page);
+  await holdClock(page);
   const card = page.getByRole("dialog", { name: "Sleep timer" });
+  await player.getByRole("button", { name: "Sleep timer" }).click();
+  await card.getByRole("button", { name: "15 minutes", exact: true }).click();
+  await expect(card.getByText("Stops in 15:00")).toBeVisible();
+  // The focus stays in the card, whose buttons have changed.
+  const more = card.getByRole("button", { name: "5 more minutes" });
+  await expect(more).toBeFocused();
+  await page.clock.runFor(1000);
+  await expect(card.getByText("Stops in 14:59")).toBeVisible();
+  await more.click();
+  await expect(card.getByText("Stops in 19:59")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  const running = player.getByRole("button", { name: "Stops in 20 min" });
+  await expect(running).toContainText("19:59");
+  // The focus comes back on a timer, which the held clock keeps waiting.
+  await page.clock.runFor(100);
+  await expect(running).toBeFocused();
+  await running.click();
+  await card.getByRole("button", { name: "Turn off" }).click();
+  await expect(card).toBeHidden();
+
   await player.getByRole("button", { name: "Sleep timer" }).click();
   await card.getByLabel("Your own time").click();
   await page.keyboard.type("25");
-  await card.getByRole("button", { name: "Start", exact: true }).click();
-
-  await player.getByRole("button", { name: "Stops in 25 min" }).click();
-  await card.getByRole("button", { name: "5 minutes less" }).click();
-  await expect(card.getByLabel("Time left")).toHaveValue("20");
-  await page.clock.fastForward("02:00");
-  await expect(card.getByLabel("Time left")).toHaveValue("18");
-
-  await card.getByLabel("Time left").fill("7");
-  await card.getByRole("button", { name: "Done" }).click();
-  await expect(card).toBeHidden();
-  await player.getByRole("button", { name: "Stops in 7 min" }).click();
+  await card.getByRole("button", { name: "Start 25 minutes" }).click();
+  await expect(card.getByText("Stops in 25:00")).toBeVisible();
   await card.getByRole("button", { name: "Turn off" }).click();
   await player.getByRole("button", { name: "Sleep timer" }).click();
   await expect(card.getByLabel("Your own time")).toHaveValue("25");
+
+  await card.getByRole("button", { name: "End of chapter" }).click();
+  await expect(card.getByText("Stops at the end of the chapter")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    player.getByRole("button", { name: "Stops at the end of the chapter" }),
+  ).toContainText(/\d+:\d\d/);
 });
 
 test("closing removes the bar", async ({ page, audiobookDir }) => {
