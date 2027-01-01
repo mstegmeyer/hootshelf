@@ -1063,28 +1063,30 @@ const titles = (seen: Settling[], changes: string) =>
     .map(({ title }) => title)
     .sort();
 
-/** Stops the next movement of the books after `ms`; the returned function goes on. */
+/**
+ * Stops the next movement of the books after `ms`; the returned function goes
+ * on. Each is stopped as it starts: on a slow computer a fade is over before
+ * the next frame is drawn.
+ */
 async function holdBooks(page: Page, ms = 0) {
   const held = page.evaluate(
     (ms) =>
       new Promise<void>((resolve) => {
-        const before = new Set(document.getAnimations());
-        const look = () => {
-          const started = document
-            .getAnimations()
-            .filter((animation) => !before.has(animation))
-            .filter(({ effect }) =>
-              (effect as KeyframeEffect).target?.matches("[data-settles]"),
-            );
-          if (started.length === 0) return requestAnimationFrame(look);
-          for (const animation of started) {
+        const { animate } = Element.prototype;
+        Element.prototype.animate = function (...how) {
+          const animation = animate.apply(this, how);
+          if (this.matches("[data-settles]")) {
             animation.pause();
             const end = Number(animation.effect?.getTiming().duration);
             animation.currentTime = Math.min(ms, end - 1);
+            // All of one movement start together.
+            queueMicrotask(() => {
+              Element.prototype.animate = animate;
+              resolve();
+            });
           }
-          resolve();
+          return animation;
         };
-        look();
       }),
     ms,
   );
