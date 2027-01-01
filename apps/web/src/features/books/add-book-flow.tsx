@@ -16,7 +16,7 @@ import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
 import { readLatest, rememberPlace } from "../locations/latest";
-import { placeBeingMade } from "../locations/new-place";
+import type { NewPlace } from "../locations/new-place";
 import { locationsQuery } from "../locations/queries";
 import { resolveSeriesPayload } from "../series/queries";
 import type { SeriesSuggestion } from "../series/series-picker";
@@ -146,6 +146,7 @@ export function useAddBook({
     person: null,
     dueOn: "",
   }));
+  const newPlace: NewPlace = useRef(undefined);
   const [personMissing, setPersonMissing] = useState(false);
   const personName = useChosenName(ownership.person);
   // A remembered location may have been deleted since.
@@ -176,7 +177,7 @@ export function useAddBook({
     // A place still being made counts as chosen.
     const chosen = {
       ...current,
-      locationId: (await placeBeingMade()) ?? current.locationId,
+      locationId: (await newPlace.current) ?? current.locationId,
     };
     sentTo.current = chosen.locationId;
     if (request.kind === "create") {
@@ -340,6 +341,7 @@ export function useAddBook({
 
   return {
     ownership: current,
+    newPlace,
     setOwnership: (value: Ownership) => {
       setOwnership(value);
       setPersonMissing(false);

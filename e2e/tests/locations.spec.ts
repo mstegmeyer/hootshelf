@@ -243,3 +243,117 @@ test("the tree of places folds and is searched with the keyboard", async ({
   await expect(search).toBeHidden();
   await expect(field).toHaveText(/^Top shelf\s*Home › Study$/);
 });
+
+/** Keeps places from being made until the returned function is called. */
+async function holdNewPlaces(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/locations", async (route) => {
+    if (route.request().method() === "POST") await released;
+    await route.continue();
+  });
+  return release;
+}
+
+async function startAttic(page: Page) {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const release = await holdNewPlaces(page);
+  const dialog = page.getByRole("dialog", { name: "Add a copy" });
+  const open = async () => {
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add a copy" }).click();
+  };
+  await open();
+  await dialog.getByLabel("Location").click();
+  const search = page.getByRole("combobox", { name: "Find or add a place" });
+  await search.fill("Attic");
+  const add = page.getByRole("treeitem", { name: "Add “Attic”" });
+  await add.click();
+  await expect(add).toHaveAttribute("aria-busy", "true");
+  const places = async () => {
+    const res = await page.request.get(`/api/v1/books/${book.id}`);
+    const { copies } = await res.json();
+    return copies.map((copy: { location: { path: string[] } | null }) =>
+      copy.location?.path.at(-1),
+    );
+  };
+  return { release, dialog, open, search, places };
+}
+
+test("another choice drops a place that is still being made", async ({
+  page,
+}) => {
+  const { release, dialog, search, places } = await startAttic(page);
+  await search.fill("");
+  await pick(page, "Study");
+  const made = page.waitForResponse(
+    (res) => res.request().method() === "POST" && res.status() === 201,
+  );
+  release();
+  await made;
+  await dialog.getByRole("button", { name: "Add copy" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await places()).toContain("Study");
+  expect(await places()).not.toContain("Attic");
+});
+
+test("a place still being made stays with the window that asked for it", async ({
+  page,
+}) => {
+  const { dialog, open, search, places } = await startAttic(page);
+  await search.press("Escape");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await open();
+  await choose(dialog.getByLabel("Location"), "Study");
+  await dialog.getByRole("button", { name: "Add copy" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await places()).toContain("Study");
+});
+
+test("saving right after Add waits for the new place", async ({ page }) => {
+  const { release, dialog, search, places } = await startAttic(page);
+  await search.press("Escape");
+  await dialog.getByRole("button", { name: "Add copy" }).click();
+  release();
+  await expect(dialog).toBeHidden();
+  expect(await places()).toContain("Attic");
+});
+
+test("the latest places are told apart, and a nested name can be used on top", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  const cellar = await createLocation(page, "Cellar");
+  const ids = [
+    (await createLocation(page, "Shelf 1", study.id)).id,
+    (await createLocation(page, "Shelf 1", cellar.id)).id,
+  ];
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await page.evaluate(
+    (latest) =>
+      localStorage.setItem("books.lastLocations", JSON.stringify(latest)),
+    ids,
+  );
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add a copy" }).click();
+  await page.getByRole("dialog").getByLabel("Location").click();
+  await expect(
+    page.getByRole("group", { name: "Used lately" }).getByRole("button"),
+  ).toHaveCount(2);
+  for (const name of ["Shelf 1, Study", "Shelf 1, Cellar"]) {
+    await expect(page.getByRole("button", { name })).toBeVisible();
+  }
+  await page
+    .getByRole("combobox", { name: "Find or add a place" })
+    .fill("Shelf 1");
+  await expect(
+    page.getByRole("treeitem", { name: "Add “Shelf 1”", exact: true }),
+  ).toBeVisible();
+});

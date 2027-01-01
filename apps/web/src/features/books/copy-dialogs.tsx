@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import {
@@ -13,7 +13,7 @@ import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { rememberPlace } from "../locations/latest";
 import { LocationSelect } from "../locations/location-select";
-import { placeBeingMade } from "../locations/new-place";
+import type { NewPlace } from "../locations/new-place";
 import { type BookDetail, type CopyDetail, refreshCatalogue } from "./queries";
 
 const formats = ["paperback", "hardcover", "other"] as const;
@@ -61,16 +61,18 @@ export function CopyFormatPills({
 }
 
 function CopyLocationField({
+  newPlace,
   value,
   onChange,
 }: {
+  newPlace: NewPlace;
   value: string;
   onChange: (locationId: string) => void;
 }) {
   const { t } = useTranslation("books");
   return (
     <LocationSelect
-      forBooks
+      newPlace={newPlace}
       label={t("copies.location")}
       noneLabel={t("copies.noLocation")}
       autoFocus
@@ -81,8 +83,8 @@ function CopyLocationField({
 }
 
 /** The place to save in: one still being made counts as chosen. */
-const savedPlace = async (chosen: string) =>
-  (await placeBeingMade()) ?? (chosen || null);
+const savedPlace = async (newPlace: NewPlace, chosen: string) =>
+  (await newPlace.current) ?? (chosen || null);
 
 /** After a change to the copies: the page loads it, then the dialog closes. */
 function useCopiesChanged(onClose: () => void) {
@@ -109,9 +111,10 @@ export function AddCopyDialog({
   const done = useCopiesChanged(onClose);
   const [locationId, setLocationId] = useState("");
   const [format, setFormat] = useState("");
+  const newPlace: NewPlace = useRef(undefined);
   const add = useMutation({
     mutationFn: async () => {
-      const place = await savedPlace(locationId);
+      const place = await savedPlace(newPlace, locationId);
       await unwrap(
         api.books[":id"].copies.$post({
           param: { id: book.id },
@@ -132,7 +135,11 @@ export function AddCopyDialog({
     <Dialog open onOpenChange={closeOn(onClose)}>
       <DialogContent title={t("copies.addTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <CopyLocationField value={locationId} onChange={setLocationId} />
+          <CopyLocationField
+            newPlace={newPlace}
+            value={locationId}
+            onChange={setLocationId}
+          />
           <CopyFormatPills value={format} onChange={setFormat} />
           <FormError>
             {add.error ? errorMessage(add.error) : undefined}
@@ -161,9 +168,10 @@ export function MoveCopyDialog({
   const errorMessage = useErrorMessage();
   const done = useCopiesChanged(onClose);
   const [locationId, setLocationId] = useState(copy.location?.id ?? "");
+  const newPlace: NewPlace = useRef(undefined);
   const move = useMutation({
     mutationFn: async () => {
-      const place = await savedPlace(locationId);
+      const place = await savedPlace(newPlace, locationId);
       await unwrap(
         api.books[":id"].copies[":copyId"].$patch({
           param: { id: book.id, copyId: copy.id },
@@ -184,7 +192,11 @@ export function MoveCopyDialog({
     <Dialog open onOpenChange={closeOn(onClose)}>
       <DialogContent title={t("copies.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <CopyLocationField value={locationId} onChange={setLocationId} />
+          <CopyLocationField
+            newPlace={newPlace}
+            value={locationId}
+            onChange={setLocationId}
+          />
           <FormError>
             {move.error ? errorMessage(move.error) : undefined}
           </FormError>

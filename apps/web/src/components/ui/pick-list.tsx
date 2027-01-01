@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn";
+import { Ring } from "./ring";
 
 export type PickItem = {
   key: string;
@@ -16,6 +17,8 @@ export type PickItem = {
   /** Stands at the end, such as the number of books. */
   count?: string;
   icon?: ReactNode;
+  /** What it does is under way. */
+  busy?: boolean;
   muted?: boolean;
   /** Stands out as an action, not a value. */
   accent?: boolean;
@@ -137,6 +140,7 @@ export function PickList({
             : { role: "option", "aria-selected": item.selected ?? false })}
           aria-labelledby={`${rowId}-label`}
           aria-describedby={item.count ? `${rowId}-count` : undefined}
+          aria-busy={item.busy || undefined}
           // Keeps the cursor where the keys are heard.
           onMouseDown={(event) => event.preventDefault()}
           onClick={item.choose}
@@ -156,7 +160,7 @@ export function PickList({
             />
           ))}
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
-            {item.icon}
+            {item.busy ? <Ring phase="working" /> : item.icon}
             <span
               id={`${rowId}-label`}
               className={cn(

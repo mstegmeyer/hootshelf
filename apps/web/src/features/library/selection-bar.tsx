@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDock } from "../../components/shell/dock";
 import { Button } from "../../components/ui/button";
@@ -20,7 +20,7 @@ import { RemoveBooksDialog } from "../books/remove-books-dialog";
 import { GenreSelect } from "../genres/genre-select";
 import { rememberPlace } from "../locations/latest";
 import { LocationSelect } from "../locations/location-select";
-import { placeBeingMade } from "../locations/new-place";
+import type { NewPlace } from "../locations/new-place";
 import { moveOutcome } from "./selection";
 
 type Dialogs = "move" | "genre" | "remove" | null;
@@ -188,10 +188,11 @@ function MoveDialog({
   const queryClient = useQueryClient();
   const toast = useToast();
   const [to, setTo] = useState("");
+  const newPlace: NewPlace = useRef(undefined);
   const move = useMutation({
     mutationFn: async () => {
       // A place still being made counts as chosen.
-      const place = (await placeBeingMade()) ?? (to || null);
+      const place = (await newPlace.current) ?? (to || null);
       const result = await unwrap(
         api.books["move-copies"].$post({
           json: { bookIds, from: from?.id, to: place },
@@ -233,7 +234,7 @@ function MoveDialog({
       <DialogContent title={t("selection.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <LocationSelect
-            forBooks
+            newPlace={newPlace}
             label={t("selection.moveTo")}
             noneLabel={t("selection.noLocation")}
             autoFocus

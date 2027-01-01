@@ -1,9 +1,9 @@
 import { formatPath, placesOutside } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
-import type { Ref } from "react";
+import { type Ref, useEffect } from "react";
 import { PickerField } from "../../components/ui/picker";
 import { readLatest } from "./latest";
-import { useCreatePlace } from "./new-place";
+import { type NewPlace, useCreatePlace } from "./new-place";
 import { PlaceList } from "./place-list";
 import { locationsQuery } from "./queries";
 
@@ -11,7 +11,7 @@ import { locationsQuery } from "./queries";
 export function LocationSelect({
   noneLabel,
   exclude,
-  forBooks,
+  newPlace,
   value,
   onChange,
   ...field
@@ -23,7 +23,7 @@ export function LocationSelect({
   /** Leaves out this location and everything inside it. */
   exclude?: string;
   /** Where books go: it offers the latest places and adds new ones. */
-  forBooks?: boolean;
+  newPlace?: NewPlace;
   value: string;
   onChange: (locationId: string) => void;
   disabled?: boolean;
@@ -35,6 +35,31 @@ export function LocationSelect({
   const createPlace = useCreatePlace();
   const chosen = locations.find((node) => node.id === value);
   const above = chosen?.path.slice(0, -1) ?? [];
+  useEffect(
+    () => () => {
+      if (newPlace) newPlace.current = undefined;
+    },
+    [newPlace],
+  );
+  const choose = (id: string, close: () => void) => {
+    if (newPlace) newPlace.current = undefined;
+    onChange(id);
+    close();
+  };
+  const create = async (
+    name: string,
+    parentId: string | null,
+    close: () => void,
+  ) => {
+    const made = createPlace(name, parentId);
+    if (newPlace) newPlace.current = made;
+    // Why it was refused is said by whoever makes it.
+    const id = await made.catch(() => undefined);
+    // Something else may have been chosen since.
+    if (newPlace?.current !== made) return;
+    if (id) choose(id, close);
+    else newPlace.current = undefined;
+  };
   return (
     <PickerField
       {...field}
@@ -59,12 +84,13 @@ export function LocationSelect({
           places={placesOutside(locations, exclude)}
           chosen={value}
           none={{ label: noneLabel }}
-          latest={forBooks ? readLatest() : undefined}
-          onCreate={forBooks ? createPlace : undefined}
-          onChoose={(id) => {
-            onChange(id);
-            close();
-          }}
+          latest={newPlace ? readLatest() : undefined}
+          onCreate={
+            newPlace
+              ? (name, parentId) => create(name, parentId, close)
+              : undefined
+          }
+          onChoose={(id) => choose(id, close)}
         />
       )}
     </PickerField>

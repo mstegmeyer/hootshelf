@@ -6,6 +6,7 @@ import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { LocationSelect } from "../locations/location-select";
+import type { NewPlace } from "../locations/new-place";
 import { copyFormat } from "./copy-dialogs";
 
 export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
@@ -54,10 +55,12 @@ const rowPlacement = {
 
 /** "This book is": in our library, borrowed from someone, or only wanted. */
 export function OwnershipFieldset({
+  newPlace,
   value,
   onChange,
   startsReading,
 }: {
+  newPlace: NewPlace;
   value: Ownership;
   onChange: (value: Ownership) => void;
   /** The book starts as "Reading", so it is not put under "Want to read". */
@@ -108,7 +111,7 @@ export function OwnershipFieldset({
           )}
         >
           <LocationSelect
-            forBooks
+            newPlace={newPlace}
             label={t("add.shelf")}
             hideLabel
             noneLabel={t("add.noLocation")}

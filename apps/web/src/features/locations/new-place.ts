@@ -1,5 +1,6 @@
 import { fold } from "@hootshelf/core";
 import { useQueryClient } from "@tanstack/react-query";
+import type { RefObject } from "react";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
@@ -8,8 +9,11 @@ import { locationsQuery } from "./queries";
 
 let making: { key: string; place: Promise<string> } | undefined;
 
-/** What a save waits for, so that it does not miss a place still being made. */
-export const placeBeingMade = () => making?.place;
+/**
+ * The place still being made for one field, which a save of that field waits
+ * for. Another choice there, or the field going away, empties it.
+ */
+export type NewPlace = RefObject<Promise<string> | undefined>;
 
 /**
  * Makes a place and gives its id: once, however often it is asked for, and the

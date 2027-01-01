@@ -2,6 +2,7 @@ import { fold, openAtFirst, placeRows, type TreePlace } from "@hootshelf/core";
 import { History, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useKept } from "../../components/ui/kept";
 import { type PickItem, PickList } from "../../components/ui/pick-list";
 import { Pill } from "../../components/ui/pill";
 
@@ -34,13 +35,17 @@ export function PlaceList({
   inline?: boolean;
   /** The places chosen last, newest first: two of them are offered on top. */
   latest?: readonly string[];
-  /** With it, the search field also adds a place, which is then chosen. */
-  onCreate?: (name: string, parentId: string | null) => Promise<string>;
+  /** With it, the search field also adds a place. */
+  onCreate?: (name: string, parentId: string | null) => Promise<void>;
   onChoose: (id: string) => void;
 }) {
   const { t } = useTranslation("locations");
-  const [search, setSearch] = useState("");
-  const [toggled, setToggled] = useState<ReadonlySet<string>>();
+  const [search, setSearch] = useKept("places.search", "");
+  const [toggled, setToggled] = useKept<ReadonlySet<string> | undefined>(
+    "places.open",
+    undefined,
+  );
+  const [addingKey, setAddingKey] = useState<string>();
   const open = toggled ?? openAtFirst(places, chosen);
   const searching = search.trim() !== "";
   const extra = ({ id, ...row }: Extra): PickItem => ({
@@ -79,13 +84,16 @@ export function PlaceList({
     key,
     label,
     accent: true,
+    busy: key === addingKey,
     icon: <Plus aria-hidden size={16} className="shrink-0" />,
-    // Why it was refused is said by whoever makes it.
-    choose: () => void onCreate?.(name, parentId).then(onChoose, () => {}),
+    choose: () => {
+      setAddingKey(key);
+      void onCreate?.(name, parentId).finally(() => setAddingKey(undefined));
+    },
   });
   const adding: PickItem[] = [];
   if (onCreate && searching) {
-    if (!places.some(isNamed)) {
+    if (!places.some((place) => !place.parentId && isNamed(place))) {
       adding.push(add("add", t("addNamed", { name }), null));
     }
     if (
@@ -126,12 +134,24 @@ export function PlaceList({
             aria-label={t("latest")}
             className="flex shrink-0 flex-wrap gap-2 px-1"
           >
-            {recent.map((place) => (
-              <Pill key={place.id} onClick={() => onChoose(place.id)}>
-                <History aria-hidden size={15} className="shrink-0" />
-                <span className="truncate">{place.name}</span>
-              </Pill>
-            ))}
+            {recent.map((place) => {
+              const above = places.find((p) => p.id === place.parentId);
+              return (
+                <Pill
+                  key={place.id}
+                  aria-label={above && `${place.name}, ${above.name}`}
+                  onClick={() => onChoose(place.id)}
+                >
+                  <History aria-hidden size={15} className="shrink-0" />
+                  <span className="truncate">{place.name}</span>
+                  {above && (
+                    <span className="truncate text-ink-muted">
+                      {above.name}
+                    </span>
+                  )}
+                </Pill>
+              );
+            })}
           </div>
         )
       }

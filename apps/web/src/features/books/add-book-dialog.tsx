@@ -914,6 +914,7 @@ function OwnershipOrFile({
         </p>
       ) : (
         <OwnershipFieldset
+          newPlace={flow.newPlace}
           value={flow.ownership}
           onChange={flow.setOwnership}
           startsReading={startsReading}
