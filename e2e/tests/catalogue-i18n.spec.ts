@@ -29,5 +29,6 @@ test("the library and a book page in German", async ({ page }) => {
     page.getByRole("menuitem", { name: "An einen anderen Ort verschieben" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("304 Seiten · Deutsch")).toBeVisible();
+  await expect(page.getByText("304 Seiten", { exact: true })).toBeVisible();
+  await expect(page.getByText("Deutsch", { exact: true })).toBeVisible();
 });
