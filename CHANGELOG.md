@@ -41,11 +41,11 @@ Older versions are described on the
 
 ### App stores: English
 
-The app has new colours in light and dark, and calmer cards with rounder corners. It no longer misses when your device changes between light and dark.
+The app has new colours in light and dark, and calmer cards with rounder corners.
 
 ### App stores: Deutsch
 
-Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken. Sie verpasst nicht mehr, wenn dein Gerät zwischen hell und dunkel wechselt.
+Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
 
 ### App stores: English
 
