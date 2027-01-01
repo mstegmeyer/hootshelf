@@ -10,6 +10,12 @@ import { clearStatus, dropClearing } from "./clear-status.ts";
 
 type Undo = NonNullable<ReturnType<typeof undoFinish>>;
 
+/** Books that taking a finish back removed from the library. */
+const gone = new Set<string>();
+
+/** Whether the book's page has to be left, asked once. */
+export const takeGone = (bookId: string) => gone.delete(bookId);
+
 /**
  * Takes a finish back. Returns why the phone refused that, or null; throws
  * what the server answered where only it can.
@@ -37,7 +43,8 @@ export async function takeBack(
   if (outcome === "needs-server") {
     // The read-through that the finish made.
     try {
-      await clearStatus(bookId, { id: readingId, status: "read" });
+      const seen = { id: readingId, status: "read" } as const;
+      if (!(await clearStatus(bookId, seen))) gone.add(bookId);
     } finally {
       refresh();
     }

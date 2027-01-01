@@ -1,5 +1,6 @@
 import {
   router,
+  useFocusEffect,
   useLocalSearchParams,
   useNavigation,
   usePathname,
@@ -33,6 +34,7 @@ import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
+import { takeGone } from "../reading/take-back.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
@@ -111,6 +113,10 @@ export function BookPage({
   const { t } = useTranslation("books");
   // The server answers a deletion long after it was pressed.
   const onLeave = useCloseWhileOpen(close);
+  // The moment of a finished book, over this page, may have removed the book.
+  useFocusEffect(() => {
+    if (takeGone(id)) close();
+  });
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
