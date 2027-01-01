@@ -231,7 +231,10 @@ test("an admin turns links off and on again in the settings", async ({
   const url = await dialog.getByLabel("Link to your wishlist").inputValue();
   await dialog.getByRole("button", { name: "Close" }).click();
   await turnLinks(page, false);
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  // Back without loading the page: past the settings' two pages.
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/people\/home\//);
   dialog = await shareWishlist(page);
   await expect(dialog.getByText("turned off here")).toBeVisible();
   await expect(
@@ -259,7 +262,10 @@ test("an admin turns links off and on again in the settings", async ({
   // Turned on again, the old link works.
   await dialog.getByRole("button", { name: "Close" }).click();
   await turnLinks(page, true);
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  // Back without loading the page: past the settings' two pages.
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/people\/home\//);
   dialog = await shareWishlist(page);
   await expect(dialog.getByLabel("Link to your wishlist")).toHaveValue(url);
   // Ben's dialog, still open, catches up when he comes back to its tab.
