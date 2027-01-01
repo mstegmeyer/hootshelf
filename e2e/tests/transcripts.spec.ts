@@ -432,3 +432,148 @@ test("the next lines move up for those of a removed transcript", async ({
     .fill("schnee");
   await expect(libraryLines(page)).toHaveCount(3);
 });
+
+/** Two audiobooks with transcripts; the server refuses the same audio twice. */
+async function seedTwo(page: Page, audiobookDir: string) {
+  await setupAdmin(page);
+  const books = [];
+  for (const [name, file] of [
+    ["First Snow", "long.mp3"],
+    ["Second Snow", "chaptered.mp3"],
+  ] as const) {
+    const book = await importAudiobook(page, audiobookDir, name, [file]);
+    const fileId = book.files[0]?.id ?? "";
+    // The second file is too short for the longer transcript.
+    await storeTranscript(page, fileId, name === "First Snow" ? text : oneLine);
+    books.push({ id: book.id, fileId, name });
+  }
+  return books as [(typeof books)[number], (typeof books)[number]];
+}
+
+/** Goes to another book without loading the app again. */
+async function visit(page: Page, name: string) {
+  await page
+    .getByRole("link", { name: /^Library/ })
+    .locator("visible=true")
+    .first()
+    .click();
+  await page
+    .getByRole("link", { name: new RegExp(name) })
+    .first()
+    .click();
+}
+
+const startListening = async (page: Page) => {
+  await page
+    .getByRole("button", { name: /^(Listen|Continue listening)$/ })
+    .click();
+  const looking = page.getByRole("button", { name: "Just looking" });
+  await expect(looking).toBeVisible();
+  await looking.click();
+};
+
+const searchField = (page: Page) =>
+  page
+    .getByRole("searchbox", { name: "Search for a line" })
+    .locator("visible=true");
+
+/** In the bar, or at phone width in its sheet, whichever is open already. */
+const transcriptButton = (page: Page) =>
+  page
+    .getByRole("button", { name: "Transcript", exact: true })
+    .locator("visible=true");
+
+async function expandPlayer(page: Page) {
+  if (test.info().project.name === "desktop") return;
+  await bar(page)
+    .getByRole("button", { name: "Show the player controls" })
+    .click();
+}
+
+test("another audiobook starts its transcript afresh", async ({
+  page,
+  audiobookDir,
+}) => {
+  const [first, second] = await seedTwo(page, audiobookDir);
+  await page.goto(`/books/${first.id}`);
+  await startListening(page);
+  await expandPlayer(page);
+  await transcriptButton(page).click();
+  await searchField(page).fill("hinaus");
+  if (test.info().project.name !== "desktop") {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+
+  await visit(page, second.name);
+  await startListening(page);
+  await expandPlayer(page);
+  await expect(searchField(page)).toHaveCount(0);
+  await transcriptButton(page).click();
+  await expect(searchField(page)).toHaveValue("");
+});
+
+test("a search asked for a book that another one overtakes is dropped", async ({
+  page,
+  audiobookDir,
+}) => {
+  const [first, second] = await seedTwo(page, audiobookDir);
+  const release = Promise.withResolvers<void>();
+  await page.route(`**/files/${first.fileId}/tracks`, async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  await page.goto(`/books/${first.id}`);
+  await rowAction(page, contentsRow(page, "Audiobook"), "Search for a line");
+  await visit(page, second.name);
+  await startListening(page);
+  const loaded = page.waitForResponse((response) =>
+    response.url().endsWith(`/files/${first.fileId}/tracks`),
+  );
+  release.resolve();
+  await loaded;
+
+  await visit(page, first.name);
+  await startListening(page);
+  await expect(bar(page)).toContainText(first.name);
+  await expect(
+    page.getByRole("searchbox", { name: "Search for a line" }),
+  ).toHaveCount(0);
+});
+
+test("the book's search brings the field back from under More", async ({
+  page,
+  audiobookDir,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the sheet covers the book's page");
+  const { bookId } = await seedTranscript(page, audiobookDir);
+  await page.goto(`/books/${bookId}`);
+  await startListening(page);
+  await transcriptButton(page).click();
+  await bar(page).getByRole("button", { name: "More", exact: true }).click();
+  await expect(searchField(page)).toHaveCount(0);
+  await rowAction(page, contentsRow(page, "Audiobook"), "Search for a line");
+  await expect(searchField(page)).toBeFocused();
+});
+
+test("the focus goes to what takes the place of More and Done", async ({
+  page,
+  audiobookDir,
+}) => {
+  const { bookId } = await seedTranscript(page, audiobookDir);
+  await page.goto(`/books/${bookId}`);
+  await startListening(page);
+  await expandPlayer(page);
+  const more = page
+    .getByRole("button", { name: "More", exact: true })
+    .locator("visible=true");
+  await transcriptButton(page).click();
+  await more.press("Enter");
+  const done = page
+    .getByRole("button", { name: "Done", exact: true })
+    .locator("visible=true");
+  await expect(done).toBeFocused();
+  await done.press("Enter");
+  await expect(more.first()).toBeFocused();
+});

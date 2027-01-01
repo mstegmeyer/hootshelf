@@ -24,6 +24,7 @@ import { StartBar } from "../reading/start-bar";
 import { useTranscript } from "../transcripts/queries";
 import {
   TranscriptView,
+  useDropLineSearch,
   useTranscriptPanel,
 } from "../transcripts/transcript-view";
 import { ChapterList, useChapterName } from "./chapter-list";
@@ -512,6 +513,7 @@ export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
   const { playing } = usePlayer();
   const marks = usePlayerMarks();
+  useDropLineSearch(playing?.fileId);
   if (!playing) return null;
   return (
     <section

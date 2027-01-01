@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { DialogFooter } from "../../components/ui/dialog";
 import { FormError } from "../../components/ui/field";
 import { useFormat } from "../../lib/format";
-import { type Obstacle, usableModels } from "./can-transcribe";
+import { type Obstacle, speechLanguage, usableModels } from "./can-transcribe";
 import { type TranscriptState, transcriptLinesQuery } from "./queries";
 import { type SpeechModel, speechModel } from "./speech-models";
 import { StartForm } from "./start-form";
@@ -25,9 +25,15 @@ export type TranscribedBook = {
   language: string | null;
 };
 
+/**
+ * The last answer, so that what is drawn anew has its button at once and it can
+ * take the focus.
+ */
+let known: SpeechModel[] | Obstacle | undefined;
+
 /** The models that run here or why none does, `undefined` while the browser is still asked. */
 function useUsableModels() {
-  const [usable, setUsable] = useState<SpeechModel[] | Obstacle>();
+  const [usable, setUsable] = useState(known);
   useEffect(() => {
     const { userAgent, maxTouchPoints, gpu } = navigator as Parameters<
       typeof usableModels
@@ -38,7 +44,10 @@ function useUsableModels() {
       userAgent,
       maxTouchPoints,
       gpu,
-    }).then(setUsable);
+    }).then((answer) => {
+      known = answer;
+      setUsable(answer);
+    });
   }, []);
   return usable;
 }
@@ -53,11 +62,18 @@ const keepRunning = isPhone
 function LatestLines({
   fileId,
   createdAt,
+  until,
 }: {
   fileId: string;
   createdAt: number;
+  /** How far the transcript is, `null` once it is complete. */
+  until: number | null;
 }) {
-  const { data } = useQuery(transcriptLinesQuery(fileId, createdAt));
+  const { data, refetch } = useQuery(transcriptLinesQuery(fileId, createdAt));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a transcript that grows has more lines
+  useEffect(() => {
+    void refetch();
+  }, [until, refetch]);
   const latest = data?.lines.slice(-3) ?? [];
   if (latest.length === 0) return null;
   return (
@@ -137,6 +153,7 @@ export function TranscribeSection({
   again,
   upload,
   lines = true,
+  compact = false,
 }: {
   file: TranscriptState;
   book: TranscribedBook;
@@ -146,6 +163,11 @@ export function TranscribeSection({
   upload?: ReactNode;
   /** Whether the lines show here while they are written. */
   lines?: boolean;
+  /**
+   * Above an unfinished transcript's lines, which need the room: how far it is
+   * and the button to go on or to stop.
+   */
+  compact?: boolean;
 }) {
   const { t } = useTranslation(["transcripts", "demo", "common"]);
   const format = useFormat();
@@ -154,12 +176,54 @@ export function TranscribeSection({
   const endingReason = useEndingReason();
   const { fileId, title } = book;
   const { current, waiting, ended } = state;
+  const [isStarting, setIsStarting] = useState(false);
+
+  if (compact) {
+    const until = file.transcript?.until;
+    const model =
+      Array.isArray(usable) &&
+      usable.find(({ name }) => name === file.transcript?.model);
+    const language = model && speechLanguage(book.language, [model]);
+    const isHere = current?.fileId === fileId;
+    const isWaiting = waiting.some((other) => other.fileId === fileId);
+    return (
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm">
+        {until != null && (
+          <p>{t("transcribe.upToShort", { time: format.length(until) })}</p>
+        )}
+        {isHere || isWaiting
+          ? !(isHere && current.closing) && (
+              <Button variant="secondary" onClick={() => stop(fileId)}>
+                {t(isHere ? "transcribe.stop" : "transcribe.leaveLine")}
+              </Button>
+            )
+          : // What has to be chosen first is under "More".
+            model &&
+            language && (
+              <Button
+                pending={isStarting}
+                onClick={async () => {
+                  setIsStarting(true);
+                  await start({ fileId, title, language, model: model.name });
+                  setIsStarting(false);
+                }}
+              >
+                {t("transcribe.goOn")}
+              </Button>
+            )}
+      </div>
+    );
+  }
 
   if (current?.fileId === fileId) {
     return (
       <Running current={current} onStop={() => stop(fileId)}>
         {lines && file.transcript && (
-          <LatestLines fileId={fileId} createdAt={file.transcript.createdAt} />
+          <LatestLines
+            fileId={fileId}
+            createdAt={file.transcript.createdAt}
+            until={file.transcript.until}
+          />
         )}
       </Running>
     );

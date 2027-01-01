@@ -68,6 +68,8 @@ export default {
   uploadIt: "L’importer",
   transcribe: {
     asInBook: "{{language}}, comme dans le livre",
+    goOn: "Continuer",
+    upToShort: "Transcrit jusqu’à {{time}}",
     chooseFirst: "Choisissez d’abord la langue",
     action: "Créer une transcription",
     continue: "Continuer ({{done}} sur {{total}} déjà fait)",

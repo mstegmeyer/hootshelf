@@ -175,8 +175,9 @@ export function AudiobookRow({
     const isPlayingThis = player.playing?.fileId === file.id;
     if (isPlayingThis && player.isPlaying) player.toggle();
     try {
-      await player.open(book, file.id, { autoplay: false });
-      askForLineSearch(file.id);
+      // Not for a book that another one has overtaken.
+      const isOpen = await player.open(book, file.id, { autoplay: false });
+      if (isOpen) askForLineSearch(file.id);
     } catch (error) {
       toast({ message: errorMessage(error as Error) });
     }

@@ -68,6 +68,8 @@ export default {
   uploadIt: "Hochladen",
   transcribe: {
     asInBook: "{{language}}, wie im Buch",
+    goOn: "Fortsetzen",
+    upToShort: "Transkribiert bis {{time}}",
     chooseFirst: "Wähle zuerst die Sprache",
     action: "Transkript erstellen",
     continue: "Fortsetzen ({{done}} von {{total}} fertig)",

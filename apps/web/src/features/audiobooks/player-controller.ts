@@ -446,25 +446,28 @@ export function createPlayer({
     return flushed;
   };
 
-  /** `autoplay: false` opens it paused, as when it comes back after a reload. */
+  /**
+   * `autoplay: false` opens it paused, as when it comes back after a reload.
+   * False when something else was opened or closed before this one was there.
+   */
   const open = async (
     book: PlayerBook,
     fileId: string,
     options?: { autoplay?: boolean },
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const seq = ++openSeq;
     const autoplay = options?.autoplay !== false;
     const before = state.get();
     if (before.loaded?.fileId === fileId) {
       if (autoplay && !before.isPlaying) play();
-      return;
+      return true;
     }
     const [detail, position, reading] = await Promise.all([
       calls.audiobook(fileId),
       calls.place(fileId),
       calls.reading(book.id),
     ]);
-    if (openSeq !== seq) return;
+    if (openSeq !== seq) return false;
     const line: Timeline = {
       duration: detail.duration,
       tracks: detail.tracks,
@@ -497,6 +500,7 @@ export function createPlayer({
     const { index, offset } = trackAt(line, from);
     goTo(index, offset, autoplay);
     setPlaying(autoplay);
+    return true;
   };
 
   /** Opens the audiobook if it is not open and plays from `leadMs` before `at`. */

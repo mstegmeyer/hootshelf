@@ -66,6 +66,8 @@ const transcripts = {
   uploadIt: "Upload it",
   transcribe: {
     asInBook: "{{language}}, as in the book",
+    goOn: "Continue",
+    upToShort: "Transcribed up to {{time}}",
     chooseFirst: "Choose the language first",
     action: "Make a transcript",
     continue: "Continue ({{done}} of {{total}} done)",

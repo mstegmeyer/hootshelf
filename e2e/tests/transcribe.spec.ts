@@ -197,6 +197,16 @@ test.describe("on a computer", () => {
     );
     // The lines as they come.
     await expect(dialog).toContainText("Der Schnee lag tief.");
+    await say(page, {
+      type: "piece",
+      piece: {
+        from: 10_000,
+        to: 14_000,
+        lines: [{ start: 11_000, end: 13_000, text: "Kein Laut." }],
+      },
+    });
+    await expect(dialog).toContainText("Kein Laut.");
+    await expect(dialog.getByRole("button", { name: "Stop" })).toBeFocused();
     await expect(dialog).toContainText("49%");
     await dialog.getByRole("button", { name: "Close" }).click();
 
@@ -217,6 +227,9 @@ test.describe("on a computer", () => {
     await dialog.getByRole("button", { name: "Stop" }).click();
     await expect(pill).toBeHidden();
     await expect(dialog).toContainText("Transcribed up to");
+    await expect(
+      dialog.getByRole("button", { name: /^Continue/ }),
+    ).toBeFocused();
     expect((await startedWorker(page, 1)).terminated).toBe(true);
 
     await openTranscript(page, book.id, "Manage transcript");
@@ -224,16 +237,16 @@ test.describe("on a computer", () => {
       .getByRole("button", { name: /^Continue \(.+ of .+ done\)$/ })
       .click();
     const second = await startedWorker(page, 1);
-    expect(second.message).toMatchObject({ language: "de", from: 10_000 });
+    expect(second.message).toMatchObject({ language: "de", from: 14_000 });
     const to = second.message.tracks.reduce((sum, t) => sum + t.duration, 0);
     await say(
       page,
       {
         type: "piece",
         piece: {
-          from: 10_000,
+          from: 14_000,
           to,
-          lines: [{ start: 12_000, end: 15_000, text: "So weit man sah." }],
+          lines: [{ start: 15_000, end: 18_000, text: "So weit man sah." }],
         },
       },
       { type: "finished" },
@@ -243,7 +256,7 @@ test.describe("on a computer", () => {
     ).toBeVisible();
     await expect(
       dialog.getByText(
-        /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 2 lines$/,
+        /^Made in the browser on .+ with Cohere Transcribe 2\.0 · 3 lines$/,
       ),
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
@@ -486,6 +499,43 @@ test.describe("on a computer", () => {
     await page.reload();
     await expect(contentsRow(page, "Audiobook")).toBeVisible();
     await expect(pill).toBeHidden();
+  });
+
+  test("keeps the player's panel to the lines while one is unfinished", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const { files } = await (
+      await page.request.get(`/api/v1/books/${book.id}`)
+    ).json();
+    const url = `/api/v1/files/${files[0].id}/transcript`;
+    const { createdAt } = await (await page.request.get(url)).json();
+    const lines = [{ start: 2000, end: 5000, text: "Der Schnee lag tief." }];
+    const saved = await page.request.post(`${url}/lines`, {
+      data: { createdAt, model: best, from: 0, to: 10_000, lines },
+    });
+    expect(saved.status()).toBe(200);
+
+    await page.goto(`/books/${book.id}`);
+    await page.getByRole("button", { name: "Listen", exact: true }).click();
+    await page.getByRole("button", { name: "Just looking" }).click();
+    const bar = page.getByRole("region", { name: "Audiobook player" });
+    await bar.getByRole("button", { name: "Transcript", exact: true }).click();
+    await expect(bar).toContainText("Transcribed up to 0 min");
+    const options = bar.getByRole("button", { name: "Options" });
+    await expect(options).toHaveCount(0);
+    await bar.getByRole("button", { name: "Continue", exact: true }).click();
+    const worker = await startedWorker(page, 1);
+    expect(worker.message).toMatchObject({ model: best, from: 10_000 });
+    const stop = bar.getByRole("button", { name: "Stop", exact: true });
+    await expect(stop).toBeFocused();
+    await expect(bar.locator("progress")).toHaveCount(0);
+    await stop.click();
+    await bar.getByRole("button", { name: "More", exact: true }).click();
+    await expect(options).toBeVisible();
   });
 
   test("lets only that script run WebAssembly", async ({

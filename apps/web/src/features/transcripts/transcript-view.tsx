@@ -2,6 +2,7 @@ import { searchStatus } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
@@ -20,6 +21,7 @@ import {
 import { ReadAlong } from "./read-along";
 import { TranscribeSection } from "./transcribe-section";
 import { TranscriptBody } from "./transcript-dialog";
+import { useKeepFocus } from "./use-keep-focus";
 import { useTranscriber } from "./use-transcriber";
 
 const limit = 100;
@@ -40,6 +42,13 @@ const subscribe = (listener: () => void) => {
 
 /** Has the player open the transcript with the cursor in its search field. */
 export const askForLineSearch = (fileId: string) => want(fileId);
+
+/** A search that was asked for is not kept for another book. */
+export function useDropLineSearch(fileId: string | undefined) {
+  useEffect(() => {
+    if (fileId && wanted !== fileId) want(null);
+  }, [fileId]);
+}
 
 /**
  * Whether the player shows the open audiobook's transcript. It closes when the
@@ -96,6 +105,15 @@ export function TranscriptView({
   const play = usePlayHit();
   const field = useRef<HTMLInputElement>(null);
   const asked = useSyncExternalStore(subscribe, () => wanted);
+  if (asked === fileId && isManaging) setIsManaging(false);
+  const keepFocus = useKeepFocus();
+  const more = useRef<HTMLButtonElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  // At once, so that the button that takes the place is there for the focus.
+  const manage = (next: boolean) => {
+    flushSync(() => setIsManaging(next));
+    (next ? done : more).current?.focus();
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(text), 300);
@@ -147,36 +165,31 @@ export function TranscriptView({
     }
   };
 
-  // One place in the tree for both, so that "Undo" keeps the focus.
-  if (!transcript || isManaging) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3">
-        {transcript && (
-          <Button
-            variant="secondary"
-            onClick={() => setIsManaging(false)}
-            className="self-start"
-          >
-            {t("done")}
-          </Button>
-        )}
-        {detail && (
-          <TranscriptBody
-            book={transcribed}
-            actionsOpen
-            onDone={() => setIsManaging(false)}
-          />
-        )}
-      </div>
-    );
-  }
-
-  return (
+  const managing = (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3">
+      {transcript && (
+        <Button
+          ref={done}
+          variant="secondary"
+          onClick={() => manage(false)}
+          className="self-start"
+        >
+          {t("done")}
+        </Button>
+      )}
+      {detail && (
+        <TranscriptBody
+          book={transcribed}
+          actionsOpen
+          onDone={() => manage(false)}
+        />
+      )}
+    </div>
+  );
+  const lines = transcript && (
     <div className="flex min-h-0 flex-1 flex-col gap-2 pt-2">
       {state && transcript.until !== null && detail && (
-        <div className="max-h-1/2 shrink-0 overflow-y-auto">
-          <TranscribeSection file={state} book={transcribed} lines={false} />
-        </div>
+        <TranscribeSection file={state} book={transcribed} compact />
       )}
       <div className="flex shrink-0 gap-2">
         <input
@@ -205,9 +218,10 @@ export function TranscriptView({
           className="h-10 min-w-0 flex-1 rounded-lg border border-control bg-surface px-3 text-base text-ink md:text-sm"
         />
         <Button
+          ref={more}
           variant="ghost"
           aria-label={t("common:nav.more")}
-          onClick={() => setIsManaging(true)}
+          onClick={() => manage(true)}
           className="px-2.5"
         >
           <Ellipsis aria-hidden size={18} />
@@ -243,6 +257,13 @@ export function TranscriptView({
           className="flex-1"
         />
       )}
+    </div>
+  );
+
+  // One place in the tree for both, so that "Undo" keeps the focus.
+  return (
+    <div ref={keepFocus} className="contents">
+      {!transcript || isManaging ? managing : lines}
     </div>
   );
 }

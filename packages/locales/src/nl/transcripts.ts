@@ -67,6 +67,8 @@ export default {
   uploadIt: "Uploaden",
   transcribe: {
     asInBook: "{{language}}, zoals in het boek",
+    goOn: "Doorgaan",
+    upToShort: "Getranscribeerd tot {{time}}",
     chooseFirst: "Kies eerst de taal",
     action: "Transcript maken",
     continue: "Doorgaan ({{done}} van {{total}} klaar)",

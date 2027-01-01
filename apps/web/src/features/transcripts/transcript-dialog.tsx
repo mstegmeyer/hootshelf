@@ -33,6 +33,7 @@ import {
   useTranscript,
 } from "./queries";
 import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
+import { useKeepFocus } from "./use-keep-focus";
 import { useTranscriber } from "./use-transcriber";
 
 const actionRow =
@@ -402,10 +403,13 @@ export function TranscriptDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("transcripts");
+  const keepFocus = useKeepFocus();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title={t("title")} layout="sheet" closeFocus={closeFocus}>
-        <TranscriptBody book={book} onDone={onClose} />
+        <div ref={keepFocus} className="contents">
+          <TranscriptBody book={book} onDone={onClose} />
+        </div>
       </DialogContent>
     </Dialog>
   );

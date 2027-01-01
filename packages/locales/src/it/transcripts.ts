@@ -68,6 +68,8 @@ export default {
   uploadIt: "Caricala",
   transcribe: {
     asInBook: "{{language}}, come nel libro",
+    goOn: "Continua",
+    upToShort: "Trascritto fino a {{time}}",
     chooseFirst: "Scegli prima la lingua",
     action: "Crea una trascrizione",
     continue: "Continua (fatto: {{done}} di {{total}})",
