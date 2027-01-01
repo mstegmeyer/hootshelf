@@ -17,7 +17,15 @@ export function Chevron({
     <View
       style={[
         styles.chevron,
-        { borderColor: color, transform: [{ rotate: rotation[direction] }] },
+        {
+          borderColor: color,
+          transform: [
+            // Turned, the tip reaches past its box, where a list that clips at its
+            // edge cuts it off.
+            { translateX: direction === "right" ? -2 : 0 },
+            { rotate: rotation[direction] },
+          ],
+        },
       ]}
     />
   );
