@@ -9,6 +9,7 @@ import {
   fold,
   type LatestEntry,
   ownedFormats,
+  placeWanted,
   raisesProgress,
   startsNewReadThrough,
 } from "@hootshelf/core";
@@ -30,6 +31,7 @@ import {
   progressOf,
   readingOwner,
   totalsFor,
+  wantedBooks,
 } from "./queue-lookups.ts";
 import type { Change, ContactInput, Of } from "./queue-types.ts";
 import {
@@ -53,7 +55,8 @@ import { latestEntry, latestIsAutomatic } from "./share.ts";
 // The apply functions follow the server's rules step by step. Where the
 // server would refuse, or the change is already in the data, they change
 // nothing: running them again is always safe, and a change that no longer
-// fits stays queued for the server to judge.
+// fits stays queued for the server to judge. Only the moves of wanted books
+// are not safe on the order they led to (`reapplyKeepingOrder`).
 
 function applyStatus(
   db: LocalDb,
@@ -633,6 +636,17 @@ function applyMoveCopy(db: LocalDb, { intent }: Of<"moveCopy">) {
   db.update(copy).set({ locationId }).where(eq(copy.id, copyId)).run();
 }
 
+function applyWantPlace(db: LocalDb, { intent, userId }: Of<"wantPlace">) {
+  const list = wantedBooks(db, userId);
+  const placed = placeWanted(list, intent.bookId, intent) ?? [];
+  for (const { id, order } of placed) {
+    db.update(reading)
+      .set({ wantOrder: order })
+      .where(eq(reading.id, id))
+      .run();
+  }
+}
+
 /** Applies a queued change to the local copy as the server would. */
 export function applyChange(db: LocalDb, change: Change) {
   switch (change.kind) {
@@ -666,6 +680,8 @@ export function applyChange(db: LocalDb, change: Change) {
       return applyMarkDelete(db, change);
     case "moveCopy":
       return applyMoveCopy(db, change);
+    case "wantPlace":
+      return applyWantPlace(db, change);
     default: {
       const unhandled: never = change;
       return unhandled;

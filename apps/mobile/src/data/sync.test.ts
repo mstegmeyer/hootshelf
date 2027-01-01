@@ -20,6 +20,7 @@ import {
   lendCopy,
   logPageReached,
   logProgress,
+  moveWanted,
   removeBooks,
   removeProgress,
   returnLoan,
@@ -68,6 +69,7 @@ import {
   queueHousehold,
   tablesOf,
 } from "./test/fixture.ts";
+import { setupWanting } from "./test/queue-setup.ts";
 import { subscribe } from "./version.ts";
 import { linksAreOff } from "./wishlist-links.ts";
 
@@ -1099,6 +1101,158 @@ describe("a pull while changes wait", () => {
   });
 });
 
+describe("the order of the books someone wants to read", () => {
+  test("of two phones: the later one puts its book beside the neighbour it chose", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c, emma } = h.books;
+    setReadingStatus(h.db, h.actor, {
+      bookId: emma,
+      status: "want",
+      date: "2026-11-20",
+    });
+    await expectSynced(h);
+    const second = localCopy();
+    await pullInto(second, h.admin.api);
+    expect(h.wanted()).toEqual([emma, c, b, a]);
+
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: b } });
+    moveWanted(second, h.actor, { bookId: b, beside: { before: emma } });
+    expect(h.wanted()).toEqual([emma, c, a, b]);
+    expect(h.wanted(second)).toEqual([b, emma, c, a]);
+
+    expect(await sync(second, h.server)).toEqual({ status: "synced" });
+    await expectSynced(h);
+    expect(h.wanted()).toEqual([a, b, emma, c]);
+    expect(await sync(second, h.server)).toEqual({ status: "synced" });
+    expect(h.wanted(second)).toEqual([a, b, emma, c]);
+  });
+
+  test("is the server's again when the neighbour is no longer wanted there", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: c } });
+    await ok(
+      h.admin.api.reading.books[":bookId"].finish.$post({
+        param: { bookId: c },
+        json: { date: "2026-11-18" },
+      }),
+    );
+    await ok(
+      h.admin.api.reading.books[":bookId"]["want-place"].$put({
+        param: { bookId: b },
+        json: { after: a },
+      }),
+    );
+
+    await expectSynced(h);
+    expect(h.wanted()).toEqual([a, b]);
+    expect(listRefused(h.db)).toEqual([]);
+  });
+
+  test("forgets the move of a book that was removed or refused", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c, emma } = h.books;
+    const remove = (bookId: string) =>
+      ok(
+        h.admin.api.books.remove.$post({
+          json: { bookIds: [bookId] },
+        }),
+      );
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: c } });
+    setReadingStatus(h.db, h.actor, {
+      bookId: emma,
+      status: "want",
+      date: "2026-11-20",
+    });
+    moveWanted(h.db, h.actor, { bookId: emma, beside: { after: c } });
+    await remove(a);
+    await remove(emma);
+
+    await expectSynced(h);
+    expect(h.wanted()).toEqual([c, b]);
+    expect(listRefused(h.db).map((change) => change.kind)).toEqual(["status"]);
+  });
+
+  test("stays as it was left while the moves cannot be sent", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    moveWanted(h.db, h.actor, { bookId: a, beside: { after: c } });
+    moveWanted(h.db, h.actor, { bookId: c, beside: { after: b } });
+    const shown: string[][] = [];
+    const stop = subscribe(() => shown.push(h.wanted()));
+
+    h.net.fault = (request) => (isQueued(request) ? 503 : undefined);
+    expect(await sync(h.db, h.server)).toEqual({ status: "held" });
+    let sent = 0;
+    h.net.fault = (request) =>
+      isQueued(request) && ++sent === 1 ? "drop" : undefined;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + holdBackMs(1));
+      expect(await sync(h.db, h.server)).toEqual({ status: "offline" });
+      vi.setSystemTime(Date.now() + holdBackMs(1));
+      await expectSynced(h);
+    } finally {
+      vi.useRealTimers();
+      stop();
+    }
+    expect(shown.length).toBeGreaterThan(0);
+    for (const order of shown) expect(order).toEqual([a, b, c]);
+  });
+
+  test("stays when a pull on its way knew nothing of the moves", async () => {
+    const h = await setupWanting();
+    await expectSynced(h);
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    h.net.fault = async (request) => {
+      if (pathOf(request) !== "/api/v1/sync/pull") return undefined;
+      h.net.fault = () => undefined;
+      // It brings the people, and leaves out the reading as unchanged.
+      await ok(h.member.api.contacts.$post({ json: { name: "Tom" } }));
+      moveWanted(h.db, h.actor, { bookId: a, beside: { after: c } });
+      moveWanted(h.db, h.actor, { bookId: c, beside: { after: b } });
+      return undefined;
+    };
+
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(listContacts(h.db).map((person) => person.name)).toContain("Tom");
+    expect(h.wanted()).toEqual([a, b, c]);
+    await expectSynced(h);
+    expect(h.wanted()).toEqual([a, b, c]);
+  });
+
+  test("waits for a server that knows it", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    const before = {
+      ...h.server,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const res = await h.net.fetch(request);
+        if (pathOf(request) !== "/api/v1/instance") return res;
+        const { capabilities, ...info } = await res.json();
+        const { wantOrder: _, ...older } = capabilities;
+        return Response.json({ ...info, capabilities: older });
+      },
+    };
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: c } });
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.dune,
+      status: "abandoned",
+      date: "2026-11-20",
+    });
+
+    expect(await sync(h.db, before)).toEqual({ status: "synced" });
+    expect(syncState(h.db).wantOrder).toBe(false);
+    expect(queue(h)).toEqual([{ kind: "wantPlace", state: "waiting" }]);
+    expect(h.net.reached.filter((r) => r.endsWith("/want-place"))).toEqual([]);
+
+    await expectSynced(h);
+    expect(syncState(h.db).wantOrder).toBe(true);
+    expect(h.wanted()).toEqual([a, c, b]);
+  });
+});
+
 describe("a run that stops", () => {
   test("on a network failure or 401 keeps the queue in order", async () => {
     const h = await setup();
@@ -1729,6 +1883,7 @@ describe("what the runs found", () => {
       revokeKeys: false,
       coversByTitle: false,
       reopenKeepsReview: false,
+      wantOrder: false,
     };
     expect(syncState(h.db)).toEqual(unknown);
 
@@ -1752,6 +1907,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
 
     h.net.fault = () => "fail";
@@ -1772,6 +1928,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
     prepareLocalDb(h.db);
     expect(syncState(h.db)).toEqual({
@@ -1790,6 +1947,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
 
     const offeringNewerFormat = {
@@ -1822,6 +1980,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
     await sync(h.db, h.server);
     expect(syncState(h.db)).toEqual({
@@ -1840,6 +1999,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
 
     h.net.fault = (request) =>
@@ -1861,6 +2021,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
 
     setReadingStatus(h.db, h.actor, {
@@ -1886,6 +2047,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
 
     await expectSynced(h);
@@ -1905,6 +2067,7 @@ describe("what the runs found", () => {
       revokeKeys: true,
       coversByTitle: true,
       reopenKeepsReview: true,
+      wantOrder: true,
     });
     expect(syncState(h.db).syncedAt).toBeGreaterThanOrEqual(syncedAt ?? 0);
 

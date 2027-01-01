@@ -292,6 +292,8 @@ function attempt(
       return change.place
         ? t("notSent.attempts.moveCopy", { place: formatPath(change.place) })
         : t("notSent.attempts.clearPlace");
+    case "wantPlace":
+      return t("notSent.attempts.wantPlace");
   }
 }
 

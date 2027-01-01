@@ -64,6 +64,7 @@ export default {
       removeProgress: "Voce rimossa: {{place}}, {{date}}",
       moveCopy: "Spostato in {{place}}",
       clearPlace: "Impostato su “Nessun luogo”",
+      wantPlace: "Spostato nella lista “Da leggere”",
     },
     reasons: {
       copy_lent: "Nel frattempo qualcun altro ha prestato questa copia.",

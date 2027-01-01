@@ -69,6 +69,7 @@ export default {
       removeProgress: "Vermelding van {{date}} verwijderd: {{place}}",
       moveCopy: "Verplaatst naar {{place}}",
       clearPlace: "Op “Geen locatie” gezet",
+      wantPlace: "Verplaatst op de lijst “Wil ik lezen”",
     },
     reasons: {
       copy_lent: "Iemand anders heeft dit exemplaar intussen uitgeleend.",

@@ -61,6 +61,7 @@ const sync = {
       removeProgress: "Removed the entry of {{date}}: {{place}}",
       moveCopy: "Moved to {{place}}",
       clearPlace: "Set to “No location”",
+      wantPlace: "Moved on the “Want to read” list",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",

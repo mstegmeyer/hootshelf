@@ -35,7 +35,8 @@ function readState() {
     next.wishlistSharing === found.wishlistSharing &&
     next.wishlistLinks === found.wishlistLinks &&
     next.format === found.format &&
-    next.marks === found.marks
+    next.marks === found.marks &&
+    next.wantOrder === found.wantOrder
   ) {
     return;
   }

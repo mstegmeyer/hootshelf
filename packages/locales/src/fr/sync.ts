@@ -68,6 +68,7 @@ export default {
       removeProgress: "Entrée du {{date}} supprimée : {{place}}",
       moveCopy: "Déplacé vers {{place}}",
       clearPlace: "Passé en « Sans emplacement »",
+      wantPlace: "Déplacé dans la liste « À lire »",
     },
     reasons: {
       copy_lent: "Quelqu’un d’autre a prêté cet exemplaire entre-temps.",

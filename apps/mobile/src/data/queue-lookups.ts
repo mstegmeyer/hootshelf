@@ -1,9 +1,10 @@
 // Lookups on the local copy shared by queue.ts (making a change) and apply.ts
 // (applying it).
 
-import { isFinalEntry } from "@hootshelf/core";
+import { isFinalEntry, type Wanted } from "@hootshelf/core";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { Seen } from "./queue-types.ts";
+import { wantedAt } from "./reading.ts";
 import {
   book,
   type LocalDb,
@@ -38,6 +39,15 @@ export const currentReading = (db: LocalDb, userId: string, bookId: string) =>
     .get();
 
 export type Current = ReturnType<typeof currentReading>;
+
+/** All the user wants to read, in reach or not, in their order. */
+export const wantedBooks = (db: LocalDb, userId: string): Wanted[] =>
+  db
+    .select({ id: reading.id, bookId: reading.bookId, order: wantedAt })
+    .from(reading)
+    .where(and(eq(reading.userId, userId), eq(reading.status, "want")))
+    .orderBy(desc(wantedAt), desc(reading.id))
+    .all();
 
 export const isSeen = (current: Current, seen: Seen) =>
   current?.id === seen?.id && current?.status === seen?.status;

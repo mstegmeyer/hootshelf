@@ -69,7 +69,9 @@ test("the app connects, sends every kind of change and gets the library back", a
 
   const h = await sampleHousehold(server);
   await addCover(h.admin.api, h.books.dune, "green");
-  for (const queue of Object.values(samples)) await queue(h);
+  const { wantPlace, ...knownSince10 } = samples;
+  for (const queue of Object.values(knownSince10)) await queue(h);
+  if (!olderServer) await wantPlace(h);
   expect(waitingCount(h.db)).toBeGreaterThan(0);
 
   expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
@@ -78,6 +80,7 @@ test("the app connects, sends every kind of change and gets the library back", a
   expect(listRefused(h.db)).toEqual([]);
   expect(waitingCount(h.db)).toBe(0);
   expect(tablesOf(h.db)).toEqual(await h.serverTables());
+  expect(syncState(h.db).wantOrder).toBe(!olderServer);
 
   const param = { id: h.books.dune };
   const { coverUrl } = await ok(h.admin.api.books[":id"].$get({ param }));
@@ -109,7 +112,8 @@ test("the app connects, sends every kind of change and gets the library back", a
     .from(reading)
     .all()
     .filter(({ wantOrder }) => wantOrder !== null);
-  expect(placed).toHaveLength(olderServer ? 0 : 1);
+  // The sample's book and the one just moved.
+  expect(placed).toHaveLength(olderServer ? 0 : 2);
 
   const file = await addPdf(h.admin.api, h.books.dune);
   await pullInto(h.db, h.admin.api);

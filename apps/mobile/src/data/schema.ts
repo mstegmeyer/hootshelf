@@ -287,7 +287,8 @@ export type ChangeKind =
   | "removeProgress"
   | "markPut"
   | "markDelete"
-  | "moveCopy";
+  | "moveCopy"
+  | "wantPlace";
 
 /**
  * Changes made on the phone that the server has not accepted yet, sent in

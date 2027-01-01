@@ -102,6 +102,8 @@ export function waitingIds(
       case "goal":
       case "markPut":
       case "markDelete":
+      // What is known of the book itself is unchanged.
+      case "wantPlace":
         break;
       case "lend":
       case "return":
@@ -195,7 +197,8 @@ type Attempt =
       /** A highlight's; null for a bookmark. */
       passage: string | null;
     }
-  | { kind: "moveCopy"; place: string[] | null };
+  | { kind: "moveCopy"; place: string[] | null }
+  | { kind: "wantPlace" };
 
 /** A change the server refused, as the "Not sent" list shows it. */
 export type RefusedChange = Attempt & {
@@ -295,6 +298,8 @@ function attemptOf(change: Change): Attempt {
       };
     case "moveCopy":
       return { kind: "moveCopy", place: change.refs.place };
+    case "wantPlace":
+      return { kind: "wantPlace" };
   }
 }
 

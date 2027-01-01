@@ -14,6 +14,7 @@ import {
 } from "./pull.ts";
 import { isUnconfirmedContact } from "./queue.ts";
 import {
+  reapplyKeepingOrder,
   reapplyWaiting,
   releaseAll,
   releaseChange,
@@ -102,6 +103,8 @@ export type SyncState = {
   coversByTitle: boolean;
   /** Reading a finished book on keeps its rating and note on the server. */
   reopenKeepsReview: boolean;
+  /** Its books to read have an order of their own. */
+  wantOrder: boolean;
 };
 
 const stateKey = "sync";
@@ -121,6 +124,7 @@ const unknownState: SyncState = {
   revokeKeys: false,
   coversByTitle: false,
   reopenKeepsReview: false,
+  wantOrder: false,
 };
 
 export function syncState(db: LocalDb): SyncState {
@@ -332,6 +336,13 @@ function send(
         json,
       });
     }
+    case "wantPlace": {
+      const { bookId, ...json } = change.intent;
+      return api.reading.books[":bookId"]["want-place"].$put({
+        param: { bookId },
+        json,
+      });
+    }
     case "goal": {
       const { year, books, pages } = change.intent;
       return books === null && pages === null
@@ -484,6 +495,7 @@ async function checkInstance(
     revokeKeys: info.capabilities.revokeKeys ?? false,
     coversByTitle: info.capabilities.coversByTitle ?? false,
     reopenKeepsReview: info.capabilities.reopenKeepsReview ?? false,
+    wantOrder: info.capabilities.wantOrder ?? false,
   });
   instanceCache.set(db, {
     baseUrl: server.baseUrl,
@@ -524,8 +536,9 @@ async function sendAndPull(
   // after it, which may build on it, but not the pull.
   let held = false;
   let after = 0;
-  // Highlights a server from before them would keep as bookmarks, and what
-  // builds on them; they wait for one that knows them.
+  // Highlights, which a server from before them would keep as bookmarks, with
+  // what builds on them, and moves of wanted books, which one from before them
+  // would answer with 404. They wait for a server that knows them.
   const unsendable = new Set<number>();
   for (;;) {
     const row = db
@@ -546,9 +559,10 @@ async function sendAndPull(
       continue;
     }
     const unknownHere =
-      change.kind === "markPut" &&
-      change.intent.kind === "highlight" &&
-      !syncState(db).highlights;
+      (change.kind === "markPut" &&
+        change.intent.kind === "highlight" &&
+        !syncState(db).highlights) ||
+      (change.kind === "wantPlace" && !syncState(db).wantOrder);
     if (
       unknownHere ||
       (change.dependsOn !== null && unsendable.has(change.dependsOn))
@@ -617,7 +631,8 @@ async function sendAndPull(
   try {
     const replaced = db.transaction((tx) => {
       const names = applyPull(tx, response);
-      if (names.length > 0) reapplyWaiting(tx);
+      if (names.includes("reading")) reapplyWaiting(tx);
+      else if (names.length > 0) reapplyKeepingOrder(tx);
       remember(tx, { offline: false, syncedAt: Date.now() });
       return names;
     });

@@ -94,7 +94,7 @@ const epubFileId = sql<
 >`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'epub' and ${bookFile.isProtected} = 0)`;
 
 /** The server's `wantedAt`: a wanted book's place, the highest on top. */
-const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
+export const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
 
 const listColumns = {
   id: reading.id,

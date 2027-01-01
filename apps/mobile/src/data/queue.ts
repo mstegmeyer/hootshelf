@@ -7,6 +7,7 @@
 // change, the next pull brings the rows the phone already shows.
 
 import {
+  type Beside,
   dayEntry,
   endsBeforeStart,
   finishesBook,
@@ -21,6 +22,7 @@ import {
   maxPages,
   maxReviewNote,
   parseEpubPlace,
+  placeWanted,
   type ReadFormat,
   raisesProgress,
   readFormats,
@@ -46,9 +48,10 @@ import {
   readingOwner,
   reopensWithout,
   totalsFor,
+  wantedBooks,
 } from "./queue-lookups.ts";
 import {
-  reapplyWaiting,
+  reapplyKeepingOrder,
   rowOf,
   waiting,
   waitingAutomatic,
@@ -202,6 +205,7 @@ const changesReading: Record<ChangeKind, boolean> = {
   markPut: false,
   markDelete: false,
   moveCopy: false,
+  wantPlace: false,
 };
 
 /**
@@ -315,6 +319,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   markPut: false,
   markDelete: false,
   moveCopy: false,
+  wantPlace: false,
 };
 
 /**
@@ -727,7 +732,7 @@ export function removeProgress(
             .run();
         }
       }
-      reapplyWaiting(tx);
+      reapplyKeepingOrder(tx);
       return "dropped";
     }
     const reopens = reopensWithout(tx, actor.userId, found, entry);
@@ -1037,7 +1042,7 @@ export function undoFinishBook(
       }
       tx.delete(queuedChange).where(eq(queuedChange.seq, finish.seq)).run();
       revertFinish(tx, finish);
-      reapplyWaiting(tx);
+      reapplyKeepingOrder(tx);
       return "discarded";
     }
     if (input.undo.kind === "clear") return "needs-server";
@@ -1469,6 +1474,45 @@ export function moveCopies(
     }
   });
   dataChanged();
+}
+
+/**
+ * Puts a book right before or after another one the person wants to read. Does
+ * nothing when it stands there already, or when either is not on the list any
+ * more. Takes the place of the move made last when that was of the same book
+ * and no run is sending it; it is queued at the end, as its neighbour may have been
+ * wanted only since.
+ */
+export function moveWanted(
+  db: LocalDb,
+  actor: Actor,
+  { bookId, beside }: { bookId: string; beside: Beside },
+) {
+  const moves = db.transaction((tx) => {
+    const list = wantedBooks(tx, actor.userId);
+    if (!placeWanted(list, bookId, beside)?.length) return false;
+    const { title } = requireBook(tx, bookId);
+    const seq = lastWaiting(tx, actor.userId, (c) => c.kind === "wantPlace");
+    const last = seq === null ? undefined : rowOf(tx, seq);
+    if (
+      last?.kind === "wantPlace" &&
+      last.intent.bookId === bookId &&
+      !last.sending
+    ) {
+      tx.delete(queuedChange).where(eq(queuedChange.seq, last.seq)).run();
+    }
+    insertChange(tx, actor, {
+      kind: "wantPlace",
+      intent: { bookId, ...beside },
+      tables: ["reading"],
+      refs: { bookId, title },
+      // Sent after the changes made before it, and dropped by itself when the
+      // server knows one of the two books as not wanted.
+      dependsOn: null,
+    });
+    return true;
+  });
+  if (moves) dataChanged();
 }
 
 /** A bookmark as it is set; `id` names one there is already, or was. */

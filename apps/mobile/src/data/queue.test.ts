@@ -15,6 +15,7 @@ import {
   logProgress,
   logTimeReached,
   moveCopies,
+  moveWanted,
   removeBooks,
   removeProgress,
   reopenBook,
@@ -44,7 +45,12 @@ import {
   queueHousehold,
   tablesOf,
 } from "./test/fixture.ts";
-import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
+import {
+  expectSynced,
+  type Household,
+  setup,
+  setupWanting,
+} from "./test/queue-setup.ts";
 import { getToAdd, keepToAdd } from "./to-add.ts";
 import { subscribe } from "./version.ts";
 
@@ -2753,6 +2759,143 @@ describe("moving a copy", () => {
       );
     }
     expect(waitingCount(h.db)).toBe(0);
+  });
+});
+
+describe("putting a wanted book somewhere else on the list", () => {
+  const moves = (h: Household) =>
+    h.db
+      .select()
+      .from(queuedChange)
+      .all()
+      .filter((row) => row.kind === "wantPlace")
+      .map((row) => row.intent);
+
+  test("made offline shows at once, and the same book again is one change", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    expect(wanted()).toEqual([c, b, a]);
+
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    expect(wanted()).toEqual([a, c, b]);
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    expect(wanted()).toEqual([c, a, b]);
+    expect(moves(h)).toEqual([{ bookId: a, after: c }]);
+
+    moveWanted(db, actor, { bookId: b, beside: { before: c } });
+    expect(wanted()).toEqual([b, c, a]);
+    expect(moves(h)).toHaveLength(2);
+
+    await offline(h);
+    expect(wanted()).toEqual([b, c, a]);
+    await expectSynced(h);
+    expect(wanted()).toEqual([b, c, a]);
+  });
+
+  test("leaves a book wanted later on top, and can go beside it", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, emma } = h.books;
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    setReadingStatus(db, actor, {
+      bookId: emma,
+      status: "want",
+      date: "2026-11-20",
+    });
+    expect(wanted()).toEqual([emma, a, c, b]);
+    // Sent after the wish it stands beside, though it replaces an earlier move.
+    moveWanted(db, actor, { bookId: a, beside: { before: emma } });
+    expect(moves(h)).toEqual([{ bookId: a, before: emma }]);
+
+    await expectSynced(h);
+    expect(listRefused(db)).toEqual([]);
+    expect(wanted()).toEqual([a, emma, c, b]);
+  });
+
+  test("is a change of its own after another book's, and while one is sent", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    moveWanted(db, actor, { bookId: b, beside: { before: a } });
+    moveWanted(db, actor, { bookId: a, beside: { before: b } });
+    expect(moves(h)).toHaveLength(3);
+
+    const last = db.select().from(queuedChange).all().at(-1);
+    if (!last) throw new Error("No change waits");
+    takeForSending(db, asChange(last), Date.now());
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    expect(moves(h)).toHaveLength(4);
+
+    await expectSynced(h);
+    expect(wanted()).toEqual([b, c, a]);
+  });
+
+  test("changes nothing where the book stands already or the other one is gone", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, dune } = h.books;
+    const told = vi.fn();
+    const stop = subscribe(told);
+    for (const move of [
+      { bookId: a, beside: { after: b } },
+      { bookId: b, beside: { before: a } },
+      { bookId: a, beside: { before: "gone" } },
+      { bookId: a, beside: { before: dune } },
+      { bookId: dune, beside: { before: a } },
+      { bookId: "gone", beside: { after: a } },
+    ]) {
+      expect(() => moveWanted(db, actor, move)).not.toThrow();
+    }
+    stop();
+    expect(told).not.toHaveBeenCalled();
+    expect(waitingCount(db)).toBe(0);
+    expect(wanted()).toEqual([c, b, a]);
+  });
+
+  test("is not put back on top of itself when something else is undone", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, dune } = h.books;
+    // Made again on the order they led to, these two would lead to another one.
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    moveWanted(db, actor, { bookId: c, beside: { after: b } });
+    expect(wanted()).toEqual([a, b, c]);
+
+    const readingId = finishBook(db, actor, {
+      bookId: dune,
+      date: "2026-11-20",
+    });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId: dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(wanted()).toEqual([a, b, c]);
+
+    const progressId = logProgress(db, actor, {
+      bookId: dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    expect(removeProgress(db, actor, { bookId: dune, progressId })).toBe(
+      "dropped",
+    );
+    expect(wanted()).toEqual([a, b, c]);
+
+    await expectSynced(h);
+    expect(wanted()).toEqual([a, b, c]);
+  });
+
+  test("puts no waiting mark on the book", async () => {
+    const h = await setupWanting();
+    const { momo: a, letters: c } = h.books;
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: c } });
+    await offline(h);
+    expect(waitingIds(h.db).readings).toEqual(new Set());
   });
 });
 

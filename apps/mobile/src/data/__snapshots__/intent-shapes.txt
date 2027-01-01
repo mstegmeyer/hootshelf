@@ -406,3 +406,15 @@ moveCopy
     "place": null
   }
 }
+
+wantPlace
+{
+  "intent": {
+    "bookId": "<wanted>",
+    "before": "<wanted-later>"
+  },
+  "refs": {
+    "bookId": "<wanted>",
+    "title": "Wanted"
+  }
+}
