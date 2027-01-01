@@ -1,8 +1,8 @@
 import { Stack, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { StatusBar, View } from "react-native";
 import { todayNeeds } from "../../data/today.ts";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
@@ -15,7 +15,7 @@ import {
   usePlayerSession,
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
-import { noteTab } from "../../features/shell/chosen-book.ts";
+import { isPageOfTab, noteTab } from "../../features/shell/chosen-book.ts";
 import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
 import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
@@ -34,9 +34,20 @@ function NoteTab() {
 /** Of its own too, so that a change of the status bar does not redraw the tabs. */
 function StatusBarText() {
   const isDark = useIsDark();
-  const isLight = useIsStatusBarLight() || isDark;
+  const isWanted = useIsStatusBarLight();
+  // A page under a sheet counts as left, and is still seen.
+  const isSeen = isPageOfTab(usePathname());
+  const [isLight, setLight] = useState(isWanted);
+  if (isSeen && isLight !== isWanted) setLight(isWanted);
   return (
-    <Stack.Screen options={{ statusBarStyle: isLight ? "light" : "dark" }} />
+    <>
+      <Stack.Screen
+        options={{ statusBarStyle: isLight || isDark ? "light" : "dark" }}
+      />
+      {process.env.EXPO_OS === "android" && isLight && (
+        <StatusBar barStyle="light-content" />
+      )}
+    </>
   );
 }
 

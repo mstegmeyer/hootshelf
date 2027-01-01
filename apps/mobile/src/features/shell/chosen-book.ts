@@ -32,6 +32,10 @@ const tabOwning = (pathname: string): BookTab | undefined =>
     ? "today"
     : tabs.find((tab) => tab !== "today" && isBelow(pathname, rootPath[tab]));
 
+/** False for a sheet or another page over the tabs. */
+export const isPageOfTab = (pathname: string) =>
+  tabOwning(pathname) !== undefined;
+
 let under: BookTab = "library";
 
 /** Told by the tabs where the app is, to know which of them lies under a sheet. */

@@ -5,7 +5,6 @@ import {
   type LayoutChangeEvent,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -76,15 +75,11 @@ function Today() {
   const headTop = process.env.EXPO_OS === "ios" ? 0 : top;
   // White over the head, and the system's choice everywhere else. Beside a
   // book the status bar is over both, so the head begins below it.
-  const isOverHead = isFocused && !isBeside && !isPast;
-  useLightStatusBar(isOverHead);
+  useLightStatusBar(isFocused && !isBeside && !isPast);
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      {process.env.EXPO_OS === "android" && isOverHead && (
-        <StatusBar barStyle="light-content" />
-      )}
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
