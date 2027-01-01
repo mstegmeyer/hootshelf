@@ -14,7 +14,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
-import { lendCopy } from "../loans.ts";
+import { lendCopy, returnLoan } from "../loans.ts";
 import { choose, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -615,6 +615,95 @@ test("a lent book among several removed ones brings them all back", async ({
     "2 books could not be deleted. “Emma” is lent out. It can be removed once it is back.",
   );
   await expect(listed(page)).toHaveCount(2);
+});
+
+test("books removed one after the other come back together and go together", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  const emma = await createBook(page, { title: "Emma", copy: {} });
+  await createBook(page, { title: "Ulysses", copy: {} });
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/books/remove")) sent.push(request.url());
+  });
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  const removeBoth = async () => {
+    await page.getByRole("link", { name: /Dune/ }).click();
+    await page
+      .getByRole("button", { name: "Remove from library…" })
+      .evaluate((button: HTMLElement) => {
+        button.click();
+        button.click();
+      });
+    await expect(listed(page)).toHaveCount(2);
+    await expect(toasts(page)).toContainText("Removed “Dune” from the library");
+    await page.clock.fastForward(6_000);
+    await removeSelected(page, "Emma");
+    await expect(listed(page)).toHaveText([/Ulysses/]);
+    await expect(toasts(page)).toContainText(
+      "Removed 2 books from the library.",
+    );
+    await expect(undo).toHaveCount(1);
+  };
+  await page.goto("/library");
+
+  await removeBoth();
+  await undo.click();
+  await expect(listed(page)).toHaveCount(3);
+  await page.clock.fastForward(20_000);
+  await page.reload();
+  await expect(listed(page)).toHaveCount(3);
+  expect(sent).toHaveLength(0);
+
+  await removeBoth();
+  const copyId = emma.copies[0]?.id ?? "";
+  const loan = await lendCopy(page, copyId, { name: "Lena" });
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "2 books could not be deleted. “Emma” is lent out. It can be removed once it is back.",
+  );
+  await expect(listed(page)).toHaveCount(3);
+  await returnLoan(page, loan.id);
+  expect(sent).toHaveLength(1);
+
+  await removeBoth();
+  await page.clock.fastForward(9_000);
+  await expect(undo).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await page.clock.fastForward(1_000);
+  await expect(page.getByText("1 of 1 shown")).toBeVisible();
+  await expect(listed(page)).toHaveText([/Ulysses/]);
+  expect(sent).toHaveLength(2);
+});
+
+test("undoing a removal leaves out books that were being removed before it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  for (const title of ["Dune", "Emma", "Ulysses"]) {
+    await createBook(page, { title, copy: {} });
+  }
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/books\/remove$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto("/library");
+  await removeSelected(page, "Dune");
+  const sent = page.waitForRequest(/\/books\/remove$/);
+  await page.clock.fastForward(10_000);
+  await sent;
+  await removeSelected(page, "Emma");
+  await expect(toasts(page)).toContainText("Removed “Emma” from the library");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(listed(page)).toHaveText([/Ulysses/, /Emma/]);
+  answer.resolve();
+  await expect(page.getByText("2 of 2 shown")).toBeVisible();
+  await expect(listed(page)).toHaveText([/Ulysses/, /Emma/]);
 });
 
 test("a selection with a file asks before it is removed", async ({ page }) => {

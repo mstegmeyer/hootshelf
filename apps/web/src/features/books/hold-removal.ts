@@ -51,21 +51,34 @@ export function useRemovalTexts() {
   };
 }
 
+/** The books held last, to which the next ones are added while they wait. */
+let heldTogether: Removable[] = [];
+
 /**
  * Removes books from the library in a while, until when that can be undone.
- * Only for books about which `needsQuestion` has none.
+ * Only for books about which `needsQuestion` has none. Books that wait already
+ * join them, because there is only one message to undo from.
  */
 export function useHoldBooks() {
   const { t } = useTranslation(["books", "library"]);
   const queryClient = useQueryClient();
   const toast = useToast();
   const { hold, undo } = useHeld();
+  const { keys, sending } = useHeldDeletions();
   const texts = useRemovalTexts();
-  return (books: Removable[]) => {
+  return (removed: Removable[]) => {
+    const added = removed.filter(({ id }) => !keys().has(heldBook(id)));
+    if (added.length === 0) return;
+    const waiting = heldTogether.filter(
+      ({ id }) => keys().has(heldBook(id)) && !sending().has(heldBook(id)),
+    );
+    const books = [...waiting, ...added];
+    heldTogether = books;
     const only = books.length === 1 ? books[0] : undefined;
     const count = books.length;
+    for (const { id } of waiting) undo(heldBook(id));
     // They go with their book, and have to come back with it.
-    for (const key of books.flatMap(heldContents)) undo(key);
+    for (const key of added.flatMap(heldContents)) undo(key);
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),
