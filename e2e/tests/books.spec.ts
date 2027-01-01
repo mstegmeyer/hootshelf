@@ -686,6 +686,59 @@ test("books without files are removed without a question and come back with Undo
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 });
 
+test("undoing the removal of a book brings back the copy removed before it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${dune.id}`);
+  await rowAction(page, bookContents(page), "Remove this copy");
+  await expect(removedCopy(page)).toBeVisible();
+  await page.clock.fastForward(3_000);
+  await removeBook(page);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(libraryBooks(page)).toHaveText([/Dune/]);
+  await page.clock.fastForward(20_000);
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await expect(contentsRow(page, "Copy")).toBeVisible();
+  await expect(removedCopy(page)).toHaveCount(0);
+  expect(await isOnServer(page, dune.id)).toBe(true);
+});
+
+test("undoing the removal of a book leaves out a copy that was being removed already", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const cellar = await createLocation(page, "Cellar");
+  const attic = await createLocation(page, "Attic");
+  const dune = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: cellar.id },
+  });
+  await createCopy(page, dune.id, { locationId: attic.id });
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/copies\/[^/]+$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.goto(`/books/${dune.id}`);
+  const rows = bookContents(page).getByRole("listitem");
+  await rowAction(page, rows.filter({ hasText: "Cellar" }), "Remove this copy");
+  const sent = page.waitForRequest(/\/copies\//);
+  await page.clock.fastForward(10_000);
+  await sent;
+  await removeBook(page);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await expect(rows).toHaveText([/Attic/]);
+  answer.resolve();
+  await page.clock.fastForward(20_000);
+  await expect(rows).toHaveText([/Attic/]);
+  expect(await isOnServer(page, dune.id)).toBe(true);
+});
+
 test("a removal that the server refuses brings the book back", async ({
   page,
 }) => {

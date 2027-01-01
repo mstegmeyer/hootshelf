@@ -17,6 +17,7 @@ import {
 } from "./queries";
 import {
   heldBook,
+  heldContents,
   heldCopy,
   heldFile,
   lastToGo,
@@ -58,11 +59,13 @@ export function useHoldBooks() {
   const { t } = useTranslation(["books", "library"]);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { hold } = useHeld();
+  const { hold, undo } = useHeld();
   const texts = useRemovalTexts();
   return (books: Removable[]) => {
     const only = books.length === 1 ? books[0] : undefined;
     const count = books.length;
+    // They go with their book, and have to come back with it.
+    for (const key of books.flatMap(heldContents)) undo(key);
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),

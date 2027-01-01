@@ -48,6 +48,18 @@ export const heldBook = (bookId: string): HeldKey => `book:${bookId}`;
 export const heldCopy = (copyId: string): HeldKey => `copy:${copyId}`;
 export const heldFile = (fileId: string): HeldKey => `file:${fileId}`;
 
+/** What the book consists of, each of which can be held by itself. */
+export const heldContents = ({
+  copyIds,
+  files,
+}: {
+  copyIds: string[];
+  files: { id: string }[];
+}): HeldKey[] => [
+  ...copyIds.map(heldCopy),
+  ...files.map((file) => heldFile(file.id)),
+];
+
 /**
  * Of the copies and files of a book that all go, the one `held` last: the book
  * leaves the library with it. Nothing while one of them stays.
@@ -56,10 +68,12 @@ export function lastToGo(
   book: { copies: { id: string }[]; files: { id: string }[] },
   held: ReadonlySet<string>,
 ) {
-  const contents = new Set<string>([
-    ...book.copies.map((copy) => heldCopy(copy.id)),
-    ...book.files.map((file) => heldFile(file.id)),
-  ]);
+  const contents = new Set<string>(
+    heldContents({
+      copyIds: book.copies.map((copy) => copy.id),
+      files: book.files,
+    }),
+  );
   const going = [...held].filter((key) => contents.has(key));
   return going.length === contents.size ? going.at(-1) : undefined;
 }

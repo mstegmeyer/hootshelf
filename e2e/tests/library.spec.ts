@@ -6,7 +6,14 @@ import {
   createCopy,
   createLocation,
 } from "../catalogue.ts";
-import { expect, setLanguage, setupAdmin, test } from "../fixtures.ts";
+import {
+  bookContents,
+  expect,
+  rowAction,
+  setLanguage,
+  setupAdmin,
+  test,
+} from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { choose, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
@@ -565,6 +572,31 @@ test("selected books leave the library in one step and stay in the reading histo
   await expect(
     page.getByRole("region", { name: "Currently reading" }),
   ).toContainText("Emma");
+});
+
+test("undoing the removal of a selection brings back a copy removed before it", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  await page.getByRole("link", { name: /Dune/ }).click();
+  await rowAction(page, bookContents(page), "Remove this copy");
+  await expect(bookContents(page)).toContainText("Copy removed");
+  await page
+    .getByRole("link", { name: "Library", exact: true })
+    .first()
+    .click();
+  await removeSelected(page, "Dune", "Emma");
+  await expect(listed(page)).toHaveCount(0);
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(listed(page)).toHaveCount(2);
+  await page.clock.fastForward(20_000);
+  const answer = await page.request.get(`/api/v1/books/${dune.id}`);
+  expect((await answer.json()).copies).toHaveLength(1);
+  await expect(listed(page)).toHaveCount(2);
 });
 
 test("a lent book among several removed ones brings them all back", async ({
