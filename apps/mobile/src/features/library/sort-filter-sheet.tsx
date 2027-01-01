@@ -5,7 +5,7 @@ import {
   useNavigation,
 } from "expo-router";
 import type { ParamListBase } from "expo-router/react-navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type HostInstance,
@@ -31,6 +31,7 @@ import { ListRow, NoneFound } from "../shell/list-row.tsx";
 import { SearchField } from "../shell/search-field.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
+import { editGenres } from "../you/open-you.ts";
 import { shownShare } from "./filter-heights.ts";
 import {
   chooseSort,
@@ -50,7 +51,7 @@ import { useShownBooks } from "./use-shown-books.ts";
  */
 export function SortFilterSheet() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
+  const { t } = useTranslation(["library", "genres"]);
   const query = useLibraryQuery();
   const filters = useFilters();
   const sides = useSheetSides(sheetMargin);
@@ -100,7 +101,9 @@ export function SortFilterSheet() {
         </View>
         <Choices filter={filters.reading} />
         <Choices filter={filters.format} />
-        <Choices filter={filters.genre} />
+        <Choices filter={filters.genre}>
+          <TextButton label={t("genres:edit")} onPress={editGenres} />
+        </Choices>
         <Choices filter={filters.availability} />
         <FoldedList filter={filters.narrator} texts={lists.narrator} />
         <FoldedList filter={filters.series} texts={lists.series} />
@@ -209,7 +212,14 @@ function GroupTitle({ children }: { children: string }) {
 }
 
 /** A filter with few values: each a pill that sets it or takes it back. */
-function Choices({ filter }: { filter: Filter }) {
+function Choices({
+  filter,
+  children,
+}: {
+  filter: Filter;
+  /** After the pills, in their row. */
+  children?: ReactNode;
+}) {
   const styles = useThemed(themedStyles);
   if (!filter.visible) return null;
   return (
@@ -224,6 +234,7 @@ function Choices({ filter }: { filter: Filter }) {
             onPress={() => toggleFilter(filter.key, value)}
           />
         ))}
+        {children}
       </View>
     </View>
   );

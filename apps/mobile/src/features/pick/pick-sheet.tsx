@@ -15,6 +15,7 @@ import {
   takePick,
 } from "../shell/picker-handover.ts";
 import { useHeld } from "../sync/held.ts";
+import { editGenres } from "../you/open-you.ts";
 import { NamePicker } from "./name-picker.tsx";
 import { PersonList } from "./person-list.tsx";
 import { PlacePicker } from "./place-picker.tsx";
@@ -78,6 +79,7 @@ function GenrePicker({
         answer(() => request.onPick(id || null));
         router.back();
       }}
+      footer={<TextButton label={t("edit")} onPress={editGenres} />}
     />
   );
 }

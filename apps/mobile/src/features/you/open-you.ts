@@ -5,3 +5,9 @@ import type { YouTab } from "./tabs.ts";
 export const openYou = (tab: YouTab = "you") =>
   // Not `push`, which a second tap would make open another one on top.
   router.navigate({ pathname: "/you", params: { tab } });
+
+/** From a sheet that chooses a genre, which closes first. */
+export function editGenres() {
+  router.back();
+  openYou("genres");
+}

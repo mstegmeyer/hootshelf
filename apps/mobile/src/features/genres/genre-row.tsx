@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { listGenres } from "../../data/genres.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -16,6 +17,12 @@ export function GenreRow({
   const genreName = useGenreName();
   const genre = useLocalData(listGenres).find((g) => g.id === value);
   const pick = usePickSheet();
+  // "Edit genres" may have deleted the chosen one while the form stayed open.
+  const had = useRef(false);
+  useEffect(() => {
+    if (had.current && !genre && value !== null) onChange(null);
+    had.current = genre !== undefined;
+  }, [genre, value, onChange]);
 
   return (
     <PickerRow

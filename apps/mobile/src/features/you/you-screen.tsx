@@ -19,7 +19,7 @@ import {
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { Genres } from "../genres/genres-screen.tsx";
+import { GenreList } from "../genres/genre-list.tsx";
 import { useErrorMessage } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
@@ -48,7 +48,7 @@ const contents: Record<YouTab, () => ReactNode> = {
   listening: ListeningTab,
   phone: ThisPhoneTab,
   household: HouseholdTab,
-  genres: Genres,
+  genres: GenreList,
   about: AboutTab,
 };
 
