@@ -243,7 +243,11 @@ function LoanRow({
         {!kept.has(loan) && (
           <>
             {isLent && (
-              <Button variant="ghost" onClick={reminder.copy}>
+              <Button
+                variant="ghost"
+                aria-label={`${t("needs.remind", { name })}: ${title}`}
+                onClick={reminder.copy}
+              >
                 {t("needs.remind", { name })}
               </Button>
             )}
