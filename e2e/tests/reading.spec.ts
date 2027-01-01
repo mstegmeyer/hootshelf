@@ -47,6 +47,8 @@ const undoClearing = (page: Page) =>
   yourReading(page).getByRole("button", { name: "Undo: Status cleared" });
 /** Clears the status with the keys, so that the focus is on "Undo". */
 async function clearStatus(page: Page) {
+  // The menu does not open while a change is under way.
+  await expect(statusButton(page)).not.toHaveAttribute("aria-busy", "true");
   await statusButton(page).press("Enter");
   await page.getByRole("menuitem", { name: "Clear status" }).press("Enter");
   await expect(undoClearing(page)).toBeFocused();

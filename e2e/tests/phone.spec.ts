@@ -308,7 +308,8 @@ test("round buttons hold their words in German at twice the size", async ({
   }
 
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await page.getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Angaben bearbeiten" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await cutLabels(page)).toEqual([]);
 

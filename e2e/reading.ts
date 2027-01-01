@@ -107,6 +107,10 @@ export async function loggedPlaces(request: APIRequestContext, bookId: string) {
 export async function holdEdge(bar: Locator, share: number) {
   const page = bar.page();
   await bar.scrollIntoViewIfNeeded();
+  // WebKit reports whole pixels, so a share of the width has to be one.
+  await bar.evaluate((element: HTMLElement) => {
+    element.style.width = `${Math.floor(element.offsetWidth / 20) * 20}px`;
+  });
   const box = await bar.boundingBox();
   if (!box) throw new Error("the bar is not on the page");
   const x = box.x + box.width / 2;
