@@ -5,10 +5,10 @@ import { keepToAdd } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Whose } from "../add/whose.tsx";
 import { type AddBookFlow, rememberLocation } from "../books/add-book-flow.ts";
 import { KnownBook } from "../books/add-question.tsx";
 import { reportMessage } from "../books/added.ts";
-import { OwnershipFields } from "../books/ownership.tsx";
 import { AlertText } from "../shell/announce.tsx";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
@@ -60,7 +60,11 @@ export function KeepForLater({
         <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
         <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
       </View>
-      <OwnershipFields value={flow.ownership} onChange={flow.setOwnership} />
+      <Whose
+        value={flow.ownership}
+        onChange={flow.setOwnership}
+        missing={flow.personMissing}
+      />
       <RefusalText
         message={flow.personMissing ? t("books:add.choosePerson") : null}
       />
