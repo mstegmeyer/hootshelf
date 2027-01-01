@@ -71,6 +71,7 @@ const scan = {
     scannedToday: "Scanned today at {{time}}",
     scannedOn: "Scanned {{date}}",
     borrowedFrom: "Borrowed from {{name}} since {{date}}",
+    borrowedFromNobody: "Borrowed since {{date}}, from whom?",
   },
 };
 

@@ -79,13 +79,14 @@ export function useDescribeDestination() {
       }
       case "borrowed": {
         const { contact } = destination;
-        return t("toAdd.borrowedFrom", {
-          name:
-            "name" in contact
-              ? contact.name
-              : contacts.find((c) => c.id === contact.id)?.name,
-          date: format.day(destination.borrowedOn),
-        });
+        const name =
+          "name" in contact
+            ? contact.name
+            : contacts.find((c) => c.id === contact.id)?.name;
+        const date = format.day(destination.borrowedOn);
+        return name
+          ? t("toAdd.borrowedFrom", { name, date })
+          : t("toAdd.borrowedFromNobody", { date });
       }
       case "reading-list":
         return t("add:whose.wishlist");

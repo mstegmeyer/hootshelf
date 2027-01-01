@@ -74,5 +74,6 @@ export default {
     scannedToday: "Scansionato oggi, {{time}}",
     scannedOn: "Scansionato: {{date}}",
     borrowedFrom: "Preso in prestito da {{name}} ({{date}})",
+    borrowedFromNobody: "Preso in prestito ({{date}}), da chi?",
   },
 } satisfies Translation<"scan">;

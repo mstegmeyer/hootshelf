@@ -73,5 +73,6 @@ export default {
     scannedToday: "Vandaag om {{time}} gescand",
     scannedOn: "Gescand op {{date}}",
     borrowedFrom: "Geleend van {{name}} sinds {{date}}",
+    borrowedFromNobody: "Geleend sinds {{date}}, van wie?",
   },
 } satisfies Translation<"scan">;
