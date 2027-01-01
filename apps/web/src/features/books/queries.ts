@@ -116,3 +116,6 @@ export async function uploadCover(bookId: string, file: File) {
     api.books[":id"].cover.$put({ param: { id: bookId }, form: { file } }),
   );
 }
+
+export const deleteCover = (bookId: string) =>
+  unwrap(api.books[":id"].cover.$delete({ param: { id: bookId } }));

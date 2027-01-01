@@ -197,6 +197,9 @@ const books = {
     use: "Use this cover",
     useShort: "Use",
     failed: "This cover could not be loaded. Choose another one.",
+    optionAt: "{{name}}, {{position}} of {{count}}",
+    offline: "Needs a connection to the server.",
+    notSaved: "The cover of “{{title}}” was not saved. {{reason}}",
   },
   page: {
     more: "More",

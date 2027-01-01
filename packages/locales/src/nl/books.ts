@@ -202,6 +202,9 @@ export default {
     use: "Deze omslag gebruiken",
     useShort: "Gebruiken",
     failed: "Deze omslag kon niet worden geladen. Kies een andere.",
+    optionAt: "{{name}}, {{position}} van {{count}}",
+    offline: "Hiervoor is verbinding met de server nodig.",
+    notSaved: "De omslag van “{{title}}” is niet opgeslagen. {{reason}}",
   },
   page: {
     more: "Meer",

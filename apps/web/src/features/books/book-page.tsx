@@ -1,5 +1,5 @@
 import { toneOf } from "@hootshelf/core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,23 +16,16 @@ import { BookMarks } from "../marks/book-marks";
 import { YourReading } from "../reading/book-reading";
 import { BookHead } from "./book-head";
 import { CopiesAndFiles } from "./copies-and-files";
-import { CoverPicker, type PickedCover } from "./cover-picker";
 import { Details } from "./details";
 import { EditBookDialog } from "./edit-book-dialog";
 import { useHoldBooks, useIsUploading, useLastToGo } from "./hold-removal";
-import {
-  type BookDetail,
-  bookQuery,
-  chooseCover,
-  refreshCatalogue,
-  uploadCover,
-} from "./queries";
+import { bookQuery } from "./queries";
 import { heldBook, needsQuestion, removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
 import { RemovedBook } from "./removed-book";
 
 /** The dialog the book page shows. */
-type BookDialog = "cover" | "edit" | "remove";
+type BookDialog = "edit" | "remove";
 
 export function BookPage() {
   const { t } = useTranslation("books");
@@ -110,7 +103,6 @@ export function BookPage() {
         shown={shown}
         isGoing={isGoing}
         onEdit={() => setDialog("edit")}
-        onChooseCover={() => setDialog("cover")}
         onRemove={isUploading ? undefined : remove}
         removeLabel={t(
           needsQuestion(books) ? "remove.action" : "remove.actionNow",
@@ -135,11 +127,6 @@ export function BookPage() {
       </Sheet>
       {book && (
         <>
-          <BookCoverPicker
-            book={book}
-            open={dialog === "cover"}
-            onOpenChange={dialogOpenChange("cover")}
-          />
           <EditBookDialog
             book={book}
             open={dialog === "edit"}
@@ -168,48 +155,4 @@ function useFocusOnReturn(isRemoved: boolean) {
     wasRemoved.current = isRemoved;
   }, [isRemoved]);
   return title;
-}
-
-/** Choosing a cover here saves it at once. */
-function BookCoverPicker({
-  book,
-  open,
-  onOpenChange,
-}: {
-  book: BookDetail;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: (cover: PickedCover) =>
-      "file" in cover
-        ? uploadCover(book.id, cover.file)
-        : chooseCover(book.id, cover.url),
-    onSuccess: async () => {
-      await refreshCatalogue(queryClient);
-      onOpenChange(false);
-    },
-  });
-
-  return (
-    <CoverPicker
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        save.reset();
-      }}
-      isbns={book.isbns}
-      language={book.language}
-      title={book.title}
-      authors={book.authors}
-      currentCover={
-        book.thumbnailUrl ? { previewUrl: book.thumbnailUrl } : null
-      }
-      saved
-      pending={save.isPending}
-      error={save.error}
-      onUse={(cover) => cover && save.mutate(cover)}
-    />
-  );
 }

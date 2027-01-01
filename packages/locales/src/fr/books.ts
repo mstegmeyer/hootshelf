@@ -201,6 +201,10 @@ export default {
     use: "Utiliser cette couverture",
     useShort: "Utiliser",
     failed: "Impossible de charger cette couverture. Choisissez-en une autre.",
+    optionAt: "{{name}}, {{position}} sur {{count}}",
+    offline: "Nécessite une connexion au serveur.",
+    notSaved:
+      "La couverture de « {{title}} » n’a pas été enregistrée. {{reason}}",
   },
   page: {
     more: "Plus",

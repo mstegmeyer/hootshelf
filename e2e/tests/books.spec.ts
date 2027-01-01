@@ -22,6 +22,12 @@ import { dismissToast, toasts } from "../toast.ts";
 const editionsIsbn = "9781409150541";
 
 test.describe("choosing a cover", () => {
+  // A 1 x 1 PNG.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+
   const stored = (bookId: string) =>
     `img[src^="/api/v1/books/${bookId}/cover"]`;
 
@@ -37,17 +43,28 @@ test.describe("choosing a cover", () => {
     await page.goto(`/books/${book.id}`);
     await page.getByRole("button", { name: "Choose cover" }).click();
     const picker = page.getByRole("dialog", { name: "Choose cover" });
-    const use = picker.getByRole("button", { name: "Use this cover" });
-    await expect(use).toBeDisabled();
+    const first = picker.getByRole("button", { name: /^Current, .*, 1 of / });
+    await expect(first).toHaveAttribute("aria-pressed", "true");
     const other = picker
       .getByRole("region", { name: "Other editions" })
       .getByRole("button")
       .first();
     await other.click();
     await expect(other).toHaveAttribute("aria-pressed", "true");
-    await use.click();
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+
+    // The first place takes it off again, as there was none before.
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(stored(book.id))).toHaveCount(0);
+    await other.click();
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+
+    await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id)).last()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Choose cover" }),
+    ).toBeFocused();
 
     await page
       .getByRole("link", { name: "Library", exact: true })
@@ -76,9 +93,7 @@ test.describe("choosing a cover", () => {
       .getByRole("button")
       .first()
       .click();
-    await picker.getByRole("button", { name: "Use this cover" }).click();
-    await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id)).last()).toBeVisible();
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
   });
 
   test("takes an own image, and refuses a file that is none", async ({
@@ -87,7 +102,12 @@ test.describe("choosing a cover", () => {
     await setupAdmin(page);
     const book = await createBook(page, { title: "Notes", copy: {} });
     await page.goto(`/books/${book.id}`);
-    await page.getByRole("button", { name: "Choose cover" }).click();
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "More" })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Choose cover" }).click();
     const picker = page.getByRole("dialog", { name: "Choose cover" });
     const upload = picker.getByLabel("Upload image");
     await upload.setInputFiles({
@@ -99,11 +119,6 @@ test.describe("choosing a cover", () => {
       picker.getByText("This file is not an image we can read."),
     ).toBeVisible();
 
-    // A 1 x 1 PNG.
-    const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
-      "base64",
-    );
     await upload.setInputFiles({
       name: "cover.png",
       mimeType: "image/png",
@@ -112,9 +127,59 @@ test.describe("choosing a cover", () => {
     await expect(
       picker.getByRole("button", { name: "Your image" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await picker.getByRole("button", { name: "Use this cover" }).click();
-    await expect(picker).toBeHidden();
+    await expect(page.locator(stored(book.id)).first()).toBeAttached();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("button", { name: "Choose cover" }),
+    ).toBeFocused();
     await expect(page.locator(stored(book.id)).last()).toBeVisible();
+  });
+
+  test("says a refusal with its reason after the choice was closed", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    const answer = Promise.withResolvers<void>();
+    await page.route(`**/api/v1/books/${book.id}/cover`, async (route) => {
+      await answer.promise;
+      await route.fulfill({
+        status: 413,
+        json: { error: { code: "file_too_large", message: "too large" } },
+      });
+    });
+    await page.goto(`/books/${book.id}`);
+    const cover = page.getByRole("button", { name: "Choose cover" });
+    await cover.click();
+    const picker = page.getByRole("dialog", { name: "Choose cover" });
+    await picker.getByLabel("Upload image").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await picker.getByRole("button", { name: "Close" }).click();
+    await expect(picker).toBeHidden();
+    answer.resolve();
+    await expect(
+      page.getByText(
+        "The cover of “Notes” was not saved. This file is too large.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("sends nothing while offline", async ({ page, context }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.goto(`/books/${book.id}`);
+    await page.getByRole("button", { name: "Choose cover" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose cover" });
+    await context.setOffline(true);
+    await expect(
+      picker.getByText("Needs a connection to the server."),
+    ).toBeVisible();
+    await expect(
+      picker.getByRole("button", { name: "Upload image" }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   test("says so when the catalogues cannot be reached", async ({ page }) => {

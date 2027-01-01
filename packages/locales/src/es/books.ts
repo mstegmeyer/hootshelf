@@ -200,6 +200,9 @@ export default {
     use: "Usar esta portada",
     useShort: "Usar",
     failed: "No se pudo cargar esta portada. Elige otra.",
+    optionAt: "{{name}}, {{position}} de {{count}}",
+    offline: "Necesita conexión con el servidor.",
+    notSaved: "La portada de « {{title}} » no se ha guardado. {{reason}}",
   },
   page: {
     more: "Más",

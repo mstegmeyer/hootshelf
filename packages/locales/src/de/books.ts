@@ -201,6 +201,9 @@ export default {
     use: "Dieses Cover verwenden",
     useShort: "Verwenden",
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
+    optionAt: "{{name}}, {{position}} von {{count}}",
+    offline: "Braucht eine Verbindung zum Server.",
+    notSaved: "Das Cover von „{{title}}“ wurde nicht gespeichert. {{reason}}",
   },
   page: {
     more: "Mehr",

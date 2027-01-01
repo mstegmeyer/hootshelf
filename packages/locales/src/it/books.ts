@@ -204,6 +204,9 @@ export default {
     use: "Usa questa copertina",
     useShort: "Usa",
     failed: "Impossibile caricare questa copertina. Scegline un’altra.",
+    optionAt: "{{name}}, {{position}} di {{count}}",
+    offline: "Richiede una connessione al server.",
+    notSaved: "La copertina di “{{title}}” non è stata salvata. {{reason}}",
   },
   page: {
     more: "Altro",
