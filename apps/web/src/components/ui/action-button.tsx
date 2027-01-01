@@ -23,6 +23,7 @@ export function ActionButton({
   icon,
   words,
   variant,
+  size,
   className,
   about,
 }: {
@@ -30,6 +31,7 @@ export function ActionButton({
   icon?: ReactNode;
   words: { idle: string; done: string };
   variant?: ComponentProps<typeof Button>["variant"];
+  size?: ComponentProps<typeof Button>["size"];
   className?: string;
   /** The thing it acts on, such as a book's title, for one of several alike. */
   about?: string;
@@ -69,20 +71,19 @@ export function ActionButton({
     <>
       <Button
         variant={variant}
+        size={size}
         aria-label={about && spoken}
         aria-busy={isUnderWay || undefined}
         aria-disabled={isUnderWay || isOver || undefined}
         onClick={action.press}
         className={cn(
-          // Taller when its words need a second line in a narrow place.
-          "min-h-fit py-0.5",
           phase === "pressed" && "motion-safe:scale-97",
           className,
           phase === "failed" &&
-            "border-danger bg-danger/15 text-danger hover:bg-danger/20 hover:text-danger active:bg-danger/20 animate-nudge",
+            "bg-danger-tint text-danger hover:bg-danger-tint hover:text-danger active:bg-danger-tint animate-nudge",
         )}
       >
-        <span className="grid leading-4">
+        <span className="grid">
           {faces.map((face) => {
             const isShown = face === shown;
             const ringOverWord = face === "idle" && !icon && workingRing;

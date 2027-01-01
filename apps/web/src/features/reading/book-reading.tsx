@@ -258,8 +258,8 @@ export function YourReading({ book }: { book: BookDetail }) {
       <Segmented
         kind="switch"
         label={t("book.status")}
-        className="grid grid-cols-4 md:rounded-[9px]"
-        itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-[11px] leading-[14px] md:rounded-md md:text-[13px] md:leading-4 lg:flex-row lg:gap-2"
+        className="grid grid-cols-4"
+        itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-[11px] leading-[14px] md:text-[13px] md:leading-4 lg:flex-row lg:gap-2"
         items={statuses.map((status) => {
           const Icon = statusIcons[status];
           return {
@@ -339,7 +339,7 @@ function StatusMenu({
       <DropdownMenuTrigger
         ref={trigger}
         aria-label={t("book.more")}
-        className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+        className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
       >
         <MoreHorizontal aria-hidden size={18} />
       </DropdownMenuTrigger>

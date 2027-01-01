@@ -17,7 +17,7 @@ export function Switch({
   return (
     <Primitive.Root
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-border-strong transition-colors data-[state=checked]:bg-accent disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
+        "relative inline-flex h-[29px] w-12 shrink-0 cursor-pointer items-center rounded-full bg-control transition-colors data-[state=checked]:bg-accent disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function Switch({
         if (!pending) onCheckedChange?.(checked);
       }}
     >
-      <Primitive.Thumb className="flex size-5 translate-x-0.5 items-center justify-center rounded-full bg-surface text-ink shadow-xs transition-transform duration-(--d-snap) ease-snap data-[state=checked]:translate-x-[22px]">
+      <Primitive.Thumb className="flex size-[23px] translate-x-[3px] items-center justify-center rounded-full bg-white text-pine shadow-sm transition-transform duration-(--d-snap) ease-snap data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-on-accent data-[state=checked]:text-accent">
         {pending && (
           <span className="flex scale-70 animate-ring-in" style={ringDelay}>
             <Ring phase="working" />

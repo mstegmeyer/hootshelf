@@ -47,7 +47,7 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
       aria-hidden
       className={
         size === "sm"
-          ? "flex size-7 items-center justify-center rounded-full bg-ink font-semibold text-[13px] text-on-ink"
+          ? "flex size-7 items-center justify-center rounded-full bg-white font-semibold text-[13px] text-pine"
           : "flex size-[34px] items-center justify-center rounded-full bg-ink font-semibold text-sm text-on-ink"
       }
     >
@@ -105,7 +105,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
         aria-label={t("account.menu", { name })}
         className={
           variant === "sidebar"
-            ? "flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left font-medium text-ink text-sm hover:bg-accent-tint/60"
+            ? "flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-full px-2 text-left font-medium text-sm text-white hover:bg-white/7"
             : "flex size-11 cursor-pointer items-center justify-end"
         }
       >
@@ -113,7 +113,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
           <>
             <Avatar name={name} size="sm" />
             <span className="flex-1 truncate">{name}</span>
-            <ChevronsUpDown aria-hidden size={16} className="text-ink-muted" />
+            <ChevronsUpDown aria-hidden size={16} className="text-white/70" />
           </>
         ) : (
           <Avatar name={name} size="md" />

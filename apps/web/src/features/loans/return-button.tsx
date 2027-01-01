@@ -1,6 +1,6 @@
 import { todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect } from "react";
+import { type ComponentProps, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../../components/ui/action-button";
 import { type Action, useAction } from "../../components/ui/use-action";
@@ -94,11 +94,13 @@ export function useReturn({
 export function ReturnButton({
   action,
   book,
+  size,
   className,
 }: {
   action: Action;
   /** The book's title. */
   book: string;
+  size?: ComponentProps<typeof ActionButton>["size"];
   className?: string;
 }) {
   const { t } = useTranslation("loans");
@@ -110,6 +112,7 @@ export function ReturnButton({
       words={{ idle: t("markReturned"), done: t("returned") }}
       about={book}
       variant="secondary"
+      size={size}
       className={className}
     />
   );

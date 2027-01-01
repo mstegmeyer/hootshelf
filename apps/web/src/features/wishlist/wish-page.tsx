@@ -51,7 +51,7 @@ function Wishlist({ token }: { token: string }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col gap-3 px-4 pt-[max(24px,env(safe-area-inset-top))] pb-[max(32px,env(safe-area-inset-bottom))] md:pt-10">
       <Logo />
-      <h1 className="mt-2 font-semibold font-serif text-[30px] leading-9 [overflow-wrap:anywhere]">
+      <h1 className="mt-2 font-serif text-page [overflow-wrap:anywhere]">
         {t("heading", { name })}
       </h1>
       <p className="text-[15px] leading-[22px]">
@@ -103,9 +103,7 @@ function Notice({
   return (
     <main className="mx-auto flex min-h-dvh max-w-[420px] flex-col items-center justify-center gap-4 px-6 py-16 text-center">
       <Logo />
-      <h1 className="font-semibold font-serif text-[28px] leading-[34px]">
-        {title}
-      </h1>
+      <h1 className="font-serif text-page">{title}</h1>
       <p role="alert" className="text-[15px] leading-[22px]">
         {text}
       </p>

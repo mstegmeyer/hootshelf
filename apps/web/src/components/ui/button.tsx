@@ -11,31 +11,34 @@ const press =
 
 export const buttonVariants = cva(
   [
-    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm no-underline disabled:cursor-default disabled:opacity-60",
+    // Words that need a second line make it higher, never stick out of it.
+    "inline-flex min-h-fit cursor-pointer items-center justify-center gap-2 rounded-round font-semibold leading-tight no-underline disabled:cursor-default disabled:opacity-60",
     press,
   ],
   {
     variants: {
       variant: {
         primary:
-          "bg-accent font-semibold text-on-accent hover:bg-accent-hover hover:text-on-accent active:bg-accent-hover",
+          "bg-accent text-on-accent hover:bg-accent-hover hover:text-on-accent active:bg-accent-hover",
         secondary:
-          "border border-control bg-surface font-medium text-ink hover:bg-ground hover:text-ink active:bg-ground",
-        ghost:
-          "font-medium text-ink hover:bg-sidebar hover:text-ink active:bg-sidebar",
+          "bg-chip text-ink hover:bg-chip-hover hover:text-ink active:bg-chip-hover",
+        ghost: "text-ink hover:bg-chip hover:text-ink active:bg-chip-hover",
         danger:
-          "px-0 font-semibold text-danger hover:underline active:text-danger/80",
-        dangerSolid:
-          "bg-danger font-semibold text-on-accent hover:bg-danger/90 hover:text-on-accent active:bg-danger/90",
+          "bg-danger-tint text-danger hover:text-danger hover:bg-danger/20 active:bg-danger/20",
+        /** On the room's colour. */
+        glass:
+          "bg-white/14 text-white hover:bg-white/22 hover:text-white active:bg-white/22",
+      },
+      size: {
+        small:
+          "h-[34px] px-[13px] py-1 text-[0.84375rem] touch:h-11 touch:px-3.5 touch:text-[0.9375rem]",
+        usual: "h-[42px] px-[17px] py-1.5 text-[0.90625rem]",
+        big: "h-[52px] px-6 py-2 text-base",
       },
     },
-    defaultVariants: { variant: "primary" },
+    defaultVariants: { variant: "primary", size: "usual" },
   },
 );
-
-/** The smaller buttons in a row of the book page's lists. */
-export const rowButton =
-  "h-11 rounded-[10px] px-3.5 text-[15px] md:h-9 md:rounded-lg md:text-sm";
 
 /** For what shows with `animate-ring-in`: not before it takes a moment. */
 export const ringDelay = {
@@ -98,11 +101,12 @@ export function PlainButton({
 export function Button({
   className,
   variant,
+  size,
   ...props
 }: ComponentProps<typeof PlainButton> & VariantProps<typeof buttonVariants>) {
   return (
     <PlainButton
-      className={cn(buttonVariants({ variant }), className)}
+      className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />
   );

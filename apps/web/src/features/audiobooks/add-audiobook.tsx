@@ -158,7 +158,7 @@ export function AddAudiobook({
                     stage.mutate(item.name);
                   }}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-sidebar",
+                    "flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left hover:bg-raised",
                     ringOverRowIcon,
                   )}
                 >
@@ -223,7 +223,7 @@ export function StagedAudiobookCard({
   ].filter(Boolean);
 
   return (
-    <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
+    <div className="flex gap-4 rounded-xl border border-border bg-raised p-4">
       <BookCover
         id={staged.id}
         title={candidate.title}

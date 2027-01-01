@@ -268,8 +268,8 @@ function ReviewForm({
         <Segmented
           kind="switch"
           label={t("format.readAs")}
-          className="grid grid-cols-3 md:rounded-[9px]"
-          itemClassName="flex h-11 items-center justify-center text-[13px] leading-4 md:h-8 md:rounded-md"
+          className="grid grid-cols-3"
+          itemClassName="flex items-center justify-center px-2 text-center"
           items={readFormats.map((value) => ({
             value,
             label: t(`library:format.${value}`),

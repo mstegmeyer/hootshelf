@@ -19,15 +19,13 @@ export function PageHeader({
 }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-56 flex-1 items-center justify-between gap-4">
+      <div className="flex min-w-[min(14rem,100%)] flex-1 items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-semibold font-serif text-[30px] leading-9">
-            {title}
-          </h1>
+          <h1 className="break-words font-serif text-page">{title}</h1>
           {subtitle && (
             <p
               className={cn(
-                "mt-1 text-ink-muted text-sm leading-5",
+                "mt-1.5 text-ink-muted",
                 subtitlePending && "invisible",
               )}
             >
@@ -46,7 +44,7 @@ export function PageHeader({
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl border border-border border-dashed bg-surface px-6 py-16 text-center text-ink-muted text-sm">
+    <div className="rounded-card border border-border border-dashed bg-surface px-6 py-16 text-center text-ink-muted text-sm">
       {children}
     </div>
   );

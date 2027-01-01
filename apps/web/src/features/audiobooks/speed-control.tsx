@@ -11,7 +11,7 @@ const marks = [0.5, 1, 1.5, 2];
 const stepsOf = (rate: number) => Math.round(rate / rateRange.step);
 
 const stepButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar disabled:cursor-default disabled:opacity-40";
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised disabled:cursor-default disabled:opacity-40";
 
 /** The speed as a slider with minus and plus, as the phone apps have it. */
 export function SpeedControl({ className }: { className?: string }) {
@@ -64,7 +64,7 @@ export function SpeedControl({ className }: { className?: string }) {
               type="button"
               onClick={() => choose(mark)}
               className={cn(
-                "h-8 w-10 cursor-pointer rounded-md text-ink-muted text-xs tabular-nums hover:bg-sidebar",
+                "h-8 w-10 cursor-pointer rounded-md text-ink-muted text-xs tabular-nums hover:bg-raised",
                 mark === rate && "font-semibold text-ink",
               )}
             >

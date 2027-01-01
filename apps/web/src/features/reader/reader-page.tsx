@@ -1013,7 +1013,7 @@ export function ReaderPage() {
             value={tab}
             onChange={setTab}
             className="flex shrink-0"
-            itemClassName="h-9 flex-1 text-sm"
+            itemClassName="flex-1"
           />
           {tab === "bookmarks" ? (
             <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
@@ -1067,7 +1067,7 @@ export function ReaderPage() {
                     }}
                     style={{ paddingLeft: `${12 + chapter.depth * 16}px` }}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 pr-3 text-left text-sm transition-colors hover:bg-sidebar",
+                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 pr-3 text-left text-sm transition-colors hover:bg-raised",
                       isCurrent ? "font-semibold text-accent" : "text-ink",
                     )}
                   >
@@ -1179,7 +1179,7 @@ export function ReaderPage() {
                         "flex h-10 cursor-pointer items-center justify-center rounded-lg border px-2 text-sm transition-colors",
                         active
                           ? "border-accent bg-accent-tint font-semibold text-accent"
-                          : "border-border bg-surface text-ink hover:bg-sidebar",
+                          : "border-border bg-surface text-ink hover:bg-raised",
                       )}
                     >
                       {t(`typefaces.${typeface}`)}

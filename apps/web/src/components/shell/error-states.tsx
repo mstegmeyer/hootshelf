@@ -25,7 +25,7 @@ export function QueryError({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center gap-3 rounded-xl border border-border border-dashed bg-surface px-6 py-10 text-center text-ink-muted text-sm",
+        "flex flex-col items-center gap-3 rounded-card border border-border border-dashed bg-surface px-6 py-10 text-center text-ink-muted text-sm",
         className,
       )}
     >
@@ -49,9 +49,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     <main className="mx-auto flex min-h-dvh max-w-[420px] flex-col items-start justify-center gap-5 px-6 py-16">
       <Logo />
       <div className="flex flex-col gap-2">
-        <h1 className="font-semibold font-serif text-[28px] leading-[34px]">
-          {t("errors.pageTitle")}
-        </h1>
+        <h1 className="font-serif text-page">{t("errors.pageTitle")}</h1>
         <p role="alert" className="text-[15px] text-ink-muted leading-[22px]">
           {message}
         </p>
@@ -83,9 +81,7 @@ export function NotFoundPage() {
     <main className="mx-auto flex min-h-dvh max-w-[420px] flex-col items-start justify-center gap-5 px-6 py-16">
       <Logo />
       <div className="flex flex-col gap-2">
-        <h1 className="font-semibold font-serif text-[28px] leading-[34px]">
-          {t("errors.notFoundTitle")}
-        </h1>
+        <h1 className="font-serif text-page">{t("errors.notFoundTitle")}</h1>
         <p className="text-[15px] text-ink-muted leading-[22px]">
           {t("errors.notFoundText")}
         </p>

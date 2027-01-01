@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Button, rowButton } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { LendCopyDialog } from "../loans/lend-dialog";
 import { fetchCopyLoanId } from "../loans/queries";
 import { ReturnButton, useReturn } from "../loans/return-button";
@@ -44,13 +44,18 @@ export function CopyLoanActions({
   return (
     <div ref={place} className="flex min-w-0">
       {copy.loan || canUndo ? (
-        <ReturnButton action={action} book={book.title} className={rowButton} />
+        <ReturnButton
+          action={action}
+          book={book.title}
+          size="small"
+          className="wrap-anywhere"
+        />
       ) : (
         <LendCopyDialog
           book={book}
           copy={copy}
           trigger={
-            <Button variant="secondary" className={rowButton}>
+            <Button variant="secondary" size="small">
               {t("lend.submit")}
             </Button>
           }

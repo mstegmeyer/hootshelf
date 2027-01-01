@@ -28,7 +28,7 @@ export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
-export { coverTone, coverTones, toneOf } from "./cover-tone.ts";
+export { contrast, coverTone, coverTones, toneOf } from "./cover-tone.ts";
 export {
   daysBetween,
   fromIsoDate,

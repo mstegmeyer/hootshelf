@@ -82,17 +82,17 @@ export function StatisticsPage() {
             : t("subtitleHousehold", { year })
         }
         actions={
-          <div className="flex w-full items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto md:flex-wrap">
+          <div className="flex w-full items-center gap-3 max-md:flex-col-reverse max-md:items-stretch md:w-auto md:max-w-full md:flex-wrap">
             <Segmented
               kind="switch"
               label={t("whose")}
               // The members push "Household" aside when they come in, and a tap
               // at that moment would be lost.
               className={cn(
-                "flex overflow-x-auto [scrollbar-width:none] md:rounded-[9px]",
+                "flex overflow-x-auto [scrollbar-width:none]",
                 membersPending && "invisible",
               )}
-              itemClassName="h-11 flex-1 whitespace-nowrap px-3.5 text-sm md:h-[34px] md:flex-none md:rounded-md md:text-[13px]"
+              itemClassName="flex-1 whitespace-nowrap px-[15px] md:flex-none"
               items={choices.map((choice) => ({
                 value: choice.id,
                 label: choice.name,
@@ -383,7 +383,7 @@ function StepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-11 cursor-pointer items-center justify-center rounded-md text-ink hover:bg-sidebar disabled:cursor-default disabled:text-control disabled:hover:bg-transparent md:size-8"
+      className="flex size-11 cursor-pointer items-center justify-center rounded-md text-ink hover:bg-raised disabled:cursor-default disabled:text-control disabled:hover:bg-transparent md:size-8"
     >
       {children}
     </button>

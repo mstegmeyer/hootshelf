@@ -5,7 +5,7 @@ try {
   const choice = localStorage.getItem("appearance");
   if (choice === "light" || choice === "dark") {
     document.documentElement.setAttribute("data-theme", choice);
-    const color = choice === "dark" ? "#121413" : "#fbfbf9";
+    const color = choice === "dark" ? "#0b1310" : "#eef2ec";
     for (const tag of document.querySelectorAll('meta[name="theme-color"]')) {
       tag.setAttribute("content", color);
     }

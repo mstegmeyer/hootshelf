@@ -250,7 +250,7 @@ const pillClass =
 const pillState = (active: boolean) =>
   active
     ? "border-ink bg-ink text-on-ink"
-    : "border-control bg-surface text-ink hover:bg-ground";
+    : "border-control bg-surface text-ink hover:bg-raised";
 
 const chipTarget = "flex h-11 shrink-0 cursor-pointer items-center";
 
@@ -556,7 +556,7 @@ export function SortFilterSheet({
           <Button
             variant="secondary"
             onClick={() => setPage(undefined)}
-            className="h-11 shrink-0 self-start rounded-xl"
+            className="h-11 shrink-0 self-start"
           >
             {t("sheet.back")}
           </Button>
@@ -620,14 +620,11 @@ export function SortFilterSheet({
               <Button
                 variant="secondary"
                 onClick={reset}
-                className="h-12 rounded-xl text-base"
+                className="h-12 text-base"
               >
                 {t("sheet.reset")}
               </Button>
-              <Button
-                onClick={() => setOpen(false)}
-                className="h-12 rounded-xl text-base"
-              >
+              <Button onClick={() => setOpen(false)} className="h-12 text-base">
                 {t("sheet.done")}
               </Button>
             </div>

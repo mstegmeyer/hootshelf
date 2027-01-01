@@ -56,7 +56,7 @@ export function SettingsNav({ variant }: { variant: "sidebar" | "list" }) {
                   >
                     <Link
                       to={to}
-                      className="flex items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-ground hover:text-ink"
+                      className="flex items-center gap-3 px-4 py-3 text-ink no-underline hover:bg-raised hover:text-ink"
                     >
                       <Icon
                         aria-hidden

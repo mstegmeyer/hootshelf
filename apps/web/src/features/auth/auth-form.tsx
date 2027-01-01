@@ -47,9 +47,7 @@ export function AuthForm({
         {before}
         <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="flex flex-col gap-2">
-            <h1 className="font-semibold font-serif text-[28px] leading-[34px]">
-              {title}
-            </h1>
+            <h1 className="break-words font-serif text-page">{title}</h1>
             <p className="text-[15px] text-ink-muted leading-[22px]">{intro}</p>
           </div>
           <form onSubmit={submit} className="flex flex-col gap-5">
@@ -59,7 +57,8 @@ export function AuthForm({
               type="submit"
               pending={pending}
               blocked={blocked}
-              className="mt-1 h-[50px] rounded-xl text-base"
+              size="big"
+              className="mt-1"
             >
               {submitLabel}
             </Button>
@@ -71,4 +70,4 @@ export function AuthForm({
   );
 }
 
-export const authInputClass = "h-12 rounded-[10px] px-3.5 text-base";
+export const authInputClass = "h-[52px] text-base";

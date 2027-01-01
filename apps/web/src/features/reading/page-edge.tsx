@@ -385,7 +385,7 @@ function Bar({
       <span className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 overflow-hidden rounded-md bg-accent/20 after:absolute after:inset-0 after:bg-[repeating-linear-gradient(90deg,rgb(0_0_0/.13)_0_1px,transparent_1px_4px)] transition-[height] duration-(--d-snap) ease-snap motion-safe:group-data-moving/bar:h-5">
         <span className="absolute inset-y-0 left-0 w-[calc(var(--at)*100%)] bg-accent not-group-data-moving/bar:transition-[width] not-group-data-moving/bar:duration-(--d-settle) not-group-data-moving/bar:ease-settle" />
       </span>
-      <span className="absolute top-1/2 left-[calc(var(--at)*100%)] h-[26px] w-1.5 -translate-1/2 rounded-[3px] bg-knob ring-3 ring-surface transition-[left,height] duration-(--d-settle) ease-settle motion-safe:group-data-moving/bar:h-[34px] group-data-moving/bar:transition-[height] group-data-moving/bar:duration-(--d-snap) group-data-moving/bar:ease-snap" />
+      <span className="absolute top-1/2 left-[calc(var(--at)*100%)] h-[26px] w-1.5 -translate-1/2 rounded-[3px] bg-amber ring-3 ring-surface transition-[left,height] duration-(--d-settle) ease-settle motion-safe:group-data-moving/bar:h-[34px] group-data-moving/bar:transition-[height] group-data-moving/bar:duration-(--d-snap) group-data-moving/bar:ease-snap" />
       {isMoving && (
         <span
           aria-hidden

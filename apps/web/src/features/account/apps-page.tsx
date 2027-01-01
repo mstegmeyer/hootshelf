@@ -68,7 +68,7 @@ function PhoneApp() {
             readOnly
             value={origin}
             onFocus={(event) => event.currentTarget.select()}
-            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
+            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-raised px-3 py-2 font-mono text-ink text-sm"
           />
           <Button variant="secondary" onClick={copy} className="shrink-0">
             <Copy aria-hidden size={16} />

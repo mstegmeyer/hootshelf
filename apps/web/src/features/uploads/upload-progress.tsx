@@ -27,7 +27,7 @@ export function UploadProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-2 overflow-hidden rounded-full bg-sidebar"
+        className="h-2 overflow-hidden rounded-full bg-chip"
       >
         <div
           className="h-full bg-accent transition-[width] duration-(--d-settle) ease-settle"

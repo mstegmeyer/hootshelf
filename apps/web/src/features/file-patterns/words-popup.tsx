@@ -46,7 +46,7 @@ export function WordsPopup({
           key={word}
           type="button"
           onClick={() => onPick(word)}
-          className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 text-left text-[13px] hover:bg-sidebar pointer-coarse:min-h-11"
+          className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 text-left text-[13px] hover:bg-raised pointer-coarse:min-h-11"
         >
           <span className="font-mono font-semibold text-accent-hover">
             {`{${word}}`}

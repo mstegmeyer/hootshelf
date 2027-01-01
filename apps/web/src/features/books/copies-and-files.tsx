@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, rowButton } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +36,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
       aria-labelledby="contents-title"
       className="flex flex-col gap-2 md:gap-3"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="contents-title" className={sectionTitle}>
           {t("contents.title")}
         </h2>
@@ -44,7 +44,8 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
           <DropdownMenuTrigger asChild>
             <Button
               variant="secondary"
-              className={cn(rowButton, isGoing && "invisible")}
+              size="small"
+              className={cn(isGoing && "invisible")}
             >
               {t("contents.add")}
               <ChevronDown aria-hidden size={16} />

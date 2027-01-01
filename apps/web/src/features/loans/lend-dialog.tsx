@@ -229,7 +229,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
               <button
                 type="button"
                 onClick={() => onChoose(item.id)}
-                className="flex w-full cursor-pointer flex-col px-3.5 py-2.5 text-left hover:bg-ground"
+                className="flex w-full cursor-pointer flex-col px-3.5 py-2.5 text-left hover:bg-raised"
               >
                 <span className="font-semibold text-sm">{item.title}</span>
                 <span className="text-[13px] text-ink-muted leading-[18px]">

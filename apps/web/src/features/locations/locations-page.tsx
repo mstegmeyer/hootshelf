@@ -151,7 +151,7 @@ function TreeRow({
           {...layout}
           className={cn(
             layout.className,
-            "no-underline hover:bg-ground hover:text-ink",
+            "no-underline hover:bg-raised hover:text-ink",
           )}
         >
           {content}
@@ -191,7 +191,7 @@ function LocationMenu({
           ref={trigger}
           id={menuButtonId(node.id)}
           aria-label={t("menu", { name: node.name })}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-10"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
@@ -382,7 +382,7 @@ function DeleteLocationDialog({
         <FormError>{remove.error && errorMessage(remove.error)}</FormError>
         <DialogFooter>
           <Button
-            variant="dangerSolid"
+            variant="danger"
             pending={remove.isPending}
             onClick={() => remove.mutate()}
           >

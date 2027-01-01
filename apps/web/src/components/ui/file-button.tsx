@@ -2,6 +2,7 @@ import { type ChangeEvent, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { buttonVariants } from "./button";
+import { labelClass } from "./field";
 
 /**
  * Picks a file. The browser's own input is visually hidden but stays the
@@ -32,10 +33,7 @@ export function FileButton({
   const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span
-        id={`${id}-label`}
-        className="font-semibold text-[13px] leading-[18px]"
-      >
+      <span id={`${id}-label`} className={labelClass}>
         {label}
       </span>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -57,8 +55,8 @@ export function FileButton({
           htmlFor={id}
           className={cn(
             buttonVariants({ variant: "secondary" }),
-            "peer-focus-visible:outline-2 peer-focus-visible:outline-accent peer-focus-visible:outline-offset-2",
-            invalid && "border-danger",
+            "peer-focus-visible:outline-[2.5px] peer-focus-visible:outline-accent peer-focus-visible:outline-offset-2",
+            invalid && "ring-2 ring-danger ring-inset",
             pending && "pointer-events-none opacity-60",
           )}
         >

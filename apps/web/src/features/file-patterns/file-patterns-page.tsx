@@ -170,7 +170,7 @@ export function FilePatternsPage() {
       {demo && (
         <p
           role="status"
-          className="mb-4 rounded-xl border border-border bg-sidebar px-4 py-3 text-ink-muted text-sm"
+          className="mb-4 rounded-xl border border-border bg-raised px-4 py-3 text-ink-muted text-sm"
         >
           {t("demoNotice")}
         </p>

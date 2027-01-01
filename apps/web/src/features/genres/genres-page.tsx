@@ -83,7 +83,7 @@ export function GenresPage() {
                     "flex h-11 w-full cursor-pointer items-center gap-2 px-4 text-left text-sm",
                     genre.id === selectedId
                       ? "bg-accent-tint font-semibold"
-                      : "bg-surface hover:bg-ground",
+                      : "bg-surface hover:bg-raised",
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{genre.label}</span>

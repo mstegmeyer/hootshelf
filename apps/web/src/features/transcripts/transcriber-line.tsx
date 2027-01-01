@@ -20,7 +20,7 @@ export function TranscriberLine() {
           ref={line}
           type="button"
           onClick={() => setOpened(current)}
-          className="sticky top-[calc(env(safe-area-inset-top)+8px)] z-[5] mb-4 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-4 text-left text-sm shadow-sm hover:bg-sidebar"
+          className="sticky top-[calc(env(safe-area-inset-top)+8px)] z-[5] mb-4 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-4 text-left text-sm shadow-sm hover:bg-raised"
         >
           <span className="min-w-0 flex-1 truncate font-medium">
             {t("transcribe.shell", { title: current.title })}

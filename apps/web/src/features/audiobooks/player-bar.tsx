@@ -36,7 +36,7 @@ import { SpeedControl } from "./speed-control";
 import type { PlayerBook } from "./tracking";
 
 const iconButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10";
 
 function useNow() {
   const { line, book } = usePlayer();
@@ -562,7 +562,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <ReadAlong
                 fileId={playing.fileId}
                 createdAt={transcript.createdAt}
-                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-ground px-1.5"
+                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-raised px-1.5"
               />
             ) : (
               <Cover book={book} size="page" />

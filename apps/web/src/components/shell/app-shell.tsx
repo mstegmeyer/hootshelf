@@ -144,7 +144,7 @@ function Shell() {
     <div className="min-h-dvh md:flex">
       <a
         href="#main"
-        className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
+        className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-round focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-float focus:-outline-offset-4"
       >
         {t("nav.skipToContent")}
       </a>
@@ -153,7 +153,7 @@ function Shell() {
         aria-hidden
         className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground"
       />
-      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 border-border border-r bg-sidebar md:block">
+      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 bg-[color-mix(in_srgb,var(--color-pine),#000_16%)] [--focus:var(--color-white)] md:block">
         <Sidebar />
       </aside>
       <main

@@ -4,7 +4,7 @@ export type ThemeChoice = (typeof themeChoices)[number];
 export const themeStorageKey = "appearance";
 
 /** The page colours behind the browser's own bars: ground in each set. */
-export const themeColors = { light: "#fbfbf9", dark: "#121413" } as const;
+export const themeColors = { light: "#eef2ec", dark: "#0b1310" } as const;
 
 /** What was stored, or Automatic for anything that is not a choice. */
 export function parseTheme(value: string | null | undefined): ThemeChoice {

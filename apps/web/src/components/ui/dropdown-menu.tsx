@@ -8,7 +8,7 @@ export const DropdownMenuTrigger = Primitive.Trigger;
 export const DropdownMenuRadioGroup = Primitive.RadioGroup;
 
 const itemClass =
-  "flex h-9 cursor-pointer select-none items-center gap-2 rounded-md px-2 text-ink text-sm no-underline outline-none data-[highlighted]:bg-sidebar data-[highlighted]:text-ink max-md:h-11";
+  "flex min-h-[42px] cursor-pointer select-none items-center gap-[11px] rounded-control px-3 py-1 font-medium text-ink no-underline outline-none data-[highlighted]:bg-raised data-[highlighted]:text-ink touch:min-h-11";
 
 export function DropdownMenuContent({
   className,
@@ -21,7 +21,7 @@ export function DropdownMenuContent({
         sideOffset={6}
         collisionPadding={8}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin) animate-menu-in data-leaving:animate-window-out min-w-52 overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg",
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin) animate-menu-in data-leaving:animate-window-out min-w-52 overflow-y-auto rounded-[18px] bg-surface p-[7px] shadow-float",
           className,
         )}
         {...props}
@@ -44,10 +44,10 @@ export function DropdownMenuRadioItem({
 }: ComponentProps<typeof Primitive.RadioItem>) {
   return (
     <Primitive.RadioItem
-      className={cn(itemClass, "relative pl-7", className)}
+      className={cn(itemClass, "relative pl-8", className)}
       {...props}
     >
-      <Primitive.ItemIndicator className="absolute left-3 size-1.5 rounded-full bg-accent" />
+      <Primitive.ItemIndicator className="absolute left-3.5 size-1.5 rounded-full bg-accent" />
       {children}
     </Primitive.RadioItem>
   );
@@ -58,12 +58,12 @@ export function DropdownMenuLabel(
 ) {
   return (
     <Primitive.Label
-      className="px-2 pt-2 pb-1 font-semibold text-ink-muted text-xs"
+      className="px-3 pt-2 pb-1 font-semibold text-ink-muted text-xs"
       {...props}
     />
   );
 }
 
 export function DropdownMenuSeparator() {
-  return <Primitive.Separator className="my-1 h-px bg-border" />;
+  return <Primitive.Separator className="mx-2.5 my-1.5 h-px bg-border" />;
 }

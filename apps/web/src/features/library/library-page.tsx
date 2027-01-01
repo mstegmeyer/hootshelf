@@ -154,7 +154,7 @@ export function LibraryPage() {
                 variant="secondary"
                 aria-pressed={selecting.active}
                 onClick={selecting.toggleActive}
-                className="h-11 shrink-0 rounded-[10px] border-0 bg-segment aria-pressed:bg-ink aria-pressed:text-on-ink md:h-10 md:rounded-lg md:border md:bg-surface"
+                className="h-11 shrink-0 aria-pressed:bg-ink aria-pressed:text-on-ink md:h-10"
               >
                 {t("selection.start")}
               </Button>
@@ -353,7 +353,7 @@ function ViewButton({
       onClick={onClick}
       className={cn(
         "flex h-[38px] w-10 cursor-pointer items-center justify-center",
-        pressed ? "bg-ink text-on-ink" : "bg-surface text-ink hover:bg-ground",
+        pressed ? "bg-ink text-on-ink" : "bg-surface text-ink hover:bg-raised",
       )}
     >
       {children}

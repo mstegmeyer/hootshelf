@@ -47,37 +47,74 @@
     U+20-17E, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
 }
 
+/* Below `md`, and wherever fingers do the pressing. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
   --color-on-accent: #ffffff;
   --color-on-ink: #ffffff;
-  --color-ground: #fbfbf9;
+  /* From the page up: the ground, what lies on it, and what lies on that. */
+  --color-ground: #eef2ec;
   --color-surface: #ffffff;
-  --color-sidebar: #f2f3ef;
-  --color-sidebar-line: #d5d9d2;
-  --color-ink: #1b1e1c;
-  --color-ink-nav: #3c423e;
-  --color-ink-muted: #5a615c;
-  --color-border: #e2e4de;
-  --color-control: #8a908b;
-  --color-accent: #1f6b52;
-  --color-accent-hover: #174f3d;
-  --color-accent-tint: #dde9e2;
-  --color-accent-tint-light: #e1eee7;
-  --color-lent: #8a4b08;
-  --color-lent-tint: #fbebd3;
-  --color-danger: #9b2c2c;
-  --color-segment: #eceee9;
-  --color-chip: #e6e9e3;
-  --color-border-strong: #c9cdc7;
-  /* What is held to drag a bar; the same in the dark set. */
-  --color-knob: #f4a93b;
+  --color-raised: #f1f5ef;
+  --color-ink: #14201b;
+  --color-ink-nav: #14201b;
+  --color-ink-muted: #4b5952;
+  --color-border: #dde5dc;
+  --color-border-strong: #dde5dc;
+  --color-control: #7d8981;
+  --color-accent: #1a6a4f;
+  --color-accent-hover: #13523d;
+  --color-accent-tint: #dcefe5;
+  --color-accent-tint-light: #dcefe5;
+  --color-accent-on-ink: #9fe6c9;
+  --color-lent: #7a4700;
+  --color-lent-tint: #fdebcb;
+  --color-danger: #ae352c;
+  --color-danger-tint: #fbe3df;
+  --color-segment: #e6ece4;
+  /* The chosen one among segments. */
+  --color-thumb: #ffffff;
+  --color-chip: #e6ece4;
+  --color-chip-hover: #d9e2d7;
+  /* The two charts, for what was read and what was heard. */
+  --color-read: #0d8159;
+  --color-heard: #5b57b8;
+  /* The same in both sets. */
+  --color-amber: #f4a93b;
+  --color-pine: #0f3529;
   /*
    * Dims the page behind a dialog. Not overridden in the dark set: a fill of
    * the ink colour would lighten the dark page instead.
    */
-  --color-scrim: #1b1e1c;
+  --color-scrim: #06120d;
+
+  --radius-sheet: 22px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-panel: 26px;
+  /* Makes the highest button round. One whose words wrap keeps clear of them. */
+  --radius-round: 26px;
+  /* What the pages call their boxes and rows follows the same steps. */
+  --radius-md: 8px;
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-sheet);
+
+  --text-page: 2.625rem;
+  --text-page--line-height: 1.06;
+  --text-page--letter-spacing: -0.012em;
+  --text-page--font-weight: 560;
+  --text-section: 1.5625rem;
+  --text-section--line-height: 1.2;
+  --text-section--letter-spacing: -0.012em;
+  --text-section--font-weight: 560;
 
   /* The text above the player's controls; the page and the toasts keep clear of it. */
   --spacing-read-along: min(420px, 50dvh);
@@ -137,6 +174,7 @@
   --animate-sheet-out: sheet-out var(--d-quick) forwards;
   --animate-menu-in:
     menu-in var(--d-snap) var(--ease-snap), fade-in var(--d-quick);
+  --animate-thumb: thumb var(--d-snap) var(--ease-snap);
   --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
@@ -232,6 +270,13 @@
       translate: -3px 0;
     }
   }
+  @keyframes thumb {
+    from {
+      width: var(--from-width, 100%);
+      height: var(--from-height, 100%);
+      translate: var(--from-x, 0) var(--from-y, 0);
+    }
+  }
   @keyframes added {
     from {
       background-color: var(--color-accent-tint);
@@ -258,8 +303,10 @@
   }
 }
 
-/* Inline, because the elements set these delays, which :root does not know. */
+/* Inline, because the elements set these values, which :root does not know. */
 @theme inline {
+  --shadow-float: var(--float);
+
   --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
@@ -282,70 +329,98 @@
 
 /*
  * The dark set keeps the light hues with the lightness turned around. Text on
- * the accent and danger fills (on-accent) and on the ink fills (on-ink) turns
+ * the accent fills (on-accent) and on the ink and danger fills (on-ink) turns
  * dark with them. A choice made in the account menu is the data-theme
  * attribute on <html>; without one the device's appearance decides.
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-ground: #121413;
-    --color-surface: #1b1e1c;
-    --color-sidebar: #181b19;
-    --color-sidebar-line: #2e3430;
-    --color-ink: #ecefec;
-    --color-ink-nav: #cfd5d0;
-    --color-ink-muted: #a3aba5;
-    --color-border: #2b302d;
-    --color-control: #7d847f;
-    --color-accent: #5fbf9b;
-    --color-accent-hover: #86d4b6;
-    --color-accent-tint: #1f3a30;
-    --color-accent-tint-light: #213d33;
-    --color-lent: #f0b46a;
-    --color-lent-tint: #3a2a12;
-    --color-danger: #f08080;
-    --color-segment: #232724;
-    --color-chip: #2a2f2c;
-    --color-border-strong: #454c47;
-    --color-on-accent: #0b1f17;
-    --color-on-ink: #121413;
+    --color-ground: #0b1310;
+    --color-surface: #121c18;
+    --color-raised: #1a2621;
+    --color-ink: #eaf1ec;
+    --color-ink-nav: #eaf1ec;
+    --color-ink-muted: #a9b7af;
+    --color-border: #26342e;
+    --color-control: #76857d;
+    --color-accent: #6fd0aa;
+    --color-accent-hover: #92e0c2;
+    --color-accent-tint: #17382c;
+    --color-accent-tint-light: #17382c;
+    --color-lent: #f6c478;
+    --color-lent-tint: #3d2c0d;
+    --color-danger: #ff9d90;
+    --color-danger-tint: #431c18;
+    --color-segment: #22312b;
+    --color-chip: #22312b;
+    --color-chip-hover: #2d3f37;
+    --color-thumb: #35473f;
+    --color-border-strong: #26342e;
+    --color-read: #2fa278;
+    --color-heard: #8a86e0;
+    --color-on-accent: #06231a;
+    --color-on-ink: #14201b;
+    --color-accent-on-ink: #13523d;
+    /* A shadow does not show on dark, so a line marks the edge. */
+    --float: 0 0 0 1px var(--color-border), 0 24px 60px -20px rgb(0 0 0 / 0.6);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-ground: #121413;
-  --color-surface: #1b1e1c;
-  --color-sidebar: #181b19;
-  --color-sidebar-line: #2e3430;
-  --color-ink: #ecefec;
-  --color-ink-nav: #cfd5d0;
-  --color-ink-muted: #a3aba5;
-  --color-border: #2b302d;
-  --color-control: #7d847f;
-  --color-accent: #5fbf9b;
-  --color-accent-hover: #86d4b6;
-  --color-accent-tint: #1f3a30;
-  --color-accent-tint-light: #213d33;
-  --color-lent: #f0b46a;
-  --color-lent-tint: #3a2a12;
-  --color-danger: #f08080;
-  --color-segment: #232724;
-  --color-chip: #2a2f2c;
-  --color-border-strong: #454c47;
-  --color-on-accent: #0b1f17;
-  --color-on-ink: #121413;
+  --color-ground: #0b1310;
+  --color-surface: #121c18;
+  --color-raised: #1a2621;
+  --color-ink: #eaf1ec;
+  --color-ink-nav: #eaf1ec;
+  --color-ink-muted: #a9b7af;
+  --color-border: #26342e;
+  --color-control: #76857d;
+  --color-accent: #6fd0aa;
+  --color-accent-hover: #92e0c2;
+  --color-accent-tint: #17382c;
+  --color-accent-tint-light: #17382c;
+  --color-lent: #f6c478;
+  --color-lent-tint: #3d2c0d;
+  --color-danger: #ff9d90;
+  --color-danger-tint: #431c18;
+  --color-segment: #22312b;
+  --color-chip: #22312b;
+  --color-chip-hover: #2d3f37;
+  --color-thumb: #35473f;
+  --color-border-strong: #26342e;
+  --color-read: #2fa278;
+  --color-heard: #8a86e0;
+  --color-on-accent: #06231a;
+  --color-on-ink: #14201b;
+  --color-accent-on-ink: #13523d;
+  /* A shadow does not show on dark, so a line marks the edge. */
+  --float: 0 0 0 1px var(--color-border), 0 24px 60px -20px rgb(0 0 0 / 0.6);
 }
 
 :root {
   color-scheme: light dark;
+
+  /* The shadow of what floats over the page. */
+  --float:
+    0 1px 1px rgb(0 0 0 / 0.05), 0 8px 24px -6px rgb(10 30 22 / 0.22),
+    0 24px 60px -20px rgb(10 30 22 / 0.28);
+
+  /* In the colour of a field's edge, which shows in both sets. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237d8981' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* How long things move, each with the curve of its name; fades are quick. */
   --d-snap: 370ms;
   --d-bounce: 600ms;
   --d-settle: 520ms;
   --d-quick: 160ms;
+}
+
+@media (width < 48rem) {
+  :root {
+    --text-page: 2rem;
+  }
 }
 
 /*
@@ -411,15 +486,17 @@
 
 @layer base {
   body {
-    @apply bg-ground font-sans text-ink antialiased;
+    @apply bg-ground font-sans text-[0.9375rem] text-ink leading-normal antialiased;
   }
 
   a {
     @apply text-accent hover:text-accent-hover;
   }
 
+  /* On a fill of its own an element sets `--focus` to what shows there. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
+    outline: 2.5px solid var(--focus, var(--color-accent));
+    outline-offset: 2px;
   }
 }
 

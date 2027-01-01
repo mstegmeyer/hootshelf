@@ -230,6 +230,62 @@ test("the genres page and the genre and format selects fit in German", async ({
   await expectInside(sheet);
 });
 
+/** The buttons and links drawn as buttons whose words stick out of them. */
+const cutLabels = (page: Page) =>
+  page.locator("button:visible, a.rounded-round:visible").evaluateAll((all) =>
+    all
+      .filter((button) => {
+        if (getComputedStyle(button).overflow !== "visible") return false;
+        const box = button.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        return [...words.getClientRects()].some(
+          (line) =>
+            line.height > 2 &&
+            (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+        );
+      })
+      .map((button) => button.textContent),
+  );
+
+test("round buttons hold their words in German at twice the size", async ({
+  page,
+}) => {
+  await german(page);
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(":root { font-size: 200% }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 600,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+
+  for (const path of [
+    "/library",
+    `/books/${book.id}`,
+    "/reading",
+    "/settings/genres",
+    "/settings/import-export",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await cutLabels(page), path).toEqual([]);
+  }
+
+  await page.goto(`/books/${book.id}`);
+  await page
+    .getByRole("button", { name: "Aus der Bibliothek entfernen" })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await cutLabels(page)).toEqual([]);
+});
+
 test("a very long word in a title stays on the book page", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, {

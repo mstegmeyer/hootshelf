@@ -18,9 +18,7 @@ export function SettingsLayout() {
 
   return (
     <>
-      <p className="mb-6 hidden font-semibold font-serif text-[30px] leading-9 lg:block">
-        {t("title")}
-      </p>
+      <p className="mb-6 hidden font-serif text-page lg:block">{t("title")}</p>
       <div className="lg:flex lg:gap-8">
         <div className="hidden w-52 shrink-0 lg:block">
           <SettingsNav variant="sidebar" />

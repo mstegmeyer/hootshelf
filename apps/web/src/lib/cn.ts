@@ -1,4 +1,15 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 
-export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
+// The names that `styles.css` adds to Tailwind's own.
+const merge = extendTailwindMerge({
+  extend: {
+    theme: {
+      text: ["page", "section"],
+      radius: ["sheet", "card", "control", "panel", "round"],
+      shadow: ["float"],
+    },
+  },
+});
+
+export const cn = (...inputs: ClassValue[]) => merge(clsx(inputs));

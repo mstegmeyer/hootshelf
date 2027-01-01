@@ -21,11 +21,11 @@ it("sets an attribute only for an explicit choice", () => {
 });
 
 it("keeps the browser bar colours in step with the choice", () => {
-  expect(themeColorTags("auto")).toEqual({ light: "#fbfbf9", dark: "#121413" });
-  expect(themeColorTags("dark")).toEqual({ light: "#121413", dark: "#121413" });
+  expect(themeColorTags("auto")).toEqual({ light: "#eef2ec", dark: "#0b1310" });
+  expect(themeColorTags("dark")).toEqual({ light: "#0b1310", dark: "#0b1310" });
   expect(themeColorTags("light")).toEqual({
-    light: "#fbfbf9",
-    dark: "#fbfbf9",
+    light: "#eef2ec",
+    dark: "#eef2ec",
   });
 });
 

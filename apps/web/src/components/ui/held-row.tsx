@@ -10,7 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { type HeldKey, useHeldDeletions } from "../../lib/held";
-import { Button, rowButton } from "./button";
+import { Button } from "./button";
 import { Ring } from "./ring";
 
 const controls = "a[href], button:not(:disabled)";
@@ -170,13 +170,14 @@ function Undo({
     <Button
       ref={button}
       variant="ghost"
+      size="small"
       aria-label={t("action.about", { word: t("action.undo"), about: label })}
       onClick={(event) => {
         // Safari does not focus a button that is clicked.
         event.currentTarget.focus();
         undo(held);
       }}
-      className={cn(rowButton, "shrink-0")}
+      className="shrink-0"
     >
       <Ring phase="undo" ms={ms} />
       {t("action.undo")}

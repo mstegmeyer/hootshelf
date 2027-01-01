@@ -85,7 +85,7 @@ export function SelectionBar({
             : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
         )}
       >
-        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-lg">
+        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float [--focus:var(--color-on-ink)]">
           <p
             aria-live="polite"
             className="order-1 mr-auto font-semibold text-sm leading-5"
@@ -96,21 +96,21 @@ export function SelectionBar({
             <Button
               disabled={none}
               onClick={() => setDialog("move")}
-              className="disabled:opacity-50"
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.move")}
             </Button>
             <Button
               disabled={none}
               onClick={() => setDialog("genre")}
-              className="disabled:opacity-50"
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.genre")}
             </Button>
             <Button
               disabled={none}
               onClick={remove}
-              className="disabled:opacity-50"
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t(
                 needsQuestion(books)

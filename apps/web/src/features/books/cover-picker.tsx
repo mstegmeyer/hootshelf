@@ -57,7 +57,7 @@ export function CoverButton({
         <span
           aria-hidden
           className={cn(
-            "absolute flex items-center justify-center rounded-full bg-white text-[#1f6b52] shadow-md",
+            "absolute flex items-center justify-center rounded-full bg-white text-pine shadow-md",
             badgeClassName,
           )}
         >
@@ -185,7 +185,7 @@ function Picker({
           alt=""
           onError={() => setBroken((keys) => [...keys, key])}
           className={cn(
-            "aspect-[2/3] w-full rounded bg-sidebar object-contain",
+            "aspect-[2/3] w-full rounded bg-chip object-contain",
             selected === key &&
               "ring-[3px] ring-accent ring-offset-2 ring-offset-surface",
           )}
@@ -256,7 +256,7 @@ function Picker({
                   </span>
                   <div
                     aria-hidden
-                    className="aspect-[2/3] w-full animate-pulse rounded bg-sidebar"
+                    className="aspect-[2/3] w-full animate-pulse rounded bg-chip"
                   />
                 </li>
               )}

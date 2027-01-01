@@ -155,7 +155,7 @@ export function LoanMenu({
         <DropdownMenuTrigger
           aria-label={t("menu.label", { title: loan.book.title })}
           disabled={disabled}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
@@ -244,7 +244,7 @@ function ReminderDialog({
             rows={4}
             value={text}
             onFocus={(event) => event.currentTarget.select()}
-            className="resize-none rounded-lg border border-border bg-ground px-3 py-2 text-ink text-sm"
+            className="resize-none rounded-lg border border-border bg-raised px-3 py-2 text-ink text-sm"
           />
         </div>
       </DialogContent>

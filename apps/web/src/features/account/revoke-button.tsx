@@ -82,7 +82,7 @@ export function RevokeButton({
           </FormError>
           <DialogFooter>
             <Button
-              variant="dangerSolid"
+              variant="danger"
               pending={send.isPending}
               onClick={() => send.mutate()}
             >

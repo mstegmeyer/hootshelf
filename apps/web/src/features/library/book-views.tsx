@@ -115,7 +115,7 @@ export function BookGrid({
           return (
             <li key={`gap-${entry.position}`} className="min-w-0">
               <div className="flex flex-col">
-                <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-border-strong border-dashed bg-ground/60 p-3 text-center text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">
+                <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-control border-dashed bg-raised p-3 text-center text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">
                   {t("series:missingVolume", { position: entry.position })}
                 </div>
               </div>
@@ -295,7 +295,7 @@ export function BookList({
                   item={item}
                   selection={selection}
                   className={cn(
-                    `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-ground hover:text-ink`,
+                    `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-raised hover:text-ink`,
                     selection?.selected.has(item.id) && "bg-accent-tint",
                   )}
                   checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"

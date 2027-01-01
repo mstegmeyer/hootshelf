@@ -205,7 +205,7 @@ function Section({
       <div className="flex items-center justify-between gap-3">
         <h2
           id={headingId}
-          className="font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:font-serif md:text-ink md:text-xl md:normal-case md:leading-[26px] md:tracking-normal"
+          className="font-serif text-section max-md:font-sans max-md:font-semibold max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]"
         >
           {title}
           {list !== "returned" && query.isSuccess && (
@@ -547,7 +547,7 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
             action={action}
             book={loan.book.title}
             className={cn(
-              "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3",
+              "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere px-3.5",
               kept.hasMoved(loan) && "pointer-events-none",
             )}
           />

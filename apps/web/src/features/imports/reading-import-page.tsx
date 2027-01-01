@@ -56,7 +56,7 @@ function MatchBadge({ row }: { row: ReadingImportRow }) {
   const { t } = useTranslation("imports");
   if (row.match?.alreadyImported) {
     return (
-      <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+      <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
         {t("readingHistory.badges.alreadyImported")}
       </span>
     );
@@ -79,13 +79,13 @@ function MatchBadge({ row }: { row: ReadingImportRow }) {
   }
   if (row.lookupState === "not_found") {
     return (
-      <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+      <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
         {t("readingHistory.badges.notFound")}
       </span>
     );
   }
   return (
-    <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+    <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
       {t("readingHistory.badges.pending")}
     </span>
   );
@@ -472,7 +472,7 @@ export function ReadingImportPage() {
                         "rounded-full border px-3 py-1.5 text-sm transition-colors",
                         active
                           ? "border-accent bg-accent text-on-accent"
-                          : "border-border bg-surface text-ink hover:bg-sidebar",
+                          : "border-border bg-surface text-ink hover:bg-raised",
                       )}
                     >
                       {t(`readingHistory.filters.${labelKey}`, { count })}
@@ -484,7 +484,7 @@ export function ReadingImportPage() {
               <div className="overflow-x-auto rounded-xl border border-border bg-surface">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-border border-b bg-sidebar/50 text-ink-muted text-xs">
+                    <tr className="border-border border-b bg-raised/50 text-ink-muted text-xs">
                       <th className="px-4 py-3 font-medium">
                         {t("readingHistory.columns.book")}
                       </th>

@@ -220,8 +220,8 @@ export function ProgressDialog({
               kind="choice"
               name={`${pageId}-unit`}
               label={t("progress.unit")}
-              className="grid grid-cols-2 md:rounded-[9px]"
-              itemClassName="flex h-11 items-center justify-center text-[13px] leading-4 md:h-8 md:rounded-md"
+              className="grid grid-cols-2"
+              itemClassName="flex items-center justify-center px-2 text-center"
               items={[
                 { value: "page", label: t("progress.unitPage") },
                 { value: "time", label: t("progress.unitTime") },

@@ -46,7 +46,7 @@ export function useToast() {
 }
 
 const actionClass =
-  "h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-on-ink/10";
+  "min-h-10 shrink-0 cursor-pointer rounded-round px-3.5 font-semibold text-accent-on-ink hover:bg-on-ink/10";
 
 let nextId = 0;
 
@@ -87,7 +87,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
             className={cn(
               // The buttons go under the message when they leave it too little room.
-              "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-on-ink leading-5 shadow-lg",
+              "pointer-events-auto flex min-h-[52px] w-full flex-wrap items-center gap-x-2 rounded-panel bg-ink py-1.5 pr-2 pl-[18px] font-medium text-on-ink text-sm leading-5 shadow-float [--focus:var(--color-on-ink)]",
               "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=cancel]:duration-(--d-snap) data-[swipe=cancel]:ease-snap",
               "animate-toast-in data-leaving:animate-toast-out data-leaving:data-[swipe=end]:animate-toast-swipe-out",
               shown.tone === "error" && "bg-danger",
@@ -145,7 +145,7 @@ function CloseButton() {
     <Primitive.Close
       ref={button}
       aria-label={t("toast.close")}
-      className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
+      className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
     >
       <X aria-hidden size={18} />
     </Primitive.Close>
