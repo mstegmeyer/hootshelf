@@ -48,6 +48,7 @@ export default defineConfig({
       "src/features/sync/held.test.ts",
       "src/theme.test.ts",
       "src/use-colors.test.ts",
+      "src/use-today.test.ts",
     ],
     environment: "node",
   },
