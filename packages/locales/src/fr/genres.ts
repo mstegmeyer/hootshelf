@@ -32,6 +32,8 @@ export default {
   changeName: "Touchez deux fois pour changer le nom",
   saved: "Enregistré",
   notRenamed: "{{name}} non renommé\u00a0: {{reason}}",
+  notSaved: "Non enregistré\u00a0: {{reason}}",
+  notAdded: "{{name}} non ajouté\u00a0: {{reason}}",
   builtIn: {
     novel: "Roman",
     crime: "Policier",

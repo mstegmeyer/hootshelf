@@ -30,6 +30,8 @@ const genres = {
   changeName: "Double tap to change the name",
   saved: "Saved",
   notRenamed: "{{name}} not renamed: {{reason}}",
+  notSaved: "Not saved: {{reason}}",
+  notAdded: "{{name}} not added: {{reason}}",
   builtIn: {
     novel: "Novel",
     crime: "Crime",

@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,18 +12,23 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { genreGroups } from "../../data/genre-groups.ts";
+import { type Places, placeGenres } from "../../data/genre-groups.ts";
 import {
   booksWithoutGenre,
   type GenreItem,
-  listGenres,
+  libraryGenres,
 } from "../../data/genres.ts";
 import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
-import { showGenreInLibrary } from "../library/library-query.ts";
-import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
+import { forgetGenre, showGenreInLibrary } from "../library/library-query.ts";
+import {
+  callServer,
+  errorCode,
+  Unreachable,
+  useErrorMessage,
+} from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useAnnounce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
@@ -36,8 +40,9 @@ import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useHeld } from "../sync/held.ts";
-import { refresh, refreshCopy, useServerReachable } from "../sync/refresh.ts";
+import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { Lines, LinesTitle } from "../you/rows.tsx";
+import { genreAdder } from "./genre-adder.ts";
 import { useGenreName } from "./genre-name.ts";
 import { genreSaver, isFinalRefusal, saveGenreNames } from "./genre-saver.ts";
 
@@ -50,15 +55,23 @@ export function GenreList() {
   const genreName = useGenreName();
   const reachable = useServerReachable();
   const leadsToLibrary = useLeadsToLibrary();
-  const genres = useLocalData(listGenres).map((genre) => ({
+  const genres = useLocalData(libraryGenres).map((genre) => ({
     ...genre,
     label: genreName(genre),
   }));
   const without = useLocalData(booksWithoutGenre);
-  const { used, unused } = genreGroups(
+  const [shown, setShown] = useState<Places | null>(null);
+  const places = placeGenres(
+    shown,
     genres,
     new Intl.Collator(i18n.resolvedLanguage).compare,
+    () => TextInput.State.currentlyFocusedInput() != null,
   );
+  if (JSON.stringify(places) !== JSON.stringify(shown)) setShown(places);
+  const byId = new Map(genres.map((genre) => [genre.id, genre]));
+  const inPlace = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  const used = inPlace(places.used);
+  const unused = inPlace(places.unused);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -132,21 +145,41 @@ function NewGenre() {
   const reachable = useServerReachable();
   const field = useRef<TextInputInstance>(null);
   const [name, setName] = useState("");
-  const add = useMutation({
-    mutationFn: async (added: string) => {
-      await callServer((api) => api.genres.$post({ json: { name: added } }));
-      await refresh();
-    },
-    onSuccess: (_, added) => {
-      feel("done");
-      setName((now) => (now.trim() === added ? "" : now));
-    },
-    onError: () => feel("failed"),
+  const { busy, added, refused } = useSyncExternalStore(
+    genreAdder.subscribe,
+    genreAdder.view,
+  );
+  const reason = (error: Error) =>
+    errorCode(error) === "genre_exists" ? t("exists") : errorMessage(error);
+  const notAdded = (refusedName: string, error: Error) =>
+    t("notAdded", { name: refusedName, reason: reason(error) });
+
+  const latest = useRef({ name, notAdded });
+  useEffect(() => {
+    latest.current = { name, notAdded };
   });
+  useEffect(() => {
+    const close = genreAdder.open((refusedName, error) =>
+      showSnackbar({
+        message: latest.current.notAdded(refusedName, error),
+        tone: "error",
+      }),
+    );
+    return () => close(latest.current.name);
+  }, []);
+  useEffect(() => {
+    if (!added) return;
+    feel("done");
+    setName((now) => (now.trim() === added.name ? "" : now));
+  }, [added]);
+  useEffect(() => {
+    if (refused) feel("failed");
+  }, [refused]);
+
   const submit = () => {
-    const added = name.trim();
-    if (!added) return field.current?.focus();
-    if (reachable && !add.isPending) add.mutate(added);
+    const typed = name.trim();
+    if (!typed) return field.current?.focus();
+    if (reachable) genreAdder.add(typed);
   };
 
   return (
@@ -160,7 +193,7 @@ function NewGenre() {
           value={name}
           onChangeText={(text) => {
             setName(text);
-            if (add.error) add.reset();
+            genreAdder.dismiss();
           }}
           onSubmitEditing={submit}
           // The field stays for the next one.
@@ -174,17 +207,17 @@ function NewGenre() {
         <RowButton
           primary
           label={t("addSubmit")}
-          busy={add.isPending}
+          busy={busy}
           disabled={!reachable}
           onPress={submit}
         />
       </View>
       <RefusalText
         message={
-          add.error
-            ? errorCode(add.error) === "genre_exists"
-              ? t("exists")
-              : errorMessage(add.error)
+          refused
+            ? refused.name === name.trim()
+              ? reason(refused.error)
+              : notAdded(refused.name, refused.error)
             : null
         }
       />
@@ -246,19 +279,31 @@ function GenreRow({
     const view = saver.view();
     const isRefused =
       view.phase === "failed" && view.error && isFinalRefusal(view.error);
-    if (view.typed?.trim() === "" || isRefused) saver.reset();
+    if (view.typed?.trim() === "" || isRefused) saver.discard();
     else void saver.save();
   };
+
+  // Kept on the phone only: the field stays with it, marked, until it is sent.
+  const isUnsent =
+    typed !== null &&
+    (error
+      ? !isFinalRefusal(error)
+      : !reachable && typed.trim() !== genre.label);
+  const problem = isUnsent
+    ? t("notSaved", { reason: errorMessage(error ?? new Unreachable()) })
+    : error && reason(error);
 
   const remove = () => {
     void saver.save();
     hold({
       keys: [`genre:${genre.id}`],
       name: genre.label,
-      send: () =>
-        callServer((api) =>
+      send: async () => {
+        await callServer((api) =>
           api.genres[":id"].$delete({ param: { id: genre.id } }),
-        ),
+        );
+        forgetGenre(genre.id);
+      },
       refresh: refreshCopy,
     });
   };
@@ -276,7 +321,7 @@ function GenreRow({
       <View style={styles.row}>
         <View style={[styles.line, stacked && styles.stacked]}>
           <View style={[styles.nameBox, !stacked && styles.fill]}>
-            {reachable ? (
+            {reachable || typed !== null ? (
               <TextInput
                 ref={name}
                 accessibilityLabel={spoken}
@@ -285,6 +330,7 @@ function GenreRow({
                 onChangeText={saver.type}
                 onFocus={() => setFocused(true)}
                 onBlur={blur}
+                editable={reachable}
                 returnKeyType="done"
                 maxLength={100}
                 autoComplete="off"
@@ -336,7 +382,15 @@ function GenreRow({
             </Pressable>
           </View>
         </View>
-        <RefusalText message={error ? reason(error) : null} />
+        <RefusalText message={problem} />
+        {isUnsent && reachable && (
+          <View style={styles.retry}>
+            <TextButton
+              label={t("common:errors.retry")}
+              onPress={() => void saver.save()}
+            />
+          </View>
+        )}
       </View>
     </HeldRow>
   );
@@ -380,6 +434,7 @@ const themedStyles = themed((colors) =>
       borderTopColor: colors.border,
       paddingVertical: 2,
     },
+    retry: { alignItems: "flex-start" },
     slim: { borderTopWidth: 1, borderTopColor: colors.border },
     line: { flexDirection: "row", alignItems: "center", gap: 4 },
     stacked: { flexDirection: "column", alignItems: "stretch" },

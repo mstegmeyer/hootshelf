@@ -32,6 +32,8 @@ export default {
   changeName: "Zum Ändern des Namens doppeltippen",
   saved: "Gespeichert",
   notRenamed: "{{name}} nicht umbenannt: {{reason}}",
+  notSaved: "Nicht gespeichert: {{reason}}",
+  notAdded: "{{name}} nicht hinzugefügt: {{reason}}",
   builtIn: {
     novel: "Roman",
     crime: "Krimi",

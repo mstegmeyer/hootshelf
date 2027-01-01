@@ -33,6 +33,8 @@ export default {
   changeName: "Dubbeltik om de naam te wijzigen",
   saved: "Opgeslagen",
   notRenamed: "{{name}} niet hernoemd: {{reason}}",
+  notSaved: "Niet opgeslagen: {{reason}}",
+  notAdded: "{{name}} niet toegevoegd: {{reason}}",
   builtIn: {
     novel: "Roman",
     crime: "Detective",

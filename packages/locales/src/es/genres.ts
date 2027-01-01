@@ -33,6 +33,8 @@ export default {
   changeName: "Toca dos veces para cambiar el nombre",
   saved: "Guardado",
   notRenamed: "No se ha renombrado {{name}}: {{reason}}",
+  notSaved: "No se ha guardado: {{reason}}",
+  notAdded: "No se ha añadido {{name}}: {{reason}}",
   builtIn: {
     novel: "Novela",
     crime: "Novela negra",
