@@ -1337,13 +1337,21 @@ test("a swipe scrolls the strip, and the menu moves a book", async ({
   await wantedTitles(phone).toEqual(["Dune", "Emma", "Kindred"]);
   const box = await cover(phone, "Emma").boundingBox();
   if (!box) throw new Error("not on the page");
+  // Each touch on its own: a gesture that Chromium makes waits for frames, and
+  // on a slow machine the finger would rest long enough to take the cover.
   const session = await context.newCDPSession(phone);
-  await session.send("Input.synthesizeScrollGesture", {
-    x: box.x + 60,
-    y: box.y + 60,
-    xDistance: -200,
-    gestureSourceType: "touch",
-  });
+  const touch = (type: string, x?: number) =>
+    session.send("Input.dispatchTouchEvent", {
+      type: type as "touchStart",
+      touchPoints: x === undefined ? [] : [{ x, y: box.y + 60 }],
+    });
+  await Promise.all([
+    touch("touchStart", box.x + 60),
+    ...[1, 2, 3, 4, 5, 6].map((step) =>
+      touch("touchMove", box.x + 60 - step * 30),
+    ),
+    touch("touchEnd"),
+  ]);
   await expect
     .poll(() =>
       strip(phone)
