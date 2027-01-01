@@ -36,6 +36,8 @@ export default {
     title: "Wacht op je",
     stillHas: "{{name}} heeft {{title}} nog",
     youStillHave: "Je hebt {{title}} van {{name}} nog",
+    lentOn: "Uitgeleend op {{since}}, terug op {{due}}",
+    borrowedOn: "Geleend op {{since}}, terug op {{due}}",
     moreTime: "Meer tijd",
     hasMore: "{{name}} heeft meer tijd",
     youHaveMore: "Je hebt meer tijd",

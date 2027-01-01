@@ -33,6 +33,8 @@ const today = {
     title: "Needs you",
     stillHas: "{{name}} still has {{title}}",
     youStillHave: "You still have {{name}}’s {{title}}",
+    lentOn: "Lent on {{since}}, due {{due}}",
+    borrowedOn: "Borrowed on {{since}}, due {{due}}",
     moreTime: "More time",
     hasMore: "{{name}} has more time",
     youHaveMore: "You have more time",
