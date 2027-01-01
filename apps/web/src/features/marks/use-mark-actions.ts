@@ -222,7 +222,7 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
   );
 
   const add = useCallback(
-    (input: NewMark) => {
+    (input: NewMark, { quiet = false } = {}) => {
       const mark: Mark = {
         ...input,
         ...draft(),
@@ -230,7 +230,8 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
         colour: null,
         note: null,
       };
-      offerNote(mark);
+      // Quiet where the page itself says so and offers the note.
+      if (!quiet) offerNote(mark);
       // A repeat must not clear a note written since.
       void write(mark, {});
       return mark;
