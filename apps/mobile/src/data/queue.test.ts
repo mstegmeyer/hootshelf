@@ -36,6 +36,7 @@ import {
   listFinished,
 } from "./reading.ts";
 import { copy, loan, queuedChange } from "./schema.ts";
+import { copiesAt } from "./shelves.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
@@ -2770,6 +2771,38 @@ describe("moving a copy", () => {
 
     await expectSynced(h);
     expect(copyRow(h, h.copies.dune)?.locationId).toBe(shelf);
+  });
+
+  test("of many copies, taken back before anything was sent, changes nothing", async () => {
+    const { h, shelf, study } = await placed();
+    const { api } = h.admin;
+    const param = { id: h.books.dune };
+    for (let more = 1; more < 14; more += 1) {
+      await ok(
+        api.books[":id"].copies.$post({
+          param,
+          json: { locationId: shelf, format: "paperback" },
+        }),
+      );
+    }
+    await pullInto(h.db, api);
+    const onShelf = () => copiesAt(h.db, shelf).sort();
+    const copyIds = onShelf();
+    expect(copyIds).toHaveLength(14);
+
+    for (const locationId of [study, shelf]) {
+      moveCopies(
+        h.db,
+        h.actor,
+        copyIds.map((copyId) => ({ copyId, locationId })),
+      );
+    }
+    await offline(h);
+    expect(onShelf()).toEqual(copyIds);
+
+    await expectSynced(h);
+    expect(onShelf()).toEqual(copyIds);
+    expect(listRefused(h.db)).toEqual([]);
   });
 
   test("of a copy deleted meanwhile is listed as not sent", async () => {
