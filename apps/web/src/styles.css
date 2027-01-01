@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/*
+ * Shown until Hanken Grotesk has loaded. Arial is as wide, the system's font is
+ * not, and lines would break anew. Only for the letters that Hanken Grotesk
+ * has: Greek and Cyrillic ones stay in the system's font.
+ */
+@font-face {
+  font-family: "Hanken Grotesk Stand-in";
+  src: local("Arial");
+  unicode-range: U+20-17F, U+2013-2026;
+}
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
@@ -35,7 +46,8 @@
   /* The text above the player's controls; the page and the toasts keep clear of it. */
   --spacing-read-along: min(420px, 50dvh);
 
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-sans:
+    "Hanken Grotesk Variable", "Hanken Grotesk Stand-in", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 
   /*

@@ -76,6 +76,39 @@ for (const { path, late, role, name, subtitle } of [
   });
 }
 
+// Hanken Grotesk has no tabular figures to switch on: its usual ones have to
+// share one width, or a running time and a column of numbers would dance.
+test("the small text is in Hanken Grotesk, with figures of one width", async ({
+  page,
+}) => {
+  await page.goto("/setup");
+  const { loaded, widths } = await page.evaluate(async () => {
+    const weights = [400, 500, 600];
+    const faces = await Promise.all(
+      weights.map((weight) =>
+        document.fonts.load(`${weight} 100px Hanken Grotesk Variable`),
+      ),
+    );
+    const figure = document.body.appendChild(document.createElement("span"));
+    figure.style.position = "absolute";
+    figure.style.fontSize = "100px";
+    const widthOf = (text: string, weight: number) => {
+      figure.style.fontWeight = String(weight);
+      figure.textContent = text;
+      return figure.getBoundingClientRect().width.toFixed(1);
+    };
+    return {
+      loaded: faces.every((face) => face.length > 0),
+      widths: weights.map(
+        (weight) =>
+          new Set([..."0123456789"].map((text) => widthOf(text, weight))).size,
+      ),
+    };
+  });
+  expect(loaded).toBe(true);
+  expect(widths).toEqual([1, 1, 1]);
+});
+
 /** The phone page must fit its width: nothing may push it sideways. */
 async function expectNoSidewaysScroll(page: Page) {
   const fits = await page.evaluate(

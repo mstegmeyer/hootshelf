@@ -1,4 +1,4 @@
-import "@fontsource-variable/inter";
+import "@fontsource-variable/hanken-grotesk";
 import "@fontsource-variable/literata";
 import "./styles.css";
 import "./i18n";
