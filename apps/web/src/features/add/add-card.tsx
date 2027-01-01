@@ -149,11 +149,16 @@ export function AddCard({
   const choice = useRef<HTMLDivElement>(null);
   const match = which.likely.find(({ book }) => book.id === chosen) ?? null;
   const [genreId, setGenreId] = useState(candidate?.genreId ?? "");
-  const [series, setSeries] = useState<SeriesChoice | null>(
-    () => candidate && fromCandidate(candidate).series,
-  );
+  // An audiobook's files bring their series with them, also one that is new.
+  const fileSeries = file?.kind === "audiobook" ? candidate?.series : null;
+  const [series, setSeries] = useState<SeriesChoice | null>(() => {
+    if (fileSeries && !fileSeries.id) return { name: fileSeries.name };
+    return candidate && fromCandidate(candidate).series;
+  });
   const [position, setPosition] = useState(
-    candidate?.series?.id ? candidate.series.position : null,
+    fileSeries || candidate?.series?.id
+      ? (candidate?.series?.position ?? null)
+      : null,
   );
   /** What stands in the fields of a book typed by hand, as JSON. */
   const [draft, setDraft] = useState("");

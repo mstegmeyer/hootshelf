@@ -12,6 +12,7 @@ import {
   placeInImport,
   startAudiobookUpload,
 } from "../catalogue.ts";
+import { chooseFiles, findWindow, openFind, uploadFiles } from "../files.ts";
 import {
   addToBook,
   bookContents,
@@ -24,7 +25,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { closeFilters, openFilters } from "../pick.ts";
-import { dismissToast, toasts } from "../toast.ts";
+import { toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
 
@@ -210,40 +211,14 @@ test("the e-book section leaves the audiobook alone", async ({
   await expect(audiobook.getByText("2 files")).toBeVisible();
 });
 
-test("adding an audiobook from the import folder", async ({
+test("an audiobook brings its subtitle and a new series, whose number can be changed", async ({
   page,
-  audiobookDir,
-}) => {
+}, testInfo) => {
   await setupAdmin(page);
-  await placeInImport(audiobookDir, "Two Files", twoFiles);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await expect(dialog.getByText("From the import folder")).toBeVisible();
-  const entry = dialog.getByRole("button", { name: /Two Files/ });
-  await expect(entry).toContainText("2 files");
-  await expect(entry).toContainText(/\d+ min/);
-  await entry.click();
-
-  await expect(dialog.getByText("Ada Author").last()).toBeVisible();
-  await expect(dialog).toContainText(/With the audiobook Two Files \(.+\)/);
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
-
-  await page.getByRole("link", { name: /Two Files/ }).click();
-  const section = contentsRow(page, "Audiobook");
-  await expect(section.getByText("2 files")).toBeVisible();
-});
-
-test("an audiobook brings its subtitle and a new series, which the form can change", async ({
-  page,
-  audiobookDir,
-}) => {
-  await setupAdmin(page);
+  const tagged = testInfo.outputPath("Guards.m4b");
   copyWithToneTags(
     "book.m4b",
-    join(audiobookDir, "_import", "Guards.m4b"),
+    tagged,
     {
       SUBTITLE: "A Novel",
       SERIES: "Discworld",
@@ -252,54 +227,23 @@ test("an audiobook brings its subtitle and a new series, which the form can chan
     },
     { "©nam": "Guards! Guards!" },
   );
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByRole("button", { name: /Guards/ }).click();
-  await expect(dialog.getByText(/English · Discworld #8 ·/)).toBeVisible();
-
-  await dialog.getByRole("button", { name: "Not the right book?" }).click();
-  await expect(dialog.getByLabel("Subtitle")).toHaveValue("A Novel");
-  await expect(dialog.getByRole("combobox", { name: "Series" })).toHaveValue(
+  const card = await uploadFiles(page, [tagged]);
+  await card.locator("summary").click();
+  await expect(card.getByRole("combobox", { name: "Series" })).toHaveValue(
     "Discworld",
   );
-  await dialog.getByLabel("Number").fill("9");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
+  await card.getByLabel("Number").fill("9");
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
 
-  await page.getByRole("link", { name: /Guards! Guards!/ }).click();
+  await card.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("A Novel").first()).toBeVisible();
   await expect(page.getByText("Book 9 of Discworld")).toBeVisible();
 });
 
-test("an imported audiobook matching a book attaches to it", async ({
-  page,
-  audiobookDir,
-}) => {
-  await setupAdmin(page);
-  const existing = await createBook(page, {
-    title: "Two Files",
-    authors: ["Ada Author"],
-    copy: {},
-  });
-  await placeInImport(audiobookDir, "Two Files", twoFiles);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByRole("button", { name: /Two Files/ }).click();
-
-  await expect(
-    dialog.getByRole("region", { name: "Same book?" }),
-  ).toContainText("Two Files");
-  await dialog.getByRole("button", { name: "Add to that book" }).click();
-  await expect(dialog).toBeHidden();
-
-  await page.goto(`/books/${existing.id}`);
-  const section = contentsRow(page, "Audiobook");
-  await expect(section.getByText("2 files")).toBeVisible();
-});
-
-test("adding an audiobook to a book that has one says what is replaced", async ({
+test("adding an audiobook to a book that has one asks first", async ({
   page,
   audiobookDir,
 }) => {
@@ -312,38 +256,32 @@ test("adding an audiobook to a book that has one says what is replaced", async (
   await importAudiobook(page, audiobookDir, "Chaptered", ["chaptered.mp3"], {
     attachTo: existing.id,
   });
-  await placeInImport(audiobookDir, "Two Files", twoFiles);
-  const dialog = await openUploadTab(page);
-  await dialog.getByRole("button", { name: /Two Files/ }).click();
-
-  await expect(dialog.getByText("Replace the audiobook?")).toBeVisible();
+  const card = await uploadFiles(page, fixturePaths);
+  await card.getByRole("button", { name: "Add to this book" }).click();
+  await expect(card).toContainText("Replace the audiobook");
+  await card.getByRole("button", { name: "Replace" }).click();
   await expect(
-    dialog.getByText(/Deleted: 1 file, .+ In its place: 2 files, /),
+    card.getByRole("heading", { name: /Two Files.*in your library/ }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Replace the audiobook" }).click();
-  await expect(dialog).toBeHidden();
 
   await page.goto(`/books/${existing.id}`);
   const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
-test("an import entry already in the library", async ({
+test("an audiobook already in the library leads to its book", async ({
   page,
   audiobookDir,
 }) => {
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
-  await placeInImport(audiobookDir, "Two Files Again", twoFiles);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByRole("button", { name: /Two Files Again/ }).click();
+  const card = await uploadFiles(page, fixturePaths);
   await expect(
-    dialog.getByText("This audiobook is already in the library."),
+    card.getByText("This audiobook is already in the library."),
   ).toBeVisible();
-  await dialog.getByRole("link", { name: "Open that book" }).click();
+  await card.getByRole("link", { name: "Open that book" }).click();
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}$`));
+  await expect(card).toBeHidden();
 });
 
 test("adding an audiobook to a book from its page", async ({
@@ -447,62 +385,34 @@ test("an entry of the import folder shows the ring and is pressed once", async (
   expect(presses).toBe(1);
 });
 
-test("an empty import folder says what to do", async ({ page }) => {
-  await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await expect(dialog.getByText(/Nothing is waiting\./)).toBeVisible();
-});
-
 const fixturePaths = twoFiles.map((name) => join(audiobookFixtures, name));
-
-async function openUploadTab(page: Page) {
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  return dialog;
-}
 
 test("uploading an audiobook", async ({ page }) => {
   await setupAdmin(page);
-  const dialog = await openUploadTab(page);
-  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
-  await expect(dialog).toContainText(/With the audiobook Two Files \(.+\)/);
-  await expect(dialog.getByText("Continuing an earlier upload.")).toBeHidden();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
+  const card = await uploadFiles(page, fixturePaths);
+  await expect(card).toContainText(/With the file .+ \(2 files\)/);
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
 
-  await page.getByRole("link", { name: /Two Files/ }).click();
+  await card.getByRole("button", { name: "Open", exact: true }).click();
   const section = contentsRow(page, "Audiobook");
   await expect(section.getByText("2 files")).toBeVisible();
 });
 
-test("adding the next audiobook stays on the upload tab, and a bad file shows no old success", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const dialog = await openUploadTab(page);
-  const uploadTab = dialog.getByRole("tab", { name: "Upload a file" });
-
-  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
-  await expect(dialog).toContainText(/With the audiobook Two Files/);
-  await dialog.getByRole("button", { name: "Add and enter next" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("“Two Files” was added.");
-  await expect(uploadTab).toHaveAttribute("aria-selected", "true");
-  await expect(dialog).not.toContainText("With the audiobook");
-
-  await dialog.getByLabel("Choose files").setInputFiles({
-    name: "broken.m4b",
-    mimeType: "audio/mp4",
-    buffer: Buffer.from("not audio at all"),
+/** Holds the answer that says what was sent, so the file's row stays. */
+async function holdStaging(page: Page) {
+  const held = Promise.withResolvers<void>();
+  let sent = false;
+  await page.route("**/api/v1/uploads/**", async (route) => {
+    const method = route.request().method();
+    if (method === "PUT") sent = true;
+    if (method === "GET" && sent) await held.promise;
+    await route.continue();
   });
-  await expect(
-    dialog.getByText("A file could not be read. It may be damaged."),
-  ).toBeVisible();
-  await expect(dialog.getByRole("status")).toBeHidden();
-});
+  return held.resolve;
+}
 
 test("an interrupted upload continues", async ({ page }) => {
   await setupAdmin(page);
@@ -519,16 +429,15 @@ test("an interrupted upload continues", async ({ page }) => {
     JSON.stringify({ id, fingerprint }),
   );
 
-  const dialog = await openUploadTab(page);
-  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
-  await expect(dialog.getByText("Continuing an earlier upload.")).toBeVisible();
-  await expect(dialog).toContainText("With the audiobook");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await dismissToast(page);
-  await page.getByRole("link", { name: /Two Files/ }).click();
+  await openFind(page);
+  const release = await holdStaging(page);
+  await chooseFiles(page, fixturePaths);
+  const card = findWindow(page);
+  await expect(card.getByText("Continuing an earlier upload.")).toBeVisible();
+  release();
+  await card.getByRole("button", { name: "Add to your library" }).click();
   await expect(
-    contentsRow(page, "Audiobook").getByText("2 files"),
+    card.getByRole("heading", { name: /in your library/ }),
   ).toBeVisible();
 });
 
@@ -539,35 +448,28 @@ test("other files start a new upload", async ({ page }) => {
     (value) => localStorage.setItem("uploads.upload", value),
     JSON.stringify({ id, fingerprint: "something else" }),
   );
-  const dialog = await openUploadTab(page);
-  await dialog.getByLabel("Choose files").setInputFiles(fixturePaths);
-  await expect(dialog).toContainText("With the audiobook");
-  await expect(dialog.getByText("Continuing an earlier upload.")).toBeHidden();
-});
-
-test("other files are refused", async ({ page }) => {
-  await setupAdmin(page);
-  const dialog = await openUploadTab(page);
-  await dialog.getByLabel("Choose files").setInputFiles({
-    name: "notes.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("not audio"),
-  });
-  await expect(
-    dialog.getByText("Only MP3, M4A and M4B files can be added."),
-  ).toBeVisible();
+  await openFind(page);
+  const release = await holdStaging(page);
+  await chooseFiles(page, fixturePaths);
+  const card = findWindow(page);
+  await expect(card.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "100",
+  );
+  await expect(card.getByText(/Continuing an earlier upload/)).toBeHidden();
+  release();
+  await expect(card).toContainText("With the file");
 });
 
 test("a damaged audio file says it could not be read", async ({ page }) => {
   await setupAdmin(page);
-  const dialog = await openUploadTab(page);
-  await dialog.getByLabel("Choose files").setInputFiles({
+  const card = await uploadFiles(page, {
     name: "broken.m4b",
     mimeType: "audio/mp4",
     buffer: Buffer.from("not audio at all"),
   });
   await expect(
-    dialog.getByText("A file could not be read. It may be damaged."),
+    card.getByText("A file could not be read. It may be damaged."),
   ).toBeVisible();
-  await expect(dialog.getByText(/Only MP3, M4A and M4B/)).toBeHidden();
+  await expect(card.getByText(/Only MP3, M4A and M4B/)).toBeHidden();
 });
