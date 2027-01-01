@@ -23,6 +23,7 @@ import {
   moveWanted,
   removeBooks,
   removeProgress,
+  reopenLoan,
   returnLoan,
   setReadingStatus,
   setReview,
@@ -70,6 +71,7 @@ import {
   tablesOf,
 } from "./test/fixture.ts";
 import { setupWanting } from "./test/queue-setup.ts";
+import { todayNeeds } from "./today.ts";
 import { subscribe } from "./version.ts";
 import { linksAreOff } from "./wishlist-links.ts";
 
@@ -784,6 +786,17 @@ describe("changes overtaken elsewhere", () => {
     expect(listLoans(h.db, "returned").items).toEqual([
       expect.objectContaining({ id: h.hobbitLoan, endedOn: "2026-11-10" }),
     ]);
+    expect(todayNeeds(h.db, "2026-12-31")).toEqual([]);
+
+    // "Undo" of one's own return must not open the other person's.
+    expect(() =>
+      reopenLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        endedOn: "2026-11-20",
+      }),
+    ).toThrow(expect.objectContaining({ code: "returned" }));
+    expect(waitingCount(h.db)).toBe(0);
+    expect(listLoans(h.db, "returned").items).toHaveLength(1);
   });
 });
 

@@ -35,13 +35,13 @@ export function useReturnLoan({
   const loanId = loan.id;
   return useAction({
     run: async () => {
-      queueChange((db, actor) =>
-        returnLoan(db, actor, { loanId, endedOn: todayIso() }),
-      );
+      const endedOn = todayIso();
+      queueChange((db, actor) => returnLoan(db, actor, { loanId, endedOn }));
       onReturned();
+      return endedOn;
     },
-    undo: async () => {
-      queueChange((db, actor) => reopenLoan(db, actor, { loanId }));
+    undo: async (endedOn) => {
+      queueChange((db, actor) => reopenLoan(db, actor, { loanId, endedOn }));
       onTakenBack?.();
     },
     settled: onOver,

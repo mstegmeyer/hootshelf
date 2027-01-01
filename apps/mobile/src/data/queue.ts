@@ -1438,28 +1438,33 @@ function forgettableReturn(db: LocalDb, userId: string, loanId: string) {
 /**
  * Takes a loan marked returned back to lent out or borrowed. A return that was
  * never sent is forgotten; otherwise this is the web's "Edit loan" clearing the
- * return day.
+ * return day. Refused when the loan has another end than `endedOn`, the day of
+ * one's own return: then somebody else returned it.
  */
 export function reopenLoan(
   db: LocalDb,
   actor: Actor,
-  input: { loanId: string },
+  { loanId, endedOn }: { loanId: string; endedOn?: string },
 ) {
   const isForgotten = db.transaction((tx) => {
-    const change = forgettableReturn(tx, actor.userId, input.loanId);
+    const change = forgettableReturn(tx, actor.userId, loanId);
     if (!change) return false;
     takeOut(tx, change);
     // Another end came from the server: somebody else returned it too.
     tx.update(loan)
       .set({ endedOn: null })
-      .where(
-        and(eq(loan.id, input.loanId), eq(loan.endedOn, change.intent.endedOn)),
-      )
+      .where(and(eq(loan.id, loanId), eq(loan.endedOn, change.intent.endedOn)))
       .run();
     return true;
   });
   if (isForgotten) dataChanged();
-  else editLoan(db, actor, { ...input, endedOn: null });
+  const now = db
+    .select({ endedOn: loan.endedOn })
+    .from(loan)
+    .where(eq(loan.id, loanId))
+    .get()?.endedOn;
+  if (endedOn && now && now !== endedOn) throw new LocalRefusal("returned");
+  if (!isForgotten) editLoan(db, actor, { loanId, endedOn: null });
 }
 
 /** The tables removing books writes to. */

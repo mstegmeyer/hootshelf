@@ -819,7 +819,12 @@ describe("chains made offline", () => {
     );
     // A pull that came although the return still waits behind something held.
     await pullInto(h.db, h.admin.api);
-    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(() =>
+      reopenLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        endedOn: "2026-11-15",
+      }),
+    ).toThrow(expect.objectContaining({ code: "returned" }));
     expect(waitingCount(h.db)).toBe(0);
     expect(openLoan(h)).toBeUndefined();
     await expectSynced(h);
