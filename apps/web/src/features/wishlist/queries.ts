@@ -22,13 +22,21 @@ export const sharedWishlistQuery = (token: string) =>
     gcTime: 0,
   });
 
+const fetchWishlistLink = () => unwrap(api.reading["wishlist-link"].$get());
+
 export const wishlistLinkQuery = queryOptions({
   queryKey: queryKeys.reading.wishlistLink(),
-  queryFn: () => unwrap(api.reading["wishlist-link"].$get()),
+  queryFn: fetchWishlistLink,
 });
 
 export const createWishlistLink = () =>
   unwrap(api.reading["wishlist-link"].$post());
+
+/** The link there is, which another device may have made, or else a new one. */
+export async function openWishlistLink() {
+  const { token } = await fetchWishlistLink();
+  return token ? { token } : createWishlistLink();
+}
 
 export const removeWishlistLink = (init: RequestInit) =>
   unwrap(api.reading["wishlist-link"].$delete({}, { init }));

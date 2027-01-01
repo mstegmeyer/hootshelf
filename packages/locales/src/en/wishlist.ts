@@ -49,6 +49,8 @@ const wishlist = {
     copied: "Copied",
     send: "Send",
     made: "New link",
+    loading: "Loading…",
+    newAddress: "Switched on again, it gets a new address.",
     isNew: "This is the new link.",
   },
   mark: {

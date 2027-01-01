@@ -51,6 +51,8 @@ export default {
     copied: "Kopiert",
     send: "Senden",
     made: "Neuer Link",
+    loading: "Wird geladen …",
+    newAddress: "Schaltest du ihn wieder ein, bekommt er eine neue Adresse.",
     isNew: "Das ist der neue Link.",
   },
   mark: {

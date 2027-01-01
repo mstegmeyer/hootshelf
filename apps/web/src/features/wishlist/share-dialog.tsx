@@ -1,7 +1,13 @@
 import { isHomeOnlyAddress, wishlistText } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Ellipsis, List, Share as ShareIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -21,13 +27,14 @@ import { HeldRow } from "../../components/ui/held-row";
 import { Switch } from "../../components/ui/switch";
 import { useAction } from "../../components/ui/use-action";
 import { cn } from "../../lib/cn";
-import { type HeldKey, useHeld } from "../../lib/held";
+import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld } from "../../lib/query-keys";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { heldBook } from "../books/removal";
 import { useIsCleared } from "../reading/clear-status";
 import {
   createWishlistLink,
+  openWishlistLink,
   removeWishlistLink,
   wishlistBooksQuery,
   wishlistLinkQuery,
@@ -53,29 +60,58 @@ export function ShareWishlistDialog({ onClose }: { onClose: () => void }) {
 
 /** The wishes that are not being removed, in the order others see them. */
 export function useOwnWishes() {
-  const { data } = useQuery(wishlistBooksQuery);
+  const { data, isError, fetchStatus, refetch } = useQuery(wishlistBooksQuery);
   const { has } = useHeld();
   const isCleared = useIsCleared();
-  return data?.filter(
-    ({ id, book }) =>
-      !has(heldBook(book.id)) && !isCleared({ id, status: "want" }),
+  return {
+    wishes: data?.filter(
+      ({ id, book }) =>
+        !has(heldBook(book.id)) && !isCleared({ id, status: "want" }),
+    ),
+    failed: !data && (isError || fetchStatus === "paused"),
+    retry: () => void refetch(),
+  };
+}
+
+export function NotLoaded({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry(): void;
+}) {
+  const { t } = useTranslation("common");
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p role="alert" className={muted}>
+        {message}
+      </p>
+      <Button variant="secondary" size="small" onClick={onRetry}>
+        {t("errors.retry")}
+      </Button>
+    </div>
   );
 }
 
 /** The link to one's wishlist and the list as text. */
 export function ShareWishlist() {
   const { t } = useTranslation("wishlist");
-  const { t: tCommon } = useTranslation("common");
   const { has, hold, undo } = useHeld();
+  const { subscribe, sending } = useHeldDeletions();
+  // Sent, it can no longer be taken back.
+  const isSending = useSyncExternalStore(subscribe, () =>
+    sending().has(ownLink),
+  );
   const isGoing = has(ownLink);
   const queryClient = useQueryClient();
   // Asked again on every opening: an admin may have turned links off or on.
-  const { data: instance } = useQuery({ ...instanceQuery, staleTime: 0 });
+  const about = useQuery({ ...instanceQuery, staleTime: 0 });
+  const instance = about.data;
   const { data: session } = useQuery(sessionQuery);
   const linksOn = instance?.capabilities.wishlistLinks;
   const link = useQuery({ ...wishlistLinkQuery, enabled: linksOn === true });
   // Loaded up front: a browser only writes to the clipboard right on a click.
-  const wishes = useOwnWishes();
+  const { wishes, ...own } = useOwnWishes();
   const [failed, setFailed] = useState<"link" | "text">();
   const [confirming, setConfirming] = useState(false);
   const [isNew, setIsNew] = useState(false);
@@ -86,7 +122,7 @@ export function ShareWishlist() {
   const switchId = useId();
 
   const create = useMutation({
-    mutationFn: createWishlistLink,
+    mutationFn: openWishlistLink,
     networkMode: "always",
     onSuccess: ({ token }) =>
       queryClient.setQueryData(wishlistLinkQuery.queryKey, { token }),
@@ -139,15 +175,19 @@ export function ShareWishlist() {
     errorMessage: () => t("dialog.textNotCopied"),
   });
 
-  const textButton = text && (
-    <ActionButton
-      key="text"
-      action={copyText}
-      icon={<List aria-hidden size={16} />}
-      words={{ idle: t("dialog.copyText"), done: copied }}
-      variant="secondary"
-      size="small"
-    />
+  const textButton = own.failed ? (
+    <NotLoaded key="text" message={t("page.failedTitle")} onRetry={own.retry} />
+  ) : (
+    text && (
+      <ActionButton
+        key="text"
+        action={copyText}
+        icon={<List aria-hidden size={16} />}
+        words={{ idle: t("dialog.copyText"), done: copied }}
+        variant="secondary"
+        size="small"
+      />
+    )
   );
   const textFallback = failed === "text" && text && (
     <textarea
@@ -161,30 +201,43 @@ export function ShareWishlist() {
     />
   );
 
-  if (!instance) return null;
-  if (!linksOn) {
+  const asText = (
+    <>
+      <div className="flex flex-wrap gap-2">{textButton}</div>
+      <ActionReason action={copyText} />
+      {textFallback}
+    </>
+  );
+  if (instance && !linksOn) {
     return (
       <>
         <p className={body}>{t("dialog.linksOff")}</p>
-        <div className="flex flex-wrap gap-2">{textButton}</div>
-        <ActionReason action={copyText} />
-        {textFallback}
+        {asText}
       </>
     );
   }
-  if (link.isError && !link.data) {
+  if (!instance || !link.data) {
+    const asked = instance ? link : about;
     return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert" className={muted}>
-          {t("dialog.notLoaded")}
-        </p>
-        <Button variant="secondary" onClick={() => void link.refetch()}>
-          {tCommon("errors.retry")}
-        </Button>
-      </div>
+      <>
+        {asked.fetchStatus === "paused" ? (
+          <p role="status" className={muted}>
+            {t("dialog.offline")}
+          </p>
+        ) : asked.isError ? (
+          <NotLoaded
+            message={t("dialog.notLoaded")}
+            onRetry={() => void asked.refetch()}
+          />
+        ) : (
+          <p role="status" className={muted}>
+            {t("preview.loading")}
+          </p>
+        )}
+        {asText}
+      </>
     );
   }
-  if (!link.data) return null;
 
   return (
     <>
@@ -197,7 +250,7 @@ export function ShareWishlist() {
           id={switchId}
           ref={linkSwitch}
           checked={isOpen || create.isPending}
-          pending={create.isPending}
+          pending={create.isPending || isSending}
           // Safari does not focus a button that is clicked.
           onClick={(event) => event.currentTarget.focus()}
           onCheckedChange={(on) => {
@@ -216,7 +269,7 @@ export function ShareWishlist() {
         <HeldRow
           as="div"
           held={ownLink}
-          label={t("dialog.goingOff")}
+          label={`${t("dialog.goingOff")}. ${t("preview.newAddress")}`}
           focusAfter={() => linkField.current ?? linkSwitch.current}
           className="flex flex-col gap-1.5"
         >
@@ -292,10 +345,7 @@ export function ShareWishlist() {
       {confirming && (
         <NewLinkDialog
           onClose={() => setConfirming(false)}
-          onMade={() => {
-            setIsNew(true);
-            setConfirming(false);
-          }}
+          onMade={() => setIsNew(true)}
           closeFocus={() => more.current}
         />
       )}
@@ -321,20 +371,23 @@ function NewLinkDialog({
     run: async () => {
       const made = await createWishlistLink();
       queryClient.setQueryData(wishlistLinkQuery.queryKey, made);
+      onMade();
     },
     errorMessage: () => t("dialog.createFailed"),
   });
-  const made = useRef(onMade);
-  made.current = onMade;
+  // Once asked for, the old link is as good as gone: the answer is waited for.
+  const isAsking = action.phase === "pressed" || action.phase === "working";
+  const close = useRef(onClose);
+  close.current = onClose;
   const isMade = action.phase === "done";
   // Long enough to be seen.
   useEffect(() => {
     if (!isMade) return;
-    const timer = setTimeout(() => made.current(), 600);
+    const timer = setTimeout(() => close.current(), 600);
     return () => clearTimeout(timer);
   }, [isMade]);
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !isAsking && onClose()}>
       <DialogContent
         title={t("newLink.title")}
         describedBy={warning}
@@ -352,7 +405,11 @@ function NewLinkDialog({
             variant="danger"
           />
           <DialogClose asChild>
-            <Button ref={cancel} variant="secondary">
+            <Button
+              ref={cancel}
+              variant="secondary"
+              aria-disabled={isAsking || undefined}
+            >
               {tCommon("form.cancel")}
             </Button>
           </DialogClose>

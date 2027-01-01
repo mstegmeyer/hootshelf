@@ -50,6 +50,8 @@ export default {
     copied: "Copiado",
     send: "Enviar",
     made: "Enlace nuevo",
+    loading: "Cargando…",
+    newAddress: "Si lo vuelves a activar, tendrá una dirección nueva.",
     isNew: "Este es el enlace nuevo.",
   },
   mark: {
