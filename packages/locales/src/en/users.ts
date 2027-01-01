@@ -4,7 +4,10 @@ const users = {
   addTitle: "Add a user",
   addSubmit: "Add user",
   emailTaken: "A user with this email already exists.",
-  roles: { admin: "Admin", member: "Member" },
+  roles: {
+    admin: "Admin",
+    member: "Member",
+  },
   added: "Added {{date}}",
   resetPassword: "Reset password",
   resetTitle: "New password for {{name}}",
@@ -22,7 +25,6 @@ const users = {
   detailsAddress: "Address",
   detailsEmail: "Email",
   detailsPassword: "Password",
-  detailsCopy: "Copy",
   detailsCopied: "Sign-in details copied",
   detailsCopyFailed:
     "The sign-in details could not be copied. The text is selected, so copy it yourself.",
@@ -73,6 +75,7 @@ const users = {
     "The account of {{name}}, with reading history, stars, notes, bookmarks and wishlist, is deleted.",
   removeStays: "The books in the library, places and loans stay.",
   removeKeep: "Keep {{name}}",
+  copyAll: "Copy all",
   loadMore: "Load more",
   menu: "More for {{name}}",
   done: "Done",

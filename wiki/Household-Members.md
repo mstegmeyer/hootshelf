@@ -2,9 +2,10 @@
 
 The first person to open a new instance creates the admin account. After that
 there is no public sign-up: an admin adds everyone else under
-**Settings → Household** ("Add someone"), and the page shows the sign-in details to send them once. The
-password is not kept anywhere, so each person can change it in the
-web app under **Settings → You**.
+**Settings → Household** ("Add someone"): enter a name and an e-mail address. A
+password is made for them, or you choose it yourself, and the page shows the
+sign-in details to send them once. The password is not kept anywhere, and each
+person can change it in the web app under **Settings → You**.
 
 Everything in the library is shared by the household: books, copies, places
 and loans. Reading status, progress and statistics are kept per person, but they

@@ -6,7 +6,7 @@ import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { Section } from "../account/section";
 import { useSettingsTitle } from "../settings/settings-title";
-import { AddUserDialog } from "./add-user-dialog";
+import { AddUser } from "./add-user";
 import { DefaultLanguage } from "./default-language";
 import { usersQuery } from "./queries";
 import { ResetPasswordDialog } from "./reset-password-dialog";
@@ -69,9 +69,7 @@ export function UsersPage() {
         <LoadMore list={users} className="mx-auto flex">
           {t("loadMore")}
         </LoadMore>
-        <div className="self-start">
-          <AddUserDialog />
-        </div>
+        <AddUser />
       </Section>
       <Section title={t("everyone")}>
         <div>

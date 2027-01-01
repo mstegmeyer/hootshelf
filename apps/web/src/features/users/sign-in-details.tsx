@@ -1,5 +1,5 @@
 import { generatePassword } from "@hootshelf/core";
-import { Copy, Eye, EyeOff, WandSparkles } from "lucide-react";
+import { Copy, Eye, EyeOff, Send, WandSparkles } from "lucide-react";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -108,15 +108,17 @@ export function PasswordField({
  * kept nowhere else.
  */
 export function SignInDetails({
+  name,
   email,
   password,
   onDone,
 }: {
+  name: string;
   email: string;
   password: string;
   onDone: () => void;
 }) {
-  const { t } = useTranslation("users");
+  const { t } = useTranslation(["users", "common"]);
   const toast = useToast();
   const messageId = useId();
   const message = useRef<HTMLTextAreaElement>(null);
@@ -141,6 +143,9 @@ export function SignInDetails({
     }
   };
 
+  // Not every browser can hand a text to another app.
+  const send = () => void navigator.share({ text }).catch(() => {});
+
   const rows = [
     { label: t("detailsAddress"), value: address },
     { label: t("detailsEmail"), value: email },
@@ -149,7 +154,7 @@ export function SignInDetails({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm">{t("detailsIntro")}</p>
+      <p className="text-sm">{t("signsInNow", { name })}</p>
       <dl className="flex flex-col gap-3 rounded-lg border border-border bg-raised p-4">
         {rows.map((row) => (
           <div key={row.label} className="flex min-w-0 flex-col gap-0.5">
@@ -181,12 +186,21 @@ export function SignInDetails({
           />
         </div>
       )}
-      <DialogFooter>
-        <Button onClick={onDone}>{t("done")}</Button>
+      <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={copy} autoFocus>
           <Copy aria-hidden size={16} />
-          {t("detailsCopy")}
+          {t("copyAll")}
         </Button>
+        {"share" in navigator && (
+          <Button variant="secondary" onClick={send}>
+            <Send aria-hidden size={16} />
+            {t("common:action.send")}
+          </Button>
+        )}
+      </div>
+      <p className="text-ink-muted text-sm">{t("shownOnce")}</p>
+      <DialogFooter>
+        <Button onClick={onDone}>{t("sent")}</Button>
       </DialogFooter>
     </div>
   );

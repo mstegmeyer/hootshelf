@@ -6,7 +6,10 @@ export default {
   addTitle: "Gebruiker toevoegen",
   addSubmit: "Toevoegen",
   emailTaken: "Er is al een gebruiker met dit e-mailadres.",
-  roles: { admin: "Beheerder", member: "Lid" },
+  roles: {
+    admin: "Beheerder",
+    member: "Lid",
+  },
   added: "Sinds {{date}}",
   resetPassword: "Nieuw wachtwoord",
   resetTitle: "Nieuw wachtwoord voor {{name}}",
@@ -24,7 +27,6 @@ export default {
   detailsAddress: "Adres",
   detailsEmail: "E-mail",
   detailsPassword: "Wachtwoord",
-  detailsCopy: "Kopiëren",
   detailsCopied: "Inloggegevens gekopieerd",
   detailsCopyFailed:
     "De inloggegevens konden niet worden gekopieerd. De tekst is geselecteerd, dus je kunt die zelf kopiëren.",
@@ -75,6 +77,7 @@ export default {
     "Het account van {{name}} wordt verwijderd, met leesgeschiedenis, sterren, notities, bladwijzers en verlanglijst.",
   removeStays: "De boeken in de bibliotheek, plaatsen en uitleningen blijven.",
   removeKeep: "{{name}} houden",
+  copyAll: "Alles kopiëren",
   loadMore: "Meer laden",
   menu: "Meer voor {{name}}",
   done: "Klaar",

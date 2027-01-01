@@ -88,6 +88,7 @@ Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
 - **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
 - **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
+- **Web app:** adding someone who can sign in takes a name and an e-mail address.
 
 ## 1.2.1
 
