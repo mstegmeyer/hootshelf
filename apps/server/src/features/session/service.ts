@@ -9,6 +9,7 @@ import type { Db } from "../../db/client.ts";
 import { user } from "../../db/schema.ts";
 import { assertChangeable } from "../demo/locks.ts";
 import { revokeKeys } from "../users/service.ts";
+import { phoneAgent } from "./phones.ts";
 
 export type SessionUser = {
   id: string;
@@ -116,6 +117,8 @@ export async function signInWithEmail(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // Only apps ask for a token; this is how their sessions are told apart.
+  if (input.token) headers.set("user-agent", phoneAgent);
   const url = new URL("/api/auth/sign-in/email", request.url);
   const authRequest = new Request(url.toString(), {
     method: "POST",
