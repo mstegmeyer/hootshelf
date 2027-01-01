@@ -27,6 +27,8 @@ import { type Ownership, ownershipJson } from "./ownership.tsx";
 // Adding a book, shared by the scanner, the Add sheet and the To add list,
 // as the web's add-book-flow.
 
+export { fromCandidate } from "../add/from-candidate.ts";
+
 /** A book found in the catalogues. */
 export type Candidate = InferResponseType<
   Api["metadata"]["isbn"][":isbn"]["$get"],
@@ -90,20 +92,6 @@ type Outcome = Omit<Added, "newBook" | "copyIds" | "files"> &
     statusKept?: boolean;
     statusNotSet?: boolean;
   };
-
-export const fromCandidate = (candidate: Candidate): BookPayload => ({
-  title: candidate.title,
-  subtitle: candidate.subtitle,
-  authors: candidate.authors,
-  description: candidate.description,
-  pageCount: candidate.pageCount,
-  publishedYear: candidate.publishedYear,
-  language: candidate.language,
-  genreId: candidate.genreId,
-  isbns: candidate.isbn13 ? [candidate.isbn13] : [],
-  coverUrl: candidate.coverUrl ?? undefined,
-  sources: candidate.sources,
-});
 
 /** Messages for the errors adding or editing a book can run into. */
 export function useBookErrorMessage() {

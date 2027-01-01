@@ -5,10 +5,17 @@ import {
   matchesToChoose,
   replacesExistingFile,
 } from "@hootshelf/core";
-import { router, Stack, useNavigation } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 import { listLocations } from "../../data/locations.ts";
 import { keepToAdd, removeToAdd } from "../../data/to-add.ts";
 import { useFormat } from "../../format.ts";
@@ -17,6 +24,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import {
+  type BookMatch,
   type BookPayload,
   type Candidate,
   fromCandidate,
@@ -51,7 +59,13 @@ import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useAction } from "../shell/use-action.ts";
 import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
-import { addOnce, bookKey, cardStanding, withMade } from "./adding.ts";
+import {
+  addFileOnce,
+  addOnce,
+  bookKey,
+  cardStanding,
+  withMade,
+} from "./adding.ts";
 import { ByHandHead, ByHandRest } from "./by-hand.tsx";
 import { EditionChoice } from "./edition-choice.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
@@ -135,9 +149,11 @@ export function AddCard({
 
   const [open, setOpen] = useState(false);
   const [genreId, setGenreId] = useState(candidate?.genreId ?? null);
-  const [series, setSeries] = useState(candidate?.series?.name ?? "");
+  const [series, setSeries] = useState(
+    candidate?.series?.name ?? byHand.seriesName ?? "",
+  );
   const [position, setPosition] = useState(
-    String(candidate?.series?.position ?? ""),
+    String(candidate?.series?.position ?? byHand.seriesPosition ?? ""),
   );
   const [note, setNote] = useState("");
   const [reading, setReading] = useState(false);
@@ -258,28 +274,38 @@ export function AddCard({
         note: ownership.kind === "library" && !file ? note.trim() : "",
         startedOn: reading && canRead ? today : undefined,
       };
-      const request: Save = match
-        ? {
-            kind: "match",
-            match,
-            isbn13: candidate?.isbn13 ?? null,
-            ...extras,
-          }
-        : {
-            kind: "create",
-            payload: payload(),
-            cover: candidate && coverChoice.pickedFor(candidate),
-            ...extras,
-          };
       const typed = form.payload();
-      const key = bookKey(
-        candidate ?? {
-          title: typed.title,
-          authors: typed.authors ?? [],
-          isbn13: typed.isbns?.[0] ?? null,
-        },
-      );
-      const sending = addOnce(key, () => flow.send(request), refreshCopy);
+      const looked = candidate ?? {
+        title: typed.title,
+        authors: typed.authors ?? [],
+        isbn13: typed.isbns?.[0] ?? null,
+      };
+      const sendTo = (to: BookMatch | null | undefined) => {
+        const request: Save = to
+          ? {
+              kind: "match",
+              match: to,
+              isbn13: candidate?.isbn13 ?? null,
+              ...extras,
+            }
+          : {
+              kind: "create",
+              payload: payload(),
+              cover: candidate && coverChoice.pickedFor(candidate),
+              ...extras,
+            };
+        return flow.send(request);
+      };
+      const sending = file
+        ? addFileOnce(
+            localDb,
+            userId,
+            looked,
+            file.id,
+            (made) => sendTo(match ?? made),
+            refreshCopy,
+          )
+        : addOnce(bookKey(looked), () => sendTo(match), refreshCopy);
       onSend?.(sending);
       // A card that is gone cannot say why it did not work.
       sending.catch((error: Error) => {
@@ -357,6 +383,18 @@ export function AddCard({
   /** What typing would be lost by a swipe over the card. */
   const typed = !candidate && (form.values !== untouched || note !== "");
 
+  // As the swipe: only "Cancel" drops what was typed.
+  useFocusEffect(
+    useCallback(() => {
+      if (!typed) return;
+      const held = BackHandler.addEventListener(
+        "hardwareBackPress",
+        () => true,
+      );
+      return () => held.remove();
+    }, [typed]),
+  );
+
   return (
     <>
       <Stack.Screen
@@ -398,7 +436,23 @@ export function AddCard({
               )}
             </View>
           ) : (
-            <ByHandHead form={form} />
+            <>
+              {(file?.coverUrl || byHand.coverUrl) && (
+                <View style={styles.head}>
+                  <BookCover
+                    id={form.values.isbns}
+                    title={form.values.title}
+                    authors={[]}
+                    thumbnailUrl={null}
+                    coverUrl={file?.coverUrl}
+                    previewUrl={file?.coverUrl ? null : byHand.coverUrl}
+                    size="grid"
+                    width={120}
+                  />
+                </View>
+              )}
+              <ByHandHead form={form} />
+            </>
           )}
           {file && (
             <View style={styles.file}>

@@ -1,18 +1,19 @@
-import { parseBookQuery } from "@hootshelf/core";
+import { isInLibrary, parseBookQuery } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import type { File } from "expo-file-system";
 import { router, useNavigation } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import {
-  type BookPayload,
   type Candidate,
   lookupIsbn,
   type Staged,
   searchCatalogues,
 } from "../books/add-book-flow.ts";
+import { BookCover } from "../books/book-cover.tsx";
 import {
   discard,
   discardUpload,
@@ -32,6 +33,7 @@ import { Field, SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { AddCard, type Start } from "./add-card.tsx";
+import { byHandFrom } from "./from-candidate.ts";
 import { Waiting } from "./waiting.tsx";
 
 /** A card closed while the file was still on its way: nothing is kept of it. */
@@ -164,26 +166,22 @@ export function FileScreen({ locationId }: { locationId?: string }) {
     <Waiting>
       {staged ? (
         <Identify file={staged} onStart={setStart} />
+      ) : upload.isPending ? (
+        <Sending name={name} share={share} />
       ) : (
         <>
-          {upload.isPending ? (
-            <Sending name={name} share={share} />
-          ) : (
-            <>
-              <UploadError
-                error={upload.error}
-                onOpenBook={(bookId) => {
-                  router.dismissAll();
-                  openBook(rootPath.library, bookId);
-                }}
-              />
-              <SecondaryButton
-                label={t("books:upload.chooseFile")}
-                onPress={() => void choose()}
-              />
-              <Text style={rows.muted}>{t("books:upload.hint")}</Text>
-            </>
-          )}
+          <UploadError
+            error={upload.error}
+            onOpenBook={(bookId) => {
+              router.dismissAll();
+              openBook(rootPath.library, bookId);
+            }}
+          />
+          <SecondaryButton
+            label={t("books:upload.chooseFile")}
+            onPress={() => void choose()}
+          />
+          <Text style={rows.muted}>{t("books:upload.hint")}</Text>
         </>
       )}
     </Waiting>
@@ -229,7 +227,7 @@ function Identify({
         : searchCatalogues(asked.text);
     },
   });
-  const byHand: Partial<BookPayload> = { title: file.candidate?.title ?? "" };
+  const byHand = byHandFrom(file.candidate);
   return (
     <>
       <Text style={themedRow.name}>{t("upload.identify")}</Text>
@@ -252,31 +250,68 @@ function Identify({
         <Text style={themedRow.muted}>{t("lookup.noResults")}</Text>
       )}
       {search.data?.map((candidate, index) => (
-        <Pressable
+        <FileResult
           // Replaced as a whole, and nothing else tells two results apart.
           // biome-ignore lint/suspicious/noArrayIndexKey: see above
           key={index}
-          accessibilityRole="button"
+          candidate={candidate}
           onPress={() => onStart({ candidate })}
-          style={themedRow.result}
-        >
-          <Text style={themedRow.name}>{candidate.title}</Text>
-          <Text style={themedRow.muted}>
-            {[
-              candidate.authors.join(", "),
-              candidate.publisher,
-              candidate.publishedYear,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </Text>
-        </Pressable>
+        />
       ))}
       <TextButton
         label={t("lookup.enterByHand")}
         onPress={() => onStart({ byHand })}
       />
     </>
+  );
+}
+
+/** A result, told apart from others by what its edition states. */
+function FileResult({
+  candidate,
+  onPress,
+}: {
+  candidate: Candidate;
+  onPress: () => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("books");
+  const format = useFormat();
+  const edition = [
+    candidate.publisher,
+    candidate.format && t(`copies.formats.${candidate.format}`),
+    candidate.language && format.language(candidate.language),
+  ].filter(Boolean);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={styles.result}
+    >
+      <BookCover
+        id={candidate.isbn13 ?? candidate.title}
+        title={candidate.title}
+        authors={candidate.authors}
+        thumbnailUrl={null}
+        previewUrl={candidate.coverPreviewUrl}
+        size="spine"
+        width={44}
+      />
+      <View style={styles.resultText}>
+        <Text style={styles.name}>{candidate.title}</Text>
+        <Text style={styles.muted}>
+          {[candidate.authors.join(", "), candidate.publishedYear]
+            .filter(Boolean)
+            .join(", ")}
+        </Text>
+        {edition.length > 0 && (
+          <Text style={styles.muted}>{edition.join(", ")}</Text>
+        )}
+        {isInLibrary(candidate) && (
+          <Text style={styles.name}>{t("add.inYourLibrary")}</Text>
+        )}
+      </View>
+    </Pressable>
   );
 }
 
@@ -300,8 +335,12 @@ const themedStyles = themed((colors) =>
     },
     name: { fontSize: 15, lineHeight: 20, color: colors.ink },
     muted: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    resultText: { flex: 1 },
     result: {
-      minHeight: 56,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 84,
       paddingVertical: 8,
       borderTopWidth: 1,
       borderTopColor: colors.border,

@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { removeBooks } from "../../data/queue.ts";
 import { setup } from "../../data/test/queue-setup.ts";
 import {
+  addFileOnce,
   addOnce,
   bookKey,
   cardStanding,
@@ -40,6 +41,51 @@ describe("a book being added", () => {
     copied.done();
     await copied.promise;
     expect(isAdding("key")).toBe(false);
+    expect(madeSince(0)).toEqual(["a"]);
+  });
+
+  test("gets a file once it is there, not a second book", async () => {
+    forgetAdding();
+    const h = await setup();
+    const sent = later();
+    const plain = addOnce(
+      bookKey(found),
+      async () => {
+        await sent.promise;
+        return { bookId: h.books.momo };
+      },
+      async () => {},
+    );
+    const send = vi.fn(async () => ({ bookId: h.books.momo }));
+    const file = addFileOnce(
+      h.db,
+      h.admin.id,
+      found,
+      "f",
+      send,
+      async () => {},
+    );
+    expect(send).not.toHaveBeenCalled();
+    sent.done();
+    await plain;
+    await file;
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        book: expect.objectContaining({ id: h.books.momo }),
+      }),
+    );
+  });
+
+  test("with a file is what a plain add of it waits for", async () => {
+    forgetAdding();
+    const h = await setup();
+    const copied = later();
+    const send = vi.fn(async () => ({ bookId: "a" }));
+    await addFileOnce(h.db, h.admin.id, found, "f", send, () => copied.promise);
+    expect(send).toHaveBeenCalledWith(undefined);
+    expect(isAdding(bookKey(found))).toBe(true);
+    copied.done();
+    await vi.waitFor(() => expect(isAdding(bookKey(found))).toBe(false));
     expect(madeSince(0)).toEqual(["a"]);
   });
 

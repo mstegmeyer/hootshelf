@@ -53,24 +53,64 @@ export function addOnce<T extends { bookId: string }>(
   key: string,
   send: () => Promise<T>,
   copied: () => Promise<unknown>,
+  /** The book's key, where `key` is of something that goes with it. */
+  book = key,
 ): Promise<T> {
   const underWay = sending.get(key);
   if (underWay) return underWay as Promise<T>;
   const sent = send();
-  sending.set(key, sent);
+  const keys = [key, ...(sending.has(book) ? [] : [book])];
+  for (const taken of keys) sending.set(taken, sent);
   const free = () => {
-    if (sending.get(key) !== sent) return;
-    sending.delete(key);
-    changed();
+    const ours = keys.filter((taken) => sending.get(taken) === sent);
+    for (const taken of ours) sending.delete(taken);
+    if (ours.length > 0) changed();
   };
   sent.then(({ bookId }) => {
     count += 1;
-    made.set(key, { bookId, count });
+    made.set(book, { bookId, count });
     changed();
     copied().then(free, free);
   }, free);
   changed();
   return sent;
+}
+
+const free = (key: string) =>
+  new Promise<void>((resolve) => {
+    if (!sending.has(key)) return resolve();
+    const stop = subscribeAdding(() => {
+      if (sending.has(key)) return;
+      stop();
+      resolve();
+    });
+  });
+
+/**
+ * As `addOnce` for a book with a file, which is sent even while the book is on
+ * its way without it: once that is there, `send` is told of it, so that the
+ * file goes to it and no second book is made.
+ */
+export function addFileOnce<T extends { bookId: string }>(
+  db: LocalDb,
+  userId: string,
+  looked: Looked,
+  fileId: string,
+  send: (made?: BookMatch) => Promise<T>,
+  copied: () => Promise<unknown>,
+): Promise<T> {
+  const key = bookKey(looked);
+  const underWay = sending.has(key);
+  return addOnce(
+    `${key}\nfile:${fileId}`,
+    async () => {
+      if (!underWay) return send(undefined);
+      await free(key);
+      return send(withMade(db, userId, { ...looked, matches: [] }).matches[0]);
+    },
+    copied,
+    key,
+  );
 }
 
 /**
