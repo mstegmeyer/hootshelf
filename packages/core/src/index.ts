@@ -123,6 +123,7 @@ export {
 export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
+export { type MainAction, mainAction } from "./main-action.ts";
 export {
   type AudioPlace,
   type EpubPlace,
