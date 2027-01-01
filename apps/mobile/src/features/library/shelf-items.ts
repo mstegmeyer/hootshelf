@@ -12,13 +12,7 @@ export type StandKey = "withoutPlace" | "onDevices";
 export type ShelfItem =
   | { type: "room"; key: string; room: Room; open: boolean }
   | { type: "shelf"; key: string; room: Room; shelf: Shelf }
-  | {
-      type: "stand";
-      key: string;
-      stand: StandKey;
-      count: number;
-      open: boolean;
-    }
+  | { type: "stand"; key: string; stand: StandKey; open: boolean }
   | { type: "withoutPlace"; key: string; copies: ShelfCopy[] }
   | { type: "onDevices"; key: string; books: SpineBook[] };
 
@@ -61,22 +55,25 @@ export function shelfItems(
     ];
   });
 
-  const addStand = (stand: StandKey, count: number, content: ShelfItem) => {
-    if (count === 0) return;
+  const addStand = (stand: StandKey, content: ShelfItem) => {
     const open = !folded.has(stand);
-    items.push({ type: "stand", key: `room ${stand}`, stand, count, open });
+    items.push({ type: "stand", key: `room ${stand}`, stand, open });
     if (open) items.push(content);
   };
-  addStand("withoutPlace", withoutPlace.length, {
-    type: "withoutPlace",
-    key: "withoutPlace",
-    copies: withoutPlace,
-  });
-  addStand("onDevices", onDevices.length, {
-    type: "onDevices",
-    key: "onDevices",
-    books: onDevices,
-  });
+  if (withoutPlace.length > 0) {
+    addStand("withoutPlace", {
+      type: "withoutPlace",
+      key: "withoutPlace",
+      copies: withoutPlace,
+    });
+  }
+  if (onDevices.length > 0) {
+    addStand("onDevices", {
+      type: "onDevices",
+      key: "onDevices",
+      books: onDevices,
+    });
+  }
   return items;
 }
 
