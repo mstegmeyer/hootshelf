@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { createBook } from "../catalogue.ts";
 import { admin, createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
@@ -226,35 +225,4 @@ test("a link that saves keeps focus and sends once", async ({
   ).toBeVisible();
   expect(sent).toHaveLength(1);
   await bens.close();
-});
-
-test("a file field keeps focus while its file is uploaded and takes no other", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  const { release } = await holdChanges(page, "**/api/v1/uploads");
-  const field = dialog.getByLabel("EPUB or PDF file");
-  await field.focus();
-  await field.setInputFiles({
-    name: "book.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(buildEpub({ title: "Middlemarch" })),
-  });
-  await expect(field).toHaveAttribute("aria-disabled", "true");
-  await expect(field).toBeFocused();
-  let choosers = 0;
-  page.on("filechooser", () => {
-    choosers += 1;
-  });
-  await dialog.getByText("Choose file", { exact: true }).click({ force: true });
-  await page.waitForTimeout(500);
-  expect(choosers).toBe(0);
-
-  release();
-  await expect(dialog).toContainText("Found on the EPUB file");
-  await dialog.getByText("Choose file", { exact: true }).click();
-  await expect.poll(() => choosers).toBe(1);
 });

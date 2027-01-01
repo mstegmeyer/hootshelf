@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { audiobookFixtures, importAudiobook } from "../catalogue.ts";
+import { uploadFiles } from "../files.ts";
 import {
   contentsRow,
   expect,
@@ -345,10 +346,7 @@ test("a new version of an audiobook keeps the transcript it brings", async ({
 
 test("adding an audiobook with its transcript", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await dialog.getByLabel("Choose files").setInputFiles([
+  const card = await uploadFiles(page, [
     {
       name: "long.mp3",
       mimeType: "audio/mpeg",
@@ -356,10 +354,12 @@ test("adding an audiobook with its transcript", async ({ page }) => {
     },
     vtt("long.vtt"),
   ]);
-  await expect(dialog).toContainText("With the audiobook");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /in your library/ }),
+  ).toBeVisible();
 
+  await card.getByRole("button", { name: "Close" }).click();
   await searchLibrary(page, "waldern tiefer schnee");
   await expect(libraryLines(page)).toHaveCount(1);
   await expect(libraryLines(page)).toContainText("0:12");

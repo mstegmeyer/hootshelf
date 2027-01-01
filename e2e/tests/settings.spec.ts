@@ -235,12 +235,6 @@ test("a member sees only the own part of Files", async ({ page, context }) => {
   expect(
     asked.filter((url) => /uploads\/waiting|file-patterns/.test(url)),
   ).toEqual([]);
-
-  await page.goto("/library?add=true");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await dialog.getByRole("tab", { name: "Upload a file" }).click();
-  await expect(dialog.getByText("EPUB or PDF file")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: /Many files/ })).toHaveCount(0);
 });
 
 test("the files that wait on the server are counted", async ({
