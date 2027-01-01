@@ -186,7 +186,9 @@ export function SignInDetails({
           />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <p className="text-ink-muted text-sm">{t("shownOnce")}</p>
+      <DialogFooter>
+        <Button onClick={onDone}>{t("sent")}</Button>
         <Button variant="secondary" onClick={copy} autoFocus>
           <Copy aria-hidden size={16} />
           {t("copyAll")}
@@ -197,10 +199,6 @@ export function SignInDetails({
             {t("common:action.send")}
           </Button>
         )}
-      </div>
-      <p className="text-ink-muted text-sm">{t("shownOnce")}</p>
-      <DialogFooter>
-        <Button onClick={onDone}>{t("sent")}</Button>
       </DialogFooter>
     </div>
   );
