@@ -1247,23 +1247,29 @@ test("the button for a return fits on the phone, in German and with large text",
         page,
         "Als zurückgegeben markieren: Die unendliche Geschichte",
       );
-      await expect(back).toBeVisible();
+      // A book's page has one in its head and one at the copy.
+      await expect(back).toHaveCount(path === "/loans" ? 1 : 2);
       await page.evaluate((size) => {
         document.documentElement.style.fontSize = size;
       }, size);
-      expect(
-        await back.evaluate((el) => {
-          const { left, right } = el.getBoundingClientRect();
-          const row = el.closest("li")?.getBoundingClientRect();
-          return {
-            isCut:
-              el.scrollWidth > el.clientWidth ||
-              el.scrollHeight > el.clientHeight,
-            isOutside: !row || left < row.left || right > row.right,
-          };
-        }),
-        `${path} at ${size}`,
-      ).toEqual({ isCut: false, isOutside: false });
+      for (const each of await back.all()) {
+        await expect(each).toBeVisible();
+        expect(
+          await each.evaluate((el) => {
+            const { left, right } = el.getBoundingClientRect();
+            const row = (
+              el.closest("li") ?? document.body
+            ).getBoundingClientRect();
+            return {
+              isCut:
+                el.scrollWidth > el.clientWidth ||
+                el.scrollHeight > el.clientHeight,
+              isOutside: left < row.left || right > row.right,
+            };
+          }),
+          `${path} at ${size}`,
+        ).toEqual({ isCut: false, isOutside: false });
+      }
       const title = page
         .getByRole("link", { name: "Die unendliche Geschichte" })
         .filter({ visible: true });

@@ -323,6 +323,12 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await expect(removedCopy(page, leavesWithIt)).toBeVisible();
   for (const change of changes) await expect(change).toHaveCount(0);
   expect(await top()).toBe(before);
+  await button("More").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  for (const name of ["Edit details", "Choose cover"]) {
+    await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
   // Inert, which the locator does not know.
   await cover.click({ force: true });
   await cover.focus();

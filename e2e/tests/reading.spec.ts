@@ -1575,12 +1575,13 @@ for (const [label, status] of [
 ] as const) {
   test(`“${label}” wins over the last page typed`, async ({ page }) => {
     const { book, card } = await openAtPage60(page);
-    // Opening the menu saves the page; it is chosen while that is on its way.
-    await slowProgress(page);
     const seen = await watchFor(page, "as read", "You finished");
     await numberButton(page).click();
     await page.keyboard.type("300");
-    await chooseStatus(page, label);
+    await statusButton(page).click();
+    // Time in which the page must not finish the book under the menu.
+    await page.waitForTimeout(500);
+    await page.getByRole("menuitemradio", { name: label, exact: true }).click();
     await expect.poll(() => readThroughs(page, book.id)).toEqual([status]);
     await expectStatus(page, label);
     await expect
@@ -1590,6 +1591,17 @@ for (const [label, status] of [
     expect(await seen()).toEqual([]);
   });
 }
+
+test("the last page waits while the status menu is open", async ({ page }) => {
+  const { book } = await openAtPage60(page);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await statusButton(page).click();
+  await page.waitForTimeout(500);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["read"]);
+});
 
 test("“Want to read” over the last page keeps the review from before", async ({
   page,
@@ -1643,8 +1655,11 @@ test("“Abandoned” wins over a last page that the card does not show yet", as
   reloaded.resolve();
   await expectStatus(page, "Abandoned");
   await expect(card.getByRole("alert")).toHaveCount(0);
-  expect(await readThroughs(page, book.id)).toEqual(["abandoned"]);
-  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+  // The button shows the choice before it is saved, in two steps here.
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  await expect
+    .poll(() => loggedPlaces(page.request, book.id))
+    .toEqual([300, 60]);
 });
 
 for (const { name, label, value, endedOn, undone } of [
@@ -2436,6 +2451,61 @@ test("a finish after abandoning offers no undo", async ({ page }) => {
   ).toHaveCount(0);
 });
 
+test("the focus goes on to the button that takes the main one's place", async ({
+  page,
+}) => {
+  await openBook(page);
+  const button = (name: string) =>
+    page.getByRole("main").getByRole("button", { name, exact: true });
+  await button("Start reading").press("Enter");
+  await expect(button("Log pages")).toBeFocused();
+});
+
+test("the focus of the status Undo goes to the status button", async ({
+  page,
+}) => {
+  await openBook(page);
+  await chooseStatus(page, "Want to read");
+  await statusUndo(page).press("Enter");
+  await expectStatus(page, "Not set");
+  await expect(statusButton(page)).toBeFocused();
+});
+
+for (const [from, to] of [
+  ["want", "Reading"],
+  ["reading", "Want to read"],
+] as const) {
+  test(`the Undo of “${to}” brings back that there was no start day`, async ({
+    page,
+  }) => {
+    const book = await openBook(page);
+    await setStatus(page.request, book.id, from);
+    const dated = await page.request.put(
+      `/api/v1/reading/books/${book.id}/start-date`,
+      { data: { date: null } },
+    );
+    expect(dated.ok()).toBe(true);
+    await page.reload();
+    await chooseStatus(page, to);
+    await statusUndo(page).click();
+    await expect
+      .poll(async () => (await readingOf(page, book.id)).current)
+      .toMatchObject({ status: from, startedOn: null });
+  });
+}
+
+test("a page saved after a status change ends the offer to undo that", async ({
+  page,
+}) => {
+  await openBook(page, { pageCount: 300 });
+  await chooseStatus(page, "Reading");
+  await expect(statusUndo(page)).toBeVisible();
+  await numberButton(page).click();
+  await page.keyboard.type("30");
+  await page.keyboard.press("Enter");
+  await expect(statusUndo(page)).toHaveCount(0);
+});
+
 test("changing and removing the start date", async ({ page }) => {
   const now = await stopClock(page);
   const book = await openBook(page);
@@ -2724,6 +2794,8 @@ for (const [name, empty] of [
     await openBook(page);
     await chooseStatus(page, name);
     if (name === "Read") await closeMoment(page);
+    // Until the change has begun, the button does not yet say that it is busy.
+    await expectStatus(page, name);
     await clearStatus(page);
     await page.getByRole("link", { name: "Reading", exact: true }).click();
     const list = name === "Read" ? "Finished" : name;
