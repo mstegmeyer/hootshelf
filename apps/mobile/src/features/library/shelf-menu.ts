@@ -60,7 +60,7 @@ export function useShelfMenus(onRename: (locationId: string) => void) {
   const movePlace = (id: string, title: string) => {
     const places = listLocations(localDb);
     const parentId = places.find((place) => place.id === id)?.parentId ?? null;
-    const top = topEntry(places, parentId);
+    const top = topEntry(places, id);
     pick({
       kind: "place",
       title,

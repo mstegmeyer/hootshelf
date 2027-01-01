@@ -25,17 +25,20 @@ export function directChildCount(
 }
 
 /**
- * Where "to the top" takes a place now in `parentId`. With a home that is into
- * the home, as a second place on top would end its being one; null where it is
- * a room of it already.
+ * Where "to the top" takes a place. With a home that is into the home, as a
+ * second place on top would end its being one; null where it is a room of it
+ * already, or where leaving its room would end the home too.
  */
 export function topEntry(
   places: readonly { id: string; parentId: string | null }[],
-  parentId: string | null,
+  id: string,
 ) {
   const home = homeOf(places);
   if (!home) return { to: null, own: false };
-  return parentId === home.id || parentId === null
-    ? null
-    : { to: home.id, own: true };
+  const parentId = places.find((place) => place.id === id)?.parentId ?? null;
+  if (parentId === home.id || parentId === null) return null;
+  const moved = places.map((place) =>
+    place.id === id ? { ...place, parentId: home.id } : place,
+  );
+  return homeOf(moved) ? { to: home.id, own: true } : null;
 }
