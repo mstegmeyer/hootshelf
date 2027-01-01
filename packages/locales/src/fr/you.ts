@@ -27,6 +27,7 @@ export default {
     checkedNow: "Vérifié à l’instant",
     checkedToday: "Vérifié aujourd’hui à {{time}}",
     checkedOn: "Vérifié le {{date}}",
+    checkFailed: "La vérification n’a pas abouti",
     check: "Vérifier",
     checked: "Tout est là",
     unreachable: "Votre serveur est injoignable",

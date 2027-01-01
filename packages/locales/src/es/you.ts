@@ -26,6 +26,7 @@ export default {
     checkedNow: "Comprobado ahora mismo",
     checkedToday: "Comprobado hoy a las {{time}}",
     checkedOn: "Comprobado el {{date}}",
+    checkFailed: "La comprobación no ha funcionado",
     check: "Comprobar",
     checked: "Todo está ahí",
     unreachable: "Tu servidor no responde",

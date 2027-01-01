@@ -44,6 +44,7 @@ export function InfoRow({
   title,
   hint,
   strong = false,
+  onPress,
   children,
 }: {
   icon?: SymbolName;
@@ -51,19 +52,39 @@ export function InfoRow({
   hint?: string;
   /** For the name of a setting. */
   strong?: boolean;
+  /** Where the words lead, beside the button. */
+  onPress?: () => void;
   children?: ReactNode;
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const words = (
+    <>
+      <Text style={[styles.title, strong && styles.strong]}>{title}</Text>
+      {hint && <Text style={styles.hint}>{hint}</Text>}
+    </>
+  );
   return (
     <View style={[styles.row, styles.wrapping]}>
       {icon && (
         <PlatformSymbol name={icon} size={22} color={colors.inkMuted} contain />
       )}
-      <View accessible style={styles.text}>
-        <Text style={[styles.title, strong && styles.strong]}>{title}</Text>
-        {hint && <Text style={styles.hint}>{hint}</Text>}
-      </View>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPress}
+          style={({ pressed }) => [styles.text, pressed && styles.pressed]}
+        >
+          <View style={styles.leading}>
+            <View style={styles.leadingWords}>{words}</View>
+            <Chevron direction="right" />
+          </View>
+        </Pressable>
+      ) : (
+        <View accessible style={styles.text}>
+          {words}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -201,6 +222,8 @@ const themedStyles = themed((colors) =>
     ring: { width: 22, height: ringSize, alignItems: "center" },
     pressed: { opacity: 0.5 },
     text: { flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: 2 },
+    leading: { flexDirection: "row", alignItems: "center", gap: 8 },
+    leadingWords: { flex: 1, gap: 2 },
     title: { fontSize: 17, lineHeight: 22, color: colors.ink },
     strong: { fontWeight: "600" },
     danger: { color: colors.danger },

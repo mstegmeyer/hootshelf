@@ -26,6 +26,7 @@ export default {
     checkedNow: "Zojuist gecontroleerd",
     checkedToday: "Vandaag om {{time}} gecontroleerd",
     checkedOn: "Gecontroleerd op {{date}}",
+    checkFailed: "De controle is niet gelukt",
     check: "Controleren",
     checked: "Alles is er",
     unreachable: "Je server is niet bereikbaar",

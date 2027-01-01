@@ -24,6 +24,7 @@ const you = {
     checkedNow: "Last checked just now",
     checkedToday: "Last checked today at {{time}}",
     checkedOn: "Last checked {{date}}",
+    checkFailed: "The check did not work",
     check: "Check",
     checked: "All there",
     unreachable: "Your server is out of reach",

@@ -26,6 +26,7 @@ export default {
     checkedNow: "Controllato adesso",
     checkedToday: "Controllato oggi alle {{time}}",
     checkedOn: "Controllato il {{date}}",
+    checkFailed: "Il controllo non è riuscito",
     check: "Controlla",
     checked: "C’è tutto",
     unreachable: "Il tuo server non è raggiungibile",

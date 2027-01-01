@@ -1,3 +1,4 @@
+import { router, useNavigation } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, type HostInstance, StyleSheet, Text, View } from "react-native";
@@ -69,6 +70,17 @@ export function ThisPhoneTab() {
 }
 
 function ServerRow() {
+  // A check that failed says so until the phone is back online.
+  const [recovered, setRecovered] = useState(0);
+  return (
+    <ServerCheck
+      key={recovered}
+      onStale={() => setRecovered((count) => count + 1)}
+    />
+  );
+}
+
+function ServerCheck({ onStale }: { onStale: () => void }) {
   const { t } = useTranslation(["you", "sync"]);
   const { offline, update } = useSyncState();
   const checked = useLastChecked();
@@ -80,9 +92,22 @@ function ServerRow() {
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
   const waits = t("phone.waiting", { count: waiting });
-  // A button that failed says so until its server is back.
-  const [recovered, setRecovered] = useState(0);
+  const check = useAction({
+    run: async () => {
+      if (!(await refresh())) throw new Unreachable();
+    },
+    // The server may have answered, only not with the library.
+    errorMessage: () => t("phone.checkFailed"),
+  });
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    const isBack = wasOffline.current && !offline;
+    wasOffline.current = offline;
+    if (isBack && check.phase === "failed") onStale();
+  }, [offline, check.phase, onStale]);
+  const openNotSent = useOpenNotSent();
 
+  const isNotSent = !offline && !update && refused + stuck > 0;
   const [title, hint] = offline
     ? [t("phone.unreachable"), waiting > 0 ? waits : t("phone.nothingWaiting")]
     : update === "app"
@@ -99,51 +124,41 @@ function ServerRow() {
                 t("sync:status.stuck"),
                 t("sync:status.stuckCount", { count: stuck }),
               ]
-            : [waiting > 0 ? waits : t("phone.synced"), checked];
+            : check.phase === "failed"
+              ? [t("phone.checkFailed"), checked]
+              : [waiting > 0 ? waits : t("phone.synced"), checked];
 
   return (
     <InfoRow
       icon={offline ? "wifi.slash" : "arrow.clockwise"}
       title={title}
       hint={hint}
+      onPress={isNotSent ? openNotSent : undefined}
     >
-      <CheckButton
-        key={recovered}
-        offline={offline}
-        onStale={() => setRecovered((count) => count + 1)}
+      <ActionButton
+        action={check}
+        variant="secondary"
+        words={{
+          idle: offline ? t("sync:status.tryAgain") : t("phone.check"),
+          done: t("phone.checked"),
+        }}
       />
     </InfoRow>
   );
 }
 
-function CheckButton({
-  offline,
-  onStale,
-}: {
-  offline: boolean;
-  onStale: () => void;
-}) {
-  const { t } = useTranslation(["you", "sync"]);
-  const check = useAction({
-    run: async () => {
-      if (!(await refresh())) throw new Unreachable();
-    },
-  });
-  const isStale = !offline && check.phase === "failed";
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each time
-  useEffect(() => {
-    if (isStale) onStale();
-  }, [isStale]);
-  return (
-    <ActionButton
-      action={check}
-      variant="secondary"
-      words={{
-        idle: offline ? t("sync:status.tryAgain") : t("phone.check"),
-        done: t("phone.checked"),
-      }}
-    />
-  );
+/** Opens the list of the changes that did not go out. */
+function useOpenNotSent() {
+  const navigation = useNavigation();
+  return () => {
+    // Already under this page, it is gone back to; a second one would pile up.
+    const isUnder = navigation
+      .getParent()
+      ?.getState()
+      .routes.some(({ name }) => name === "not-sent");
+    if (isUnder) router.dismissTo("/not-sent");
+    else router.push("/not-sent");
+  };
 }
 
 const justNowMs = 60_000;
