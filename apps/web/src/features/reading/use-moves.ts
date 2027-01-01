@@ -280,9 +280,9 @@ export function useMoves({
     const unlist = listMoves({
       bookId,
       giveUp: saver.giveUp,
-      arrive: () => {
+      arrive: (options) => {
         if (isHere.current) latest.current.settleAll();
-        return saver.arrive();
+        return saver.arrive(options);
       },
     });
     return () => {

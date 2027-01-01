@@ -527,6 +527,19 @@ describe("one that failed, when its place is saved in another way", () => {
     expect([...pages]).toEqual([["old", 60]]);
   });
 
+  it("is neither tried again nor given up before that", async () => {
+    const { saver, move, add, sent, pages, pass } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    await pass();
+    await expect(saver.arrive({ retries: false })).resolves.toBeNull();
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+    expect(sent).toEqual([]);
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
   it("still tries an undo again that failed", async () => {
     const { saver, move, remove, pages, pass, untilUndo } = setup();
     move("a", 90);
@@ -535,8 +548,7 @@ describe("one that failed, when its place is saved in another way", () => {
     saver.press();
     await pass();
     expect(saver.view().phase).toBe("failed");
-    saver.giveUp();
-    await saver.arrive();
+    await saver.arrive({ retries: false });
     expect([...pages]).toEqual([["old", 60]]);
   });
 });

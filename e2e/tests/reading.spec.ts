@@ -1797,6 +1797,29 @@ test("a field that nobody typed in gives way to a page from elsewhere", async ({
   expect(sent).toEqual([]);
 });
 
+test("a failed page is still there when the dialog cannot save either", async ({
+  page,
+}) => {
+  const { book, card, sent } = await openAtPage60(page);
+  const retry = card.getByRole("button", { name: "Try again" });
+  await page.route(progressOf, (route) => route.abort());
+  await dragEdge(edge(page), 0.1);
+  await expect(retry).toBeVisible();
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  // The one of the bar, and the one of the dialog.
+  expect(sent).toEqual(["POST 90", "POST 90"]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(card).toContainText("Page 90 of 300");
+
+  await page.unroute(progressOf);
+  await retry.click();
+  await expect(undoMove(page)).toBeVisible();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);

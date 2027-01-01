@@ -356,7 +356,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     },
     /** Gives up what failed: a move, or only its undo. */
     forget,
-    /** Gives up a move that has failed, as its place is saved in another way. */
+    /** Gives up a move that has failed, once its place is saved in another way. */
     giveUp() {
       if (last?.state !== "failed") return;
       // What it was typed into would send it again.
@@ -367,14 +367,16 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     /**
      * Resolves once the last move is through, which is then for good. One that
      * has failed is tried again, unless that cannot help: then it is given up
-     * for whatever waits here. Rejects when it fails now. Answers with the last
-     * page when that has finished the book and the screen does not show it yet.
-     * Nobody was told of a finish that was waited for.
+     * for whatever waits here. Without `retries` a failed one stays as it is,
+     * but an undo that failed is tried again even so. Rejects when it fails now.
+     * Answers with the last page when that has finished the book and the screen
+     * does not show it yet. Nobody was told of a finish that was waited for.
      */
-    async arrive(): Promise<LastPage<State> | null> {
+    async arrive({ retries = true } = {}): Promise<LastPage<State> | null> {
       const move = last ?? finishing;
       if (
         move?.error &&
+        (retries || move.state !== "failed") &&
         move.action.view().phase === "failed" &&
         !given.isFinal(move.error)
       ) {
