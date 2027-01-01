@@ -188,6 +188,8 @@ function Shell() {
               ? "bottom-[calc(223px+max(env(safe-area-inset-bottom),8px))] md:bottom-[182px]"
               : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
           "md:in-[body:has([data-read-along])]:mb-read-along",
+          // Above it in the longest language, or "Undo" would cover "Remove".
+          "in-[body:has([data-selection-bar])]:mb-36",
           "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto",
         )}
       />

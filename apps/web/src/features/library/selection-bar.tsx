@@ -76,6 +76,7 @@ export function SelectionBar({
   return (
     <>
       <section
+        data-selection-bar
         aria-label={t("selection.bar")}
         className={cn(
           "fixed inset-x-0 z-30 px-3 md:left-[232px] md:px-10",
