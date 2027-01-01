@@ -146,3 +146,18 @@ export function goalRate(
     perDay: Math.max(1, Math.ceil(left / time)),
   };
 }
+
+/**
+ * `value` one step up (1) or down (-1): to the next multiple of `step`, no
+ * further than `most` and never the wrong way from a number that was typed.
+ */
+export function steppedGoal(
+  value: number,
+  by: 1 | -1,
+  { step, most }: { step: number; most: number },
+): number {
+  if (!value) return step;
+  return by > 0
+    ? Math.max(value, Math.min(most, (Math.floor(value / step) + 1) * step))
+    : Math.min(value, Math.max(step, (Math.ceil(value / step) - 1) * step));
+}

@@ -72,6 +72,7 @@ export {
   goalTarget,
   isLeapYear,
   plannedCount,
+  steppedGoal,
   suggestedGoal,
 } from "./goal.ts";
 export { type GoalMeaning, goalMeaning } from "./goal-meaning.ts";

@@ -7,6 +7,7 @@ import {
   goalRate,
   isLeapYear,
   plannedCount,
+  steppedGoal,
   suggestedGoal,
 } from "./goal.ts";
 
@@ -172,5 +173,28 @@ describe("goalRate", () => {
 
   it("counts the last day as a day", () => {
     expect(goalRate(9, 0).perDay).toBe(9);
+  });
+});
+
+describe("steppedGoal", () => {
+  const pages = { step: 500, most: 100_000 };
+
+  it("leads to the next step up or down", () => {
+    expect(steppedGoal(4000, 1, pages)).toBe(4500);
+    expect(steppedGoal(4000, -1, pages)).toBe(3500);
+    expect(steppedGoal(4250, 1, pages)).toBe(4500);
+    expect(steppedGoal(4250, -1, pages)).toBe(4000);
+  });
+
+  it("never goes the wrong way from a number that was typed", () => {
+    expect(steppedGoal(300, -1, pages)).toBe(300);
+    expect(steppedGoal(300, 1, pages)).toBe(500);
+    expect(steppedGoal(200_000, 1, pages)).toBe(200_000);
+    expect(steppedGoal(200_000, -1, pages)).toBe(199_500);
+  });
+
+  it("starts at the first step without a number", () => {
+    expect(steppedGoal(0, -1, pages)).toBe(500);
+    expect(steppedGoal(0, 1, pages)).toBe(500);
   });
 });
