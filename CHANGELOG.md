@@ -58,6 +58,7 @@ Older versions are described on the
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
+- **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 
 ### Fixed
 
@@ -72,7 +73,6 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
 New colours and player, one settings page. Finished? Add stars and a note.
-New colours, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
@@ -83,11 +83,6 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
-Neue Farben, Seite „Du“. Beendet: Sterne, Notiz.
-- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
-- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
-- **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
-- **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 
 ## 1.2.1
 

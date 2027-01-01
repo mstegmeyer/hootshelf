@@ -5,6 +5,7 @@ export default {
   add: "Genre hinzufügen",
   addTitle: "Genre hinzufügen",
   addSubmit: "Hinzufügen",
+  renameTitle: "{{name}} umbenennen",
   name: "Name",
   save: "Speichern",
   delete: "Genre löschen",

@@ -5,6 +5,7 @@ export default {
   add: "Aggiungi genere",
   addTitle: "Aggiungi un genere",
   addSubmit: "Aggiungi",
+  renameTitle: "Rinomina {{name}}",
   name: "Nome",
   save: "Salva",
   delete: "Elimina genere",
