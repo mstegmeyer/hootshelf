@@ -20,9 +20,11 @@ until it lifts. Without dragging, right-click the spine or press the context
 menu key. "Undo" takes a move back.
 
 The search looks at titles, authors, narrators, series and ISBNs. In the
-browser, the / key goes to the search field. When no book matches, "Did you
-mean" names books with a similar title or author, and "Look up … in the
-catalogues" searches for a new book to add.
+browser it is **Find or add**, opened from the menu, with ⌘K or Ctrl K, or with
+the / key: your own books show as you type, then people, then what the book
+catalogues have to add. When nothing matches, "Did you mean" names books with a
+similar title or author. A search in the Library's address narrows the Library
+and shows as a filter.
 
 The phone apps search in the tab **Find**. Your own books show as you type, also
 offline, each with where it is, and below them what the book catalogues have to
