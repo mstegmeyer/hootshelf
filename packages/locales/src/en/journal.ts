@@ -113,6 +113,18 @@ const journal = {
   books_one: "{{value}} book",
   books_other: "{{value}} books",
   want: {
+    title: "What you want to read next",
+    start: "Start",
+    move: "Move “{{title}}”",
+    toFront: "To the front",
+    forward: "Further forward",
+    back: "Further back",
+    toEnd: "To the end",
+    place: "“{{title}}” is now {{at}} of {{total}}",
+    moved: "Moved",
+    notWanted:
+      "One of the two books is no longer on your list of books to read.",
+    resume: "Go on reading",
     empty: "What would you like to read next? Mark a book with “Want to read”.",
     all: "All {{value}}",
     lent: "{{name}} has it",

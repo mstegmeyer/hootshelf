@@ -28,6 +28,7 @@ Older versions are described on the
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
 - **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
+- **Web app:** put what you want to read next in your own order, by dragging or from a menu.
 
 ## 1.2.1
 

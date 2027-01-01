@@ -108,6 +108,17 @@ export default {
   books_one: "{{value}} Buch",
   books_other: "{{value}} Bücher",
   want: {
+    title: "Was du als Nächstes lesen willst",
+    start: "Anfangen",
+    move: "„{{title}}“ verschieben",
+    toFront: "An den Anfang",
+    forward: "Weiter nach vorn",
+    back: "Weiter nach hinten",
+    toEnd: "Ans Ende",
+    place: "„{{title}}“ steht jetzt an Stelle {{at}} von {{total}}",
+    moved: "Verschoben",
+    notWanted: "Eines der beiden Bücher steht nicht mehr auf deiner Leseliste.",
+    resume: "Weiterlesen",
     empty:
       "Was möchtest du als Nächstes lesen? Markiere ein Buch mit „Will ich lesen“.",
     all: "Alle {{value}}",

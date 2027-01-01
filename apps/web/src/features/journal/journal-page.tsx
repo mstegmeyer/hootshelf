@@ -30,6 +30,7 @@ import { deedsText } from "./lede";
 import { type FinishedRead, type Journal, journalQuery } from "./queries";
 import { household, type JournalSearch } from "./search";
 import { useCounted } from "./use-counted";
+import { WantShelf } from "./want-shelf";
 import { type Kind, kindOf, kinds, yearFigures, yearsToChoose } from "./year";
 import { YearSections } from "./year-sections";
 import { YearList, YearShelf } from "./year-shelf";
@@ -353,6 +354,7 @@ function TheYear({
       ) : (
         <FiguresLoading />
       )}
+      {isSelf && thisMonth !== undefined && <WantShelf />}
       {reads.length > 0 && (
         <KindChoice reads={reads} kind={kind} onChoose={onChooseKind} />
       )}
