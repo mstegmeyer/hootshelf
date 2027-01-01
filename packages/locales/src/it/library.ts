@@ -163,6 +163,8 @@ export default {
     moveFrom: "Sposta le copie che si trovano in “{{place}}”.",
     moved_one: "{{count}} libro spostato in {{place}}.",
     moved_other: "{{count}} libri spostati in {{place}}.",
+    movedUnnamed_one: "Spostato {{count}} libro.",
+    movedUnnamed_other: "Spostati {{count}} libri.",
     noPlaceNow_one: "{{count}} libro ora non ha un posto.",
     noPlaceNow_other: "{{count}} libri ora non hanno un posto.",
     skipped_one: "{{count}} e-book o audiolibro non ha un posto ed è rimasto.",
@@ -174,11 +176,14 @@ export default {
       "{{count}} libri senza copie in “{{place}}” sono rimasti com’erano.",
     genreSet_one: "{{count}} libro ora ha il genere “{{genre}}”.",
     genreSet_other: "{{count}} libri ora hanno il genere “{{genre}}”.",
+    genreChanged_one: "{{count}} libro ha un nuovo genere.",
+    genreChanged_other: "{{count}} libri hanno un nuovo genere.",
     genreCleared_one: "{{count}} libro ora non ha un genere.",
     genreCleared_other: "{{count}} libri ora non hanno un genere.",
-    wentOn_one: "{{count}} è stato spostato nel frattempo ed è rimasto dov'è.",
+    wentOn_one:
+      "{{count}} copia è stata spostata nel frattempo ed è rimasta dov'è.",
     wentOn_other:
-      "{{count}} sono stati spostati nel frattempo e sono rimasti dove sono.",
+      "{{count}} copie sono state spostate nel frattempo e sono rimaste dove sono.",
     genreWentOn_one:
       "{{count}} è stato modificato nel frattempo ed è rimasto così.",
     genreWentOn_other:

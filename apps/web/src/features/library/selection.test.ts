@@ -1,5 +1,7 @@
+import { maxBookBatch } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import {
+  inParts,
   moveOutcome,
   ranged,
   selectedShown,
@@ -59,5 +61,32 @@ describe("library selection", () => {
       moved: 1,
       skipped: 0,
     });
+  });
+});
+
+describe("inParts", () => {
+  const many = Array.from({ length: 2 * maxBookBatch + 1 }, (_, i) => i);
+
+  it("sends what one request cannot take in several", async () => {
+    const done = await inParts(many, async (part) => part.length);
+    expect(done.answers).toEqual([maxBookBatch, maxBookBatch, 1]);
+    expect(done.sent).toEqual(many);
+    expect(done.error).toBeUndefined();
+  });
+
+  it("keeps what was done before a part failed", async () => {
+    const done = await inParts(many, async (part) => {
+      if (part[0] !== 0) throw new Error("offline");
+      return part.length;
+    });
+    expect(done.answers).toEqual([maxBookBatch]);
+    expect(done.sent).toHaveLength(maxBookBatch);
+    expect(done.error?.message).toBe("offline");
+  });
+
+  it("fails as the request does when nothing was done", async () => {
+    await expect(
+      inParts(many, () => Promise.reject(new Error("offline"))),
+    ).rejects.toThrow("offline");
   });
 });

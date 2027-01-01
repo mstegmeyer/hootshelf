@@ -164,6 +164,8 @@ export default {
       "Seuls les exemplaires rangés dans « {{place}} » seront déplacés.",
     moved_one: "{{count}} livre déplacé vers {{place}}.",
     moved_other: "{{count}} livres déplacés vers {{place}}.",
+    movedUnnamed_one: "{{count}} livre déplacé.",
+    movedUnnamed_other: "{{count}} livres déplacés.",
     noPlaceNow_one: "{{count}} livre n'a plus d'emplacement.",
     noPlaceNow_other: "{{count}} livres n'ont plus d'emplacement.",
     skipped_one:
@@ -176,11 +178,14 @@ export default {
       "{{count}} livres sans exemplaire dans « {{place}} » restent inchangés.",
     genreSet_one: "{{count}} livre a maintenant le genre « {{genre}} ».",
     genreSet_other: "{{count}} livres ont maintenant le genre « {{genre}} ».",
+    genreChanged_one: "{{count}} livre a un nouveau genre.",
+    genreChanged_other: "{{count}} livres ont un nouveau genre.",
     genreCleared_one: "{{count}} livre n'a plus de genre.",
     genreCleared_other: "{{count}} livres n'ont plus de genre.",
-    wentOn_one: "{{count}} a été déplacé depuis et est resté où il est.",
+    wentOn_one:
+      "{{count}} exemplaire a été déplacé depuis et est resté où il est.",
     wentOn_other:
-      "{{count}} ont été déplacés depuis et sont restés où ils sont.",
+      "{{count}} exemplaires ont été déplacés depuis et sont restés où ils sont.",
     genreWentOn_one: "{{count}} a été modifié depuis et est resté tel quel.",
     genreWentOn_other:
       "{{count}} ont été modifiés depuis et sont restés tels quels.",

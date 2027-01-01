@@ -861,7 +861,7 @@ test("a move is taken back, but not for a book moved on since", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const study = await createLocation(page, "Study");
+  await createLocation(page, "Study");
   const lake = await createLocation(page, "Lake house");
   const attic = await createLocation(page, "Attic");
   const dune = await createBook(page, {
@@ -898,13 +898,90 @@ test("a move is taken back, but not for a book moved on since", async ({
     button.click();
   });
   await expect(toasts(page)).toContainText(
-    "1 went on since and stayed where it is.",
+    "1 copy went on since and stayed where it is.",
   );
   expect(sent).toBe(1);
   await expect(listedIn(page, "Emma")).toContainText("Lake house");
   await expect(listedIn(page, "Dune")).toContainText("Lake house");
-  expect(study.id).toBeTruthy();
 });
+
+test("an Undo whose answer was lost can be pressed again", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const lake = await createLocation(page, "Lake house");
+  await createBook(page, { title: "Emma", copy: { locationId: lake.id } });
+  await page.goto("/library");
+  await moveAll(page, 1, "Study");
+  await expect(toasts(page)).toContainText("Moved 1 book to Study.");
+
+  const back = "**/api/v1/books/move-copies/back";
+  await page.route(back, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
+  await undo.click();
+  await expect(toasts(page)).toContainText("That could not be taken back.");
+  await page.unroute(back);
+  const answered = page.waitForResponse(back);
+  await undo.click();
+  expect(await (await answered).json()).toEqual({ moved: 1, skipped: 0 });
+  await expect(listedIn(page, "Emma")).toContainText("Lake house");
+  await expect(toasts(page)).not.toContainText("went on since");
+});
+
+test("a move is said and can be taken back when the places cannot be loaded again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bar.getByRole("button", { name: "All 1 shown" }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Move to" })).toContainText(
+    "Study",
+  );
+  await page.route("**/api/v1/locations", (route) =>
+    route.fulfill({ status: 400, json: {} }),
+  );
+  await pick(page, "Study");
+  await expect(toasts(page)).toContainText("Moved 1 book to Study.");
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" }),
+  ).toBeVisible();
+});
+
+test("Done forgets where a Shift range starts, and Shift on a card takes one", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const title of ["Ada", "Beowulf", "Candide"]) {
+    await createBook(page, { title, copy: {} });
+  }
+  await page.goto("/library?sort=title");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await select.click();
+  await listedIn(page, "Ada").click();
+  await listedIn(page, "Candide").click({ modifiers: ["Shift"] });
+  await expect(bar).toContainText("3 selected");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await select.click();
+  await listedIn(page, "Ada").click({ modifiers: ["Shift"] });
+  await expect(bar).toContainText("1 selected");
+});
+
+/** Selects all `count` books shown and moves them to `place`. */
+async function moveAll(page: Page, count: number, place: string) {
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await bar.getByRole("button", { name: `All ${count} shown` }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await pick(page, place);
+}
 
 test("the lists of the bar close with Escape before the selection ends", async ({
   page,
@@ -998,6 +1075,20 @@ test("the bar of selected books fits a phone in German with large text", async (
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
   }
+});
+
+test("a book with one of its copies lent stays when the selection is removed", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await createCopy(page, dune.id);
+  await createBook(page, { title: "Emma", copy: {} });
+  await lendCopy(page, dune.copies[0]?.id ?? "", { name: "Lena" });
+  await page.goto("/library");
+  await removeSelected(page, "Dune", "Emma");
+  await expect(toasts(page)).toContainText("The lent one stays.");
+  await expect(listed(page)).toHaveText([/Dune/]);
 });
 
 const listed = (page: Page) =>
@@ -1293,6 +1384,7 @@ test("the rest of a long library loads when all the books shown are removed", as
   await page.getByRole("button", { name: "Select", exact: true }).click();
   const bar = page.getByRole("region", { name: "Selected books" });
   await bar.getByRole("button", { name: "All 30 shown" }).click();
+  await expect(bar).toContainText("30 selected");
   await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(listed(page)).toHaveCount(0);
   await expect(page.getByText("Your library is empty.")).toHaveCount(0);

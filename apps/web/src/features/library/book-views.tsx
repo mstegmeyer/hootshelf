@@ -74,7 +74,7 @@ function BookTarget({
   }
   const checked = selection.selected.has(item.id);
   return (
-    <label className={cn(className, "relative cursor-pointer")}>
+    <label className={cn(className, "relative cursor-pointer select-none")}>
       {children}
       {/* After the card, so that it is drawn on top of the cover. */}
       <input

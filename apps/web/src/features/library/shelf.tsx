@@ -395,7 +395,7 @@ function SpineTarget({
     <label
       title={name}
       className={cn(
-        "group/book relative flex cursor-pointer has-focus-visible:outline-[2.5px] has-focus-visible:outline-accent has-focus-visible:outline-offset-3",
+        "group/book relative flex cursor-pointer select-none has-focus-visible:outline-[2.5px] has-focus-visible:outline-accent has-focus-visible:outline-offset-3",
         checked &&
           "-translate-y-3 rounded-sm outline-[3px] outline-accent outline-offset-1",
       )}

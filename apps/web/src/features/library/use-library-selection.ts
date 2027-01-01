@@ -14,7 +14,10 @@ const nothing: Selection = new Set();
 export function useLibrarySelection<T extends { id: string }>(items: T[]) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState(nothing);
+  /** The book pressed last, where a range with Shift starts. */
+  const anchor = useRef<string>(undefined);
   const end = useCallback(() => {
+    anchor.current = undefined;
     setActive(false);
     setSelected(nothing);
   }, []);
@@ -28,8 +31,6 @@ export function useLibrarySelection<T extends { id: string }>(items: T[]) {
       start.current?.focus({ preventScroll: true });
     }
   }, [active]);
-  /** The book pressed last, where a range with Shift starts. */
-  const anchor = useRef<string>(undefined);
   const selection: BookSelection | undefined = active
     ? {
         selected,

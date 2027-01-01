@@ -162,6 +162,8 @@ export default {
     moveFrom: "Verplaatst de exemplaren op de plek “{{place}}”.",
     moved_one: "{{count}} boek verplaatst naar {{place}}.",
     moved_other: "{{count}} boeken verplaatst naar {{place}}.",
+    movedUnnamed_one: "{{count}} boek verplaatst.",
+    movedUnnamed_other: "{{count}} boeken verplaatst.",
     noPlaceNow_one: "{{count}} boek heeft nu geen plek.",
     noPlaceNow_other: "{{count}} boeken hebben nu geen plek.",
     skipped_one:
@@ -174,11 +176,14 @@ export default {
       "{{count}} boeken zonder exemplaar op de plek “{{place}}” zijn niet gewijzigd.",
     genreSet_one: "{{count}} boek heeft nu het genre “{{genre}}”.",
     genreSet_other: "{{count}} boeken hebben nu het genre “{{genre}}”.",
+    genreChanged_one: "{{count}} boek heeft een nieuw genre.",
+    genreChanged_other: "{{count}} boeken hebben een nieuw genre.",
     genreCleared_one: "{{count}} boek heeft nu geen genre.",
     genreCleared_other: "{{count}} boeken hebben nu geen genre.",
-    wentOn_one: "{{count}} is intussen verplaatst en staat waar het stond.",
+    wentOn_one:
+      "{{count}} exemplaar is intussen verplaatst en staat waar het stond.",
     wentOn_other:
-      "{{count}} zijn intussen verplaatst en staan waar ze stonden.",
+      "{{count}} exemplaren zijn intussen verplaatst en staan waar ze stonden.",
     genreWentOn_one: "{{count}} is intussen gewijzigd en bleef zo.",
     genreWentOn_other: "{{count}} zijn intussen gewijzigd en bleven zo.",
     undoFailed: "Dit kon niet ongedaan worden gemaakt. {{reason}}",

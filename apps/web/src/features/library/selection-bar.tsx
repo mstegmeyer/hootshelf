@@ -1,4 +1,3 @@
-import { maxBookBatch } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Tag, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,16 +18,11 @@ import { readLatest, rememberPlace } from "../locations/latest";
 import { useCreatePlace } from "../locations/new-place";
 import { PlaceList } from "../locations/place-list";
 import { locationsQuery } from "../locations/queries";
-import { moveOutcome } from "./selection";
+import { chunked, inParts, moveOutcome } from "./selection";
 import { useOfferUndo } from "./take-back";
 
 type Lists = "move" | "genre" | "remove" | null;
 type Place = { id: string; name: string };
-
-const chunked = <T,>(items: T[]) =>
-  Array.from({ length: Math.ceil(items.length / maxBookBatch) }, (_, i) =>
-    items.slice(i * maxBookBatch, (i + 1) * maxBookBatch),
-  );
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move",
@@ -300,37 +294,48 @@ function useMove() {
       from?: Place;
       to: string | null;
     }) =>
-      unwrap(
-        api.books["move-copies"].$post({
-          json: { bookIds, from: from?.id, to },
-        }),
+      inParts(bookIds, (part) =>
+        unwrap(
+          api.books["move-copies"].$post({
+            json: { bookIds: part, from: from?.id, to },
+          }),
+        ),
       ),
     onError: (error) => toast({ message: errorMessage(error), tone: "error" }),
-    onSuccess: async (result, { bookIds, from, to }) => {
+    onSuccess: async ({ sent, answers, error }, { from, to }) => {
       rememberPlace(to);
       await invalidate(queryClient, "catalogue");
-      const places = await queryClient.fetchQuery(locationsQuery);
-      const place = places.find(({ id }) => id === to)?.path.join(", ");
-      const { moved, skipped } = moveOutcome(bookIds, result);
+      // From the cache: a name that cannot be loaded must not fail the move.
+      const place = queryClient
+        .getQueryData(locationsQuery.queryKey)
+        ?.find(({ id }) => id === to)
+        ?.path.join(", ");
+      const before = answers.flatMap((answer) => answer.before);
+      const { moved, skipped } = moveOutcome(sent, {
+        skipped: answers.flatMap((answer) => answer.skipped),
+      });
       const message = [
         moved > 0 &&
-          (place
-            ? t("selection.moved", { count: moved, place })
-            : t("selection.noPlaceNow", { count: moved })),
+          (to === null
+            ? t("selection.noPlaceNow", { count: moved })
+            : place
+              ? t("selection.moved", { count: moved, place })
+              : t("selection.movedUnnamed", { count: moved })),
         skipped > 0 &&
           (from
             ? t("selection.skippedFrom", { count: skipped, place: from.name })
             : t("selection.skipped", { count: skipped })),
+        error && errorMessage(error),
       ]
         .filter(Boolean)
         .join(" ");
-      if (result.before.length === 0) {
+      if (before.length === 0) {
         toast({ message });
         return;
       }
       offerUndo(
         message,
-        chunked(result.before),
+        chunked(before),
         async (items) =>
           (
             await unwrap(
@@ -353,24 +358,42 @@ function useChangeGenre() {
   const genreName = useGenreName();
   const offerUndo = useOfferUndo();
   return useMutation({
-    mutationFn: (json: { bookIds: string[]; genreId: string | null }) =>
-      unwrap(api.books.genre.$post({ json })),
+    mutationFn: ({
+      bookIds,
+      genreId,
+    }: {
+      bookIds: string[];
+      genreId: string | null;
+    }) =>
+      inParts(bookIds, (part) =>
+        unwrap(api.books.genre.$post({ json: { bookIds: part, genreId } })),
+      ),
     onError: (error) => toast({ message: errorMessage(error), tone: "error" }),
-    onSuccess: async (result, { bookIds, genreId }) => {
+    onSuccess: async ({ sent, answers, error }, { genreId }) => {
       await invalidate(queryClient, "catalogue");
-      const genres = await queryClient.fetchQuery(genresQuery);
-      const genre = genres.find(({ id }) => id === genreId);
-      const count = bookIds.length;
-      const message = genre
-        ? t("selection.genreSet", { count, genre: genreName(genre) })
-        : t("selection.genreCleared", { count });
-      if (result.before.length === 0) {
+      // From the cache, as a place's name.
+      const genre = queryClient
+        .getQueryData(genresQuery.queryKey)
+        ?.find(({ id }) => id === genreId);
+      const before = answers.flatMap((answer) => answer.before);
+      const count = sent.length;
+      const message = [
+        genreId === null
+          ? t("selection.genreCleared", { count })
+          : genre
+            ? t("selection.genreSet", { count, genre: genreName(genre) })
+            : t("selection.genreChanged", { count }),
+        error && errorMessage(error),
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (before.length === 0) {
         toast({ message });
         return;
       }
       offerUndo(
         message,
-        chunked(result.before),
+        chunked(before),
         async (items) =>
           (
             await unwrap(
