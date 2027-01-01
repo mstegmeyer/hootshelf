@@ -407,7 +407,7 @@ test("no settings page scrolls sideways", async ({ page, ebookDir }) => {
       ["/genres", page.getByRole("button", { name: /^Krimi/ })],
       ["/catalogues", page.getByText("Open Library").first()],
       ["/files", page.getByRole("radio").first()],
-      ["/import-ebooks", page.getByRole("combobox").nth(2)],
+      ["/import-ebooks", page.getByRole("heading", { level: 3 }).first()],
       ["/reading-import", page.getByText("CSV-Datei wählen")],
       ["/about", page.getByText(/^Version/)],
       ["/open-source", page.getByText("hono", { exact: true }).first()],
