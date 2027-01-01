@@ -1,8 +1,24 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type Ref,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { FormError } from "./field";
+import { useToast } from "./toast";
+
+export type EditInPlaceHandle = {
+  /** As a press on the text does. */
+  edit(): void;
+  focus(): void;
+};
 
 /**
  * Text that becomes a field on a press. Enter or leaving the field saves,
@@ -18,6 +34,8 @@ export function EditInPlace({
   save,
   reason,
   className,
+  ref,
+  onClose,
 }: {
   value: string;
   /** What pressing the text does, which also names the field. */
@@ -31,9 +49,17 @@ export function EditInPlace({
   /** Why the server refused `value`, if the usual message does not say it. */
   reason?: (error: unknown, value: string) => string | undefined;
   className?: string;
+  ref?: Ref<EditInPlaceHandle>;
+  /**
+   * With it the field is open from the start, for something that has no text
+   * yet, and this is told once it closes.
+   */
+  onClose?: (hadFocus: boolean) => void;
 }) {
+  const { t } = useTranslation("common");
+  const toast = useToast();
   const errorMessage = useErrorMessage();
-  const [draft, setDraft] = useState<string>();
+  const [draft, setDraft] = useState(onClose ? value : undefined);
   const [error, setError] = useState<string>();
   const [isSaving, setSaving] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -41,6 +67,22 @@ export function EditInPlace({
   /** Held while a save runs, and once the field is given up: both blur it. */
   const isDone = useRef(false);
   const errorId = useId();
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  const edit = () => {
+    isDone.current = false;
+    setDraft(value);
+  };
+  useImperativeHandle(ref, () => ({
+    edit,
+    focus: () => button.current?.focus(),
+  }));
 
   const close = () => {
     const hadFocus = field.current === document.activeElement;
@@ -50,6 +92,7 @@ export function EditInPlace({
       setError(undefined);
     });
     if (hadFocus) button.current?.focus();
+    onClose?.(hadFocus);
   };
 
   const commit = async () => {
@@ -69,8 +112,17 @@ export function EditInPlace({
       await save(typed);
       close();
     } catch (refused) {
+      const why = reason?.(refused, typed) ?? errorMessage(refused as Error);
+      // The field that would say it is gone.
+      if (!isMounted.current) {
+        toast({
+          message: t("errors.notSaved", { name: typed, reason: why }),
+          tone: "error",
+        });
+        return;
+      }
       isDone.current = false;
-      setError(reason?.(refused, typed) ?? errorMessage(refused as Error));
+      setError(why);
     }
     setSaving(false);
   };
@@ -92,10 +144,7 @@ export function EditInPlace({
         type="button"
         title={label}
         aria-label={pressLabel}
-        onClick={() => {
-          isDone.current = false;
-          setDraft(value);
-        }}
+        onClick={edit}
         className={cn(
           "max-w-full cursor-text rounded-lg text-left break-words hover:bg-chip",
           className,

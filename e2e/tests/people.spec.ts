@@ -1141,7 +1141,8 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   await expect(title).toHaveText("Lena");
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   const name = page.getByRole("textbox", { name: "Rename Lena" });
-  await expect(title.getByRole("button")).toHaveAccessibleName("Lena, rename");
+  await expect(title.getByRole("button")).toHaveAccessibleName("Rename Lena");
+  await expect(title).toHaveAccessibleName("Lena");
   await title.getByRole("button").click();
   await expect(name).toHaveAttribute("maxlength", "100");
   await name.fill("   ");
@@ -1159,7 +1160,7 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   await name.fill("Lene");
   await name.press("Enter");
   await expect(
-    title.getByRole("button", { name: "Lene, rename" }),
+    title.getByRole("button", { name: "Rename Lene" }),
   ).toBeFocused();
 
   await returnLoan(page, loan.id);

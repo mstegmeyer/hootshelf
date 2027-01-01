@@ -5,6 +5,7 @@ import { AccountMenu } from "./account-menu";
 export function PageHeader({
   title,
   titleRef,
+  titleName,
   subtitle,
   subtitlePending = false,
   actions,
@@ -12,6 +13,8 @@ export function PageHeader({
   title: ReactNode;
   /** For a page that gives its heading the focus. */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** What the heading reads, where `title` holds a control named otherwise. */
+  titleName?: string;
   subtitle?: ReactNode;
   /**
    * `subtitle` is a stand-in, about as long as the real one, and stays unseen.
@@ -26,6 +29,7 @@ export function PageHeader({
         <div className="min-w-0">
           <h1
             ref={titleRef}
+            aria-label={titleName}
             tabIndex={titleRef ? -1 : undefined}
             className="break-words font-serif text-page"
           >
