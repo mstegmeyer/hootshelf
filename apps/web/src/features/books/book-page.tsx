@@ -120,14 +120,12 @@ export function BookPage() {
         )}
       </Sheet>
       {book && (
-        <>
-          <RemoveBooksDialog
-            books={books}
-            open={asksToRemove}
-            onOpenChange={setAsksToRemove}
-            onRemoved={leave}
-          />
-        </>
+        <RemoveBooksDialog
+          books={books}
+          open={asksToRemove}
+          onOpenChange={setAsksToRemove}
+          onRemoved={leave}
+        />
       )}
     </div>
   );
