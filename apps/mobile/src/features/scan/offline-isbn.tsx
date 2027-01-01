@@ -55,7 +55,7 @@ export function KeepForLater({
   };
 
   return (
-    <>
+    <View style={styles.form}>
       <View style={styles.problem}>
         <Text style={styles.isbn}>{t("offline.isbn", { isbn: isbn13 })}</Text>
         <AlertText style={styles.text}>{t("offline.unknown")}</AlertText>
@@ -69,12 +69,13 @@ export function KeepForLater({
         message={flow.personMissing ? t("books:add.choosePerson") : null}
       />
       <PrimaryButton label={keepLabel} onPress={keep} />
-    </>
+    </View>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    form: { gap: 20 },
     problem: { gap: 6 },
     isbn: {
       fontSize: 16,
