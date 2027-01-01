@@ -70,10 +70,10 @@ export function usePageEnd(onScroll?: OnScroll) {
 }
 
 /**
- * Cover, title, chapter (or that it waits for a connection) and play/pause of
- * the open audiobook, with its progress as a line; a tap opens the full player,
- * which is swiped away to come back here. A long press ends listening, which
- * keeps the place and removes the mini player.
+ * Cover, title, chapter (or that it waits for a connection), play/pause and
+ * stop of the open audiobook, with its progress as a line; a tap opens the full
+ * player, which is swiped away to come back here. Stop ends listening, keeps the
+ * place and removes the mini player.
  */
 export function MiniPlayerRow(): ReactNode {
   const colors = useColors();
@@ -99,12 +99,7 @@ export function MiniPlayerRow(): ReactNode {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t("player.expand")}: ${session.title}`}
-        accessibilityActions={[{ name: "stop", label: t("player.stop") }]}
-        onAccessibilityAction={({ nativeEvent }) => {
-          if (nativeEvent.actionName === "stop") stop();
-        }}
         onPress={() => router.push("/player")}
-        onLongPress={stop}
         style={styles.main}
       >
         {session.coverUri ? (
@@ -150,6 +145,14 @@ export function MiniPlayerRow(): ReactNode {
           size={20}
           color={colors.accent}
         />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("player.stop")}
+        onPress={stop}
+        style={({ pressed }) => [styles.stop, pressed && styles.pressed]}
+      >
+        <PlatformSymbol name="xmark" size={16} color={colors.inkMuted} />
       </Pressable>
       <View style={styles.line} pointerEvents="none">
         <View style={[styles.heard, { width: `${share * 100}%` }]} />
@@ -202,6 +205,14 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: colors.accentTint,
+    },
+    // Close to the play button, and with the round end of the bar around it.
+    stop: {
+      width: 44,
+      height: 48,
+      marginLeft: -4,
+      alignItems: "center",
+      justifyContent: "center",
     },
     pressed: { opacity: 0.6 },
     main: {
