@@ -21,17 +21,24 @@ export function watchBrowserTransitions() {
   };
 }
 
+/**
+ * A change of page that the next one interrupts ends in an `AbortError`, which
+ * the router leaves unhandled. It is no error, and is kept out of the console
+ * here because not every browser tells which transition is running.
+ */
+export function allowInterruptions() {
+  window.addEventListener("unhandledrejection", (event) => {
+    const { reason } = event;
+    if (reason instanceof DOMException && reason.name === "AbortError")
+      event.preventDefault();
+  });
+}
+
 const root = () => document.documentElement;
 
 /** Right before the router starts the view transition. */
 export function pageDeparts() {
   root().removeAttribute("data-arrived");
-  queueMicrotask(() =>
-    document.activeViewTransition?.ready.catch((error: DOMException) => {
-      // The next page was asked for before this one began to show.
-      if (error.name !== "AbortError") throw error;
-    }),
-  );
 }
 
 /**

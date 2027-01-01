@@ -95,7 +95,12 @@ export function BookPage() {
   }
 
   const leave = () =>
-    navigate({ to: "/library", search: lastLibraryFilters(), replace: true });
+    navigate({
+      to: "/library",
+      search: lastLibraryFilters(),
+      replace: true,
+      viewTransition: false,
+    });
   const books = book ? [removableBook(book)] : [];
   const remove = () => {
     if (needsQuestion(books)) {

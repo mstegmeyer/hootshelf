@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { NotFoundPage, RouteError } from "./components/shell/error-states";
 import { coverArrives, coverDeparts } from "./features/books/travelling-cover";
 import {
+  allowInterruptions,
   pageArrives,
   pageDeparts,
   transitionTypes,
@@ -47,6 +48,7 @@ const queryClient = createAppQueryClient(() => {
 });
 
 const wasShownByBrowser = watchBrowserTransitions();
+allowInterruptions();
 
 const router = createRouter({
   routeTree,
