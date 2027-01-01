@@ -136,11 +136,15 @@ const inOrder = (
   ),
 });
 
-/** Changes are sent one after the other; a new order shows at once. */
+/**
+ * Changes are sent one after the other; a new order shows at once. `error` is
+ * why one was refused, until the next press here.
+ */
 function useUpdateCatalogues() {
   const queryClient = useQueryClient();
   const { queryKey } = cataloguesQuery;
-  return useMutation({
+  const [refusal, setRefusal] = useState<Error | null>(null);
+  const mutation = useMutation({
     mutationKey: updateKey,
     scope: { id: "catalogues" },
     mutationFn: (body: PatchBody) =>
@@ -158,13 +162,24 @@ function useUpdateCatalogues() {
         queryClient.setQueryData(queryKeys.catalogues.all, updated);
       }
     },
-    onError: async (_error, _body, context) => {
+    onError: async (error, _body, context) => {
+      setRefusal(error);
       if (context?.before) {
         queryClient.setQueryData(queryKey, context.before);
-        await queryClient.invalidateQueries({ queryKey });
       }
+      // Answers that were passed over may have said what was saved.
+      await queryClient.invalidateQueries({ queryKey });
     },
   });
+  const mutate: typeof mutation.mutate = (body, options) => {
+    setRefusal(null);
+    mutation.mutate(body, options);
+  };
+  const reset = () => {
+    setRefusal(null);
+    mutation.reset();
+  };
+  return { ...mutation, error: refusal, mutate, reset };
 }
 
 function GoogleBooksKeySection({
@@ -414,14 +429,27 @@ export function CataloguesPage() {
     mutationFn: ({ target }: { target?: TestTargetId }) =>
       runCatalogueTest(target),
     onMutate: () => keyVersion.current,
-    onSuccess: (report, _target, version) => {
+    onSuccess: (report, { target }, version) => {
       setTestedIsbn(report.isbn);
+      const isOfOldKey = (id: TestTargetId) =>
+        id === "googlebooks" && version !== keyVersion.current;
+      if (target) {
+        setSaid(
+          report.results
+            .filter((entry) => !isOfOldKey(entry.id))
+            .map((entry) =>
+              t("common:action.about", {
+                word: t(`names.${entry.id}`),
+                about: resultText(entry),
+              }),
+            )
+            .join(", "),
+        );
+      }
       setResultsById((current) => {
         const next = { ...current };
         for (const entry of report.results) {
-          const isOfOldKey =
-            entry.id === "googlebooks" && version !== keyVersion.current;
-          if (!isOfOldKey) next[entry.id] = entry;
+          if (!isOfOldKey(entry.id)) next[entry.id] = entry;
         }
         return next;
       });
@@ -441,7 +469,8 @@ export function CataloguesPage() {
 
   const settings = query.data;
   const list = useRef<HTMLUListElement>(null);
-  const [moved, setMoved] = useState("");
+  /** What a screen reader is told. */
+  const [said, setSaid] = useState("");
   const [gap, setGap] = useState<Beside | null>(null);
   const besidePointer = (id: string, y: number) =>
     besideAt(
@@ -458,7 +487,7 @@ export function CataloguesPage() {
   const reorder = (id: CatalogueId, order: CatalogueId[]) => {
     const position = order.indexOf(id);
     if (settings?.catalogues[position]?.id === id) return;
-    setMoved(
+    setSaid(
       t("moved", {
         name: t(`names.${id}`),
         position: position + 1,
@@ -520,7 +549,7 @@ export function CataloguesPage() {
               </p>
             )}
             <p aria-live="polite" className="sr-only">
-              {moved}
+              {said}
             </p>
             <ul
               ref={list}
@@ -531,6 +560,7 @@ export function CataloguesPage() {
                 const name = t(`names.${entry.id}`);
                 const result = resultsById[entry.id];
                 const answer = result ? resultText(result) : t("notAsked");
+                const answerId = `catalogue-answer-${entry.id}`;
                 const draggable = !readOnly && drag.itemProps(entry.id);
                 return (
                   <li
@@ -582,10 +612,8 @@ export function CataloguesPage() {
                         <NeedsKeyBadge />
                       ) : (
                         <PlainButton
-                          aria-label={t("common:action.about", {
-                            word: answer,
-                            about: name,
-                          })}
+                          aria-label={t("testOne", { name })}
+                          aria-describedby={answerId}
                           pending={isAsked(entry.id)}
                           onClick={() =>
                             testMutation.mutate({ target: entry.id })
@@ -595,7 +623,7 @@ export function CataloguesPage() {
                             resultTone(result),
                           )}
                         >
-                          {answer}
+                          <span id={answerId}>{answer}</span>
                         </PlainButton>
                       )}
                       {!readOnly && (

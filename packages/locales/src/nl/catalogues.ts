@@ -58,6 +58,7 @@ export default {
   dnbCoversLicence:
     "De DNB toont deze omslagen via de omslagdienst van het VLB op basis van een overeenkomst voor bibliotheken. Wie ze wil hergebruiken, wordt naar het VLB verwezen. Of jouw gebruik daaronder valt, bepaal je zelf.",
   dnbCoversLicenceLink: "Toelichting van de DNB bij catalogusafbeeldingen",
+  testOne: "{{name}} testen",
   notAsked: "Nog niet gevraagd",
   moved: "{{name}} staat nu op plaats {{position}} van {{total}}",
   testResult: {

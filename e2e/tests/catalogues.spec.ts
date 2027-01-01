@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { setupAdmin, test } from "../fixtures.ts";
 
 test.describe("catalogue settings without environment key", () => {
@@ -200,6 +200,41 @@ test.describe("dragging and testing catalogues", () => {
     await expect(page.getByText(/Something went wrong/)).toBeVisible();
   });
 
+  /** Refuses the change numbered `refused`, once `release` is called. */
+  async function refuseChange(page: Page, refused: number) {
+    const release = Promise.withResolvers<void>();
+    let count = 0;
+    await page.route("**/api/v1/catalogues", async (route) => {
+      if (route.request().method() !== "PATCH") return route.continue();
+      const mine = ++count;
+      if (mine === 1) await release.promise;
+      if (mine !== refused) return route.continue();
+      await route.fulfill({
+        status: 500,
+        json: { error: { code: "internal", message: "broken" } },
+      });
+    });
+    return release.resolve;
+  }
+
+  for (const refused of [1, 2]) {
+    test(`change ${refused} of two is refused: the other one shows`, async ({
+      page,
+    }) => {
+      await open(page);
+      const release = await refuseChange(page, refused);
+      const switches = [
+        page.getByRole("switch", { name: "Use Open Library" }),
+        page.getByRole("switch", { name: "Use Google Books" }),
+      ];
+      for (const toggle of switches) await toggle.click();
+      release();
+      await expect(switches[2 - refused] as Locator).not.toBeChecked();
+      await expect(switches[refused - 1] as Locator).toBeChecked();
+      await expect(page.getByText(/Something went wrong/)).toBeVisible();
+    });
+  }
+
   test("the page asks nobody until it is told to", async ({ page }) => {
     const asked: string[] = [];
     page.on("request", (request) => {
@@ -208,9 +243,10 @@ test.describe("dragging and testing catalogues", () => {
     await open(page);
     await expect(rows(page).first()).toContainText("Not asked yet");
     expect(asked).toEqual([]);
-    await page
-      .getByRole("button", { name: "Not asked yet: Open Library" })
-      .click();
+    await page.getByRole("button", { name: "Test Open Library" }).click();
+    await expect(
+      page.locator("[aria-live]").filter({ hasText: /Open Library: \d+ ms/ }),
+    ).toBeAttached();
     await expect(rows(page).first()).toContainText(/\d+ ms/);
     await expect(rows(page).nth(2)).toContainText("Not asked yet");
     await page.getByRole("button", { name: "Test them all" }).click();

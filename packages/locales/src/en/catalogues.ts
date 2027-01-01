@@ -54,6 +54,7 @@ const catalogues = {
   dnbCoversLicence:
     "The DNB shows these covers through the VLB cover service under an agreement for libraries and refers anyone who wants to re-use them to the VLB. Whether your use is covered is for you to decide.",
   dnbCoversLicenceLink: "DNB catalogue image notice",
+  testOne: "Test {{name}}",
   notAsked: "Not asked yet",
   moved: "{{name}} is now {{position}} of {{total}}",
   testResult: {

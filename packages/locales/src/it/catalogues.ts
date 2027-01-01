@@ -58,6 +58,7 @@ export default {
   dnbCoversLicence:
     "La DNB mostra queste copertine tramite il servizio del VLB, in base a un accordo per le biblioteche, e rimanda al VLB chi vuole riutilizzarle. Sta a te valutare se il tuo uso è consentito.",
   dnbCoversLicenceLink: "Nota della DNB sulle immagini del catalogo",
+  testOne: "Verifica {{name}}",
   notAsked: "Non ancora interrogato",
   moved: "{{name}} ora è al posto {{position}} di {{total}}",
   testResult: {

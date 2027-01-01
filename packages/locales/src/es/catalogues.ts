@@ -56,6 +56,7 @@ export default {
   dnbCoversLicence:
     "La DNB muestra estas portadas a través del servicio de portadas del VLB, en virtud de un acuerdo para bibliotecas, y remite al VLB a quien quiera reutilizarlas. Te corresponde a ti decidir si tu uso está cubierto.",
   dnbCoversLicenceLink: "Aviso de la DNB sobre las imágenes del catálogo",
+  testOne: "Probar {{name}}",
   notAsked: "Sin consultar aún",
   moved: "{{name}} está ahora en el puesto {{position}} de {{total}}",
   testResult: {

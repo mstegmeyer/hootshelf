@@ -58,6 +58,7 @@ export default {
   dnbCoversLicence:
     "Die DNB zeigt diese Cover über den Cover-Dienst des VLB im Rahmen einer Vereinbarung für Bibliotheken und verweist für jede Weiterverwendung an das VLB. Ob deine Nutzung abgedeckt ist, entscheidest du selbst.",
   dnbCoversLicenceLink: "Hinweis der DNB zu Katalogbildern",
+  testOne: "{{name}} testen",
   notAsked: "Noch nicht gefragt",
   moved: "{{name}} steht jetzt an Stelle {{position}} von {{total}}",
   testResult: {
