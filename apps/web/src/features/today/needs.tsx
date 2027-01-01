@@ -264,23 +264,6 @@ function LoanRow({
             className={cn("pt-1", kept.has(loan) && "invisible")}
           />
           {!kept.has(loan) && <LoanField details={details} />}
-          {picksDay && !kept.has(loan) && (
-            <DateChip
-              value={null}
-              label={t("loans:edit.dueOn")}
-              about={title}
-              min={earliest}
-              max="9999-12-31"
-              outOfRange={t("needs.notLater", { date: day(earliest) })}
-              save={(dueOn) => dueOn && onMoreTime(dueOn)}
-              field={{
-                onClose: () => {
-                  setPicksDay(false);
-                  requestAnimationFrame(() => takeLostFocus(moreTime.current));
-                },
-              }}
-            />
-          )}
           <ActionReason action={action} />
         </div>
         <div {...place} className={actions}>
@@ -302,49 +285,69 @@ function LoanRow({
                   {t("needs.remind", { name })}
                 </Button>
               )}
-              <DropdownMenu
-                open={isMenuOpen}
-                onOpenChange={(open) => setMenuOpen(open && !busy)}
-              >
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    ref={moreTime}
-                    variant="ghost"
-                    pending={busy}
-                    aria-label={`${t("needs.moreTime")}: ${title}`}
-                  >
-                    {t("needs.moreTime")}
-                    <ChevronDown aria-hidden size={16} />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  // The field takes the focus, not the button.
-                  onCloseAutoFocus={(event) => {
-                    if (opensField.current) event.preventDefault();
-                    opensField.current = false;
+              {picksDay ? (
+                <DateChip
+                  value={null}
+                  label={t("loans:edit.dueOn")}
+                  about={title}
+                  min={earliest}
+                  max="9999-12-31"
+                  outOfRange={t("needs.notLater", { date: day(earliest) })}
+                  save={(dueOn) => dueOn && onMoreTime(dueOn)}
+                  field={{
+                    onClose: () => {
+                      setPicksDay(false);
+                      requestAnimationFrame(() =>
+                        takeLostFocus(moreTime.current),
+                      );
+                    },
                   }}
+                />
+              ) : (
+                <DropdownMenu
+                  open={isMenuOpen}
+                  onOpenChange={(open) => setMenuOpen(open && !busy)}
                 >
-                  {moreTimeSteps.map((step) => (
-                    <DropdownMenuItem
-                      key={step}
-                      onSelect={() =>
-                        onMoreTime(later(today, loan.dueOn, step))
-                      }
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      ref={moreTime}
+                      variant="ghost"
+                      pending={busy}
+                      aria-label={`${t("needs.moreTime")}: ${title}`}
                     >
-                      {stepWords[step]}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      opensField.current = true;
-                      setPicksDay(true);
+                      {t("needs.moreTime")}
+                      <ChevronDown aria-hidden size={16} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    // The field takes the focus, not the button.
+                    onCloseAutoFocus={(event) => {
+                      if (opensField.current) event.preventDefault();
+                      opensField.current = false;
                     }}
                   >
-                    {t("loans:lend.pickDay")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    {moreTimeSteps.map((step) => (
+                      <DropdownMenuItem
+                        key={step}
+                        onSelect={() =>
+                          onMoreTime(later(today, loan.dueOn, step))
+                        }
+                      >
+                        {stepWords[step]}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        opensField.current = true;
+                        setPicksDay(true);
+                      }}
+                    >
+                      {t("loans:lend.pickDay")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               <LoanMenu details={details} remindInRow />
             </>
           )}

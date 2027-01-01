@@ -354,7 +354,7 @@ test("with nothing open the wanted books can be started", async ({ page }) => {
   await expect(onStage(page, "Solaris")).toBeVisible();
 });
 
-test("a household of one has no Reading at home and no Lately", async ({
+test("a household of one sees no other readers and no Lately", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -366,7 +366,7 @@ test("a household of one has no Reading at home and no Lately", async ({
   ).toContainText("Dune");
   await expect(page.getByRole("region", { name: "Lately" })).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toHaveCount(0);
 });
 
@@ -388,7 +388,7 @@ test("Today shows what the others are reading and did lately", async ({
   await page.goto("/today");
 
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toContainText("The Hobbit");
   const lately = page.getByRole("region", { name: "Lately" });
   // One line for each person.
@@ -653,6 +653,8 @@ test("a late loan gets a month more, or a day of one's own", async ({
   await page.getByRole("menuitem", { name: "Pick a day" }).click();
   const day = section.getByLabel("Back by");
   await expect(day).toBeFocused();
+  // In the place of the button that opened it.
+  await expect(moreTime).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(moreTime).toBeFocused();
 
@@ -718,7 +720,7 @@ test("a household where nothing happened has no bare headings", async ({
   await expect(needs(page)).toBeVisible();
   await expect(page.getByRole("region", { name: "Lately" })).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Reading at home" }),
+    page.getByRole("region", { name: "What the others are reading" }),
   ).toHaveCount(0);
 });
 
