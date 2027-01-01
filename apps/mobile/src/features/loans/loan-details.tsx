@@ -24,6 +24,7 @@ import { saveChange } from "../sync/save-change.ts";
 import {
   createOpenField,
   type LoanField,
+  noteChange,
   sinceChange,
 } from "./loan-actions.ts";
 import { useLoanRefusal } from "./refusal.ts";
@@ -123,12 +124,12 @@ function NoteField({ loan, box }: { loan: LoanItem; box: CardBox }) {
   // Only what was typed since is saved, not what a pull brought meanwhile.
   const [opened] = useState(loan);
   const [note, setNote] = useState(opened.note ?? "");
-  const saved = useRef(opened.note ?? "");
+  const stored = useRef(opened.note);
   const save = () => {
-    if (note === saved.current) return;
-    saved.current = note;
-    const change = loanChanges(opened, { ...opened, note });
-    const refused = saveLoan(opened.id, { note: change.note ?? null });
+    const change = noteChange(stored.current, note);
+    if (change === undefined) return;
+    stored.current = change;
+    const refused = saveLoan(opened.id, { note: change });
     if (refused) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
     }

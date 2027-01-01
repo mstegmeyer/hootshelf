@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { createOpenField, loanActions, sinceChange } from "./loan-actions.ts";
+import {
+  createOpenField,
+  loanActions,
+  noteChange,
+  sinceChange,
+} from "./loan-actions.ts";
 
 const loan = {
   direction: "lent" as const,
@@ -49,6 +54,13 @@ test("a later first day takes an earlier due day with it", () => {
   expect(sinceChange({ ...loan, dueOn: null }, "2027-01-20")).toEqual({
     startedOn: "2027-01-20",
   });
+});
+
+test("only a note that differs from the stored one is saved", () => {
+  expect(noteChange("Signed", "Signed ")).toBeUndefined();
+  expect(noteChange(null, "  ")).toBeUndefined();
+  expect(noteChange("Signed", "")).toBeNull();
+  expect(noteChange(null, " Signed ")).toBe("Signed");
 });
 
 test("one field is open at a time, and only its own card closes it", () => {

@@ -33,6 +33,15 @@ export function sinceChange(
   };
 }
 
+/** What to save for a typed note, or undefined where it says the same. */
+export function noteChange(
+  stored: string | null,
+  typed: string,
+): string | null | undefined {
+  const note = typed.trim() || null;
+  return note === stored ? undefined : note;
+}
+
 export type LoanField = "since" | "person" | "returned" | "note";
 
 /** A loan can have a card in several places: `card` is the place and the loan. */
