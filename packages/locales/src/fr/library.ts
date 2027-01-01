@@ -61,6 +61,20 @@ export default {
     findSeries: "Chercher une série",
     findNarrator: "Chercher un narrateur",
   },
+  chips: {
+    filter: "Filtres",
+    filtersSet_one: "{{count}} filtre actif",
+    filtersSet_other: "{{count}} filtres actifs",
+    unread: "Non lus",
+    print: "Sur papier",
+    ebook: "E-books",
+    audiobook: "Livres audio",
+    lent: "Prêtés",
+    show_one: "Afficher {{count}} livre",
+    show_other: "Afficher {{count}} livres",
+    noneFit: "Aucun livre ne correspond",
+    noneFitAll: "Aucun livre ne correspond à tous ces filtres. Retirez-en un.",
+  },
   columns: {
     book: "Livre",
     location: "Emplacement",
@@ -78,6 +92,10 @@ export default {
   emptyHow:
     "Saisissez un ISBN, cherchez par titre ou scannez les codes-barres avec l’application mobile.",
   addFirst: "Ajouter un premier livre",
+  emptyShelf: {
+    title: "Votre étagère est vide",
+    scan: "Scannez votre premier livre",
+  },
   noMatches: "Aucun livre ne correspond à votre recherche et à vos filtres.",
   clearFilters: "Effacer la recherche et les filtres",
   didYouMean: "Vouliez-vous dire :",

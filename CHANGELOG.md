@@ -36,6 +36,7 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 - **Phone apps:** drag the books you want to read into your own order, also offline.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with what you read and listened to.
+- **Library in the phone apps:** all filters are in one place.
 
 ### Fixed
 

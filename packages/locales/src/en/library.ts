@@ -59,6 +59,20 @@ const library = {
     findSeries: "Find a series",
     findNarrator: "Find a narrator",
   },
+  chips: {
+    filter: "Filter",
+    filtersSet_one: "{{count}} filter set",
+    filtersSet_other: "{{count}} filters set",
+    unread: "Unread",
+    print: "On paper",
+    ebook: "E-books",
+    audiobook: "Audiobooks",
+    lent: "Lent",
+    show_one: "Show {{count}} book",
+    show_other: "Show {{count}} books",
+    noneFit: "No books fit",
+    noneFitAll: "No book fits all of these. Take one filter away.",
+  },
   columns: {
     book: "Book",
     location: "Location",
@@ -76,6 +90,10 @@ const library = {
   emptyHow:
     "Type an ISBN, search by title, or scan barcodes with the phone app.",
   addFirst: "Add your first book",
+  emptyShelf: {
+    title: "Your shelf is empty",
+    scan: "Scan your first book",
+  },
   noMatches: "No books match your search and filters.",
   clearFilters: "Clear search and filters",
   didYouMean: "Did you mean:",

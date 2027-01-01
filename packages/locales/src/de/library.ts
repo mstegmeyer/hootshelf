@@ -61,6 +61,20 @@ export default {
     findSeries: "Reihe suchen",
     findNarrator: "Sprecher suchen",
   },
+  chips: {
+    filter: "Filter",
+    filtersSet_one: "{{count}} Filter gesetzt",
+    filtersSet_other: "{{count}} Filter gesetzt",
+    unread: "Ungelesen",
+    print: "Auf Papier",
+    ebook: "E-Books",
+    audiobook: "Hörbücher",
+    lent: "Verliehen",
+    show_one: "{{count}} Buch anzeigen",
+    show_other: "{{count}} Bücher anzeigen",
+    noneFit: "Kein Buch passt",
+    noneFitAll: "Kein Buch passt zu allen Filtern. Nimm einen weg.",
+  },
   columns: {
     book: "Buch",
     location: "Ort",
@@ -78,6 +92,10 @@ export default {
   emptyHow:
     "Gib eine ISBN ein, suche nach dem Titel oder scanne Barcodes mit der Handy-App.",
   addFirst: "Füge dein erstes Buch hinzu",
+  emptyShelf: {
+    title: "Dein Regal ist leer",
+    scan: "Scanne dein erstes Buch",
+  },
   noMatches: "Keine Bücher passen zu deiner Suche und deinen Filtern.",
   clearFilters: "Suche und Filter zurücksetzen",
   didYouMean: "Meintest du:",

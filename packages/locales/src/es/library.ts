@@ -61,6 +61,20 @@ export default {
     findSeries: "Buscar una serie",
     findNarrator: "Buscar un narrador",
   },
+  chips: {
+    filter: "Filtros",
+    filtersSet_one: "{{count}} filtro activo",
+    filtersSet_other: "{{count}} filtros activos",
+    unread: "Sin leer",
+    print: "En papel",
+    ebook: "E-books",
+    audiobook: "Audiolibros",
+    lent: "Prestados",
+    show_one: "Mostrar {{count}} libro",
+    show_other: "Mostrar {{count}} libros",
+    noneFit: "Ningún libro coincide",
+    noneFitAll: "Ningún libro cumple todos estos filtros. Quita uno.",
+  },
   columns: {
     book: "Libro",
     location: "Ubicación",
@@ -78,6 +92,10 @@ export default {
   emptyHow:
     "Escribe un ISBN, busca por título o escanea códigos de barras con la app del teléfono.",
   addFirst: "Añade tu primer libro",
+  emptyShelf: {
+    title: "Tu estantería está vacía",
+    scan: "Escanea tu primer libro",
+  },
   noMatches: "Ningún libro coincide con tu búsqueda y tus filtros.",
   clearFilters: "Borrar búsqueda y filtros",
   didYouMean: "Quizás buscabas:",

@@ -1,12 +1,16 @@
 import { findOptions, searchFrom } from "@hootshelf/core";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
+import { useAnnounce } from "../shell/announce.tsx";
+import { Chevron } from "../shell/chevron.tsx";
+import { ChoicePill } from "../shell/choice-pill.tsx";
+import { PrimaryButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn, sheetMargin } from "../shell/layout.ts";
 import { ListRow, NoneFound } from "../shell/list-row.tsx";
 import { SearchField } from "../shell/search-field.tsx";
@@ -14,93 +18,193 @@ import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import {
   chooseSort,
+  clearFilters,
   currentSort,
+  filterCount,
   sortChoices,
+  toggleFilter,
   useLibraryQuery,
 } from "./library-query.ts";
 import { type Filter, useFilters } from "./use-filters.ts";
+import { useShownBooks } from "./use-shown-books.ts";
 
-/** The list that a chip of the Library opens: a filter's values, or the sorts. */
+/**
+ * All filters of the Library and its sort. Each choice is in effect at once,
+ * in the list behind the sheet and in the number on the button at its foot.
+ */
 export function SortFilterSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("library");
-  const params = useLocalSearchParams<{ filter?: string }>();
   const query = useLibraryQuery();
-  const shown = useFilters().find((filter) => filter.key === params.filter);
-  const insets = useSafeAreaInsets();
+  const filters = useFilters();
   const sides = useSheetSides(sheetMargin);
   const sort = currentSort(query);
 
   return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.content,
-        sides,
-        { paddingBottom: insets.bottom + 16 },
-      ]}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      <Text style={styles.title} accessibilityRole="header">
-        {shown?.label ?? t("sheet.sortBy")}
-      </Text>
-      {shown ? (
-        <FilterList
-          key={shown.key}
-          filter={shown}
-          onChoose={(value) => {
-            shown.choose(value);
-            router.back();
-          }}
-        />
-      ) : (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t("sheet.sortBy")}
-        >
-          {sortChoices(query).map((value) => (
-            <ListRow
-              key={value}
-              label={t(`sort.${value}`)}
-              selected={value === sort}
-              onPress={() => {
-                chooseSort(value);
-                router.back();
-              }}
-            />
-          ))}
+    <View collapsable={false} style={styles.sheet}>
+      <ScrollView
+        contentContainerStyle={[styles.content, sides]}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <View style={styles.header}>
+          <Text style={styles.title} accessibilityRole="header">
+            {t("chips.filter")}
+          </Text>
+          {filterCount(query) > 0 && (
+            <TextButton label={t("clearAll")} onPress={clearFilters} />
+          )}
         </View>
-      )}
-    </ScrollView>
+        <Choices filter={filters.reading} />
+        <Choices filter={filters.format} />
+        <Choices filter={filters.genre} />
+        <Choices filter={filters.availability} />
+        <FoldedList filter={filters.narrator} texts={lists.narrator} />
+        <FoldedList filter={filters.series} texts={lists.series} />
+        {filters.locationId.visible && (
+          <View>
+            <GroupTitle>{filters.locationId.label}</GroupTitle>
+            <FilterList
+              filter={filters.locationId}
+              texts={lists.locationId}
+              isTree
+            />
+          </View>
+        )}
+        <View>
+          <GroupTitle>{t("sheet.sortBy")}</GroupTitle>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t("sheet.sortBy")}
+          >
+            {sortChoices(query).map((value) => (
+              <ListRow
+                key={value}
+                label={t(`sort.${value}`)}
+                selected={value === sort}
+                onPress={() => chooseSort(value)}
+              />
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+      {process.env.EXPO_OS !== "android" && <ShowBooks />}
+    </View>
   );
 }
 
-/** The filters whose values can be searched, with what says so. */
-const searchable = {
-  locationId: ["locations:find", "locations:noneFound"],
-  genre: ["genres:find", "genres:noneFound"],
-  series: ["library:sheet.findSeries", "series:noneFound"],
-  narrator: ["library:sheet.findNarrator", "library:narrator.noneFound"],
+/**
+ * The foot of the sheet, which says how many books the filters leave. Android
+ * lays the sheet out at its full height, so there it is the stack's
+ * `unstable_sheetFooter`, which stays at the edge that is seen.
+ */
+export function ShowBooks() {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("library");
+  const { bottom } = useSafeAreaInsets();
+  const count = useShownBooks().length;
+  const label = count > 0 ? t("chips.show", { count }) : t("chips.noneFit");
+  const query = useLibraryQuery();
+  const [atFirst] = useState(query);
+  useAnnounce(query !== atFirst && label);
+  return (
+    <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
+      <PrimaryButton label={label} onPress={() => router.back()} />
+    </View>
+  );
+}
+
+function GroupTitle({ children }: { children: string }) {
+  const styles = useThemed(themedStyles);
+  return (
+    <Text style={styles.groupTitle} accessibilityRole="header">
+      {children}
+    </Text>
+  );
+}
+
+/** A filter with few values: each a pill that sets it or takes it back. */
+function Choices({ filter }: { filter: Filter }) {
+  const styles = useThemed(themedStyles);
+  if (!filter.visible) return null;
+  return (
+    <View style={styles.choices}>
+      <GroupTitle>{filter.label}</GroupTitle>
+      <View style={styles.pills}>
+        {filter.options.map(({ value, label }) => (
+          <ChoicePill
+            key={value}
+            label={label}
+            selected={filter.value === value}
+            onPress={() => toggleFilter(filter.key, value)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The filters whose values are a list, with what it says about them. */
+const lists = {
+  narrator: {
+    any: "library:narrator.any",
+    find: "library:sheet.findNarrator",
+    noneFound: "library:narrator.noneFound",
+  },
+  series: {
+    any: "series:any",
+    find: "library:sheet.findSeries",
+    noneFound: "series:noneFound",
+  },
+  locationId: {
+    any: "library:location.any",
+    find: "locations:find",
+    noneFound: "locations:noneFound",
+  },
 } as const;
+type ListTexts = (typeof lists)[keyof typeof lists];
+
+/** A list that may be long, folded to the value chosen from it. */
+function FoldedList({ filter, texts }: { filter: Filter; texts: ListTexts }) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation(["library", "series", "locations"]);
+  const [open, setOpen] = useState(false);
+  if (!filter.visible) return null;
+  const chosen = filter.chosen ?? t(texts.any);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={filter.label}
+        accessibilityValue={{ text: chosen }}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => [styles.fold, pressed && styles.pressed]}
+      >
+        <Text style={styles.foldLabel}>{filter.label}</Text>
+        <Text style={styles.foldValue}>{chosen}</Text>
+        <Chevron direction={open ? "down" : "right"} />
+      </Pressable>
+      {open && <FilterList filter={filter} texts={texts} />}
+    </View>
+  );
+}
 
 /** A filter's values with their counts; places are a tree. */
 function FilterList({
   filter,
-  onChoose,
+  texts,
+  isTree = false,
 }: {
   filter: Filter;
-  onChoose: (value: string | undefined) => void;
+  texts: ListTexts;
+  isTree?: boolean;
 }) {
-  const { t } = useTranslation(["library", "locations", "genres", "series"]);
+  const { t } = useTranslation(["library", "locations", "series"]);
   const format = useFormat();
   const [search, setSearch] = useState("");
   const searching = search.trim() !== "";
-  const texts =
-    filter.key === "reading" || filter.key === "format"
-      ? undefined
-      : searchable[filter.key];
-  const isTree = filter.key === "locationId";
   const places = isTree
     ? filter.options
         .filter((option) => option.value !== "none")
@@ -118,17 +222,17 @@ function FilterList({
 
   return (
     <>
-      {texts && filter.options.length >= searchFrom && (
-        <SearchField label={t(texts[0])} onChangeText={setSearch} />
+      {filter.options.length >= searchFrom && (
+        <SearchField label={t(texts.find)} onChangeText={setSearch} />
       )}
       <View accessibilityRole="radiogroup" accessibilityLabel={filter.label}>
         {!searching && (
           <ListRow
-            label={filter.anyLabel}
+            label={t(texts.any)}
             detail={format.number(filter.anyCount)}
             selected={filter.value === undefined}
             aside={isTree && <NoFold />}
-            onPress={() => onChoose(undefined)}
+            onPress={() => filter.choose(undefined)}
           />
         )}
         {isTree && (
@@ -136,7 +240,7 @@ function FilterList({
             places={places}
             value={filter.value}
             search={search}
-            onChoose={onChoose}
+            onChoose={filter.choose}
           />
         )}
         {listed.map((option) => (
@@ -144,15 +248,14 @@ function FilterList({
             key={option.value}
             label={option.label}
             detail={format.number(option.count)}
-            format={option.format}
             selected={filter.value === option.value}
             line={isTree ? "above" : "below"}
             aside={isTree && <NoFold />}
-            onPress={() => onChoose(option.value)}
+            onPress={() => filter.choose(option.value)}
           />
         ))}
-        {texts && !isTree && searching && listed.length === 0 && (
-          <NoneFound>{t(texts[1])}</NoneFound>
+        {!isTree && searching && listed.length === 0 && (
+          <NoneFound>{t(texts.noneFound)}</NoneFound>
         )}
       </View>
     </>
@@ -161,17 +264,55 @@ function FilterList({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    sheet: { flex: 1 },
     content: {
       ...readableColumn,
       paddingTop: 24,
-      paddingHorizontal: 20,
+      paddingBottom: 16,
+      paddingHorizontal: sheetMargin,
+      gap: 20,
+    },
+    header: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
       gap: 12,
     },
     title: {
       ...titleFont,
+      flexShrink: 1,
       fontSize: 24,
       lineHeight: 30,
       color: colors.ink,
+    },
+    groupTitle: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
+    choices: { gap: 8 },
+    pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    fold: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    foldLabel: { fontSize: 14, fontWeight: "600", color: colors.ink },
+    foldValue: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 15,
+      color: colors.inkMuted,
+    },
+    pressed: { opacity: 0.7 },
+    foot: {
+      ...readableColumn,
+      paddingTop: 8,
+      paddingHorizontal: sheetMargin,
+      backgroundColor: colors.surface,
     },
   }),
 );

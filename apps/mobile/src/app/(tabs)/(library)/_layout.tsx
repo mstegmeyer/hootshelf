@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { ShowBooks } from "../../../features/library/sort-filter-sheet.tsx";
 import { TabStack } from "../../../features/shell/tab-stack.tsx";
 import { useColors } from "../../../use-colors.ts";
 
@@ -19,6 +20,8 @@ export default function LibraryLayout() {
           sheetGrabberVisible: true,
           sheetAllowedDetents: [0.7, 1],
           contentStyle: { backgroundColor: colors.surface },
+          unstable_sheetFooter:
+            process.env.EXPO_OS === "android" ? () => <ShowBooks /> : undefined,
         }}
       />
     </TabStack>

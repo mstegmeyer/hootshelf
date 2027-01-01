@@ -16,12 +16,16 @@ const {
   currentSort,
   filterCount,
   getLibraryQuery,
+  isQuickChip,
+  showGenreInLibrary,
   showPlaceInLibrary,
   sortChoices,
   subscribeLibraryQuery,
+  toggleFilter,
 } = await import("./library-query.ts");
 
 beforeEach(() => {
+  for (const reset of resets) reset();
   changeLibraryQuery({ q: "harry", genre: "fantasy", sort: "title" });
 });
 
@@ -42,6 +46,33 @@ test("a session reset tells the listeners", () => {
 test("showing a place drops the search, filters and sort", () => {
   showPlaceInLibrary("shelf");
   expect(getLibraryQuery()).toEqual({ locationId: "shelf" });
+});
+
+test("showing a genre drops the search, filters and sort", () => {
+  changeLibraryQuery({ availability: "lent" });
+  showGenreInLibrary("fantasy");
+  expect(getLibraryQuery()).toEqual({ genre: "fantasy" });
+});
+
+test("a chip sets its filter and takes it back", () => {
+  clearFilters();
+  toggleFilter("availability", "lent");
+  expect(getLibraryQuery().availability).toBe("lent");
+  expect(filterCount(getLibraryQuery())).toBe(1);
+  toggleFilter("availability", "lent");
+  expect(getLibraryQuery().availability).toBeUndefined();
+});
+
+test("of one kind only one chip is on", () => {
+  toggleFilter("format", "print");
+  toggleFilter("format", "ebook");
+  expect(getLibraryQuery().format).toBe("ebook");
+});
+
+test("knows the filters that have a chip of their own at all times", () => {
+  expect(isQuickChip("reading", "none")).toBe(true);
+  expect(isQuickChip("reading", "want")).toBe(false);
+  expect(isQuickChip("genre", "none")).toBe(false);
 });
 
 test("clearing all filters keeps the search and the sort", () => {

@@ -1,25 +1,18 @@
 import { normalizeIsbn } from "@hootshelf/core";
-import { FlashList } from "@shopify/flash-list";
-import { router, Stack, useFocusEffect } from "expo-router";
-import type { TFunction } from "i18next";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { router, Stack, useFocusEffect, usePathname } from "expo-router";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BackHandler,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "react-native";
 import type { SearchBarCommands } from "react-native-screens";
-import {
-  type LibrarySummary,
-  librarySummary,
-  listLibrary,
-  suggestBooks,
-} from "../../data/library.ts";
+import { type LibraryItem, suggestBooks } from "../../data/library.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { heldBook } from "../books/removal.ts";
@@ -28,8 +21,14 @@ import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useCard } from "../shell/card.ts";
 import { openBook } from "../shell/chosen-book.ts";
-import { coverColumns } from "../shell/layout.ts";
+import {
+  PrimaryButton,
+  SecondaryButton,
+  TextButton,
+} from "../shell/form-controls.tsx";
+import { coverColumns, pageMargin } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { TwoPane } from "../shell/two-pane.tsx";
 import { useHeld } from "../sync/held.ts";
@@ -40,21 +39,19 @@ import {
   useServerReachable,
 } from "../sync/refresh.ts";
 import { LibraryLines } from "../transcripts/library-lines.tsx";
-import { FilterChip } from "./filter-chip.tsx";
+import { BooksAboveSheet } from "./books-above-sheet.tsx";
 import { GridBook } from "./grid-book.tsx";
+import { LibraryHead } from "./library-head.tsx";
 import {
   changeLibraryQuery,
   clearFilters,
-  type FilterKey,
   filterCount,
-  hasSearchOrFilters,
   useLibraryQuery,
 } from "./library-query.ts";
-import { useFilters } from "./use-filters.ts";
+import { useShownBooks } from "./use-shown-books.ts";
 
-// The grid's outer margin and the space between its columns, as on the web.
-const margin = 16;
-const gap = 12;
+/** The space between the covers' columns. */
+const gap = 13;
 
 export function LibraryScreen() {
   const { t } = useTranslation("common");
@@ -72,26 +69,21 @@ export function LibraryScreen() {
 
 function LibraryGrid() {
   const styles = useThemed(themedStyles);
-  const card = useCard();
   const colors = useColors();
   const { t } = useTranslation(["library", "common", "books"]);
-  const user = useSession().user;
   const query = useLibraryQuery();
-  const { items: listed, total } = useLocalData((db) =>
-    listLibrary(db, user?.id ?? "", query),
-  );
-  const { has } = useHeld();
-  const items = listed.filter(({ id }) => !has(heldBook(id)));
-  const summary = useLocalData(librarySummary);
+  const items = useShownBooks();
   const width = usePaneWidth();
-  const { fontScale } = useWindowDimensions();
-  const columns = coverColumns(width, margin, gap, fontScale);
-  const coverWidth = (width - 2 * margin + gap) / columns - gap;
+  const { fontScale, height } = useWindowDimensions();
+  const columns = coverColumns(width, pageMargin, gap, fontScale);
+  const coverWidth = (width - 2 * pageMargin + gap) / columns - gap;
+  const isFiltering = usePathname() === "/sort-and-filter";
+  const list = useRef<FlashListRef<LibraryItem>>(null);
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
   const { inset, scroll } = usePageEnd();
   const reachable = useServerReachable();
-  const trimmedQuery = query.q?.trim() ?? "";
+  const isNarrowed = Boolean(query.q?.trim()) || filterCount(query) > 0;
 
   // A book's series line ends the search from outside this screen. Typing
   // the field empty leaves "", which must not reach back into the field.
@@ -119,16 +111,8 @@ function LibraryGrid() {
 
   const clearSearchAndFilters = () => {
     searchBar.current?.clearText();
-    changeLibraryQuery({
-      q: undefined,
-      locationId: undefined,
-      format: undefined,
-      reading: undefined,
-      genre: undefined,
-      series: undefined,
-      narrator: undefined,
-      sort: undefined,
-    });
+    changeLibraryQuery({ q: undefined, sort: undefined });
+    clearFilters();
   };
 
   return (
@@ -200,8 +184,10 @@ function LibraryGrid() {
           </Toolbar.MenuAction>
         </Toolbar.Menu>
       </Toolbar>
+      {isFiltering && <BooksAboveSheet list={list} />}
       <FlashList
         {...scroll}
+        ref={list}
         data={items}
         key={columns}
         numColumns={columns}
@@ -212,99 +198,128 @@ function LibraryGrid() {
           </View>
         )}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <Text style={styles.summary}>
-              {summaryText(
-                t,
-                summary,
-                hasSearchOrFilters(query) ? total : undefined,
-              )}
-              {summary.lentOut > 0 && (
-                <>
-                  {" · "}
-                  <Text
-                    accessibilityRole="link"
-                    onPress={() => router.navigate("/loans")}
-                    style={styles.summaryLink}
-                  >
-                    {t("lentOut", { count: summary.lentOut })}
-                  </Text>
-                </>
-              )}
-            </Text>
-            <Chips />
-          </View>
+          items.length > 0 || isNarrowed ? (
+            <View style={styles.head}>
+              <LibraryHead />
+            </View>
+          ) : null
         }
         ListEmptyComponent={
-          <View style={[styles.empty, card]}>
-            {hasSearchOrFilters(query) ? (
-              <>
-                <Text style={styles.emptyText}>{t("noMatches")}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={clearSearchAndFilters}
-                  style={({ pressed }) => [
-                    styles.emptyAction,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.emptyActionText}>
-                    {t("clearFilters")}
-                  </Text>
-                </Pressable>
-                {trimmedQuery !== "" && (
-                  <>
-                    <Suggestions q={trimmedQuery} userId={user?.id ?? ""} />
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: !reachable }}
-                      disabled={!reachable}
-                      onPress={() => {
-                        const isbn = normalizeIsbn(trimmedQuery);
-                        router.push({
-                          pathname: "/add-book",
-                          params: isbn
-                            ? { lookupIsbn: isbn }
-                            : { title: trimmedQuery },
-                        });
-                      }}
-                      style={({ pressed }) => [
-                        styles.emptyAction,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.emptyActionText,
-                          !reachable && styles.emptyActionDisabled,
-                        ]}
-                      >
-                        {t("lookUpInCatalogues", { q: trimmedQuery })}
-                      </Text>
-                    </Pressable>
-                    {!reachable && <NeedsServerHint />}
-                  </>
-                )}
-              </>
-            ) : (
-              <Text style={styles.emptyText}>{t("empty")}</Text>
-            )}
-          </View>
+          isNarrowed ? (
+            <NothingFits onClear={clearSearchAndFilters} />
+          ) : (
+            <EmptyShelf />
+          )
         }
-        ListFooterComponent={<LibraryLines />}
+        ListFooterComponent={
+          <>
+            {items.length > 0 && (
+              <Text style={styles.count}>
+                {t("books", { count: items.length })}
+              </Text>
+            )}
+            <LibraryLines />
+          </>
+        }
         contentInsetAdjustmentBehavior="automatic"
         // Otherwise a changed filter scrolls to wherever the first book
         // shown before is now.
         maintainVisibleContentPosition={{ disabled: true }}
+        // For `BooksAboveSheet`: iOS would not scroll under its header, and a
+        // few books are too short a list to be moved up.
+        scrollToOverflowEnabled
         contentContainerStyle={{
           ...styles.grid,
-          paddingBottom: 24 + inset,
+          paddingBottom: isFiltering ? height : 24 + inset,
         }}
         keyboardDismissMode="on-drag"
         refreshing={refreshing}
         onRefresh={onRefresh}
       />
     </>
+  );
+}
+
+/** What to do when the search and the filters leave no book. */
+function NothingFits({ onClear }: { onClear: () => void }) {
+  const styles = useThemed(themedStyles);
+  const card = useCard();
+  const { t } = useTranslation("library");
+  const userId = useSession().user?.id ?? "";
+  const q = useLibraryQuery().q?.trim() ?? "";
+  const reachable = useServerReachable();
+  if (q === "") {
+    return (
+      <View style={[styles.empty, card]}>
+        <Text style={styles.emptyText}>{t("chips.noneFitAll")}</Text>
+        <TextButton label={t("clearAll")} onPress={clearFilters} />
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.empty, card]}>
+      <Text style={styles.emptyText}>{t("noMatches")}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onClear}
+        style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}
+      >
+        <Text style={styles.emptyActionText}>{t("clearFilters")}</Text>
+      </Pressable>
+      <Suggestions q={q} userId={userId} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !reachable }}
+        disabled={!reachable}
+        onPress={() => {
+          const isbn = normalizeIsbn(q);
+          router.push({
+            pathname: "/add-book",
+            params: isbn ? { lookupIsbn: isbn } : { title: q },
+          });
+        }}
+        style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}
+      >
+        <Text
+          style={[
+            styles.emptyActionText,
+            !reachable && styles.emptyActionDisabled,
+          ]}
+        >
+          {t("lookUpInCatalogues", { q })}
+        </Text>
+      </Pressable>
+      {!reachable && <NeedsServerHint />}
+    </View>
+  );
+}
+
+/** A library without books, with the two ways to its first one. */
+function EmptyShelf() {
+  const styles = useThemed(themedStyles);
+  const card = useCard();
+  const { t } = useTranslation(["library", "books"]);
+  const reachable = useServerReachable();
+  return (
+    <View style={[styles.empty, card]}>
+      <Text style={styles.emptyTitle} accessibilityRole="header">
+        {t("emptyShelf.title")}
+      </Text>
+      <View style={styles.firstBook}>
+        <PrimaryButton
+          label={t("emptyShelf.scan")}
+          onPress={() => router.push("/scan")}
+        />
+        <SecondaryButton
+          label={t("books:lookup.enterByHand")}
+          disabled={!reachable}
+          onPress={() =>
+            router.push({ pathname: "/add-book", params: { tab: "manual" } })
+          }
+        />
+      </View>
+      {!reachable && <NeedsServerHint />}
+    </View>
   );
 }
 
@@ -337,87 +352,22 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
   );
 }
 
-/**
- * The sort, then a chip for each filter that would narrow the list: unset it
- * opens the list, set it clears. From two filters on, one chip clears them all.
- */
-function Chips() {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
-  const query = useLibraryQuery();
-  const filters = useFilters().filter((filter) => filter.visible);
-  const open = (filter: FilterKey | "sort") =>
-    router.push({ pathname: "/sort-and-filter", params: { filter } });
-  const sortName = query.sort && t(`sort.${query.sort}`);
-
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.pills}
-    >
-      <FilterChip
-        icon="arrow.up.arrow.down"
-        label={sortName}
-        accessibilityLabel={t("sheet.sortBy")}
-        accessibilityValue={sortName}
-        onPress={() => open("sort")}
-      />
-      {filters.map((filter) =>
-        filter.value ? (
-          <FilterChip
-            key={filter.key}
-            label={filter.chosen ?? filter.label}
-            accessibilityLabel={t("clearFilter", {
-              filter: filter.label,
-              value: filter.chosen ?? "",
-            })}
-            chosen
-            trailing="clear"
-            onPress={() => filter.choose(undefined)}
-          />
-        ) : (
-          <FilterChip
-            key={filter.key}
-            label={filter.label}
-            trailing="list"
-            onPress={() => open(filter.key)}
-          />
-        ),
-      )}
-      {filterCount(query) >= 2 && (
-        <FilterChip label={t("clearAll")} onPress={clearFilters} />
-      )}
-    </ScrollView>
-  );
-}
-
-// As the web's Library header puts it.
-function summaryText(
-  t: TFunction<"library">,
-  summary: LibrarySummary,
-  shown?: number,
-) {
-  if (shown !== undefined) return t("booksOf", { shown, count: summary.books });
-  let text = t("books", { count: summary.books });
-  if (summary.locations > 0)
-    text += ` ${t("inPlaces", { count: summary.locations })}`;
-  return text;
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    grid: { paddingHorizontal: margin - gap / 2, paddingBottom: 24 },
-    cell: { paddingHorizontal: gap / 2, paddingBottom: 16 },
-    header: { marginHorizontal: gap / 2 - margin, marginBottom: 4 },
-    summary: {
-      paddingHorizontal: margin,
+    grid: { paddingHorizontal: pageMargin - gap / 2 },
+    cell: { paddingHorizontal: gap / 2, paddingBottom: 20 },
+    head: {
+      marginHorizontal: gap / 2 - pageMargin,
+      paddingTop: 8,
+      paddingBottom: 16,
+    },
+    count: {
+      paddingTop: 6,
       fontSize: 15,
       lineHeight: 22,
       color: colors.inkMuted,
+      textAlign: "center",
     },
-    pills: { paddingHorizontal: margin, gap: 6 },
-    summaryLink: { textDecorationLine: "underline" },
     empty: {
       marginTop: 8,
       marginHorizontal: gap / 2,
@@ -430,6 +380,19 @@ const themedStyles = themed((colors) =>
       lineHeight: 20,
       color: colors.inkMuted,
       textAlign: "center",
+    },
+    emptyTitle: {
+      ...titleFont,
+      fontSize: 22,
+      lineHeight: 28,
+      color: colors.ink,
+      textAlign: "center",
+    },
+    firstBook: {
+      alignSelf: "stretch",
+      marginTop: 16,
+      marginBottom: 8,
+      gap: 8,
     },
     suggestions: { marginVertical: 8, alignItems: "center" },
     emptyAction: { minHeight: 44, justifyContent: "center" },

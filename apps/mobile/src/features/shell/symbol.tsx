@@ -9,7 +9,6 @@ const androidSymbols = {
   "list.bullet": "toc",
   "text.alignleft": "notes",
   magnifyingglass: "search",
-  "arrow.up.arrow.down": "swap_vert",
   checkmark: "check",
   ellipsis: "more_vert",
   "play.fill": "play_arrow",
@@ -68,6 +67,7 @@ const androidSymbols = {
   heart: "favorite",
   shippingbox: "package_2",
   "hand.raised": "privacy_tip",
+  "slider.horizontal.3": "tune",
   "rectangle.portrait.and.arrow.right": "logout",
   "line.3.horizontal": "drag_handle",
 } as const satisfies Record<string, AndroidSymbol>;

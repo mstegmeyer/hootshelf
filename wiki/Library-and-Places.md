@@ -2,10 +2,11 @@
 
 The Library page shows every book the household owns, as a grid of covers or a
 list. Filter by place, genre, reading status, format, series and narrator, or
-search. The **Filter** button holds all filters (in the browser); those that are
-set stand beside it, each with a cross that takes it away. The filters offer only what you have, with the number of books for each;
-the series and narrator filters appear with your first series and narrator. The
-link "2 of them lent" above the books opens who has them.
+search. The **Filter** button holds all filters; those that are set stand beside
+it, each with a cross that takes it away. The filters offer only what you have,
+in the browser with the number of books for each; the series and narrator filters
+appear with your first series and narrator. There, the link "2 of them lent"
+above the books opens who has them.
 
 Books are sorted by the day they were added, or by title or author if you choose
 so, and within a series by their number.
@@ -54,6 +55,11 @@ them to another place, set their genre or remove them from the library.
   <img src="images/app-ios-library.webp" width="32%" alt="The library in the iPhone app">
   <img src="images/app-android-library.webp" width="32%" alt="The library in the Android app">
 </p>
+
+The chips above the covers show only unread books, those on paper, e-books,
+audiobooks or lent ones; tap a chip again to see the others too. **Filter** has
+the rest: reading status, genre, narrator, series and place, and what the books
+are sorted by. The button at its foot says how many books are left.
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen
 book beside the list.
