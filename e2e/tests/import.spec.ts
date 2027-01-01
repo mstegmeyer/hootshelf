@@ -315,6 +315,8 @@ test("the page's end stays where it is when the word of an ended import goes", a
   await importButton(page, "Import 1 book").click();
   const menu = page.getByRole("navigation", { name: "Main" });
   await menu.getByRole("link", { name: "Library", exact: true }).click();
+  // The page counts as left only once the next one is there.
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   goOn();
   const ended = menu.getByRole("button", { name: "Import finished" });
   await expect(ended).toBeVisible();
