@@ -93,7 +93,6 @@ export default {
   claudeCodeCopied: "Comando copiado",
   claudeCodeCopyFailed:
     "No se pudo copiar el comando. Está seleccionado para que lo copies tú.",
-  claudeCodeKey: "tu clave",
   mcpPublicHint:
     "Las apps de chat solo llegan a esta dirección si es pública y usa HTTPS.",
   mcpPrivacyHint: "Lo que lee un asistente llega a la empresa que lo gestiona.",

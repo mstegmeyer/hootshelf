@@ -8,7 +8,6 @@ export default {
   fileMenu: "Options pour le fichier {{format}}",
   downloaded: "Téléchargé",
   notDownloaded: "Pas sur cet appareil",
-  downloadLabel: "Télécharger le fichier {{format}}",
   notification: "Téléchargement de « {{title}} »",
   notificationUntitled: "Téléchargement d’un livre",
   progress: "Téléchargement… {{percent}} %",

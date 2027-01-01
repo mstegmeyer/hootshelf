@@ -90,7 +90,6 @@ export default {
   claudeCodeCopied: "Befehl kopiert",
   claudeCodeCopyFailed:
     "Der Befehl konnte nicht kopiert werden. Er ist markiert, kopiere ihn selbst.",
-  claudeCodeKey: "dein Schlüssel",
   mcpPublicHint:
     "Chat-Apps erreichen diese Adresse nur, wenn sie öffentlich ist und HTTPS verwendet.",
   mcpPrivacyHint:

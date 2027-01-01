@@ -17,7 +17,6 @@ export default {
   days_other: "{{count}} dagen",
   sameDay: "Dezelfde dag",
   today: "vandaag",
-  overdueShort: "Te laat",
   lentToName: "Uitgeleend aan {{name}}",
   borrowedFromName: "Geleend van {{name}}",
   period: "{{start}} – {{end}}",

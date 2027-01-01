@@ -15,7 +15,6 @@ const loans = {
   days_other: "{{count}} days",
   sameDay: "Same day",
   today: "today",
-  overdueShort: "Overdue",
   lentToName: "Lent to {{name}}",
   borrowedFromName: "Borrowed from {{name}}",
   period: "{{start}} – {{end}}",

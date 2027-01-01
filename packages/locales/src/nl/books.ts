@@ -27,7 +27,6 @@ export default {
     isbnsHint: "ISBN-10 of ISBN-13; scheid meerdere met komma’s",
     description: "Beschrijving",
     cover: "Omslag",
-    chooseCover: "Afbeelding kiezen",
     coverFromPhotos: "Kiezen uit foto’s",
     coverFromCamera: "Foto maken",
     cameraDenied:
@@ -87,7 +86,6 @@ export default {
     replace: "Bestand vervangen",
     added: "{{format}}-bestand toegevoegd",
     replaced: "{{format}}-bestand vervangen",
-    skip: "Overslaan",
   },
   audiobook: {
     title: "Luisterboek",

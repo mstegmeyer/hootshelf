@@ -25,7 +25,6 @@ const books = {
     isbnsHint: "ISBN-10 or ISBN-13; separate several with commas",
     description: "Description",
     cover: "Cover image",
-    chooseCover: "Choose image",
     coverFromPhotos: "Choose from photos",
     coverFromCamera: "Take a photo",
     cameraDenied:
@@ -84,7 +83,6 @@ const books = {
     replace: "Replace the file",
     added: "Added the {{format}} file",
     replaced: "Replaced the {{format}} file",
-    skip: "Skip",
   },
   audiobook: {
     title: "Audiobook",

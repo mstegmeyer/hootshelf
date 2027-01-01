@@ -17,7 +17,6 @@ export default {
   days_other: "{{count}} jours",
   sameDay: "Le jour même",
   today: "aujourd’hui",
-  overdueShort: "En retard",
   lentToName: "Prêté à {{name}}",
   borrowedFromName: "Emprunté à {{name}}",
   period: "{{start}} – {{end}}",

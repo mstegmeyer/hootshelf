@@ -6,7 +6,6 @@ const downloads = {
   fileMenu: "More for the {{format}} file",
   downloaded: "Downloaded",
   notDownloaded: "Not on this device",
-  downloadLabel: "Download the {{format}} file",
   notification: "Downloading “{{title}}”",
   notificationUntitled: "Downloading a book",
   progress: "Downloading… {{percent}}%",

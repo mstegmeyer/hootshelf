@@ -16,7 +16,6 @@ export default {
   },
   account: {
     menu: "Cuenta: {{name}}",
-    language: "Idioma",
     languageAuto: "Automático (navegador)",
     appearance: "Apariencia",
     appearanceAuto: "Automática",
@@ -25,9 +24,6 @@ export default {
     connectPhone: "Conectar un teléfono",
     signOut: "Cerrar sesión",
     signOutFailed: "No se pudo cerrar la sesión. Sigue abierta.",
-  },
-  pages: {
-    empty: "Aquí todavía no hay nada.",
   },
   form: {
     name: "Nombre",

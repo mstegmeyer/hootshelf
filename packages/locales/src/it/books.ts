@@ -29,7 +29,6 @@ export default {
       "ISBN-10 o ISBN-13; se sono più di uno, separali con una virgola",
     description: "Descrizione",
     cover: "Copertina",
-    chooseCover: "Scegli immagine",
     coverFromPhotos: "Scegli dalle foto",
     coverFromCamera: "Scatta una foto",
     cameraDenied:
@@ -89,7 +88,6 @@ export default {
     replace: "Sostituisci il file",
     added: "File {{format}} aggiunto",
     replaced: "File {{format}} sostituito",
-    skip: "Salta",
   },
   audiobook: {
     title: "Audiolibro",

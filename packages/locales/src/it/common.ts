@@ -16,7 +16,6 @@ export default {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Lingua",
     languageAuto: "Automatica (browser)",
     appearance: "Aspetto",
     appearanceAuto: "Automatico",
@@ -25,9 +24,6 @@ export default {
     connectPhone: "Collega un telefono",
     signOut: "Esci",
     signOutFailed: "Impossibile uscire. La sessione è ancora aperta.",
-  },
-  pages: {
-    empty: "Qui non c’è ancora nulla.",
   },
   form: {
     name: "Nome",

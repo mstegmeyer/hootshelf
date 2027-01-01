@@ -93,7 +93,6 @@ export default {
   claudeCodeCopied: "Commande copiée",
   claudeCodeCopyFailed:
     "La commande n’a pas pu être copiée. Elle est sélectionnée : copiez-la vous-même.",
-  claudeCodeKey: "votre clé",
   mcpPublicHint:
     "Les applications de discussion n’accèdent à cette adresse que si elle est publique et utilise HTTPS.",
   mcpPrivacyHint:

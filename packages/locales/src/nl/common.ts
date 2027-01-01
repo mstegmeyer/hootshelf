@@ -16,7 +16,6 @@ export default {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Taal",
     languageAuto: "Automatisch (zoals de browser)",
     appearance: "Weergave",
     appearanceAuto: "Automatisch",
@@ -25,9 +24,6 @@ export default {
     connectPhone: "Telefoon koppelen",
     signOut: "Uitloggen",
     signOutFailed: "Uitloggen is mislukt. Je bent nog ingelogd.",
-  },
-  pages: {
-    empty: "Hier staat nog niets.",
   },
   form: {
     name: "Naam",

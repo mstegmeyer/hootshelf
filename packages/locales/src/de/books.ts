@@ -27,7 +27,6 @@ export default {
     isbnsHint: "ISBN-10 oder ISBN-13; mehrere durch Kommas trennen",
     description: "Beschreibung",
     cover: "Titelbild",
-    chooseCover: "Bild auswählen",
     coverFromPhotos: "Aus Fotos auswählen",
     coverFromCamera: "Foto aufnehmen",
     cameraDenied:
@@ -86,7 +85,6 @@ export default {
     replace: "Datei ersetzen",
     added: "{{format}}-Datei hinzugefügt",
     replaced: "{{format}}-Datei ersetzt",
-    skip: "Überspringen",
   },
   audiobook: {
     title: "Hörbuch",

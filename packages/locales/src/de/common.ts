@@ -16,7 +16,6 @@ export default {
   },
   account: {
     menu: "Konto: {{name}}",
-    language: "Sprache",
     languageAuto: "Automatisch (wie im Browser)",
     appearance: "Darstellung",
     appearanceAuto: "Automatisch",
@@ -25,9 +24,6 @@ export default {
     connectPhone: "Telefon verbinden",
     signOut: "Abmelden",
     signOutFailed: "Abmelden fehlgeschlagen. Du bist noch angemeldet.",
-  },
-  pages: {
-    empty: "Hier ist noch nichts.",
   },
   form: {
     name: "Name",

@@ -14,7 +14,6 @@ const common = {
   },
   account: {
     menu: "Account: {{name}}",
-    language: "Language",
     languageAuto: "Automatic (as in the browser)",
     appearance: "Appearance",
     appearanceAuto: "Automatic",
@@ -23,9 +22,6 @@ const common = {
     connectPhone: "Connect a phone",
     signOut: "Sign out",
     signOutFailed: "Signing out failed. You are still signed in.",
-  },
-  pages: {
-    empty: "Nothing here yet.",
   },
   form: {
     name: "Name",
