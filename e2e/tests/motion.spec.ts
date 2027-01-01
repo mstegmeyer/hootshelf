@@ -3,7 +3,7 @@ import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   december,
-  editDetails,
+  detail,
   expect,
   searchInAddress,
   setupAdmin,
@@ -1404,9 +1404,7 @@ test("a picker's popup touches the field it fills and is as wide as it", async (
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const field = page.getByRole("dialog").getByRole("button", { name: "Genre" });
-  // Before it opens, which hides the window around the field.
+  const field = detail(page, "Genre");
   await expect(field).toBeVisible();
   await standsStill(page);
   await field.scrollIntoViewIfNeeded();
