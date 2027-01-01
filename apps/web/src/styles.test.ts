@@ -1,8 +1,9 @@
-import { contrast } from "@hootshelf/core";
+import { contrast, coverTones } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
 import page from "../index.html?raw";
 import manifest from "../public/manifest.webmanifest?raw";
 import startScript from "../public/theme.js?raw";
+import { roomColor } from "./lib/room";
 import { themeColors } from "./lib/theme";
 import styles from "./styles.css?raw";
 
@@ -82,4 +83,21 @@ it("starts the installed app on the light ground", () => {
     background_color: light.ground,
     theme_color: light.ground,
   });
+});
+
+describe("the room", () => {
+  it("is pine without a book, in both sets", () => {
+    expect(roomColor(null)).toBe("#0f3529");
+    expect(light.pine).toBe(roomColor(null));
+    expect(chosenDark).not.toHaveProperty("pine");
+    expect(styles).toContain(`initial-value: ${light.pine};`);
+  });
+
+  it.each(["#8dbb55", "#c81e1e", "#f5e642", "#1e64c8", "#ffffff", "#000000"])(
+    "carries white text for a cover in %s",
+    (tone) => {
+      expect(roomColor(tone)).toBe(coverTones(tone).deep);
+      expect(contrast("#ffffff", roomColor(tone))).toBeGreaterThanOrEqual(7);
+    },
+  );
 });

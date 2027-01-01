@@ -54,6 +54,16 @@
   }
 }
 
+/*
+ * The colour around the page, that of the open book: `src/lib/room.ts` sets it
+ * on <html>. Registered, so that it can fade.
+ */
+@property --room {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0f3529;
+}
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
@@ -305,6 +315,7 @@
 
 /* Inline, because the elements set these values, which :root does not know. */
 @theme inline {
+  --color-room: var(--room);
   --shadow-float: var(--float);
 
   --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
@@ -415,6 +426,9 @@
   --d-bounce: 600ms;
   --d-settle: 520ms;
   --d-quick: 160ms;
+
+  /* As long as `--d-settle`, which reduced motion cuts: here nothing moves. */
+  transition: --room 520ms var(--ease-settle);
 }
 
 @media (width < 48rem) {

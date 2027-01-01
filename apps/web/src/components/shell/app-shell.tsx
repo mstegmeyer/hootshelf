@@ -153,7 +153,7 @@ function Shell() {
         aria-hidden
         className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground"
       />
-      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 bg-[color-mix(in_srgb,var(--color-pine),#000_16%)] [--focus:var(--color-white)] md:block">
+      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 bg-[color-mix(in_srgb,var(--color-room),#000_16%)] [--focus:var(--color-white)] md:block">
         <Sidebar />
       </aside>
       <main

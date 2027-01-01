@@ -32,7 +32,7 @@ export const TitleLoading = () => (
 export const FactsLoading = () => (
   <>
     <Grey className="h-5 w-2/5 rounded-lg" />
-    <Grey className="mt-2 hidden h-[38px] w-28 rounded-lg md:block" />
+    <Grey className="mt-2 hidden h-[42px] w-28 rounded-round md:block" />
   </>
 );
 

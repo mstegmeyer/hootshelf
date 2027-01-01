@@ -39,6 +39,7 @@ function fakeDocument() {
     attributes,
     metas,
     documentElement: {
+      getAttribute: (n: string) => attributes.get(n) ?? null,
       setAttribute: (n: string, v: string) => void attributes.set(n, v),
       removeAttribute: (n: string) => void attributes.delete(n),
     },

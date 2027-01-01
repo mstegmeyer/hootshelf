@@ -1,3 +1,4 @@
+import { toneOf } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -12,6 +13,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { useRoom } from "../../lib/room";
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { useGenreName } from "../genres/queries";
@@ -62,6 +64,7 @@ export function BookPage() {
   const back = useReturnToLibrary(bookId);
   const navigate = useNavigate();
   useDocumentTitle(shown?.title);
+  useRoom(isError ? null : shown && toneOf(shown.coverUrl));
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);

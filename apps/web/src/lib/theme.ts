@@ -16,19 +16,51 @@ export function themeAttribute(choice: ThemeChoice): "light" | "dark" | null {
   return choice === "auto" ? null : choice;
 }
 
-/** The colour of the light and of the dark `theme-color` tag for a choice. */
-export function themeColorTags(choice: ThemeChoice) {
+/**
+ * The colour of the light and of the dark `theme-color` tag for a choice, both
+ * that of the open book while it has one.
+ */
+export function themeColorTags(
+  choice: ThemeChoice,
+  book: string | null = null,
+) {
+  if (book) return { light: book, dark: book };
   const light = choice === "dark" ? themeColors.dark : themeColors.light;
   const dark = choice === "light" ? themeColors.light : themeColors.dark;
   return { light, dark };
 }
 
 type ThemeDocument = {
-  documentElement: Pick<HTMLElement, "setAttribute" | "removeAttribute">;
+  documentElement: Pick<
+    HTMLElement,
+    "getAttribute" | "setAttribute" | "removeAttribute"
+  >;
   querySelector(
     selector: string,
   ): { setAttribute(n: string, v: string): void } | null;
 };
+
+/** The colour of the open book, which stays while the choice changes. */
+let bookColor: string | null = null;
+
+function colourBars(doc: ThemeDocument) {
+  const choice = parseTheme(doc.documentElement.getAttribute("data-theme"));
+  const colors = themeColorTags(choice, bookColor);
+  for (const scheme of ["light", "dark"] as const) {
+    doc
+      .querySelector(`meta[name="theme-color"][data-scheme="${scheme}"]`)
+      ?.setAttribute("content", colors[scheme]);
+  }
+}
+
+/** Puts a book's colour behind the browser's bars, or with null the page's. */
+export function setBookColor(
+  color: string | null,
+  doc: ThemeDocument = document,
+) {
+  bookColor = color;
+  colourBars(doc);
+}
 
 /** Puts a choice on the page. `public/theme.js` repeats this before React renders. */
 export function applyTheme(choice: ThemeChoice, doc: ThemeDocument = document) {
@@ -38,12 +70,7 @@ export function applyTheme(choice: ThemeChoice, doc: ThemeDocument = document) {
   } else {
     doc.documentElement.removeAttribute("data-theme");
   }
-  const colors = themeColorTags(choice);
-  for (const scheme of ["light", "dark"] as const) {
-    doc
-      .querySelector(`meta[name="theme-color"][data-scheme="${scheme}"]`)
-      ?.setAttribute("content", colors[scheme]);
-  }
+  colourBars(doc);
 }
 
 export function storedTheme(storage: Pick<Storage, "getItem"> = localStorage) {

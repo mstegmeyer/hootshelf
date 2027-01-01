@@ -6,6 +6,7 @@ import {
   createBook,
   createCopy,
   createLocation,
+  saveCover,
 } from "../catalogue.ts";
 import {
   bookContents,
@@ -50,19 +51,6 @@ test("a long one-word title is not cut on its placeholder cover", async ({
     .poll(() => coverTitleLines(reading.getByRole("listitem")))
     .toBe(1);
 });
-
-/** Gives the book a plain cover of this colour. */
-async function saveCover(page: Page, bookId: string, background: string) {
-  const buffer = await sharp({
-    create: { width: 40, height: 60, channels: 3, background },
-  })
-    .png()
-    .toBuffer();
-  const saved = await page.request.put(`/api/v1/books/${bookId}/cover`, {
-    multipart: { file: { name: "cover.png", mimeType: "image/png", buffer } },
-  });
-  expect(saved.ok()).toBe(true);
-}
 
 /** Keeps covers from loading until the returned function is called. */
 async function holdCovers(page: Page) {
