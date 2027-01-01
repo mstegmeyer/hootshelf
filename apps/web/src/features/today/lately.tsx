@@ -89,6 +89,7 @@ export function ReadingAtHome() {
       .reverse()
       .map((item) => [item.user.id, item]),
   );
+  if (household.data && readers.size === 0) return null;
 
   return (
     <Section
@@ -183,6 +184,7 @@ export function Lately() {
   const [isAll, setAll] = useState(false);
   const { has } = useHeld();
   if (!hasHousehold) return null;
+  const thisYear = new Date().getFullYear();
   const events = (activity.data?.pages[0]?.items ?? []).filter(
     ({ book }) => !has(heldBook(book.id)),
   );
@@ -192,6 +194,7 @@ export function Lately() {
         events.findIndex((event) => event.user.id === user.id) === at,
     )
     .slice(0, lines);
+  if (activity.data && events.length === 0) return null;
 
   return (
     <Section
@@ -220,24 +223,29 @@ export function Lately() {
         <ActivityFeed activity={activity} labelledBy="today-lately" />
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-x-10">
-          {latest.map((event) => (
-            <li
-              key={event.user.id}
-              className="flex items-center gap-3 border-border border-t py-2.5"
-            >
-              <Avatar
-                id={event.user.id}
-                name={event.user.name}
-                className="size-8 text-sm"
-              />
-              <p className="min-w-0 flex-1 text-sm">
-                <ActivityHeadline event={event} />
-              </p>
-              <span className="shrink-0 text-ink-muted text-xs">
-                {format.dayMonth(eventDate(event))}
-              </span>
-            </li>
-          ))}
+          {latest.map((event) => {
+            const date = eventDate(event);
+            return (
+              <li
+                key={event.user.id}
+                className="flex items-center gap-3 border-border border-t py-2.5"
+              >
+                <Avatar
+                  id={event.user.id}
+                  name={event.user.name}
+                  className="size-8 text-sm"
+                />
+                <p className="min-w-0 flex-1 text-sm">
+                  <ActivityHeadline event={event} />
+                </p>
+                <span className="shrink-0 text-ink-muted text-xs">
+                  {date.getFullYear() === thisYear
+                    ? format.dayMonth(date)
+                    : format.date(date)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Section>
