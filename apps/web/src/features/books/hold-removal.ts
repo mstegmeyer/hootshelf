@@ -8,6 +8,7 @@ import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { lastLibraryFilters } from "../library/return-to-library";
+import { joinWaiting } from "./hold-together";
 import {
   type BookDetail,
   bookQuery,
@@ -51,33 +52,22 @@ export function useRemovalTexts() {
   };
 }
 
-/** The books held last, to which the next ones are added while they wait. */
-let heldTogether: Removable[] = [];
-
 /**
  * Removes books from the library in a while, until when that can be undone.
- * Only for books about which `needsQuestion` has none. Books that wait already
- * join them, because there is only one message to undo from.
+ * Only for books about which `needsQuestion` has none.
  */
 export function useHoldBooks() {
   const { t } = useTranslation(["books", "library"]);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { hold, undo } = useHeld();
-  const { keys, sending } = useHeldDeletions();
+  const { hold } = useHeld();
+  const deletions = useHeldDeletions();
   const texts = useRemovalTexts();
   return (removed: Removable[]) => {
-    const added = removed.filter(({ id }) => !keys().has(heldBook(id)));
-    if (added.length === 0) return;
-    const waiting = heldTogether.filter(
-      ({ id }) => keys().has(heldBook(id)) && !sending().has(heldBook(id)),
-    );
-    const books = [...waiting, ...added];
-    heldTogether = books;
+    const books = joinWaiting(deletions, removed);
+    if (books.length === 0) return;
     const only = books.length === 1 ? books[0] : undefined;
     const count = books.length;
-    // Its copies and files as well, which go with it and come back with it.
-    for (const { id } of books) undo(heldBook(id));
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),
