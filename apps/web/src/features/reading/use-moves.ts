@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useHeldDeletions } from "../../lib/held";
+import { outlivesPage } from "../../lib/page-left";
 import { randomId } from "../../lib/random-id";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { listMoves } from "./open-moves";
@@ -28,14 +29,13 @@ import { entryKeys, useSendRemoved } from "./use-logged";
 
 /** How long the keys rest before the place they led to is saved. */
 const keysRest = 900;
-/** Leaving the page would cancel a save without this. */
-const lasting = { init: { keepalive: true } };
 
 type Entries = CurrentReading["entries"];
 
 /** The place of a book while it is moved and saved. */
 export function useMoves({
   book,
+  readingId,
   inTime,
   place,
   placeText,
@@ -49,6 +49,8 @@ export function useMoves({
     pageCount: number | null;
     duration: number | null;
   };
+  /** The read-through that the places belong to, whatever became of it. */
+  readingId: string;
   inTime: boolean;
   place: number;
   placeText: (place: number) => string;
@@ -79,15 +81,17 @@ export function useMoves({
     networkMode: "always",
     mutationFn: async (sent: { entry: Entry; hurried: Promise<void> }) => {
       const { entry, hurried } = sent;
-      if ("page" in entry && finishesBook(entry.page, book.pageCount)) {
-        await Promise.race([sendRemoved(book.id), hurried]);
-      }
-      return unwrap(
+      const isLast =
+        "page" in entry && finishesBook(entry.page, book.pageCount);
+      if (isLast) await Promise.race([sendRemoved(book.id), hurried]);
+      const state = await unwrap(
         api.reading.books[":bookId"].progress.$post(
           { param: { bookId: book.id }, json: entry },
-          lasting,
+          outlivesPage,
         ),
       );
+      // Another tab may have finished it, which an entry before that does not.
+      return isLast && state.current?.status === "read" ? state : null;
     },
   });
   const remove = useMutation({
@@ -97,7 +101,7 @@ export function useMoves({
         await unwrap(
           api.reading.books[":bookId"].progress[":id"].$delete(
             { param: { bookId: book.id, id } },
-            lasting,
+            outlivesPage,
           ),
         );
       } catch (error) {
@@ -183,14 +187,20 @@ export function useMoves({
   /** Asks for the entries when a move begins, to have them when it ends. */
   const ask = () => {
     const { queryKey } = myReadingQuery(book.id);
-    const cached = queryClient.getQueryData(queryKey)?.current?.entries;
-    known.current = cached ?? known.current;
+    // Beside those of a read-through that has ended elsewhere, or of the next
+    // one, it has nothing to count for.
+    const entriesIn = (state?: MyReading) =>
+      state?.current?.id === readingId && state.current.status === "reading"
+        ? state.current.entries
+        : undefined;
+    known.current =
+      entriesIn(queryClient.getQueryData(queryKey)) ?? known.current;
     asked.current = saver
       .answered()
       .then(() => fetchMyReading(book.id, AbortSignal.timeout(4000)))
       .then(
         (state) => {
-          known.current = state.current?.entries ?? [];
+          known.current = entriesIn(state) ?? [];
           return known.current;
         },
         // Not a guess: a place that would not count does no harm on the
@@ -223,7 +233,7 @@ export function useMoves({
     const date = todayIso();
     const answer = asked.current;
     saver.save(
-      { ...placeAt(to), id: randomId(), date },
+      { ...placeAt(to), id: randomId(), date, readingId },
       {
         gone: t("action.about", { word: book.title, about: placeText(to) }),
         isOutranked: async (replaced, isHurried) => {

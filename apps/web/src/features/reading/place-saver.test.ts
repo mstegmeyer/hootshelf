@@ -11,7 +11,10 @@ afterEach(() => {
 });
 
 const today = "2026-12-31";
-const at = (id: string, page: number): Entry => ({ id, date: today, page });
+const at = (id: string, page: number): Entry => ({
+  ...{ id, date: today, page },
+  readingId: "reading",
+});
 
 /** A book of 300 pages with an entry from an earlier day. */
 const setup = () => {
@@ -23,7 +26,7 @@ const setup = () => {
       const page = "page" in entry ? entry.page : 0;
       sent.push(`add ${entry.id}`);
       if (!pages.has(entry.id)) pages.set(entry.id, page);
-      return { current: { status: page === 300 ? "read" : "reading" } };
+      return page === 300 ? { status: "read" } : null;
     },
     async remove(id: string) {
       sent.push(`remove ${id}`);
@@ -499,7 +502,7 @@ describe("the last page", () => {
     await untilUndo();
     move("b", 300, "Page 300");
     await pass();
-    expect(finished).toHaveBeenCalledWith({ current: { status: "read" } });
+    expect(finished).toHaveBeenCalledWith({ status: "read" });
     expect(saver.view().phase).toBe("idle");
     // Undoing the finish deletes its entry, which leads back to this one.
     expect([...pages.keys()]).toEqual(["old", "a", "b"]);

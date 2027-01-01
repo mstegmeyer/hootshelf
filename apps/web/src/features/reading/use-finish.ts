@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { fetchBook } from "../books/queries";
 import { useClearStatus, useDropClearing } from "./clear-status";
@@ -149,13 +150,13 @@ export function useFinish() {
   return useMutation({
     mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
       dropClearing(book.id);
-      await awaitMoves(book.id);
-      await sendRemoved(book.id);
+      await whileHere(awaitMoves(book.id));
+      await whileHere(sendRemoved(book.id));
       return unwrap(
-        api.reading.books[":bookId"].finish.$post({
-          param: { bookId: book.id },
-          json: { date: todayIso() },
-        }),
+        api.reading.books[":bookId"].finish.$post(
+          { param: { bookId: book.id }, json: { date: todayIso() } },
+          outlivesPage,
+        ),
       );
     },
     onSuccess: (state, { book, before }) => {

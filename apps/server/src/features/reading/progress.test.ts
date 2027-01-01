@@ -367,6 +367,28 @@ describe("requests sent again or late", () => {
     expect(cleared.status).toBe(409);
     expect(cleared.body.error.code).toBe("reading_changed");
   });
+
+  it.each(["abandoned", "want"] as const)(
+    "adds late progress to a read-through that is %s by now",
+    async (status) => {
+      const { addBook, setStatus, call, state } = await setup();
+      const book = await addBook({ title: "Dune", pageCount: 600, copy: {} });
+      const readingId = (await setStatus(book, "reading", "2026-11-01")).body
+        .current.id;
+      await setStatus(book, status, "2026-11-10");
+      const res = await call(`/reading/books/${book}/progress`, "POST", {
+        date: "2026-11-10",
+        page: 300,
+        readingId,
+      });
+      expect(res.status).toBe(200);
+      expect((await state(book)).current).toMatchObject({
+        id: readingId,
+        status,
+        page: 300,
+      });
+    },
+  );
 });
 
 describe("listening time", () => {

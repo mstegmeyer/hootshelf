@@ -350,6 +350,7 @@ function CurrentlyReading() {
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
                   <CurrentPlace
                     book={item.book}
+                    readingId={item.id}
                     page={item.page}
                     time={item.time}
                   />

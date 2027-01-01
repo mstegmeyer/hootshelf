@@ -23,6 +23,7 @@ import { TimeField } from "../../components/ui/time-field";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { awaitMoves } from "./open-moves";
@@ -132,24 +133,27 @@ export function ProgressDialog({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
       if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
-        await awaitMoves(book.id);
-        await sendRemoved(book.id);
+        await whileHere(awaitMoves(book.id));
+        await whileHere(sendRemoved(book.id));
       }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
       return unwrap(
         finished
-          ? api.reading.books[":bookId"].finish.$post({
-              param,
-              json: { date, pageCount: added },
-            })
-          : api.reading.books[":bookId"].progress.$post({
-              param,
-              json:
-                inTime && newTime !== null
-                  ? { date, time: newTime }
-                  : { date, page: Number(newPage), pageCount: added },
-            }),
+          ? api.reading.books[":bookId"].finish.$post(
+              { param, json: { date, pageCount: added } },
+              outlivesPage,
+            )
+          : api.reading.books[":bookId"].progress.$post(
+              {
+                param,
+                json:
+                  inTime && newTime !== null
+                    ? { date, time: newTime }
+                    : { date, page: Number(newPage), pageCount: added },
+              },
+              outlivesPage,
+            ),
       );
     },
     onSuccess: async (state) => {

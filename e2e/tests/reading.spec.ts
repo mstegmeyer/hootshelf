@@ -22,6 +22,7 @@ import {
   today,
   watchProgress,
 } from "../reading.ts";
+import { startSlowProxy } from "../slow-proxy.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 const formatDate = (date: Date) =>
@@ -1280,6 +1281,106 @@ for (const { name, change, after, places } of statusChanges) {
     expect(await loggedPlaces(page.request, book.id)).toEqual(places);
   });
 }
+
+for (const { name, change, after, places } of [
+  ...statusChanges,
+  {
+    name: "finishing in the dialog",
+    change: async (page: Page) => {
+      await yourReading(page)
+        .getByRole("button", { name: "Update progress" })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Update progress" })
+        .getByRole("button", { name: "I finished the book" })
+        .click();
+    },
+    after: ["read"],
+    places: [300, 90, 60],
+  },
+]) {
+  test(`closing the tab while ${name} waits for a page sends both`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const { book } = await openAtPage60(page);
+    const proxy = await startSlowProxy(
+      baseURL as string,
+      (request) => /^POST .*\/progress$/.test(request),
+      1500,
+    );
+    const tab = await context.newPage();
+    await tab.goto(`${proxy.url}/books/${book.id}`);
+    await dragEdge(edge(tab), 0.1);
+    await change(tab);
+    await tab.waitForTimeout(300);
+    await tab.goto("about:blank");
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(after);
+    // It comes last, and is still one of the same read-through.
+    await expect
+      .poll(() => loggedPlaces(page.request, book.id))
+      .toEqual(places);
+    expect(await readThroughs(page, book.id)).toEqual(after);
+    proxy.close();
+  });
+}
+
+test("closing the tab while finishing waits for a removed entry sends both", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const { book } = await openAtPage60(page);
+  await addProgress(page.request, book.id, today(), 240);
+  const proxy = await startSlowProxy(
+    baseURL as string,
+    (request) => request.startsWith("DELETE "),
+    1500,
+  );
+  const tab = await context.newPage();
+  await tab.goto(`${proxy.url}/books/${book.id}`);
+  await pressInEntries(tab, /^Remove Page 240/);
+  await clickFinished(tab);
+  await tab.waitForTimeout(300);
+  await tab.goto("about:blank");
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["read"]);
+  await expect
+    .poll(() => loggedPlaces(page.request, book.id))
+    .toEqual([300, 60]);
+  proxy.close();
+});
+
+test("a page moved in an old tab stays with what it was moved in", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await finishBook(page.request, book.id, today());
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 200);
+
+  await dragEdge(edge(page), 0.1);
+  await expect(card).toContainText("Page 200 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([200]);
+  await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a page moved in an old tab does not finish the book once more", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  await finishBook(page.request, book.id, today());
+  await watchFor(page, "Marked “Dune” as read");
+  await dragEdge(edge(page), 0.1);
+  await expect(statusButton(page, "Read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 90, 60]);
+  await page.waitForTimeout(300);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
 
 test("a status does not go past the undo of a page that failed", async ({
   page,

@@ -40,6 +40,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
@@ -110,10 +111,10 @@ export function YourReading({ book }: { book: BookDetail }) {
 
   const putStatus = (status: Exclude<Status, "read">, ifCurrent?: Seen) =>
     unwrap(
-      api.reading.books[":bookId"].$put({
-        param,
-        json: { status, date: todayIso(), ifCurrent },
-      }),
+      api.reading.books[":bookId"].$put(
+        { param, json: { status, date: todayIso(), ifCurrent } },
+        outlivesPage,
+      ),
     );
 
   const putStartDate = (date: string | null) =>
@@ -196,7 +197,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       cleared: CurrentReading | null;
     }) => {
       const before = current;
-      await awaitMoves(book.id);
+      await whileHere(awaitMoves(book.id));
       const state = await (cleared
         ? correctStatus(cleared, status)
         : putStatus(status));
@@ -383,6 +384,9 @@ function StatusBody({
       return (
         <>
           <CurrentPlace
+            // What another one was moved to is not where this one stands.
+            key={current.id}
+            readingId={current.id}
             book={{ ...book, audiobookOnly: audiobookOnly(book) }}
             page={current.page}
             time={current.time}

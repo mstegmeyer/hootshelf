@@ -4,7 +4,7 @@ import type { ToastOptions } from "../../components/ui/toast";
 
 /** Where a reading stands: a page, or a time in the audio in milliseconds. */
 export type Place = { page: number } | { time: number };
-export type Entry = Place & { id: string; date: string };
+export type Entry = Place & { id: string; date: string; readingId: string };
 
 /**
  * For whoever waits for a place: it did not arrive. Why is said already, beside
@@ -20,8 +20,11 @@ export class PlaceNotSaved extends Error {
 }
 
 type Given<State> = {
-  /** Once `hurried` resolves, the request must not wait for anything. */
-  add(entry: Entry, hurried: Promise<void>): Promise<State>;
+  /**
+   * Answers with the state when the entry has finished the book. Once `hurried`
+   * resolves, the request must not wait for anything.
+   */
+  add(entry: Entry, hurried: Promise<void>): Promise<State | null>;
   /** Takes an entry that is gone already as done. */
   remove(id: string): Promise<unknown>;
   /** Brings what the screen shows up to date. */
@@ -132,9 +135,7 @@ function createSignal() {
  * is sent goes out in turn, and new entries before old ones go, so that a lost
  * connection never loses the place.
  */
-export function createPlaceSaver<
-  State extends { current: { status: string } | null },
->(first: Given<State>) {
+export function createPlaceSaver<State extends object>(first: Given<State>) {
   let given = first;
   let last: Move | null = null;
   let view = nothing;
@@ -191,8 +192,8 @@ export function createPlaceSaver<
       requests.push(request);
       return Promise.race([request, hurried]);
     };
-    const state = entry && (await send(given.add(entry, hurried)));
-    if (state?.current?.status === "read") return state;
+    const finished = entry && (await send(given.add(entry, hurried)));
+    if (finished) return finished;
     for (const id of ids) await send(given.remove(id));
     await Promise.all(requests);
     return null;

@@ -33,9 +33,9 @@ export type HoldOptions = {
   within?: HeldKey;
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
-   * that can be left at any moment. `leaving` when it is being left right now.
+   * that can be left at any moment.
    */
-  send(init: RequestInit, options: { leaving: boolean }): Promise<unknown>;
+  send(init: RequestInit): Promise<unknown>;
   /** Fetches the lists again; until then the things stay away. */
   refresh(): Promise<unknown>;
   /** Said at the bottom with "Undo", for things whose place is gone. */
@@ -111,11 +111,9 @@ export function createHeldDeletions(queryClient: QueryClient) {
       const isNew = store.hold({
         keys,
         within,
-        send: async (options) => {
+        send: async () => {
           closeMessage?.();
-          const answer = request.mutate(() =>
-            send({ keepalive: true }, options),
-          );
+          const answer = request.mutate(() => send({ keepalive: true }));
           underWay.add(answer);
           await answer.finally(() => underWay.delete(answer));
           await refreshed();

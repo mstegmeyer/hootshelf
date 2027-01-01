@@ -47,11 +47,13 @@ export type PlacedBook = {
  */
 export function PageEdge({
   book,
+  readingId,
   page,
   time,
   onOpenDialog,
 }: {
   book: PlacedBook;
+  readingId: string;
   page: number | null;
   time: number | null;
   /**
@@ -98,6 +100,7 @@ export function PageEdge({
 
   const moves = useMoves({
     book,
+    readingId,
     inTime,
     place: reached,
     placeText,

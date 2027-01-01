@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
+import { whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { awaitMoves, keepMoves } from "./open-moves";
 import type { CurrentReading } from "./queries";
@@ -76,10 +77,9 @@ export function useHoldClearing(book: { id: string; title: string }) {
     hold({
       keys: [statusKey(seen), clearingKey(book.id)],
       name: t("book.statusOf", { title: book.title }),
-      send: async (init, { leaving }) => {
-        // What waits when the page goes away is never sent. A place that does
-        // not arrive would go with the status anyway.
-        if (!leaving) await awaitMoves(book.id).catch(() => {});
+      send: async (init) => {
+        // A place that does not arrive would go with the status anyway.
+        await whileHere(awaitMoves(book.id).catch(() => {}));
         return clearStatus(book.id, seen, init).catch(ignoreChanged);
       },
       refresh: () =>
