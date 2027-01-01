@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -54,6 +54,7 @@ function NameField() {
   const takesLong = useTakesLong(phase === "saving");
   const isSaved = phase === "saved";
   useAnnounce(isSaved && t("saved"));
+  useFocusEffect(useCallback(() => nameSaver.look(), []));
   useEffect(() => {
     if (phase === "saved") feel("done");
     if (phase === "failed") feel("failed");
@@ -109,7 +110,11 @@ function SignOutRow() {
     const [lost] = await Promise.all([unsent(), nameSaver.save()]).finally(() =>
       setIsSending(false),
     );
-    if (!hasUnsent(lost) || (await confirmSignOut(user.name, lost))) signOut();
+    // A name that could not be sent is one more change that would be lost.
+    const all = nameSaver.isUnsent()
+      ? { ...lost, changes: lost.changes + 1 }
+      : lost;
+    if (!hasUnsent(all) || (await confirmSignOut(user.name, all))) signOut();
   };
 
   return (
