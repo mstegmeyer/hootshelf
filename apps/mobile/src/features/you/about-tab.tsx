@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { setStringAsync } from "expo-clipboard";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Clipboard, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { checkServer } from "../connect/server.ts";
 import { useSession } from "../session/session.ts";
 import { useAnnounce } from "../shell/announce.tsx";
@@ -98,9 +99,7 @@ function CopyButton({ text }: { text: string }) {
       <RowButton
         label={isCopied ? t("about.copied") : t("about.copy")}
         onPress={() => {
-          // Deprecated, but in every build; a package would need a native one.
-          Clipboard.setString(text);
-          setIsCopied(true);
+          void setStringAsync(text).then(() => setIsCopied(true));
         }}
       />
     </View>
