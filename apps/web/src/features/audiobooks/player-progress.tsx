@@ -16,7 +16,7 @@ import type { PlayerMarks } from "./player-marks";
 import { seekKeyTarget } from "./seek-keys";
 
 export const iconButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10";
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10 touch:size-11";
 
 /** The playing book and the chapter at this moment. */
 export function useNow() {
@@ -117,7 +117,7 @@ function Scrubber({ marks }: { marks: PlayerMarks }) {
         }}
         onValueChange={([next]) => seek(next ?? start, { save: false })}
         onValueCommit={save}
-        className="relative flex h-6 min-w-24 flex-1 touch-none select-none items-center"
+        className="relative flex h-6 min-w-[min(6rem,25vw)] flex-1 touch-none select-none items-center"
       >
         <Slider.Track className="relative h-1 grow rounded-full bg-(--track,var(--color-border))">
           <Slider.Range className="absolute h-full rounded-full bg-accent" />

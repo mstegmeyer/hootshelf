@@ -34,14 +34,33 @@ function barBox() {
   return `inset(${box.top}px ${innerWidth - box.right}px ${innerHeight - box.bottom}px ${box.left}px round 24px)`;
 }
 
-/** Brings the cover over from the bar, and takes it back. */
-function travels(cover: HTMLElement | null) {
+/**
+ * Brings the cover over from the bar, and returns how to take it back, from
+ * where it is by then.
+ */
+function travels(player: HTMLElement) {
+  const cover = () =>
+    player.querySelector<HTMLElement>("[data-player-full-cover]");
   const bar = barCover();
-  if (!cover || !bar) return;
-  fly(bar, cover);
+  const there = cover();
+  const coming = bar && there ? fly(bar, there) : undefined;
+  // One cover to see: the large one waits for its picture to arrive.
+  const show = () => there?.style.removeProperty("visibility");
+  if (coming && there) {
+    there.style.visibility = "hidden";
+    void Promise.allSettled(
+      coming.getAnimations().map(({ finished }) => finished),
+    ).then(show);
+  }
   return () => {
+    const from = coming?.isConnected ? coming : cover();
     const back = barCover();
-    if (back) fly(cover, back);
+    if (from && back && fly(from, back)) {
+      // What shrinks away shows no second one.
+      const stays = cover();
+      if (stays) stays.style.visibility = "hidden";
+    }
+    coming?.remove();
   };
 }
 
@@ -59,13 +78,23 @@ export function PlayerFull({
   const content = useRef<HTMLDivElement>(null);
   const attach = useCallback((element: HTMLDivElement | null) => {
     content.current = element;
-    element?.style.setProperty("--from-box", barBox());
-    return leaves(element);
+    if (!element) return;
+    element.style.setProperty("--from-box", barBox());
+    const takeBack = travels(element);
+    const leave = leaves(element);
+    return () => {
+      takeBack();
+      // Closed while it still grows, it turns round from here.
+      element.style.clipPath = getComputedStyle(element).clipPath;
+      leave?.();
+    };
   }, []);
   if (!open || !now) return null;
   return (
     <Primitive.Root open onOpenChange={(next) => !next && onClose()}>
       <Primitive.Portal>
+        {/* Seen by nobody: Radix holds the page still only under one. */}
+        <Primitive.Overlay className="fixed inset-0 z-50" />
         <Primitive.Content
           ref={attach}
           aria-describedby={undefined}
@@ -116,8 +145,9 @@ function Side({ marks, onClose }: { marks: PlayerMarks; onClose: () => void }) {
   return (
     <div className="my-auto flex w-full max-w-[480px] flex-col items-center gap-3 text-center">
       <div
-        ref={travels}
-        className="aspect-[2/3] w-[min(280px,24dvh)] shrink-0 lg:w-[min(420px,32dvh)]"
+        data-player-full-cover
+        // On a phone held sideways there is room for the controls only.
+        className="aspect-[2/3] w-[min(280px,24dvh)] shrink-0 lg:w-[min(420px,32dvh)] [@media(max-height:500px)]:hidden"
       >
         <BookCover
           id={book.id}
@@ -181,7 +211,8 @@ function Body({ onClose, marks }: { onClose: () => void; marks: PlayerMarks }) {
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-6">
+      {/* With large text the switch takes a line of its own. */}
+      <div className="@container flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-6">
         <Button
           variant="glass"
           aria-label={t("player.backToPage")}
@@ -191,7 +222,7 @@ function Body({ onClose, marks }: { onClose: () => void; marks: PlayerMarks }) {
         >
           <ChevronDown aria-hidden size={22} />
         </Button>
-        <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex min-w-0 flex-1 justify-center @max-[22rem]:order-last @max-[22rem]:basis-full">
           {!isWide && (
             <Segmented
               kind="switch"
