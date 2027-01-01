@@ -37,6 +37,9 @@ export function EditionChoice({
         <p aria-hidden className="font-semibold text-sm">
           {t("edition.ask")}
         </p>
+        <div id={errorId}>
+          <FormError>{error}</FormError>
+        </div>
         <div className="flex flex-wrap justify-center gap-3">
           {matches.map(({ book }) => (
             <Mine
@@ -60,9 +63,6 @@ export function EditionChoice({
             onChoose={() => onChoose(null)}
           />
         </div>
-      </div>
-      <div id={errorId}>
-        <FormError>{error}</FormError>
       </div>
     </div>
   );
