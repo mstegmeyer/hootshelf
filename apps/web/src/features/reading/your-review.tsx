@@ -5,7 +5,7 @@ import { FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { useFinishMoment } from "../finish/finish-provider";
+import { useEditRead } from "../finish/finish-provider";
 import { EditButton } from "./edit-button";
 import { type CurrentReading, refreshReading } from "./queries";
 import { StarPicker } from "./stars";
@@ -25,7 +25,7 @@ export function YourReview({
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
-  const moments = useFinishMoment();
+  const { edit, opening } = useEditRead();
   const day = (value: string) => format.date(fromIsoDate(value));
   const dates = () => {
     const { startedOn, endedOn } = current;
@@ -61,8 +61,9 @@ export function YourReview({
         />
         <EditButton
           label={t("review.title")}
+          pending={opening !== undefined}
           onClick={() =>
-            moments.edit({
+            edit({
               book: { id: book.id, title: book.title },
               readingId: current.id,
             })

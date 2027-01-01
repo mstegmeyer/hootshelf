@@ -14,6 +14,7 @@ import { useHeldDeletions } from "../../lib/held";
 import { outlivesPage } from "../../lib/page-left";
 import { randomId } from "../../lib/random-id";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { pageNow } from "../finish/page-now";
 import { listMoves } from "./open-moves";
 import { createPlaceSaver, type Entry, type Place } from "./place-saver";
 import {
@@ -24,7 +25,7 @@ import {
   myReadingQuery,
   refreshReading,
 } from "./queries";
-import { pageNow, useConfirmFinished } from "./use-finish";
+import { useConfirmFinished } from "./use-finish";
 import { entryKeys, useSendRemoved } from "./use-logged";
 
 /** How long the keys rest before the place they led to is saved. */

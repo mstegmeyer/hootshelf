@@ -11,6 +11,7 @@ import {
   undoFinish,
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouterState } from "@tanstack/react-router";
 import { Check, Target } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { fly } from "../../lib/fly";
 import { useFormat } from "../../lib/format";
+import { useKeyboardRoom } from "../../lib/keyboard";
 import { outlivesPage } from "../../lib/page-left";
 import { roomColor } from "../../lib/room";
 import { sessionQuery } from "../../lib/session";
@@ -54,17 +56,25 @@ type Read = Pick<
 export type Moment = {
   book: { id: string; title: string };
   readingId: string;
+  /** The read as it was when the window was asked for. */
+  read: Read;
+  borrowedFrom: string | null;
   /** The book was just finished; without it an earlier read is edited. */
   finished?: {
     /** Left out when it is not known: nothing is offered to be taken back. */
     before?: Before;
-    read: Read;
-    borrowedFrom: string | null;
     /** Why a change that came with the finish was not saved. */
     refusal?: string;
   };
-  /** A note that could not be saved, brought back to be tried again. */
-  draft?: string;
+};
+
+type WindowProps = {
+  moment: Moment;
+  /** A note that could not be saved, to be tried again. */
+  draft: string | undefined;
+  keepDraft: (draft: string | undefined) => void;
+  onClose: () => void;
+  onReopen: () => void;
 };
 
 type Control = "stars" | "format" | "note" | "day" | "start";
@@ -77,54 +87,34 @@ const request = () => ({
 });
 
 /** The window of a finished book: every choice saves itself. */
-export function FinishMoment({
-  moment,
-  onClose,
-  onReopen,
-}: {
-  moment: Moment;
-  onClose: () => void;
-  /** Brings the window back with a note that was not saved. */
-  onReopen: (draft: string) => void;
-}) {
-  const { book, readingId, finished } = moment;
+export function FinishMoment(props: WindowProps) {
+  const { book, readingId, finished } = props.moment;
   const mine = useQuery(myReadingQuery(book.id));
   const found = [mine.data?.current, ...(mine.data?.earlier ?? [])].find(
     (read) => read?.id === readingId,
   );
   // Until the answer after the finish is there, the one before says "reading".
-  const read =
-    finished && found?.status !== "read" ? finished.read : (found ?? undefined);
-  if (!read) return null;
+  const isOutdated = !found || (finished && found.status !== "read");
   return (
     <Choices
-      key={readingId}
-      moment={moment}
-      read={read}
+      {...props}
+      read={isOutdated ? props.moment.read : found}
       isCurrent={finished !== undefined || mine.data?.current?.id === readingId}
-      borrowedFrom={finished?.borrowedFrom ?? mine.data?.borrowedFrom ?? null}
-      onClose={onClose}
-      onReopen={onReopen}
     />
   );
 }
 
 function Choices({
-  moment: { book, readingId, finished, draft },
+  moment: { book, readingId, finished, borrowedFrom },
   read,
   isCurrent,
-  borrowedFrom,
+  draft,
+  keepDraft,
   onClose,
   onReopen,
-}: {
-  moment: Moment;
-  read: Read;
-  isCurrent: boolean;
-  borrowedFrom: string | null;
-  onClose: () => void;
-  onReopen: (draft: string) => void;
-}) {
+}: WindowProps & { read: Read; isCurrent: boolean }) {
   const { t } = useTranslation(["finish", "reading", "library", "common"]);
+  useKeyboardRoom();
   const format = useFormat();
   const today = useToday();
   const toast = useToast();
@@ -157,11 +147,16 @@ function Choices({
   const [problem, setProblem] = useState(finished?.refusal ?? null);
   /** One request after the other, so that the last choice is the one kept. */
   const chain = useRef(Promise.resolve());
-  const send = (
-    control: Control,
-    write: () => Promise<unknown>,
-    failed: () => void,
-  ) => {
+  const isGone = useRef(false);
+  /** Why a choice was not saved that the window could no longer say. */
+  const lost = useRef<string>(undefined);
+  const reasonOf = (error: unknown) =>
+    error instanceof ApiError && error.code === "ends_before_start"
+      ? t("reading:refused.endsBeforeStart")
+      : errorMessage(error as Error);
+  const saveFailed = (reason: string) =>
+    t("saveFailed", { title: book.title, reason });
+  const send = (control: Control, write: () => Promise<unknown>) => {
     chain.current = chain.current.then(async () => {
       try {
         await write();
@@ -171,25 +166,46 @@ function Choices({
         savedTimer.current = setTimeout(() => setSaved(null), actionTimes.done);
         void refreshReading(queryClient);
       } catch (error) {
-        failed();
-        setProblem(
-          error instanceof ApiError && error.code === "ends_before_start"
-            ? t("reading:refused.endsBeforeStart")
-            : errorMessage(error as Error),
-        );
+        const reason = reasonOf(error);
+        setProblem(reason);
+        // The note has a message of its own.
+        if (isGone.current && control !== "note") lost.current = reason;
       }
     });
   };
+
+  /** What was chosen and has arrived, and which press of a control is its last. */
+  const written = useRef<Partial<Read>>({});
+  const presses = useRef<Partial<Record<Control, number>>>({});
   const change = (
     control: Control,
     field: Partial<Read>,
     write: () => Promise<unknown>,
   ) => {
-    const before = Object.fromEntries(
-      Object.keys(field).map((key) => [key, shown[key as keyof Read]]),
-    );
+    const press = (presses.current[control] ?? 0) + 1;
+    presses.current[control] = press;
     setChanges((all) => ({ ...all, ...field }));
-    send(control, write, () => setChanges((all) => ({ ...all, ...before })));
+    send(control, async () => {
+      try {
+        await write();
+        written.current = { ...written.current, ...field };
+      } catch (error) {
+        // Back to what the server has, unless a later press is on its way.
+        if (presses.current[control] === press) {
+          setChanges((all) => {
+            const rest = { ...all };
+            for (const key of Object.keys(field) as (keyof Read)[]) {
+              delete rest[key];
+              if (key in written.current) {
+                Object.assign(rest, { [key]: written.current[key] });
+              }
+            }
+            return rest;
+          });
+        }
+        throw error;
+      }
+    });
   };
   const putReview = (review: {
     rating?: number | null;
@@ -209,29 +225,62 @@ function Choices({
   const stored = useRef(read.note);
   const sent = useRef(read.note);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typedNote = () => typed.current.trim() || null;
   const keepNote = () => {
     clearTimeout(noteTimer.current);
-    const text = typed.current.trim() || null;
+    const text = typedNote();
     if (text === sent.current) return;
     sent.current = text;
-    send(
-      "note",
-      async () => {
+    send("note", async () => {
+      try {
         await putReview({ note: text });
         stored.current = text;
-      },
-      () => {
+        if (typedNote() === text) keepDraft(undefined);
+      } catch (error) {
         sent.current = stored.current;
-      },
-    );
+        throw error;
+      }
+    });
   };
-  const latest = useRef(keepNote);
-  latest.current = keepNote;
+
+  const close = () => {
+    isGone.current = true;
+    keepNote();
+    const text = typed.current;
+    const isUnsaved = () => (text.trim() || null) !== stored.current;
+    keepDraft(isUnsaved() ? text : undefined);
+    void chain.current.then(() => {
+      const messages = [
+        isUnsaved() && t("noteNotSaved", { title: book.title }),
+        lost.current && saveFailed(lost.current),
+      ].filter(Boolean);
+      if (messages.length === 0) return;
+      toast({
+        message: messages.join(" "),
+        tone: "error",
+        actions: isUnsaved()
+          ? [{ label: t("openAgain"), onClick: onReopen }]
+          : undefined,
+      });
+    });
+    onClose();
+  };
+
+  const latest = useRef({ keepNote, close, onHide: () => {} });
+  latest.current = {
+    keepNote,
+    close,
+    // Not behind another save, which the closing page would never get to.
+    onHide: () => {
+      if (typedNote() === stored.current) return;
+      void putReview({ note: typedNote() }).catch(() => {});
+    },
+  };
   useEffect(() => {
-    const onHide = () => latest.current();
+    const onHide = () => latest.current.onHide();
     window.addEventListener("pagehide", onHide);
-    // One brought back is tried again at once.
-    latest.current();
+    // One that was not saved is tried again at once.
+    latest.current.keepNote();
     return () => {
       window.removeEventListener("pagehide", onHide);
       clearTimeout(noteTimer.current);
@@ -239,21 +288,16 @@ function Choices({
     };
   }, []);
 
-  const close = () => {
-    keepNote();
-    const text = typed.current;
-    void chain.current.then(() => {
-      if ((text.trim() || null) === stored.current) return;
-      toast({
-        message: t("noteNotSaved", { title: book.title }),
-        tone: "error",
-        actions: [{ label: t("openAgain"), onClick: () => onReopen(text) }],
-      });
-    });
-    onClose();
-  };
+  // Closes with its page, such as after the browser's Back.
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const [openedOn] = useState(pathname);
+  useEffect(() => {
+    if (pathname !== openedOn) latest.current.close();
+  }, [pathname, openedOn]);
 
-  const start = async (bookId: string) => {
+  const start = async (bookId: string, title: string) => {
     try {
       dropClearing(bookId);
       await awaitMoves(bookId);
@@ -265,7 +309,13 @@ function Choices({
       );
       await refreshReading(queryClient);
     } catch (error) {
-      toast({ message: errorMessage(error as Error), tone: "error" });
+      toast({
+        message: t("startFailed", {
+          title,
+          reason: errorMessage(error as Error),
+        }),
+        tone: "error",
+      });
     }
   };
   const done = () => {
@@ -274,7 +324,8 @@ function Choices({
       ...document.querySelectorAll<HTMLElement>("#main [data-travels]"),
     ].find((element) => element.dataset.travels === book.id);
     if (finished && from && to) fly(from, to);
-    if (chosen) void start(chosen);
+    const picked = next.data?.find((other) => other.bookId === chosen);
+    if (picked) void start(picked.bookId, picked.title);
     close();
   };
 
@@ -286,12 +337,18 @@ function Choices({
     setTakingBack(true);
     keepNote();
     await chain.current;
+    // The note would go with the window: it stays, and says why.
+    if (typedNote() !== stored.current) return setTakingBack(false);
     try {
       await undo(book.id, plan, readingId);
       onClose();
     } catch (error) {
-      setProblem(errorMessage(error as Error));
+      const reason = reasonOf(error);
       setTakingBack(false);
+      setProblem(reason);
+      if (isGone.current) {
+        toast({ message: saveFailed(reason), tone: "error" });
+      }
     }
   };
 
@@ -384,7 +441,7 @@ function Choices({
           document.getElementById("your-reading-title") ??
           document.getElementById("main")
         }
-        className="on-room max-w-[540px] gap-3 text-center text-ink"
+        className="on-room max-w-[540px] scroll-pb-28 gap-3 pb-0 text-center text-ink max-md:bottom-(--keyboard,0px) max-md:max-h-[calc(var(--above-keyboard,100dvh)-max(48px,env(safe-area-inset-top)+16px))] max-md:pb-0"
         style={{ "--room": roomColor(tone) } as CSSProperties}
       >
         <div className="flex flex-col items-center gap-3">
@@ -452,12 +509,13 @@ function Choices({
                 typed.current = event.target.value;
                 clearTimeout(noteTimer.current);
                 noteTimer.current = setTimeout(
-                  () => latest.current(),
+                  () => latest.current.keepNote(),
                   noteRest,
                 );
               }}
               onBlur={keepNote}
-              className="w-full resize-y rounded-xl bg-white/14 px-3.5 py-3 text-base text-white placeholder:text-white/80 focus:bg-white/20"
+              // One line that grows; two where the browser cannot.
+              className="field-sizing-content max-h-40 w-full resize-none rounded-xl bg-white/14 px-3.5 py-3 text-base text-white placeholder:text-white/80 focus:bg-white/20"
             />
             {savedLine("note")}
           </div>
@@ -475,6 +533,7 @@ function Choices({
                         : t("reading:book.startedUndated")
                     }
                     max={shown.endedOn ?? today}
+                    outOfRange={t("reading:refused.endsBeforeStart")}
                     unknown
                     save={(date) =>
                       change("start", { startedOn: date }, () =>
@@ -493,6 +552,7 @@ function Choices({
                   label={dayLabel}
                   min={shown.startedOn ?? undefined}
                   max={today}
+                  outOfRange={t("reading:refused.endsBeforeStart")}
                   unknown
                   save={(date) => {
                     dropClearing(book.id);
@@ -546,7 +606,7 @@ function Choices({
             </div>
           )}
           <FormError>{problem}</FormError>
-          <div className="flex w-full flex-wrap gap-2.5">
+          <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-2.5 self-stretch bg-surface px-5 py-3 pb-[max(16px,env(safe-area-inset-bottom))]">
             {plan && (
               <Button
                 variant="glass"

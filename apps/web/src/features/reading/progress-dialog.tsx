@@ -26,12 +26,13 @@ import { useHeld } from "../../lib/held";
 import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { pageNow } from "../finish/page-now";
 import { awaitMoves, giveUpFailed } from "./open-moves";
 import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import { type CurrentReading, fetchMyReading, refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
-import { pageNow, useConfirmFinished } from "./use-finish";
+import { useConfirmFinished } from "./use-finish";
 import { entryKeys, useLogged, useSendRemoved } from "./use-logged";
 
 /**

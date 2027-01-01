@@ -25,7 +25,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button } from "../../components/ui/button";
+import { Button, PlainButton } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +45,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
 import { StatusLine } from "../books/status-line";
-import { useFinishMoment } from "../finish/finish-provider";
+import { useEditRead } from "../finish/finish-provider";
 import { BuyLink } from "./buy-link";
 import {
   clearingKey,
@@ -565,7 +565,7 @@ function History({
 }) {
   const { t } = useTranslation("reading");
   const format = useFormat();
-  const moments = useFinishMoment();
+  const { edit, opening } = useEditRead();
   const last = earlier.find((r) => r.endedOn)?.endedOn;
   if (earlier.length === 0) return null;
   return (
@@ -582,10 +582,10 @@ function History({
           const date = endedOn && format.date(fromIsoDate(endedOn));
           return (
             <li key={id}>
-              <button
-                type="button"
+              <PlainButton
+                pending={opening === id}
                 onClick={() =>
-                  moments.edit({
+                  edit({
                     book: { id: book.id, title: book.title },
                     readingId: id,
                   })
@@ -597,7 +597,7 @@ function History({
                   : status === "abandoned"
                     ? t("book.stoppedOn", { date })
                     : t("book.finishedOn", { date })}
-              </button>
+              </PlainButton>
             </li>
           );
         })}

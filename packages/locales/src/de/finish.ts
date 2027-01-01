@@ -28,4 +28,8 @@ export default {
   doneAndStart: "Fertig, und {{title}} beginnen",
   noteNotSaved: "Deine Notiz zu {{title}} wurde nicht gespeichert.",
   openAgain: "Erneut öffnen",
+  saveFailed:
+    "Deine Änderung an „{{title}}“ wurde nicht gespeichert. {{reason}}",
+  openFailed: "„{{title}}“ konnte nicht geöffnet werden. {{reason}}",
+  startFailed: "„{{title}}“ wurde nicht begonnen. {{reason}}",
 } satisfies Translation<"finish">;

@@ -19,7 +19,7 @@ import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
-import { useFinishMoment } from "../finish/finish-provider";
+import { useEditRead } from "../finish/finish-provider";
 import { NoteDialog } from "../marks/note-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
@@ -227,7 +227,7 @@ function Status({ className }: { className?: string }) {
   const { failed, book } = usePlayer();
   const now = useNow();
   const finish = useFinish();
-  const moments = useFinishMoment();
+  const { edit, opening } = useEditRead();
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const { data: reading } = useQuery({
@@ -240,12 +240,12 @@ function Status({ className }: { className?: string }) {
         <p className="text-sm">{t("player.ended")}</p>
         <Button
           className="h-9"
-          pending={finish.isPending}
+          pending={finish.isPending || opening !== undefined}
           onClick={() => {
             const current = reading?.current;
             // One that is read already keeps its day, which the window changes.
             if (current?.status === "read") {
-              moments.edit({ book: now.book, readingId: current.id });
+              edit({ book: now.book, readingId: current.id });
               return;
             }
             finish.mutate(

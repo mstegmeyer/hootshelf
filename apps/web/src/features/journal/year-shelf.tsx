@@ -9,7 +9,7 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { sessionQuery } from "../../lib/session";
 import { Spine } from "../books/spine";
-import { useFinishMoment } from "../finish/finish-provider";
+import { useEditRead } from "../finish/finish-provider";
 import { EditButton } from "../reading/edit-button";
 import { BookRow } from "../statistics/book-row";
 import type { FinishedRead, Journal } from "./queries";
@@ -260,7 +260,7 @@ export function YearList({
   const format = useFormat();
   const { t } = useTranslation("reading");
   const { data: session } = useQuery(sessionQuery);
-  const moments = useFinishMoment();
+  const { edit, opening } = useEditRead();
   const chosen = kind ? reads.filter((read) => kindOf(read) === kind) : reads;
   return (
     <div className="mt-6 flex flex-col gap-7">
@@ -289,8 +289,9 @@ export function YearList({
                       {read.user.id === session?.user.id && (
                         <EditButton
                           label={`${t("review.title")}: ${read.book.title}`}
+                          pending={opening === read.readingId}
                           onClick={() =>
-                            moments.edit({
+                            edit({
                               book: read.book,
                               readingId: read.readingId,
                             })

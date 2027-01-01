@@ -7,6 +7,7 @@ import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import type { Before } from "../finish/finish-moment";
 import { useFinishMoment } from "../finish/finish-provider";
+import { isStill, type Page, pageNow } from "../finish/page-now";
 import { useDropClearing } from "./clear-status";
 import { awaitMoves } from "./open-moves";
 import { type MyReading, refreshReading } from "./queries";
@@ -14,22 +15,6 @@ import { useUndoFinish } from "./undo-finish";
 import { useSendRemoved } from "./use-logged";
 
 type FinishedBook = { id: string; title: string };
-
-const openDialogs = () => [
-  ...document.querySelectorAll('[role="dialog"]:not([data-leaving])'),
-];
-
-/** Where the user is when they finish a book. */
-export function pageNow() {
-  return { path: location.pathname, dialogs: openDialogs() };
-}
-
-type Page = ReturnType<typeof pageNow>;
-
-/** Whether nothing was opened over, or instead of, what was there at the press. */
-const isStill = (at: Page) =>
-  location.pathname === at.path &&
-  openDialogs().every((dialog) => at.dialogs.includes(dialog));
 
 /**
  * Opens the window of a finished book. Every way of finishing calls it. An
@@ -65,7 +50,9 @@ export function useConfirmFinished() {
       moments.open({
         book: { id: book.id, title: book.title },
         readingId: current.id,
-        finished: { before, read: current, borrowedFrom, refusal },
+        read: current,
+        borrowedFrom,
+        finished: { before, refusal },
       });
     if (isStill(at)) return open();
     const plan = before === undefined ? null : undoFinish(before);
