@@ -15,6 +15,7 @@ import {
   rateBook,
   setStatus,
   signIn,
+  today,
 } from "../reading.ts";
 
 const hour = 3_600_000;
@@ -620,4 +621,157 @@ test.describe("with motion", () => {
       shelf(page).getByRole("link", { name: "Book 48," }),
     ).not.toBeInViewport();
   });
+});
+
+const region = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+const chart = (page: Page, name: string) =>
+  page.getByRole("group", { name, exact: true });
+const goals = (page: Page) => region(page, "Goals");
+
+test("time listened shows once there is some", async ({ page }) => {
+  const now = await stopClock(page);
+  await setupAdmin(page);
+  // The entries share a day: dated a day later, a time short of page 40
+  // counts nothing.
+  const day = today(now);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 100,
+    duration: 36_000_000,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading", day);
+  await addProgress(page.request, book.id, day, 40);
+
+  await page.goto("/journal");
+  await expect(region(page, "Reading")).toContainText("40 pages read");
+  await expect(chart(page, "Hours listened per month")).toHaveCount(0);
+
+  // A chart of nothing but zeros stays away.
+  await addTimeProgress(page.request, book.id, day, 8_000);
+  await page.reload();
+  await expect(region(page, "Reading")).toBeVisible();
+
+  await addTimeProgress(page.request, book.id, day, 1_800_000);
+  await page.reload();
+  const figures = region(page, "Reading and listening");
+  await expect(figures).toContainText("30 min listened");
+  await expect(chart(page, "Minutes listened per month")).toBeVisible();
+  await expect(region(page, "What you listened to")).toContainText(
+    "30 min so far, you are listening",
+  );
+
+  await addTimeProgress(page.request, book.id, day, 10_800_000);
+  await page.reload();
+  await expect(figures).toContainText("3 h 0 min listened");
+  await expect(chart(page, "Hours listened per month")).toBeVisible();
+  await figures.getByRole("button", { name: "Show the numbers" }).click();
+  await expect(figures.getByRole("table")).toHaveCount(2);
+});
+
+test("a month's bar opens the books finished in it", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const stoner = await createBook(page, {
+    title: "Stoner",
+    authors: ["John Williams"],
+    pageCount: 300,
+    copy: {},
+  });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  const member = await createMember(page);
+  const ben = await playwright.request.newContext({ baseURL });
+  await signIn(ben, member);
+  await finishBook(ben, stoner.id, `${year}-03-20`);
+  await ben.dispose();
+
+  await page.goto("/journal");
+  const pages = chart(page, "Pages read per month");
+  await pages.getByRole("button", { name: "March: 300 pages" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: `Read in March ${year}`,
+  });
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await expect(dialog).not.toContainText("Read by");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await whose(page).selectOption({ label: "Everyone at home" });
+  await page.getByRole("button", { name: "Show the numbers" }).click();
+  await pages.getByRole("button", { name: "March: 600 pages" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+});
+
+test("every other bar opens the books behind it", async ({ page }) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const stoner = await createBook(page, {
+    title: "Stoner",
+    pageCount: 300,
+    copy: {},
+  });
+  const kindred = await createBook(page, { title: "Kindred", copy: {} });
+  await finishBook(page.request, stoner.id, `${year}-03-15`);
+  await finishBook(page.request, kindred.id, null);
+
+  await page.goto("/journal");
+  const open = async (section: string, bar: string, title: string) => {
+    await region(page, section).getByRole("button", { name: bar }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog.getByRole("listitem")).toHaveCount(1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await open("Year by year", `${year}: 1 book`, `Finished in ${year}`);
+  await open(
+    "Year by year",
+    "Without a date: 1 book",
+    "Finished without a date",
+  );
+  await open("Genres", "No genre: 1 book", `No genre, finished in ${year}`);
+});
+
+test("the goal is set with steppers, and its removal can be undone", async ({
+  page,
+}) => {
+  await stopClock(page);
+  await setupAdmin(page);
+  const now = new Date();
+  await page.goto("/journal");
+  await goals(page)
+    .getByRole("button", { name: `Set a goal for ${now.getFullYear()}` })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: `Reading goal for ${now.getFullYear()}`,
+  });
+  const books = dialog.getByRole("textbox", { name: "Books" });
+  await expect(books).toHaveValue("12");
+  await books.press("ArrowUp");
+  await books.press("ArrowUp");
+  await books.press("ArrowDown");
+  await expect(books).toHaveValue("13");
+  await books.fill("22");
+  await dialog.getByRole("button", { name: "Add pages" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Pages" })).toHaveValue(
+    "4000",
+  );
+  await expect(dialog).toContainText("pages a week");
+  await dialog.getByRole("button", { name: "Only books" }).click();
+  await dialog.getByRole("button", { name: "Save the goal" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(goals(page)).toContainText("0 of 22 books");
+
+  await goals(page).getByRole("button", { name: "Change" }).click();
+  await dialog.getByRole("button", { name: "Remove goal" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(goals(page)).not.toContainText("of 22 books");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(goals(page)).toContainText("0 of 22 books");
+  await page.reload();
+  await expect(goals(page)).toContainText("0 of 22 books");
 });

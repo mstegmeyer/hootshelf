@@ -1,8 +1,10 @@
+import { todayIso } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormat } from "../../lib/format";
 import { BooksDialog } from "../statistics/books-dialog";
 import type { Bar } from "../statistics/queries";
+import { Goals } from "./goals";
 import { ReadingFigures } from "./journal-charts";
 import { ListenedSection } from "./listened";
 import type { Journal } from "./queries";
@@ -66,6 +68,12 @@ export function YearSections({
         }
       />
       <YearByYear statistics={statistics} onShow={onShow} />
+      <Goals
+        key={`goals ${whose}`}
+        journal={journal}
+        today={todayIso()}
+        isSelf={isSelf}
+      />
       <Genres
         key={`genres ${whose}`}
         statistics={statistics}
