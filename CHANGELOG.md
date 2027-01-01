@@ -70,7 +70,7 @@ Older versions are described on the
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
 - **Phone apps:** connect your phone by scanning the code in the web app: the app starts with the camera.
 - **Web app:** adding someone who can sign in takes a name and an e-mail address.
-- **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
+- **Web app:** the library can show your books as spines on their shelves: drag a book to where it stands now, and add, rename and move places right there. "Location" is now "Place" everywhere.
 
 ### Fixed
 

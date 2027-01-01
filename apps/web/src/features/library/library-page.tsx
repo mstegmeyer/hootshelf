@@ -338,6 +338,7 @@ export function LibraryPage() {
             location={shelved.location}
             selection={selecting.selection}
             busy={shelved.isWaiting}
+            narrowed={isNarrowed(shownFilters)}
             onSelect={(id) => selecting.choose([id])}
           />
         )

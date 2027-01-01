@@ -39,14 +39,17 @@ connection they list only books.
 
 ## Places
 
-Places are set up on the Locations page of the web app, or on **Shelves** in the
-phone apps, and can be nested as deep as you like
+Places are set up on **Shelves** in the web app and the phone apps, and can be
+nested as deep as you like
 (room, shelf, box). A book can have several copies in different places and
 formats, so you always know where to find it.
 
-In the web app, click a place on the Locations page to see its books, together with those
-in the places inside it. Its "…" menu renames or moves it, adds a place inside,
-moves all its books and deletes it. The phone apps have the same on Shelves.
+**Add a place** stands after the last shelf. Press a place's name to change it.
+Its "…" menu renames or moves it, adds a place inside, moves all its books and
+deletes it. An empty place can be brought back for ten seconds with "Undo"; for
+one that holds books, Hootshelf asks where they go. To see only the books of a
+place and of the places inside it, filter the library for it. The web app also
+still lists all places on its Places page.
 
 To see whether the books of a place really stand there, see
 [Checking a shelf](Checking-a-Shelf.md).
