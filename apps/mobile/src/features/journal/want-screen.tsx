@@ -16,6 +16,7 @@ import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
+import { openFromPage } from "../shell/open-from-page.ts";
 import { ReorderList, type RowMoves } from "../shell/reorder-list.tsx";
 import { ReorderScroll } from "../shell/reorder-scroll.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
@@ -23,7 +24,6 @@ import { usePullToRefresh, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { wantedRow } from "./lists-layout.ts";
-import { openFromPage } from "./open-from-page.ts";
 import { useWantedBooks, type WantedBook } from "./want-shelf.tsx";
 
 const keyOf = ({ book }: WantedBook) => book.id;
@@ -120,7 +120,7 @@ function WantedRow({
           .filter(Boolean)
           .join(", ")}
         {...moves.accessibility}
-        onPress={() => openFromPage(book.id)}
+        onPress={() => openFromPage("journal", book.id)}
         style={({ pressed }) => [styles.book, pressed && styles.pressed]}
       >
         <BookCover

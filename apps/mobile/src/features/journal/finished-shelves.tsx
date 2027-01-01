@@ -20,11 +20,11 @@ import { useSession } from "../session/session.ts";
 import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
+import { openFromPage } from "../shell/open-from-page.ts";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { CoverRow, type RowBook } from "./cover-row.tsx";
 import { capitalized } from "./month-line.tsx";
-import { openFromPage } from "./open-from-page.ts";
 
 type Shelf = { key: string; name: string; books: RowBook[] };
 
@@ -169,7 +169,7 @@ export function FinishedScreen() {
         data={undated ? [...months, undated] : months}
         keyExtractor={({ key }) => key}
         renderItem={({ item }) => (
-          <FinishedShelf shelf={item} onOpen={openFromPage} />
+          <FinishedShelf shelf={item} onOpen={(id) => openFromPage("journal", id)} />
         )}
         initialNumToRender={4}
         maxToRenderPerBatch={4}
