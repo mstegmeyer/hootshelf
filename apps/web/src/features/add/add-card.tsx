@@ -502,8 +502,9 @@ export function AddCard({
 
   const card = (fields?: BookFormParts) => (
     <>
+      {/* Above what scrolls, so that nothing passes under the window's X. */}
+      <div className="flex shrink-0 px-4 pt-4">{back}</div>
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
-        {back}
         {fields ? (
           <>
             <h2 className="sr-only">{t("find:byHandRow")}</h2>

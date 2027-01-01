@@ -255,3 +255,17 @@ test("with Keep adding, what was typed stays until the server has taken it", asy
   ).toContainText("Rose");
   expect(await books(page)).toHaveLength(2);
 });
+
+test("the scrolled card stays below the close button", async ({ page }) => {
+  await setupAdmin(page);
+  await byHand(page, "Momo");
+  await more(page).click();
+  const close = await dialog(page)
+    .getByRole("button", { name: "Close" })
+    .boundingBox();
+  const top = await title(page).evaluate(
+    (field) =>
+      field.closest(".overflow-y-auto")?.getBoundingClientRect().top ?? 0,
+  );
+  expect(top).toBeGreaterThanOrEqual((close?.y ?? 0) + (close?.height ?? 0));
+});
