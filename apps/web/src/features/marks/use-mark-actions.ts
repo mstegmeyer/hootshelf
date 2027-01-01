@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
+import { outlivesPage } from "../../lib/page-left";
 import { queryKeys } from "../../lib/query-keys";
 import { randomId } from "../../lib/random-id";
 import type { Mark } from "./marks";
@@ -32,6 +33,22 @@ const draft = (): Pick<
     createdAt: now,
     updatedAt: now,
   };
+};
+
+const sending = new Map<string, Promise<unknown>>();
+/** Removed here: a note typed before must not bring it back. */
+const removed = new Set<string>();
+
+/** One mark's requests reach the server in the order they were made. */
+const inTurn = (id: string, request: () => Promise<unknown>) => {
+  const before = sending.get(id);
+  const next = before ? before.catch(() => {}).then(request) : request();
+  sending.set(id, next);
+  const done = () => {
+    if (sending.get(id) === next) sending.delete(id);
+  };
+  next.then(done, done);
+  return next;
 };
 
 /**
@@ -66,11 +83,32 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [change],
   );
 
+  /** The mark as it is shown now, which may be newer than the caller's. */
+  const latest = useCallback(
+    (mark: Mark) =>
+      client
+        .getQueryData<Mark[]>(queryKeys.marks.book(mark.bookId))
+        ?.find((m) => m.id === mark.id) ?? mark,
+    [client],
+  );
+
+  const refresh = useCallback(
+    async (bookId: string) => {
+      await client.invalidateQueries({
+        queryKey: queryKeys.marks.book(bookId),
+      });
+      await client.invalidateQueries({
+        queryKey: queryKeys.marks.shared(bookId),
+      });
+    },
+    [client],
+  );
+
   /** Sends a change; a failed one is taken back and can be tried again. */
   const send = useCallback(
     async (mark: Mark, request: () => Promise<unknown>) => {
       try {
-        await request();
+        await inTurn(mark.id, request);
       } catch {
         toast({
           message: t(
@@ -84,36 +122,34 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
           ],
         });
       }
-      await client.invalidateQueries({
-        queryKey: queryKeys.marks.book(mark.bookId),
-      });
-      await client.invalidateQueries({
-        queryKey: queryKeys.marks.shared(mark.bookId),
-      });
+      await refresh(mark.bookId);
     },
-    [client, t, toast],
+    [refresh, t, toast],
   );
 
   const request = useCallback((mark: Mark, { note, shared }: Sent) => {
     const { id, bookId, format, locator, time, duration, found } = mark;
     return unwrap(
-      api.marks[":id"].$put({
-        param: { id },
-        json: {
-          bookId,
-          format,
-          locator,
-          time,
-          duration,
-          note,
-          ...(!found && { found }),
-          ...(mark.kind === "highlight" && {
-            kind: mark.kind,
-            colour: mark.colour,
-            shared,
-          }),
+      api.marks[":id"].$put(
+        {
+          param: { id },
+          json: {
+            bookId,
+            format,
+            locator,
+            time,
+            duration,
+            note,
+            ...(!found && { found }),
+            ...(mark.kind === "highlight" && {
+              kind: mark.kind,
+              colour: mark.colour,
+              shared,
+            }),
+          },
         },
-      }),
+        outlivesPage,
+      ),
     );
   }, []);
 
@@ -131,6 +167,22 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
     [request, send, show],
   );
 
+  /** Saves a note typed on the card, and says when it could not. */
+  const saveNote = useCallback(
+    async (mark: Mark, note: string | null) => {
+      if (removed.has(mark.id)) return;
+      const next = { ...latest(mark), note };
+      show(next);
+      try {
+        await inTurn(mark.id, () => request(next, { note }));
+      } finally {
+        // A failure brings the old note back.
+        void refresh(mark.bookId);
+      }
+    },
+    [latest, refresh, request, show],
+  );
+
   /** Saves a new note or colour. */
   const edit = useCallback(
     (mark: Mark) => write(mark, { note: mark.note }),
@@ -138,13 +190,17 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
   );
 
   const share = useCallback(
-    (mark: Mark, shared: boolean) => write({ ...mark, shared }, { shared }),
-    [write],
+    (mark: Mark, shared: boolean) =>
+      write({ ...latest(mark), shared }, { shared }),
+    [latest, write],
   );
 
   /** Brings a removed one back as it was. */
   const restore = useCallback(
-    (mark: Mark) => write(mark, { note: mark.note, shared: mark.shared }),
+    (mark: Mark) => {
+      removed.delete(mark.id);
+      return write(mark, { note: mark.note, shared: mark.shared });
+    },
     [write],
   );
 
@@ -231,7 +287,10 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
   );
 
   const remove = useCallback(
-    (mark: Mark) => {
+    (shown: Mark) => {
+      // Undo brings back what was typed until now.
+      const mark = latest(shown);
+      removed.add(mark.id);
       hide(mark);
       toast({
         message: t(
@@ -245,8 +304,8 @@ export function useMarkActions(onAddNote: (mark: Mark) => void) {
       });
       void send(mark, () => erase(mark));
     },
-    [erase, hide, restore, send, t, toast],
+    [erase, hide, latest, restore, send, t, toast],
   );
 
-  return { add, highlight, edit, share, remove, offerNote };
+  return { add, highlight, edit, saveNote, share, remove, offerNote };
 }

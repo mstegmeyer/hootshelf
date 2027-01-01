@@ -50,7 +50,7 @@ import { queryKeys } from "../../lib/query-keys";
 import { EdgeColor } from "../../lib/room";
 import { MarkList } from "../marks/mark-list";
 import type { Mark } from "../marks/marks";
-import { NoteDialog } from "../marks/note-dialog";
+import { NoteField } from "../marks/note-field";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { myReadingQuery, refreshReading } from "../reading/queries";
@@ -119,7 +119,8 @@ const lastColour = (): HighlightColour => {
 /** What floats over the page: the choices for a selection or a highlight. */
 type Popover =
   | { kind: "selection"; selected: Selected }
-  | { kind: "highlight"; id: string; box: Box };
+  | { kind: "highlight"; id: string; box: Box; noting?: boolean }
+  | { kind: "bookmark"; id: string };
 
 const noQuote: Quote = { before: "", highlight: "", after: "" };
 
@@ -161,11 +162,12 @@ export function ReaderPage() {
     enabled: Boolean(bookId),
   });
   const epubMarks = (marks.data ?? []).filter((m) => m.format === "epub");
-  const [noted, setNoted] = useState<Mark | null>(null);
-  const markActions = useMarkActions(setNoted);
+  const [popover, setPopover] = useState<Popover | null>(null);
+  const markActions = useMarkActions((mark) =>
+    setPopover({ kind: "bookmark", id: mark.id }),
+  );
   const toast = useToast();
   const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
-  const [popover, setPopover] = useState<Popover | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const [docked] = useState(
     () => window.matchMedia("(pointer: coarse)").matches,
@@ -265,12 +267,11 @@ export function ReaderPage() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isFindKey(event)) return;
       event.preventDefault();
-      // A note being typed stays in front.
-      if (!noted) openSearch();
+      openSearch();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSearch, noted]);
+  }, [openSearch]);
 
   const readingStatus = readingQuery.data?.current?.status;
   const pageCount = infoQuery.data?.pageCount ?? null;
@@ -686,8 +687,10 @@ export function ReaderPage() {
       });
       return;
     }
+    const writeNote = (id: string) =>
+      setPopover({ kind: "highlight", id, box: selected.box, noting: true });
     if (plan.kind === "same") {
-      if (withNote) setNoted(plan.mark);
+      if (withNote) writeNote(plan.mark.id);
       else if (plan.mark.colour !== colour) {
         void markActions.edit({ ...plan.mark, colour });
       }
@@ -702,11 +705,16 @@ export function ReaderPage() {
       },
       plan.replaced,
     );
-    if (withNote) setNoted(added);
+    if (withNote) writeNote(added.id);
   };
 
   const tapped =
     popover?.kind === "highlight"
+      ? epubMarks.find((mark) => mark.id === popover.id)
+      : undefined;
+
+  const bookmarkNoted =
+    popover?.kind === "bookmark"
       ? epubMarks.find((mark) => mark.id === popover.id)
       : undefined;
 
@@ -854,7 +862,7 @@ export function ReaderPage() {
                 start={savedPosition}
                 fallbackFraction={fallbackFraction}
                 settings={settings}
-                controlsBlocked={panel !== null || noted !== null}
+                controlsBlocked={panel !== null}
                 highlights={highlights}
                 paint={paint}
                 hits={markedHits}
@@ -902,6 +910,27 @@ export function ReaderPage() {
                   ? t("backToPage", { page: pageAt(back.start, pageCount) })
                   : t("backToPercent", { percent: percentAt(back.start) })}
               </button>
+            )}
+            {bookmarkNoted && (
+              <div
+                role="dialog"
+                aria-label={t("marks:note")}
+                className="pointer-events-auto w-full max-w-[26rem] rounded-2xl border p-3 shadow-lg"
+                style={{
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  color: palette.ink,
+                  colorScheme: palette.colorScheme,
+                }}
+              >
+                <NoteField
+                  key={bookmarkNoted.id}
+                  mark={bookmarkNoted}
+                  onSave={markActions.saveNote}
+                  startOpen
+                  onClose={() => setPopover(null)}
+                />
+              </div>
             )}
             {bookId && (
               <StartBar
@@ -959,7 +988,7 @@ export function ReaderPage() {
         </span>
       </footer>
 
-      {popover?.kind === "selection" && !noted && (
+      {popover?.kind === "selection" && (
         <HighlightPopover
           ref={popoverRef}
           box={popover.selected.box}
@@ -976,7 +1005,7 @@ export function ReaderPage() {
           }}
         />
       )}
-      {popover?.kind === "highlight" && tapped?.colour && !noted && (
+      {popover?.kind === "highlight" && tapped?.colour && (
         <HighlightPopover
           box={popover.box}
           theme={settings.theme}
@@ -985,10 +1014,14 @@ export function ReaderPage() {
           noted={Boolean(tapped.note)}
           shared={tapped.shared}
           onColour={chooseColour}
-          onNote={() => {
-            setPopover(null);
-            setNoted(tapped);
-          }}
+          note={
+            <NoteField
+              key={tapped.id}
+              mark={tapped}
+              onSave={markActions.saveNote}
+              startOpen={popover.noting}
+            />
+          }
           onShare={(shared) => void markActions.share(tapped, shared)}
           onRemove={() => {
             setPopover(null);
@@ -1041,7 +1074,7 @@ export function ReaderPage() {
                     jumpToMark(mark);
                     setPanel(null);
                   }}
-                  onEdit={setNoted}
+                  onSaveNote={markActions.saveNote}
                   onColour={(mark) => void markActions.edit(mark)}
                   onShare={(mark, shared) =>
                     void markActions.share(mark, shared)
@@ -1195,12 +1228,6 @@ export function ReaderPage() {
           </div>
         </DialogContent>
       </Dialog>
-
-      <NoteDialog
-        mark={noted}
-        onClose={() => setNoted(null)}
-        onSave={(mark) => void markActions.edit(mark)}
-      />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { cn } from "../../lib/cn";
 import type { Mark } from "./marks";
+import { NoteField } from "./note-field";
 import { Swatch } from "./tint";
 
 type Props = {
@@ -31,17 +32,20 @@ type Props = {
   /** Saves a highlight's new colour. */
   onColour?: (mark: Mark) => void;
   onShare?: (mark: Mark, shared: boolean) => void;
-  onEdit: (mark: Mark) => void;
+  /** Opens the note in a window of its own, where none is typed on the card. */
+  onEdit?: (mark: Mark) => void;
+  onSaveNote?: (mark: Mark, note: string | null) => Promise<void>;
   onRemove: (mark: Mark) => void;
 };
 
-function Row({
+export function MarkRow({
   mark,
   pageCount,
   onJump,
   onColour,
   onShare,
   onEdit,
+  onSaveNote,
   onRemove,
 }: Omit<Props, "marks"> & {
   mark: Mark;
@@ -58,7 +62,8 @@ function Row({
       : null;
   const main =
     place?.format === "audio"
-      ? clock(place.time)
+      ? // The place counts from its chapter, and all else from the book's start.
+        clock(mark.time ?? place.time)
       : place?.format === "pdf"
         ? t("pageInApp", { page: place.index + 1 })
         : excerpt(place?.text.highlight ?? "") ||
@@ -101,7 +106,7 @@ function Row({
         >
           {main}
         </span>
-        {mark.note && (
+        {mark.note && !onSaveNote && (
           <span className="line-clamp-3 whitespace-pre-line font-semibold text-sm">
             {mark.note}
           </span>
@@ -118,56 +123,65 @@ function Row({
   const box = "flex min-h-11 min-w-0 flex-1 items-center gap-3 px-2 py-2.5";
 
   return (
-    <li className="flex items-center gap-1">
-      {jump ? (
-        <button
-          type="button"
-          onClick={jump}
-          className={`${box} cursor-pointer rounded-lg text-left hover:bg-raised`}
-        >
-          {content}
-        </button>
-      ) : (
-        <div className={box}>{content}</div>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("reader:more")}
-          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink"
-        >
-          <MoreHorizontal aria-hidden size={18} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {colour && (
-            <>
-              <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={colour}>
-                {highlightColours.map((choice) => (
-                  <DropdownMenuRadioItem
-                    key={choice}
-                    value={choice}
-                    onSelect={() => onColour?.({ ...mark, colour: choice })}
-                  >
-                    {t(`marks:${choice}`)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem onSelect={() => onEdit(mark)}>
-            {mark.note ? t("editNote") : t("addNote")}
-          </DropdownMenuItem>
-          {colour && (
-            <DropdownMenuItem onSelect={() => onShare?.(mark, !mark.shared)}>
-              {mark.shared ? t("marks:stopSharing") : t("marks:share")}
+    <li>
+      <div className="flex items-center gap-1">
+        {jump ? (
+          <button
+            type="button"
+            onClick={jump}
+            className={`${box} cursor-pointer rounded-lg text-left hover:bg-raised`}
+          >
+            {content}
+          </button>
+        ) : (
+          <div className={box}>{content}</div>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={t("reader:more")}
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink"
+          >
+            <MoreHorizontal aria-hidden size={18} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {colour && (
+              <>
+                <DropdownMenuLabel>{t("marks:colour")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={colour}>
+                  {highlightColours.map((choice) => (
+                    <DropdownMenuRadioItem
+                      key={choice}
+                      value={choice}
+                      onSelect={() => onColour?.({ ...mark, colour: choice })}
+                    >
+                      {t(`marks:${choice}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {onEdit && (
+              <DropdownMenuItem onSelect={() => onEdit(mark)}>
+                {mark.note ? t("editNote") : t("addNote")}
+              </DropdownMenuItem>
+            )}
+            {colour && (
+              <DropdownMenuItem onSelect={() => onShare?.(mark, !mark.shared)}>
+                {mark.shared ? t("marks:stopSharing") : t("marks:share")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onSelect={() => onRemove(mark)}>
+              {colour ? t("marks:removeHighlight") : t("marks:remove")}
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => onRemove(mark)}>
-            {colour ? t("marks:removeHighlight") : t("marks:remove")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {onSaveNote && (
+        <div className="pr-10 pl-2">
+          <NoteField mark={mark} onSave={onSaveNote} />
+        </div>
+      )}
     </li>
   );
 }
@@ -179,7 +193,7 @@ export function MarkList({ marks: all, ...actions }: Props) {
   const rows = (marks: Mark[]) => (
     <ul className="-mx-2 flex flex-col">
       {marks.map((mark) => (
-        <Row key={mark.id} {...actions} mark={mark} />
+        <MarkRow key={mark.id} {...actions} mark={mark} />
       ))}
     </ul>
   );

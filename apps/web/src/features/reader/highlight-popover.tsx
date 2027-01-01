@@ -4,7 +4,14 @@ import {
   highlightTints,
 } from "@hootshelf/core";
 import { Check, StickyNote, Trash2 } from "lucide-react";
-import { type Ref, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "../../components/ui/switch";
 import { cn } from "../../lib/cn";
@@ -15,10 +22,6 @@ const width = 312;
 const gap = 8;
 // Below the reader's top bar.
 const topMost = 60;
-
-/** Keeps a press on the popover from ending the selection. */
-const keepSelection = (event: { preventDefault(): void }) =>
-  event.preventDefault();
 
 const row =
   "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm";
@@ -35,6 +38,7 @@ export function HighlightPopover({
   docked,
   colour,
   noted,
+  note,
   shared,
   onColour,
   onNote,
@@ -49,9 +53,11 @@ export function HighlightPopover({
   /** The highlight's colour; left out for a selection. */
   colour?: HighlightColour;
   noted: boolean;
+  /** The highlight's note on its card, in place of the button that asks for it. */
+  note?: ReactNode;
   shared?: boolean;
   onColour: (colour: HighlightColour) => void;
-  onNote: () => void;
+  onNote?: () => void;
   onShare?: (shared: boolean) => void;
   onRemove?: () => void;
   onClose: () => void;
@@ -62,17 +68,38 @@ export function HighlightPopover({
   const own = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
 
+  /**
+   * Keeps a press on the popover from ending the selection. A note being
+   * written is left by it, which saves it first.
+   */
+  const keepSelection = (event: { preventDefault(): void }) => {
+    if (!(document.activeElement instanceof HTMLTextAreaElement)) {
+      event.preventDefault();
+    }
+  };
+
   useLayoutEffect(() => {
-    if (docked) return;
-    const height = own.current?.offsetHeight ?? 0;
-    const above = box.top - height - gap;
-    setAt({
-      top:
-        above >= topMost
-          ? above
-          : Math.min(box.bottom + gap, window.innerHeight - height - gap),
-      left: Math.max(gap, Math.min(box.left, window.innerWidth - width - gap)),
-    });
+    const popover = own.current;
+    if (docked || !popover) return;
+    const place = () => {
+      const height = popover.offsetHeight;
+      const above = box.top - height - gap;
+      setAt({
+        top:
+          above >= topMost
+            ? above
+            : Math.min(box.bottom + gap, window.innerHeight - height - gap),
+        left: Math.max(
+          gap,
+          Math.min(box.left, window.innerWidth - width - gap),
+        ),
+      });
+    };
+    place();
+    // Its note field opens and grows.
+    const grown = new ResizeObserver(place);
+    grown.observe(popover);
+    return () => grown.disconnect();
   }, [box, docked]);
 
   return (
@@ -100,7 +127,8 @@ export function HighlightPopover({
         borderColor: palette.border,
         color: palette.ink,
         colorScheme: palette.colorScheme,
-        ...(!docked && { width, ...(at ?? { visibility: "hidden" }) }),
+        // Not hidden until placed: a note field could not take the cursor.
+        ...(!docked && { width, ...(at ?? { opacity: 0 }) }),
       }}
     >
       <fieldset className="flex justify-between">
@@ -131,14 +159,16 @@ export function HighlightPopover({
         ))}
       </fieldset>
       <div className="border-t pt-1" style={{ borderColor: palette.border }}>
-        <button
-          type="button"
-          onClick={onNote}
-          className={`${row} cursor-pointer`}
-        >
-          <StickyNote aria-hidden size={18} />
-          {noted ? t("editNote") : t("addNote")}
-        </button>
+        {note ?? (
+          <button
+            type="button"
+            onClick={onNote}
+            className={`${row} cursor-pointer`}
+          >
+            <StickyNote aria-hidden size={18} />
+            {noted ? t("editNote") : t("addNote")}
+          </button>
+        )}
       </div>
       {onShare && (
         <div

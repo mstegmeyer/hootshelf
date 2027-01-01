@@ -8,7 +8,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
-import { dismissToast } from "../toast.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 const chapter = (number: number, title: string) => ({
   href: `text/ch${number}.xhtml`,
@@ -59,7 +59,8 @@ test("bookmarking a page in the browser and finding it again", async ({
   const note = page.getByLabel("Your note");
   await expect(note).toBeFocused();
   await page.keyboard.type("Look this up");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(note).toBeHidden();
 
   // It stays after a reload, and only on its page.
   await page.reload();
@@ -84,7 +85,10 @@ test("bookmarking a page in the browser and finding it again", async ({
   await page.getByRole("button", { name: "Contents" }).click();
   const dialog = page.getByRole("dialog", { name: "Contents" });
   await dialog.getByRole("button", { name: "Saved" }).click();
-  await dialog.getByRole("button", { name: /Look this up/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Look this up" }),
+  ).toBeVisible();
+  await dialog.getByRole("listitem").getByRole("button").first().click();
   await expect(progress(page)).toHaveText(marked);
   await expect(remove).toBeVisible();
 
@@ -95,18 +99,58 @@ test("bookmarking a page in the browser and finding it again", async ({
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(remove).toBeVisible();
 
-  // The book's page counts it and leads there.
+  // The book's page lists it, takes its note on the entry and leads there.
   await page.goto(`/books/${book.id}`);
-  await expect(page.getByText("1 bookmark", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Show" }).click();
-  const yours = page.getByRole("dialog", { name: "Your bookmarks" });
-  await yours.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Edit note" }).click();
+  const list = page.getByRole("region", { name: "Highlights and bookmarks" });
+  await list.getByRole("button", { name: "Look this up" }).click();
   await expect(note).toBeFocused();
+  await page.keyboard.type(" again");
   await page.keyboard.press("Escape");
-  await yours.getByRole("button", { name: /Look this up/ }).click();
+  await expect(note).toBeHidden();
+  await expect(
+    list.getByRole("button", { name: "Look this up" }),
+  ).toBeFocused();
+  await list.getByRole("listitem").getByRole("button").first().click();
   await expect(progress(page)).toHaveText(marked);
   expect(later).not.toBe(marked);
+});
+
+test("a note that cannot be saved stays with its reason", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Emma", copy: {} });
+  const added = await addFile(page, book.id, epub);
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove bookmark" }),
+  ).toBeVisible();
+  await page.goto(`/books/${book.id}`);
+  const list = page.getByRole("region", { name: "Highlights and bookmarks" });
+  await page.route("**/api/v1/marks/*", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({ status: 500, json: { error: { code: "internal" } } })
+      : route.fallback(),
+  );
+  await list.getByRole("button", { name: "Add a note" }).click();
+  const note = list.getByLabel("Your note");
+  await page.keyboard.type("Keep me");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(list.getByRole("alert")).toBeVisible();
+  await expect(note).toHaveValue("Keep me");
+
+  await page.unroute("**/api/v1/marks/*");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(note).toBeHidden();
+  await page.reload();
+  await expect(list.getByRole("button", { name: "Keep me" })).toBeVisible();
+
+  // Removing asks nothing and can be undone.
+  await list.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect(list).toBeHidden();
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByRole("button", { name: "Keep me" })).toBeVisible();
 });
 
 /** Selects words of the shown chapter, as a drag across them would. */
@@ -149,7 +193,14 @@ test("highlighting a passage and sharing it with the household", async ({
   await popover.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByLabel("Your note")).toBeFocused();
   await page.keyboard.type("Poor dog");
-  await page.getByRole("button", { name: "Save" }).click();
+  // Turning the page leaves the field, which saves it.
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(popover).toBeHidden();
+  await expect(progress(page)).not.toHaveText("Page 1 of 120");
+  await page.reload();
+  await expect(progress(page)).not.toHaveText("Page 1 of 120");
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(progress(page)).toHaveText("Page 1 of 120");
   // A highlight is no bookmark of its page.
   await expect(
     page.getByRole("button", { name: "Bookmark this page" }),
@@ -176,10 +227,17 @@ test("highlighting a passage and sharing it with the household", async ({
   ).toBe(true);
 
   await page.goto(`/books/${book.id}`);
-  await expect(page.getByText("You: 1 highlight")).toBeVisible();
+  const list = page.getByRole("region", { name: "Highlights and bookmarks" });
+  await expect(list.getByRole("button", { name: "Poor dog" })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: /Export as text/ }).click();
+  await list.getByRole("button", { name: /Export as text/ }).click();
   expect((await download).suggestedFilename()).toBe("Emma – highlights.md");
+
+  await list.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Stop sharing" }).click();
+  await expect(list.getByText("Shared with household")).toBeHidden();
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByText(/Shared with household/)).toBeVisible();
 
   await openAccountMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -187,13 +245,21 @@ test("highlighting a passage and sharing it with the household", async ({
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
+  // With a mark of one's own, what others marked waits for a press.
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove bookmark" }),
+  ).toBeVisible();
   await page.goto(`/books/${book.id}`);
-  const shared = page.getByRole("region", { name: "Shared highlights" });
-  await expect(shared.getByText(/: 1 highlight$/)).toBeVisible();
-  await expect(page.getByText("Poor dog")).toBeHidden();
-  await shared.getByRole("button", { name: "Show" }).click();
-  await expect(page.getByRole("dialog")).toContainText("quick brown fox");
-  await expect(page.getByRole("dialog")).toContainText("Poor dog");
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("Poor dog")).toHaveCount(0);
+  const face = list.getByRole("button", { name: /shared 1$/ });
+  await expect(face).toHaveAttribute("aria-pressed", "false");
+  await face.click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByText("Poor dog")).toBeVisible();
 });
 
 test("bookmarking a moment of an audiobook and jumping to it", async ({
