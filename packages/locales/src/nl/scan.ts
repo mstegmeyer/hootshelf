@@ -32,9 +32,6 @@ export default {
     kept: "ISBN {{isbn}} staat op de lijst “Toe te voegen”.",
   },
   toAdd: {
-    title: "Toe te voegen",
-    count_one: "{{count}} boek offline gescand",
-    count_other: "{{count}} boeken offline gescand",
     waiting_one: "{{count}} offline gescand boek moet nog worden toegevoegd.",
     waiting_other:
       "{{count}} offline gescande boeken moeten nog worden toegevoegd.",

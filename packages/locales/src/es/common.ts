@@ -16,7 +16,6 @@ export default {
     loans: "Préstamos",
     locations: "Ubicaciones",
     addBook: "Añadir libro",
-    more: "Más",
     skipToContent: "Ir al contenido",
   },
   account: {

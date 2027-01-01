@@ -32,9 +32,6 @@ export default {
     kept: "ISBN {{isbn}} steht auf der Liste „Hinzuzufügen“.",
   },
   toAdd: {
-    title: "Hinzuzufügen",
-    count_one: "{{count}} Buch offline gescannt",
-    count_other: "{{count}} Bücher offline gescannt",
     waiting_one:
       "{{count}} offline gescanntes Buch wartet darauf, hinzugefügt zu werden.",
     waiting_other:

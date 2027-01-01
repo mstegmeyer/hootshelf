@@ -30,9 +30,6 @@ const scan = {
     kept: "ISBN {{isbn}} is on the To add list.",
   },
   toAdd: {
-    title: "To add",
-    count_one: "{{count}} book scanned offline",
-    count_other: "{{count}} books scanned offline",
     waiting_one: "{{count}} book scanned offline waits to be added.",
     waiting_other: "{{count}} books scanned offline wait to be added.",
     show: "Show",

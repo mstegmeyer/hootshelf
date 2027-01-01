@@ -32,9 +32,6 @@ export default {
     kept: "El ISBN {{isbn}} está en la lista “Por añadir”.",
   },
   toAdd: {
-    title: "Por añadir",
-    count_one: "{{count}} libro escaneado sin conexión",
-    count_other: "{{count}} libros escaneados sin conexión",
     waiting_one:
       "{{count}} libro escaneado sin conexión está pendiente de añadir.",
     waiting_other:

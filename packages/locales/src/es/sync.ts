@@ -3,14 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   status: {
     offline: "Sin conexión",
-    refreshedToday: "Última actualización: hoy, {{time}}",
-    refreshedOn: "Última actualización: {{date}}",
     tryAgain: "Reintentar",
-    trying: "Reintentando…",
-    changeServer: "Cambiar la dirección del servidor",
-    changeServerHint: "Si tu servidor tiene una dirección nueva",
-    waiting_one: "{{count}} cambio pendiente de enviar",
-    waiting_other: "{{count}} cambios pendientes de enviar",
     notSent: "Sin enviar",
     notSentCount_one: "{{count}} cambio rechazado por el servidor",
     notSentCount_other: "{{count}} cambios rechazados por el servidor",
