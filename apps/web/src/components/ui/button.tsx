@@ -33,8 +33,8 @@ export const buttonVariants = cva(
       },
       size: {
         small:
-          "h-[34px] px-[13px] py-1 text-[0.84375rem] touch:h-11 touch:px-3.5 touch:text-[0.9375rem]",
-        usual: "h-[42px] px-[17px] py-1.5 text-[0.90625rem] touch:h-11",
+          "h-(--h-small) px-[13px] py-1 text-[0.84375rem] touch:px-3.5 touch:text-[0.9375rem]",
+        usual: "h-(--h-usual) px-[17px] py-1.5 text-[0.90625rem]",
         big: "h-[52px] px-6 py-2 text-base",
       },
     },

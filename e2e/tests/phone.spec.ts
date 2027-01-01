@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
+import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
   expect,
@@ -250,6 +250,7 @@ const cutLabels = (page: Page) =>
 
 test("round buttons hold their words in German at twice the size", async ({
   page,
+  audiobookDir,
 }) => {
   await german(page);
   await page.addInitScript(() => {
@@ -282,6 +283,37 @@ test("round buttons hold their words in German at twice the size", async ({
   await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await cutLabels(page)).toEqual([]);
+
+  const heard = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  await page.setViewportSize({ width: 320, height: 664 });
+  await page.goto(`/books/${heard.id}`);
+  await page.getByRole("button", { name: "Anhören", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Ja, Fortschritt erfassen" }),
+  ).toBeVisible();
+  expect(await cutLabels(page)).toEqual([]);
+});
+
+test("a button has the height that its place gives it", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const height = (name: string) =>
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name, exact: true })
+      .evaluate((button: HTMLElement) => button.offsetHeight);
+
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  expect(await height("Save")).toBe(52);
+
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Sort and filter" }).click();
+  expect(await height("Reset")).toBe(48);
+  expect(await height("Done")).toBe(48);
 });
 
 test("a switch keeps its knob at its end at twice the size", async ({

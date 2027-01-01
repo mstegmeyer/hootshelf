@@ -424,6 +424,19 @@
   /* In the colour of a field's edge, which shows in both sets. */
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237d8981' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
+  /*
+   * The heights of buttons. The pointer changes the value and not the class,
+   * because `cn` lets the height of a caller win only over a class without a
+   * variant.
+   */
+  --h-small: 34px;
+  --h-usual: 42px;
+
+  @variant touch {
+    --h-small: 44px;
+    --h-usual: 44px;
+  }
+
   /* How long things move, each with the curve of its name; fades are quick. */
   --d-snap: 370ms;
   --d-bounce: 600ms;
