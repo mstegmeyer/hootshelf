@@ -21,5 +21,5 @@ unknown one. If you scanned another edition of a book you have, choose **It is
 this one**.
 
 You can stop at any time. The check stays on that phone until you choose
-**Finish**; the shelf in the Library, **Activity** in your settings and the place's "…"
-menu lead back to it. Lent books do not count as missing.
+**Finish**; the shelf in the Library, the place's "…" menu and the entry under your
+name in **You** (behind your picture on **Today**) lead back to it. Lent books do not count as missing.
