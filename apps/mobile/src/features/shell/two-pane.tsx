@@ -40,9 +40,14 @@ export function TwoPane({
   const styles = useThemed(themedStyles);
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
+  const { left, top } = useSafeAreaInsets();
+  // Today hides the navigation bar, which on Android keeps a pane's page clear
+  // of the status bar.
+  const paneTop =
+    tab === "today" && process.env.EXPO_OS === "android" ? top : 0;
   const listWidth = listPaneWidth(
     useWindowDimensions().width,
-    besideMargin(useSafeAreaInsets().left, pageMargin),
+    besideMargin(left, pageMargin),
   );
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
@@ -61,7 +66,7 @@ export function TwoPane({
           <>
             <View style={styles.divider} />
             <PaneWidthProvider value={width - listWidth - 1}>
-              <View style={styles.fill}>
+              <View style={[styles.fill, { paddingTop: paneTop }]}>
                 {bookId ? (
                   <BookPage
                     key={bookId}
