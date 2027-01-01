@@ -69,8 +69,9 @@ are sorted by. The button at its foot says how many books are left.
 **Shelves** shows every room with its shelves and the books on them, by author.
 Tap a book to open it, or the name of a room to fold it. A lent book leaves a gap
 that says who has it. Books without a place wait below the rooms, where **Put
-away** asks where they stand; e-books and audiobooks are at the end, under **On
-your devices**. The search works here too, the filters belong to the covers.
+away** asks where they stand; books that you have only as files are at the end,
+under **On your devices**. The search works here too, the filters belong to the
+covers.
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen
 book beside the list.
