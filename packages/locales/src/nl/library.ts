@@ -16,6 +16,7 @@ export default {
   lentOutFilter: "Uitgeleend",
   clearFilter: "Filter {{filter}} verwijderen: {{value}}",
   location: {
+    gone: "een plek die niet meer bestaat",
     label: "Locatie",
     any: "Alle locaties",
     none: "Zonder locatie",

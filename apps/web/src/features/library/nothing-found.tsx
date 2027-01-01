@@ -78,7 +78,8 @@ export function NothingFound({
 function useHeading(filters: LibraryFilters, named: Filter[]): ReactNode {
   const { t } = useTranslation("library");
   const { q, location, format } = filters;
-  const place = named.find((filter) => filter.key === "location")?.chosen;
+  const where = named.find((filter) => filter.key === "location");
+  const place = where?.gone ? undefined : where?.chosen;
   const isSentence = filterCount(filters) === (format ? 2 : 1);
   return !q && place && location !== "none" && isSentence
     ? t(`nothing.${format ?? "book"}`, { place })

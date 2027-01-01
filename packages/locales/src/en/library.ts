@@ -14,6 +14,7 @@ const library = {
   lentOutFilter: "Lent out",
   clearFilter: "Remove filter {{filter}}: {{value}}",
   location: {
+    gone: "a place that is gone",
     label: "Place",
     any: "All places",
     none: "Not placed",

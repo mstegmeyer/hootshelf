@@ -1,5 +1,5 @@
 import { formatPath } from "@hootshelf/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   LayoutGrid,
@@ -31,7 +31,7 @@ import { FilterPanel } from "./filter-panel";
 import { GettingStarted } from "./getting-started";
 import { useFilters } from "./library-filters";
 import { NothingFound } from "./nothing-found";
-import { summaryQuery } from "./queries";
+import { knownBook, summaryQuery } from "./queries";
 import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
 import {
   filtersOf,
@@ -79,9 +79,14 @@ export function LibraryPage() {
   const summary = useQuery(summaryQuery);
   const going = useHeldBooks();
   const isGoing = ({ id }: { id: string }) => going.includes(id);
+  const queryClient = useQueryClient();
+  const lentGoing = going.filter(
+    (id) => knownBook(queryClient, id)?.availability === "lent",
+  ).length;
   const counts = summary.data ?? { books: 0, lentOut: 0 };
   const { data: locations = [] } = useQuery(locationsQuery);
 
+  const heading = useRef<HTMLHeadingElement>(null);
   const [choosing, setChoosing] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const { answer, list, out } = useFilteredBooks(filters, choosing);
@@ -132,6 +137,7 @@ export function LibraryPage() {
   return (
     <>
       <PageHeader
+        titleRef={heading}
         title={t("title")}
         subtitle={
           <>
@@ -146,14 +152,16 @@ export function LibraryPage() {
                   ? totalOf(answer)
                   : undefined,
               )}
-            {!isOffline && counts.lentOut > 0 && !isNarrowed(answered) && (
-              <>
-                {", "}
-                <Link to="/loans" className="underline underline-offset-2">
-                  {t("lentOfThem", { count: counts.lentOut })}
-                </Link>
-              </>
-            )}
+            {!isOffline &&
+              counts.lentOut > lentGoing &&
+              !isNarrowed(answered) && (
+                <>
+                  {", "}
+                  <Link to="/people" className="underline underline-offset-2">
+                    {t("lentOfThem", { count: counts.lentOut - lentGoing })}
+                  </Link>
+                </>
+              )}
           </>
         }
         subtitlePending={!summary.data}
@@ -216,8 +224,8 @@ export function LibraryPage() {
             button={filterButton}
           />
           <ActiveFilters
-            q={shownFilters.q}
-            filters={shownChoices}
+            q={filters.q}
+            filters={offered}
             onChange={setSearch}
             afterLast={filterButton}
             className="max-lg:order-last max-lg:w-full"
@@ -253,7 +261,11 @@ export function LibraryPage() {
           <NothingFound
             filters={shownFilters}
             named={shownChoices}
-            onChange={setSearch}
+            onChange={(changes) => {
+              // The buttons that had the focus are about to go.
+              heading.current?.focus();
+              setSearch(changes);
+            }}
           />
         ) : (
           <EmptyState>
@@ -334,7 +346,7 @@ function ViewName({ icon: Icon, name }: { icon: LucideIcon; name: string }) {
   return (
     <>
       <Icon aria-hidden size={17} />
-      <span className="max-lg:sr-only">{name}</span>
+      <span className="max-md:sr-only">{name}</span>
     </>
   );
 }

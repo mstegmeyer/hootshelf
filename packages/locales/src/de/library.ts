@@ -16,6 +16,7 @@ export default {
   lentOutFilter: "Verliehen",
   clearFilter: "Filter {{filter}} entfernen: {{value}}",
   location: {
+    gone: "ein Ort, den es nicht mehr gibt",
     label: "Ort",
     any: "Alle Orte",
     none: "Nicht eingeordnet",

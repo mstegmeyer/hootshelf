@@ -1,12 +1,14 @@
 import { findOptions, searchFrom } from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ListFilter, X } from "lucide-react";
-import { type RefObject, useId, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
+import { Button, ringDelay } from "../../components/ui/button";
+import { Kept, useKept } from "../../components/ui/kept";
 import { PickList } from "../../components/ui/pick-list";
 import { PickerPopup } from "../../components/ui/picker";
 import { Pill } from "../../components/ui/pill";
+import { Ring } from "../../components/ui/ring";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useKeyboardRoom } from "../../lib/keyboard";
@@ -46,12 +48,16 @@ export function FilterPanel({
   const format = useFormat();
   const setId = useId();
   const count = filterCount(filters);
+  const kept = useRef(new Map<string, unknown>());
   return (
     <>
       <PickerPopup
         title={t("chips.filter")}
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(next) => {
+          if (next) kept.current.clear();
+          onOpenChange(next);
+        }}
         sheetClassName="scroll-pb-28 max-md:bottom-(--keyboard,0px) max-md:max-h-[calc(var(--above-keyboard,100dvh)-max(48px,env(safe-area-inset-top)+16px))] max-md:pb-0"
         popoverClassName="max-h-(--radix-popover-content-available-height) w-[380px] scroll-pb-28 gap-5 overflow-y-auto rounded-panel px-5 pt-5 pb-0"
         trigger={
@@ -74,12 +80,14 @@ export function FilterPanel({
           </Button>
         }
       >
-        <Choices
-          filters={filters}
-          offered={offered}
-          onChange={onChange}
-          onClose={() => onOpenChange(false)}
-        />
+        <Kept value={kept.current}>
+          <Choices
+            filters={filters}
+            offered={offered}
+            onChange={onChange}
+            onClose={() => onOpenChange(false)}
+          />
+        </Kept>
       </PickerPopup>
       <span id={setId} hidden>
         {t("chips.filtersSet", { count })}
@@ -100,15 +108,18 @@ function Choices({
   onClose: () => void;
 }) {
   const { t } = useTranslation(["library", "common"]);
-  const [atFirst] = useState(offered);
-  const { all, fitting } = useFilters(filters, atFirst);
+  const [atFirst] = useKept("offered", offered);
+  const { all, fitting, isStale } = useFilters(filters, atFirst);
   useKeyboardRoom();
+  /** A number is only said of the filters it was counted for. */
+  const [counted, setCounted] = useState(isStale ? undefined : fitting);
+  if (!isStale && counted !== fitting) setCounted(fitting);
   const showBooks =
-    fitting === undefined
+    counted === undefined
       ? t("sheet.done")
-      : fitting === 0
+      : counted === 0
         ? t("chips.noneFit")
-        : t("chips.show", { count: fitting });
+        : t("chips.show", { count: counted });
 
   return (
     <>
@@ -154,11 +165,20 @@ function Choices({
         >
           {t("chips.clear")}
         </Button>
-        <Button onClick={onClose} className="min-h-12 min-w-0 flex-1">
+        <Button
+          onClick={onClose}
+          aria-busy={isStale || undefined}
+          className="min-h-12 min-w-0 flex-1"
+        >
+          {isStale && (
+            <span className="animate-ring-in" style={ringDelay}>
+              <Ring phase="working" />
+            </span>
+          )}
           {showBooks}
         </Button>
         <p aria-live="polite" className="sr-only">
-          {showBooks}
+          {isStale ? "" : showBooks}
         </p>
       </div>
     </>
@@ -248,7 +268,7 @@ function Places({ filter, onChoose }: ChoiceProps) {
 
 /** A filter with many values: its list opens under it. */
 function Unfolding({ filter, onChoose }: ChoiceProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`${filter.key}.open`, false);
   const id = useId();
   return (
     <section className="border-border border-t">
@@ -283,7 +303,7 @@ function Unfolding({ filter, onChoose }: ChoiceProps) {
 function Values({ filter, onChoose }: ChoiceProps) {
   const { t } = useTranslation(["library", "genres", "series"]);
   const format = useFormat();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useKept(`${filter.key}.search`, "");
   const texts =
     filter.key === "genre"
       ? { find: t("genres:find"), none: t("genres:noneFound") }

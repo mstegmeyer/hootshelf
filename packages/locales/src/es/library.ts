@@ -16,6 +16,7 @@ export default {
   lentOutFilter: "Prestado",
   clearFilter: "Quitar el filtro {{filter}}: {{value}}",
   location: {
+    gone: "un lugar que ya no existe",
     label: "Ubicación",
     any: "Todas las ubicaciones",
     none: "Sin ubicación",

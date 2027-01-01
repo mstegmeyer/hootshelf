@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FormatIcon } from "../books/format-icon";
 import { useHeldBooks } from "../books/use-held-books";
-import { useSortedGenres } from "../genres/queries";
+import { genresQuery, useSortedGenres } from "../genres/queries";
 import { type LocationNode, locationsQuery } from "../locations/queries";
 import { useSeries } from "../series/queries";
 import { fittingCount } from "./filtered-books";
@@ -34,6 +34,8 @@ export type Filter = {
   /** The chosen value's name. */
   chosen: string | undefined;
   options: Option[];
+  /** The chosen place or genre was deleted, as an old link may have it. */
+  gone?: boolean;
   /** The places among the options, for their tree. */
   places?: LocationNode[];
   visible: boolean;
@@ -46,18 +48,17 @@ export type Filter = {
  * `fitting` is how many books all of them leave, once that is known. What was
  * `offered` before stays, so that nothing moves away from under a finger.
  */
-export function useFilters(
-  filters: LibraryFilters,
-  offered: Filter[] = [],
-): { all: Filter[]; fitting: number | undefined } {
+export function useFilters(filters: LibraryFilters, offered: Filter[] = []) {
   const { t } = useTranslation(["library", "genres", "series"]);
-  const { data: facets } = useQuery({
+  const { data: facets, isPlaceholderData } = useQuery({
     ...facetsQuery(filters, useHeldBooks()),
     placeholderData: keepPreviousData,
   });
-  const { data: locations = [] } = useQuery(locationsQuery);
+  const locationsAnswer = useQuery(locationsQuery);
+  const locations = locationsAnswer.data ?? [];
   const allSeries = useSeries();
   const genres = useSortedGenres();
+  const { isSuccess: hasGenres } = useQuery(genresQuery);
   const { i18n } = useTranslation();
 
   const filter = <K extends FilterKey>(
@@ -66,9 +67,17 @@ export function useFilters(
     anyLabel: string,
     values: Omit<Option, "count">[],
     write: (value: string | undefined) => Partial<LibrarySearch>,
+    /** What to call a chosen value that is not there, once that is known. */
+    goneLabel?: string | false,
   ): Filter => {
     const facet: Facet | undefined = facets?.[key];
     const value = filters[key];
+    const gone = Boolean(
+      value && goneLabel && !values.some((option) => option.value === value),
+    );
+    if (value && goneLabel && gone) {
+      values = [...values, { value, label: goneLabel }];
+    }
     const before = offered.find((filter) => filter.key === key);
     const was = new Set(before?.options.map((option) => option.value));
     const listed = new Map(
@@ -88,6 +97,7 @@ export function useFilters(
       }),
       visible: before?.visible || offersChoice(facet, value),
       write,
+      gone,
     };
   };
 
@@ -143,10 +153,21 @@ export function useFilters(
       { value: "none", label: t("location.none") },
     ],
     (location) => ({ location }),
+    locationsAnswer.isSuccess && t("location.gone"),
   );
   location.places = locations.filter((node) =>
     location.options.some((option) => option.value === node.id),
   );
+  // The tree lists places only: one that is gone stands there too.
+  if (location.gone && location.value) {
+    const name = t("location.gone");
+    location.places.push({
+      id: location.value,
+      parentId: null,
+      name,
+      path: [name],
+    } as LocationNode);
+  }
 
   const all = [
     location,
@@ -177,9 +198,15 @@ export function useFilters(
         { value: "none", label: t("genres:none") },
       ],
       (genre) => ({ genre }),
+      hasGenres && t("genres:gone"),
     ),
     series,
     narrator,
   ];
-  return { all, fitting: facets && fittingCount(filters, facets) };
+  return {
+    all,
+    fitting: facets && fittingCount(filters, facets),
+    /** `fitting` is still that of the filters before. */
+    isStale: isPlaceholderData,
+  };
 }
