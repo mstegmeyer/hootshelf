@@ -48,6 +48,20 @@ const text = (value: FormDataEntryValue | null) =>
 const number = (value: FormDataEntryValue | null) =>
   value ? Number(value) : null;
 
+export type BookFormParts = Record<
+  "title" | "subtitle" | "authors" | "rest",
+  ReactNode
+>;
+
+const inOrder = ({ title, subtitle, authors, rest }: BookFormParts) => (
+  <>
+    {title}
+    {subtitle}
+    {authors}
+    {rest}
+  </>
+);
+
 /**
  * The book's metadata, and the cover of a book entered by hand. It keeps no
  * state of its own beyond the inputs: pass `initialValues` (and a new `key` to
@@ -60,6 +74,10 @@ export function BookForm({
   withCover = false,
   seriesSuggestion,
   onSubmit,
+  onEdit,
+  wrong,
+  arrange = inOrder,
+  className = "flex flex-col gap-4",
   children,
 }: {
   id: string;
@@ -79,7 +97,14 @@ export function BookForm({
     intent: string | undefined,
   ) => void;
   /** Further fields, errors and the submit buttons. */
-  children: ReactNode;
+  children?: ReactNode;
+  /** Hears what stands in the fields, on every change of them. */
+  onEdit?: (values: BookFormValues) => void;
+  /** What is wrong, by field; the browser's own checks are off then. */
+  wrong?: Partial<Record<"title" | "pageCount" | "publishedYear", string>>;
+  /** Places the fields for a window that has more than them. */
+  arrange?: (parts: BookFormParts) => ReactNode;
+  className?: string;
 }) {
   const { t } = useTranslation("books");
   const [cover, setCover] = useState<File | null>(null);
@@ -129,139 +154,174 @@ export function BookForm({
     else input.value = "";
   };
 
+  const read = (form: HTMLFormElement): BookFormValues => {
+    const data = new FormData(form);
+    return {
+      title: String(data.get("title")).trim(),
+      subtitle: text(data.get("subtitle")),
+      authors: list(data.get("authors"), /,/),
+      narrators: list(data.get("narrators"), /,/),
+      description: text(data.get("description")),
+      pageCount: number(data.get("pageCount")),
+      duration: number(data.get("duration")) || null,
+      publishedYear: number(data.get("publishedYear")),
+      language:
+        language === otherLanguage
+          ? text(data.get("language"))
+          : language || null,
+      genreId: genreId || null,
+      series,
+      seriesPosition: series ? seriesPosition : null,
+      isbns: list(data.get("isbns"), /[,;\n]/),
+    };
+  };
+  const form = useRef<HTMLFormElement>(null);
+  // Pickers change no input, so every render is a change as well.
+  useEffect(() => {
+    if (form.current) onEdit?.(read(form.current));
+  });
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    // A form in a picker of one of the fields bubbles up to here.
+    if (event.target !== event.currentTarget) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     onSubmit(
-      {
-        title: String(data.get("title")).trim(),
-        subtitle: text(data.get("subtitle")),
-        authors: list(data.get("authors"), /,/),
-        narrators: list(data.get("narrators"), /,/),
-        description: text(data.get("description")),
-        pageCount: number(data.get("pageCount")),
-        duration: number(data.get("duration")) || null,
-        publishedYear: number(data.get("publishedYear")),
-        language:
-          language === otherLanguage
-            ? text(data.get("language"))
-            : language || null,
-        genreId: genreId || null,
-        series,
-        seriesPosition: series ? seriesPosition : null,
-        isbns: list(data.get("isbns"), /[,;\n]/),
-      },
+      read(event.currentTarget),
       cover,
       submitter?.getAttribute("value") ?? undefined,
     );
   };
 
-  return (
-    <form id={id} onSubmit={submit} className="flex flex-col gap-4">
+  const parts: BookFormParts = {
+    title: (
       <Field
         label={t("form.title")}
         name="title"
         defaultValue={initialValues.title}
         maxLength={500}
         required
+        error={wrong?.title}
       />
+    ),
+    subtitle: (
       <Field
         label={t("form.subtitle")}
         name="subtitle"
         defaultValue={initialValues.subtitle ?? ""}
         maxLength={500}
       />
+    ),
+    authors: (
       <Field
         label={t("form.authors")}
         hint={t("form.authorsHint")}
         name="authors"
         defaultValue={initialValues.authors?.join(", ")}
       />
-      <Field
-        label={t("form.narrators")}
-        hint={t("form.narratorsHint")}
-        name="narrators"
-        defaultValue={initialValues.narrators?.join(", ")}
-      />
-      <div className="grid grid-cols-3 gap-3">
+    ),
+    rest: (
+      <>
         <Field
-          label={t("form.pages")}
-          name="pageCount"
-          type="number"
+          label={t("form.narrators")}
+          hint={t("form.narratorsHint")}
+          name="narrators"
+          defaultValue={initialValues.narrators?.join(", ")}
+        />
+        <div className="grid grid-cols-3 gap-3">
+          <Field
+            label={t("form.pages")}
+            name="pageCount"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100000}
+            error={wrong?.pageCount}
+            defaultValue={initialValues.pageCount ?? ""}
+            className="w-full min-w-0"
+          />
+          <Field
+            label={t("form.year")}
+            name="publishedYear"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={latestPublishedYear()}
+            error={wrong?.publishedYear}
+            defaultValue={initialValues.publishedYear ?? ""}
+            className="w-full min-w-0"
+          />
+          <LanguageSelect
+            value={language}
+            own={initialValues.language}
+            onChange={setLanguage}
+            codeField={codeField}
+            className="w-full min-w-0"
+          />
+        </div>
+        {language === otherLanguage && (
+          <Field
+            label={t("form.languageCode")}
+            hint={t("form.languageCodeHint")}
+            ref={codeField}
+            name="language"
+            maxLength={50}
+          />
+        )}
+        {askLength ? (
+          <TimeField
+            label={t("form.length")}
+            hint={t("form.lengthHint")}
+            name="duration"
+            value={duration}
+            onChange={setDuration}
+            autoFocus={initialValues.duration == null}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAskLength(true)}
+            className="h-10 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
+          >
+            {t("form.addLength")}
+          </button>
+        )}
+        <GenreSelect value={genreId} onChange={setGenreId} />
+        <SeriesField
+          value={series}
+          position={seriesPosition}
+          suggestion={seriesSuggestion}
+          onChange={setSeries}
+          onPositionChange={setSeriesPosition}
+        />
+        <Field
+          label={t("form.isbns")}
+          hint={t("form.isbnsHint")}
+          name="isbns"
           inputMode="numeric"
-          min={1}
-          max={100000}
-          defaultValue={initialValues.pageCount ?? ""}
-          className="w-full min-w-0"
+          defaultValue={initialValues.isbns?.join(", ")}
+          className="tabular-nums"
         />
-        <Field
-          label={t("form.year")}
-          name="publishedYear"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={latestPublishedYear()}
-          defaultValue={initialValues.publishedYear ?? ""}
-          className="w-full min-w-0"
+        <TextareaField
+          label={t("form.description")}
+          name="description"
+          defaultValue={initialValues.description ?? ""}
+          maxLength={10000}
         />
-        <LanguageSelect
-          value={language}
-          own={initialValues.language}
-          onChange={setLanguage}
-          codeField={codeField}
-          className="w-full min-w-0"
-        />
-      </div>
-      {language === otherLanguage && (
-        <Field
-          label={t("form.languageCode")}
-          hint={t("form.languageCodeHint")}
-          ref={codeField}
-          name="language"
-          maxLength={50}
-        />
-      )}
-      {askLength ? (
-        <TimeField
-          label={t("form.length")}
-          hint={t("form.lengthHint")}
-          name="duration"
-          value={duration}
-          onChange={setDuration}
-          autoFocus={initialValues.duration == null}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setAskLength(true)}
-          className="h-10 cursor-pointer self-start font-semibold text-accent text-sm hover:text-accent-hover"
-        >
-          {t("form.addLength")}
-        </button>
-      )}
-      <GenreSelect value={genreId} onChange={setGenreId} />
-      <SeriesField
-        value={series}
-        position={seriesPosition}
-        suggestion={seriesSuggestion}
-        onChange={setSeries}
-        onPositionChange={setSeriesPosition}
-      />
-      <Field
-        label={t("form.isbns")}
-        hint={t("form.isbnsHint")}
-        name="isbns"
-        inputMode="numeric"
-        defaultValue={initialValues.isbns?.join(", ")}
-        className="tabular-nums"
-      />
-      <TextareaField
-        label={t("form.description")}
-        name="description"
-        defaultValue={initialValues.description ?? ""}
-        maxLength={10000}
-      />
+      </>
+    ),
+  };
+
+  return (
+    <form
+      id={id}
+      ref={form}
+      onSubmit={submit}
+      onInput={(event) => onEdit?.(read(event.currentTarget))}
+      noValidate={wrong !== undefined}
+      className={className}
+    >
+      {arrange(parts)}
       {withCover && (
         <div className="flex items-center gap-4">
           <BookCover
@@ -294,8 +354,7 @@ export function useBookErrorMessage() {
   const errorMessage = useErrorMessage();
   return (error: Error) => {
     if (error instanceof ApiError) {
-      if (error.code === "validation_failed" && error.message.includes("isbns"))
-        return t("form.isbnInvalid");
+      if (error.code === "invalid_isbn") return t("form.isbnInvalid");
       if (error.code === "invalid_image") return t("form.imageInvalid");
       if (error.code === "file_too_large") return t("uploads:ebook.tooLarge");
       if (error.code === "isbn_taken") return t("edit.isbnTaken");
