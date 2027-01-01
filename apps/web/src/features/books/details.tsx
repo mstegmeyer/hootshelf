@@ -8,6 +8,7 @@ import {
   detailDraft,
   detailRows,
   detailStill,
+  normalizeIsbn,
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -32,6 +33,7 @@ import { PickerPopup } from "../../components/ui/picker";
 import { TimeField } from "../../components/ui/time-field";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { outlivesPage } from "../../lib/page-left";
 import { instanceQuery } from "../../lib/session";
@@ -39,7 +41,12 @@ import { GenreList } from "../genres/genre-list";
 import { useGenreName, useSortedGenres } from "../genres/queries";
 import { SeriesList } from "../series/series-picker";
 import { useBookErrorMessage } from "./book-form";
-import { CompareButton, CompareOffer, useCompare } from "./compare-details";
+import {
+  CompareButton,
+  CompareOffer,
+  toValue,
+  useCompare,
+} from "./compare-details";
 import { LanguageList, otherLanguage } from "./language-select";
 import {
   type BookDetail,
@@ -77,14 +84,48 @@ function useDetailSaves(book: BookDetail) {
   const bookErrorMessage = useBookErrorMessage();
   const toast = useToast();
   const turn = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(new Set<() => void>());
+  const isLeaving = useRef(false);
+  const isMounted = useRef(true);
+  const [writing, setWriting] = useState<DetailKey>();
   const [undos, setUndos] = useState<Partial<Record<DetailKey, Offer>>>({});
   const [errors, setErrors] = useState<Partial<Record<DetailKey, string>>>({});
   const [takenBy, setTakenBy] = useState<string>();
 
   const latest = () =>
     queryClient.getQueryData(bookQuery(book.id).queryKey) ?? book;
-  const inTurn = <T,>(task: () => Promise<T>) => {
-    const next = turn.current.then(task);
+  useEffect(() => {
+    isMounted.current = true;
+    const leave = () => {
+      isLeaving.current = true;
+      for (const start of waiting.current) start();
+    };
+    const back = () => {
+      isLeaving.current = false;
+    };
+    // Before the open fields, which save as the page goes.
+    window.addEventListener("pagehide", leave, { capture: true });
+    window.addEventListener("pageshow", back);
+    return () => {
+      isMounted.current = false;
+      window.removeEventListener("pagehide", leave, { capture: true });
+      window.removeEventListener("pageshow", back);
+    };
+  }, []);
+
+  /**
+   * One at a time. What still waits as the page is left goes at once, or it
+   * would never be sent: each is a change of one row alone.
+   */
+  const inTurn = (task: () => Promise<void>) => {
+    let sent: Promise<void> | undefined;
+    const start = () => {
+      waiting.current.delete(start);
+      sent ??= task();
+      return sent;
+    };
+    waiting.current.add(start);
+    const next = isLeaving.current ? start() : turn.current.then(start);
     turn.current = next.catch(() => {});
     return next;
   };
@@ -108,7 +149,10 @@ function useDetailSaves(book: BookDetail) {
       }
       if (error.code === "isbn_taken") {
         const id = String(error.details.bookId);
-        const other = await queryClient.fetchQuery(bookQuery(id));
+        const other = await queryClient.fetchQuery({
+          ...bookQuery(id),
+          networkMode: "always",
+        });
         setTakenBy(id);
         throw new Refusal(t("detail.isbnOf", { title: other.title }));
       }
@@ -134,10 +178,6 @@ function useDetailSaves(book: BookDetail) {
   /** `draftNow` is asked in its turn, after what was saved before it. */
   const write = (key: DetailKey, draftNow: () => string) =>
     inTurn(async () => {
-      // The sort name goes along, which may have been changed elsewhere.
-      if (key === "authors") {
-        await queryClient.fetchQuery({ ...bookQuery(book.id), staleTime: 0 });
-      }
       const draft = draftNow();
       if (draft === detailDraft(latest(), key)) return;
       const reason = check(key, draft);
@@ -147,29 +187,56 @@ function useDetailSaves(book: BookDetail) {
       const before = detailBefore(latest(), key);
       setUndos((all) => without(all, key));
       setErrors((all) => without(all, key));
-      await send(typed.change);
-      const change =
-        key === "series"
-          ? {
-              ...typed.change,
-              seriesPosition: latest().series?.position ?? null,
-            }
-          : typed.change;
-      setUndos((all) => ({ ...all, [key]: { before, change } }));
+      setWriting(key);
+      try {
+        await send(typed.change);
+        const change =
+          key === "series"
+            ? {
+                ...typed.change,
+                seriesPosition: latest().series?.position ?? null,
+              }
+            : typed.change;
+        setUndos((all) => ({ ...all, [key]: { before, change } }));
+      } finally {
+        setWriting(undefined);
+      }
     });
 
-  /** For what is chosen or taken: a refusal is said below the row. */
-  const apply = (key: DetailKey, draftNow: () => string) =>
-    write(key, draftNow).catch((error) =>
-      setErrors((all) => ({ ...all, [key]: refusal(error) })),
-    );
+  /**
+   * For what is chosen or taken: a refusal is said below the row, or in a
+   * message that names the row once the book is left.
+   */
+  const apply = (key: DetailKey, name: string, draftNow: () => string) =>
+    write(key, draftNow).catch((error) => {
+      const reason = refusal(error);
+      if (isMounted.current) {
+        setErrors((all) => ({ ...all, [key]: reason }));
+        return;
+      }
+      toast({
+        message: t("common:errors.notSaved", { name, reason }),
+        tone: "error",
+      });
+    });
+
+  /** The sort name goes along with the authors, and may be changed elsewhere. */
+  const freshen = () =>
+    void queryClient.prefetchQuery({
+      ...bookQuery(book.id),
+      staleTime: 0,
+      retry: false,
+      networkMode: "always",
+    });
 
   return {
     latest,
     write,
     apply,
     check,
+    freshen,
     refusal,
+    writing,
     errors,
     undos,
     takenBy,
@@ -181,7 +248,12 @@ function useDetailSaves(book: BookDetail) {
       setUndos((all) => without(all, key));
       void inTurn(async () => {
         if (!detailStill(latest(), key, offer.change)) return;
-        await send(offer.before);
+        setWriting(key);
+        try {
+          await send(offer.before);
+        } finally {
+          setWriting(undefined);
+        }
       }).catch((error) => toast({ message: refusal(error), tone: "error" }));
     },
   };
@@ -246,6 +318,18 @@ export function Details({
   };
 
   const rows = detailRows(book);
+  // Its row stays while the last name may be brought back.
+  if (
+    (saves.writing === "narrators" || saves.undos.narrators) &&
+    !rows.some((row) => row.key === "narrators")
+  ) {
+    rows.splice(rows.findIndex((row) => row.key === "authors") + 1, 0, {
+      group: "work",
+      key: "narrators",
+      kind: "names",
+      value: [],
+    });
+  }
   if (wantsLength && !rows.some((row) => row.key === "duration")) {
     rows.splice(rows.findIndex((row) => row.key === "pageCount") + 1, 0, {
       group: "edition",
@@ -277,12 +361,21 @@ export function Details({
     } else if (kind === "names" || kind === "isbns") {
       field = (
         <Names
+          editable={editable}
           rowKey={key}
           label={label}
           empty={empty}
           names={value as string[]}
           saves={saves}
         />
+      );
+    } else if (!editable) {
+      field = (
+        <Read
+          className={`${valueClass} touch:content-center whitespace-pre-line ${text ? "" : emptyClass}`}
+        >
+          {text ?? empty}
+        </Read>
       );
     } else if (kind === "series" || kind === "genre" || kind === "language") {
       field = (
@@ -292,7 +385,7 @@ export function Details({
           value={String(value ?? "")}
           text={text}
           empty={empty ?? ""}
-          onPick={(next) => void saves.apply(key, () => next)}
+          onPick={(next) => void saves.apply(key, label, () => next)}
           saves={saves}
         />
       );
@@ -306,7 +399,7 @@ export function Details({
           onSave={(ms) => {
             // Its row stays, with the focus on it.
             setWantsLength(true);
-            void saves.apply(key, () => String(ms ?? ""));
+            void saves.apply(key, label, () => String(ms ?? ""));
           }}
         />
       );
@@ -337,16 +430,37 @@ export function Details({
     }
 
     return (
-      <Row key={key} label={label}>
+      <Row
+        key={key}
+        label={label}
+        below={
+          offered !== undefined && (
+            <CompareOffer
+              label={label}
+              compare={compare}
+              value={shown(key, offered) ?? String(offered)}
+              still={!editable}
+              onTake={() =>
+                void saves.apply(key, label, () =>
+                  Array.isArray(offered) ? offered.join("\n") : String(offered),
+                )
+              }
+              onKeep={() => compare.keep(key)}
+            />
+          )
+        }
+      >
         <div className="flex flex-wrap items-start gap-x-2">
           <div className="min-w-0 flex-[1_1_8rem]">{field}</div>
           {saves.undos[key] && (
-            <Undo
-              key={JSON.stringify(saves.undos[key])}
-              about={label}
-              onPress={() => saves.undo(key)}
-              onOver={() => saves.expire(key)}
-            />
+            <div className={editable ? "contents" : "invisible"}>
+              <Undo
+                key={JSON.stringify(saves.undos[key])}
+                about={label}
+                onPress={() => saves.undo(key)}
+                onOver={() => saves.expire(key)}
+              />
+            </div>
           )}
         </div>
         <FormError>{error}</FormError>
@@ -355,19 +469,6 @@ export function Details({
             {t("edit.openOther")}
           </Link>
         )}
-        {offered !== undefined && (
-          <CompareOffer
-            label={label}
-            compare={compare}
-            value={shown(key, offered) ?? String(offered)}
-            onTake={() =>
-              void saves.apply(key, () =>
-                Array.isArray(offered) ? offered.join("\n") : String(offered),
-              )
-            }
-            onKeep={() => compare.keep(key)}
-          />
-        )}
       </Row>
     );
   };
@@ -375,7 +476,8 @@ export function Details({
   const group = (name: DetailRow["group"], title: string, more?: ReactNode) => (
     <div className="flex flex-col gap-2">
       <h3 className="font-semibold text-sm">{title}</h3>
-      <dl className="grid grid-cols-[minmax(0,6.875rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm leading-5 md:grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)]">
+      {/* Enlarged text on a narrow screen puts each label above its value. */}
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm leading-5 @min-[16rem]:grid-cols-[minmax(0,min(6.875rem,35%))_minmax(0,1fr)] @min-[16rem]:md:grid-cols-[minmax(0,min(8.75rem,35%))_minmax(0,1fr)]">
         {rows.filter((each) => each.group === name).map(row)}
         {more}
       </dl>
@@ -383,11 +485,11 @@ export function Details({
   );
 
   return (
-    // A book that is about to go keeps its look, so that the page stays still.
+    // A book that is about to go is read only, and keeps the room of what may
+    // be pressed, so that the page stays still.
     <section
       aria-labelledby="details-title"
-      inert={!editable}
-      className="flex flex-col gap-4"
+      className="@container flex flex-col gap-4"
     >
       <h2 id="details-title" className={sectionTitle}>
         {t("details.title")}
@@ -421,7 +523,7 @@ export function Details({
           variant="ghost"
           size="small"
           onClick={() => setWantsLength(true)}
-          className="self-start"
+          className={editable ? "self-start" : "invisible self-start"}
         >
           <Plus aria-hidden size={15} />
           {t("form.addLength")}
@@ -429,17 +531,33 @@ export function Details({
       )}
       {/* The catalogues are asked by the saved ISBNs. */}
       {book.isbns.length > 0 && instance?.capabilities.compareDetails && (
-        <CompareButton compare={compare} />
+        <div className={editable ? "contents" : "invisible"}>
+          <CompareButton compare={compare} />
+        </div>
       )}
     </section>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  children,
+  below,
+}: {
+  label: string;
+  children: ReactNode;
+  /** Takes the whole width of a phone, where the value's column is narrow. */
+  below?: ReactNode;
+}) {
   return (
-    <div data-row className="col-span-2 grid grid-cols-subgrid">
+    <div data-row className="col-span-full grid grid-cols-subgrid">
       <dt className="break-words text-ink-muted">{label}</dt>
       <dd className="min-w-0 break-words tabular-nums">{children}</dd>
+      {below && (
+        <dd className="col-span-full min-w-0 @min-[16rem]:md:col-start-2">
+          {below}
+        </dd>
+      )}
     </div>
   );
 }
@@ -449,6 +567,21 @@ const usePressLabel = () => {
   return (label: string, value: string) =>
     `${label}, ${value}. ${t("detail.changes")}`;
 };
+
+/** A value that is only read, where its button stands. */
+function Read({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className={cn("inline-block max-w-full break-words", className)}>
+      {children}
+    </span>
+  );
+}
 
 const valueClass = "touch:min-h-8";
 const emptyClass = "text-ink-muted";
@@ -484,7 +617,9 @@ function Names({
   empty,
   names,
   saves,
+  editable,
 }: {
+  editable: boolean;
   rowKey: DetailKey;
   label: string;
   empty: string | undefined;
@@ -494,15 +629,49 @@ function Names({
   const { t } = useTranslation("books");
   const pressLabel = usePressLabel();
   const add = useRef<EditInPlaceHandle>(null);
+  const chips = useRef<HTMLUListElement>(null);
   const list = () =>
     detailDraft(saves.latest(), rowKey).split("\n").filter(Boolean);
+  /** The same name or ISBN, however it is typed. */
+  const identity = (name: string) =>
+    rowKey === "isbns" ? (normalizeIsbn(name) ?? name) : name;
+  const joined = (all: string[]) => {
+    const typed = all.filter(Boolean);
+    const first = (name: string) =>
+      typed.findIndex((each) => identity(each) === identity(name));
+    return typed.filter((name, at) => first(name) === at).join("\n");
+  };
   const replaced = (name: string, text: string) => () =>
-    list()
-      .map((each) => (each === name ? text : each))
-      .filter(Boolean)
-      .join("\n");
-  const added = (text: string) => () =>
-    [...list(), text].filter(Boolean).join("\n");
+    joined(list().map((each) => (each === name ? text : each)));
+  const added = (text: string) => () => joined([...list(), text]);
+
+  // A renamed chip stays the same one, and keeps the focus. The old name keeps
+  // its number too, as it may still be rendered before the new one arrives.
+  const ids = useRef(new Map<string, number>());
+  const lastId = useRef(0);
+  const used = new Set<number>();
+  const keyOf = (name: string) => {
+    let id = ids.current.get(name);
+    if (id === undefined || used.has(id)) {
+      id = ++lastId.current;
+      ids.current.set(name, id);
+    }
+    used.add(id);
+    return id;
+  };
+  const rename = (name: string, text: string) => {
+    const to = identity(text);
+    const goes =
+      !text || (to !== name && list().some((each) => identity(each) === to));
+    const id = ids.current.get(name);
+    if (!goes && id !== undefined) ids.current.set(to, id);
+    // Its chip goes, so a focus that is in its field goes on.
+    const focused = document.activeElement;
+    if (goes && focused?.tagName === "INPUT") {
+      if (chips.current?.contains(focused)) add.current?.focus();
+    }
+    return saves.write(rowKey, replaced(name, text));
+  };
   const common = {
     label,
     maxLength: maxLengths[rowKey] ?? 200,
@@ -510,27 +679,57 @@ function Names({
     onClose: rowKey === "isbns" ? saves.forgetTaken : undefined,
   };
 
+  const addChip = (
+    <span className="flex items-center gap-1 px-1.5 text-accent">
+      <Plus aria-hidden size={14} />
+      {t("detail.addName")}
+    </span>
+  );
+  const chipClass =
+    "flex max-w-full items-center rounded-round bg-chip py-0.5 pr-0.5 pl-2.5";
+
+  if (!editable) {
+    return (
+      <ul className="flex flex-wrap items-center gap-1.5">
+        {names.map((name) => (
+          <li key={name} className={chipClass}>
+            <Read>{name}</Read>
+            <span className="size-6 shrink-0 touch:size-8" />
+          </li>
+        ))}
+        {names.length === 0 && <li className="sr-only">{empty}</li>}
+        <li aria-hidden className="invisible max-w-full">
+          <Read className={valueClass}>{addChip}</Read>
+        </li>
+      </ul>
+    );
+  }
+
   return (
-    <ul className="flex flex-wrap items-center gap-1.5">
+    <ul
+      ref={chips}
+      onFocus={(event) => {
+        if (rowKey !== "authors") return;
+        if (!event.currentTarget.contains(event.relatedTarget)) saves.freshen();
+      }}
+      className="flex flex-wrap items-center gap-1.5"
+    >
       {names.map((name) => (
-        <li
-          key={name}
-          className="flex max-w-full items-center rounded-round bg-chip py-0.5 pr-0.5 pl-2.5"
-        >
+        <li key={keyOf(name)} className={chipClass}>
           <EditInPlace
             {...common}
             value={name}
             empty=""
             pressLabel={pressLabel(label, name)}
             check={(text) => saves.check(rowKey, replaced(name, text)())}
-            save={(text) => saves.write(rowKey, replaced(name, text))}
+            save={(text) => rename(name, text)}
           />
           <button
             type="button"
             aria-label={t("detail.removeName", { name })}
             onClick={() => {
               add.current?.focus();
-              void saves.apply(rowKey, replaced(name, ""));
+              void saves.apply(rowKey, label, replaced(name, ""));
             }}
             className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted touch:size-8 hover:bg-chip-hover hover:text-ink"
           >
@@ -538,18 +737,13 @@ function Names({
           </button>
         </li>
       ))}
-      <li className="max-w-full">
+      <li data-add className="max-w-full">
         <EditInPlace
           {...common}
           ref={add}
           value=""
           empty={t("detail.addName")}
-          shown={
-            <span className="flex items-center gap-1 px-1.5 text-accent">
-              <Plus aria-hidden size={14} />
-              {t("detail.addName")}
-            </span>
-          }
+          shown={addChip}
           pressLabel={pressLabel(
             label,
             names.length > 0 ? t("detail.addName") : (empty ?? ""),
@@ -746,18 +940,21 @@ function Undo({
   over.current = onOver;
   /** The focus that was here goes back to the value. */
   const leaveFocus = () => {
-    if (document.activeElement !== button.current) return;
-    button.current
-      ?.closest("[data-row]")
-      ?.querySelector<HTMLElement>("dd button")
-      ?.focus();
+    if (document.activeElement === button.current) toValue(button.current);
   };
   const leave = useRef(leaveFocus);
   leave.current = leaveFocus;
   useEffect(() => {
     const timer = setTimeout(() => {
       leave.current();
-      over.current();
+      const row = button.current?.closest("[data-row]");
+      const next = row?.nextElementSibling;
+      const hadFocus = row?.contains(document.activeElement);
+      flushSync(over.current);
+      // A row that was only there to undo takes the focus on with it.
+      if (hadFocus && !row?.isConnected) {
+        next?.querySelector<HTMLElement>("dd button")?.focus();
+      }
     }, actionTimes.undo);
     return () => clearTimeout(timer);
   }, []);

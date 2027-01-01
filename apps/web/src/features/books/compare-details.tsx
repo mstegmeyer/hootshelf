@@ -9,11 +9,22 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type BookDetail, bookQuery, type Candidate } from "./queries";
 
+/** To the row's value, from a button that goes away with its press. */
+export function toValue(from: Element | null) {
+  const row = from?.closest("[data-row]");
+  (
+    row?.querySelector<HTMLElement>("[data-add] button") ??
+    row?.querySelector<HTMLElement>("dd button")
+  )?.focus();
+}
+
 /** How a book differs from what the catalogues say, one value at a time. */
 export function useCompare(book: BookDetail) {
   const queryClient = useQueryClient();
   const [kept, setKept] = useState<readonly DetailKey[]>([]);
   const ask = useMutation({
+    // Offline it fails with its reason instead of waiting.
+    networkMode: "always",
     onMutate: () => setKept([]),
     mutationFn: async () => {
       const asked = book.isbns.join();
@@ -90,6 +101,7 @@ export function CompareOffer({
   label,
   compare: { sources },
   value,
+  still,
   onTake,
   onKeep,
 }: {
@@ -97,6 +109,8 @@ export function CompareOffer({
   compare: Compare;
   /** As the row would show it. */
   value: string;
+  /** Nothing may be done: the buttons only keep their room. */
+  still: boolean;
   onTake: () => void;
   onKeep: () => void;
 }) {
@@ -125,10 +139,26 @@ export function CompareOffer({
           ? t("detail.compare.has", { source: names[0], value })
           : t("detail.compare.haveMany", { value })}
       </span>
-      <Button variant="secondary" size="small" onClick={onTake}>
+      <Button
+        variant="secondary"
+        size="small"
+        className={still ? "invisible" : undefined}
+        onClick={(event) => {
+          toValue(event.currentTarget);
+          onTake();
+        }}
+      >
         {t("detail.compare.take")}
       </Button>
-      <Button variant="ghost" size="small" onClick={onKeep}>
+      <Button
+        variant="ghost"
+        size="small"
+        className={still ? "invisible" : undefined}
+        onClick={(event) => {
+          toValue(event.currentTarget);
+          onKeep();
+        }}
+      >
         {t("detail.compare.keep")}
       </Button>
     </div>

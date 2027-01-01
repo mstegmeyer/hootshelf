@@ -22,7 +22,7 @@ import {
   test,
 } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
-import { dnbOnlyIsbn, unreachableIsbn } from "../metadata-stub.ts";
+import { dnbOnlyIsbn, unknownIsbn, unreachableIsbn } from "../metadata-stub.ts";
 import { choose } from "../pick.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
@@ -612,10 +612,18 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
       .first()
       .evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
   const before = await top();
+  const detailsHeight = async () =>
+    (await bookDetails(page).boundingBox())?.height;
+  const height = await detailsHeight();
   await rowAction(page, rows.first(), "Remove this copy");
   await expect(removedCopy(page, leavesWithIt)).toBeVisible();
   for (const change of changes) await expect(change).toHaveCount(0);
   expect(await top()).toBe(before);
+  await expect(bookDetails(page).getByRole("definition").first()).toContainText(
+    "Dune",
+  );
+  await expect(bookDetails(page).getByRole("button")).toHaveCount(0);
+  expect(await detailsHeight()).toBe(height);
   await button("More").click();
   await expect(page.getByRole("menu")).toBeVisible();
   for (const name of ["Edit details", "Choose cover"]) {
@@ -821,8 +829,10 @@ test("the book page names the book's language", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${known.id}`);
-  for (const fact of ["1983", "536 pages", "English"]) {
-    await expect(page.getByText(fact, { exact: true }).first()).toBeVisible();
+  for (const fact of ["1983", "536", "English"]) {
+    await expect(
+      bookDetails(page).getByText(fact, { exact: true }),
+    ).toBeVisible();
   }
 
   const unknown = await createBook(page, {
@@ -831,7 +841,9 @@ test("the book page names the book's language", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${unknown.id}`);
-  await expect(page.getByText("xx", { exact: true }).first()).toBeVisible();
+  await expect(
+    bookDetails(page).getByText("xx", { exact: true }),
+  ).toBeVisible();
 });
 
 test("editing the page count below the logged progress says how far it is", async ({
@@ -1137,20 +1149,244 @@ test("details are compared with the catalogues, and taken one at a time", async 
   await title.getByRole("button", { name: "Take it" }).click();
   await expect(detail(page, "Title")).toContainText("Der Teepalast");
   await expect(title.getByRole("button", { name: "Take it" })).toHaveCount(0);
-  await expect(
-    details.getByRole("button", { name: "Undo: Title" }),
-  ).toBeVisible();
+  await expect(detail(page, "Title")).toBeFocused();
+  await details.getByRole("button", { name: "Undo: Title" }).click();
+  await expect(detail(page, "Title")).toContainText("Another title");
+  await title.getByRole("button", { name: "Take it" }).click();
+  await expect(detail(page, "Title")).toContainText("Der Teepalast");
 
   const first = details.getByRole("button", { name: "Keep mine" }).first();
   const count = await details
     .getByRole("button", { name: "Keep mine" })
     .count();
+  const label = await details
+    .getByRole("group")
+    .first()
+    .getAttribute("aria-label");
   await first.click();
   await expect(details.getByRole("button", { name: "Keep mine" })).toHaveCount(
     count - 1,
   );
+  await expect.poll(() => focusedRow(page)).toBe(label);
   await page.reload();
   await expect(detail(page, "Title")).toContainText("Der Teepalast");
+});
+
+const focusedRow = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.activeElement?.closest("[data-row]")?.querySelector("dt")
+        ?.textContent,
+  );
+
+const serverBook = async (page: Page, bookId: string) =>
+  (await page.request.get(`/api/v1/books/${bookId}`)).json();
+
+test("a comparison says when no catalogue knows the book or none answers", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const [isbn, answer] of [
+    [unknownIsbn, "The catalogues do not know this book."],
+    [unreachableIsbn, "The catalogues cannot be reached right now."],
+  ] as const) {
+    const book = await createBook(page, {
+      title: isbn,
+      isbns: [isbn],
+      copy: {},
+    });
+    await page.goto(`/books/${book.id}`);
+    await bookDetails(page)
+      .getByRole("button", { name: "Compare with the catalogue" })
+      .click();
+    await expect(bookDetails(page).getByText(answer)).toBeVisible();
+  }
+});
+
+test("a renamed name keeps the focus, and no name is added twice", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Good Omens",
+    authors: ["Terry Pratchet"],
+    isbns: ["9780060853983"],
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  const details = bookDetails(page);
+  await details.getByRole("button", { name: /^Authors, Terry/ }).click();
+  const field = details.getByRole("textbox", { name: "Authors" });
+  await field.fill("Terry Pratchett");
+  await field.press("Enter");
+  const renamed = details.getByRole("button", {
+    name: /^Authors, Terry Pratchett\./,
+  });
+  await expect(renamed).toBeFocused();
+
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") sent.push(request.postDataJSON());
+  });
+  for (const [label, text] of [
+    ["Authors", "Terry Pratchett"],
+    ["ISBN", "978-0-06-085398-3"],
+  ] as const) {
+    await details
+      .getByRole("button", { name: new RegExp(`^${label}, Add`) })
+      .click();
+    const added = details.getByRole("textbox", { name: label });
+    await added.fill(text);
+    await added.press("Enter");
+    await expect(added).toHaveCount(0);
+  }
+  await expect(renamed).toHaveCount(1);
+  await expect(details.getByRole("button", { name: /^ISBN, 978/ })).toHaveCount(
+    1,
+  );
+  expect(sent).toEqual([]);
+});
+
+test("the last narrator's row stays while it can be brought back", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.request.patch(`/api/v1/books/${book.id}`, {
+    data: { narrators: ["Simon Vance"] },
+  });
+  await page.goto(`/books/${book.id}`);
+  const details = bookDetails(page);
+  await details.getByRole("button", { name: "Remove Simon Vance" }).click();
+  await expect(
+    details.getByRole("button", { name: "Remove Simon Vance" }),
+  ).toHaveCount(0);
+  await details.getByRole("button", { name: "Undo: Read by" }).click();
+  await expect(
+    details.getByRole("button", { name: "Remove Simon Vance" }),
+  ).toBeVisible();
+});
+
+test("offline, a change and a comparison fail at once and keep what was typed", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    isbns: [dnbOnlyIsbn],
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  const details = bookDetails(page);
+  const compare = details.getByRole("button", {
+    name: "Compare with the catalogue",
+  });
+  await expect(compare).toBeVisible();
+  await context.setOffline(true);
+
+  await details.getByRole("button", { name: /^Authors, Frank/ }).click();
+  const field = details.getByRole("textbox", { name: "Authors" });
+  await field.fill("Brian Herbert");
+  await field.press("Enter");
+  await expect(field).toHaveAccessibleDescription(/./);
+  await expect(field).toHaveValue("Brian Herbert");
+  await expect(field).toBeEditable();
+  await field.press("Escape");
+
+  await compare.click();
+  await expect(details.getByRole("alert")).toBeVisible();
+  await expect(compare).not.toHaveAttribute("aria-busy", "true");
+});
+
+/** The page's first change gets no answer. */
+const holdFirstChange = (page: Page) =>
+  page.evaluate(() => {
+    const send = window.fetch;
+    let held = false;
+    window.fetch = (input, init) => {
+      if (held || init?.method !== "PATCH") return send(input, init);
+      held = true;
+      return new Promise((resolve, reject) => {
+        window.addEventListener("answer", () => resolve(send(input, init)), {
+          once: true,
+        });
+        window.addEventListener("refuse", () => reject(new TypeError()), {
+          once: true,
+        });
+      });
+    };
+  });
+
+test("two details changed quickly are sent one after the other", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await holdFirstChange(page);
+  const subtitle = await openDetail(page, "Subtitle");
+  await subtitle.fill("A desert planet");
+  await subtitle.press("Enter");
+  const year = await openDetail(page, "Published");
+  await year.fill("1965");
+  await year.press("Enter");
+  await page.evaluate(() => window.dispatchEvent(new Event("answer")));
+  await expect(detail(page, "Subtitle")).toContainText("A desert planet");
+  await expect(detail(page, "Published")).toContainText("1965");
+});
+
+test("leaving the page sends the open field, also behind an unanswered change", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    copy: {},
+  });
+  await page.goto(`/books/${book.id}`);
+  const openAuthor = async (name: string) => {
+    await bookDetails(page)
+      .getByRole("button", { name: new RegExp(`^Authors, ${name}`) })
+      .click();
+    return bookDetails(page).getByRole("textbox", { name: "Authors" });
+  };
+  await (await openAuthor("Frank")).fill("Brian Herbert");
+  await page.goto("/library");
+  await expect
+    .poll(async () => (await serverBook(page, book.id)).authors)
+    .toEqual(["Brian Herbert"]);
+
+  await page.goto(`/books/${book.id}`);
+  await holdFirstChange(page);
+  const subtitle = await openDetail(page, "Subtitle");
+  await subtitle.fill("A desert planet");
+  await subtitle.press("Enter");
+  await (await openAuthor("Brian")).fill("Kevin Anderson");
+  await page.goto("/library");
+  await expect
+    .poll(async () => (await serverBook(page, book.id)).authors)
+    .toEqual(["Kevin Anderson"]);
+});
+
+test("a refusal that comes after the book was left is said", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await holdFirstChange(page);
+  await detail(page, "Language").click();
+  await page.getByRole("option", { name: "French" }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library" })
+    .click();
+  await expect(bookDetails(page)).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("refuse")));
+  await expect(toasts(page)).toContainText("Language was not saved.");
 });
 
 test("the head's menu leads to the book's details", async ({ page }) => {
