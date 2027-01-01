@@ -73,14 +73,6 @@ async function readThroughs(page: Page, bookId: string) {
   const { current, earlier } = await readingOf(page, bookId);
   return [current, ...earlier].map((read) => read?.status);
 }
-/** On the phone the lists of the Reading page are tabs. */
-async function openList(page: Page, isMobile: boolean, name: string) {
-  if (!isMobile) return;
-  await page
-    .getByRole("group", { name: "Reading lists" })
-    .getByRole("button", { name, exact: true })
-    .click();
-}
 /** Notes which of `texts` are in the page from now on, however short. */
 async function watchFor(page: Page, ...texts: string[]) {
   await page.evaluate((texts) => {
@@ -308,8 +300,8 @@ test("leaving the page saves too, and a message offers the undo", async ({
   const { book } = await openAtPage60(page);
   await edge(page).focus();
   await page.keyboard.press("ArrowRight");
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
-  const reading = page.getByRole("region", { name: "Currently reading" });
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  const reading = page.getByRole("region", { name: "Books you are reading" });
   await expect(reading).toContainText("Page 61 of 300");
   await expect(toasts(page)).toContainText("Dune: Page 61 of 300");
   await toasts(page).getByRole("button", { name: "Undo" }).click();
@@ -701,11 +693,16 @@ test("a page set just before another book opens stays with its book", async ({
     await setStatus(page.request, book.id, "reading", "2026-01-01");
     await addProgress(page.request, book.id, "2026-01-10", reached);
   }
-  await page.goto("/reading");
-  const current = page.getByRole("region", { name: "Currently reading" });
+  await page.goto("/today");
+  const current = page.getByRole("region", { name: "Books you are reading" });
+  await current.getByRole("button", { name: "Show Emma" }).click();
   await current.getByRole("link", { name: "Emma" }).first().click();
   await expect(yourReading(page)).toContainText("Page 20 of 300");
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Today", exact: true })
+    .click();
+  await current.getByRole("button", { name: "Show Dune" }).click();
   await current.getByRole("link", { name: "Dune" }).first().click();
   await expect(yourReading(page)).toContainText("Page 60 of 300");
 
@@ -725,7 +722,7 @@ for (const from of ["book", "reading"] as const) {
     page,
   }) => {
     const { book, sent } = await openAtPage60(page, today());
-    if (from === "reading") await page.goto("/reading");
+    if (from === "reading") await page.goto("/today");
     const number = page.getByRole("button", { name: /^I am on page/ });
     const library = page.getByRole("link", { name: "Library", exact: true });
     // The entries come only once the page is being left.
@@ -804,7 +801,7 @@ test("a refused page is told once when the next page takes its time", async ({
   });
   await numberButton(page).click();
   await page.keyboard.type("30");
-  await page.getByRole("link", { name: "Loans", exact: true }).first().click();
+  await page.getByRole("link", { name: "People", exact: true }).first().click();
   await expect(toasts(page)).toContainText("Not saved for “Dune”");
   // The old page is still there, and is not left with a page nobody saves.
   await expect(numberButton(page)).toHaveText("60");
@@ -820,7 +817,7 @@ test("without the entries a page is sent instead of refused unchecked", async ({
   page,
 }) => {
   const { book, sent } = await openAtPage60(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   const number = page.getByRole("button", { name: /^I am on page/ });
   const loggedPlace = `**/api/v1/reading/books/${book.id}`;
   await page.route(loggedPlace, (route) => route.fulfill({ status: 500 }));
@@ -845,7 +842,7 @@ test("without the entries a page is sent when the tab closes", async ({
   page,
 }) => {
   const { book } = await openAtPage60(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   await page.route(`**/api/v1/reading/books/${book.id}`, () => {});
   await page.getByRole("slider", { name: "Page: Dune" }).focus();
   await page.keyboard.press("ArrowLeft");
@@ -884,14 +881,14 @@ test("a page typed but not confirmed is saved on the way back", async ({
   page,
 }) => {
   const { book } = await openAtPage60(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   await page.getByRole("link", { name: "Dune" }).first().click();
   await numberButton(page).click();
   await page.keyboard.type("90");
   await page.goBack();
   await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
   await expect(
-    page.getByRole("region", { name: "Currently reading" }),
+    page.getByRole("region", { name: "Books you are reading" }),
   ).toContainText("Page 90 of 300");
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
@@ -1456,7 +1453,7 @@ test("finishing on the Reading page does not go past a page that failed", async 
   page,
 }) => {
   const { book } = await openAtPage60(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   const refused = Promise.withResolvers<void>();
   await page.route(progressOf, async (route) => {
     await refused.promise;
@@ -1464,10 +1461,7 @@ test("finishing on the Reading page does not go past a page that failed", async 
   });
   const changes = changesOf(page);
   await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
-  await page
-    .getByRole("listitem")
-    .getByRole("button", { name: "Finished", exact: true })
-    .click();
+  await page.getByRole("button", { name: "I finished it" }).click();
   refused.resolve();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.waitForTimeout(300);
@@ -2016,16 +2010,23 @@ test("a page that gets no answer does not hold back Finished for good", async ({
   const { book } = await openAtPage60(page);
   const other = await createBook(page, { title: "Emma", copy: {} });
   await setStatus(page.request, other.id, "reading");
-  await page.goto("/reading");
-  const row = (title: string) =>
-    page.getByRole("listitem").filter({ hasText: title });
+  await page.goto("/today");
+  // One book is on the stage at a time, the others a press from it.
+  const stage = page.getByRole("region", { name: "Books you are reading" });
+  const putOnStage = async (title: string) => {
+    await stage.getByRole("button", { name: `Show ${title}` }).click();
+    await expect(
+      stage.getByRole("heading", { level: 1, name: title }),
+    ).toBeVisible();
+  };
+  const finished = stage.getByRole("button", { name: "I finished it" });
+  await putOnStage("Dune");
   await page.route(progressOf, () => {});
-  await dragEdge(row("Dune").getByRole("slider"), 0.1);
-  await row("Dune").getByRole("button", { name: "Finished" }).click();
-  await expect(
-    row("Dune").getByRole("button", { name: "Try again" }),
-  ).toBeVisible();
-  await row("Emma").getByRole("button", { name: "Finished" }).click();
+  await dragEdge(stage.getByRole("slider"), 0.1);
+  await finished.click();
+  await expect(stage.getByRole("button", { name: "Try again" })).toBeVisible();
+  await putOnStage("Emma");
+  await finished.click();
   await expect.poll(() => readThroughs(page, other.id)).toEqual(["read"]);
   expect(await readThroughs(page, book.id)).toEqual(["reading"]);
 });
@@ -2034,7 +2035,7 @@ test("clearing the status takes away the offer to undo a page", async ({
   page,
 }) => {
   const { card } = await openAtPage60(page);
-  await page.goto("/reading");
+  await page.goto("/today");
   await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
   await page.getByRole("link", { name: "Dune" }).last().click();
   await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
@@ -2135,13 +2136,11 @@ test("a removed entry counts no more on the Reading page either", async ({
   await setStatus(page.request, book.id, "reading", "2026-01-01");
   await addProgress(page.request, book.id, "2026-01-10", 60);
   await addProgress(page.request, book.id, "2026-01-12", 240);
-  await page.goto("/reading");
-  const card = page
-    .getByRole("region", { name: "Currently reading" })
-    .getByRole("listitem");
+  await page.goto("/today");
+  const card = page.getByRole("region", { name: "Books you are reading" });
   await expect(card).toContainText("Page 240 of 300");
 
-  const update = card.getByRole("button", { name: "Update progress" });
+  const update = card.getByRole("button", { name: "Log pages" });
   await update.click();
   const dialog = page.getByRole("dialog", { name: "Update progress" });
   const page240 = "Page 240 of 300";
@@ -2420,10 +2419,7 @@ test("abandoning a wanted book can be undone", async ({ page }) => {
   expect((await readingOf(page, book.id)).current.startedOn).toBeNull();
 });
 
-test("an abandoned book that cannot be picked up says so", async ({
-  page,
-  isMobile,
-}) => {
+test("an abandoned book that cannot be picked up says so", async ({ page }) => {
   const book = await openBook(page);
   await setStatus(page.request, book.id, "abandoned");
   await page.route(`**/api/v1/reading/books/${book.id}`, (route) =>
@@ -2432,9 +2428,8 @@ test("an abandoned book that cannot be picked up says so", async ({
       json: { error: { code: "internal", message: "broken" } },
     }),
   );
-  await page.goto("/reading");
-  await openList(page, isMobile, "Abandoned");
-  await page.getByRole("button", { name: "Pick up again" }).click();
+  await page.goto("/journal?list=stopped");
+  await page.getByRole("button", { name: "Go on reading: Dune" }).click();
   await expect(toasts(page).locator(".bg-danger")).toContainText(
     "Something went wrong",
   );
@@ -2747,7 +2742,7 @@ test("clearing the status of a book outside the library removes it", async ({
     "This book is not in the library any more.",
   );
   await sendDeletions(page);
-  await expect(page).toHaveURL(/\/reading$/);
+  await expect(page).toHaveURL(/\/today$/);
   await expect.poll(book.isGone).toBe(true);
   await expect(page.getByText("Kindred")).toHaveCount(0);
   expect(await seen()).toEqual([]);
@@ -2775,20 +2770,19 @@ test("a cleared book leaves the books being read at once", async ({ page }) => {
   await setStatus(page.request, book.id, "reading");
   await page.reload();
   await clearStatus(page);
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(
-    page.getByRole("region", { name: "Currently reading" }),
-  ).toContainText("You are not reading anything at the moment.");
+    page.getByRole("region", { name: "Books you are reading" }),
+  ).toContainText("No book is open");
 });
 
 for (const [name, empty] of [
-  ["Want to read", "Nothing on your list is within reach."],
-  ["Read", "No books finished in"],
-  ["Abandoned", "You have not abandoned any books."],
+  ["Want to read", "What would you like to read next?"],
+  ["Read", "Nothing finished yet in"],
+  ["Abandoned", "No book stopped."],
 ] as const) {
   test(`a cleared book leaves the list of ${name} at once`, async ({
     page,
-    isMobile,
   }) => {
     await page.clock.install();
     await openBook(page);
@@ -2797,12 +2791,18 @@ for (const [name, empty] of [
     // Until the change has begun, the button does not yet say that it is busy.
     await expectStatus(page, name);
     await clearStatus(page);
-    await page.getByRole("link", { name: "Reading", exact: true }).click();
-    const list = name === "Read" ? "Finished" : name;
-    await openList(page, isMobile, list);
-    const section = page.getByRole("region", { name: list, exact: true });
-    await expect(section).toContainText(empty);
-    await expect(section.getByText("Dune")).toHaveCount(0);
+    await page.getByRole("link", { name: "Journal", exact: true }).click();
+    // Nothing leads to the stopped books while there are none; a reload would
+    // send the held removal.
+    if (name === "Abandoned") {
+      await page.evaluate(() => {
+        history.pushState(null, "", "/journal?list=stopped");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+    }
+    const main = page.getByRole("main");
+    await expect(main).toContainText(empty);
+    await expect(main.getByText("Dune")).toHaveCount(0);
   });
 }
 
@@ -2950,9 +2950,9 @@ test("the Reading page shows the time reached", async ({ page }) => {
   const book = await openBook(page, { duration: hours(10) });
   await setStatus(page.request, book.id, "reading");
   await addTimeProgress(page.request, book.id, today(), hours(3));
-  await page.goto("/reading");
+  await page.goto("/today");
   await expect(
-    page.getByRole("region", { name: "Currently reading" }),
+    page.getByRole("region", { name: "Books you are reading" }),
   ).toContainText("3:00:00 of 10:00:00");
 });
 
