@@ -86,6 +86,7 @@ export function Needs() {
           return given ? (
             <GivenRow
               key={loan.id}
+              busy={moreTime.isBusy(loan.id)}
               given={given}
               onUndo={() => void moreTime.undo(given)}
             />
@@ -94,6 +95,7 @@ export function Needs() {
               key={loan.id}
               loan={loan}
               kept={kept}
+              busy={moreTime.isBusy(loan.id)}
               onMoreTime={(weeks) => void moreTime.give(loan, weeks)}
             />
           );
@@ -142,15 +144,17 @@ const takeLostFocus = (button: HTMLButtonElement | null) => {
 
 function GivenRow({
   given: { loan, dueOn },
+  busy,
   onUndo,
 }: {
   given: Given;
+  busy: boolean;
   onUndo: () => void;
 }) {
   const { t } = useTranslation(["today", "common"]);
   const day = useDay();
   return (
-    <li className={row}>
+    <li className={row} data-loan-row={loan.id}>
       <RowCover loan={loan} />
       <p role="status">
         <b className="block font-semibold">
@@ -167,6 +171,7 @@ function GivenRow({
             word: t("common:action.undo"),
             about: loan.book.title,
           })}
+          pending={busy}
           onClick={onUndo}
           ref={takeLostFocus}
         >
@@ -181,15 +186,19 @@ function GivenRow({
 function LoanRow({
   loan,
   kept,
+  busy,
   onMoreTime,
 }: {
   loan: Loan;
   kept: Kept;
+  /** Its new due day is being sent. */
+  busy: boolean;
   onMoreTime: (weeks: MoreTimeWeeks) => void;
 }) {
   const { t } = useTranslation(["today", "loans"]);
   const { action, place } = useReturnFromRow(loan, kept);
   const reminder = useReminder(loan);
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const day = useDay();
   const today = useToday();
   const isLent = loan.direction === "lent";
@@ -203,7 +212,7 @@ function LoanRow({
     4: t("needs.fourWeeks"),
   };
   return (
-    <li className={row}>
+    <li className={row} data-loan-row={loan.id}>
       <RowCover loan={loan} />
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-semibold">
@@ -238,10 +247,14 @@ function LoanRow({
                 {t("needs.remind", { name })}
               </Button>
             )}
-            <DropdownMenu>
+            <DropdownMenu
+              open={isMenuOpen}
+              onOpenChange={(open) => setMenuOpen(open && !busy)}
+            >
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
+                  pending={busy}
                   aria-label={`${t("needs.moreTime")}: ${title}`}
                 >
                   {t("needs.moreTime")}
