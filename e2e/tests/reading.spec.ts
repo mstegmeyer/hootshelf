@@ -1562,6 +1562,62 @@ test("a status does not go past a page that would not count", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
 });
 
+for (const { name, press } of [
+  {
+    // As long as a finger or a mouse button is down: the server is faster.
+    name: "clicked at once",
+    press: (button: Locator) => button.click({ delay: 300 }),
+  },
+  {
+    name: "pressed while that is being saved",
+    press: async (button: Locator) => {
+      await button.page().keyboard.press("Enter");
+      await button.click();
+    },
+  },
+]) {
+  for (const [label, status] of [
+    ["Abandoned", "abandoned"],
+    ["Want to read", "want"],
+  ] as const) {
+    test(`“${label}” ${name} wins over the last page typed`, async ({
+      page,
+    }) => {
+      const { book, card } = await openAtPage60(page);
+      await page.route(progressOf, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await route.continue();
+      });
+      const seen = await watchFor(page, "as read");
+      await numberButton(page).click();
+      await page.keyboard.type("300");
+      await press(statusButton(page, label));
+      await expect(statusButton(page, label)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(await readThroughs(page, book.id)).toEqual([status]);
+      expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+      await expect(card.getByRole("alert")).toHaveCount(0);
+      expect(await seen()).toEqual([]);
+    });
+  }
+}
+
+test("giving up after the last page was typed can be undone", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await statusButton(page, "Abandoned").click({ delay: 300 });
+  await expect(toasts(page)).toContainText("Gave up “Dune”");
+  await expect(card).toContainText("Page 300 of 300");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["reading"]);
+  await expect(card).toContainText("Page 300 of 300");
+});
+
 test("a page saved in the dialog ends the undo of the one before", async ({
   page,
 }) => {
@@ -2833,6 +2889,22 @@ test("typing the last page of a book in two forms asks once", async ({
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(answers).toEqual([200]);
+});
+
+test("the last page typed and then Finished asks once", async ({ page }) => {
+  const book = await openBookInTwoForms(page, 300);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await yourReading(page)
+    .getByRole("button", { name: "Finished", exact: true })
+    .click({ delay: 300 });
+  const question = formatQuestion(page);
+  await question.getByRole("button", { name: /^Print/ }).click();
+  await expect(question).toBeHidden();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await page.waitForTimeout(500);
+  await expect(question).toBeHidden();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300]);
 });
 
 test("skipping leaves the format open", async ({ page }) => {

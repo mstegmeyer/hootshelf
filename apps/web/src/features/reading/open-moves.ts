@@ -1,10 +1,16 @@
+import type { LastPage } from "./place-saver";
+import type { MyReading } from "./queries";
+
 /** The moves of a book that are on their way or can still be undone. */
 type OpenMoves = {
   bookId: string;
   /** Ends their undo. */
   keep(): void;
-  /** Sends them for good, and rejects when the last one does not get through. */
-  arrive(): Promise<unknown>;
+  /**
+   * Sends them for good, and rejects when the last one does not get through.
+   * Answers with the last page when that has finished the book.
+   */
+  arrive(): Promise<LastPage<MyReading> | null>;
 };
 
 const open = new Set<OpenMoves>();
@@ -30,8 +36,12 @@ export function keepMoves(bookId: string) {
  * is about to change its status: a place that came later would be refused, or
  * logged onto the next read-through. Rejects with `PlaceNotSaved` when one
  * fails, as the change would take the place from the page together with the
- * offer to try again.
+ * offer to try again. Answers with the last page when that has finished the
+ * book: the change comes in its place, and nobody was told of the finish.
  */
 export async function awaitMoves(bookId: string) {
-  await Promise.all(movesOf(bookId).map((listed) => listed.arrive()));
+  const answers = await Promise.all(
+    movesOf(bookId).map((listed) => listed.arrive()),
+  );
+  return answers.find((answer) => answer !== null);
 }

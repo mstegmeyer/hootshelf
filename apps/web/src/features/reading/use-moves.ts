@@ -181,14 +181,19 @@ export function useMoves({
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const placeAt = (at: number): Place => (inTime ? { time: at } : { page: at });
-  const isUnderWay = saving.phase === "pressed" || saving.phase === "working";
-  const isSaving = isUnderWay && !saving.isUndoing;
   const hasFailed = saving.phase === "failed" && !saving.isUndoing;
   const shown = moving ?? saving.to ?? place;
   const standing = hasFailed ? place : (saving.to ?? place);
 
-  /** Whether a place is on its way already, or was refused. */
-  const isPending = (to: number) => to === saving.to && (isSaving || hasFailed);
+  /**
+   * Whether a place is on its way already, or was refused. Asks the saver, as a
+   * status just pressed may have sent it since the last render.
+   */
+  const isPending = (to: number) => {
+    const { to: last, phase, isUndoing } = saver.view();
+    const isOpen = ["pressed", "working", "failed"].includes(phase);
+    return to === last && isOpen && !isUndoing;
+  };
 
   const known = useRef<Entries>([]);
   const asked = useRef(Promise.resolve(known.current));

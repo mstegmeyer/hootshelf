@@ -59,7 +59,7 @@ import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
 import { awaitMoves } from "./open-moves";
-import { PlaceNotSaved } from "./place-saver";
+import { type Entry, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import {
   type CurrentReading,
@@ -159,6 +159,14 @@ export function YourReading({ book }: { book: BookDetail }) {
     return putStatus(status, { id, status: seen });
   };
 
+  const logPage = (entry: Entry) =>
+    unwrap(
+      api.reading.books[":bookId"].progress.$post(
+        { param, json: entry },
+        outlivesPage,
+      ),
+    );
+
   /** Offers to take back giving up the book, as finishing one does. */
   const offerUndoAbandon = (
     before: Pick<CurrentReading, "status"> | null,
@@ -197,10 +205,13 @@ export function YourReading({ book }: { book: BookDetail }) {
       cleared: CurrentReading | null;
     }) => {
       const before = current;
-      await whileHere(awaitMoves(book.id));
-      const state = await (cleared
-        ? correctStatus(cleared, status)
+      const last = await whileHere(awaitMoves(book.id));
+      const seen = last?.state.current ?? cleared;
+      let state = await (seen
+        ? correctStatus(seen, status)
         : putStatus(status));
+      // The page went with the finish, but is where the reader has been.
+      if (last) state = await logPage(last.entry);
       if (status === "abandoned") offerUndoAbandon(before, state.current);
     },
     onSuccess: () => refreshReading(queryClient),

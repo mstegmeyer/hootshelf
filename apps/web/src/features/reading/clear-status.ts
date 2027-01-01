@@ -79,8 +79,11 @@ export function useHoldClearing(book: { id: string; title: string }) {
       name: t("book.statusOf", { title: book.title }),
       send: async (init) => {
         // A place that does not arrive would go with the status anyway.
-        await whileHere(awaitMoves(book.id).catch(() => {}));
-        return clearStatus(book.id, seen, init).catch(ignoreChanged);
+        const last = await whileHere(awaitMoves(book.id).catch(() => null));
+        const finished = last?.state.current;
+        return clearStatus(book.id, finished ?? seen, init).catch(
+          ignoreChanged,
+        );
       },
       refresh: () =>
         invalidateHeld(queryClient, "reading", queryKeys.reading.book(book.id)),

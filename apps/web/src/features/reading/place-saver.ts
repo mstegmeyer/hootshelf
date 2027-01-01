@@ -20,6 +20,9 @@ export class PlaceNotSaved extends Error {
   }
 }
 
+/** An entry that has finished its book, and the state since then. */
+export type LastPage<State> = { entry: Entry; state: State };
+
 type Given<State> = {
   /**
    * Answers with the state when the entry has finished the book. Once `hurried`
@@ -53,10 +56,10 @@ type Told = {
   isOutranked(replaced: string[], isHurried?: true): Promise<boolean>;
 };
 
-type Move = Told & {
+type Move<State> = Told & {
   entry: Entry;
   /** The one before, until this one is sent and takes its place. */
-  before: Move | null;
+  before: Move<State> | null;
   /** The ids of the entries it still has to remove. */
   clears: string[];
   /** The entry its undo brings back. */
@@ -65,6 +68,10 @@ type Move = Told & {
   state: "checking" | "outranked" | "saving" | "failed" | "saved" | "over";
   /** Why its last step did not get through. */
   error: Error | null;
+  /** What it answered with when it finished the book. */
+  finished: State | null;
+  /** Whoever waits for it decides what becomes of the book. */
+  isAwaited: boolean;
   /** It is for good: no undo is offered once it is saved. */
   isKept: boolean;
   isRefreshed: boolean;
@@ -96,9 +103,9 @@ const nothing: View = {
 const amount = (place: Place) => ("page" in place ? place.page : place.time);
 
 /** What a move made after `before` replaces, and where its undo leads. */
-function following(
-  before: Move | null,
-): Pick<Move, "before" | "clears" | "restores"> {
+function following<State>(
+  before: Move<State> | null,
+): Pick<Move<State>, "before" | "clears" | "restores"> {
   if (!before || before.state === "over") {
     return { before, clears: [], restores: null };
   }
@@ -141,7 +148,7 @@ function createSignal() {
  */
 export function createPlaceSaver<State extends object>(first: Given<State>) {
   let given = first;
-  let last: Move | null = null;
+  let last: Move<State> | null = null;
   let view = nothing;
   let turn: Promise<unknown> = Promise.resolve();
   const hurry = createSignal();
@@ -171,7 +178,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
   };
 
   /** Puts another move in the last one's place, which says nothing any more. */
-  const follow = (next: Move | null) => {
+  const follow = (next: Move<State> | null) => {
     const before = last;
     last = next;
     before?.before?.action.leave();
@@ -179,7 +186,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     show();
   };
 
-  const refresh = (move: Move) =>
+  const refresh = (move: Move<State>) =>
     void given.refresh().then(() => {
       move.isRefreshed = true;
       if (move === last) show();
@@ -203,7 +210,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     return null;
   };
 
-  const put = async (move: Move, hurried: Promise<void>) => {
+  const put = async (move: Move<State>, hurried: Promise<void>) => {
     if (move.state === "checking") {
       const isOutranked = await Promise.race([
         move.isOutranked(move.clears),
@@ -231,13 +238,14 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
         given.saved(amount(move.entry));
         follow(null);
       }
-      given.finished(finished);
+      move.finished = finished;
+      if (!move.isAwaited) given.finished(finished);
       return;
     }
     move.clears = [];
   };
 
-  const takeBack = async (move: Move, hurried: Promise<void>) => {
+  const takeBack = async (move: Move<State>, hurried: Promise<void>) => {
     const { entry, restores } = move;
     // Until the undo is through, what it brings back would have to go again.
     move.clears = restores ? [restores.id] : [];
@@ -246,9 +254,9 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
 
   /** Runs a step of a move, which is in `failed` when it does not get through. */
   const run = async (
-    move: Move,
+    move: Move<State>,
     step: typeof takeBack,
-    failed: Move["state"],
+    failed: Move<State>["state"],
   ) => {
     move.error = null;
     try {
@@ -264,12 +272,14 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
   };
 
   const save = (entry: Entry, told: Told) => {
-    const move: Move = {
+    const move: Move<State> = {
       ...told,
       entry,
       ...following(last),
       state: "checking",
       error: null,
+      finished: null,
+      isAwaited: false,
       isKept: false,
       isRefreshed: false,
       isPressed: false,
@@ -279,6 +289,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
           if (move.state === "failed") {
             move.state = "saving";
             move.isKept = false;
+            move.isAwaited = false;
           }
           await run(move, put, "failed");
           if (move.state !== "saving") return;
@@ -343,9 +354,10 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     /**
      * Resolves once the last move is through, which is then for good. One that
      * has failed is tried again, unless that cannot help: then it is given up
-     * for whatever waits here. Rejects when it fails now.
+     * for whatever waits here. Rejects when it fails now. Answers with the last
+     * page when that has finished the book, which nobody was told then.
      */
-    async arrive() {
+    async arrive(): Promise<LastPage<State> | null> {
       const move = last;
       if (
         move?.error &&
@@ -354,13 +366,18 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       ) {
         move.action.press();
       }
-      const known = move?.error;
       keep();
+      if (!move) return null;
+      const known = move.error;
+      move.isAwaited = true;
       await turn;
-      if (move?.state === "outranked") throw new PlaceNotSaved(null);
-      if (!move?.error || move.error === known) return;
-      move.isKept = false;
-      throw new PlaceNotSaved(move.error);
+      const { entry, state, error, finished } = move;
+      if (state === "outranked") throw new PlaceNotSaved(null);
+      if (error && error !== known) {
+        move.isKept = false;
+        throw new PlaceNotSaved(error);
+      }
+      return finished && { entry, state: finished };
     },
     /** Resolves once everything sent so far is answered. */
     answered: () => turn,

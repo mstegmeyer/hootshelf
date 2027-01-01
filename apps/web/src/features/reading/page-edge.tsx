@@ -2,6 +2,7 @@ import {
   clock,
   digitsOnly,
   dragged,
+  finishesBook,
   reachedPercent,
   stepped,
 } from "@hootshelf/core";
@@ -144,6 +145,38 @@ export function PageEdge({
     moves.settle();
   };
 
+  const isPressed = useRef(false);
+  const submitLeft = useRef(() => {});
+  submitLeft.current = () => {
+    if (!field.current || field.current === document.activeElement) return;
+    submit({ isConfirmed: false });
+  };
+  const isTyping = typed !== null;
+  // The last page finishes the book, which would disable "Abandoned" while it
+  // is being pressed. So that page waits until the press is over.
+  useEffect(() => {
+    if (!isTyping) return;
+    const onDown = () => {
+      isPressed.current = true;
+    };
+    const onUp = () => {
+      // The click comes right after it.
+      setTimeout(() => {
+        isPressed.current = false;
+        submitLeft.current();
+      });
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      isPressed.current = false;
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [isTyping]);
+
   const [before = "", after = ""] = placeText(gap).split(gap);
   const value = inTime ? clock(shown) : String(shown);
   const percent = reachedPercent(
@@ -208,7 +241,11 @@ export function PageEdge({
                       closeField();
                     }
                   }}
-                  onBlur={() => submit({ isConfirmed: false })}
+                  onBlur={() => {
+                    const isLast = finishesBook(Number(typed), book.pageCount);
+                    if (isLast && isPressed.current) return;
+                    submit({ isConfirmed: false });
+                  }}
                   className={cn(
                     // Within the spaces of the text around it.
                     "absolute -inset-x-0.5 top-0 -bottom-0.5 rounded-sm border-accent border-b-2 bg-surface text-center text-ink outline-offset-0",
