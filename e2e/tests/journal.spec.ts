@@ -18,6 +18,7 @@ import {
   signIn,
   today,
 } from "../reading.ts";
+import { toasts } from "../toast.ts";
 
 const hour = 3_600_000;
 const year = december.getFullYear();
@@ -940,7 +941,7 @@ test("a refused save says that the goal and its removal were not taken", async (
   await page.keyboard.press("Escape");
   release();
   await expect(
-    page.getByText("The goal was not saved or removed."),
+    toasts(page).getByText("The goal was not saved or removed."),
   ).toBeVisible();
   await expect(goals(page)).toContainText("20 to go");
 });
