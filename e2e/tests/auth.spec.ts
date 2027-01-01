@@ -1,6 +1,8 @@
+import { createBook } from "../catalogue.ts";
 import {
   admin,
   expect,
+  find,
   openAccountMenu,
   setupAdmin,
   test,
@@ -68,4 +70,34 @@ test("the sign-in page says who resets a forgotten password", async ({
       "Forgot your password? Ask the person who manages this library to reset it.",
     ),
   ).toBeVisible();
+});
+
+test("the next person does not get the last one's library search", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Dune",
+    authors: ["Frank Herbert"],
+    copy: {},
+  });
+  await page.goto("/library?q=divorce");
+  await expect(page.getByText("divorce").first()).toBeVisible();
+
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password").fill(admin.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+
+  // From the settings a book's page knows no way back but the library's.
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await find(page, "Dune");
+  await page.getByRole("option", { name: /Dune/ }).first().click();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Library" }),
+  ).toHaveAttribute("href", "/library");
 });
