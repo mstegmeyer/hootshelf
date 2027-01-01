@@ -124,6 +124,7 @@ export default {
     all: "Alle {{value}}",
     lent: "{{name}} hat es",
     started: "Du liest jetzt „{{title}}“.",
+    changed: "Dein Lesestatus von „{{title}}“ hat sich inzwischen geändert.",
   },
   goals: {
     title: "Ziele",

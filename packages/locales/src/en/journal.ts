@@ -129,6 +129,7 @@ const journal = {
     all: "All {{value}}",
     lent: "{{name}} has it",
     started: "You are reading “{{title}}” now.",
+    changed: "Your reading status of “{{title}}” changed in the meantime.",
   },
   goals: {
     title: "Goals",

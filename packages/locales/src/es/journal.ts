@@ -123,6 +123,7 @@ export default {
     all: "Todos ({{value}})",
     lent: "Lo tiene {{name}}",
     started: "Ahora estás leyendo “{{title}}”.",
+    changed: "Tu estado de lectura de «{{title}}» ha cambiado entretanto.",
   },
   goals: {
     title: "Objetivos",
