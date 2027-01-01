@@ -114,10 +114,11 @@ export function PlayerFull({
             content.current?.focus();
           }}
           onCloseAutoFocus={(event) => {
-            const cover = barCover()?.closest("button");
-            if (!cover) return;
+            // Without a bar the player itself was closed: on to the page.
+            const back =
+              barCover()?.closest("button") ?? document.getElementById("main");
             event.preventDefault();
-            cover.focus({ preventScroll: true });
+            back?.focus({ preventScroll: true });
           }}
           onInteractOutside={(event) => event.preventDefault()}
           className="player-full on-room fixed inset-0 z-50 flex animate-player-in flex-col bg-room text-ink outline-none data-leaving:animate-player-out"

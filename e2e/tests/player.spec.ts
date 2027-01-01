@@ -362,6 +362,18 @@ test("closing removes the bar", async ({ page, audiobookDir }) => {
   await expect(bar(page)).toBeHidden();
 });
 
+test("closing the large player leaves the focus on the page", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setUp(page, audiobookDir);
+  await listen(page);
+  const large = await controls(page);
+  await large.getByRole("button", { name: "Close the player" }).press("Enter");
+  await expect(bar(page)).toBeHidden();
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
 test("removing the book closes the player without asking for its files", async ({
   page,
   audiobookDir,
