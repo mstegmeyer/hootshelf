@@ -114,6 +114,11 @@ export function LoanCard({
   const isLent = loan.direction === "lent";
   const isLate = daysLate > 0;
   const textBelow = fontScale > ordinaryTextScale;
+  const isStacked = fontScale > largeTextScale;
+  // Below each other, a basis would be the button's height.
+  const half = !isStacked && styles.half;
+  // A card given back keeps its height, which a mark coming up would change.
+  const isMarked = waiting && !isBack;
   const openPerson =
     box === "person"
       ? undefined
@@ -133,30 +138,41 @@ export function LoanCard({
       }
       about={loan.book.title}
       variant={isLate && isLent ? "primary" : "secondary"}
-      style={isLate && isLent && styles.half}
+      style={isLate && isLent && half}
     />
   );
-  const text = (
-    <Pressable
-      ref={person}
-      accessibilityRole={openPerson ? "button" : undefined}
-      accessibilityLabel={[
-        words.heading,
-        words.line,
-        waiting && t("sync:waitingMark"),
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      disabled={!openPerson}
-      onPress={openPerson}
-      style={({ pressed }) => [styles.text, pressed && styles.pressed]}
-    >
+  const label = [words.heading, words.line, isMarked && t("sync:waitingMark")]
+    .filter(Boolean)
+    .join(", ");
+  const said = (
+    <>
       <Text style={styles.heading}>{words.heading}</Text>
       <Text style={[styles.line, isLate && !isBack && styles.late]}>
         {words.line}
       </Text>
-      {waiting && <WaitingMark />}
+      {isMarked && <WaitingMark />}
+    </>
+  );
+  // A disabled button is read as dimmed, so on a person's page it is none.
+  const text = openPerson ? (
+    <Pressable
+      ref={person}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={openPerson}
+      style={({ pressed }) => [styles.text, pressed && styles.pressed]}
+    >
+      {said}
     </Pressable>
+  ) : (
+    <View
+      ref={person}
+      accessible
+      accessibilityLabel={label}
+      style={styles.text}
+    >
+      {said}
+    </View>
   );
   // While a card folds away the others move up, maybe under a finger that was
   // meant for its "Undo".
@@ -220,10 +236,7 @@ export function LoanCard({
             {(isLate || textBelow) && (
               <View
                 pointerEvents={takesPresses}
-                style={[
-                  styles.buttons,
-                  fontScale > largeTextScale && styles.stacked,
-                ]}
+                style={[styles.buttons, isStacked && styles.stacked]}
               >
                 {button}
                 {isLate && isLent && (
@@ -235,7 +248,7 @@ export function LoanCard({
                       isBack ? "no-hide-descendants" : "auto"
                     }
                     pointerEvents={isBack ? "none" : "auto"}
-                    style={[styles.half, isBack && styles.unseen]}
+                    style={[half, isBack && styles.unseen]}
                   >
                     <RowButton
                       label={t("phone-people:card.remind", {
