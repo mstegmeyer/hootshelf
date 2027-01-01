@@ -97,9 +97,10 @@ export function HighlightSheet() {
               color={theme ? dangerOn[theme.statusBar] : undefined}
               label={t("removeHighlight")}
               onPress={() => {
-                draft.unsaved.current = null;
+                // Undo brings back what was typed, too.
+                draft.keep();
                 setRemoved(true);
-                removeHighlight(mark);
+                removeHighlight(getMark(localDb, id) ?? mark);
                 router.back();
               }}
             />

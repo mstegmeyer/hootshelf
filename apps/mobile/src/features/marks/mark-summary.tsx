@@ -12,6 +12,7 @@ export function MarkSummary({
   quotes,
   note,
   meta,
+  full = false,
 }: {
   colour: HighlightColour | null;
   ribbon: boolean;
@@ -20,6 +21,8 @@ export function MarkSummary({
   /** Left out where the note has its own line below. */
   note?: string | null;
   meta: string;
+  /** For what can be read nowhere else. */
+  full?: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
@@ -27,11 +30,14 @@ export function MarkSummary({
     <View style={styles.line}>
       <MarkSign colour={colour} ribbon={ribbon} color={colors.inkMuted} />
       <View style={styles.text}>
-        <Text numberOfLines={4} style={[styles.main, quotes && styles.passage]}>
+        <Text
+          numberOfLines={full ? undefined : 4}
+          style={[styles.main, quotes && styles.passage]}
+        >
           {main}
         </Text>
         {note ? (
-          <Text numberOfLines={2} style={styles.note}>
+          <Text numberOfLines={full ? undefined : 2} style={styles.note}>
             {note}
           </Text>
         ) : null}

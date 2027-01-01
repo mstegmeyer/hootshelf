@@ -83,6 +83,7 @@ function Newest({
   const styles = useThemed(themedStyles);
   const { main, quotes, chapter, colour, page } = useMarkText(mark, pageCount);
   const { t } = useTranslation("marks");
+  const { number } = useFormat();
   return (
     <Pressable
       accessibilityRole={onJump ? "button" : undefined}
@@ -95,7 +96,9 @@ function Newest({
         main={main}
         quotes={quotes}
         note={mark.note}
-        meta={chapter ?? (page === null ? "" : t("page", { page }))}
+        meta={
+          chapter ?? (page === null ? "" : t("page", { page: number(page) }))
+        }
       />
     </Pressable>
   );

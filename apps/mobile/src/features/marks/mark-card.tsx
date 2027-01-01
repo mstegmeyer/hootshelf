@@ -1,7 +1,10 @@
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import type { Mark, SharedHighlight } from "../../data/marks.ts";
+import { getMark, type Mark, type SharedHighlight } from "../../data/marks.ts";
+import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import { useCard } from "../shell/card.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { MarkSummary } from "./mark-summary.tsx";
@@ -32,8 +35,13 @@ export function OwnMarkCard({
   const card = useCard();
   const { t } = useTranslation(["marks", "reader"]);
   const { main, quotes, chapter, colour, page } = useMarkText(mark, pageCount);
+  const { number } = useFormat();
+  // Removed elsewhere while its note is open: nothing is left to do with it.
+  const isGone = useLocalData((db) => getMark(db, mark.id) === undefined);
+  const jump = isGone ? undefined : onJump;
+  const keepNote = useRef<() => void>(null);
   const meta = [
-    chapter ?? (page !== null && t("page", { page })),
+    chapter ?? (page !== null && t("page", { page: number(page) })),
     mark.shared && t("sharedWithHousehold"),
   ]
     .filter(Boolean)
@@ -42,13 +50,14 @@ export function OwnMarkCard({
     title: main.length > 80 ? `${main.slice(0, 80).trimEnd()}…` : main,
     onNote: () => onWrite(mark),
     onRemoved,
+    keepNote: () => keepNote.current?.(),
   });
   return (
     <View style={[card, styles.card]}>
       <View style={styles.top}>
         <Pressable
-          {...accessibility}
-          accessibilityRole={onJump ? "button" : undefined}
+          {...(!isGone && accessibility)}
+          accessibilityRole={jump ? "button" : undefined}
           accessibilityLabel={[
             [colour ? t("highlight") : t("bookmarks"), colour && t(colour)]
               .filter(Boolean)
@@ -59,8 +68,8 @@ export function OwnMarkCard({
           ]
             .filter(Boolean)
             .join(". ")}
-          onPress={onJump}
-          onLongPress={menu}
+          onPress={jump}
+          onLongPress={isGone ? undefined : menu}
           style={({ pressed }) => [styles.open, pressed && styles.pressed]}
         >
           <MarkSummary
@@ -71,13 +80,14 @@ export function OwnMarkCard({
             meta={meta}
           />
         </Pressable>
-        <MoreButton label={t("reader:more")} onPress={menu} />
+        {!isGone && <MoreButton label={t("reader:more")} onPress={menu} />}
       </View>
       <NoteField
         mark={mark}
         open={writing}
         onOpen={() => onWrite(mark)}
         onClose={onWritten}
+        keepRef={keepNote}
       />
     </View>
   );
@@ -109,6 +119,7 @@ export function SharedMarkCard({ entry }: { entry: SharedHighlight }) {
         main={passage}
         quotes
         note={entry.note}
+        full
         meta={[entry.userName, entry.chapter].filter(Boolean).join(" · ")}
       />
     </View>

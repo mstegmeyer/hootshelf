@@ -1,6 +1,7 @@
 import { highlightColours } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
-import type { Mark } from "../../data/marks.ts";
+import { getMark, type Mark } from "../../data/marks.ts";
+import { localDb } from "../../local-db.ts";
 import { showActionMenu } from "../shell/action-menu";
 import { deleteMark, draftOf, saveMark } from "./use-marks.ts";
 
@@ -11,17 +12,23 @@ export function useMarkActions(
     title,
     onNote,
     onRemoved,
+    keepNote,
   }: {
     title: string;
     onNote: () => void;
     onRemoved: (mark: Mark) => void;
+    /** Writes what is typed in the mark's note field. */
+    keepNote?: () => void;
   },
 ) {
   const { t } = useTranslation(["marks", "common"]);
   const colour = mark.kind === "highlight" ? mark.colour : null;
-  const remove = () => {
-    deleteMark(mark.id);
-    onRemoved(mark);
+  // An action takes the mark as it is at the press, with what was typed, and
+  // does nothing with one that is gone, which it would bring back.
+  const onMark = (act: (now: Mark) => void) => () => {
+    keepNote?.();
+    const now = getMark(localDb, mark.id);
+    if (now) act(now);
   };
   const actions = [
     ...(colour
@@ -29,22 +36,32 @@ export function useMarkActions(
           .filter((other) => other !== colour)
           .map((other) => ({
             label: t(other),
-            onPress: () => saveMark({ ...draftOf(mark), colour: other }),
+            onPress: onMark((now) =>
+              saveMark({ ...draftOf(now), colour: other }),
+            ),
           }))
       : []),
-    { label: mark.note ? t("editNote") : t("addNote"), onPress: onNote },
+    {
+      label: mark.note ? t("editNote") : t("addNote"),
+      onPress: onMark(onNote),
+    },
     ...(colour
       ? [
           {
             label: mark.shared ? t("stopSharing") : t("share"),
-            onPress: () => saveMark({ ...draftOf(mark), shared: !mark.shared }),
+            onPress: onMark((now) =>
+              saveMark({ ...draftOf(now), shared: !mark.shared }),
+            ),
           },
         ]
       : []),
     {
       label: colour ? t("removeHighlight") : t("remove"),
       destructive: true,
-      onPress: remove,
+      onPress: onMark((now) => {
+        deleteMark(now.id);
+        onRemoved(now);
+      }),
     },
   ];
   const menu = () =>

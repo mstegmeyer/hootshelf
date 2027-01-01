@@ -1,4 +1,5 @@
 import { maxMarkNote } from "@hootshelf/core";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput } from "react-native";
 import { getMark, type Mark } from "../../data/marks.ts";
@@ -13,13 +14,17 @@ type Props = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
+  /** Is given what writes the typed text while the field is there. */
+  keepRef: RefObject<(() => void) | null>;
 };
 
 /** A mark's note on its card. A press makes it a field. */
-export function NoteField({ mark, open, onOpen, onClose }: Props) {
+export function NoteField({ mark, open, onOpen, onClose, keepRef }: Props) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("marks");
-  if (open) return <Editor mark={mark} onClose={onClose} />;
+  if (open) {
+    return <Editor mark={mark} onClose={onClose} keepRef={keepRef} />;
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -35,11 +40,16 @@ export function NoteField({ mark, open, onOpen, onClose }: Props) {
   );
 }
 
-function Editor({ mark, onClose }: Pick<Props, "mark" | "onClose">) {
+function Editor({
+  mark,
+  onClose,
+  keepRef,
+}: Pick<Props, "mark" | "onClose" | "keepRef">) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
   const { t } = useTranslation("marks");
   const draft = useNoteDraft(mark.id, mark.note);
+  keepRef.current = draft.keep;
   const isGone = useLocalData((db) => getMark(db, mark.id) === undefined);
   if (isGone) {
     return <AlertText style={styles.gone}>{t("noteGone")}</AlertText>;
