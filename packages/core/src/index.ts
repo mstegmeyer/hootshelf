@@ -231,6 +231,12 @@ export {
   searchFrom,
 } from "./pick-list.ts";
 export {
+  type AddOption,
+  addOptions,
+  type PlaceLine,
+  placeLine,
+} from "./place-line.ts";
+export {
   formatPath,
   openAtFirst,
   type PlaceRow,
