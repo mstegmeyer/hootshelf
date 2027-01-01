@@ -2,7 +2,7 @@ import { fold } from "@hootshelf/core";
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Field } from "../../components/ui/field";
+import { Field, fieldClass } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
 import { type SeriesChoice, useSeries } from "./queries";
 
@@ -160,7 +160,10 @@ export function SeriesField({
                 setActiveIndex(-1);
               }
             }}
-            className="h-10 w-full min-w-0 rounded-lg border border-control bg-surface pr-8 pl-3 text-ink text-sm placeholder:text-ink-muted"
+            className={cn(
+              fieldClass,
+              "h-[46px] min-h-fit w-full min-w-0 pr-8 pl-3.5",
+            )}
           />
           {text && (
             <button

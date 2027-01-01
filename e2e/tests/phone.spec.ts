@@ -279,11 +279,29 @@ test("round buttons hold their words in German at twice the size", async ({
   }
 
   await page.goto(`/books/${book.id}`);
-  await page
-    .getByRole("button", { name: "Aus der Bibliothek entfernen" })
-    .click();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await cutLabels(page)).toEqual([]);
+});
+
+test("a switch keeps its knob at its end at twice the size", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  const toggle = page.getByRole("switch", { checked: true }).first();
+  await expect(toggle).toBeVisible();
+  const gaps = () =>
+    toggle.evaluate((element) => {
+      const track = element.getBoundingClientRect();
+      const knob = element.firstElementChild?.getBoundingClientRect();
+      return knob && Math.round(track.right - knob.right);
+    });
+  const gap = await gaps();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  expect(await gaps()).toBe(gap);
 });
 
 test("a very long word in a title stays on the book page", async ({ page }) => {

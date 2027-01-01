@@ -17,7 +17,7 @@ export function Switch({
   return (
     <Primitive.Root
       className={cn(
-        "relative inline-flex h-[29px] w-12 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-control transition-colors data-[state=checked]:bg-accent forced-colors:data-[state=checked]:bg-[Highlight] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
+        "relative inline-flex h-[29px] w-[48px] shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-control transition-colors data-[state=checked]:bg-accent forced-colors:data-[state=checked]:bg-[Highlight] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
         className,
       )}
       {...props}

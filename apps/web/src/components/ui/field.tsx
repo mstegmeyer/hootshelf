@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn";
 
-export const labelClass = "font-semibold text-sm leading-[18px]";
+export const labelClass = "font-semibold text-sm leading-tight";
 
 /** What every field shares; its height is up to the field. */
 export const fieldClass =

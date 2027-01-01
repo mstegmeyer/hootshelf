@@ -152,7 +152,7 @@ export function PageEdge({
 
   return (
     <div className="@container flex flex-col">
-      <div className="flex h-11 items-center font-semibold text-[15px] tabular-nums leading-[22px] max-md:text-base md:h-9 pointer-coarse:text-base">
+      <div className="flex h-11 items-center font-semibold text-[15px] tabular-nums leading-snug max-md:text-base md:h-9 pointer-coarse:text-base">
         <span className="shrink-0 whitespace-pre">
           {before}
           {inTime ? (
