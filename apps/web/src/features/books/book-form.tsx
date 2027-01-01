@@ -228,7 +228,7 @@ export function BookForm({
           name="narrators"
           defaultValue={initialValues.narrators?.join(", ")}
         />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-3">
           <Field
             label={t("form.pages")}
             name="pageCount"

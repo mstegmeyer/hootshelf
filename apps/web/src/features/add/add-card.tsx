@@ -382,6 +382,8 @@ export function AddCard({
     const details = input?.closest("details");
     if (details) details.open = true;
     input?.focus();
+    // Room for the reason under it, which the footer would hide.
+    input?.scrollIntoView({ block: "center" });
   };
   const submit = (next: BookFormValues) => {
     const wrong = wrongIn(next);
