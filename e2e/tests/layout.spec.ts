@@ -82,6 +82,10 @@ test("the small text is in Hanken Grotesk, with figures of one width", async ({
   page,
 }) => {
   await page.goto("/setup");
+  await expect(page.locator("body")).toHaveCSS(
+    "font-family",
+    /^"?Hanken Grotesk Variable"?,/,
+  );
   const { loaded, widths } = await page.evaluate(async () => {
     const weights = [400, 500, 600];
     const faces = await Promise.all(
@@ -107,6 +111,36 @@ test("the small text is in Hanken Grotesk, with figures of one width", async ({
   });
   expect(loaded).toBe(true);
   expect(widths).toEqual([1, 1, 1]);
+});
+
+// Hanken Grotesk has a few Greek letters, such as π. Used for those alone, it
+// would set one name in two fonts.
+test("a Greek or Cyrillic name is in the system's font as a whole", async ({
+  page,
+}) => {
+  await page.goto("/setup");
+  const names = ["Παπαδόπουλος", "Δημήτρης", "Ωμέγα", "Щербакова"];
+  const widthsIn = (fontFamily: string) =>
+    page.evaluate(
+      async ({ names, fontFamily }) => {
+        await document.fonts.load(
+          "100px Hanken Grotesk Variable",
+          names.join(""),
+        );
+        const name = document.body.appendChild(document.createElement("span"));
+        name.style.position = "absolute";
+        name.style.fontSize = "100px";
+        name.style.fontFamily = fontFamily;
+        return names.map((text) => {
+          name.textContent = text;
+          return `${text} ${name.getBoundingClientRect().width.toFixed(1)}`;
+        });
+      },
+      { names, fontFamily },
+    );
+  expect(await widthsIn("inherit")).toEqual(
+    await widthsIn("system-ui, sans-serif"),
+  );
 });
 
 /** The phone page must fit its width: nothing may push it sideways. */

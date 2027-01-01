@@ -1,14 +1,50 @@
 @import "tailwindcss";
 
 /*
+ * The package's own stylesheet adds a few Greek letters, such as π, and a name
+ * would be in two fonts. Without them, Greek and Cyrillic words are in the
+ * system's font as a whole.
+ */
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-ext-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1CD-1D4, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237, U+259, U+272, U+2C7, U+2DD, U+2F5-2F6, U+300-301, U+303-304, U+306-309, U+30B-30C, U+31B, U+323, U+326-328, U+1E20-1E21, U+1E44-1E45, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB, U+20B1, U+20B3-20B4, U+20B8, U+20BD;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-vietnamese-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+/*
  * Shown until Hanken Grotesk has loaded. Arial is as wide, the system's font is
- * not, and lines would break anew. Only for the letters that Hanken Grotesk
- * has: Greek and Cyrillic ones stay in the system's font.
+ * not, and lines would break anew. Only its spaces are wider, hence the 99%.
  */
 @font-face {
   font-family: "Hanken Grotesk Stand-in";
   src: local("Arial");
-  unicode-range: U+20-17F, U+2013-2026;
+  size-adjust: 99%;
+  unicode-range:
+    U+20-17E, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
 }
 
 @theme {
