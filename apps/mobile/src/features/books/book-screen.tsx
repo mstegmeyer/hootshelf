@@ -5,72 +5,46 @@ import {
   useNavigation,
   usePathname,
 } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import {
-  Alert,
-  type HostInstance,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
 import { noteLookedAt } from "../../data/looked-at.ts";
-import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { useGenreName } from "../genres/genre-name.ts";
 import {
   showNarratorInLibrary,
   showSeriesInLibrary,
 } from "../library/library-query.ts";
 import { BookLoans } from "../loans/book-loans.tsx";
 import { BookMarks } from "../marks/book-marks.tsx";
-import { SharedHighlights } from "../marks/shared-highlights.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
-import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
+import { YourReading } from "../reading/book-reading.tsx";
 import { takeGone } from "../reading/take-back.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { openLibrary } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
-import { HeldRow } from "../shell/held-row.tsx";
-import {
-  largeTextScale,
-  readableColumn,
-  twoColumnMinWidth,
-} from "../shell/layout.ts";
+import { readableColumn, twoColumnMinWidth } from "../shell/layout.ts";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
-import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
-import { saveChange } from "../sync/save-change.ts";
 import { BookCover } from "./book-cover.tsx";
-import { isbnText, shownRows } from "./book-details.ts";
 import { CopiesAndFiles } from "./copies-and-files.tsx";
 import { CoverPencil } from "./cover-pencil.tsx";
 import { useDescription } from "./description.tsx";
+import { Details } from "./details.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
-import {
-  dropCopies,
-  removalOf,
-  useHoldBook,
-  useIsLeaving,
-  useIsUploading,
-} from "./hold-removal.ts";
+import { useIsLeaving } from "./hold-removal.ts";
 import { OpenActions } from "./open-actions.tsx";
-import { heldBook } from "./removal.ts";
-import { Section } from "./section.tsx";
-import { sourceNames } from "./source-names.ts";
+import { RemoveBook } from "./remove-book.tsx";
+import { WhatOthersThink } from "./what-others-think.tsx";
 
 /**
  * A book of the Library, read from the phone's copy: its header with the
@@ -150,8 +124,7 @@ export function BookPage({
   const yourReading = <YourReading book={book} onLeave={onLeave} />;
   const household = (
     <>
-      <HouseholdReading book={book} />
-      <SharedHighlights bookId={book.id} />
+      <WhatOthersThink book={book} />
       <BookMarks book={book} />
     </>
   );
@@ -393,153 +366,12 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
   );
 }
 
-function Details({ book }: { book: BookDetail }) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["books", "genres"]);
-  const format = useFormat();
-  const genreName = useGenreName();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale > largeTextScale;
-  const rows = shownRows([
-    [t("genres:genre"), book.genre ? genreName(book.genre) : null],
-    [t("details.isbn"), isbnText(book.isbns)],
-    [
-      t("details.added"),
-      book.createdBy
-        ? t("details.addedBy", {
-            date: format.date(book.createdAt),
-            name: book.createdBy.name,
-          })
-        : format.date(book.createdAt),
-    ],
-    [
-      t("details.metadata"),
-      book.sources.length > 0
-        ? format.list(sourceNames(t, book.sources))
-        : t("details.manual"),
-    ],
-  ]);
-
-  return (
-    <Section title={t("details.title")}>
-      <View style={styles.details}>
-        {rows.map(([label, value]) => (
-          <View
-            key={label}
-            style={stacked ? styles.detailStacked : styles.detail}
-          >
-            <Text
-              style={stacked ? styles.detailLabelStacked : styles.detailLabel}
-            >
-              {label}
-            </Text>
-            <Text
-              style={[styles.detailValue, stacked && styles.detailValueStacked]}
-            >
-              {value}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </Section>
-  );
-}
-
-/**
- * "Remove from library": removes the book with all its copies and files,
- * offline too. As on the web, it asks only when files are deleted with it, and
- * otherwise offers "Undo", also here for whoever opens the book again. A book
- * somebody has read or borrowed stays in the reading histories.
- */
-function RemoveBook({
-  book,
-  onLeave,
-}: {
-  book: BookDetail;
-  onLeave: () => void;
-}) {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["books", "common"]);
-  const format = useFormat();
-  const hold = useHoldBook();
-  const isUploading = useIsUploading(book.id);
-  const button = useRef<HostInstance>(null);
-  const copies = book.copies.length;
-  const ebook = book.files.some((file) => file.format !== "audio");
-  const audiobook = book.files.some((file) => file.format === "audio");
-  const what = [
-    copies > 0 && t("remove.copies", { count: copies }),
-    ebook && t("remove.ebooks", { count: 1 }),
-    audiobook && t("remove.audiobooks", { count: 1 }),
-  ].filter((part): part is string => Boolean(part));
-  const summary = [
-    t("remove.summary", { count: 1 }),
-    what.length > 0 && t("remove.with", { what: format.list(what) }),
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  const tellLent = () =>
-    showSnackbar({
-      message: t("remove.lent", { title: book.title }),
-      tone: "error",
-    });
-  const remove = () => {
-    const refused = saveChange((db, actor) =>
-      removeBooks(db, actor, removalOf(book)),
-    );
-    if (refused === "copy_lent") return tellLent();
-    // Removed, or already gone from the copy.
-    dropCopies(book);
-    onLeave();
-  };
-  const confirm = () =>
-    Alert.alert(
-      t("remove.title", { count: 1 }),
-      `${summary}\n\n${t("remove.history")}`,
-      [
-        { text: t("common:form.cancel"), style: "cancel" },
-        { text: t("remove.submit"), style: "destructive", onPress: remove },
-      ],
-    );
-
-  const asks = book.files.length > 0;
-  const press = () => {
-    if (book.copies.some((copy) => copy.loan)) return tellLent();
-    if (asks) return confirm();
-    hold(book);
-    onLeave();
-  };
-
-  return (
-    <HeldRow
-      held={heldBook(book.id)}
-      label={t("copies.removedBook", { title: book.title })}
-      nameRef={button}
-    >
-      <View style={styles.remove}>
-        <TextButton
-          ref={button}
-          label={t(asks ? "remove.action" : "remove.actionNow")}
-          danger
-          disabled={isUploading}
-          onPress={press}
-        />
-        {isUploading && (
-          <Text style={styles.hint}>{t("ebook.staysMeanwhile")}</Text>
-        )}
-      </View>
-    </HeldRow>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { padding: 16, gap: 24 },
     singleColumn: { ...readableColumn, gap: 24 },
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
     column: { flex: 1, gap: 24 },
-    remove: { alignItems: "flex-start" },
     paneButtons: { flexDirection: "row", justifyContent: "flex-end" },
     headerBlock: { gap: 16 },
     header: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
@@ -569,35 +401,12 @@ const themedStyles = themed((colors) =>
     fact: { flexDirection: "row", alignItems: "center", gap: 4 },
     facts: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     pressed: { opacity: 0.5 },
-    details: { gap: 8 },
-    detail: { flexDirection: "row", gap: 16 },
-    detailLabel: {
-      width: 110,
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.inkMuted,
-    },
-    detailStacked: { gap: 2 },
-    detailLabelStacked: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.inkMuted,
-    },
-    detailValueStacked: { flex: 0 },
-    detailValue: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.ink,
-      fontVariant: ["tabular-nums"],
-    },
     notFound: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
       padding: 24,
     },
-    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     muted: {
       fontSize: 14,
       lineHeight: 20,
