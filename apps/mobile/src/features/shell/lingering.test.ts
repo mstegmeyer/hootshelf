@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { keepPlaces } from "./lingering-places.ts";
+import { drawnRows, keepPlaces } from "./lingering-places.ts";
 
 const key = (item: string) => item;
 const shown = (...items: string[]) =>
@@ -20,4 +20,11 @@ test("the first row and several in a row stay where they were", () => {
     { item: "b", gone: true },
     { item: "c", gone: false },
   ]);
+});
+
+test("rows that come in while a finger is down wait", () => {
+  const known = new Set(["a", "c"]);
+  expect(drawnRows(["a", "b", "c"], known, key)).toEqual(["a", "c"]);
+  expect(drawnRows(["b", "c"], known, key)).toEqual(["c"]);
+  expect(drawnRows(["a", "b"], null, key)).toEqual(["a", "b"]);
 });

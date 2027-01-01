@@ -19,3 +19,12 @@ export function keepPlaces<T>(
   }
   return result;
 }
+
+/** `rows` without those that are not `known`; all of them without `known`. */
+export function drawnRows<T>(
+  rows: T[],
+  known: Set<string> | null,
+  keyOf: (item: T) => string,
+) {
+  return known ? rows.filter((row) => known.has(keyOf(row))) : rows;
+}

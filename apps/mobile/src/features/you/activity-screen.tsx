@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   AccessibilityInfo,
   Alert,
+  type GestureResponderEvent,
   type HostInstance,
   Pressable,
   StyleSheet,
@@ -46,6 +47,7 @@ import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { lingerMs, useLingering } from "../shell/lingering.ts";
+import { drawnRows } from "../shell/lingering-places.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { Arc } from "../shell/ring.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -92,7 +94,13 @@ export function ActivityScreen() {
     ],
     [activities, transfers],
   );
-  const shown = useLingering(rows, keyOf);
+  // A row that comes in would move the others under a finger.
+  const [known, setKnown] = useState<Set<string> | null>(null);
+  const drawn = useMemo(() => drawnRows(rows, known, keyOf), [rows, known]);
+  const shown = useLingering(drawn, keyOf);
+  const touchEnded = (event: GestureResponderEvent) => {
+    if (event.nativeEvent.touches.length === 0) setKnown(null);
+  };
   const reachable = useServerReachable();
   // Only what was added from here, not what the scanner added before.
   const [countBefore] = useState(() => getAdded().count);
@@ -128,7 +136,14 @@ export function ActivityScreen() {
           </Toolbar.Button>
         </Toolbar>
       )}
-      <PageScroll contentContainerStyle={styles.content}>
+      <PageScroll
+        contentContainerStyle={styles.content}
+        onTouchStart={() =>
+          setKnown((last) => last ?? new Set(rows.map(keyOf)))
+        }
+        onTouchEnd={touchEnded}
+        onTouchCancel={touchEnded}
+      >
         {added.count > countBefore && added.message && (
           <Text style={styles.added}>{added.message}</Text>
         )}
