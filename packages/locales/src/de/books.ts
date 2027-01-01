@@ -52,7 +52,6 @@ export default {
     },
     field: "Titel, Autor oder ISBN",
     details: "Genre, Reihe und Ausgabe",
-    detailsWithoutSeries: "Genre und Ausgabe",
     noneSet: "Nichts festgelegt",
     inYourLibrary: "In deiner Bibliothek",
     thisBookIs: "Dieses Buch ist",

@@ -1,78 +1,98 @@
 import { fold } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   type ComponentProps,
-  type ReactNode,
+  useEffect,
   useState,
   useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, StyleSheet } from "react-native";
+import { ActivityIndicator } from "react-native";
+import { getToAdd } from "../../data/to-add.ts";
+import { localDb } from "../../local-db.ts";
 import {
   lookupIsbn,
   searchCatalogues,
   useAddBook,
 } from "../books/add-book-flow.ts";
-import { AddBookSheet } from "../books/add-book-sheet.tsx";
+import { toOwnership } from "../scan/destination.ts";
 import { KeepForLater } from "../scan/offline-isbn.tsx";
-import { Unreachable } from "../server/call.ts";
-import { readableColumn } from "../shell/layout.ts";
-import { ModalScroll } from "../shell/modal-scroll.tsx";
-import { Toolbar } from "../shell/toolbar";
+import { errorCode, Unreachable } from "../server/call.ts";
 import { AddCard } from "./add-card.tsx";
 import { bookKey, isAdding, subscribeAdding } from "./adding.ts";
+import { FileScreen } from "./file-screen.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { handedCandidate } from "./open-add-card.ts";
-
-type Params = {
-  card?: string;
-  lookupIsbn?: string;
-  title?: string;
-  tab?: string;
-  entry?: string;
-  own?: string;
-  locationId?: string;
-};
+import { type AddParams, opens } from "./opens.ts";
+import { Waiting } from "./waiting.tsx";
 
 /**
- * The card for a book that is found: handed over by `openAddCard`, or looked up
- * by `lookupIsbn` or `title`. Everything else, and a book no catalogue finds,
- * is the sheet's.
+ * `/add-book`: the card of a book handed over by `openAddCard` or looked up by
+ * `lookupIsbn` or `title`; `tab` "upload" starts with a file, "manual" with a
+ * card to type into, as do `isbn`, which no catalogue knew, and `entry`, a
+ * book of the "To add" list. `own` is "borrowed" for a book somebody lent us,
+ * `locationId` the place to start with. With nothing of all that, it is Find.
  */
 export function AddScreen() {
-  const params = useLocalSearchParams<Params>();
+  const params = useLocalSearchParams<AddParams>();
   const [handed] = useState(() =>
     params.card ? handedCandidate() : undefined,
   );
+  // Read once: the entry leaves the list when its book is added.
+  const [entry] = useState(() =>
+    params.entry ? getToAdd(localDb, Number(params.entry)) : null,
+  );
+  const { own, locationId } = params;
   if (handed) {
-    return (
-      <Card found={handed} own={params.own} locationId={params.locationId} />
-    );
+    return <Card found={handed} own={own} locationId={locationId} />;
   }
-  if ((params.lookupIsbn || params.title) && !params.tab && !params.entry) {
-    return <LookedUp {...params} />;
-  }
-  return <AddBookSheet />;
+  const shows = opens(params, entry?.isbn13);
+  if (shows.kind === "file") return <FileScreen locationId={locationId} />;
+  if (shows.kind === "lookup") return <LookedUp {...params} />;
+  if (shows.kind === "find") return <ToFind own={own} />;
+  return (
+    <AddCard
+      start={{ byHand: shows.values }}
+      entry={
+        entry
+          ? { seq: entry.seq, ownership: toOwnership(entry.destination) }
+          : undefined
+      }
+      own={own}
+      locationId={locationId}
+    />
+  );
 }
 
 /** The card, once the same book is not on its way any more. */
-function Card(props: ComponentProps<typeof AddCard>) {
-  const key = bookKey(props.found);
+function Card({
+  found,
+  ...props
+}: Omit<ComponentProps<typeof AddCard>, "start"> & {
+  found: NonNullable<ReturnType<typeof handedCandidate>>;
+}) {
+  const key = bookKey(found);
   const adding = useSyncExternalStore(subscribeAdding, () => isAdding(key));
   // Not for what this card sends itself, which is under way only later.
   const [waits] = useState(adding);
   if (waits && adding) {
     return (
       <Waiting>
-        <ActivityIndicator accessibilityLabel={props.found.title} />
+        <ActivityIndicator accessibilityLabel={found.title} />
       </Waiting>
     );
   }
-  return <AddCard {...props} />;
+  return <AddCard {...props} start={{ candidate: found }} />;
 }
 
-function LookedUp({ lookupIsbn: isbn, title = "", own, locationId }: Params) {
+function LookedUp({
+  lookupIsbn: isbn,
+  title = "",
+  own,
+  locationId,
+}: AddParams) {
+  const { t } = useTranslation("books");
   const found = useQuery({
     queryKey: ["add-card", isbn, title],
     queryFn: async () => {
@@ -88,34 +108,41 @@ function LookedUp({ lookupIsbn: isbn, title = "", own, locationId }: Params) {
     return <Card found={found.data} own={own} locationId={locationId} />;
   }
   const offline = isbn && found.error instanceof Unreachable;
-  if (!found.isPending && !offline) return <AddBookSheet />;
+  if (found.isPending || offline) {
+    return (
+      <Waiting>
+        {offline ? (
+          <Keep isbn13={isbn} own={own} locationId={locationId} />
+        ) : (
+          <ActivityIndicator />
+        )}
+      </Waiting>
+    );
+  }
+  // Several books may be meant by a title: Find lists them.
+  if (!isbn) return <ToFind own={own} q={title} />;
+  const code = errorCode(found.error);
   return (
-    <Waiting>
-      {offline ? (
-        <Keep isbn13={isbn} own={own} locationId={locationId} />
-      ) : (
-        <ActivityIndicator />
-      )}
-    </Waiting>
+    <AddCard
+      start={{ byHand: { isbns: [isbn] } }}
+      notice={
+        code === "metadata_not_found"
+          ? t("lookup.notFound")
+          : t("lookup.unavailable")
+      }
+      own={own}
+      locationId={locationId}
+    />
   );
 }
 
-/** The modal while there is no card yet. */
-function Waiting({ children }: { children: ReactNode }) {
-  const { t } = useTranslation(["books", "common"]);
-  return (
-    <>
-      <Stack.Screen options={{ title: t("add.title") }} />
-      <Toolbar placement="left">
-        <Toolbar.Button onPress={() => router.back()}>
-          {t("common:form.cancel")}
-        </Toolbar.Button>
-      </Toolbar>
-      <ModalScroll contentContainerStyle={styles.content}>
-        {children}
-      </ModalScroll>
-    </>
-  );
+/** Closes the modal for Find, which finds a book and adds a new one. */
+function ToFind({ own, q }: { own?: string; q?: string }) {
+  useEffect(() => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate({ pathname: "/find", params: { own, q } });
+  }, [own, q]);
+  return null;
 }
 
 /** An ISBN can wait for the server on the "To add" list. */
@@ -142,7 +169,3 @@ function Keep({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16, ...readableColumn },
-});

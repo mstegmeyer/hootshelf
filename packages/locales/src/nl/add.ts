@@ -34,6 +34,13 @@ const add = {
     series: "Reeks",
     position: "Nummer in de reeks",
   },
+  byHand: {
+    noTitle: "Geef het boek eerst een titel.",
+  },
+  file: {
+    goesWith: "{{name}} hoort bij {{title}}",
+    dropped: "{{name}} is niet toegevoegd",
+  },
   button: {
     place: "Toevoegen aan {{place}}",
     library: "Toevoegen aan je bibliotheek",

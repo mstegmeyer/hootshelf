@@ -115,7 +115,12 @@ const pieceBytes = 8 * 1024 * 1024;
  * where the system sends it, so that no more than one piece is in memory.
  * Errors as `callServer`.
  */
-export async function sendUpload(file: File, name = file.name) {
+export async function sendUpload(
+  file: File,
+  name = file.name,
+  /** Told how much of it the server holds, from 0 to 1. */
+  onProgress?: (share: number) => void,
+) {
   const { id } = await callServer((api) => api.uploads.$post({ json: {} }));
   const total = file.size;
   const handle = total > pieceBytes ? file.open(FileMode.ReadOnly) : null;
@@ -137,6 +142,7 @@ export async function sendUpload(file: File, name = file.name) {
           },
         );
         offset = held.size;
+        onProgress?.(offset / total);
       } finally {
         if (piece !== file && piece.exists) piece.delete();
       }

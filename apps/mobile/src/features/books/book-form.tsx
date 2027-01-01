@@ -79,8 +79,11 @@ export function useBookForm(initialValues: Partial<BookPayload>) {
 
 export function BookFormFields({
   form,
+  withHead = true,
 }: {
   form: ReturnType<typeof useBookForm>;
+  /** False where title and authors are asked for elsewhere. */
+  withHead?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   const styles = useThemed(themedStyles);
@@ -113,26 +116,30 @@ export function BookFormFields({
 
   return (
     <View style={styles.form}>
-      <Field
-        label={t("form.title")}
-        required
-        value={values.title}
-        onChangeText={(title) => change({ title })}
-        maxLength={500}
-      />
+      {withHead && (
+        <Field
+          label={t("form.title")}
+          required
+          value={values.title}
+          onChangeText={(title) => change({ title })}
+          maxLength={500}
+        />
+      )}
       <Field
         label={t("form.subtitle")}
         value={values.subtitle}
         onChangeText={(subtitle) => change({ subtitle })}
         maxLength={500}
       />
-      <Field
-        label={t("form.authors")}
-        hint={t("form.authorsHint")}
-        value={values.authors}
-        onChangeText={(authors) => change({ authors })}
-        autoCorrect={false}
-      />
+      {withHead && (
+        <Field
+          label={t("form.authors")}
+          hint={t("form.authorsHint")}
+          value={values.authors}
+          onChangeText={(authors) => change({ authors })}
+          autoCorrect={false}
+        />
+      )}
       {hasNarrators && (
         <Field
           label={t("form.narrators")}

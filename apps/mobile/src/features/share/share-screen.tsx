@@ -224,7 +224,7 @@ function ShareContent({
   const openManual = (isbn?: string) => {
     router.replace({
       pathname: "/add-book",
-      params: isbn ? { isbn } : {},
+      params: isbn ? { isbn } : { tab: "manual" },
     });
   };
 

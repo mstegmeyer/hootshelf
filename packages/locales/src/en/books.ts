@@ -50,7 +50,6 @@ const books = {
     },
     field: "Title, author or ISBN",
     details: "Genre, series and edition",
-    detailsWithoutSeries: "Genre and edition",
     noneSet: "None set",
     inYourLibrary: "In your library",
     thisBookIs: "This book is",

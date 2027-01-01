@@ -52,7 +52,6 @@ export default {
     },
     field: "Titel, auteur of ISBN",
     details: "Genre, reeks en editie",
-    detailsWithoutSeries: "Genre en editie",
     noneSet: "Niets ingevuld",
     inYourLibrary: "In je bibliotheek",
     thisBookIs: "Dit boek is",
