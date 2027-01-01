@@ -102,36 +102,36 @@ test("a press at the very edge of a button counts", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Add a genre" })).toBeVisible();
 });
 
-test("of several buttons only the pressed one works, and none sends again", async ({
+test("beside a button that works the other one waits, and none sends again", async ({
   page,
 }) => {
   await setupAdmin(page);
-  for (const name of ["KOReader", "Moon+ Reader"]) {
-    const res = await page.request.post("/api/v1/account/app-passwords", {
-      data: { name },
-    });
-    expect(res.status()).toBe(201);
-  }
+  const res = await page.request.post("/api/v1/account/app-passwords", {
+    data: { name: "KOReader" },
+  });
+  expect(res.status()).toBe(201);
   await page.goto("/settings/apps");
-  const revoke = (name: string) =>
-    page
-      .getByRole("listitem")
-      .filter({ hasText: name })
-      .getByRole("button", { name: "Revoke" });
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "KOReader" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  const question = page.getByRole("dialog", { name: "Revoke “KOReader”?" });
+  const revoke = question.getByRole("button", { name: "Revoke" });
+  const cancel = question.getByRole("button", { name: "Cancel" });
   const { sent, release } = await holdChanges(page, "**/app-passwords/*");
 
-  await revoke("KOReader").press("Enter");
-  await expect(revoke("KOReader")).toHaveAttribute("aria-busy", "true");
-  await expect(revoke("KOReader")).toBeFocused();
-  await expect(revoke("Moon+ Reader")).toHaveAttribute("aria-disabled", "true");
-  await expect(revoke("Moon+ Reader")).not.toHaveAttribute("aria-busy");
-  await revoke("Moon+ Reader").press("Enter");
-  await expect(revoke("Moon+ Reader")).toBeFocused();
-  await revoke("KOReader").click({ force: true });
+  await revoke.press("Enter");
+  await expect(revoke).toHaveAttribute("aria-busy", "true");
+  await expect(revoke).toBeFocused();
+  await expect(cancel).toHaveAttribute("aria-disabled", "true");
+  await expect(cancel).not.toHaveAttribute("aria-busy");
+  await cancel.press("Enter");
+  await expect(question).toBeVisible();
+  await revoke.click({ force: true });
 
   release();
-  await expect(revoke("KOReader")).toHaveCount(0);
-  await expect(revoke("Moon+ Reader")).toBeEnabled();
+  await expect(question).toHaveCount(0);
   expect(sent).toEqual(["DELETE"]);
 });
 
