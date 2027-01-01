@@ -1,5 +1,9 @@
 import { formatPath } from "@hootshelf/core";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutGrid, List, Search } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -34,6 +38,7 @@ import {
 } from "./search";
 import { SelectionBar } from "./selection-bar";
 import { withSeriesGaps } from "./series-gaps";
+import { SettlingBooks } from "./settling-books";
 import { useLibrarySelection } from "./use-library-selection";
 
 const viewKey = "library.view";
@@ -59,16 +64,23 @@ export function LibraryPage() {
     localStorage.setItem(viewKey, next);
     setView(next);
   };
-  const isDesktop = useDesktop();
+  const asList = useDesktop() && view === "list";
+  const BookView = asList ? BookList : BookGrid;
 
   const summary = useQuery(summaryQuery);
   const counts = summary.data ?? { books: 0, locations: 0, lentOut: 0 };
   const { data: locations = [] } = useQuery(locationsQuery);
-  const books = useInfiniteQuery(libraryQuery(filters));
+  const books = useInfiniteQuery({
+    ...libraryQuery(filters),
+    placeholderData: keepPreviousData,
+  });
+  /** Those of the books in sight, until the new ones are there. */
+  const shownFilters = books.data?.pages[0]?.filters ?? filters;
+  const hasMore = Boolean(books.data?.pages.at(-1)?.nextCursor);
   const { has } = useHeld();
-  const items = (books.data?.pages ?? [])
-    .flatMap((page) => page.items)
-    .filter((item) => !has(heldBook(item.id)));
+  const loaded = (books.data?.pages ?? []).flatMap((page) => page.items);
+  const items = loaded.filter((item) => !has(heldBook(item.id)));
+  const held = loaded.filter((item) => has(heldBook(item.id)));
   const total = books.data?.pages[0]?.total ?? 0;
 
   const sentinel = useRef<HTMLDivElement>(null);
@@ -89,10 +101,12 @@ export function LibraryPage() {
   // Filters, sort and view only help once the household has a book: a search
   // with no matches keeps them.
   const hasBooks = summary.data?.books !== 0;
-  const selectedLocation = locations.find((n) => n.id === filters.location);
-  const selectedSeries = allSeries.find((s) => s.id === filters.series);
+  const selectedLocation = locations.find(
+    (n) => n.id === shownFilters.location,
+  );
+  const selectedSeries = allSeries.find((s) => s.id === shownFilters.series);
   const selecting = useLibrarySelection(items);
-  const seriesEntries = showSeriesGaps(filters, hasNextPage)
+  const seriesEntries = showSeriesGaps(shownFilters, hasMore)
     ? withSeriesGaps(items)
     : undefined;
 
@@ -105,7 +119,7 @@ export function LibraryPage() {
             {summaryText(
               t,
               counts,
-              books.isSuccess && isNarrowed(filters) ? total : undefined,
+              books.isSuccess && isNarrowed(shownFilters) ? total : undefined,
             )}
             {counts.lentOut > 0 && (
               <>
@@ -178,26 +192,26 @@ export function LibraryPage() {
         <QueryError error={books.error} onRetry={() => void books.refetch()} />
       )}
 
-      {books.isSuccess && items.length === 0 && !hasNextPage && (
+      {books.isSuccess && items.length === 0 && !hasMore && (
         <EmptyState>
-          {hasFilters(filters) ? (
+          {hasFilters(shownFilters) ? (
             <>
               <p>{t("noMatches")}</p>
               <div className="mt-2 flex flex-col items-center gap-2">
                 <Link to="/library" search={{}} className="font-semibold">
                   {t("clearFilters")}
                 </Link>
-                {filters.q && <Suggestions q={filters.q} />}
-                {filters.q && (
+                {shownFilters.q && <Suggestions q={shownFilters.q} />}
+                {shownFilters.q && (
                   <Link
                     to="/library"
                     search={(prev) => ({
                       ...prev,
-                      ...catalogueLookupOf(filters.q ?? ""),
+                      ...catalogueLookupOf(shownFilters.q ?? ""),
                     })}
                     className="font-semibold"
                   >
-                    {t("lookUpInCatalogues", { q: filters.q })}
+                    {t("lookUpInCatalogues", { q: shownFilters.q })}
                   </Link>
                 )}
               </div>
@@ -218,25 +232,27 @@ export function LibraryPage() {
         </EmptyState>
       )}
 
-      {items.length > 0 &&
-        (view === "list" && isDesktop ? (
-          <BookList
+      <SettlingBooks
+        key={asList ? "list" : "grid"}
+        cause={
+          books.data &&
+          JSON.stringify([shownFilters, held.map((item) => item.id)])
+        }
+        outdated={books.isPlaceholderData}
+      >
+        {items.length > 0 && (
+          <BookView
             items={items}
             entries={seriesEntries}
-            showSeriesPosition={Boolean(filters.series)}
+            showSeriesPosition={Boolean(shownFilters.series)}
             selection={selecting.selection}
+            busy={books.isPlaceholderData}
           />
-        ) : (
-          <BookGrid
-            items={items}
-            entries={seriesEntries}
-            showSeriesPosition={Boolean(filters.series)}
-            selection={selecting.selection}
-          />
-        ))}
+        )}
+      </SettlingBooks>
 
       <div ref={sentinel} />
-      {(items.length > 0 || hasNextPage) && (
+      {(items.length > 0 || hasMore) && (
         <div className="mt-6 flex flex-col items-center gap-3">
           <p
             aria-live="polite"
@@ -244,10 +260,15 @@ export function LibraryPage() {
           >
             {t("shown", { shown: items.length, total })}
           </p>
-          <LoadMore list={books}>{t("loadMore")}</LoadMore>
+          <LoadMore
+            list={{ hasNextPage: hasMore, isFetchingNextPage, fetchNextPage }}
+            blocked={books.isPlaceholderData}
+          >
+            {t("loadMore")}
+          </LoadMore>
         </div>
       )}
-      {books.isSuccess && !hasNextPage && <LibraryLines filters={filters} />}
+      {books.isSuccess && !hasMore && <LibraryLines filters={shownFilters} />}
       {selecting.active && (
         <>
           {/* Room to scroll the last books out from under the bar. */}

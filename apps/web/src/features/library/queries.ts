@@ -10,12 +10,15 @@ import { apiFilters, type LibraryFilters } from "./search";
 
 const pageSize = 30;
 
-const fetchPage = (filters: LibraryFilters, cursor?: string) =>
-  unwrap(
+const fetchPage = async (filters: LibraryFilters, cursor?: string) => ({
+  ...(await unwrap(
     api.books.$get({
       query: { ...apiFilters(filters), cursor, limit: String(pageSize) },
     }),
-  );
+  )),
+  /** Kept with the books, which stay in sight while other filters are set. */
+  filters,
+});
 
 type LibraryPage = Awaited<ReturnType<typeof fetchPage>>;
 export type LibraryItem = LibraryPage["items"][number];

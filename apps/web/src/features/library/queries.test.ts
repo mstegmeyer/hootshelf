@@ -15,6 +15,7 @@ it("knows a book as the list that was loaded last shows it", () => {
             ),
             nextCursor: null,
             total: titles.length,
+            filters: { q },
           },
         ],
         pageParams: [undefined],

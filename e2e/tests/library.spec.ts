@@ -470,6 +470,125 @@ test("filtering by location", async ({ page, isMobile }) => {
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
 });
 
+/** Lets the lists of books wait until the returned function is called. */
+async function holdLists(page: Page) {
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/api\/v1\/books\?/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  return answer.resolve;
+}
+
+async function bookInEachPlace(page: Page) {
+  await setupAdmin(page);
+  for (const [title, place] of [
+    ["Dune", "Home"],
+    ["Momo", "Lake house"],
+  ] as const) {
+    const { id } = await createLocation(page, place);
+    await createBook(page, { title, copy: { locationId: id } });
+  }
+}
+
+const placeFilter = (page: Page) =>
+  page.getByRole("button", { name: /^Place/ });
+
+test("the books stay in sight until a filter's answer is there", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library");
+  const list = page.getByRole("list", { name: "Books" });
+  await expect(listed(page)).toHaveText([/Momo/, /Dune/]);
+  await expect(list).not.toHaveAttribute("aria-busy");
+  await page.evaluate(() => {
+    const look = () => {
+      const covers = document.querySelectorAll('[aria-label="Books"] li');
+      if (covers.length === 0) document.body.dataset.wasEmpty = "";
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
+  const answer = await holdLists(page);
+  await choose(placeFilter(page), "Lake house");
+  await expect(page).toHaveURL(/location=/);
+  await expect(list).toHaveAttribute("aria-busy", "true");
+  await expect(list.locator("..")).toHaveCSS("opacity", "0.6");
+  await expect(listed(page)).toHaveText([/Momo/, /Dune/]);
+  await expect(page.getByText("2 books in 2 places")).toBeVisible();
+
+  answer();
+  await expect(listed(page)).toHaveText([/Momo/]);
+  await expect(page.getByText("1 of 2 books")).toBeVisible();
+  await expect(list).not.toHaveAttribute("aria-busy");
+  await expect(list.locator("..")).toHaveCSS("opacity", "1");
+  await expect(page.locator("[data-was-empty]")).toHaveCount(0);
+});
+
+test("the books in sight can be selected and opened while others are on their way", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  const answer = await holdLists(page);
+  await choose(placeFilter(page), "Lake house");
+  await expect(page).toHaveURL(/location=/);
+  await page.getByRole("checkbox", { name: "Momo" }).check();
+  await expect(bar).toContainText("2 selected");
+  answer();
+  await expect(bar).toContainText("1 selected");
+  await bar.getByRole("button", { name: "Cancel" }).click();
+
+  const another = await holdLists(page);
+  await page.getByRole("searchbox").fill("Dune");
+  await expect(page).toHaveURL(/q=Dune/);
+  await page.getByRole("link", { name: /Momo/ }).click();
+  await expect(page.getByRole("heading", { name: "Momo" })).toBeVisible();
+  another();
+});
+
+test("that nothing was found stays until the next answer is there", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library?q=Zauberberg");
+  const nothing = page.getByText("No books match your search and filters.");
+  await expect(nothing).toBeVisible();
+  const answer = await holdLists(page);
+  await page.getByRole("searchbox").fill("Dune");
+  await expect(page).toHaveURL(/q=Dune/);
+  await expect(nothing).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Look up “Zauberberg” in the catalogues" }),
+  ).toBeVisible();
+  answer();
+  await expect(listed(page)).toHaveText([/Dune/]);
+  await expect(nothing).toHaveCount(0);
+});
+
+test("an error takes the place of the books that were in sight", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library");
+  await expect(listed(page)).toHaveCount(2);
+  const lists = /\/api\/v1\/books\?/;
+  await page.route(lists, (route) => route.fulfill({ status: 400 }));
+  await page.getByRole("searchbox").fill("Dune");
+  const error = page.getByRole("alert");
+  await expect(error).toBeVisible();
+  await expect(listed(page)).toHaveCount(0);
+  await page.unroute(lists);
+  await error.getByRole("button", { name: "Try again" }).click();
+  await expect(listed(page)).toHaveText([/Dune/]);
+  await expect(error).toHaveCount(0);
+});
+
 test("more books load while scrolling and come back after visiting one", async ({
   page,
 }) => {
