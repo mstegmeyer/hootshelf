@@ -199,22 +199,21 @@ test("what is no e-book and no audio is named and left out", async ({
   await expect(findWindow(page)).toBeHidden();
 });
 
-test("a member is offered no upload, and a drop does not leave the page", async ({
-  page,
-}) => {
+test("a member gives a file to a book as well", async ({ page }) => {
   await setupAdmin(page);
   const member = await createMember(page);
   await signIn(page.request, member);
   const card = await openFind(page);
   await expect(
-    card.getByRole("option", { name: "Enter a book by hand" }),
+    card.getByRole("option", { name: "Upload files" }),
   ).toBeVisible();
-  await expect(card.getByRole("option", { name: /Upload/ })).toHaveCount(0);
   await card.getByRole("button", { name: "Close" }).click();
 
   await drop(page, [epub("Baudolino")]);
-  await expect(page).toHaveURL(/\/library$/);
-  await expect(card).toBeHidden();
+  await card.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    card.getByRole("heading", { name: /Baudolino.*in your library/ }),
+  ).toBeVisible();
 });
 
 test("many e-books lead to the import of a whole folder", async ({ page }) => {

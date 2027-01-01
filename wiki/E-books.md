@@ -4,7 +4,7 @@ Drop EPUB and PDF files on any page, choose them with "Upload files" or "Upload
 a folder" in **Find or add**, or add one with "Add" and then "An e-book" under
 "Copies and files" on a book's page. A dropped or chosen file opens a card with
 the book it belongs to; you can choose another one, and several files follow one
-another. Only admins can upload. E-books are stored
+another. E-books are stored
 as `<author>/<title>`, or under [names you choose](Files-and-Folders.md), in a
 folder you can sync to an e-reader; the server keeps the names in step when a
 book's details change, and writes title, authors and cover into EPUBs that are

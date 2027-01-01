@@ -1,5 +1,4 @@
 import { normalizeIsbn, parseBookQuery, type Standing } from "@hootshelf/core";
-import { useQuery } from "@tanstack/react-query";
 import {
   type NavigateOptions,
   useBlocker,
@@ -39,7 +38,6 @@ import {
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
 import { useToast } from "../../components/ui/toast";
-import { sessionQuery } from "../../lib/session";
 import { AddCard, type CardStart } from "../add/add-card";
 import { AddedTray } from "../add/added-tray";
 import { droppedFiles, sortDropped } from "../add/dropped-files";
@@ -300,13 +298,10 @@ type FindCard = { wish: boolean } & (
 function useTakeFiles(onStarted: (first: string) => void) {
   const { t, i18n } = useTranslation("add");
   const toast = useToast();
-  const { data: session } = useQuery(sessionQuery);
-  const isAdmin = session?.user.role === "admin";
   const latest = useRef(onStarted);
   latest.current = onStarted;
   return useCallback(
     (files: File[]) => {
-      if (!isAdmin) return;
       const { ebooks, audiobooks, refused } = sortDropped(files);
       if (refused.length > 0) {
         const names = new Intl.ListFormat(i18n.language).format(
@@ -328,7 +323,7 @@ function useTakeFiles(onStarted: (first: string) => void) {
       ];
       if (ids[0]) latest.current(ids[0]);
     },
-    [isAdmin, t, i18n, toast],
+    [t, i18n, toast],
   );
 }
 

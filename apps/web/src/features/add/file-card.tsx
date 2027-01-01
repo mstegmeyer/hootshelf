@@ -1,5 +1,5 @@
 import { extraIsbns } from "@hootshelf/core";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -15,6 +15,7 @@ import { Button } from "../../components/ui/button";
 import { useAction } from "../../components/ui/use-action";
 import { api, unwrap } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
+import { sessionQuery } from "../../lib/session";
 import type { Made } from "../books/add-book-flow";
 import { useBookErrorMessage } from "../books/book-form";
 import type { BookMatch, Candidate } from "../books/queries";
@@ -139,10 +140,12 @@ export function FileCard({
     }),
     press: () => onNext(following.id),
   };
+  const { data: session } = useQuery(sessionQuery);
+  const isAdmin = session?.user.role === "admin";
   const manyEbooks =
     [last.current, ...others].filter((other) => other?.kind === "ebook")
       .length >= 10;
-  const hint = manyEbooks && (
+  const hint = isAdmin && manyEbooks && (
     <p className="text-sm">
       <Link to="/settings/import-ebooks" replace>
         {t("add:file.folderHint")}
