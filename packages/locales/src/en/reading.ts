@@ -219,6 +219,7 @@ const reading = {
     pickUp: "Pick up again",
     empty: "You have not abandoned any books.",
   },
+  changeEntry: "Change your entry",
 };
 
 export default reading;

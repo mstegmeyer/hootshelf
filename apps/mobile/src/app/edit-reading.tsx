@@ -1,1 +1,1 @@
-export { EditReadingSheet as default } from "../features/reading/edit-reading-sheet.tsx";
+export { ReadingEntrySheet as default } from "../features/finish/reading-entry.tsx";

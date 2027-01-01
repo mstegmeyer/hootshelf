@@ -222,4 +222,5 @@ export default {
     pickUp: "Reprendre",
     empty: "Vous n’avez abandonné aucun livre.",
   },
+  changeEntry: "Modifier votre entrée",
 } satisfies Translation<"reading">;

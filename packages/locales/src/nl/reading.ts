@@ -224,4 +224,5 @@ export default {
     pickUp: "Weer oppakken",
     empty: "Je bent met geen enkel boek gestopt.",
   },
+  changeEntry: "Je vermelding wijzigen",
 } satisfies Translation<"reading">;

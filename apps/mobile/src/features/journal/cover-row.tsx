@@ -47,11 +47,14 @@ export function CoverRow({
   books,
   says,
   onOpen,
+  onChange,
 }: {
   books: RowBook[];
   /** What a book's `line` is: a place may need two, a day leaves room for the author. */
   says: "place" | "day";
   onOpen: (bookId: string) => void;
+  /** Changes one's own entry: a long press, and the same for a screen reader. */
+  onChange?: (item: RowBook) => void;
 }) {
   const { fontScale } = useWindowDimensions();
   const { width, cover } = coverCell(
@@ -84,6 +87,7 @@ export function CoverRow({
           placeHeight={2 * textLine * fontScale}
           hasStars={hasStars}
           onOpen={onOpen}
+          onChange={onChange}
         />
       )}
     />
@@ -98,6 +102,7 @@ function CoverCell({
   placeHeight,
   hasStars,
   onOpen,
+  onChange,
 }: {
   item: RowBook;
   width: number;
@@ -107,10 +112,13 @@ function CoverCell({
   /** Whether any book of the row has stars, and each keeps a line for them. */
   hasStars: boolean;
   onOpen: (bookId: string) => void;
+  onChange?: (item: RowBook) => void;
 }) {
   const styles = useThemed(themedStyles);
   const colors = useColors();
   const { t } = useTranslation(["reading", "library", "sync"]);
+  const change = onChange && (() => onChange(item));
+  const changeLabel = t("changeEntry");
   const { book, line, format, rating, waiting } = item;
   const authors = book.authors.join(", ");
   const isPlace = says === "place";
@@ -127,7 +135,12 @@ function CoverCell({
       ]
         .filter(Boolean)
         .join(", ")}
+      accessibilityActions={
+        change && [{ name: changeLabel, label: changeLabel }]
+      }
+      onAccessibilityAction={change && (() => change())}
       onPress={() => onOpen(book.id)}
+      onLongPress={change}
       style={({ pressed }) => [
         styles.cell,
         { width },

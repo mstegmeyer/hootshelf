@@ -224,4 +224,5 @@ export default {
     pickUp: "Riprendi",
     empty: "Non hai abbandonato nessun libro.",
   },
+  changeEntry: "Modifica la tua voce",
 } satisfies Translation<"reading">;

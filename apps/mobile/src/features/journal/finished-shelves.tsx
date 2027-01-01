@@ -71,6 +71,12 @@ function useFinishedShelves(userId: string, year: number) {
   return { months, undated: rest.books.length > 0 ? rest : null };
 }
 
+const changeEntry = ({ key, book }: RowBook) =>
+  router.push({
+    pathname: "/edit-reading",
+    params: { bookId: book.id, readingId: key },
+  });
+
 const monthsShown = 3;
 
 /** The latest months of a year, and the way to all of it. */
@@ -84,6 +90,7 @@ export function FinishedShelves({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["journal", "reading"]);
   const { months, undated } = useFinishedShelves(userId, year);
+  const own = useSession().user?.id === userId;
   return (
     <View style={styles.shelves}>
       {months.length === 0 ? (
@@ -97,6 +104,7 @@ export function FinishedShelves({
             <FinishedShelf
               key={shelf.key}
               shelf={shelf}
+              own={own}
               onOpen={(bookId) => openBook(rootPath.journal, bookId)}
             />
           ))
@@ -121,9 +129,12 @@ export function FinishedShelves({
 function FinishedShelf({
   shelf: { name, books },
   onOpen,
+  own,
 }: {
   shelf: Shelf;
   onOpen: (bookId: string) => void;
+  /** Whether these are one's own, whose entries can be changed. */
+  own: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("journal");
@@ -141,7 +152,12 @@ function FinishedShelf({
           })}
         </Text>
       </View>
-      <CoverRow books={books} says="day" onOpen={onOpen} />
+      <CoverRow
+        books={books}
+        says="day"
+        onOpen={onOpen}
+        onChange={own ? changeEntry : undefined}
+      />
     </View>
   );
 }
@@ -171,6 +187,7 @@ export function FinishedScreen() {
         renderItem={({ item }) => (
           <FinishedShelf
             shelf={item}
+            own={params.userId === myId}
             onOpen={(id) => openFromPage("journal", id)}
           />
         )}
