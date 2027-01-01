@@ -1,4 +1,4 @@
-import { router, useNavigation } from "expo-router";
+import { useNavigation } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -31,6 +31,7 @@ import {
 } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useAnnounce } from "../shell/announce.tsx";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { feel } from "../shell/feel.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
@@ -123,7 +124,7 @@ export function GenreList() {
 
 function showBooks(genreId: string) {
   showGenreInLibrary(genreId);
-  router.dismissTo("/");
+  openLibrary();
 }
 
 /**

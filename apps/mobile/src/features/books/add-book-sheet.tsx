@@ -23,7 +23,7 @@ import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   Field,
   PrimaryButton,
@@ -323,7 +323,7 @@ export function AddBookSheet() {
             onNotRight={(candidate) => openManual(fromEbook(candidate))}
             onOpenBook={(bookId) => {
               router.dismissAll();
-              openBook("/", bookId);
+              openBook(rootPath.library, bookId);
             }}
           >
             {(candidate) => renderCandidateActions(candidate, fromEbook)}

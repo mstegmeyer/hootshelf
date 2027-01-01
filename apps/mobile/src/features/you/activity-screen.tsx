@@ -42,7 +42,7 @@ import {
 import { useDescribeDestination } from "../scan/destination.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useCard } from "../shell/card.ts";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, openLibrary, rootPath } from "../shell/chosen-book.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { readableColumn } from "../shell/layout.ts";
@@ -367,8 +367,8 @@ function Change({
   const book = change.book;
   const open = book
     ? () => {
-        router.dismissTo("/");
-        openBook("/", book.id);
+        openLibrary();
+        openBook(rootPath.library, book.id);
       }
     : undefined;
   const tryAgain =

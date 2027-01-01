@@ -11,6 +11,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { showShelfAt } from "../library/library-view.ts";
 import { ReturnButton } from "../loans/return-button.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
@@ -193,7 +194,7 @@ function PlaceLine({ locationId, path }: { locationId: string; path: string }) {
       hitSlop={{ top: 12, bottom: 12 }}
       onPress={() => {
         showShelfAt(locationId);
-        router.dismissTo("/");
+        openLibrary();
       }}
       style={({ pressed }) => pressed && { opacity: 0.5 }}
     >

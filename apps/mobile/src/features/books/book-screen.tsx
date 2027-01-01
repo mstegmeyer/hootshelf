@@ -34,6 +34,7 @@ import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import {
@@ -327,7 +328,7 @@ function NarratorsLine({ narrators }: { narrators: string[] }) {
           accessibilityLabel={name}
           onPress={() => {
             showNarratorInLibrary(name);
-            router.dismissTo("/");
+            openLibrary();
           }}
           style={({ pressed }) => [styles.narrator, pressed && styles.pressed]}
         >
@@ -358,7 +359,7 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
         showSeriesInLibrary(series.id);
         // Back to the Library's list, also from another tab; beside that
         // list, where the book may be shown, this stays where it is.
-        router.dismissTo("/");
+        openLibrary();
       }}
       style={({ pressed }) => pressed && styles.pressed}
     >

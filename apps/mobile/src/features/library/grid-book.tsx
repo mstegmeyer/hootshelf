@@ -11,7 +11,7 @@ import { lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import {
   type CoverMark,
@@ -43,7 +43,7 @@ export function GridBook({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gridBookLabel(item, mark, t)}
-      onPress={() => openBook("/", item.id)}
+      onPress={() => openBook(rootPath.library, item.id)}
       style={({ pressed }) => pressed && styles.pressed}
     >
       <BookCover

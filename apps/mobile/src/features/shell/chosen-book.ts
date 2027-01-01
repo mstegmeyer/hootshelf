@@ -7,7 +7,7 @@ export type BookTab = "library" | "reading" | "people" | "journal";
 
 /** Where each tab begins; its books open below it, see `bookHref`. */
 export const rootPath: Record<BookTab, string> = {
-  library: "/",
+  library: "/library",
   reading: "/reading",
   people: "/people",
   journal: "/journal",
@@ -30,7 +30,7 @@ export const tabOfPath = (pathname: string): BookTab =>
 
 /** The address of a book's page in a tab, with the book's id. */
 export const bookRoute = (tab: BookTab) =>
-  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
+  new RegExp(`^${rootPath[tab]}/books/([^/]+)$`);
 
 /** The book each tab shows in its pane, kept while the app runs. */
 export function useChosenBook(tab: BookTab) {
@@ -60,6 +60,11 @@ export function setPaneShown(shown: boolean) {
 }
 
 export const isPaneShown = () => paneShown;
+
+/** Back to the Library's list, from wherever the app is. */
+export function openLibrary() {
+  router.dismissTo(rootPath.library);
+}
 
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {

@@ -22,7 +22,7 @@ import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useCard } from "../shell/card.ts";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -401,7 +401,7 @@ function Suggestions({ q, userId }: { q: string; userId: string }) {
         <Pressable
           key={item.id}
           accessibilityRole="button"
-          onPress={() => openBook("/", item.id)}
+          onPress={() => openBook(rootPath.library, item.id)}
           style={({ pressed }) => [
             styles.emptyAction,
             pressed && styles.pressed,

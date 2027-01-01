@@ -45,7 +45,7 @@ export default function TabsLayout() {
             <MiniPlayerRow />
           </NativeTabs.BottomAccessory>
         )}
-        <NativeTabs.Trigger name="(library)">
+        <NativeTabs.Trigger name="library">
           <NativeTabs.Trigger.Icon
             sf={{ default: "books.vertical", selected: "books.vertical.fill" }}
             md="library_books"
