@@ -33,6 +33,7 @@ export function SelectionBar({
   bookIds,
   books,
   from,
+  blocked,
   onSelectAll,
   onDone,
 }: {
@@ -42,6 +43,8 @@ export function SelectionBar({
   books: Removable[];
   /** The location filter: only the copies there or inside move. */
   from?: { id: string; name: string };
+  /** While the books shown are still those of the filter before. */
+  blocked: boolean;
   onSelectAll: () => void;
   /** Leaves selection mode. */
   onDone: () => void;
@@ -95,6 +98,7 @@ export function SelectionBar({
           <div className="order-3 grid w-full grid-cols-3 gap-2 md:order-2 md:flex md:w-auto">
             <Button
               disabled={none}
+              blocked={blocked}
               onClick={() => setDialog("move")}
               className="disabled:opacity-50 max-md:px-2"
             >
@@ -102,6 +106,7 @@ export function SelectionBar({
             </Button>
             <Button
               disabled={none}
+              blocked={blocked}
               onClick={() => setDialog("genre")}
               className="disabled:opacity-50 max-md:px-2"
             >
@@ -109,6 +114,7 @@ export function SelectionBar({
             </Button>
             <Button
               disabled={none}
+              blocked={blocked}
               onClick={remove}
               className="disabled:opacity-50 max-md:px-2"
             >
@@ -122,6 +128,7 @@ export function SelectionBar({
           <div className="order-2 flex md:order-3">
             <Button
               variant="ghost"
+              blocked={blocked}
               onClick={onSelectAll}
               className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink active:bg-on-ink/10"
             >

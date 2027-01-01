@@ -552,6 +552,37 @@ test("the books in sight can be selected and opened while others are on their wa
   another();
 });
 
+test("nothing is done to the selected books of the filter before", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library");
+  const bar = page.getByRole("region", { name: "Selected books" });
+  const press = (name: string) =>
+    bar.getByRole("button", { name, exact: true });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+  const answer = await holdLists(page);
+  await choose(placeFilter(page), "Lake house");
+  await expect(page).toHaveURL(/location=/);
+
+  for (const name of ["Select all shown", "Move…", "Genre…", "Remove"]) {
+    await expect(press(name)).toHaveAttribute("aria-disabled", "true");
+    await press(name).click({ force: true });
+  }
+  await expect(bar).toContainText("1 selected");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(toasts(page)).toBeEmpty();
+  await expect(listed(page)).toHaveCount(2);
+
+  answer();
+  await expect(listed(page)).toHaveText([/Momo/]);
+  await press("Select all shown").click();
+  await expect(bar).toContainText("1 selected");
+  await press("Remove").click();
+  await expect(toasts(page)).toContainText("Momo");
+});
+
 test("that nothing was found stays until the next answer is there", async ({
   page,
 }) => {

@@ -286,6 +286,7 @@ export function LibraryPage() {
                 name: formatPath(selectedLocation.path),
               }
             }
+            blocked={books.isPlaceholderData}
             onSelectAll={selecting.selectAll}
             onDone={selecting.end}
           />
