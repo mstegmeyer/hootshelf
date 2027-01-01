@@ -3,7 +3,7 @@ export function genreGroups<T extends { label: string; bookCount: number }>(
   genres: T[],
   compare: (a: string, b: string) => number,
 ): { used: T[]; unused: T[] } {
-  const sorted = genres.toSorted((a, b) => compare(a.label, b.label));
+  const sorted = [...genres].sort((a, b) => compare(a.label, b.label));
   return {
     used: sorted.filter((genre) => genre.bookCount > 0),
     unused: sorted.filter((genre) => genre.bookCount === 0),

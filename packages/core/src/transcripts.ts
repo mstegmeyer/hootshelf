@@ -132,6 +132,6 @@ function inTrackOrder(
   const ordered =
     new Set(matched).size === tracks.length
       ? matched
-      : stemmed.toSorted((a, b) => byName.compare(a.stem, b.stem));
+      : [...stemmed].sort((a, b) => byName.compare(a.stem, b.stem));
   return ordered.map(({ file }) => file);
 }
