@@ -6,6 +6,7 @@ import { getBook, listLibrary } from "./library.ts";
 import { listLoans } from "./loans.ts";
 import {
   correctReadingStatus,
+  deleteLoan,
   editLoan,
   finishAgain,
   finishBook,
@@ -3573,6 +3574,41 @@ describe("undoing a loan", () => {
     const loanId = lendToNina(h);
     await sync(h.db, h.server);
     expect(await undoLend(h.db, loanId, server(h))).toBe("undone");
+    expect(await onServer(h)).not.toContain(loanId);
+  });
+
+  // A server asked to delete a loan it does not know answers "not found".
+  test("deleting one whose lend waits sends nothing of it", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    h.net.reached = [];
+    expect(await deleteLoan(h.db, loanId, server(h))).toBe(true);
+    await expectSynced(h);
+    expect(h.net.reached.join()).not.toContain("/lent");
+    expect(await onServer(h)).not.toContain(loanId);
+  });
+
+  test("deleting one that has ended takes it off the server", async () => {
+    const h = await returnFirst();
+    expect(await deleteLoan(h.db, h.hobbitLoan, server(h))).toBe(true);
+    expect(await onServer(h)).not.toContain(h.hobbitLoan);
+  });
+
+  test("deleting one that may be on its way sends it first", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    h.net.fault = (request) =>
+      request.url.endsWith("/lent") ? "drop" : undefined;
+    await sync(h.db, h.server);
+    h.net.fault = () => "fail";
+    const remove = vi.fn();
+    expect(await deleteLoan(h.db, loanId, { ...server(h), remove })).toBe(
+      false,
+    );
+    expect(remove).not.toHaveBeenCalled();
+    h.net.fault = () => undefined;
+    expect(await deleteLoan(h.db, loanId, server(h))).toBe(true);
+    expect(waitingCount(h.db)).toBe(0);
     expect(await onServer(h)).not.toContain(loanId);
   });
 
