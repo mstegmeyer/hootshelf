@@ -84,6 +84,7 @@ export function PersonPicker({
   onChange,
   hop = 0,
   chosenRef,
+  onSubmit,
 }: {
   label: string;
   value: PersonChoice | null;
@@ -92,6 +93,8 @@ export function PersonPicker({
   hop?: number;
   /** Set to where the chosen person stands. */
   chosenRef?: Ref<ViewInstance>;
+  /** The return key of the field for a new name. */
+  onSubmit?: () => void;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
@@ -208,6 +211,8 @@ export function PersonPicker({
               onChange({ name });
             }}
             autoFocus={opened}
+            onSubmitEditing={onSubmit}
+            returnKeyType={onSubmit && "done"}
             autoCapitalize="words"
             autoComplete="off"
             autoCorrect={false}
