@@ -23,6 +23,7 @@ Older versions are described on the
 - **Settings** are in tabs on one page and save by themselves.
 - **Find** in the phone apps says of a book you already have where it stands, and adds a book on one short card, with "Undo".
 - **Genres** are changed in their list in the phone apps.
+- **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
@@ -72,7 +73,7 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
-New colours and player, one settings page. Finished? Add stars and a note.
+New player, one settings page. Edit books on their page. Finished? Add stars.
 
 ### App stores: Deutsch
 
@@ -82,7 +83,7 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
+Neuer Player, Seite „Du“. Angaben direkt am Buch ändern. Beendet: Sterne.
 
 ## 1.2.1
 
