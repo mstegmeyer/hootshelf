@@ -23,6 +23,8 @@ Older versions are described on the
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
+- **Find** in the phone apps says of a book you already have where it stands, and adds a book on one short card, with "Undo".
+- **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
@@ -73,9 +75,9 @@ Older versions are described on the
 
 For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
-Today, Library, Journal and People, and one field to find and add books. The Journal shows your year as a shelf of finished books, with lists and goals. Drag the books you want to read into your own order, also offline.
+Today, Library, Journal and People, and one field to find and add books, stacks too. The Journal shows your year as a shelf of finished books, with lists and goals. Drag what you want to read into your own order, also offline.
 
-People: lend with a face and a day. The library shows your shelves: move books and set up places there.
+People: lend with a face and a day. The library shows your shelves: move books and add places there.
 
 New colours and player, one settings page. Finished? Add stars and a note.
 
@@ -83,7 +85,7 @@ New colours and player, one settings page. Finished? Add stars and a note.
 
 Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
-Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen, auch stapelweise. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 

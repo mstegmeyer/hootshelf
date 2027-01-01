@@ -193,6 +193,10 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="scan-place"
+              options={{ ...readerSheet, contentStyle: surface }}
+            />
+            <Stack.Screen
               name="shelf-scan"
               options={{
                 presentation: "fullScreenModal",

@@ -14,8 +14,8 @@ wait on the device and are sent once the server can be reached again:
 - [checking a shelf](Checking-a-Shelf.md) and moving books to another place from
   there.
 
-The ISBN of a book you scan offline waits under "Scans to add" if it is not in
-your library. Everything else needs the server.
+A book you scan offline waits on the scanner's pile and under "Scans to add" if
+it is not in your library. Everything else needs the server.
 
 If somebody adds a copy or a file to a book, or replaces its file, before your
 removal is sent, the book stays in the library, and the app tells you.
