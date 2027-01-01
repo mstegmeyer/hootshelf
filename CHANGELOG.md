@@ -14,6 +14,9 @@ Older versions are described on the
 - **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
 - **Web app:** revoking an app password or an API key asks first, because it stops working at once.
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
+- **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
+- **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
+- **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Web app:** drag the bar or type the number to update the page you have reached, and take it back with Undo.
@@ -29,6 +32,14 @@ Older versions are described on the
 - **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
 - **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
 - **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
+
+### App stores: English
+
+The app asks you less. For ten seconds, "Undo" brings back what you deleted. One press marks a lent book as returned. Buttons show when saving takes a moment, and when something fails, a short message says why. "Not finished yet" keeps your rating and your note.
+
+### App stores: Deutsch
+
+Die App fragt seltener nach. Was du löschst, holst du zehn Sekunden lang mit „Rückgängig“ zurück. Ein verliehenes Buch ist mit einem Tipp als zurückgegeben markiert. Knöpfe zeigen, wenn das Speichern etwas dauert, und wenn etwas nicht klappt, sagt dir eine kurze Nachricht, warum. „Doch noch nicht beendet“ behält deine Bewertung und deine Notiz.
 
 ## 1.2.1
 
