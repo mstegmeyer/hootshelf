@@ -101,7 +101,7 @@ export const dropClearing = (bookId: string) =>
 type Found = {
   /** The cleared read-through is still there, and becomes the chosen one. */
   wasCleared: boolean;
-  /** The server has another status, so the same one is a change too. */
+  /** The server may have another status, so the same one is a change too. */
   isOutdated: boolean;
 };
 
@@ -155,11 +155,12 @@ export function replaceClearing(
   const isFirst = !afterClearing.has(bookId);
   afterClearing.set(bookId, {
     status,
-    change: () =>
-      change({
-        wasCleared: cleared !== null && isCurrent(bookId, cleared),
-        isOutdated: outdated.has(bookId),
-      }),
+    change: () => {
+      const wasCleared = cleared !== null && isCurrent(bookId, cleared);
+      // It is still there when the answer was lost, but maybe no longer on the
+      // server.
+      change({ wasCleared, isOutdated: wasCleared || outdated.has(bookId) });
+    },
   });
   if (!isFirst) return false;
   const stop = heldDeletions.subscribe(() => {

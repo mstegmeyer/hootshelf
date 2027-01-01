@@ -898,6 +898,23 @@ describe("clearing a status", () => {
     expect(h.current()).toMatchObject({ id, status: "want" });
   });
 
+  it("keeps the same status chosen again when the answer to it is lost", async () => {
+    const { waitingCount } = await import("../../data/queue-list.ts");
+    const h = await setupClearing();
+    await h.refresh();
+    h.clear();
+    const release = Promise.withResolvers<Fault>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : "fail";
+    await h.pass(actionTimes.held);
+    expect(h.choose("reading")).toBe(false);
+    release.resolve("drop");
+    await answered();
+    expect(h.cleared()).toHaveLength(1);
+    expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
   describe("of which somebody set another one meanwhile", () => {
     const date = "2026-11-20";
 
