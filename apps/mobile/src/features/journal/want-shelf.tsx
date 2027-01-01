@@ -78,7 +78,7 @@ export function WantShelf() {
           <TextButton
             label={all}
             accessibilityLabel={`${all}, ${title}`}
-            onPress={() => router.push("/want")}
+            onPress={() => router.push("/journal/want")}
           />
         )
       }

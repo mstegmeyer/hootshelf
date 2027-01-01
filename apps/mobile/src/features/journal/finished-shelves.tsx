@@ -14,16 +14,17 @@ import {
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { useSession } from "../session/session.ts";
 import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import { usePullToRefresh } from "../sync/refresh.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { CoverRow, type RowBook } from "./cover-row.tsx";
 import { capitalized } from "./month-line.tsx";
+import { openFromPage } from "./open-from-page.ts";
 
 type Shelf = { key: string; name: string; books: RowBook[] };
 
@@ -106,7 +107,7 @@ export function FinishedShelves({
             label={t("lists.wholeYear")}
             onPress={() =>
               router.push({
-                pathname: "/finished",
+                pathname: "/journal/finished",
                 params: { userId, year: String(year) },
               })
             }
@@ -156,7 +157,7 @@ export function FinishedScreen() {
     ({ id }) => id === params.userId,
   );
   const { months, undated } = useFinishedShelves(params.userId, year);
-  const bottom = useSheetBottom();
+  const { inset, scroll } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
   return (
     <>
@@ -164,16 +165,11 @@ export function FinishedScreen() {
         options={{ title: t("statistics:finished.inYear", { year }) }}
       />
       <FlatList
+        {...scroll}
         data={undated ? [...months, undated] : months}
         keyExtractor={({ key }) => key}
         renderItem={({ item }) => (
-          <FinishedShelf
-            shelf={item}
-            onOpen={(bookId) => {
-              router.back();
-              openBook(rootPath.journal, bookId);
-            }}
-          />
+          <FinishedShelf shelf={item} onOpen={openFromPage} />
         )}
         initialNumToRender={4}
         maxToRenderPerBatch={4}
@@ -190,7 +186,7 @@ export function FinishedScreen() {
           <Text style={styles.empty}>{t("finished.empty", { year })}</Text>
         }
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + 32 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshing={refreshing}
         onRefresh={onRefresh}
       />

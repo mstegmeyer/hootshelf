@@ -14,6 +14,7 @@ test("a book opens in the stack it was opened from", () => {
   );
   expect(bookHref("/loans", "b1").pathname).toBe("/loans/books/[id]");
   expect(bookHref("/journal", "b1").pathname).toBe("/journal/books/[id]");
+  expect(bookHref("/journal/want", "b1").pathname).toBe("/journal/books/[id]");
   expect(bookHref("/", "b1").pathname).toBe("/books/[id]");
 });
 

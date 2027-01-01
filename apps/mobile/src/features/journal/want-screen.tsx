@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,23 +8,22 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { moveWanted } from "../../data/queue.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { usePageEnd, useTabBarsHeight } from "../player/mini-player.tsx";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { showActionMenu } from "../shell/action-menu";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { ReorderList, type RowMoves } from "../shell/reorder-list.tsx";
 import { ReorderScroll } from "../shell/reorder-scroll.tsx";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { usePullToRefresh, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { wantedRow } from "./lists-layout.ts";
+import { openFromPage } from "./open-from-page.ts";
 import { useWantedBooks, type WantedBook } from "./want-shelf.tsx";
 
 const keyOf = ({ book }: WantedBook) => book.id;
@@ -34,8 +33,8 @@ export function WantScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["journal", "reading"]);
   const { height, placeBelow } = wantedRow(useWindowDimensions().fontScale);
-  const { bottom } = useSafeAreaInsets();
-  const sheetBottom = useSheetBottom();
+  const tabBarsHeight = useTabBarsHeight();
+  const { inset, scroll } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
   const { wantOrder } = useSyncState();
   const wanted = useWantedBooks();
@@ -43,14 +42,12 @@ export function WantScreen() {
     <>
       <Stack.Screen options={{ title: t("reading:want.title") }} />
       <ReorderScroll
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: sheetBottom + 32 },
-        ]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshing={refreshing}
         onRefresh={onRefresh}
-        coveredBelow={bottom}
+        coveredBelow={tabBarsHeight}
       >
         {wanted.length === 0 ? (
           <Text style={styles.empty}>{t("want.empty")}</Text>
@@ -124,10 +121,7 @@ function WantedRow({
           .filter(Boolean)
           .join(", ")}
         {...moves.accessibility}
-        onPress={() => {
-          router.back();
-          openBook(rootPath.journal, book.id);
-        }}
+        onPress={() => openFromPage(book.id)}
         style={({ pressed }) => [styles.book, pressed && styles.pressed]}
       >
         <BookCover

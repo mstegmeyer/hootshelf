@@ -18,6 +18,7 @@ export default defineConfig({
       "src/features/downloads/downloads.test.ts",
       "src/features/downloads/outcome.test.ts",
       "src/features/journal/lists-layout.test.ts",
+      "src/features/journal/open-from-page.test.ts",
       "src/features/journal/year-shelf-layout.test.ts",
       "src/features/library/filter-heights.test.ts",
       "src/features/library/grid-book-text.test.ts",
