@@ -10,6 +10,8 @@ const besideMinWidth = 640;
 /** What everything but the cover and its room takes, and what of that grows with the text. */
 const controls = 300;
 const text = 90;
+/** The title's second line, for the narrower column beside a transcript. */
+const secondLine = 50;
 
 /**
  * How the large player is laid out in a sheet of this size: how wide its cover
@@ -34,7 +36,8 @@ export function playerLayout({
   const beside = width >= besideMinWidth;
   const inPlace = note || (transcript && !beside);
   if (inPlace) return { cover: besideTitle, beside, inPlace };
-  const free = height - controls - text * fontScale;
+  const words = beside ? text + secondLine : text;
+  const free = height - controls - words * fontScale;
   return {
     cover: Math.round(Math.max(narrowest, Math.min(widest, free * 0.6))),
     beside,
