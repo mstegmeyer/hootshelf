@@ -141,6 +141,7 @@ export default {
     soFar_one: "Cette année, vous avez lu {{value}} livre jusqu’ici.",
     soFar_other: "Cette année, vous avez lu {{value}} livres jusqu’ici.",
     none: "Pas d’objectif",
+    add: "Fixer un objectif",
     booksPerMonth_one: "Environ {{count}} livre par mois",
     booksPerMonth_other: "Environ {{count}} livres par mois",
     bookEvery_one: "Environ un livre par jour",
