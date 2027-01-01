@@ -8,7 +8,13 @@ import {
 } from "@hootshelf/core";
 import { lendSentence } from "@hootshelf/locales/lend-sentence";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -20,11 +26,13 @@ import {
 } from "../../components/ui/dialog";
 import { Field } from "../../components/ui/field";
 import { Pill } from "../../components/ui/pill";
+import { useToast } from "../../components/ui/toast";
 import { useAction } from "../../components/ui/use-action";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { queryKeys } from "../../lib/query-keys";
+import { randomId } from "../../lib/random-id";
 import { BookCover } from "../books/book-cover";
 import { type BookDetail, bookQuery, type CopyDetail } from "../books/queries";
 import { heldBook, heldCopy } from "../books/removal";
@@ -48,27 +56,41 @@ export function useCopyName() {
  * The window to lend in, and the button's Undo afterwards: a `LendButton` for
  * it opens the one and offers the other.
  */
-export function useLend() {
+export function useLend(
+  /** Stays when the button goes, for the focus to find what took its place. */
+  surviving?: RefObject<HTMLDivElement | null>,
+) {
   const { t } = useTranslation(["loans", "today"]);
   const queryClient = useQueryClient();
   const errorMessage = useLoanErrorMessage();
   const [open, setOpen] = useState(false);
   const made = useRef<Loan>(null);
-  const place = useRef<HTMLDivElement>(null);
+  const ownPlace = useRef<HTMLDivElement>(null);
+  const place = surviving ?? ownPlace;
+  const toast = useToast();
+  const isThere = useRef(true);
+  useEffect(() => {
+    isThere.current = true;
+    return () => {
+      isThere.current = false;
+    };
+  }, []);
   const said = (loan: Loan) =>
     t("lend.hasBook", { name: loan.contact.name, title: loan.book.title });
+  const takeBack = async (loan: Loan) => {
+    await undoLend(loan);
+    await refreshLoans(queryClient);
+  };
+  const reason = (error: Error) => {
+    if (error instanceof Overtaken) return t("today:needs.changed");
+    if (error instanceof CameBack) return t("lend.cameBack");
+    return errorMessage(error);
+  };
   const action = useAction({
     run: async () => made.current as Loan,
-    undo: async (loan) => {
-      await undoLend(loan);
-      await refreshLoans(queryClient);
-    },
+    undo: takeBack,
     isFinal: (error) => error instanceof Overtaken || error instanceof CameBack,
-    errorMessage: (error) => {
-      if (error instanceof Overtaken) return t("today:needs.changed");
-      if (error instanceof CameBack) return t("lend.cameBack");
-      return errorMessage(error);
-    },
+    errorMessage: reason,
     gone: (undo) => ({ message: said(made.current as Loan), undo }),
     // The button that takes this one's place takes its focus.
     settled: () => {
@@ -85,13 +107,26 @@ export function useLend() {
     action,
     open,
     setOpen,
-    place,
+    /** For the button's own wrapper, where nothing around it survives it. */
+    ownPlace,
     name: made.current?.contact.name ?? "",
     /** While true the button has to stay, whatever the book says by now. */
     isBusy: open || action.phase !== "idle",
     made(loan: Loan) {
       made.current = loan;
-      action.press();
+      if (isThere.current) {
+        action.press();
+        return;
+      }
+      // The button's page was left while it saved.
+      const undo = () =>
+        void takeBack(loan).catch((error: Error) =>
+          toast({ message: reason(error), tone: "error" }),
+        );
+      toast({
+        message: said(loan),
+        undo: { ms: actionTimes.undo, onClick: undo },
+      });
     },
   };
 }
@@ -122,7 +157,10 @@ export function LendButton({
   const { t } = useTranslation("loans");
   const { action } = lend;
   return (
-    <div ref={lend.place} className="flex min-w-0 flex-col items-start gap-1">
+    <div
+      ref={lend.ownPlace}
+      className="flex min-w-0 flex-col items-start gap-1"
+    >
       <ActionButton
         action={{
           ...action,
@@ -285,7 +323,7 @@ function WhichBook({
       {results.isSuccess && books.length === 0 && (
         <p className="text-ink-muted text-sm">{t("pick.noMatches")}</p>
       )}
-      <ul className="grid grid-cols-4 justify-items-center gap-3">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] justify-items-center gap-3">
         {books.map((book) => (
           <li key={book.id}>
             <button
@@ -364,11 +402,23 @@ function LendBook({
   const copyName = useCopyName();
   const { has } = useHeld();
   const { data: book } = useQuery(bookQuery(bookId));
-  const [chosenCopy, setCopyId] = useState(askedCopy);
-  const copyId =
-    chosenCopy ??
-    book?.copies.find((copy) => !copy.loan && !has(heldCopy(copy.id)))?.id;
+  // Undefined until the book is there, null once the chosen copy has gone.
+  const [copyId, setCopyId] = useState<string | null | undefined>(askedCopy);
+  const isFree = (copy: CopyDetail) => !copy.loan && !has(heldCopy(copy.id));
+  if (book && copyId === undefined) {
+    const first = book.copies.find(isFree);
+    if (first) setCopyId(first.id);
+  } else if (
+    book &&
+    copyId &&
+    !book.copies.some((copy) => copy.id === copyId && !has(heldCopy(copy.id)))
+  ) {
+    setCopyId(null);
+  }
+  // One id for the same choices: sent again, the server answers with the loan.
+  const sent = useRef<{ choices: string; id: string }>(null);
   const [wasAsked, setAsked] = useState(false);
+  const dayField = useRef<HTMLDivElement>(null);
   const [isLent, setLent] = useState(false);
   const name = useChosenName(person);
   const faces = useRef<HTMLDivElement>(null);
@@ -409,20 +459,22 @@ function LendBook({
   const lend = useAction({
     run: async () => {
       if (!person || !copyId) return;
+      const choices = { copyId, contact: person, dueOn, note };
+      const key = JSON.stringify(choices);
+      if (sent.current?.choices !== key) {
+        sent.current = { choices: key, id: randomId() };
+      }
       let loan: Loan;
       try {
         loan = await unwrap(
           api.loans.lent.$post({
-            json: {
-              copyId,
-              contact: person,
-              startedOn: todayIso(),
-              dueOn,
-              note,
-            },
+            json: { ...choices, id: sent.current.id, startedOn: todayIso() },
           }),
         );
       } catch (error) {
+        if (error instanceof ApiError && error.code === "not_found") {
+          void refreshLoans(queryClient);
+        }
         if (!(error instanceof ApiError && error.code === "copy_lent")) {
           throw error;
         }
@@ -437,25 +489,40 @@ function LendBook({
       onLent(loan);
       void refreshLoans(queryClient);
     },
-    errorMessage: (error) =>
-      error instanceof JustLent
-        ? t("lend.justLent", { name: error.message })
-        : errorMessage(error),
+    errorMessage: (error) => {
+      if (error instanceof JustLent) {
+        return t("lend.justLent", { name: error.message });
+      }
+      if (error instanceof ApiError && error.code === "not_found") {
+        return t("copyGone");
+      }
+      return errorMessage(error);
+    },
   });
 
   if (!book) return null;
 
   const copies = book.copies.filter(
-    (copy) => copy.id === copyId || (!copy.loan && !has(heldCopy(copy.id))),
+    (copy) => copy.id === copyId || isFree(copy),
   );
-  const place = copies.find((copy) => copy.id === copyId)?.location;
+  const chosenCopy = copies.find((copy) => copy.id === copyId);
+  const place = chosenCopy?.location;
+  // While a press is not answered, or not known to have failed, it may be ours.
+  const lentElsewhere =
+    !isLent && lend.phase === "idle" && chosenCopy?.loan?.contactName;
+  const isDayMissing = term === days.length && !picked;
   const press = () => {
-    if (name) {
-      lend.press();
+    if (!name) {
+      setAsked(true);
+      focusFace();
       return;
     }
-    setAsked(true);
-    focusFace();
+    if (isDayMissing) {
+      setAsked(true);
+      dayField.current?.querySelector("input")?.focus();
+      return;
+    }
+    lend.press();
   };
 
   return (
@@ -478,8 +545,15 @@ function LendBook({
         )}
       </div>
       <HouseholdNote bookId={bookId} />
-      {!copyId && <p className="text-ink-muted text-sm">{t("pick.noCopy")}</p>}
-      {copies.length > 1 && (
+      {lentElsewhere && (
+        <p role="status" className="text-danger text-sm">
+          {t("lend.justLent", { name: lentElsewhere })}
+        </p>
+      )}
+      {!copyId && copies.length === 0 && (
+        <p className="text-ink-muted text-sm">{t("pick.noCopy")}</p>
+      )}
+      {(copies.length > 1 || (copyId === null && copies.length > 0)) && (
         <Choices label={t("lend.whichOne")}>
           {copies.map((copy) => (
             <Pill
@@ -513,13 +587,15 @@ function LendBook({
         ))}
       </Choices>
       {term === days.length && (
-        <Field
-          label={t("edit.dueOn")}
-          type="date"
-          value={picked}
-          min={todayIso()}
-          onChange={(event) => onPickedDay(event.target.value)}
-        />
+        <div ref={dayField}>
+          <Field
+            label={t("edit.dueOn")}
+            type="date"
+            value={picked}
+            min={todayIso()}
+            onChange={(event) => onPickedDay(event.target.value)}
+          />
+        </div>
       )}
       {dueOn && (
         <p className="text-ink-muted text-sm">
@@ -549,9 +625,11 @@ function LendBook({
           <ActionButton
             action={{ ...lend, press }}
             words={{
-              idle: name
-                ? t("lend.submitTo", { name })
-                : t(wasAsked ? "lend.choose" : "lend.lendIt"),
+              idle: !name
+                ? t(wasAsked ? "lend.choose" : "lend.lendIt")
+                : wasAsked && isDayMissing
+                  ? t("lend.pickDay")
+                  : t("lend.submitTo", { name }),
               done: t("lend.has", { name: name ?? "" }),
             }}
           />

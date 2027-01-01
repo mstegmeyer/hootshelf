@@ -42,7 +42,7 @@ export function CopyLoanActions({
   giveBack: ReturnType<typeof useCopyReturn>;
 }) {
   const { t } = useTranslation("loans");
-  const lend = useLend();
+  const lend = useLend(place);
   return (
     <div ref={place} className="flex min-w-0">
       {(copy.loan || canUndo) && !lend.isBusy ? (
