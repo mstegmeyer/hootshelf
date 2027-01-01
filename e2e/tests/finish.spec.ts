@@ -7,7 +7,7 @@ import {
   importAudiobook,
 } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
-import { addProgress, setStatus, today } from "../reading.ts";
+import { addProgress, finishBook, setStatus, today } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const yourReading = (page: Page) =>
@@ -265,7 +265,11 @@ test("closing keeps the focus in place and starts nothing", async ({
   await window.getByRole("button", { name: /^Dune Messiah/ }).click();
   for (let i = 0; i < 16; i++) {
     await page.keyboard.press("Tab");
-    await expect(window.locator(":focus")).toHaveCount(1);
+    expect(
+      await window.evaluate((dialog) =>
+        dialog.contains(document.activeElement),
+      ),
+    ).toBe(true);
   }
   await window.getByRole("button", { name: "Close" }).click();
   await expect(read).toBeFocused();
@@ -312,4 +316,41 @@ test("a book finished earlier is edited without goal and next", async ({
 
   await expect(yourReading(page)).toContainText("Worms.");
   expect((await readingOf(page, book.id)).rating).toBe(5);
+});
+
+test("a read is edited from the journal and from the book's history", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await finishBook(page.request, book.id, "2025-03-04");
+  await setStatus(page.request, book.id, "reading", today(december));
+  await page.goto(`/books/${book.id}`);
+  await yourReading(page)
+    .getByRole("button", { name: "Finished on Mar 4, 2025" })
+    .click();
+  const window = page.getByRole("dialog", { name: "Dune" });
+  await window.getByRole("radio", { name: "3 of 5 stars" }).check();
+  await expect(
+    window.getByRole("status").filter({ hasText: "Saved" }),
+  ).toBeVisible();
+  await window.getByRole("button", { name: "Done", exact: true }).click();
+
+  await finishBook(page.request, book.id, today(december));
+  await page.addInitScript(() =>
+    localStorage.setItem("journal.asList", "true"),
+  );
+  await page.goto("/journal");
+  await page
+    .getByRole("button", { name: "Rating, note, format and dates: Dune" })
+    .first()
+    .click();
+  await expect(window).toBeVisible();
+  await window.getByRole("button", { name: /^Finished / }).click();
+  await page.getByRole("menuitem", { name: "Another day" }).click();
+  await expect(window.locator('input[type="date"]')).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    window.getByRole("button", { name: "Finished today" }),
+  ).toBeVisible();
 });
