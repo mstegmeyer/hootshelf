@@ -331,7 +331,7 @@ function SpineTarget({
         draggable={false}
         {...common}
         {...drag}
-        className="group/book flex select-none no-underline [-webkit-touch-callout:none]"
+        className="group/book flex select-none no-underline outline-none [-webkit-touch-callout:none]"
       >
         {look}
       </BookLink>
