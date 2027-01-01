@@ -148,7 +148,7 @@ const themedStyles = themed((colors) =>
       minHeight: 52,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 10,
+      paddingHorizontal: 8,
       paddingVertical: 6,
       borderRadius: corners.button,
       backgroundColor: colors.accentTint,
