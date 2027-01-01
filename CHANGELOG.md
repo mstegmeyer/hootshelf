@@ -64,6 +64,7 @@ Older versions are described on the
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.
+- **Phone apps:** connect your phone by scanning the code in the web app: the app starts with the camera.
 - **Web app:** adding someone who can sign in takes a name and an e-mail address.
 - **Web app:** the library can show your books as spines on their shelves, and you drag a book to where it stands now.
 

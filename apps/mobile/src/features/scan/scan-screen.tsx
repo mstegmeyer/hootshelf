@@ -16,6 +16,7 @@ import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { Pile } from "./pile.tsx";
 import { readScan, usePileState } from "./pile-store.ts";
+import { ScanFrame } from "./scan-frame.tsx";
 import {
   CameraProblem,
   isBookBarcode,
@@ -118,22 +119,7 @@ export function ScanScreen() {
             )}
         </View>
         <View style={styles.middle} pointerEvents="none">
-          {camera === "running" && (
-            <View style={styles.frame}>
-              {(
-                ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const
-              ).map((corner) => (
-                <View
-                  key={corner}
-                  style={[
-                    styles.corner,
-                    styles[corner],
-                    { borderColor: color },
-                  ]}
-                />
-              ))}
-            </View>
-          )}
+          {camera === "running" && <ScanFrame color={color} />}
         </View>
       </View>
       <Pile style={wide ? styles.beside : undefined}>
@@ -183,36 +169,6 @@ const themedStyles = themed((colors) =>
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
-    },
-    frame: { width: 250, maxWidth: "100%", height: 160 },
-    corner: { position: "absolute", width: 34, height: 34 },
-    topLeft: {
-      top: 0,
-      left: 0,
-      borderTopWidth: 4,
-      borderLeftWidth: 4,
-      borderTopLeftRadius: 22,
-    },
-    topRight: {
-      top: 0,
-      right: 0,
-      borderTopWidth: 4,
-      borderRightWidth: 4,
-      borderTopRightRadius: 22,
-    },
-    bottomLeft: {
-      bottom: 0,
-      left: 0,
-      borderBottomWidth: 4,
-      borderLeftWidth: 4,
-      borderBottomLeftRadius: 22,
-    },
-    bottomRight: {
-      bottom: 0,
-      right: 0,
-      borderBottomWidth: 4,
-      borderRightWidth: 4,
-      borderBottomRightRadius: 22,
     },
   }),
 );

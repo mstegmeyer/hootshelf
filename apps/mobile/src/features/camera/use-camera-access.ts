@@ -12,9 +12,10 @@ import {
  * per opening of the screen; after a denial, `request` asks again for as long
  * as the system allows it. `openSettings` is for the "denied for good" step:
  * Android may still show its dialog there ("Ask every time"), so it asks first
- * and opens the settings only when the system did not.
+ * and opens the settings only when the system did not. With `ask` false the
+ * dialog waits for `request`, such as on a screen that only offers the camera.
  */
-export function useCameraAccess(): {
+export function useCameraAccess({ ask = true } = {}): {
   step: CameraStep;
   request: () => void;
   openSettings: () => void;
@@ -24,10 +25,10 @@ export function useCameraAccess(): {
   const asked = useRef(false);
 
   useEffect(() => {
-    if (step !== "ask" || asked.current) return;
+    if (!ask || step !== "ask" || asked.current) return;
     asked.current = true;
     requestPermission();
-  }, [step, requestPermission]);
+  }, [ask, step, requestPermission]);
 
   useEffect(() => {
     if (process.env.EXPO_OS !== "android") return;

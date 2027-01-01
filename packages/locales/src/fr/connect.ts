@@ -12,9 +12,12 @@ export default {
     "Ce serveur n’a pas encore d’administrateur. Créez le compte administrateur dans un navigateur web, puis connectez-vous ici.",
   openInBrowser: "Ouvrir dans le navigateur",
   checkAgain: "Vérifier à nouveau",
-  scanQr: "Scanner le QR code",
-  scanQrPrompt:
-    "Ouvrez Hootshelf dans un navigateur web et visez le QR code avec l’appareil photo. Il se trouve dans les paramètres, sous « Appareils » ou, sur un serveur plus ancien, sous « Applis et liseuses » ou « Compte ».",
+  scanTitle: "Scannez le code de l’application web",
+  scanWhere:
+    "Il se trouve dans les paramètres de l’application web, sous « Appareils » ou, sur un serveur plus ancien, sous « Applis et liseuses » ou « Compte ».",
+  openCamera: "Ouvrir l’appareil photo",
+  typeAddress: "Saisir l’adresse",
+  anotherServer: "Autre serveur",
   scanQrCancel: "Annuler",
   scanQrDenied:
     "L’accès à l’appareil photo est refusé. Autorisez-le dans Réglages ou saisissez l’adresse.",
@@ -22,8 +25,7 @@ export default {
     "L’accès à l’appareil photo est refusé. Autorisez-le ou saisissez l’adresse.",
   scanQrAllow: "Autoriser l’accès",
   scanQrSettings: "Ouvrir les réglages",
-  invalidLink:
-    "Ce n’est pas un code de connexion Hootshelf. Utilisez le QR code des paramètres de l’application web, sous « Appareils » ou, sur un serveur plus ancien, sous « Applis et liseuses » ou « Compte ».",
+  invalidLink: "Ce n’est pas un code de Hootshelf.",
   otherServer: {
     title: "Se connecter à un autre serveur ?",
     text: "Le lien ou le code mène à {{server}} au lieu de {{current}}. Ne continuez que si vous vous y attendiez.",

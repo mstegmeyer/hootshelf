@@ -24,6 +24,7 @@ export default defineConfig({
       "src/features/books/removal.test.ts",
       "src/features/books/share-file.test.ts",
       "src/features/books/source-names.test.ts",
+      "src/features/connect/connect-step.test.ts",
       "src/features/connect/server.test.ts",
       "src/features/demo/demo.test.ts",
       "src/features/downloads/downloads.test.ts",
