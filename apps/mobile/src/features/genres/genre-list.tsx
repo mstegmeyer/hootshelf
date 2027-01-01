@@ -208,6 +208,8 @@ function NewGenre() {
           primary
           label={t("addSubmit")}
           busy={busy}
+          // Names wait their turn, so the next one may follow at once.
+          pressableWhileBusy
           disabled={!reachable}
           onPress={submit}
         />

@@ -251,6 +251,7 @@ export function RowButton({
   accessibilityLabel = label,
   primary = false,
   busy = false,
+  pressableWhileBusy = false,
   disabled = false,
   icon,
   role = "button",
@@ -261,6 +262,8 @@ export function RowButton({
   accessibilityLabel?: string;
   primary?: boolean;
   busy?: boolean;
+  /** For one whose presses queue up: it shows its ring and takes the next. */
+  pressableWhileBusy?: boolean;
   disabled?: boolean;
   /** A pictogram before the words. */
   icon?: ReactNode;
@@ -271,20 +274,21 @@ export function RowButton({
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const showsRing = useTakesLong(busy);
+  const held = busy && !pressableWhileBusy;
   return (
     <Pressable
       ref={ref}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      accessibilityState={{ disabled: disabled || held, busy }}
       // `false` would overwrite the state above, which knows more.
       disabled={(disabled && !busy) || undefined}
-      onPress={busy ? undefined : onPress}
+      onPress={held ? undefined : onPress}
       style={({ pressed }) => [
         styles.rowButton,
         primary ? styles.rowPrimary : styles.secondary,
         pressed &&
-          !busy &&
+          !held &&
           (primary ? styles.buttonPressed : styles.secondaryPressed),
         disabled && !busy && styles.buttonDisabled,
       ]}
