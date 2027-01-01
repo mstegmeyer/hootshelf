@@ -3,11 +3,27 @@ import {
   besideColumn,
   besideMargin,
   coverColumns,
+  coveredOfCard,
   listPaneWidth,
   pageMargin,
   readerColumns,
   twoPaneMinWidth,
 } from "./layout.ts";
+
+// An iPad of 820 x 1180 points, as the simulator shows it.
+describe("coveredOfCard", () => {
+  it("is nothing where the card fits above the keyboard", () => {
+    expect(coveredOfCard(660, 337, 1180)).toBe(0);
+  });
+
+  it("is what reaches behind the keyboard of a card that does not fit", () => {
+    expect(coveredOfCard(660, 423, 820)).toBe(305);
+  });
+
+  it("is nothing without a keyboard, however tall the card is", () => {
+    expect(coveredOfCard(800, 0, 820)).toBe(0);
+  });
+});
 
 describe("besideMargin", () => {
   it("adds nothing where the system leaves the side free", () => {

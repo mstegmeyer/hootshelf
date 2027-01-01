@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import {
+  Platform,
   type StyleProp,
   StyleSheet,
   useWindowDimensions,
@@ -15,6 +16,7 @@ import {
 } from "react-native";
 import {
   SafeAreaProvider,
+  useSafeAreaFrame,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { ScreenGround } from "./card.ts";
@@ -26,9 +28,15 @@ import {
 } from "./layout.ts";
 import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 
+const isPad = Platform.OS === "ios" && Platform.isPad;
+
 type Sides = { left: number; right: number };
 
 const SheetSides = createContext<Sides>({ left: 0, right: 0 });
+const CardHeight = createContext(0);
+
+/** The height of an iPad's card around this; 0 where a sheet or a page reaches the lower edge. */
+export const useCardHeight = () => useContext(CardHeight);
 
 /**
  * The `screenLayout` of a stack, which keeps its screens clear of what the
@@ -108,14 +116,16 @@ function ModalBody({ children }: { children: ReactNode }) {
  */
 function MeasuredSheet({ children }: { children: ReactNode }) {
   const [sides, setSides] = useState<Sides>(useSafeAreaInsets());
+  const [cardHeight, setCardHeight] = useState(0);
   return (
     <SheetSides.Provider value={sides}>
-      {children}
+      <CardHeight.Provider value={cardHeight}>{children}</CardHeight.Provider>
       {/* Last, because iOS looks for the sheet's scroll view in front. In a
           view, because on Android the provider itself would take the touches. */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <SafeAreaProvider>
           <ReportSides onChange={setSides} />
+          {isPad && <ReportCard onChange={setCardHeight} />}
         </SafeAreaProvider>
       </View>
     </SheetSides.Provider>
@@ -125,6 +135,14 @@ function MeasuredSheet({ children }: { children: ReactNode }) {
 function ReportSides({ onChange }: { onChange: (sides: Sides) => void }) {
   const { left, right } = useSafeAreaInsets();
   useEffect(() => onChange({ left, right }), [left, right, onChange]);
+  return null;
+}
+
+function ReportCard({ onChange }: { onChange: (height: number) => void }) {
+  const { width, height } = useSafeAreaFrame();
+  // In a narrow window of the iPad a sheet fills its width, as on a phone.
+  const cardHeight = width < useWindowDimensions().width ? height : 0;
+  useEffect(() => onChange(cardHeight), [cardHeight, onChange]);
   return null;
 }
 

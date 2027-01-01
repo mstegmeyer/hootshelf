@@ -45,6 +45,23 @@ export function besideMargin(inset: number, margin: number): number {
   return Math.max(0, inset - margin);
 }
 
+/** Below the clock, where iPadOS puts a card that has no room above the keyboard. */
+const highestCardTop = 42;
+
+/**
+ * How much of an iPad's card the keyboard covers. iPadOS centres the card in
+ * the space above the keyboard, and one that is taller stands at the top.
+ */
+export function coveredOfCard(
+  card: number,
+  keyboard: number,
+  window: number,
+): number {
+  return keyboard > 0
+    ? Math.max(0, highestCardTop + card - (window - keyboard))
+    : 0;
+}
+
 /** How far such a side reaches into a `readableColumn` in a window this wide. */
 export function besideColumn(inset: number, windowWidth: number): number {
   return Math.max(0, inset - Math.max(0, windowWidth - readableWidth) / 2);
