@@ -236,7 +236,6 @@ export default function RootLayout() {
                 contentStyle: surface,
               }}
             />
-            <Stack.Screen name="locations" options={screen} />
             <Stack.Screen
               name="shelf-check"
               options={{
@@ -248,7 +247,6 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen name="start-check" options={changeSheet} />
-            <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
             <Stack.Screen
               name="you"
