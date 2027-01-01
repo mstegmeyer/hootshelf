@@ -42,7 +42,12 @@ export function UploadError({
 export function useUploadReason() {
   const { t } = useTranslation("uploads");
   const errorMessage = useErrorMessage();
-  return (kind: UploadKind, error: Error) => {
+  const { t: tBooks } = useTranslation("books");
+  return (
+    kind: UploadKind,
+    error: Error,
+    book?: { title: string | null; format: string },
+  ) => {
     if (error instanceof UploadStopped) return t(`${kind}.stopped`);
     const code = error instanceof ApiError ? error.code : undefined;
     if (code === "duplicate_file") return t(`${kind}.duplicate`);
@@ -51,6 +56,8 @@ export function useUploadReason() {
     if (code === "file_too_large") return t(`${kind}.tooLarge`);
     if (code === "upload_incomplete") return t("incomplete");
     if (code === "beyond_end") return t("beyondEnd");
+    if (code === "format_exists" && book) return t(`hasOne.${kind}`, book);
+    if (code === "not_found" && book) return tBooks("page.notFound");
     return errorMessage(error);
   };
 }

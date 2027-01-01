@@ -51,18 +51,18 @@ export function useEbookUpload(
       run.bookId === book.id && run.kind === "ebook" && run.state === "running",
   );
 
-  const upload = (file: File, replace: boolean) =>
+  const upload = (file: File, replaces?: string) =>
     startUpload({
       kind: "ebook",
       files: [file],
-      book: { id: book.id, title: book.title, replace },
+      book: { id: book.id, title: book.title, replaces },
     });
 
   const choose = (file: File) => {
     if (files.some((f) => f.format === formatOf(file))) {
       setReplacing(file);
     } else {
-      upload(file, false);
+      upload(file);
     }
   };
 
@@ -95,7 +95,10 @@ export function useEbookUpload(
           <DialogFooter>
             <Button
               onClick={() => {
-                if (replacing) upload(replacing, true);
+                if (replacing) {
+                  const format = formatOf(replacing);
+                  upload(replacing, files.find((f) => f.format === format)?.id);
+                }
                 setReplacing(undefined);
               }}
             >

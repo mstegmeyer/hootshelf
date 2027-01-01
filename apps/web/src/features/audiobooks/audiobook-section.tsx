@@ -53,11 +53,11 @@ export function AddAudiobookDialog({
   const [staged, setStaged] = useState<StagedAudiobook>();
   // Chosen files whose upload waits for the yes to replacing.
   const [asked, setAsked] = useState<File[]>();
-  const upload = (files: File[], replace: boolean) => {
+  const upload = (files: File[], replaces?: string) => {
     startUpload({
       kind: "audiobook",
       files,
-      book: { id: book.id, title: book.title, replace },
+      book: { id: book.id, title: book.title, replaces },
       before: existing && (() => sendRemoval(existing.id)),
     });
     onClose();
@@ -110,7 +110,7 @@ export function AddAudiobookDialog({
               <Button
                 pending={attach.isPending}
                 onClick={() => {
-                  if (asked) upload(asked, true);
+                  if (asked) upload(asked, existing?.id);
                   else if (staged)
                     attach.mutate({ id: staged.id, replace: true });
                 }}
@@ -127,7 +127,7 @@ export function AddAudiobookDialog({
             <AddAudiobook
               onFiles={(files) => {
                 if (replacing) setAsked(files);
-                else upload(files, false);
+                else upload(files);
               }}
               onStaged={(found) => {
                 if (replacing) setStaged(found);

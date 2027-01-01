@@ -145,7 +145,9 @@ export function ActivityAnnouncer() {
   const { announce } = useHeldDeletions();
   const said = useRef(new Map<string, Activity["state"]>());
   useEffect(() => {
-    const news = all.filter(({ id, state }) => said.current.get(id) !== state);
+    const news = all.filter(
+      ({ id, state, quiet }) => !quiet && said.current.get(id) !== state,
+    );
     said.current = new Map(all.map(({ id, state }) => [id, state]));
     if (news.length === 0) return;
     announce(

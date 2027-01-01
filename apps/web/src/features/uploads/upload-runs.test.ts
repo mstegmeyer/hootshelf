@@ -1,16 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pieceSize } from "./upload";
 import {
   cancelUpload,
   dropUploads,
   getUploadRuns,
   giveUploadTo,
   retryUpload,
+  settleUpload,
   startUpload,
 } from "./upload-runs";
 
-type Call = { method: string; path: string; body: unknown };
+type Call = { method: string; path: string; query: string; body: unknown };
 let calls: Call[];
 let refuseAttach: boolean;
+/** The e-book the book has. */
+let bookFile: string | undefined;
+/** What the server answers the next piece or attaching with. */
+let failing: { method: "PUT" | "POST"; path: RegExp; after: number } | null;
+/** What the server says it holds of the upload. */
+let held: { name: string; size: number; complete: boolean }[];
 /** Holds the pieces back until it is released. */
 let pieces: PromiseWithResolvers<void>;
 
@@ -26,7 +34,21 @@ const fetchMock = async (input: RequestInfo | URL, init?: RequestInit) => {
   const path = url.pathname.replace("/api/v1", "");
   const body =
     typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-  calls.push({ method, path, body });
+  calls.push({ method, path, query: url.search, body });
+  if (failing?.method === method && failing.path.test(path)) {
+    if (failing.after === 0) {
+      failing = null;
+      return json(503, {
+        error: { code: "storage_unavailable", message: "Away" },
+      });
+    }
+    failing.after -= 1;
+  }
+  if (method === "GET" && path === "/books/b1") {
+    return json(200, {
+      files: bookFile ? [{ id: bookFile, format: "epub" }] : [],
+    });
+  }
   if (method === "POST" && path === "/uploads") {
     const number = calls.filter(
       (call) => call.method === "POST" && call.path === "/uploads",
@@ -42,14 +64,16 @@ const fetchMock = async (input: RequestInfo | URL, init?: RequestInit) => {
         );
       }),
     ]);
-    return json(200, {
-      size: Number(url.searchParams.get("total")),
-      complete: true,
-    });
+    const total = Number(url.searchParams.get("total"));
+    const size = Math.min(
+      Number(url.searchParams.get("offset")) + pieceSize,
+      total,
+    );
+    return json(200, { size, complete: size === total });
   }
   if (method === "GET") {
     return json(200, {
-      files: [],
+      files: held,
       contents: { kind: "ebook", candidate: null },
     });
   }
@@ -65,6 +89,9 @@ const fetchMock = async (input: RequestInfo | URL, init?: RequestInit) => {
 beforeEach(() => {
   calls = [];
   refuseAttach = false;
+  bookFile = "old";
+  failing = null;
+  held = [];
   pieces = Promise.withResolvers();
   const data = new Map<string, string>();
   vi.stubGlobal("localStorage", {
@@ -144,7 +171,7 @@ describe("upload runs", () => {
     // The upload is kept for the answer.
     expect(sent("DELETE")).toEqual([]);
 
-    giveUploadTo(id, { ...book, replace: true });
+    giveUploadTo(id, { ...book, replaces: "old" });
     await until(() => expect(runOf(id)?.state).toBe("done"));
     expect(attached().at(-1)).toMatchObject({ replace: true });
   });
@@ -168,5 +195,55 @@ describe("upload runs", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(attached()).toEqual([]);
     expect(getUploadRuns()).toEqual([]);
+  });
+
+  it("goes on from what the server holds when it is tried again", async () => {
+    const file = new File([new Uint8Array(pieceSize + 3)], "Dune.epub");
+    failing = { method: "PUT", path: /files$/, after: 1 };
+    pieces.resolve();
+    const id = startUpload({ kind: "ebook", files: [file], book });
+    await until(() => expect(runOf(id)?.state).toBe("failed"));
+    held = [{ name: "Dune.epub", size: pieceSize, complete: false }];
+    calls = [];
+    retryUpload(id);
+    await until(() => expect(runOf(id)?.state).toBe("done"));
+    expect(sent("POST", /^\/uploads$/)).toEqual([]);
+    expect(sent("PUT").map((call) => call.query)).toEqual([
+      expect.stringContaining(`offset=${pieceSize}`),
+    ]);
+  });
+
+  it("asks again when the file it was to replace is another by now", async () => {
+    pieces.resolve();
+    refuseAttach = true;
+    failing = { method: "POST", path: /\/files$/, after: 0 };
+    const id = startUpload({
+      kind: "ebook",
+      files: ebook(),
+      book: { ...book, replaces: "old" },
+    });
+    await until(() => expect(runOf(id)?.state).toBe("failed"));
+    expect(attached().at(-1)).toMatchObject({ replace: true });
+    bookFile = "newer";
+    retryUpload(id);
+    await until(() => expect(attached()).toHaveLength(2));
+    expect(attached().at(-1)).toMatchObject({ replace: false });
+    await until(() => expect(runOf(id)?.state).toBe("failed"));
+  });
+
+  it("goes when it has arrived, whatever follows fails", async () => {
+    pieces.resolve();
+    const id = start();
+    await until(() => expect(runOf(id)?.state).toBe("done"));
+    let refreshed = false;
+    await settleUpload(
+      id,
+      () => Promise.reject(new Error("offline")),
+      async () => {
+        refreshed = true;
+      },
+    );
+    expect(refreshed).toBe(true);
+    expect(runOf(id)).toBeUndefined();
   });
 });

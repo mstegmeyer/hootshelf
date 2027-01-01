@@ -1,6 +1,6 @@
 import i18next from "i18next";
 import { useSyncExternalStore } from "react";
-import { ApiError } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
 import { attachUpload } from "../books/queries";
 import { type Staged, stage } from "./queries";
 import {
@@ -19,8 +19,11 @@ export type UploadKind = "ebook" | "audiobook";
 type BookChoice = {
   id: string;
   title: string;
-  /** The person's yes to the question whether the book's file may go. */
-  replace?: boolean;
+  /**
+   * The file the person agreed to replace. The yes is about this one alone:
+   * where the book has another by now, it is asked again.
+   */
+  replaces?: string;
 };
 
 export type UploadInput = {
@@ -72,6 +75,26 @@ const refusedFiles = new Set([
   "unreadable_file",
   "file_too_large",
 ]);
+export const isRefusedFile = (error: Error | null) =>
+  error instanceof ApiError && refusedFiles.has(error.code);
+
+const isPdf = (file: File) =>
+  file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+
+/** Whether the file the person agreed to replace is still the book's. */
+async function mayReplace({ kind, files, book }: UploadInput) {
+  if (!book?.replaces) return false;
+  const detail = await unwrap(
+    api.books[":id"].$get({ param: { id: book.id } }),
+  );
+  const format = kind === "ebook" && (isPdf(files[0] as File) ? "pdf" : "epub");
+  const current = detail.files.find((file) =>
+    format
+      ? file.format === format
+      : file.format !== "epub" && file.format !== "pdf",
+  );
+  return current?.id === book.replaces;
+}
 
 /** Above the pages, so that an upload goes on while other pages are open. */
 const entries = new Map<string, Entry>();
@@ -131,7 +154,7 @@ export function startUpload(input: UploadInput): string {
       name: nameOf(input),
       bookId,
       bookTitle: input.book?.title ?? null,
-      replace: input.book?.replace ?? false,
+      replace: Boolean(input.book?.replaces),
       share: null,
       file: null,
       continued: false,
@@ -186,7 +209,7 @@ async function execute(entry: Entry) {
         ? await uploadEbook(files[0] as File, options)
         : await uploadAudiobook(files, options));
     if (isOver()) return;
-    const { bookId, replace } = entry.run;
+    const { bookId } = entry.run;
     if (bookId === null) {
       const staged = await stage(upload);
       if (isOver()) return;
@@ -197,7 +220,9 @@ async function execute(entry: Entry) {
     } else {
       change(entry, { attaching: true, share: 1 });
       await before?.();
+      const replace = await mayReplace(entry.input);
       if (isOver()) return;
+      change(entry, { replace });
       const attached = await attachUpload(bookId, upload, replace);
       forgetUpload(upload);
       if (isOver()) return;
@@ -205,7 +230,7 @@ async function execute(entry: Entry) {
     }
   } catch (error) {
     if (isOver()) return;
-    if (error instanceof ApiError && refusedFiles.has(error.code)) {
+    if (isRefusedFile(error as Error)) {
       void cancelRememberedUpload(entry.print);
     }
     change(entry, {
@@ -237,7 +262,7 @@ export function giveUploadTo(id: string, book: BookChoice) {
     state: "running",
     bookId: book.id,
     bookTitle: book.title,
-    replace: book.replace ?? false,
+    replace: Boolean(book.replaces),
     error: null,
   });
   pump();
@@ -263,6 +288,23 @@ export function dismissUpload(id: string) {
   if (entries.get(id)?.run.state !== "done") return;
   entries.delete(id);
   tell();
+}
+
+/**
+ * What follows an arrival, and then the run goes: its row must not stay, even
+ * where the following fails.
+ */
+export async function settleUpload(
+  id: string,
+  follow: () => Promise<unknown>,
+  refresh: () => Promise<unknown>,
+) {
+  await follow().catch(() => undefined);
+  try {
+    await refresh();
+  } finally {
+    dismissUpload(id);
+  }
 }
 
 /** Ends the uploads of the person who signs out. */

@@ -14,6 +14,8 @@ export type Activity = {
   text?: { running: string; done: string };
   /** Stays when it is done, until what it asks for has happened. */
   stays?: boolean;
+  /** Its end is said otherwise, and is not read out a second time. */
+  quiet?: boolean;
   /** Why it failed. */
   reason?: string;
   /** Leads to it. */

@@ -1,13 +1,18 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
 import { ApiError } from "../../lib/api";
+import { audiobookOf } from "../audiobooks/queries";
 import { FormatIcon } from "../books/format-icon";
+import { bookQuery } from "../books/queries";
 import { useUploadReason } from "./upload-error";
 import {
   cancelUpload,
   giveUploadTo,
+  isRefusedFile,
   retryUpload,
   startUpload,
   type UploadRun,
@@ -30,6 +35,7 @@ export function UploadRow({
     "books",
     "audiobooks",
     "transcripts",
+    "common",
   ]);
   const reasonOf = useUploadReason();
   const toast = useToast();
@@ -42,6 +48,15 @@ export function UploadRow({
       if (element?.contains(document.activeElement)) gone.current?.();
     };
   }, []);
+  // Read before the new buttons are drawn, while the pressed one still is.
+  const hadFocus = row.current?.contains(document.activeElement) ?? false;
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!hadFocus || !element || element.contains(document.activeElement)) {
+      return;
+    }
+    (element.querySelector("button") ?? element).focus();
+  });
 
   const { kind, bookId, bookTitle, error } = run;
   const format = run.name.toLowerCase().endsWith(".pdf") ? "PDF" : "EPUB";
@@ -49,6 +64,21 @@ export function UploadRow({
     run.state === "failed" &&
     error instanceof ApiError &&
     error.code === "format_exists";
+  const isRefused = run.state === "failed" && isRefusedFile(error);
+  const otherBook =
+    error instanceof ApiError && error.code === "duplicate_file"
+      ? String(error.details.bookId)
+      : undefined;
+  // The file the question is about, as the book has it now.
+  const { data: book } = useQuery({
+    ...bookQuery(bookId ?? ""),
+    enabled: asks && bookId !== null,
+  });
+  const existing =
+    book &&
+    (kind === "audiobook"
+      ? audiobookOf(book)
+      : book.files.find((file) => file.format === format.toLowerCase()));
   const percent = Math.floor((run.share ?? 0) * 100);
   const progress =
     run.share === null ? t("waiting") : t("progress", { percent });
@@ -65,6 +95,7 @@ export function UploadRow({
   return (
     <li
       ref={row}
+      tabIndex={-1}
       className="relative isolate flex flex-wrap items-center first:rounded-t-xl last:rounded-b-xl gap-x-3.5 gap-y-2.5 border-border border-t py-3 pr-2 pl-3.5 first:border-t-0 md:pr-3 md:pl-4"
     >
       {run.state !== "failed" && (
@@ -104,13 +135,17 @@ export function UploadRow({
           </span>
         )}
         {run.state === "failed" && error && (
-          <span
-            role="alert"
-            className="font-medium text-[13px] text-danger leading-[18px]"
-          >
-            {asks
-              ? t(`hasOne.${kind}`, { title: bookTitle, format })
-              : reasonOf(kind, error)}
+          <span className="font-medium text-[13px] text-danger leading-[18px]">
+            {reasonOf(kind, error, { title: bookTitle, format })}{" "}
+            {otherBook && (
+              <Link
+                to="/books/$bookId"
+                params={{ bookId: otherBook }}
+                className="underline"
+              >
+                {t("openBook")}
+              </Link>
+            )}
           </span>
         )}
         {asks && (
@@ -128,11 +163,13 @@ export function UploadRow({
             <Button
               variant="secondary"
               size="small"
+              blocked={!existing}
               onClick={() =>
+                existing &&
                 giveUploadTo(run.id, {
                   id: bookId,
                   title: bookTitle,
-                  replace: true,
+                  replaces: existing.id,
                 })
               }
             >
@@ -143,7 +180,7 @@ export function UploadRow({
             </Button>
           </>
         )}
-        {!asks && run.state === "failed" && (
+        {!asks && !isRefused && run.state === "failed" && (
           <Button
             variant="secondary"
             size="small"
@@ -152,7 +189,7 @@ export function UploadRow({
             {t("retry")}
           </Button>
         )}
-        {!asks && run.state !== "done" && (
+        {!asks && !isRefused && run.state !== "done" && (
           <Button
             variant="secondary"
             size="small"
@@ -160,6 +197,15 @@ export function UploadRow({
             onClick={cancel}
           >
             {t("cancel")}
+          </Button>
+        )}
+        {isRefused && (
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => cancelUpload(run.id)}
+          >
+            {t("common:toast.close")}
           </Button>
         )}
       </div>
