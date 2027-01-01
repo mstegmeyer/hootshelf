@@ -53,6 +53,7 @@ const add = {
     library: "{{title}} está en tu biblioteca",
     borrowed: "{{title}} te lo ha prestado {{person}}",
     wish: "{{title}} está en tu lista de deseos",
+    noStatus: "{{message}}. No está marcado como que lo estás leyendo.",
   },
 } satisfies Translation<"add">;
 

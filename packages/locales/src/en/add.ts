@@ -51,6 +51,7 @@ const add = {
     library: "{{title}} is in your library",
     borrowed: "{{title}} is borrowed from {{person}}",
     wish: "{{title}} is on your wishlist",
+    noStatus: "{{message}}. It is not marked as being read.",
   },
 };
 

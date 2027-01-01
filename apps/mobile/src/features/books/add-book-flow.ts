@@ -79,11 +79,16 @@ export type Save = Extras &
   );
 
 /** What an add made, and the words for it. */
-export type AddedBook = Added & { message: string };
+export type AddedBook = Added & {
+  message: string;
+  /** "I am reading it" was asked for and could not be set. */
+  statusNotSet?: boolean;
+};
 
 type Outcome = Omit<Added, "newBook" | "copyIds" | "files"> &
   Partial<Pick<Added, "newBook" | "copyIds" | "files">> & {
     statusKept?: boolean;
+    statusNotSet?: boolean;
   };
 
 export const fromCandidate = (candidate: Candidate): BookPayload => ({
@@ -336,10 +341,13 @@ export function useAddBook({
       if (action.kind === "status-kept") added.statusKept = true;
       if (startedOn) {
         const id = randomUUID();
+        // The book is added by now: failing would have it added twice.
+        const isSet = await setStatus("reading", startedOn, id).catch(
+          () => false,
+        );
+        if (!isSet) added.statusNotSet = true;
         // Over an earlier status there is nothing that Undo could bring back.
-        if ((await setStatus("reading", startedOn, id)) && !match.reading) {
-          added.reading = { id, status: "reading" };
-        }
+        else if (!match.reading) added.reading = { id, status: "reading" };
       }
       return added;
     },

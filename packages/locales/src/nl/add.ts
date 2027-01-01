@@ -53,6 +53,7 @@ const add = {
     library: "{{title}} staat in je bibliotheek",
     borrowed: "{{title}} is geleend van {{person}}",
     wish: "{{title}} staat op je verlanglijst",
+    noStatus: "{{message}}. Het is niet gemarkeerd als ‘bezig met lezen’.",
   },
 } satisfies Translation<"add">;
 
