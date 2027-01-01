@@ -17,6 +17,7 @@ import {
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { outlivesPage } from "../../lib/page-left";
 import { invalidate } from "../../lib/query-keys";
 import { useLocationErrorMessage } from "../locations/location-error-message";
 import { PlaceList } from "../locations/place-list";
@@ -124,10 +125,10 @@ export function PlaceName({
       emptyMessage={t("nameEmpty")}
       save={async (name) => {
         await unwrap(
-          api.locations[":id"].$patch({
-            param: { id: place.id },
-            json: { name },
-          }),
+          api.locations[":id"].$patch(
+            { param: { id: place.id }, json: { name } },
+            outlivesPage,
+          ),
         );
         await invalidate(queryClient, "locations");
       }}
@@ -172,9 +173,10 @@ export function NewPlaceRow({
           emptyMessage={t("nameEmpty")}
           save={async (name) => {
             const created = await unwrap(
-              api.locations.$post({
-                json: { name, parentId: parentId ?? undefined },
-              }),
+              api.locations.$post(
+                { json: { name, parentId: parentId ?? undefined } },
+                outlivesPage,
+              ),
             );
             made.current = created.id;
             await invalidate(queryClient, "locations");

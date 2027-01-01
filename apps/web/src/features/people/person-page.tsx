@@ -18,6 +18,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { type HeldKey, useHeld } from "../../lib/held";
+import { outlivesPage } from "../../lib/page-left";
 import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useToday } from "../../lib/use-today";
@@ -111,10 +112,10 @@ function Name({ person }: { person: Contact }) {
       emptyMessage={t("person.nameEmpty")}
       save={async (name) => {
         await unwrap(
-          api.contacts[":id"].$patch({
-            param: { id: person.id },
-            json: { name },
-          }),
+          api.contacts[":id"].$patch(
+            { param: { id: person.id }, json: { name } },
+            outlivesPage,
+          ),
         );
         await invalidate(queryClient, "contacts");
       }}

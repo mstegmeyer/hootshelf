@@ -24,6 +24,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld, useHeldDeletions } from "../../lib/held";
+import { outlivesPage } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import {
   LoanChips,
@@ -84,10 +85,10 @@ export function CopyRow({
     networkMode: "always",
     mutationFn: (json: { format?: CopyFormat | null; note?: string }) =>
       unwrap(
-        api.books[":id"].copies[":copyId"].$patch({
-          param: { id: book.id, copyId: copy.id },
-          json,
-        }),
+        api.books[":id"].copies[":copyId"].$patch(
+          { param: { id: book.id, copyId: copy.id }, json },
+          outlivesPage,
+        ),
       ),
     onSuccess: (answer) => {
       queryClient.setQueryData(bookQuery(book.id).queryKey, answer);

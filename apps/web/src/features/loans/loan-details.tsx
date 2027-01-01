@@ -33,6 +33,7 @@ import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
+import { outlivesPage } from "../../lib/page-left";
 import { useToday } from "../../lib/use-today";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
@@ -72,7 +73,12 @@ function useSaveLoan(loan: Loan) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (change: ReturnType<typeof loanChanges>) =>
-      unwrap(api.loans[":id"].$patch({ param: { id: loan.id }, json: change })),
+      unwrap(
+        api.loans[":id"].$patch(
+          { param: { id: loan.id }, json: change },
+          outlivesPage,
+        ),
+      ),
     onSuccess: () => refreshLoans(queryClient),
   });
 }

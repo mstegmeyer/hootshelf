@@ -1376,3 +1376,15 @@ test("two returned loans of one book and person are named apart", async ({
     ).toBeVisible();
   }
 });
+
+test("leaving the page sends a person's new name", async ({ page }) => {
+  await setupAdmin(page);
+  const lena = await createContact(page, "Lena");
+  await page.goto(`/people/${lena.id}`);
+  await page.getByRole("heading", { level: 1 }).getByRole("button").click();
+  await page.getByRole("textbox", { name: "Rename Lena" }).fill("Lene");
+  await page.goto("/library");
+  await expect
+    .poll(async () => (await page.request.get("/api/v1/contacts")).text())
+    .toContain("Lene");
+});

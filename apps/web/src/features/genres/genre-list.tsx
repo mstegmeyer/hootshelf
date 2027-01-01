@@ -21,6 +21,7 @@ import { PickList } from "../../components/ui/pick-list";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { type HeldKey, ignoreGone, useHeld } from "../../lib/held";
+import { outlivesPage } from "../../lib/page-left";
 import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useHeldBooks } from "../books/use-held-books";
@@ -387,7 +388,10 @@ function GenreRow({ genre }: { genre: ListedGenre }) {
   const rename = useMutation({
     mutationFn: (name: string) =>
       unwrap(
-        api.genres[":id"].$patch({ param: { id: genre.id }, json: { name } }),
+        api.genres[":id"].$patch(
+          { param: { id: genre.id }, json: { name } },
+          outlivesPage,
+        ),
       ),
     onSuccess: () => invalidate(queryClient, "genres"),
   });

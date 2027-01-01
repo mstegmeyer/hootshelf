@@ -9,9 +9,10 @@ const stay = () => {
   });
 };
 stay();
-window.addEventListener("pagehide", () => leave());
+// Tests import this in Node, which has no window.
+globalThis.window?.addEventListener("pagehide", () => leave());
 // The browser can bring the page back as it was.
-window.addEventListener("pageshow", ({ persisted }) => {
+globalThis.window?.addEventListener("pageshow", ({ persisted }) => {
   if (persisted) stay();
 });
 

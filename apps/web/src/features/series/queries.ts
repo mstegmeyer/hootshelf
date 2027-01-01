@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
+import { outlivesPage } from "../../lib/page-left";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
 const fetchSeries = async () => (await unwrap(api.series.$get())).items;
@@ -83,7 +84,12 @@ export function useRenameSeries(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) =>
-      unwrap(api.series[":id"].$patch({ param: { id }, json: { name } })),
+      unwrap(
+        api.series[":id"].$patch(
+          { param: { id }, json: { name } },
+          outlivesPage,
+        ),
+      ),
     onSuccess: () => invalidate(queryClient, "series"),
   });
 }
