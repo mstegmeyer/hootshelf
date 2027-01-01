@@ -258,7 +258,10 @@ describe("books", () => {
 
   it("counts the filters' values without the books that are about to go", async () => {
     const { addBook, read, call } = await setup();
-    const [a, b] = [await addBook({ title: "A" }), await addBook({ title: "B" })];
+    const [a, b] = [
+      await addBook({ title: "A" }),
+      await addBook({ title: "B" }),
+    ];
     await addBook({ title: "C" });
     read(a.id, "read");
 

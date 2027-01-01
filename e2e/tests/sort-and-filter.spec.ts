@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
+import { createBook, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
+import { closeFilters, openFilters, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
-
-test.skip(({ isMobile }) => !isMobile, "the sheet is the phone's");
 
 async function seedBooks(page: Page) {
   await setupAdmin(page);
@@ -13,86 +12,109 @@ async function seedBooks(page: Page) {
   return books;
 }
 
-const openSheet = async (page: Page) => {
-  await page.getByRole("button", { name: "Sort and filter" }).click();
-  return page.getByRole("dialog", { name: "Sort and filter" });
-};
+const listed = (page: Page) =>
+  page.getByRole("list", { name: "Books" }).getByRole("listitem");
 
-test("sorting by title in the sheet survives a reload", async ({ page }) => {
+test("sorting by title survives a reload", async ({ page }) => {
   await seedBooks(page);
   await page.goto("/library");
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  await expect(books).toContainText(["Middlemarch", "Atlas", "Dune"]);
+  await expect(listed(page)).toContainText(["Middlemarch", "Atlas", "Dune"]);
 
-  const sheet = await openSheet(page);
-  const sortRow = sheet.getByRole("button", { name: /^Sort by/ });
-  await expect(sortRow).toContainText("Recently added");
-  await sortRow.click();
-  await page.getByRole("radio", { name: "Title" }).click();
+  await page.getByRole("button", { name: "Sort: Recently added" }).click();
+  await page.getByRole("menuitemradio", { name: "Title" }).click();
   await expect(page).toHaveURL(/sort=title/);
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(sheet).toBeHidden();
-  await expect(books).toContainText(["Atlas", "Dune", "Middlemarch"]);
+  await expect(listed(page)).toContainText(["Atlas", "Dune", "Middlemarch"]);
 
   await page.reload();
-  await expect(books).toContainText(["Atlas", "Dune", "Middlemarch"]);
-  await openSheet(page);
-  await expect(sortRow).toContainText("Title");
+  await expect(listed(page)).toContainText(["Atlas", "Dune", "Middlemarch"]);
+  await expect(page.getByRole("button", { name: "Sort: Title" })).toBeVisible();
 });
 
-test("a reading status narrows the list and Reset clears it", async ({
+test("a reading status narrows the list and Clear clears it", async ({
   page,
 }) => {
   const [dune] = await seedBooks(page);
   await setStatus(page.request, dune?.id ?? "", "reading");
   await page.goto("/library");
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  const button = page.getByRole("button", { name: "Sort and filter" });
-  const marker = "Sorting or filters are on";
-  await expect(books).toHaveCount(3);
-  await expect(button).not.toHaveAccessibleDescription(marker);
+  const button = page.getByRole("button", { name: "Filter", exact: true });
+  await expect(listed(page)).toHaveCount(3);
+  await expect(button).not.toHaveAccessibleDescription(/set/);
 
-  const sheet = await openSheet(page);
+  const panel = await openFilters(page);
   // Every book is printed and in no place: neither filter could narrow.
-  await expect(sheet.getByRole("button", { name: /^Format/ })).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: /^Place/ })).toHaveCount(0);
-  const row = sheet.getByRole("button", { name: /^Status/ });
-  await row.click();
-  await expect(page.getByRole("radio")).toHaveCount(3);
-  const reading = page.getByRole("radio", { name: "Reading", exact: true });
+  await expect(panel.getByRole("group", { name: "Format" })).toHaveCount(0);
+  await expect(panel.getByRole("tree", { name: "Place" })).toHaveCount(0);
+  const reading = panel.getByRole("button", { name: "Reading", exact: true });
   await expect(reading).toHaveAccessibleDescription("1");
   await reading.click();
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(books).toHaveCount(1);
-  await expect(books).toContainText(["Dune"]);
-  await expect(button).toHaveAccessibleDescription(marker);
+  const show = panel.getByRole("button", { name: "Show 1 book" });
+  await show.click();
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(listed(page)).toHaveText([/Dune/]);
+  await expect(button).toHaveAccessibleDescription("1 filter set");
 
   await page.getByRole("searchbox").fill("Dune");
   await expect(page).toHaveURL(/q=Dune/);
-  await openSheet(page);
-  await sheet.getByRole("button", { name: "Reset" }).click();
-  await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(button).not.toHaveAccessibleDescription(marker);
+  await openFilters(page);
+  await panel.getByRole("button", { name: "Clear", exact: true }).click();
+  await closeFilters(page);
+  await expect(button).not.toHaveAccessibleDescription(/set/);
   await expect(page.getByRole("searchbox")).toHaveValue("Dune");
-  await expect(books).toHaveCount(1);
+  await expect(listed(page)).toHaveCount(1);
 });
 
-test("a filter's chip opens its list and clears the choice", async ({
-  page,
-}) => {
+test("a filter that is on is taken away by its chip", async ({ page }) => {
   const [dune] = await seedBooks(page);
   await setStatus(page.request, dune?.id ?? "", "reading");
-  await page.goto("/library");
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
+  await page.goto("/library?reading=reading&q=Dune");
+  await expect(listed(page)).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Status", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Status" })
-    .getByRole("radio", { name: "Reading", exact: true })
+    .getByRole("button", { name: "Remove filter Search: Dune" })
     .click();
-  await expect(books).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Remove filter Status: Reading" })
-    .click();
-  await expect(books).toHaveCount(3);
+  const chip = page.getByRole("button", {
+    name: "Remove filter Status: Reading",
+  });
+  await expect(chip).toBeFocused();
+  await chip.click();
+  await expect(listed(page)).toHaveCount(3);
+  await expect(
+    page.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeFocused();
+});
+
+test("books that do not fit stay until the panel closes, and an empty result says what to drop", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Momo", copy: {} });
+  await page.goto("/library");
+  await expect(listed(page)).toHaveCount(2);
+
+  await openFilters(page);
+  await pick(page, "Study");
+  await expect(page).toHaveURL(/location=/);
+  // Behind the panel the list is out of reach of the roles.
+  await expect(page.locator('[aria-label="Books"] li')).toHaveCount(2);
+  await closeFilters(page);
+  await expect(listed(page)).toHaveText([/Dune/]);
+
+  await page.goto(`/library?location=${study.id}&format=audiobook`);
+  await expect(
+    page.getByRole("heading", { name: "No audiobook stands in Study" }),
+  ).toBeVisible();
+  await expect(page.getByText("Without “Audiobook” there is 1.")).toBeVisible();
+  await page.getByRole("button", { name: "Drop “Audiobook”" }).click();
+  await expect(listed(page)).toHaveText([/Dune/]);
+
+  // A place that is gone is no error.
+  await page.goto("/library?location=gone");
+  await expect(
+    page.getByRole("button", { name: "Drop “Place”" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(listed(page)).toHaveCount(2);
 });

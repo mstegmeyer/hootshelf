@@ -29,3 +29,30 @@ export async function choose(field: Locator, ...path: string[]) {
   await field.click();
   await pick(field.page(), ...path);
 }
+
+export async function openFilters(page: Page) {
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  return page.getByRole("dialog", { name: "Filter" });
+}
+
+/** Through the panel's wide button, whatever it says. */
+export async function closeFilters(page: Page) {
+  const panel = page.getByRole("dialog", { name: "Filter" });
+  await panel
+    .getByRole("button", { name: /^(Show \d+ books?|Done|No books fit)$/ })
+    .click();
+  await expect(panel).toBeHidden();
+}
+
+export async function filterByPlace(page: Page, ...path: string[]) {
+  await openFilters(page);
+  await pick(page, ...path);
+  await closeFilters(page);
+}
+
+export async function filterByGenre(page: Page, genre: string) {
+  const panel = await openFilters(page);
+  await panel.getByRole("button", { name: /^Genre/ }).click();
+  await pick(page, genre);
+  await closeFilters(page);
+}

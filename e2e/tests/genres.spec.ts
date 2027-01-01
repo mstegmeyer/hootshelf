@@ -9,7 +9,7 @@ import {
   stopClock,
   test,
 } from "../fixtures.ts";
-import { choose, pick } from "../pick.ts";
+import { choose, filterByGenre } from "../pick.ts";
 import { finishBook } from "../reading.ts";
 import { dismissToast } from "../toast.ts";
 
@@ -181,10 +181,7 @@ test("an ISBN lookup prefills the genre and the format", async ({ page }) => {
   await expect(hardcover).toHaveAttribute("aria-pressed", "true");
 });
 
-test("filtering the library by genre and by no genre", async ({
-  page,
-  isMobile,
-}) => {
+test("filtering the library by genre and by no genre", async ({ page }) => {
   await setupAdmin(page);
   const crime = await genreId(page, "crime");
   for (const [title, id] of [
@@ -203,17 +200,7 @@ test("filtering the library by genre and by no genre", async ({
   const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
   await expect(books).toHaveCount(3);
 
-  const filterBy = async (label: string) => {
-    if (isMobile) {
-      await page.getByRole("button", { name: "Sort and filter" }).click();
-      const sheet = page.getByRole("dialog", { name: "Sort and filter" });
-      await sheet.getByRole("button", { name: /^Genre/ }).click();
-      await pick(page, label);
-      await page.getByRole("button", { name: "Done" }).click();
-    } else {
-      await choose(page.getByRole("button", { name: /^Genre/ }), label);
-    }
-  };
+  const filterBy = (label: string) => filterByGenre(page, label);
 
   await filterBy("Crime");
   await expect(books).toHaveCount(2);

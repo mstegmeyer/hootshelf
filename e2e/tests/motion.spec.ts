@@ -721,6 +721,10 @@ const heading = (page: Page, name: string) =>
 
 /** Enough books for a list that scrolls. */
 async function fillLibrary(page: Page) {
+  // The card above the books would leave a phone no room for them.
+  await page.addInitScript(() =>
+    localStorage.setItem("library.gettingStarted", '{"hidden":true}'),
+  );
   for (let i = 1; i <= 24; i++) {
     await createBook(page, {
       title: `Book ${String(i).padStart(2, "0")}`,
@@ -1189,17 +1193,14 @@ test("a book that leaves does not take the click for what is under it", async ({
   await fillLibrary(page);
   await page.goto("/library?sort=title");
   await expect(shownBooks(page)).toHaveCount(24);
-  // The card above the books would leave a phone no room for them.
-  await page
-    .getByRole("region", { name: "Get started" })
-    .getByRole("button", { name: "Hide" })
-    .click();
   const { held } = await holdBooks(page);
   await search(page, "Zauberberg");
   await held;
-  const { x, y } = await middle(
-    page.getByRole("link", { name: "Clear search and filters" }),
+  const button = await middle(
+    page.getByRole("button", { name: "Clear search and filters" }),
   );
+  // Off its middle, which on a phone lies between two rows of books.
+  const [x, y] = [button.x, button.y + 16];
   const over = await page.locator("[data-settles]").evaluateAll(
     (books, { x, y }) =>
       books.filter((book) => {

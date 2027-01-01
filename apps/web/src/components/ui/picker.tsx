@@ -25,6 +25,7 @@ export function PickerPopup({
   trigger,
   align = "start",
   sheetClassName,
+  popoverClassName,
   closeFocus,
   children,
 }: {
@@ -34,6 +35,7 @@ export function PickerPopup({
   trigger: ReactElement;
   align?: "start" | "end";
   sheetClassName?: string;
+  popoverClassName?: string;
   /** What takes the focus instead of the trigger when the popup closes. */
   closeFocus?: () => HTMLElement | null | undefined;
   children: ReactNode;
@@ -70,7 +72,10 @@ export function PickerPopup({
             event.preventDefault();
             next.focus();
           }}
-          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border"
+          className={cn(
+            "z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border",
+            popoverClassName,
+          )}
         >
           {children}
         </Popover.Content>

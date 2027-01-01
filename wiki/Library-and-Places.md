@@ -2,9 +2,10 @@
 
 The Library page shows every book the household owns, as a grid of covers or a
 list. Filter by place, genre, reading status, format, series and narrator, or
-search. The filters offer only what you have, with the number of books for each;
+search. The **Filter** button holds all filters (in the browser); those that are
+set stand beside it, each with a cross that takes it away. The filters offer only what you have, with the number of books for each;
 the series and narrator filters appear with your first series and narrator. The
-link "2 lent out" above the books shows only those.
+link "2 of them lent" above the books opens who has them.
 
 Books are sorted by the day they were added, or by title or author if you choose
 so, and within a series by their number.

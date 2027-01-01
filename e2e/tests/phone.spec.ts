@@ -126,17 +126,17 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await expectFieldsZoomFree(page);
 });
 
-test("the sort and filter sheet fits the phone in German", async ({ page }) => {
+test("the filter sheet fits the phone in German", async ({ page }) => {
   await german(page);
   await setupAdmin(page);
   // An empty library shows no sorting or filters.
   await createBook(page, { title: "Dune", copy: {} });
   await page.goto("/library");
-  const button = page.getByRole("button", { name: "Sortieren und filtern" });
-  expect(await button.boundingBox()).toMatchObject({ width: 44, height: 44 });
+  const button = page.getByRole("button", { name: "Filter", exact: true });
+  expect((await button.boundingBox())?.height).toBe(44);
   await button.click();
 
-  const sheet = page.getByRole("dialog", { name: "Sortieren und filtern" });
+  const sheet = page.getByRole("dialog", { name: "Filter" });
   await expect(sheet).toBeVisible();
   expect(await safeAreasOf(sheet)).toEqual(["bottom", "top"]);
   await expectInside(sheet);
@@ -144,11 +144,9 @@ test("the sort and filter sheet fits the phone in German", async ({ page }) => {
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
     page.viewportSize()?.height ?? 0,
   );
-  for (const group of await sheet.getByRole("radiogroup").all())
-    await expectInside(group);
   await expectFieldsZoomFree(page);
-  await sheet.getByRole("button", { name: "Fertig" }).scrollIntoViewIfNeeded();
   await expectInside(sheet.getByRole("button", { name: "Zurücksetzen" }));
+  await expectInside(sheet.getByRole("button", { name: "1 Buch anzeigen" }));
 });
 
 test("the library's fields do not zoom the page", async ({ page }) => {
@@ -224,10 +222,10 @@ test("the genres page and the genre and format selects fit in German", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  await page.getByRole("button", { name: "Sortieren und filtern" }).click();
-  const sheet = page.getByRole("dialog", { name: "Sortieren und filtern" });
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter" });
   await expect(
-    sheet.getByRole("button", { name: /^Sortieren nach/ }),
+    sheet.getByRole("button", { name: "Zurücksetzen" }),
   ).toBeVisible();
   await expectInside(sheet);
 });
@@ -339,9 +337,9 @@ test("a button has the height that its place gives it", async ({ page }) => {
   expect(await height("Save")).toBe(52);
 
   await page.goto("/library");
-  await page.getByRole("button", { name: "Sort and filter" }).click();
-  expect(await height("Reset")).toBe(48);
-  expect(await height("Done")).toBe(48);
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  expect(await height("Clear")).toBe(48);
+  expect(await height("Show 1 book")).toBe(48);
 });
 
 test("a switch keeps its knob at its end at twice the size", async ({

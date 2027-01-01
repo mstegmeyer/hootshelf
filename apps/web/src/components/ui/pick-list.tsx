@@ -44,6 +44,7 @@ export function PickList({
   label,
   search,
   tree = false,
+  inline = false,
   groups,
   empty,
 }: {
@@ -51,6 +52,8 @@ export function PickList({
   label: string;
   search?: PickSearch;
   tree?: boolean;
+  /** It stands between other things, and what is around them scrolls. */
+  inline?: boolean;
   groups: PickGroup[];
   /** Says that nothing was found. */
   empty?: string;
@@ -71,11 +74,13 @@ export function PickList({
   // Until a key or a search moves it, the chosen row's own mark is enough.
   const showActive = searching || found >= 0;
 
+  const inSight = inline && !showActive ? undefined : activeId;
+
   useEffect(() => {
-    if (activeId) {
-      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+    if (inSight) {
+      document.getElementById(inSight)?.scrollIntoView({ block: "nearest" });
     }
-  }, [activeId]);
+  }, [inSight]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const item = items[active];
@@ -234,7 +239,7 @@ export function PickList({
           />
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className={cn(!inline && "min-h-0 flex-1 overflow-y-auto")}>
         <div {...list}>
           {groups.map((group) =>
             group.heading ? (

@@ -25,6 +25,7 @@ export default {
   noSelection: "Sélectionnez un genre pour le renommer ou le supprimer.",
   genre: "Genre",
   none: "Sans genre",
+  edit: "Modifier les genres",
   find: "Chercher un genre",
   noneFound: "Aucun genre ne porte ce nom.",
   all: "Tous les genres",

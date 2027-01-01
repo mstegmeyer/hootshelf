@@ -14,6 +14,7 @@ export function PlaceList({
   last,
   countOf,
   searchable = true,
+  inline,
   onChoose,
 }: {
   label: string;
@@ -26,6 +27,7 @@ export function PlaceList({
   last?: Extra;
   countOf?: (id: string) => string | undefined;
   searchable?: boolean;
+  inline?: boolean;
   onChoose: (id: string) => void;
 }) {
   const { t } = useTranslation("locations");
@@ -65,6 +67,7 @@ export function PlaceList({
   return (
     <PickList
       tree
+      inline={inline}
       label={label}
       search={
         searchable
