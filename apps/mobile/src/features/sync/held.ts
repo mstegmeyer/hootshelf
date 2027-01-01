@@ -12,6 +12,7 @@ import {
 } from "../session/session.ts";
 import { clock } from "../shell/clock.ts";
 import { feel } from "../shell/feel.ts";
+import { isScreenReaderOn } from "../shell/screen-reader.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 
 export type HeldKind =
@@ -148,7 +149,10 @@ function hold(
   { keys, name, send, refresh, undone, message, errorMessage }: HoldOptions,
   words: Words,
 ) {
-  const end = performance.now() + actionTimes.held;
+  const waitMs = isScreenReaderOn()
+    ? actionTimes.heldWithScreenReader
+    : actionTimes.held;
+  const end = performance.now() + waitMs;
   for (const key of keys) {
     if (store.keys().has(key)) continue;
     endsAt.set(key, end);
@@ -160,6 +164,7 @@ function hold(
   const refreshed = () => refresh?.().catch(console.error);
   const isNew = store.hold({
     keys,
+    waitMs,
     send: async () => {
       closeMessage?.();
       // Too late it may still have deleted the thing that is back in its list.
@@ -190,7 +195,7 @@ function hold(
   if (message === undefined) return;
   closeMessage = showSnackbar({
     message,
-    undoMs: actionTimes.held,
+    undoMs: waitMs,
     action: { label: words.undoLabel, onPress: () => undo(...keys) },
   });
   const stop = store.subscribe(() => {
@@ -262,9 +267,10 @@ onSessionReset(() => {
 });
 
 /**
- * Deletions that can be undone for ten seconds before they are sent. What is
- * held has to leave its list at once: show it in a `HeldRow`, or leave out
- * what it `has`. The phone's copy does not change until then.
+ * Deletions that can be undone for ten seconds before they are sent, or for
+ * longer while a screen reader is on. What is held has to leave its list at
+ * once: show it in a `HeldRow`, or leave out what it `has`. The phone's copy
+ * does not change until then.
  */
 export function useHeld() {
   const { t } = useTranslation("common");

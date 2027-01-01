@@ -34,9 +34,9 @@ import {
 } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { useScreenReader } from "../shell/screen-reader.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
-import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useServerReachable } from "../sync/refresh.ts";
 import { ReadAlong } from "../transcripts/read-along.tsx";

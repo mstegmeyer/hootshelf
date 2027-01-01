@@ -4,12 +4,16 @@ export type Clock = {
   clear(timer: unknown): void;
 };
 
-/** How long each step lasts, in milliseconds. */
+/**
+ * How long each step lasts, in milliseconds. Whoever listens to a screen reader
+ * needs longer to find "Undo".
+ */
 export const actionTimes = {
   spinner: 300,
   done: 1500,
   undo: 6000,
   held: 10_000,
+  heldWithScreenReader: 30_000,
 } as const;
 
 export type ActionPhase =

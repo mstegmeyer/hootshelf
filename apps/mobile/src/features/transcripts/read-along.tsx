@@ -34,7 +34,7 @@ import {
   playPlayer,
 } from "../player/player-session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
-import { useScreenReader } from "../shell/snackbar.tsx";
+import { useScreenReader } from "../shell/screen-reader.ts";
 
 type Row =
   | { kind: "title"; title: string }

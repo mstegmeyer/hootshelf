@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AccessibilityInfo } from "react-native";
-import { useScreenReader } from "../shell/snackbar.tsx";
+import { useScreenReader } from "../shell/screen-reader.ts";
 
 const shownMs = 6_000;
 

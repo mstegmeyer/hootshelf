@@ -26,6 +26,7 @@ import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
 import { Ring } from "./ring.tsx";
+import { useScreenReader } from "./screen-reader.ts";
 import { PlatformSymbol } from "./symbol.tsx";
 
 export type Snack = {
@@ -75,25 +76,6 @@ let present: ((snack: Snack) => () => void) | undefined;
  */
 export function showSnackbar(snack: Snack): () => void {
   return present?.(snack) ?? (() => {});
-}
-
-export function useScreenReader() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
-      if (live) setOn(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener(
-      "screenReaderChanged",
-      setOn,
-    );
-    return () => {
-      live = false;
-      subscription.remove();
-    };
-  }, []);
-  return on;
 }
 
 /**

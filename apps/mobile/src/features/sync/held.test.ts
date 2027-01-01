@@ -21,6 +21,7 @@ const phone = vi.hoisted(() => ({
   shown: [] as Snack[],
   closeSnackbar: vi.fn(),
   felt: [] as string[],
+  isScreenReaderOn: false,
 }));
 
 vi.mock("react-native", () => ({
@@ -65,6 +66,9 @@ vi.mock("../marks/export-marks.ts", () => ({ clearExports: () => {} }));
 vi.mock("../shell/feel.ts", () => ({
   feel: (what: string) => phone.felt.push(what),
 }));
+vi.mock("../shell/screen-reader.ts", () => ({
+  isScreenReaderOn: () => phone.isScreenReaderOn,
+}));
 vi.mock("../shell/snackbar.tsx", () => ({
   showSnackbar: (snack: Snack) => {
     phone.shown.push(snack);
@@ -81,6 +85,7 @@ beforeEach(() => {
   phone.appState.clear();
   phone.shown = [];
   phone.felt = [];
+  phone.isScreenReaderOn = false;
   phone.closeSnackbar.mockClear();
 });
 
@@ -334,6 +339,18 @@ describe("a held deletion", () => {
     h.holdGenre();
     await h.pass(4_000);
     expect(h.heldDeletions.msLeft(h.key)).toBe(6_000);
+  });
+
+  it("waits longer while a screen reader is on, but not once the app is left", async () => {
+    const h = await setup();
+    phone.isScreenReaderOn = true;
+    h.holdGenre({ message: "Fantasy deleted" });
+    expect(h.heldDeletions.msLeft(h.key)).toBe(30_000);
+    expect(phone.shown).toMatchObject([{ undoMs: 30_000 }]);
+    await h.pass(29_999);
+    expect(h.heldDeletions.phase(h.key)).toBe("held");
+    await h.moveApp("background");
+    expect(h.sent()).toHaveLength(1);
   });
 
   it("knows how high its row was as long as it is held", async () => {
