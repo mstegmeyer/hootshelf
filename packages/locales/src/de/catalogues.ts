@@ -4,7 +4,7 @@ export default {
   title: "Buchkataloge",
   demoNotice:
     "In der Demo können die Katalogeinstellungen nicht geändert werden.",
-  test: "Kataloge testen",
+  test: "Alle testen",
   testing: "Teste…",
   testedIsbn:
     "Getestet mit ISBN {{isbn}}, BnF und BNE mit einer französischen und einer spanischen",
@@ -58,13 +58,15 @@ export default {
   dnbCoversLicence:
     "Die DNB zeigt diese Cover über den Cover-Dienst des VLB im Rahmen einer Vereinbarung für Bibliotheken und verweist für jede Weiterverwendung an das VLB. Ob deine Nutzung abgedeckt ist, entscheidest du selbst.",
   dnbCoversLicenceLink: "Hinweis der DNB zu Katalogbildern",
+  notAsked: "Noch nicht gefragt",
+  moved: "{{name}} steht jetzt an Stelle {{position}} von {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Aus",
-    no_key: "Kein API-Schlüssel",
+    no_key: "Schlüssel nötig",
     rate_limited: "Kontingent aufgebraucht (HTTP 429)",
-    timeout: "Zeitüberschreitung",
+    timeout: "Antwortet nicht",
     errorHttp: "Fehlgeschlagen (HTTP {{status}})",
-    error: "Nicht erreichbar",
+    error: "Antwortet nicht",
   },
 } satisfies Translation<"catalogues">;

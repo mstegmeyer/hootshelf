@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
@@ -10,17 +11,18 @@ import {
   ArrowUp,
   ExternalLink,
   GripVertical,
-  RefreshCw,
+  Zap,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { Button } from "../../components/ui/button";
+import { Button, PlainButton } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { type Beside, besideAt, useDrag } from "../../lib/drag";
 import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
@@ -35,7 +37,7 @@ import {
   runCatalogueTest,
   type TestTargetId,
 } from "./queries";
-import { moveItem } from "./reorder";
+import { movedBeside, moveItem } from "./reorder";
 
 const googleKeyGuideUrl =
   "https://developers.google.com/books/docs/v1/using#APIKey";
@@ -71,6 +73,9 @@ function Section({
   );
 }
 
+const arrowClass =
+  "flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink touch:size-11 aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted";
+
 const googleKeySectionId = "google-books-key";
 
 /** Whether a catalogue is on is what its switch says; a missing key is not. */
@@ -87,44 +92,77 @@ function NeedsKeyBadge() {
   );
 }
 
-function TestResultLine({ result }: { result: CatalogueTestResult }) {
+function useResultText() {
   const { t } = useTranslation("catalogues");
   const format = useFormat();
-  let text: string;
-  if (result.status === "ok" && result.durationMs !== null) {
-    text = t("testResult.ok", { ms: format.number(result.durationMs) });
-  } else if (result.status === "error" && result.httpStatus !== null) {
-    text = t("testResult.errorHttp", { status: result.httpStatus });
-  } else {
-    text = t(`testResult.${result.status}`);
-  }
+  return (result: CatalogueTestResult) => {
+    if (result.status === "ok" && result.durationMs !== null) {
+      return t("testResult.ok", { ms: format.number(result.durationMs) });
+    }
+    if (result.status === "error" && result.httpStatus !== null) {
+      return t("testResult.errorHttp", { status: result.httpStatus });
+    }
+    return t(`testResult.${result.status}`);
+  };
+}
+
+const resultTone = (result?: CatalogueTestResult) => {
+  if (!result || result.status === "disabled") return "text-ink-muted";
+  if (result.status === "ok") return "text-accent";
+  return result.status === "no_key" ? "text-lent" : "text-danger";
+};
+
+function TestResultLine({ result }: { result: CatalogueTestResult }) {
+  const resultText = useResultText();
   return (
-    <p
-      className={cn(
-        "font-medium text-xs",
-        result.status === "ok" && "text-accent",
-        result.status === "disabled" && "text-ink-muted",
-        result.status === "no_key" && "text-lent",
-        (result.status === "rate_limited" ||
-          result.status === "timeout" ||
-          result.status === "error") &&
-          "text-danger",
-      )}
-    >
-      {text}
+    <p className={cn("font-medium text-xs", resultTone(result))}>
+      {resultText(result)}
     </p>
   );
 }
 
 type PatchBody = Parameters<typeof api.catalogues.$patch>[0]["json"];
 
+const updateKey = ["catalogues", "update"];
+const testKey = ["catalogues", "test"];
+
+const inOrder = (
+  settings: CatalogueSettings,
+  order: readonly CatalogueId[],
+): CatalogueSettings => ({
+  ...settings,
+  catalogues: [...settings.catalogues].sort(
+    (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+  ),
+});
+
+/** Changes are sent one after the other; a new order shows at once. */
 function useUpdateCatalogues() {
   const queryClient = useQueryClient();
+  const { queryKey } = cataloguesQuery;
   return useMutation({
+    mutationKey: updateKey,
+    scope: { id: "catalogues" },
     mutationFn: (body: PatchBody) =>
       unwrap(api.catalogues.$patch({ json: body })),
+    onMutate: ({ order }) => {
+      const before = queryClient.getQueryData(queryKey);
+      if (order && before) {
+        queryClient.setQueryData(queryKey, inOrder(before, order));
+      }
+      return { before: order && before };
+    },
     onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.catalogues.all, updated);
+      // An answer would take back what still waits to be sent.
+      if (queryClient.isMutating({ mutationKey: updateKey }) === 1) {
+        queryClient.setQueryData(queryKeys.catalogues.all, updated);
+      }
+    },
+    onError: async (_error, _body, context) => {
+      if (context?.before) {
+        queryClient.setQueryData(queryKey, context.before);
+        await queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }
@@ -357,73 +395,100 @@ function DnbCoversSection({
 }
 
 export function CataloguesPage() {
-  const { t } = useTranslation(["catalogues", "settings"]);
+  const { t } = useTranslation(["catalogues", "settings", "common"]);
   useSettingsTitle(t("settings:pages.catalogues.title"));
   const { data: instance } = useSuspenseQuery(instanceQuery);
   const readOnly = Boolean(instance.demo);
   const query = useQuery(cataloguesQuery);
   const update = useUpdateCatalogues();
   const errorMessage = useErrorMessage();
+  const resultText = useResultText();
 
   const [testedIsbn, setTestedIsbn] = useState<string | null>(null);
   const [resultsById, setResultsById] = useState<
     Partial<Record<TestTargetId, CatalogueTestResult>>
   >({});
+  const keyVersion = useRef(0);
   const testMutation = useMutation({
-    mutationFn: (target?: TestTargetId) => runCatalogueTest(target),
-    onSuccess: (report) => {
+    mutationKey: testKey,
+    mutationFn: ({ target }: { target?: TestTargetId }) =>
+      runCatalogueTest(target),
+    onMutate: () => keyVersion.current,
+    onSuccess: (report, _target, version) => {
       setTestedIsbn(report.isbn);
       setResultsById((current) => {
         const next = { ...current };
-        for (const entry of report.results) next[entry.id] = entry;
+        for (const entry of report.results) {
+          const isOfOldKey =
+            entry.id === "googlebooks" && version !== keyVersion.current;
+          if (!isOfOldKey) next[entry.id] = entry;
+        }
         return next;
       });
     },
   });
-
-  const [draggingId, setDraggingId] = useState<CatalogueId | null>(null);
-  const [dragOverId, setDragOverId] = useState<CatalogueId | null>(null);
-
-  const settings = query.data;
-  const testingGoogleBooks =
-    testMutation.isPending &&
-    (testMutation.variables === undefined ||
-      testMutation.variables === "googlebooks");
-
-  // The controls stay enabled while saving, so that the keyboard focus stays on
-  // them; until then another change is ignored.
-  const save = (body: PatchBody) => {
-    if (!update.isPending) update.mutate(body);
+  const asking = useMutationState({
+    filters: { mutationKey: testKey, status: "pending" },
+    select: ({ state }) =>
+      (state.variables as { target?: TestTargetId }).target ?? "all",
+  });
+  const isAsked = (target: TestTargetId) =>
+    asking.includes("all") || asking.includes(target);
+  const forgetGoogleBooks = () => {
+    keyVersion.current++;
+    setResultsById(({ googlebooks: _, ...rest }) => rest);
   };
 
-  const reorder = (fromIndex: number, toIndex: number) => {
-    if (!settings || readOnly || fromIndex === toIndex) return;
-    if (toIndex < 0 || toIndex >= settings.catalogues.length) return;
-    const nextOrder = moveItem(
-      settings.catalogues.map((c) => c.id),
-      fromIndex,
-      toIndex,
+  const settings = query.data;
+  const list = useRef<HTMLUListElement>(null);
+  const [moved, setMoved] = useState("");
+  const [gap, setGap] = useState<Beside | null>(null);
+  const besidePointer = (id: string, y: number) =>
+    besideAt(
+      [...(list.current?.querySelectorAll<HTMLElement>("li") ?? [])].map(
+        (row) => {
+          const { top, bottom } = row.getBoundingClientRect();
+          return { key: row.dataset.id ?? "", start: top, end: bottom };
+        },
+      ),
+      y,
+      id,
     );
-    save({ order: nextOrder });
+
+  const reorder = (id: CatalogueId, order: CatalogueId[]) => {
+    const position = order.indexOf(id);
+    if (settings?.catalogues[position]?.id === id) return;
+    setMoved(
+      t("moved", {
+        name: t(`names.${id}`),
+        position: position + 1,
+        total: order.length,
+      }),
+    );
+    update.mutate({ order });
+  };
+
+  const drag = useDrag({
+    onOver: (target, at) =>
+      setGap(
+        target && drag.dragging ? besidePointer(drag.dragging, at.y) : null,
+      ),
+    onDrop: (item, _target, at) => {
+      const id = item as CatalogueId;
+      const beside = besidePointer(id, at.y);
+      if (!settings || !beside) return;
+      const order = settings.catalogues.map((c) => c.id);
+      reorder(id, movedBeside(order, id, beside));
+    },
+  });
+  const move = (id: CatalogueId, from: number, to: number) => {
+    const order = settings?.catalogues.map((c) => c.id) ?? [];
+    reorder(id, moveItem(order, from, to));
   };
 
   return (
     <>
-      <PartHeader
-        title={t("title")}
-        actions={
-          <Button
-            pending={
-              testMutation.isPending && testMutation.variables === undefined
-            }
-            blocked={testMutation.isPending || query.isPending}
-            onClick={() => testMutation.mutate(undefined)}
-          >
-            <RefreshCw aria-hidden size={16} />
-            {t("test")}
-          </Button>
-        }
-      />
+      <PartHeader title={t("title")} />
 
       {readOnly && (
         <p
@@ -454,76 +519,93 @@ export function CataloguesPage() {
                 {t("testedIsbn", { isbn: testedIsbn })}
               </p>
             )}
-            <ul className="overflow-hidden rounded-xl border border-border bg-surface">
+            <p aria-live="polite" className="sr-only">
+              {moved}
+            </p>
+            <ul
+              ref={list}
+              {...drag.targetProps("catalogues")}
+              className="overflow-hidden rounded-xl border border-border bg-surface"
+            >
               {settings.catalogues.map((entry, index) => {
                 const name = t(`names.${entry.id}`);
-                const testResult = resultsById[entry.id];
-                const isDragging = draggingId === entry.id;
-                const isDragOver =
-                  dragOverId === entry.id && draggingId !== entry.id;
+                const result = resultsById[entry.id];
+                const answer = result ? resultText(result) : t("notAsked");
+                const draggable = !readOnly && drag.itemProps(entry.id);
                 return (
                   <li
                     key={entry.id}
-                    draggable={!readOnly}
-                    onDragStart={(event) => {
-                      if (readOnly) return;
-                      setDraggingId(entry.id);
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", entry.id);
-                    }}
-                    onDragOver={(event) => {
-                      if (readOnly || !draggingId) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                      if (dragOverId !== entry.id) setDragOverId(entry.id);
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (readOnly || !draggingId) return;
-                      const fromIndex = settings.catalogues.findIndex(
-                        (item) => item.id === draggingId,
+                    data-id={entry.id}
+                    {...draggable}
+                    onPointerDown={(event) => {
+                      const onControl = (event.target as Element).closest(
+                        "a, button",
                       );
-                      setDraggingId(null);
-                      setDragOverId(null);
-                      if (fromIndex !== -1) reorder(fromIndex, index);
-                    }}
-                    onDragEnd={() => {
-                      setDraggingId(null);
-                      setDragOverId(null);
+                      if (draggable && !onControl) {
+                        draggable.onPointerDown(event);
+                      }
                     }}
                     className={cn(
-                      "flex items-start gap-3 border-border border-t px-4 py-3.5 transition-colors first:border-t-0",
-                      isDragging && "opacity-50",
-                      isDragOver && "bg-accent-tint/40",
+                      "flex flex-wrap items-center gap-x-3 gap-y-1 border-border border-t bg-surface px-3 py-3 first:border-t-0",
+                      !readOnly && "select-none",
+                      drag.dragging === entry.id && "opacity-40",
+                      gap &&
+                        "before" in gap &&
+                        gap.before === entry.id &&
+                        "shadow-[inset_0_3px_var(--color-accent)]",
+                      gap &&
+                        "after" in gap &&
+                        gap.after === entry.id &&
+                        "shadow-[inset_0_-3px_var(--color-accent)]",
                     )}
                   >
                     {!readOnly && (
                       <span
+                        data-grip
                         aria-hidden
-                        className="mt-0.5 cursor-grab text-ink-muted active:cursor-grabbing"
+                        className="-mx-2 flex size-11 shrink-0 cursor-grab touch-none items-center justify-center text-ink-muted active:cursor-grabbing"
                       >
                         <GripVertical size={18} />
                       </span>
                     )}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-sm">{name}</span>
-                        {entry.status === "needs_key" && <NeedsKeyBadge />}
-                      </div>
+                    <span className="w-4 shrink-0 font-semibold text-sm tabular-nums">
+                      {index + 1}
+                    </span>
+                    <div className="flex min-w-0 flex-[1_1_11rem] flex-col gap-1">
+                      <span className="font-semibold text-sm">{name}</span>
                       <p className="text-[13px] text-ink-muted leading-[18px]">
                         {t(`descriptions.${entry.id}`)}
                       </p>
-                      {testResult && <TestResultLine result={testResult} />}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                      {entry.status === "needs_key" ? (
+                        <NeedsKeyBadge />
+                      ) : (
+                        <PlainButton
+                          aria-label={t("common:action.about", {
+                            word: answer,
+                            about: name,
+                          })}
+                          pending={isAsked(entry.id)}
+                          onClick={() =>
+                            testMutation.mutate({ target: entry.id })
+                          }
+                          className={cn(
+                            "flex min-h-11 min-w-20 cursor-pointer items-center justify-end rounded-lg px-2 text-right font-medium text-xs tabular-nums hover:bg-chip",
+                            resultTone(result),
+                          )}
+                        >
+                          {answer}
+                        </PlainButton>
+                      )}
                       {!readOnly && (
                         <>
                           <button
                             type="button"
                             aria-label={t("moveUp", { name })}
                             aria-disabled={index === 0}
-                            onClick={() => reorder(index, index - 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
+                            onClick={() => move(entry.id, index, index - 1)}
+                            className={arrowClass}
                           >
                             <ArrowUp aria-hidden size={16} />
                           </button>
@@ -533,8 +615,8 @@ export function CataloguesPage() {
                             aria-disabled={
                               index === settings.catalogues.length - 1
                             }
-                            onClick={() => reorder(index, index + 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
+                            onClick={() => move(entry.id, index, index + 1)}
+                            className={arrowClass}
                           >
                             <ArrowDown aria-hidden size={16} />
                           </button>
@@ -545,7 +627,7 @@ export function CataloguesPage() {
                         checked={entry.enabled}
                         disabled={readOnly}
                         onCheckedChange={(checked) =>
-                          save({ enabled: { [entry.id]: checked } })
+                          update.mutate({ enabled: { [entry.id]: checked } })
                         }
                       />
                     </div>
@@ -553,6 +635,15 @@ export function CataloguesPage() {
                 );
               })}
             </ul>
+            <Button
+              variant="secondary"
+              pending={asking.includes("all")}
+              onClick={() => testMutation.mutate({})}
+              className="self-start"
+            >
+              <Zap aria-hidden size={16} />
+              {t("test")}
+            </Button>
 
             <div className="flex items-start justify-between gap-4 border-border border-t pt-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -568,7 +659,7 @@ export function CataloguesPage() {
                 checked={settings.dnbFirstForGerman}
                 disabled={readOnly}
                 onCheckedChange={(checked) =>
-                  save({ dnbFirstForGerman: checked })
+                  update.mutate({ dnbFirstForGerman: checked })
                 }
               />
             </div>
@@ -583,14 +674,12 @@ export function CataloguesPage() {
               settings={settings}
               readOnly={readOnly}
               testResult={resultsById.googlebooks}
-              testing={testingGoogleBooks}
-              onKeySaved={() => testMutation.mutate("googlebooks")}
-              onKeyRemoved={() =>
-                setResultsById((current) => {
-                  const { googlebooks: _, ...rest } = current;
-                  return rest;
-                })
-              }
+              testing={isAsked("googlebooks")}
+              onKeySaved={() => {
+                forgetGoogleBooks();
+                testMutation.mutate({ target: "googlebooks" });
+              }}
+              onKeyRemoved={forgetGoogleBooks}
             />
 
             <DnbCoversSection

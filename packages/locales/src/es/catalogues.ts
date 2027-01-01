@@ -3,7 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   title: "Catálogos de libros",
   demoNotice: "En la demo no se pueden cambiar los ajustes de los catálogos.",
-  test: "Probar catálogos",
+  test: "Probar todos",
   testing: "Probando…",
   testedIsbn:
     "Probados con el ISBN {{isbn}}; la BnF y la BNE, con uno francés y uno español",
@@ -56,13 +56,15 @@ export default {
   dnbCoversLicence:
     "La DNB muestra estas portadas a través del servicio de portadas del VLB, en virtud de un acuerdo para bibliotecas, y remite al VLB a quien quiera reutilizarlas. Te corresponde a ti decidir si tu uso está cubierto.",
   dnbCoversLicenceLink: "Aviso de la DNB sobre las imágenes del catálogo",
+  notAsked: "Sin consultar aún",
+  moved: "{{name}} está ahora en el puesto {{position}} de {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Inactivo",
-    no_key: "Sin clave de API",
+    no_key: "Requiere clave",
     rate_limited: "Cuota agotada (HTTP 429)",
-    timeout: "Tiempo agotado",
+    timeout: "No responde",
     errorHttp: "Error (HTTP {{status}})",
-    error: "No se pudo acceder",
+    error: "No responde",
   },
 } satisfies Translation<"catalogues">;

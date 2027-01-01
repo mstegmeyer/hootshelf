@@ -4,7 +4,7 @@ export default {
   title: "Boekencatalogi",
   demoNotice:
     "In de demo kun je de instellingen van de catalogi niet wijzigen.",
-  test: "Catalogi testen",
+  test: "Alles testen",
   testing: "Testen…",
   testedIsbn:
     "Getest met ISBN {{isbn}}, de BnF en de BNE met een Frans en een Spaans ISBN",
@@ -58,13 +58,15 @@ export default {
   dnbCoversLicence:
     "De DNB toont deze omslagen via de omslagdienst van het VLB op basis van een overeenkomst voor bibliotheken. Wie ze wil hergebruiken, wordt naar het VLB verwezen. Of jouw gebruik daaronder valt, bepaal je zelf.",
   dnbCoversLicenceLink: "Toelichting van de DNB bij catalogusafbeeldingen",
+  notAsked: "Nog niet gevraagd",
+  moved: "{{name}} staat nu op plaats {{position}} van {{total}}",
   testResult: {
-    ok: "OK · {{ms}} ms",
+    ok: "{{ms}} ms",
     disabled: "Uit",
-    no_key: "Geen API-sleutel",
+    no_key: "Sleutel nodig",
     rate_limited: "Limiet bereikt (HTTP 429)",
-    timeout: "Time-out",
+    timeout: "Geeft geen antwoord",
     errorHttp: "Mislukt (HTTP {{status}})",
-    error: "Niet bereikbaar",
+    error: "Geeft geen antwoord",
   },
 } satisfies Translation<"catalogues">;
