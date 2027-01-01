@@ -89,6 +89,63 @@ test("an empty text stays with its reason and is never sent", () => {
   expect(h.saver.view()).toMatchObject({ phase: "idle", typed: null });
 });
 
+test("a field cleared while a second text waits sends nothing more", async () => {
+  const h = setup();
+  const close = h.open();
+  h.saver.type("Mar");
+  void h.saver.save();
+  h.saver.type("Mara K");
+  void h.saver.save();
+  h.saver.type("");
+  void h.saver.save();
+  await h.answer();
+  expect(h.sent).toEqual(["Mar"]);
+  expect(h.saver.view()).toMatchObject({ phase: "empty", typed: "" });
+  close();
+  expect(h.saver.view()).toMatchObject({ phase: "idle", typed: null });
+});
+
+test("closed with a cleared field while sending, the field is not left empty", async () => {
+  const h = setup();
+  const close = h.open();
+  h.saver.type("Mar");
+  void h.saver.save();
+  h.saver.type("");
+  close();
+  expect(h.saver.view()).toMatchObject({ typed: null });
+  await h.answer();
+  expect(h.saver.view()).toMatchObject({ phase: "saved", typed: null });
+});
+
+test("a text that could not be sent counts as unsent", async () => {
+  const h = setup();
+  h.open();
+  expect(h.saver.isUnsent()).toBe(false);
+  h.saver.type("Mar");
+  void h.saver.save();
+  await h.answer(new Error("refused"));
+  expect(h.saver.isUnsent()).toBe(true);
+  h.saver.type("Mara K");
+  void h.saver.save();
+  await h.answer();
+  expect(h.saver.isUnsent()).toBe(false);
+});
+
+test("a refusal is told once while the field is out of sight", async () => {
+  const h = setup();
+  const close = h.open();
+  const lookAway = h.saver.look();
+  h.saver.type("Mar");
+  void h.saver.save();
+  lookAway();
+  const refused = new Error("refused");
+  await h.answer(refused);
+  expect(h.told).toHaveBeenCalledExactlyOnceWith(refused);
+  expect(h.saver.view()).toMatchObject({ phase: "failed", typed: "Mar" });
+  close();
+  expect(h.told).toHaveBeenCalledOnce();
+});
+
 test("the last text typed wins, also when an earlier answer comes late", async () => {
   const h = setup();
   h.open();
@@ -136,6 +193,7 @@ test("the old text is sent again when a change without an answer may have arrive
 test("a refusal stays beside the field, and the same text is not sent again", async () => {
   const h = setup();
   h.open();
+  h.saver.look();
   h.saver.type("Mar");
   void h.saver.save();
   const refused = new Error("demo_locked");
@@ -189,6 +247,7 @@ test("opened again before the answer, the field has the text and shows its refus
   const close = h.open();
   close();
   h.open();
+  h.saver.look();
   expect(h.saver.view()).toMatchObject({ phase: "saving", typed: "Mar" });
   await h.answer(new Error("refused"));
   expect(h.told).not.toHaveBeenCalled();

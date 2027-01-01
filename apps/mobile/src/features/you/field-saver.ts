@@ -29,6 +29,10 @@ export function createFieldSaver({
   const listeners = new Set<() => void>();
   let tell: ((error: Error) => void) | null = null;
   let isOpen = false;
+  /** How many fields showing this are in sight. */
+  let looking = 0;
+  /** The refusal already said at the bottom. */
+  let told: Error | null = null;
   /** Sent once the answer to `sending` is there, so that the last text wins. */
   let wanted: string | null = null;
   let sending: string | null = null;
@@ -47,22 +51,26 @@ export function createFieldSaver({
   const isStillTyped = (text: string) =>
     now.typed === null || now.typed.trim() === text;
 
+  const say = (error: Error) => {
+    told = error;
+    tell?.(error);
+  };
+
+  // What was typed since keeps its own state, such as that of an empty field.
   const saved = (text: string) => {
-    if (!isStillTyped(text)) return show({ phase: "idle" });
+    if (!isStillTyped(text)) return;
     show({ phase: "saved", typed: null });
     savedTimer = setTimeout(() => show({ phase: "idle" }), actionTimes.done);
   };
 
   const failed = (text: string, error: Error) => {
     if (!isOpen) {
-      tell?.(error);
+      say(error);
       return show(atRest);
     }
-    show(
-      isStillTyped(text)
-        ? { phase: "failed", typed: now.typed ?? text, error }
-        : { phase: "idle" },
-    );
+    if (!isStillTyped(text)) return;
+    show({ phase: "failed", typed: now.typed ?? text, error });
+    if (looking === 0) say(error);
   };
 
   const run = async () => {
@@ -91,6 +99,7 @@ export function createFieldSaver({
     const text = now.typed?.trim();
     if (text === undefined) return running ?? Promise.resolve();
     if (text === "") {
+      wanted = null;
       show({ phase: "empty" });
     } else if (text === sending) {
       wanted = null;
@@ -122,6 +131,15 @@ export function createFieldSaver({
       show({ phase: "idle", typed: text });
     },
     save,
+    /** Whether the last text could not be sent. */
+    isUnsent: () => now.phase === "failed",
+    /** For a field while it is in sight; returns what ends that. */
+    look() {
+      looking++;
+      return () => {
+        looking--;
+      };
+    },
     /**
      * For the page with the field, which calls the returned function as it
      * closes. What is refused from then on goes to `refused`.
@@ -133,8 +151,8 @@ export function createFieldSaver({
         isOpen = false;
         void save();
         const { phase, error } = now;
-        if (phase === "failed" && error) tell?.(error);
-        if (running === null) show(atRest);
+        if (phase === "failed" && error && error !== told) say(error);
+        if (running === null || phase === "empty") show(atRest);
       };
     },
     /** Someone else comes: nothing of this person's may be sent or shown. */
