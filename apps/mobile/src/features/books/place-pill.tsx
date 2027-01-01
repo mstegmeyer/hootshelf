@@ -83,7 +83,12 @@ export function PlacePill({
         pressed && pill.pressed,
       ]}
     >
-      <PlatformSymbol name={icons[line.kind]} size={18} color={color} contain />
+      <PlatformSymbol
+        name={line.kind === "file" && audio ? "headphones" : icons[line.kind]}
+        size={18}
+        color={color}
+        contain
+      />
       <Text style={[pill.text, { color }]}>{words}</Text>
     </Pressable>
   );
