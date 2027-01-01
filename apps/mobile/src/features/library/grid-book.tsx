@@ -1,5 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import type { LibraryItem } from "../../data/library.ts";
 import { lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -31,6 +37,7 @@ export function GridBook({
   const mark = coverMark(item, late);
   const authors = item.authors.join(", ");
   const badges = formatBadges(item);
+  const { fontScale } = useWindowDimensions();
 
   return (
     <Pressable
@@ -46,6 +53,7 @@ export function GridBook({
         thumbnailUrl={item.thumbnailUrl}
         size="grid"
         width={width}
+        topSpace={mark ? markSpace(fontScale) : undefined}
       >
         {mark ? (
           <Mark mark={mark} />
@@ -79,6 +87,18 @@ export function GridBook({
   );
 }
 
+const maxMarkScale = 1.5;
+
+/** What the mark takes of the cover's top, with a little air below it. */
+const markSpace = (fontScale: number) =>
+  markStyles.mark.top +
+  Math.max(
+    markStyles.mark.minHeight,
+    markStyles.text.lineHeight * Math.min(fontScale, maxMarkScale) +
+      2 * (markStyles.mark.paddingVertical + markStyles.mark.borderWidth),
+  ) +
+  4;
+
 /**
  * Who has the book, or how far you are in it. Its text stops growing early,
  * because it would hide the cover, and the card's label says the same.
@@ -100,7 +120,7 @@ function Mark({ mark }: { mark: CoverMark }) {
       <Text
         style={[markStyles.text, { color }]}
         numberOfLines={1}
-        maxFontSizeMultiplier={1.5}
+        maxFontSizeMultiplier={maxMarkScale}
       >
         {mark.kind === "lent"
           ? mark.name

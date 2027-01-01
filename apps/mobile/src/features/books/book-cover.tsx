@@ -1,7 +1,7 @@
 import { coverFit, coverTitleScale } from "@hootshelf/core";
 import { Image, type ImageSource } from "expo-image";
 import { type ReactNode, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { withoutTone } from "../../data/thumbnail-name.ts";
 import { onSessionReset, useSession } from "../session/session.ts";
 import { titleFont } from "../shell/title-font.ts";
@@ -106,6 +106,7 @@ export function BookCover({
   previewUrl,
   size,
   width,
+  topSpace,
   backgroundColor,
   onError,
   children,
@@ -122,6 +123,8 @@ export function BookCover({
   previewUrl?: string | null;
   size: keyof typeof sizes;
   width: number;
+  /** What a badge takes at the top, where the stand-in then has no title. */
+  topSpace?: number;
   /** Shown while the image loads, instead of the cover's own colour. */
   backgroundColor?: string;
   /** The image did not load. */
@@ -178,6 +181,7 @@ export function BookCover({
       style={[
         styles.box,
         style.box,
+        topSpace !== undefined && { paddingTop: topSpace },
         {
           width,
           height: width * 1.5,
@@ -226,6 +230,9 @@ export function BookCover({
                 style.box.paddingRight -
                 style.title.paddingRight
               }
+              height={
+                topSpace && width * 1.5 - topSpace - style.box.paddingBottom
+              }
             />
           )}
           {style.author && (
@@ -258,6 +265,7 @@ function FittedTitle({
   font,
   color,
   available,
+  height,
 }: {
   title: string;
   font: {
@@ -268,7 +276,10 @@ function FittedTitle({
   };
   color: string;
   available: number;
+  /** Where less is left than `maxLines` need. */
+  height?: number;
 }) {
+  const { fontScale } = useWindowDimensions();
   // Kept with its title, since the list recycles a cover for other books.
   const [measured, setMeasured] = useState<{ title: string; widest: number }>();
   const [gaveUp, setGaveUp] = useState<string>();
@@ -276,6 +287,8 @@ function FittedTitle({
   const settled = widest !== undefined || gaveUp === title;
   const scale = coverTitleScale(widest, available);
   const { maxLines, ...textFont } = font;
+  const fitting =
+    height && Math.floor(height / (font.lineHeight * scale * fontScale));
 
   useEffect(() => {
     if (widest !== undefined) return;
@@ -286,7 +299,7 @@ function FittedTitle({
   return (
     <>
       <Text
-        numberOfLines={maxLines}
+        numberOfLines={Math.max(1, Math.min(maxLines, fitting ?? maxLines))}
         style={[
           styles.title,
           textFont,
