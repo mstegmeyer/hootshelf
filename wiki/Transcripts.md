@@ -12,13 +12,16 @@ one to try.
 
 - **In all audiobooks:** search the [Library](Library-and-Places.md). From three
   letters on, lines are listed under **In audiobooks**, below the books.
-- **In one audiobook:** choose **Search in audiobook** in the
-  [player](Listening.md). The phone apps also have it in the audiobook's "…" menu
-  on the book's page.
+- **In one audiobook, in the browser:** choose **Search in audiobook** in the
+  [player](Listening.md).
+- **In one audiobook, in the phone apps:** open the **Transcript** in the player
+  and type into **Search for a line** above it, or choose that in the audiobook's
+  "…" menu on the book's page.
 
 Choose a line, and the audiobook plays from just before it. "Back to where you
-were" takes you back. The phone apps ask your server for the lines, so searching
-needs a connection.
+were" takes you back. Searching all audiobooks needs a connection. In one
+audiobook, the phone apps look in the lines they already have, so a downloaded
+audiobook can be searched without one.
 
 ![The Library's search with lines found in an audiobook](images/library-lines.webp)
 

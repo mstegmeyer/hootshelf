@@ -8,11 +8,9 @@ import type { LineHit } from "./queries.ts";
 /** A line that was found; choosing it plays from a moment before it. */
 export function LineHitRow({
   hit,
-  inOneBook = false,
   onPlaying,
 }: {
   hit: LineHit;
-  inOneBook?: boolean;
   /** The player is open at the line. */
   onPlaying: () => void;
 }) {
@@ -22,9 +20,7 @@ export function LineHitRow({
     hit.chapter &&
     (hit.chapter.title ||
       t("audiobooks:player.chapter", { number: hit.chapter.index + 1 }));
-  const place = [inOneBook ? null : hit.title, chapter]
-    .filter(Boolean)
-    .join(" · ");
+  const place = [hit.title, chapter].filter(Boolean).join(" · ");
   return (
     <Pressable
       accessibilityRole="button"

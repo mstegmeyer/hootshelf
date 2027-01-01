@@ -37,13 +37,13 @@ import { useScreenReader } from "../shell/screen-reader.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { useServerReachable } from "../sync/refresh.ts";
-import { ReadAlong } from "../transcripts/read-along.tsx";
+import { TranscriptView } from "../transcripts/transcript-view.tsx";
 import { useTranscriptLines } from "../transcripts/use-transcript-lines.ts";
 import { IconButton, PillButton, SkipButton } from "./controls.tsx";
 import {
   openPlayer,
   type PlayerSession,
+  pausePlayer,
   seekTo,
   skipBack,
   skipForward,
@@ -59,9 +59,10 @@ let readFileId: string | null = null;
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks", "transcripts"]);
-  const { bookId, fileId } = useLocalSearchParams<{
+  const { bookId, fileId, search } = useLocalSearchParams<{
     bookId?: string;
     fileId?: string;
+    search?: string;
   }>();
   const session = usePlayerSession();
   const focused = useIsFocused();
@@ -90,7 +91,9 @@ export function PlayerScreen() {
     }
     let active = true;
     setLaunching(true);
-    void openPlayer({ bookId, fileId, autoplay: true })
+    // Somebody who looks for a line chooses where it goes on.
+    if (search) pausePlayer();
+    void openPlayer({ bookId, fileId, autoplay: !search })
       .catch(() => {})
       .finally(() => {
         if (active) setLaunching(false);
@@ -98,12 +101,15 @@ export function PlayerScreen() {
     return () => {
       active = false;
     };
-  }, [bookId, fileId]);
+  }, [bookId, fileId, search]);
 
   const transcript = useTranscriptLines(session?.fileId, session?.time ?? 0);
-  const [readId, setReadId] = useState(readFileId);
+  const [readId, setReadId] = useState(() => {
+    if (search && fileId) readFileId = fileId;
+    return readFileId;
+  });
+  const [toSearch, setToSearch] = useState(Boolean(search));
   const reads = transcript !== null && readId === session?.fileId;
-  const reachable = useServerReachable();
   const width = usePaneWidth();
   const { height } = useWindowDimensions();
   // From this width, iOS shows the sheet as a card that is lower than the window.
@@ -135,6 +141,7 @@ export function PlayerScreen() {
   const toggleText = () => {
     readFileId = reads ? null : session.fileId;
     setReadId(readFileId);
+    setToSearch(false);
   };
   const finish = () =>
     router.push({
@@ -152,6 +159,8 @@ export function PlayerScreen() {
       ]}
       // While the text still glides on iOS, this one would take every tap on the controls.
       disableScrollViewPanResponder={reads}
+      // A found line plays with the first tap, also while something is typed.
+      keyboardShouldPersistTaps="handled"
     >
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
@@ -209,10 +218,12 @@ export function PlayerScreen() {
         </View>
 
         {reads && (
-          <ReadAlong
+          <TranscriptView
+            key={session.fileId}
             session={session}
             transcript={transcript}
             height={textHeight}
+            search={toSearch}
           />
         )}
 
@@ -285,25 +296,12 @@ export function PlayerScreen() {
             />
           )}
           {transcript && (
-            <>
-              <PillButton
-                symbol="text.alignleft"
-                label={t("transcripts:readAlong.action")}
-                selected={reads}
-                onPress={toggleText}
-              />
-              <PillButton
-                symbol="magnifyingglass"
-                label={t("transcripts:search")}
-                disabled={!reachable}
-                onPress={() =>
-                  router.push({
-                    pathname: "/search-lines",
-                    params: { fileId: session.fileId, overPlayer: "1" },
-                  })
-                }
-              />
-            </>
+            <PillButton
+              symbol="text.alignleft"
+              label={t("transcripts:readAlong.action")}
+              selected={reads}
+              onPress={toggleText}
+            />
           )}
         </View>
       </View>

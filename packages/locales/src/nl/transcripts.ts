@@ -47,6 +47,7 @@ export default {
     "Als er een transcript is, wordt dat ook verwijderd, tenzij de nieuwe bestanden er een meebrengen.",
   search: "In luisterboek zoeken",
   searchField: "Een zin die je nog weet",
+  searchLine: "Zoek een zin",
   searchAll: "In luisterboeken zoeken",
   inAudiobooks: "In luisterboeken",
   showAll: "Alles tonen",

@@ -47,6 +47,7 @@ export default {
     "Se ha una trascrizione, verrà rimossa anche quella, a meno che i nuovi file non ne portino una.",
   search: "Cerca nell’audiolibro",
   searchField: "Una frase che ricordi",
+  searchLine: "Cerca una frase",
   searchAll: "Cerca negli audiolibri",
   inAudiobooks: "Negli audiolibri",
   showAll: "Mostra tutto",

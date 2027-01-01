@@ -43,6 +43,7 @@ Older versions are described on the
 - **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
 - **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
+- **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 
 ### Fixed

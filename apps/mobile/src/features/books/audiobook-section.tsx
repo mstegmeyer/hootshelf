@@ -105,12 +105,12 @@ export function AudiobookRow({
         ...(state?.transcript
           ? [
               {
-                label: t("transcripts:search"),
-                disabled: !reachable,
+                label: t("transcripts:searchLine"),
+                disabled: !reachable && !downloaded,
                 onPress: () =>
                   router.push({
-                    pathname: "/search-lines",
-                    params: { fileId: file.id },
+                    pathname: "/player",
+                    params: { bookId: book.id, fileId: file.id, search: "1" },
                   }),
               },
             ]

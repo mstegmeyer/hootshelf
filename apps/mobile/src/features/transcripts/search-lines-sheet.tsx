@@ -21,7 +21,7 @@ import { linesQuery } from "./queries.ts";
 const limit = 100;
 const typingPauseMs = 300;
 
-/** Searches the transcripts of one audiobook (`fileId`), or of the Library with its filters. */
+/** Searches the transcripts of the Library's books, with its filters. */
 export function SearchLinesSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["transcripts", "reader", "common"]);
@@ -29,22 +29,14 @@ export function SearchLinesSheet() {
   const errorMessage = useErrorMessage();
   const { bottom } = useSafeAreaInsets();
   const sides = useSheetSides();
-  const {
-    fileId,
-    q = "",
-    overPlayer,
-  } = useLocalSearchParams<{
-    fileId?: string;
-    q?: string;
-    overPlayer?: string;
-  }>();
+  const { q = "" } = useLocalSearchParams<{ q?: string }>();
   const { q: _q, sort: _sort, ...filters } = useLibraryQuery();
   const [asked, setAsked] = useState(q);
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(typing.current), []);
 
   const { data, error, isPlaceholderData, refetch } = useQuery(
-    linesQuery(asked, limit, fileId ? { fileId } : filters),
+    linesQuery(asked, limit, filters),
   );
   const answer = data && { count: data.items.length, stale: isPlaceholderData };
   const status = error ? null : searchStatus(asked, answer, limit);
@@ -74,7 +66,7 @@ export function SearchLinesSheet() {
     <View collapsable={false} style={[styles.sheet, sides]}>
       <View style={[styles.head, readableColumn]}>
         <Text accessibilityRole="header" style={styles.heading}>
-          {fileId ? t("search") : t("searchAll")}
+          {t("searchAll")}
         </Text>
         <SearchField
           label={t("searchField")}
@@ -94,10 +86,9 @@ export function SearchLinesSheet() {
         renderItem={({ item }) => (
           <LineHitRow
             hit={item}
-            inOneBook={fileId !== undefined}
             onPlaying={() => {
               router.back();
-              if (!overPlayer) router.push("/player");
+              router.push("/player");
             }}
           />
         )}
