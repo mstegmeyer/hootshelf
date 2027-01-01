@@ -553,6 +553,9 @@ test("the shelf scrolls by itself, starts at this month and follows the focus", 
   await page.goto("/journal");
   const first = shelf(page).getByRole("link", { name: "Book 1," });
   const last = shelf(page).getByRole("link", { name: "Book 48," });
+  // Below the strip of wanted books it does not fit a phone's first screen.
+  await expect(last).toBeVisible();
+  await page.evaluate(() => window.scrollBy(0, 300));
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect(first).not.toBeInViewport();
   expect(
