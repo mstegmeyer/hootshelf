@@ -32,7 +32,8 @@ import { dangerItem } from "./list-row";
 import type { BookDetail, CopyDetail } from "./queries";
 
 /** The look of the one button that is not glass on the room. */
-const main = "bg-white text-room hover:bg-white/90 hover:text-room max-md:grow";
+const main =
+  "bg-white text-room hover:bg-white/90 hover:text-room max-md:grow max-md:px-4";
 
 /** The head's buttons: the next thing to do, one beside it, and "…". */
 export function HeadActions({
@@ -112,7 +113,7 @@ export function HeadActions({
   );
 
   return (
-    <div ref={place} className="flex flex-wrap items-start gap-2.5">
+    <div ref={place} className="flex flex-wrap items-start gap-2 md:gap-2.5">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: only follows where the focus is */}
       <div
         className="contents"
@@ -174,56 +175,61 @@ export function HeadActions({
           />
         )}
       </div>
-      {second === "listen" && audiobook && (
-        <ListenButton
-          book={book}
-          fileId={audiobook.id}
-          variant="glass"
-          size="big"
-        />
-      )}
-      {second === "read" && read && (
-        <ReadButton fileId={read.id} variant="glass" size="big" />
-      )}
-      {second === "lend" && !isGoing && (
-        <LendButton
-          lend={lend}
-          book={book}
-          copyId={freeCopy?.id}
-          label={t("loans:lend.submit")}
-          variant="secondary"
-          className="h-[52px] px-6 text-base"
-        />
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
+      {/* Together, so that "…" never stands in a line of its own. */}
+      <div className="flex min-w-0 items-start gap-2 md:gap-2.5">
+        {second === "listen" && audiobook && (
+          <ListenButton
+            book={book}
+            fileId={audiobook.id}
             variant="glass"
             size="big"
-            aria-label={t("page.more")}
-            className="w-[52px] px-0"
-          >
-            <MoreHorizontal aria-hidden size={20} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {!isGoing && (
-            <>
-              <DropdownMenuItem onSelect={onEdit}>
-                {t("page.editDetails")}
+          />
+        )}
+        {second === "read" && read && (
+          <ReadButton fileId={read.id} variant="glass" size="big" />
+        )}
+        {second === "lend" && !isGoing && (
+          <LendButton
+            lend={lend}
+            book={book}
+            copyId={freeCopy?.id}
+            label={t("loans:lend.submit")}
+            variant="secondary"
+            // In a narrow window the words that may follow "Lend" take no room
+            // until they do, or they would push "…" into a line of its own.
+            className="h-[52px] px-6 text-base max-md:px-4 max-lg:[&_.invisible]:size-0 max-lg:[&_.invisible]:overflow-hidden"
+          />
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="glass"
+              size="big"
+              aria-label={t("page.more")}
+              className="w-[52px] px-0"
+            >
+              <MoreHorizontal aria-hidden size={20} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {!isGoing && (
+              <>
+                <DropdownMenuItem onSelect={onEdit}>
+                  {t("page.editDetails")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onChooseCover}>
+                  {t("covers.title")}
+                </DropdownMenuItem>
+              </>
+            )}
+            {onRemove && (
+              <DropdownMenuItem className={dangerItem} onSelect={onRemove}>
+                {removeLabel}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onChooseCover}>
-                {t("covers.title")}
-              </DropdownMenuItem>
-            </>
-          )}
-          {onRemove && (
-            <DropdownMenuItem className={dangerItem} onSelect={onRemove}>
-              {removeLabel}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {isLogging && (
         <Log
           book={book}
