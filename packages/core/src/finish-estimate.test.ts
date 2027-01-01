@@ -29,11 +29,15 @@ describe("finishEstimate", () => {
     ["no start day", { startedOn: null }],
     ["a start day ahead", { startedOn: "2026-12-11" }],
     ["no total", { total: null }],
-    ["nothing reached", { reached: 0 }],
+    ["fewer than five pages", { reached: 4 }],
+    [
+      "fewer than five minutes",
+      { reached: 299_000, total: 1_200_000, unit: 60_000 },
+    ],
     ["the end reached", { reached: 300 }],
     [
       "more than a year to go",
-      { startedOn: "2026-02-14", reached: 2, total: 900 },
+      { startedOn: "2026-02-14", reached: 5, total: 900 },
     ],
   ])("says nothing with %s", (_, change) => {
     expect(finishEstimate({ ...reading, ...change })).toBeNull();
@@ -50,8 +54,9 @@ describe("finishEstimate", () => {
     expect(
       finishEstimate({
         ...reading,
-        reached: 200_000,
-        total: 400_000,
+        startedOn: "2026-11-21",
+        reached: 300_000,
+        total: 450_000,
         unit: 60_000,
       }),
     ).toEqual({ perDay: null, finishOn: "2026-12-20" });
