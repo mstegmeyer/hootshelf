@@ -34,7 +34,6 @@ Older versions are described on the
 - **Connecting a phone** means scanning the code in the web app. An e-reader or an assistant takes three steps there.
 - **Your wishlist** shows what others will see before you share it.
 - **A new library** starts with its first book: search for it, scan a shelf with your phone or bring your e-books.
-- "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 
 ### Fixed
 
