@@ -1501,6 +1501,18 @@ describe("a run that stops", () => {
     expect(queue(h)).toEqual([]);
   });
 
+  // The number of a change sent while the question was open can be a new one's.
+  test("keeps a change that is not stuck", async () => {
+    const h = await setup();
+    setReadingStatus(h.db, h.actor, {
+      bookId: h.books.momo,
+      status: "reading",
+      date: "2026-11-20",
+    });
+    discardStuck(h.db, queuedSeqs(h)[0] ?? 0);
+    expect(queue(h)).toEqual([{ kind: "status", state: "waiting" }]);
+  });
+
   test("a stuck change can be discarded, with what builds on it", async () => {
     const h = await setup();
     const { db, actor } = h;
