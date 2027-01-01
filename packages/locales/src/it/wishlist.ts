@@ -21,6 +21,7 @@ export default {
       "Impossibile copiare la lista. È già selezionata: copiala a mano.",
     notLoaded: "Impossibile caricare il link.",
     switchedOff: "Link disattivato",
+    offline: "Sei offline. Connettiti al server per vedere o cambiare il link.",
     goingOff: "Il tuo link sta per essere disattivato",
     notSwitchedOff:
       "Non è stato possibile disattivare il link alla tua lista dei desideri. {{reason}}",

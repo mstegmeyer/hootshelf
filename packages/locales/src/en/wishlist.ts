@@ -19,6 +19,8 @@ const wishlist = {
       "The list could not be copied. It is selected, so copy it yourself.",
     notLoaded: "The link could not be loaded.",
     switchedOff: "Link switched off",
+    offline:
+      "You are offline. Connect to the server to see or change the link.",
     goingOff: "Your link will be switched off",
     notSwitchedOff:
       "The link to your wishlist could not be switched off. {{reason}}",

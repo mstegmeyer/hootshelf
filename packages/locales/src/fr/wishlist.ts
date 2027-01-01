@@ -21,6 +21,8 @@ export default {
       "La liste n’a pas pu être copiée. Elle est sélectionnée : copiez-la vous-même.",
     notLoaded: "Le lien n’a pas pu être chargé.",
     switchedOff: "Lien désactivé",
+    offline:
+      "Vous êtes hors ligne. Connectez-vous au serveur pour voir ou modifier le lien.",
     goingOff: "Votre lien va bientôt être désactivé",
     notSwitchedOff:
       "Le lien vers votre liste d’envies n’a pas pu être désactivé. {{reason}}",

@@ -21,6 +21,8 @@ export default {
       "No se pudo copiar la lista. Está seleccionada para que la copies tú.",
     notLoaded: "No se pudo cargar el enlace.",
     switchedOff: "Enlace desactivado",
+    offline:
+      "No tienes conexión. Conéctate al servidor para ver o cambiar el enlace.",
     goingOff: "Tu enlace se desactivará enseguida",
     notSwitchedOff:
       "No se pudo desactivar el enlace a tu lista de deseos. {{reason}}",

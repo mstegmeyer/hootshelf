@@ -21,6 +21,8 @@ export default {
       "De lijst kon niet worden gekopieerd. Hij is geselecteerd, dus je kunt hem zelf kopiëren.",
     notLoaded: "De link kon niet worden geladen.",
     switchedOff: "Link uitgeschakeld",
+    offline:
+      "Je bent offline. Maak verbinding met de server om de link te bekijken of te wijzigen.",
     goingOff: "Je link wordt zo uitgeschakeld",
     notSwitchedOff:
       "De link naar je verlanglijst kon niet worden uitgeschakeld. {{reason}}",

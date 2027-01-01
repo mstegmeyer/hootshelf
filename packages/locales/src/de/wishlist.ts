@@ -21,6 +21,8 @@ export default {
       "Die Liste ließ sich nicht kopieren. Sie ist markiert, kopiere sie selbst.",
     notLoaded: "Der Link ließ sich nicht laden.",
     switchedOff: "Link abgeschaltet",
+    offline:
+      "Du bist offline. Verbinde dich mit dem Server, um den Link zu sehen oder zu ändern.",
     goingOff: "Dein Link wird gleich abgeschaltet",
     notSwitchedOff:
       "Der Link zu deiner Wunschliste konnte nicht abgeschaltet werden. {{reason}}",
