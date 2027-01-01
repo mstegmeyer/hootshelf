@@ -263,9 +263,19 @@ export function transcriptDownload(db: Db, fileId: string) {
   return { title, text: writeWebVtt(lines) };
 }
 
-export function deleteTranscript(db: Db, audiobookDir: string, fileId: string) {
+/** With `createdAt` only the transcript made then: another one stays. */
+export function deleteTranscript(
+  db: Db,
+  audiobookDir: string,
+  fileId: string,
+  createdAt?: number,
+) {
   return inAudiobookTurn(db, fileId, async () => {
     findAudiobook(db, fileId);
+    const found = findTranscript(db, fileId);
+    if (createdAt !== undefined && found && found.createdAt !== createdAt) {
+      return;
+    }
     await removeCopies(db, audiobookDir, fileId);
     db.transaction((tx) => removeTranscript(tx, fileId));
   });

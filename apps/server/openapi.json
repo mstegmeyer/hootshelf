@@ -9594,7 +9594,7 @@
     },
     "/api/v1/files/{fileId}/transcript": {
       "delete": {
-        "description": "Also succeeds when there is none. An e-book gives 400 `not_audiobook`.",
+        "description": "Also succeeds when there is none. With `createdAt`, a transcript that was stored since then stays. An e-book gives 400 `not_audiobook`.",
         "parameters": [
           {
             "in": "path",
@@ -9603,11 +9603,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The `createdAt` of the transcript the person saw",
+            "in": "query",
+            "name": "createdAt",
+            "required": false,
+            "schema": {
+              "description": "The `createdAt` of the transcript the person saw",
+              "nullable": true,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
           "204": {
-            "description": "The audiobook has no transcript"
+            "description": "The transcript is gone, or another one is there and stays"
           },
           "400": {
             "content": {

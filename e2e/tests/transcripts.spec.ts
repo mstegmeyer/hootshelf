@@ -42,17 +42,21 @@ async function storedLines(page: Page, fileId: string): Promise<number | null> {
   return (await res.json()).transcript?.lines ?? null;
 }
 
+async function storeTranscript(page: Page, fileId: string, content: string) {
+  const url = transcriptUrl(fileId);
+  const { createdAt } = await (await page.request.get(url)).json();
+  const res = await page.request.put(url, {
+    data: { createdAt, files: [{ name: "long.vtt", text: content }] },
+  });
+  expect(res.ok()).toBe(true);
+}
+
 /** An audiobook that has a transcript already. */
 async function seedTranscript(page: Page, audiobookDir: string) {
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
   const fileId = book.files[0]?.id ?? "";
-  const url = transcriptUrl(fileId);
-  const { createdAt } = await (await page.request.get(url)).json();
-  const res = await page.request.put(url, {
-    data: { createdAt, files: [{ name: "long.vtt", text }] },
-  });
-  expect(res.ok()).toBe(true);
+  await storeTranscript(page, fileId, text);
   return { bookId: book.id, fileId };
 }
 
@@ -242,7 +246,7 @@ test("a removal that is refused brings the transcript back and says why", async 
 }) => {
   await page.clock.install();
   const { bookId } = await seedTranscript(page, audiobookDir);
-  await page.route("**/transcript", (route) =>
+  await page.route("**/transcript?*", (route) =>
     route.request().method() === "DELETE"
       ? route.fulfill({
           status: 500,
@@ -282,6 +286,26 @@ test("a transcript uploaded after a removal is not removed with the old one", as
   await expect(dialog.getByText(/^Added on .* 1 line$/)).toBeVisible();
   expect(changes).toEqual(["DELETE", "PUT"]);
   expect(await storedLines(page, fileId)).toBe(1);
+});
+
+test("a transcript that somebody else stores meanwhile stays", async ({
+  page,
+  audiobookDir,
+}) => {
+  await page.clock.install();
+  const { bookId, fileId } = await seedTranscript(page, audiobookDir);
+  const dialog = await openTranscript(page, bookId, "Manage transcript");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(undoRemoval(page)).toBeVisible();
+  await storeTranscript(page, fileId, oneLine);
+
+  const answer = page.waitForResponse(
+    (response) => response.request().method() === "DELETE",
+  );
+  await page.clock.fastForward(10_000);
+  expect((await answer).status()).toBe(204);
+  expect(await storedLines(page, fileId)).toBe(1);
+  await expect(dialog.getByText(/^Added on .* 1 line$/)).toBeVisible();
 });
 
 test("a new version of an audiobook keeps the transcript it brings", async ({

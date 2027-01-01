@@ -135,7 +135,7 @@ export function useHoldRemoval() {
       send: (init) =>
         unwrap(
           api.files[":fileId"].transcript.$delete(
-            { param: { fileId } },
+            { param: { fileId }, query: { createdAt: String(createdAt) } },
             { init },
           ),
         ),
