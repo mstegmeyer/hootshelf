@@ -182,3 +182,28 @@ test("a series set on the card reaches the server", async ({ page }) => {
   const [fox] = await books(page);
   expect((await book(page, fox?.id ?? "")).series.name).toBe("Foxes");
 });
+
+test("borrowing again after a lost answer makes one loan", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: `${title} (Band 2)`,
+    authors: ["Roald Dahl"],
+    wantToRead: true,
+  });
+  let lost = false;
+  await page.route("**/api/v1/loans/borrowed", async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+  await openCard(page);
+  await choice(page, /Band 2/).check();
+  await dialog(page).getByRole("radio", { name: "Borrowed" }).check();
+  await dialog(page).getByLabel("Find or add a person").fill("Lena");
+  await press(page, "Add as borrowed from Lena");
+  await press(page, "Try again");
+  await added(page, `${title} (Band 2) is borrowed from Lena`);
+  const loans = await page.request.get("/api/v1/loans/borrowed");
+  expect((await loans.json()).items).toHaveLength(1);
+});

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
+import { randomId } from "../../lib/random-id";
 import { useChosenName } from "../contacts/person-picker";
 import { readLatest, rememberPlace } from "../locations/latest";
 import type { NewPlace } from "../locations/new-place";
@@ -173,6 +174,8 @@ export function useAddBook({
   };
 
   const sentTo = useRef("");
+  // One id for the same choices: sent again, the server answers with the loan.
+  const sentLoan = useRef<{ choices: string; id: string }>(null);
   const isShown = useRef(true);
   const said = useRef(new Set<string>());
   useEffect(() => {
@@ -313,16 +316,22 @@ export function useAddBook({
       };
     }
     if (action.kind === "borrowed") {
+      const json = {
+        bookId: action.bookId,
+        contact: action.contact,
+        startedOn: action.startedOn,
+        dueOn: action.dueOn,
+      };
+      const choices = JSON.stringify(json);
+      if (sentLoan.current?.choices !== choices)
+        sentLoan.current = { choices, id: randomId() };
       const loan = await unwrap(
         api.loans.borrowed.$post({
-          json: {
-            bookId: action.bookId,
-            contact: action.contact,
-            startedOn: action.startedOn,
-            dueOn: action.dueOn,
-          },
+          json: { ...json, id: sentLoan.current.id },
         }),
       );
+      // After an Undo the same choices are a new loan.
+      sentLoan.current = null;
       return {
         bookId: request.match.book.id,
         title: request.match.book.title,
