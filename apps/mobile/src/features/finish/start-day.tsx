@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useReadingRefusal } from "../reading/refusal.ts";
 import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { DateChip } from "../shell/date-chip.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { useReadingRefusal } from "../reading/refusal.ts";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 
 /**

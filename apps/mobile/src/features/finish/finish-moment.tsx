@@ -51,7 +51,6 @@ import { Arc, Ring } from "../shell/ring.tsx";
 import { roomColors, roomOf } from "../shell/room.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useSyncState } from "../sync/refresh.ts";
 import { RatingStars, SavedLine, useReadingChoices } from "./choices.tsx";

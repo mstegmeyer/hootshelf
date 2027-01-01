@@ -64,8 +64,7 @@ export function ReadingEntry({
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId, userId));
   const mine = useLocalData((db) => getMyReading(db, userId, bookId));
-  const current =
-    mine?.current?.id === readingId ? mine.current : undefined;
+  const current = mine?.current?.id === readingId ? mine.current : undefined;
   const entry = current ?? mine?.earlier.find(({ id }) => id === readingId);
   const choices = useReadingChoices(bookId, readingId, entry?.note);
   const close = useCloseWhileOpen();
@@ -109,9 +108,7 @@ export function ReadingEntry({
   return (
     <SheetContent
       title={book.title}
-      footer={
-        <PrimaryButton label={t("done")} onPress={() => router.back()} />
-      }
+      footer={<PrimaryButton label={t("done")} onPress={() => router.back()} />}
     >
       <RatingStars
         rating={entry.rating}
@@ -146,7 +143,10 @@ export function ReadingEntry({
         maxLength={maxReviewNote}
         multiline
         // Five lines, then the text scrolls and the sheet stops growing.
-        style={[styles.note, { maxHeight: 5 * lineHeight * fontScale + chrome }]}
+        style={[
+          styles.note,
+          { maxHeight: 5 * lineHeight * fontScale + chrome },
+        ]}
       />
       {under("note")}
       {current?.status === "read" ? (

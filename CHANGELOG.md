@@ -53,7 +53,7 @@ Older versions are described on the
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
-- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next.
+- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.

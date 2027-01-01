@@ -37,9 +37,7 @@ export function useReadingChoices(
 
   const change = (control: Control, write: Change) => {
     const refused = saveChange(write);
-    setProblem(
-      refused ? { control, text: refusalMessage(refused) } : null,
-    );
+    setProblem(refused ? { control, text: refusalMessage(refused) } : null);
     if (refused) return;
     setSaved(control);
     announce(t("saved"));

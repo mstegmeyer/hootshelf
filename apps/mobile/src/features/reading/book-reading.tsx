@@ -2,7 +2,14 @@ import { actionTimes, clock, isSameDay, reachedPercent } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, type HostInstance, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
   finishAgain,
@@ -168,7 +175,7 @@ export function YourReading({
             <StatusBody book={book} current={inCard} fixed={isBookHeld} />
             {data.onWishlist && <BuyLink book={book} />}
             {waiting.readings.has(inCard.id) && <WaitingMark />}
-            <History earlier={data.earlier} />
+            <History bookId={book.id} earlier={data.earlier} />
             {!reachable && inCard.status === "read" && <NeedsServerHint />}
           </View>
         </HeldRow>
@@ -272,7 +279,7 @@ function Review({
           onPress={() =>
             router.push({
               pathname: "/edit-reading",
-              params: { bookId: book.id },
+              params: { bookId: book.id, readingId: current.id },
             })
           }
         />
@@ -372,22 +379,57 @@ export function PageReached({
   );
 }
 
-function History({ earlier }: { earlier: MyReading["earlier"] }) {
+function History({
+  bookId,
+  earlier,
+}: {
+  bookId: string;
+  earlier: MyReading["earlier"];
+}) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
   const format = useFormat();
   const last = earlier.find((r) => r.endedOn)?.endedOn;
   if (earlier.length === 0) return null;
   return (
-    <Text style={styles.info}>
-      {t("book.history", { count: earlier.length })}
-      {last && t("book.historyFinished", { month: format.monthYear(last) })}
-    </Text>
+    <View>
+      <Text style={styles.info}>
+        {t("book.history", { count: earlier.length })}
+        {last && t("book.historyFinished", { month: format.monthYear(last) })}
+      </Text>
+      {earlier
+        .filter(({ status }) => status === "read" || status === "abandoned")
+        .map(({ id, status, endedOn }) => (
+          <Pressable
+            key={id}
+            accessibilityRole="button"
+            accessibilityHint={t("changeEntry")}
+            onPress={() =>
+              router.push({
+                pathname: "/edit-reading",
+                params: { bookId, readingId: id },
+              })
+            }
+            style={({ pressed }) => [styles.earlier, pressed && styles.pressed]}
+          >
+            <Text style={styles.strong}>
+              {status === "abandoned"
+                ? endedOn
+                  ? t("book.stoppedOn", { date: format.day(endedOn) })
+                  : t("statuses.abandoned")
+                : endedOn
+                  ? t("book.finishedOn", { date: format.day(endedOn) })
+                  : t("book.finishedUndated")}
+            </Text>
+          </Pressable>
+        ))}
+    </View>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    earlier: { minHeight: 44, justifyContent: "center" },
     card: {
       borderWidth: 1,
       borderColor: colors.border,
