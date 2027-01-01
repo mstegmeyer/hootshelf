@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { NotFoundPage, RouteError } from "./components/shell/error-states";
 import { coverArrives, coverDeparts } from "./features/books/travelling-cover";
+import { recordWay } from "./lib/came-from";
 import {
   allowInterruptions,
   pageArrives,
@@ -66,6 +67,15 @@ const router = createRouter({
       return types;
     },
   },
+});
+
+// For the way back that a book's page offers.
+router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+  const step = ({ pathname, state }: typeof toLocation) => ({
+    pathname,
+    index: state.__TSR_index,
+  });
+  recordWay(fromLocation && step(fromLocation), step(toLocation));
 });
 
 // After the router's own listener, which restores the scroll position.

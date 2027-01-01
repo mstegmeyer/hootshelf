@@ -1,0 +1,239 @@
+import { audiobookOnly, type HeadButtons, headButtons } from "@hootshelf/core";
+import { MoreHorizontal } from "lucide-react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ActionReason } from "../../components/ui/action-button";
+import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/cn";
+import { ListenButton } from "../audiobooks/listen-button";
+import { audiobookOf } from "../audiobooks/queries";
+import { LendButton, useLend } from "../loans/lend-panel";
+import { fetchCopyLoanId } from "../loans/queries";
+import { ReturnButton, useReturn } from "../loans/return-button";
+import { readableEpubOf } from "../reader/queries";
+import { ReadButton } from "../reader/read-button";
+import { ProgressDialog } from "../reading/progress-dialog";
+import type { BookStatus } from "../reading/use-book-status";
+import { useLogged } from "../reading/use-logged";
+import { AddCopyDialog } from "./copy-dialogs";
+import { dangerItem } from "./list-row";
+import type { BookDetail, CopyDetail } from "./queries";
+
+/** The look of the one button that is not glass on the room. */
+const main = "bg-white text-room hover:bg-white/90 hover:text-room";
+
+/** The head's buttons: the next thing to do, one beside it, and "…". */
+export function HeadActions({
+  book,
+  status,
+  isGoing,
+  onEdit,
+  onChooseCover,
+  onRemove,
+  removeLabel,
+}: {
+  book: BookDetail;
+  status: BookStatus;
+  /** It is about to leave the library, so nothing of it can be changed. */
+  isGoing: boolean;
+  onEdit: () => void;
+  onChooseCover: () => void;
+  /** Missing while it cannot be removed. */
+  onRemove?: () => void;
+  removeLabel: string;
+}) {
+  const { t } = useTranslation(["books", "reader", "today", "loans"]);
+  const place = useRef<HTMLDivElement>(null);
+  const lend = useLend(place);
+  /** Keeps "Mark returned" in its place while it offers "Undo". */
+  const [returned, setReturned] = useState<CopyDetail>();
+  const [isAdding, setIsAdding] = useState(false);
+  const [isLogging, setIsLogging] = useState(false);
+  const { shown, data, choose, isSaving } = status;
+
+  const audiobook = audiobookOf(book);
+  const listen = audiobook && !audiobook.missing ? audiobook : undefined;
+  const read = readableEpubOf(book);
+  const buttons = headButtons(book, shown, {
+    borrowedFrom: data?.borrowedFrom,
+    ebookOpens: read !== undefined,
+  });
+  const first: HeadButtons["main"] = returned ? "back" : buttons.main;
+  // Beside "Listen", the e-book is what the files further down do not open.
+  const second = lend.isBusy
+    ? "lend"
+    : first === "listen" && read
+      ? "read"
+      : buttons.second;
+  const freeCopy = book.copies.find((copy) => !copy.loan);
+  const lentCopy = returned ?? book.copies[0];
+
+  const focusFirst = () =>
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      place.current?.querySelector<HTMLElement>("button, a")?.focus();
+    });
+  const plain = (label: string, onClick: () => void) => (
+    <Button size="big" pending={isSaving} onClick={onClick} className={main}>
+      {label}
+    </Button>
+  );
+
+  return (
+    <div ref={place} className="flex flex-wrap items-start gap-2.5">
+      {first === "back" && lentCopy && (
+        <Back
+          key={lentCopy.id}
+          book={book.title}
+          copy={lentCopy}
+          onReturned={() => setReturned(lentCopy)}
+          onOver={() => {
+            setReturned(undefined);
+            focusFirst();
+          }}
+        />
+      )}
+      {first === "listen" && listen && (
+        <ListenButton
+          book={book}
+          fileId={listen.id}
+          size="big"
+          className={main}
+        />
+      )}
+      {first === "read" && read && (
+        <ReadButton fileId={read.id} size="big" className={main} />
+      )}
+      {first === "log" && plain(t("today:logPages"), () => setIsLogging(true))}
+      {first === "start" &&
+        plain(t("reader:startReading"), () => choose("reading"))}
+      {first === "again" &&
+        plain(t("reader:readAgain"), () => choose("reading"))}
+      {first === "get" && plain(t("head.get"), () => setIsAdding(true))}
+      {second === "listen" && listen && (
+        <ListenButton
+          book={book}
+          fileId={listen.id}
+          variant="glass"
+          size="big"
+        />
+      )}
+      {second === "read" && read && (
+        <ReadButton fileId={read.id} variant="glass" size="big" />
+      )}
+      {second === "lend" && !isGoing && (
+        <LendButton
+          lend={lend}
+          book={book}
+          copyId={freeCopy?.id}
+          label={t("loans:lend.submit")}
+          variant="secondary"
+          className="h-[52px] px-6 text-base"
+        />
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="glass"
+            size="big"
+            aria-label={t("page.more")}
+            className={cn("w-[52px] px-0", isGoing && "invisible")}
+          >
+            <MoreHorizontal aria-hidden size={20} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={onEdit}>
+            {t("page.editDetails")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onChooseCover}>
+            {t("covers.title")}
+          </DropdownMenuItem>
+          {onRemove && (
+            <DropdownMenuItem className={dangerItem} onSelect={onRemove}>
+              {removeLabel}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {isAdding && (
+        <AddCopyDialog
+          book={book}
+          onClose={() => {
+            setIsAdding(false);
+            focusFirst();
+          }}
+        />
+      )}
+      {isLogging && (
+        <Log
+          book={book}
+          status={status}
+          onClose={() => setIsLogging(false)}
+          closeFocus={() =>
+            place.current?.querySelector("button") ?? document.body
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function Back({
+  book,
+  copy,
+  onReturned,
+  onOver,
+}: {
+  book: string;
+  copy: CopyDetail;
+  onReturned: () => void;
+  onOver: () => void;
+}) {
+  const action = useReturn({
+    loanId: () => fetchCopyLoanId(copy.id),
+    book,
+    direction: "lent",
+    onReturned,
+    onOver,
+  });
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <ReturnButton action={action} book={book} />
+      <ActionReason action={action} />
+    </div>
+  );
+}
+
+function Log({
+  book,
+  status: { shown },
+  onClose,
+  closeFocus,
+}: {
+  book: BookDetail;
+  status: BookStatus;
+  onClose: () => void;
+  closeFocus: () => HTMLElement;
+}) {
+  const { page, time } = useLogged(book.id, {
+    page: shown?.page ?? null,
+    time: shown?.time ?? null,
+  });
+  return (
+    <ProgressDialog
+      book={book}
+      page={page}
+      time={time}
+      timeOnly={audiobookOnly(book)}
+      onClose={onClose}
+      closeFocus={closeFocus}
+    />
+  );
+}

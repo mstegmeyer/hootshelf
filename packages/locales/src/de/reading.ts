@@ -64,7 +64,6 @@ export default {
     finished: "Fertig",
     started: "Begonnen am {{date}}",
     startedUndated: "Beginn unbekannt",
-    changeStartDate: "Beginn ändern",
     finishedOn: "Beendet am {{date}}",
     finishedUndated: "Beendet, Datum unbekannt",
     startedEndUnknown: "Begonnen am {{date}}, Ende unbekannt",
@@ -148,11 +147,6 @@ export default {
     entryCount_other: "{{count}} Einträge",
     removeEntry: "{{place}} vom {{date}} entfernen",
     entryRemoved: "{{place}} entfernt",
-  },
-  startDate: {
-    title: "Wann hast du angefangen?",
-    date: "Begonnen am",
-    unknown: "Ich weiß das Datum nicht mehr",
   },
   finishDate: {
     date: "Beendet am",

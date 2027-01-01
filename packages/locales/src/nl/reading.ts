@@ -64,7 +64,6 @@ export default {
     finished: "Uitgelezen",
     started: "Begonnen op {{date}}",
     startedUndated: "Begindatum onbekend",
-    changeStartDate: "Begindatum wijzigen",
     finishedOn: "Uitgelezen op {{date}}",
     finishedUndated: "Uitgelezen, datum onbekend",
     startedEndUnknown: "Begonnen op {{date}}, einddatum onbekend",
@@ -147,11 +146,6 @@ export default {
     entryCount_other: "{{count}} vermeldingen",
     removeEntry: "{{place}} op {{date}} verwijderen",
     entryRemoved: "{{place}} verwijderd",
-  },
-  startDate: {
-    title: "Wanneer ben je begonnen?",
-    date: "Begonnen op",
-    unknown: "Ik weet de datum niet meer",
   },
   finishDate: {
     date: "Uitgelezen op",

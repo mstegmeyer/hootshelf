@@ -204,6 +204,7 @@ export default {
     failed: "Deze omslag kon niet worden geladen. Kies een andere.",
   },
   page: {
+    more: "Meer",
     library: "Bibliotheek",
     breadcrumb: "Kruimelpad",
     edit: "Bewerken",

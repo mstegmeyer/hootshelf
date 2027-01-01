@@ -61,7 +61,6 @@ const reading = {
     finished: "Finished",
     started: "Started {{date}}",
     startedUndated: "Start date not known",
-    changeStartDate: "Change start date",
     finishedOn: "Finished on {{date}}",
     finishedUndated: "Finished, date not known",
     startedEndUnknown: "Started {{date}}, finish date not known",
@@ -142,11 +141,6 @@ const reading = {
     entryCount_other: "{{count}} entries",
     removeEntry: "Remove {{place}} on {{date}}",
     entryRemoved: "{{place}} removed",
-  },
-  startDate: {
-    title: "When did you start?",
-    date: "Started on",
-    unknown: "I do not remember the date",
   },
   finishDate: {
     date: "Finished on",

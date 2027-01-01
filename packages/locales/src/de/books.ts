@@ -203,6 +203,7 @@ export default {
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
   },
   page: {
+    more: "Mehr",
     library: "Bibliothek",
     breadcrumb: "Brotkrumen",
     edit: "Bearbeiten",

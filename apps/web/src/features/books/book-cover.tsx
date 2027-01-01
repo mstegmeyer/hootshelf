@@ -68,7 +68,7 @@ const sizes = {
     author: "hidden md:block text-[11px] leading-[14px]",
   },
   page: {
-    box: "w-[108px] h-[162px] rounded-[2px_5px_5px_2px] px-2.5 pt-3 pb-2.5 pl-3.5 shadow-[inset_5px_0_0_rgba(0,0,0,0.16)] md:w-[180px] md:h-[270px] md:rounded-[3px_6px_6px_3px] md:px-4 md:pt-5 md:pb-4 md:pl-6 md:shadow-[inset_8px_0_0_rgba(0,0,0,0.16)]",
+    box: "w-[112px] h-[168px] rounded-[2px_5px_5px_2px] px-2.5 pt-3 pb-2.5 pl-3.5 shadow-[inset_5px_0_0_rgba(0,0,0,0.16)] md:w-[232px] md:h-[348px] md:rounded-[3px_6px_6px_3px] md:px-4 md:pt-5 md:pb-4 md:pl-6 md:shadow-[inset_8px_0_0_rgba(0,0,0,0.16)]",
     title: "text-sm leading-[17px] md:text-[22px] md:leading-[27px]",
     author: "text-[11px] leading-[14px] md:text-xs md:leading-4",
   },

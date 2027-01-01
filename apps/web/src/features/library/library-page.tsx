@@ -34,7 +34,7 @@ import { GettingStarted } from "./getting-started";
 import { useFilters } from "./library-filters";
 import { NothingFound } from "./nothing-found";
 import { knownBook, summaryQuery } from "./queries";
-import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
+import { rememberLibrary } from "./return-to-library";
 import {
   filtersOf,
   isNarrowed,
@@ -76,7 +76,6 @@ export function LibraryPage() {
 
   useGoneSeries(filters.series, () => setSearch({ series: undefined }));
   useEffect(() => rememberLibrary(filters));
-  useEffect(forgetOpenedBook, []);
 
   const [chosenView, setView] = useState(storedView);
   const view = search.view ?? chosenView;

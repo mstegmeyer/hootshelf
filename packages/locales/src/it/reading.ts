@@ -65,7 +65,6 @@ export default {
     finished: "Finito",
     started: "Iniziato: {{date}}",
     startedUndated: "Data di inizio sconosciuta",
-    changeStartDate: "Cambia data di inizio",
     finishedOn: "Finito: {{date}}",
     finishedUndated: "Finito, data sconosciuta",
     startedEndUnknown: "Iniziato: {{date}}, data di fine sconosciuta",
@@ -146,11 +145,6 @@ export default {
     entryCount_other: "{{count}} voci",
     removeEntry: "Rimuovi la voce: {{place}}, {{date}}",
     entryRemoved: "Voce rimossa: {{place}}",
-  },
-  startDate: {
-    title: "Quando hai iniziato?",
-    date: "Data di inizio",
-    unknown: "Non ricordo la data",
   },
   finishDate: {
     date: "Data di fine",

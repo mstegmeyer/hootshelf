@@ -11,14 +11,14 @@ export const lateIn = {
 const Grey = ({ className }: { className: string }) => (
   <span
     aria-hidden
-    className={cn("block bg-segment", lateIn.className, className)}
+    className={cn("block bg-chip", lateIn.className, className)}
     style={lateIn.style}
   />
 );
 
 /** In the place of a cover that no list has shown yet. */
 export const CoverLoading = () => (
-  <Grey className="h-[162px] w-[108px] rounded-[2px_5px_5px_2px] md:h-[270px] md:w-[180px] md:rounded-[3px_6px_6px_3px]" />
+  <Grey className="h-[168px] w-[112px] rounded-[2px_5px_5px_2px] md:h-[348px] md:w-[232px] md:rounded-[3px_6px_6px_3px]" />
 );
 
 export const TitleLoading = () => (
@@ -28,15 +28,11 @@ export const TitleLoading = () => (
   </>
 );
 
-/** In the place of the facts and the buttons beside the cover. */
+/** In the place of the facts, the line below them and the buttons. */
 export const FactsLoading = () => (
   <>
-    <Grey className="h-5 w-2/5 rounded-lg" />
-    <Grey className="mt-2 hidden h-[42px] w-28 rounded-round md:block" />
+    <Grey className="h-(--h-small) w-2/5 rounded-round" />
+    <Grey className="h-5 w-3/5 rounded-lg" />
+    <Grey className="h-[52px] w-40 rounded-round" />
   </>
-);
-
-/** In the place of the sections below. */
-export const SectionsLoading = () => (
-  <Grey className="h-32 rounded-xl xl:col-start-1" />
 );

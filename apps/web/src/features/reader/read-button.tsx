@@ -17,7 +17,7 @@ export function ReadButton({
   className,
 }: {
   fileId: string;
-  variant?: "primary" | "secondary";
+  variant?: ComponentProps<typeof Button>["variant"];
   /** Explicit button label (e.g. "Continue" on the Reading page); defaults to "Continue" when a position exists, else "Read". */
   label?: string;
   showIcon?: boolean;
