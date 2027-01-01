@@ -47,6 +47,7 @@ export async function createBook(
     };
     wantToRead?: boolean;
     seriesName?: string;
+    seriesPosition?: number;
     borrowedFrom?: { name: string } | { id: string };
     borrowedOn?: string;
     borrowedDueOn?: string;

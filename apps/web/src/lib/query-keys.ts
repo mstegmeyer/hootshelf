@@ -26,6 +26,7 @@ export const queryKeys = {
     /** The lists of books, whatever their filters. */
     lists: () => ["library", "books"] as const,
     books: (filters: LibraryFilters) => ["library", "books", filters] as const,
+    series: (id: string) => ["library", "series", id] as const,
     facets: (filters: LibraryFilters, without: string[]) =>
       ["library", "facets", filters, without] as const,
     summary: () => ["library", "summary"] as const,
@@ -231,7 +232,7 @@ export const invalidations = {
     queryKeys.books.all,
     queryKeys.statistics.all,
   ],
-  /** A series was added, renamed or deleted. */
+  /** A series was renamed. */
   series: [queryKeys.series.all, queryKeys.library.all, queryKeys.books.all],
   /** A location was renamed, moved or deleted. */
   locations: [

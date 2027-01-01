@@ -49,8 +49,8 @@ it yourself when you edit the book. A book's page says which book of the series
 it is ("Book 2 of Dune"), and the library can be filtered by series.
 
 In the browser, a filtered series also shows the numbers you do not have, such
-as "Book 3 · not in the library", up to the last book you own. The "…" menu
-beside the series' name renames it, and deletes it when no book is left in it.
-"Undo" brings it back for ten seconds.
+as "Book 3 · not in the library", up to the last book you own. Under the series'
+name it says how many you have and have read, such as "6 of 8, 3 read". Click
+the name to change it. A series goes by itself with its last book.
 
 ![The library filtered to the Dune series, with both books in their order](images/series.webp)

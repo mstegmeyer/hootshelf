@@ -1,142 +1,79 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { fold } from "@hootshelf/core";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-} from "../../components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
-import { Field, FormError } from "../../components/ui/field";
-import { ApiError, api, unwrap } from "../../lib/api";
-import { useHeld } from "../../lib/held";
-import { invalidateHeld, queryKeys } from "../../lib/query-keys";
+import { EditInPlace } from "../../components/ui/edit-in-place";
+import { ApiError } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { heldSeries, type Series, useRenameSeries } from "./queries";
+import { useHeldBooks } from "../books/use-held-books";
+import { seriesTally } from "../library/series-gaps";
+import {
+  type Series,
+  seriesBooksQuery,
+  useRenameSeries,
+  useSeries,
+} from "./queries";
 
-/** The name of the series the library is filtered by, with rename and delete. */
+/**
+ * The name of the series the library is filtered by, changed where it stands,
+ * and what one has of it. `withGaps` says that the list below shows its gaps.
+ */
 export function SeriesHeading({
   series,
-  onDeleted,
+  withGaps,
 }: {
   series: Series;
-  onDeleted: () => void;
+  withGaps: boolean;
 }) {
   const { t } = useTranslation("series");
-  const queryClient = useQueryClient();
-  const { has, hold } = useHeld();
   const errorMessage = useErrorMessage();
-  const [renaming, setRenaming] = useState(false);
+  const allSeries = useSeries();
+  const rename = useRenameSeries(series.id);
 
-  const remove = () => {
-    hold({
-      keys: [heldSeries(series)],
-      name: series.name,
-      send: (init) =>
-        unwrap(
-          api.series[":id"].$delete({ param: { id: series.id } }, { init }),
-        ),
-      refresh: () =>
-        invalidateHeld(queryClient, "series", queryKeys.series.all),
-      message: t("deleted", { name: series.name }),
-      errorMessage: (error) =>
-        error instanceof ApiError && error.code === "series_not_empty"
-          ? t("notEmpty")
-          : errorMessage(error),
-    });
-    onDeleted();
+  const taken = (error: unknown, name: string) => {
+    if (!(error instanceof ApiError && error.code === "series_exists")) {
+      return errorMessage(error as Error);
+    }
+    const other = allSeries.find((one) => fold(one.name) === fold(name));
+    return t("exists", { name: other?.name ?? name });
   };
 
-  if (has(heldSeries(series))) return null;
-
   return (
-    <div className="mb-4 flex items-center gap-1 md:mb-6">
-      <h2 className="min-w-0 break-words font-semibold font-serif text-[22px] leading-7">
-        {series.name}
+    <div className="mb-4 md:mb-6">
+      <h2 className="font-semibold font-serif text-[22px] leading-7">
+        <EditInPlace
+          value={series.name}
+          label={t("renameTitle", { name: series.name })}
+          pressLabel={t("renamePress", { name: series.name })}
+          maxLength={100}
+          emptyMessage={t("nameEmpty")}
+          save={rename.mutateAsync}
+          reason={taken}
+          className="min-h-11 md:min-h-9"
+        />
       </h2>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("menu", { name: series.name })}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted md:size-9"
-        >
-          <MoreHorizontal aria-hidden size={18} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem onSelect={() => setRenaming(true)}>
-            {t("rename")}
-          </DropdownMenuItem>
-          {series.bookCount === 0 && (
-            <DropdownMenuItem onSelect={remove}>{t("delete")}</DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <RenameDialog
-        series={series}
-        open={renaming}
-        onClose={() => setRenaming(false)}
-      />
+      <Tally series={series} withGaps={withGaps} />
     </div>
   );
 }
 
-function RenameDialog({
-  series,
-  open,
-  onClose,
-}: {
-  series: Series;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["series", "common"]);
-  const errorMessage = useErrorMessage();
-  const rename = useRenameSeries(series.id, onClose);
+function Tally({ series, withGaps }: { series: Series; withGaps: boolean }) {
+  const { t } = useTranslation("series");
+  const { data } = useQuery(seriesBooksQuery(series.id));
+  const going = useHeldBooks();
+  if (!data) return <p className="min-h-5 text-sm" />;
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    rename.mutate(String(new FormData(event.currentTarget).get("name")));
-  };
+  const books = data.items.filter((book) => !going.includes(book.id));
+  // A series too long for one answer is only counted.
+  const isWhole = !data.nextCursor;
+  const { owned, of, read } = seriesTally(books, isWhole && withGaps);
+  const have =
+    of === undefined
+      ? t("books", { count: isWhole ? owned : series.bookCount })
+      : t("volumes", { owned, count: of });
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-        rename.reset();
-      }}
-    >
-      <DialogContent title={t("renameTitle", { name: series.name })}>
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <Field
-            label={t("name")}
-            name="name"
-            defaultValue={series.name}
-            autoComplete="off"
-            maxLength={100}
-            autoFocus
-            required
-          />
-          <FormError>
-            {rename.error &&
-              (rename.error instanceof ApiError &&
-              rename.error.code === "series_exists"
-                ? t("exists")
-                : errorMessage(rename.error))}
-          </FormError>
-          <DialogFooter>
-            <Button type="submit" pending={rename.isPending}>
-              {t("save")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <p className="min-h-5 text-ink-muted text-sm">
+      {isWhole && read > 0 ? `${have}, ${t("read", { count: read })}` : have}
+    </p>
   );
 }

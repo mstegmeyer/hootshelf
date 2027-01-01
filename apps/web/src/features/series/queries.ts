@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
-import { type HeldKey, useHeld } from "../../lib/held";
 import { invalidate, queryKeys } from "../../lib/query-keys";
 
 const fetchSeries = async () => (await unwrap(api.series.$get())).items;
@@ -22,15 +21,17 @@ export const seriesQuery = queryOptions({
   queryFn: fetchSeries,
 });
 
-export const heldSeries = ({ id }: Pick<Series, "id">): HeldKey =>
-  `series:${id}`;
-
-/** Those to choose from: one whose deletion is held is as good as gone. */
 export function useSeries() {
-  const { data: allSeries = [] } = useQuery(seriesQuery);
-  const { has } = useHeld();
-  return allSeries.filter((series) => !has(heldSeries(series)));
+  return useQuery(seriesQuery).data ?? [];
 }
+
+/** A series's books, whatever the Library is filtered by. */
+export const seriesBooksQuery = (id: string) =>
+  queryOptions({
+    queryKey: queryKeys.library.series(id),
+    queryFn: () =>
+      unwrap(api.books.$get({ query: { series: id, limit: "100" } })),
+  });
 
 /** The series fields for `POST /books` and `PATCH /books/{id}`. */
 export type SeriesPayload =
@@ -78,18 +79,11 @@ export async function resolveSeriesPayload(
   return seriesPayload(existing, choice, position);
 }
 
-/**
- * `onDone` runs before the refresh: the refreshed list may drop the series
- * and unmount the caller.
- */
-export function useRenameSeries(id: string, onDone: () => void) {
+export function useRenameSeries(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) =>
       unwrap(api.series[":id"].$patch({ param: { id }, json: { name } })),
-    onSuccess: () => {
-      onDone();
-      return invalidate(queryClient, "series");
-    },
+    onSuccess: () => invalidate(queryClient, "series"),
   });
 }

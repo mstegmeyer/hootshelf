@@ -61,7 +61,7 @@ Older versions are described on the
 - **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
-- A series goes by itself with its last book.
+- A series goes by itself with its last book, and on the web you rename it right in the library.
 - **Highlights and bookmarks** of a book are one list in the phone apps, and a note is written right on its entry.
 - **Web app:** rename genres in their list or add one while choosing it, and sort the book catalogues by dragging, also by touch.
 - **Web app:** connecting a phone, an e-reader or an assistant takes three steps, and the page notices when it worked.

@@ -415,6 +415,21 @@ describe("a series goes with its last book", () => {
     expect(await names()).toEqual(["Foundation"]);
   });
 
+  it("comes back under its name and with the position when that is sent again", async () => {
+    const { add, call, names } = await library();
+    const dune = await add("Dune", "Dune");
+    await call(`/books/${dune.id}`, "PATCH", { seriesPosition: 2 });
+    await call(`/books/${dune.id}`, "PATCH", { seriesId: null });
+
+    const back = await call(`/books/${dune.id}`, "PATCH", {
+      seriesName: "Dune",
+      seriesPosition: 2,
+    });
+
+    expect(back.body.series).toMatchObject({ name: "Dune", position: 2 });
+    expect(await names()).toEqual(["Dune"]);
+  });
+
   it("takes an old empty series with the next change, and keeps a new one for an hour", async () => {
     const { add, call, clock, names } = await library();
     await call("/series", "POST", { name: "From before" });

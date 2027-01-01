@@ -25,6 +25,7 @@ import { useHeldBooks } from "../books/use-held-books";
 import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { SeriesHeading } from "../series/series-heading";
+import { useGoneSeries } from "../series/use-gone-series";
 import { LibraryLines } from "../transcripts/library-lines";
 import { ActiveFilters } from "./active-filters";
 import { BookGrid, BookList } from "./book-views";
@@ -73,6 +74,7 @@ export function LibraryPage() {
       resetScroll: false,
     });
 
+  useGoneSeries(filters.series, () => setSearch({ series: undefined }));
   useEffect(() => rememberLibrary(filters));
   useEffect(forgetOpenedBook, []);
 
@@ -204,8 +206,9 @@ export function LibraryPage() {
 
       {selectedSeries && (
         <SeriesHeading
+          key={selectedSeries.id}
           series={selectedSeries}
-          onDeleted={() => setSearch({ series: undefined })}
+          withGaps={Boolean(seriesEntries)}
         />
       )}
 
