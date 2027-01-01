@@ -7,7 +7,13 @@ import {
   progressionAt,
   type Quote,
 } from "@hootshelf/core";
-import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from "react";
 import {
   type BookHit,
   type SearchedSection,
@@ -253,6 +259,10 @@ export function FoliateEngine({
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<FoliateViewElement | null>(null);
   const openedRef = useRef(false);
+  // Before the saved place is shown, a turn would lead away from it for good.
+  const turn = useCallback((side: "goLeft" | "goRight") => {
+    if (openedRef.current) void viewRef.current?.[side]();
+  }, []);
   const askedFraction = useRef<number | null>(null);
   const fontFacesRef = useRef<string>("");
   const given = {
@@ -304,12 +314,8 @@ export function FoliateEngine({
   useImperativeHandle(
     ref,
     () => ({
-      goLeft: () => {
-        void viewRef.current?.goLeft();
-      },
-      goRight: () => {
-        void viewRef.current?.goRight();
-      },
+      goLeft: () => turn("goLeft"),
+      goRight: () => turn("goRight"),
       goToHref: async (href: string) => {
         await viewRef.current?.goTo(href);
       },
@@ -356,7 +362,7 @@ export function FoliateEngine({
         }
       },
     }),
-    [],
+    [turn],
   );
 
   // Update styles whenever reader appearance settings change.
@@ -377,19 +383,17 @@ export function FoliateEngine({
       const active = document.activeElement;
       if (active && ignoredFocusTags.has(active.tagName)) return;
       if (active?.closest("[role=dialog], [role=menu]")) return;
-      const view = viewRef.current;
-      if (!view) return;
       if (event.key === "ArrowLeft" || event.key === "PageUp") {
         event.preventDefault();
-        void view.goLeft();
+        turn("goLeft");
       } else if (event.key === "ArrowRight" || event.key === "PageDown") {
         event.preventDefault();
-        void view.goRight();
+        turn("goRight");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [turn]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -544,13 +548,13 @@ export function FoliateEngine({
             if (keyEvent.metaKey || keyEvent.ctrlKey || keyEvent.altKey) return;
             if (keyEvent.key === "ArrowLeft" || keyEvent.key === "PageUp") {
               keyEvent.preventDefault();
-              void view?.goLeft();
+              turn("goLeft");
             } else if (
               keyEvent.key === "ArrowRight" ||
               keyEvent.key === "PageDown"
             ) {
               keyEvent.preventDefault();
-              void view?.goRight();
+              turn("goRight");
             }
           });
           doc.addEventListener("click", (clickEvent: MouseEvent) => {
@@ -568,7 +572,7 @@ export function FoliateEngine({
             // At the edges the page turns, also over a highlight.
             if (ratio < 0.25 || ratio > 0.75) {
               latest.current.onDismiss();
-              void (ratio < 0.25 ? view?.goLeft() : view?.goRight());
+              turn(ratio < 0.25 ? "goLeft" : "goRight");
               return;
             }
             const overlayer = view?.renderer
@@ -646,7 +650,7 @@ export function FoliateEngine({
       }
       if (viewRef.current === view) viewRef.current = null;
     };
-  }, [url, draw]);
+  }, [url, draw, turn]);
 
   return <div ref={hostRef} className="h-full w-full" />;
 }

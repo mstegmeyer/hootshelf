@@ -251,6 +251,30 @@ test("a finished book opens quietly at its place", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
+test("a turn pressed while the book still opens does not lose its place", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
+  await page.addInitScript(() => {
+    const press = () => {
+      const progress = document.querySelector("[data-testid=reader-progress]");
+      if (progress?.textContent) return;
+      document
+        .querySelector<HTMLElement>("button[aria-label='Next page']")
+        ?.click();
+      setTimeout(press);
+    };
+    press();
+  });
+
+  await page.goto(`/read/${fileId}`);
+
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page [6-9]\d of 100$/,
+  );
+});
+
 test("a finished book is read again from the reader", async ({ page }) => {
   const { bookId, fileId } = await bookBeingRead(page);
   await finishBook(page.request, bookId, null);
