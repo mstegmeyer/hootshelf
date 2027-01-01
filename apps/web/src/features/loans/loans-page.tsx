@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { ActionReason } from "../../components/ui/action-button";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { buttonVariants } from "../../components/ui/button";
 import { HeldRow } from "../../components/ui/held-row";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
@@ -25,7 +25,7 @@ import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
 import { addBorrowed } from "../people/links";
 import { withKept } from "./kept-loans";
-import { LendBookDialog } from "./lend-dialog";
+import { LendButton, useLend } from "./lend-panel";
 import { heldLoan, LoanMenu } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
 import { ReturnButton } from "./return-button";
@@ -46,6 +46,7 @@ export function LoansPage() {
   const returned = useLoans("returned");
   const [showReturned, setShowReturned] = useState(false);
   const kept = useKept();
+  const lend = useLend();
 
   const summary = [
     t("summary.lent", { count: totalOf(lent) }),
@@ -69,16 +70,10 @@ export function LoansPage() {
             >
               {t("addBorrowed")}
             </Link>
-            <LendBookDialog
-              trigger={
-                <Button
-                  aria-label={t("lendBook")}
-                  className="max-md:size-11 max-md:justify-end max-md:bg-transparent max-md:p-0 max-md:text-accent max-md:hover:bg-transparent"
-                >
-                  <Plus aria-hidden size={26} className="md:hidden" />
-                  <span className="hidden md:inline">{t("lendBook")}</span>
-                </Button>
-              }
+            <LendButton
+              lend={lend}
+              label={t("lendBook")}
+              icon={<Plus aria-hidden size={18} />}
             />
           </div>
         }

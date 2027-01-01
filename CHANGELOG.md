@@ -17,6 +17,7 @@ Older versions are described on the
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
 - **Shelves** in the phone apps' library: see your books where they stand, drag one to another shelf, and add, rename and move places there.
 - **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
+- **Lending** in the web app is a face to press and a day to give the book back, with Undo.
 - **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.

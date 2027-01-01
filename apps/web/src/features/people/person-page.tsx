@@ -24,7 +24,7 @@ import { useToday } from "../../lib/use-today";
 import { heldBook } from "../books/removal";
 import { type Contact, contactsQuery } from "../contacts/queries";
 import { withKept } from "../loans/kept-loans";
-import { LendBookDialog } from "../loans/lend-dialog";
+import { LendButton, useLend } from "../loans/lend-panel";
 import { type Loan, loansQuery } from "../loans/queries";
 import { type Kept, useKept } from "../loans/use-kept";
 import { LoanRow } from "./loan-row";
@@ -62,6 +62,7 @@ function Person({ person }: { person: Contact }) {
   const returned = useReturned(of, kept.loans);
   const open = useOpen(of, kept);
   const { has } = useHeld();
+  const lend = useLend();
   // What comes in above would push the rest away from under a finger.
   const showsReturned = useOnce(!open.queries.some(isAwaited));
   const showsDelete = useOnce(showsReturned && !isAwaited(returned.query));
@@ -70,21 +71,16 @@ function Person({ person }: { person: Contact }) {
       <PageHeader
         title={<Name person={person} />}
         actions={
-          <LendBookDialog
-            contact={{ id: person.id }}
-            trigger={
-              // Keeps its room, or "Undo" moves under the finger.
-              <Button
-                className={cn(
-                  "max-w-full [overflow-wrap:anywhere]",
-                  has(heldContact(person.id)) && "invisible",
-                )}
-              >
-                <HandHelping aria-hidden size={18} className="shrink-0" />
-                {t("person.lend", { name: person.name })}
-              </Button>
-            }
-          />
+          // Keeps its room, or "Undo" moves under the finger.
+          <div className={cn(has(heldContact(person.id)) && "invisible")}>
+            <LendButton
+              lend={lend}
+              contact={{ id: person.id }}
+              label={t("person.lend", { name: person.name })}
+              icon={<HandHelping aria-hidden size={18} className="shrink-0" />}
+              className="max-w-full [overflow-wrap:anywhere]"
+            />
+          </div>
         }
       />
       <div className="flex flex-col gap-10">

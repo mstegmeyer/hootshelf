@@ -1155,7 +1155,7 @@ test("a removed book is not suggested, lent or wanted any more", async ({
 
   await page.getByRole("link", { name: "Loans", exact: true }).click();
   await page.getByRole("button", { name: "Lend a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  const dialog = page.getByRole("dialog", { name: "Which book?" });
   await dialog.getByRole("searchbox").fill("harry");
   await expect(dialog.getByText("No book on the shelf matches.")).toBeVisible();
 });

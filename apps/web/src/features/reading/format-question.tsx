@@ -28,7 +28,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { audiobookOf } from "../audiobooks/queries";
 import { FormatIcon } from "../books/format-icon";
 import type { BookDetail } from "../books/queries";
-import { useCopyName } from "../loans/lend-dialog";
+import { useCopyName } from "../loans/lend-panel";
 import { refreshReading } from "./queries";
 
 type Question = {

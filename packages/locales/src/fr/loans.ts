@@ -62,10 +62,6 @@ export default {
     undo: "Annuler",
   },
   lend: {
-    title: "Prêter ce livre",
-    to: "Prêter à",
-    copy: "Exemplaire",
-    lentOn: "Prêté le",
     dueOn: "Retour prévu (facultatif)",
     noDueOn: "Pas de date",
     removeDueOn: "Effacer la date",
@@ -73,7 +69,6 @@ export default {
     submit: "Prêter",
     submitTo: "Prêter à {{name}}",
     copyLent: "Cet exemplaire est déjà prêté.",
-    lentTo: "Prêté à {{name}}",
     titleOf: "Prêter {{title}}",
     placeKept: "Sa place dans {{place}} est gardée",
     who: "Qui l’emprunte ?",
@@ -104,7 +99,6 @@ export default {
     },
   },
   pick: {
-    title: "Prêter un livre",
     search: "Rechercher dans la bibliothèque",
     placeholder: "Titre, auteur ou ISBN",
     noMatches: "Aucun livre sur les étagères ne correspond.",
