@@ -1,5 +1,5 @@
 import { audiobookOnly, isSameDay } from "@hootshelf/core";
-import { router } from "expo-router";
+import { Link, router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
@@ -70,15 +70,18 @@ export function BookHead({
           })
         }
       >
-        <BookCover
-          id={book.id}
-          title={book.title}
-          authors={book.authors}
-          thumbnailUrl={book.thumbnailUrl}
-          coverUrl={book.coverUrl}
-          size="page"
-          width={164}
-        />
+        {/* Where the cover of the list grows to. */}
+        <Link.AppleZoomTarget>
+          <BookCover
+            id={book.id}
+            title={book.title}
+            authors={book.authors}
+            thumbnailUrl={book.thumbnailUrl}
+            coverUrl={book.coverUrl}
+            size="page"
+            width={164}
+          />
+        </Link.AppleZoomTarget>
       </CoverPencil>
       <View style={styles.names}>
         <Text style={styles.title} accessibilityRole="header">
@@ -90,7 +93,7 @@ export function BookHead({
           <View style={styles.links}>
             <Text style={styles.small}>{t("page.readBy")}</Text>
             {book.narrators.map((name) => (
-              <Link
+              <TextLink
                 key={name}
                 label={name}
                 onPress={() => {
@@ -102,7 +105,7 @@ export function BookHead({
           </View>
         )}
         {book.series && (
-          <Link
+          <TextLink
             label={
               book.series.position !== null
                 ? `${t("head.next", { position: book.series.position })} · ${book.series.name}`
@@ -148,7 +151,7 @@ export function BookHead({
   );
 }
 
-function Link({ label, onPress }: { label: string; onPress: () => void }) {
+function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="link"

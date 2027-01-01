@@ -11,7 +11,7 @@ import { lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import {
   type CoverMark,
@@ -40,50 +40,64 @@ export function GridBook({
   const { fontScale } = useWindowDimensions();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gridBookLabel(item, mark, t)}
-      onPress={() => openBook(rootPath.library, item.id)}
-      style={({ pressed }) => pressed && styles.pressed}
-    >
-      <BookCover
-        id={item.id}
-        title={item.title}
-        authors={item.authors}
-        thumbnailUrl={item.thumbnailUrl}
-        size="grid"
-        width={width}
-        topSpace={mark ? markSpace(fontScale) : undefined}
-      >
-        {mark ? (
-          <Mark mark={mark} />
-        ) : (
-          item.reading?.status === "read" && (
-            <View style={styles.readBadge}>
-              <View style={styles.check} />
+    <CoverLink tab="library" bookId={item.id}>
+      {(onPress, source) => (
+        <Pressable
+          // A link would call itself one.
+          role="button"
+          accessibilityLabel={gridBookLabel(item, mark, t)}
+          onPress={onPress}
+        >
+          {({ pressed }) => (
+            // Kept as a view, so that a press does not move the cover to
+            // another parent.
+            <View collapsable={false} style={pressed && styles.pressed}>
+              {source(
+                <BookCover
+                  id={item.id}
+                  title={item.title}
+                  authors={item.authors}
+                  thumbnailUrl={item.thumbnailUrl}
+                  size="grid"
+                  width={width}
+                  topSpace={mark ? markSpace(fontScale) : undefined}
+                >
+                  {mark ? (
+                    <Mark mark={mark} />
+                  ) : (
+                    item.reading?.status === "read" && (
+                      <View style={styles.readBadge}>
+                        <View style={styles.check} />
+                      </View>
+                    )
+                  )}
+                  {badges.length > 0 && (
+                    <View style={styles.formats}>
+                      {badges.map((key) => (
+                        <FormatSymbol
+                          key={key}
+                          format={
+                            key === "format.ebook" ? "ebook" : "audiobook"
+                          }
+                          size={12}
+                          color={colors.accent}
+                        />
+                      ))}
+                    </View>
+                  )}
+                </BookCover>,
+              )}
+              <Text style={styles.title} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <Text style={styles.author} numberOfLines={1}>
+                {authors}
+              </Text>
             </View>
-          )
-        )}
-        {badges.length > 0 && (
-          <View style={styles.formats}>
-            {badges.map((key) => (
-              <FormatSymbol
-                key={key}
-                format={key === "format.ebook" ? "ebook" : "audiobook"}
-                size={12}
-                color={colors.accent}
-              />
-            ))}
-          </View>
-        )}
-      </BookCover>
-      <Text style={styles.title} numberOfLines={2}>
-        {item.title}
-      </Text>
-      <Text style={styles.author} numberOfLines={1}>
-        {authors}
-      </Text>
-    </Pressable>
+          )}
+        </Pressable>
+      )}
+    </CoverLink>
   );
 }
 
