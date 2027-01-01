@@ -379,7 +379,6 @@ const themedStyles = themed((colors) =>
     content: {
       ...readableColumn,
       padding: pageMargin,
-      paddingBottom: 32,
       gap: 30,
     },
     year: { gap: 16 },
