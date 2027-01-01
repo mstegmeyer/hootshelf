@@ -568,7 +568,6 @@ function Scan({
         <View style={styles.actions}>
           <TextButton label={t("activity.remove")} danger onPress={remove} />
           <RowButton
-            primary
             label={t("activity.add")}
             disabled={!reachable}
             onPress={add}
