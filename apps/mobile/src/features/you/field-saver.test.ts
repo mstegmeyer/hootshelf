@@ -281,3 +281,16 @@ test("waiting for it ends with the last answer", async () => {
   await h.answer(new Error("refused"));
   expect(ended).toHaveBeenCalled();
 });
+
+test("a field emptied while a text is sent still says its refusal", async () => {
+  const h = setup();
+  h.open();
+  h.saver.look();
+  h.saver.type("Taken");
+  void h.saver.save();
+  h.saver.type("");
+  h.saver.discard();
+
+  await h.answer(new Error("exists"));
+  expect(h.saver.view()).toMatchObject({ phase: "failed", typed: "Taken" });
+});

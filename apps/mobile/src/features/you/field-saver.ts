@@ -131,6 +131,14 @@ export function createFieldSaver({
       show({ phase: "idle", typed: text });
     },
     save,
+    /**
+     * Gives up what was typed for the stored text. What is already being sent
+     * stays under way, so that its refusal is still heard.
+     */
+    discard() {
+      wanted = null;
+      show(atRest);
+    },
     /** Whether the last text could not be sent. */
     isUnsent: () => now.phase === "failed",
     /** For a field while it is in sight; returns what ends that. */
