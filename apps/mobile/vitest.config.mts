@@ -17,6 +17,7 @@ export default defineConfig({
       "src/features/demo/demo.test.ts",
       "src/features/downloads/downloads.test.ts",
       "src/features/downloads/outcome.test.ts",
+      "src/features/genres/name-adder.test.ts",
       "src/features/journal/lists-layout.test.ts",
       "src/features/journal/year-shelf-layout.test.ts",
       "src/features/library/filter-heights.test.ts",
