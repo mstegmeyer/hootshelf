@@ -1547,6 +1547,30 @@ test("a page saved in the dialog ends the undo of the one before", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([120, 90, 60]);
 });
 
+test("a page that gets no answer does not hold back Finished for good", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => timeout(ms / 20);
+  });
+  const { book } = await openAtPage60(page);
+  const other = await createBook(page, { title: "Emma", copy: {} });
+  await setStatus(page.request, other.id, "reading");
+  await page.goto("/reading");
+  const row = (title: string) =>
+    page.getByRole("listitem").filter({ hasText: title });
+  await page.route(progressOf, () => {});
+  await dragEdge(row("Dune").getByRole("slider"), 0.1);
+  await row("Dune").getByRole("button", { name: "Finished" }).click();
+  await expect(
+    row("Dune").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+  await row("Emma").getByRole("button", { name: "Finished" }).click();
+  await expect.poll(() => readThroughs(page, other.id)).toEqual(["read"]);
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
 test("a page can no longer be undone while the book is being finished", async ({
   page,
 }) => {

@@ -30,6 +30,14 @@ import { entryKeys, useSendRemoved } from "./use-logged";
 /** How long the keys rest before the place they led to is saved. */
 const keysRest = 900;
 
+/**
+ * With a limit, as the status waits for these. A slow server may have to start
+ * its disks first.
+ */
+const request = () => ({
+  init: { ...outlivesPage.init, signal: AbortSignal.timeout(20_000) },
+});
+
 type Entries = CurrentReading["entries"];
 
 /** The place of a book while it is moved and saved. */
@@ -87,7 +95,7 @@ export function useMoves({
       const state = await unwrap(
         api.reading.books[":bookId"].progress.$post(
           { param: { bookId: book.id }, json: entry },
-          outlivesPage,
+          request(),
         ),
       );
       // Another tab may have finished it, which an entry before that does not.
@@ -101,7 +109,7 @@ export function useMoves({
         await unwrap(
           api.reading.books[":bookId"].progress[":id"].$delete(
             { param: { bookId: book.id, id } },
-            outlivesPage,
+            request(),
           ),
         );
       } catch (error) {
