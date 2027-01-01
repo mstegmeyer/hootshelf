@@ -1,4 +1,5 @@
 const today = {
+  title: "Today",
   badge_one: "Today, {{count}} thing needs you",
   badge_other: "Today, {{count}} things need you",
   offline: "Your server is out of reach. What you do is saved on this phone.",

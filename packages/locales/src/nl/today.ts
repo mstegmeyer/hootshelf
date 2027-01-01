@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  title: "Vandaag",
   badge_one: "Vandaag, {{count}} ding wacht op je",
   badge_other: "Vandaag, {{count}} dingen wachten op je",
   offline:
