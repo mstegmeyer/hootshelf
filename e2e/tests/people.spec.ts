@@ -102,9 +102,8 @@ test("the People page puts all books of one person together", async ({
   ).toBeVisible();
   await expect(namesAway(page)).toHaveText(["Lena K.", "Sophie"]);
   const lenas = block(page, "Lena K.");
-  await expect(lenas).toContainText(
-    "You have Becoming of theirs, back by Jan 29, 2027",
-  );
+  await expect(lenas).toContainText(/You have Becoming of theirs since/);
+  await expect(button(lenas, "Goes back Jan 29, 2027, Becoming")).toBeVisible();
   await expect(lenas).toContainText("Has The Name of the Rose since October 2");
   await expect(block(page, "Sophie")).toContainText(
     "You have Klara and the Sun of theirs since October 20",
@@ -142,7 +141,9 @@ test("overdue loans come first and stand out, and a loan from today says today",
     text.evaluate((element) => getComputedStyle(element).color);
   const usual = block(page, "Tobias").getByText("Has Momo since today");
   expect(await color(late)).not.toBe(await color(usual));
-  await expect(block(page, "Sophie")).toContainText("back by December 20");
+  await expect(
+    button(block(page, "Sophie"), "Goes back December 20, Klara and the Sun"),
+  ).toBeVisible();
   await expect(block(page, "Sophie").getByText(/overdue/)).toHaveCount(0);
 });
 
@@ -164,19 +165,12 @@ test("a due date is set when lending and changed or removed later", async ({
   await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
   const lenas = block(page, "Lena K.");
-  await expect(lenas).toContainText(
-    "Has Dune since today, back by December 29",
-  );
-
-  await button(lenas, "More for Dune").click();
-  await page.getByRole("menuitem", { name: "Edit loan" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit loan" });
-  await expect(edit.getByLabel("Back by")).toHaveValue("2026-12-29");
-  await edit.getByLabel("Back by").fill("");
-  await button(edit, "Save").click();
-  await expect(edit).toBeHidden();
   await expect(lenas).toContainText("Has Dune since today");
-  await expect(lenas.getByText(/back by/)).toHaveCount(0);
+  await expect(button(lenas, "Due back December 29, Dune")).toBeVisible();
+
+  await button(lenas, "Due back December 29, Dune").click();
+  await page.getByRole("menuitem", { name: "Remove date" }).click();
+  await expect(button(lenas, "No date, Dune")).toBeVisible();
 });
 
 test("copying a reminder to ask for a lent book back", async ({
@@ -198,7 +192,9 @@ test("copying a reminder to ask for a lent book back", async ({
   });
   await page.goto("/people");
 
-  await button(away(page), "More for Dune").click();
+  await away(page)
+    .getByRole("button", { name: /^More for Dune,/ })
+    .click();
   await page.getByRole("menuitem", { name: "Copy reminder" }).click();
   await expect(toasts(page)).toContainText("Reminder copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -207,8 +203,12 @@ test("copying a reminder to ask for a lent book back", async ({
 
   // A borrowed book is not ours to ask back.
   await page.keyboard.press("Escape");
-  await button(away(page), "More for Klara and the Sun").click();
-  await expect(page.getByRole("menuitem", { name: "Edit loan" })).toBeVisible();
+  await away(page)
+    .getByRole("button", { name: /^More for Klara and the Sun,/ })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "It was someone else" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("menuitem", { name: "Copy reminder" }),
   ).toHaveCount(0);
@@ -231,7 +231,9 @@ test("without a clipboard the reminder shows, selected to copy", async ({
   await lend(page, "Momo", { name: "Lena" });
   await page.goto("/people");
 
-  await button(away(page), "More for Momo").click();
+  await away(page)
+    .getByRole("button", { name: /^More for Momo,/ })
+    .click();
   await page.getByRole("menuitem", { name: "Copy reminder" }).click();
   await expect(toasts(page)).toContainText("could not be copied");
   const text = page
@@ -279,15 +281,14 @@ test("a borrowed book can be given back", async ({ page }) => {
   });
   await page.goto("/people");
   const sophies = block(page, "Sophie");
-  await button(sophies, "More for Klara and the Sun").click();
+  await sophies
+    .getByRole("button", { name: /^More for Klara and the Sun,/ })
+    .click();
   await page
     .getByRole("menuitem", { name: "Returned on another day…" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Mark as returned" });
-  await expect(dialog).toContainText(
-    "Klara and the Sun · Borrowed from Sophie",
-  );
-  await button(dialog, "Close").click();
+  await expect(sophies.getByLabel("Returned on")).toBeFocused();
+  await page.keyboard.press("Escape");
 
   await button(sophies, "Given back: Klara and the Sun").click();
   await expect(button(sophies, "Undo: Klara and the Sun")).toBeVisible();
@@ -317,7 +318,9 @@ test("a returned book keeps its line, and its person the block, while Undo is on
   await expect.poll(() => undo.boundingBox()).toEqual(place);
   await expect(heading).toHaveAccessibleName("Books that are away");
   // Its menu would close with the line, and a dialog from it too.
-  await expect(button(away(page), "More for Dune")).toBeDisabled();
+  await expect(
+    away(page).getByRole("button", { name: /^More for Dune,/ }),
+  ).toBeDisabled();
   await expect(namesAway(page)).toHaveText(["Lena", "Tobias"]);
 
   // It comes back with an undo, and the line stays.
@@ -494,8 +497,10 @@ test("a deleted loan leaves a slim line, and then its person goes too", async ({
   await lend(page, "Momo", { name: "Tobias" });
   await page.goto("/people");
   const remove = async () => {
-    await button(away(page), "More for Dune").click();
-    await page.getByRole("menuitem", { name: "Delete loan" }).click();
+    await away(page)
+      .getByRole("button", { name: /^More for Dune,/ })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete this entry" }).click();
   };
   const undo = button(away(page), "Undo: Loan of “Dune” deleted");
   await remove();
@@ -578,26 +583,23 @@ test("by keyboard, a return on another day leaves the focus near its row", async
   await lend(page, "Dune", { name: "Lena" }, "2026-10-03");
   await lend(page, "Momo", { name: "Tobias" }, "2026-10-02");
   await page.goto("/people");
-  const menu = button(away(page), "More for Dune");
-  const dialog = page.getByRole("dialog", { name: "Mark as returned" });
+  const menu = away(page).getByRole("button", { name: /^More for Dune,/ });
   const open = async () => {
     await menu.press("Enter");
     const item = page.getByRole("menuitem", {
-      name: "Returned on another day…",
+      name: "It came back another day",
     });
-    await expect(item).toBeFocused();
+    await item.focus();
     await item.press("Enter");
-    await expect(dialog).toBeVisible();
+    await expect(page.getByLabel("Returned on")).toBeFocused();
   };
   await open();
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
   await expect(menu).toBeFocused();
 
   await open();
-  // The dialog would give the focus back to an item of a menu still fading in.
-  await expect(page.locator("[role=menu]")).toHaveCount(0);
-  await button(dialog, "Mark returned").press("Enter");
+  await page.getByLabel("Returned on").fill("2026-10-05");
+  await page.keyboard.press("Enter");
   await expect(namesAway(page)).toHaveText(["Tobias"]);
   await expect(
     namesAway(page).getByRole("link", { name: "Tobias" }),
@@ -624,12 +626,14 @@ test("two copies of one book are told apart", async ({ page }) => {
   for (const format of ["Hardcover", "Paperback"]) {
     await expect(lenas).toContainText(`Has Dune (${format}) since October 2`);
     await expect(button(lenas, `It's back: Dune (${format})`)).toBeVisible();
-    await expect(button(lenas, `More for Dune (${format})`)).toBeVisible();
+    await expect(
+      button(lenas, `More for Dune (${format}), lent to Lena`),
+    ).toBeVisible();
   }
   await expect(lenas).toContainText("Has Momo since October 2");
 
-  await button(lenas, "More for Dune (Paperback)").click();
-  await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  await button(lenas, "More for Dune (Paperback), lent to Lena").click();
+  await page.getByRole("menuitem", { name: "Delete this entry" }).click();
   await expect(
     button(lenas, "Undo: Loan of “Dune (Paperback)” deleted"),
   ).toBeFocused();
@@ -667,7 +671,9 @@ test("each button names its book", async ({ page }) => {
   for (const title of ["Dune", "Momo"]) {
     const back = button(away(page), `It's back: ${title}`);
     await expect(back).toHaveText(/It's back/);
-    await expect(button(away(page), `More for ${title}`)).toBeVisible();
+    await expect(
+      button(away(page), `More for ${title}, lent to Lena`),
+    ).toBeVisible();
   }
 });
 
@@ -952,11 +958,14 @@ test("loans that cannot be loaded are not taken for books at home", async ({
     asked += 1;
     return route.fulfill({ status: 503 });
   });
-  await button(away(page), "More for Dune").click();
-  await page.getByRole("menuitem", { name: "Edit loan" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit loan" });
-  await edit.getByLabel("Note").fill("Signed");
-  await button(edit, "Save").click();
+  await away(page)
+    .getByRole("button", { name: /^More for Dune,/ })
+    .click();
+  await page.getByRole("menuitem", { name: "It was someone else" }).waitFor();
+  await page.keyboard.press("Escape");
+  await button(away(page), "Add a note, Dune").click();
+  await away(page).getByRole("textbox", { name: "Note" }).fill("Signed");
+  await page.keyboard.press("Enter");
   await expect.poll(() => asked, { timeout: 15_000 }).toBe(4);
   await expect(block(page, "Lena K.")).toBeVisible();
   await expect(retry).toHaveCount(0);
@@ -987,9 +996,7 @@ test("a page left open over midnight shows the new day", async ({ page }) => {
   await setupAdmin(page);
   await lend(page, "Dune", { name: "Lena" }, "2026-12-15", "2026-12-15");
   await page.goto("/people");
-  await expect(block(page, "Lena")).toContainText(
-    "Has Dune since today, back by December 15",
-  );
+  await expect(block(page, "Lena")).toContainText("Has Dune since today");
   await page.clock.setSystemTime(new Date(2026, 11, 16, 8));
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
@@ -1019,7 +1026,7 @@ test("the People page in German", async ({ page }) => {
     ),
   ).toBeVisible();
   await expect(
-    page.getByText("Hat dir Becoming geliehen, zurück bis zum 29.01.2027"),
+    page.getByText("Hat dir Becoming am 28. Oktober geliehen"),
   ).toBeVisible();
   await expect(button(page, "Ist zurück: Momo")).toBeVisible();
   await expect(button(page, "Ist zurückgegeben: Becoming")).toBeVisible();
@@ -1172,8 +1179,8 @@ test("a person is added by lending, renamed on the page and deleted when nothing
   await page.reload();
   const returned = section(page, "Returned");
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
-  await button(returned, "More for Dune").click();
-  await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  await returned.getByRole("button", { name: /^More for Dune,/ }).click();
+  await page.getByRole("menuitem", { name: "Delete this entry" }).click();
   await expect(button(returned, "Undo: Loan of “Dune” deleted")).toBeVisible();
   await page.clock.fastForward(10_000);
   await button(page, "Delete Lene").click();
@@ -1289,8 +1296,11 @@ test("a book's past loans say that they cannot be loaded, and leave out one bein
 
   await page.goto(`/people/${contactId}`);
   const rows = section(page, "Returned");
-  await button(rows, "More for Dune").first().click();
-  await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  await rows
+    .getByRole("button", { name: /^More for Dune,/ })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Delete this entry" }).click();
   await rows.getByRole("link", { name: "Dune" }).first().click();
   await expect(button(page, "Show all 4")).toBeVisible();
 });

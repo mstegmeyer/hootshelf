@@ -13,7 +13,15 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
-import { heldLoan, LoanMenu } from "../loans/loan-dialogs";
+import {
+  LoanChips,
+  LoanField,
+  LoanMenu,
+  RemindButton,
+  remindsInRow,
+  useLoanDetails,
+} from "../loans/loan-details";
+import { heldLoan } from "../loans/loan-dialogs";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useReturnFromRow } from "../loans/use-kept";
@@ -24,11 +32,9 @@ function sentenceOf(loan: Loan, today: string) {
   const isNew = loan.startedOn === today;
   if (loan.direction === "lent") {
     if (isOverdue(loan, today)) return "has.overdue";
-    if (loan.dueOn) return isNew ? "has.dueSinceToday" : "has.due";
     return isNew ? "has.sinceToday" : "has.since";
   }
   if (isOverdue(loan, today)) return "lentUs.overdue";
-  if (loan.dueOn) return "lentUs.due";
   return isNew ? "lentUs.sinceToday" : "lentUs.since";
 }
 
@@ -91,6 +97,8 @@ export function LoanRow({
     t(`books:copies.formats.${format}`),
   );
   const title = which ? `${book.title} (${which})` : book.title;
+  const details = useLoanDetails(loan, title);
+  const remind = remindsInRow(loan, useToday()) && !kept.has(loan);
   const isBack = loan.direction === "lent" && kept.has(loan);
   const itsPlace =
     isBack && copy?.locationPath.length
@@ -120,6 +128,11 @@ export function LoanRow({
           {itsPlace && (
             <p className={cn(placeLook, "@max-[38rem]:hidden")}>{itsPlace}</p>
           )}
+          {/* Given back they keep their room, so that "Undo" stays put. */}
+          <LoanChips
+            details={details}
+            className={cn("pt-1.5", kept.has(loan) && "invisible")}
+          />
           <ActionReason action={action} />
         </div>
         <div
@@ -170,8 +183,18 @@ export function LoanRow({
             besideName,
           )}
         >
-          <LoanMenu loan={loan} name={title} disabled={kept.has(loan)} />
+          <LoanMenu
+            details={details}
+            remindInRow={remind}
+            disabled={kept.has(loan)}
+          />
         </div>
+        {(remind || details.field) && (
+          <div className="col-span-full flex flex-col items-start gap-2 empty:hidden">
+            {remind && <RemindButton details={details} />}
+            {!kept.has(loan) && <LoanField details={details} />}
+          </div>
+        )}
       </div>
     </HeldRow>
   );

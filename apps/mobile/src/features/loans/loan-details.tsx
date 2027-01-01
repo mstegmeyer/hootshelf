@@ -108,9 +108,14 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
         value={loan.dueOn}
         label={
           date
-            ? t(loan.direction === "lent" ? "card.dueBack" : "card.goesBack", {
-                date,
-              })
+            ? t(
+                loan.direction === "lent"
+                  ? "loans:card.dueBack"
+                  : "loans:card.goesBack",
+                {
+                  date,
+                },
+              )
             : t("loans:lend.noDueOn")
         }
         about={loan.book.title}
@@ -312,7 +317,7 @@ function SinceField({ loan }: { loan: LoanItem }) {
     <>
       <DateChip
         value={loan.startedOn}
-        label={t("card.since", {
+        label={t("loans:card.since", {
           date: format.shortDay(loan.startedOn, today),
         })}
         max={loan.endedOn ?? today}
@@ -407,7 +412,7 @@ function ReturnedField({ loan, box }: { loan: LoanItem; box: CardBox }) {
         value={endedOn}
         label={
           endedOn
-            ? t("phone-people:card.returnedOn", {
+            ? t("loans:card.returnedOn", {
                 date: format.shortDay(endedOn, today),
               })
             : t("return.returnedOn")

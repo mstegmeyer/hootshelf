@@ -12,9 +12,6 @@ export default {
   has: {
     since: "A <1>{{title}}</1> depuis le {{date}}",
     sinceToday: "A <1>{{title}}</1> depuis aujourd’hui",
-    due: "A <1>{{title}}</1> depuis le {{date}}, retour prévu le {{due}}",
-    dueSinceToday:
-      "A <1>{{title}}</1> depuis aujourd’hui, retour prévu le {{due}}",
     overdue_one:
       "A <1>{{title}}</1> depuis le {{date}}, <2>en retard : retour prévu le {{due}}, il y a {{count}} jour</2>",
     overdue_other:
@@ -23,7 +20,6 @@ export default {
   lentUs: {
     since: "Vous a prêté <1>{{title}}</1> le {{date}}",
     sinceToday: "Vous a prêté <1>{{title}}</1> aujourd’hui",
-    due: "Vous a prêté <1>{{title}}</1>, à rendre le {{due}} au plus tard",
     overdue_one:
       "Vous a prêté <1>{{title}}</1>, <2>en retard : à rendre le {{due}}, il y a {{count}} jour</2>",
     overdue_other:

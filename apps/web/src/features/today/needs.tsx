@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { sessionQuery } from "../../lib/session";
@@ -29,6 +30,12 @@ import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { GoalWindow } from "../journal/goals";
 import { withKept } from "../loans/kept-loans";
+import {
+  LoanChips,
+  LoanField,
+  LoanMenu,
+  useLoanDetails,
+} from "../loans/loan-details";
 import { useReminder } from "../loans/loan-dialogs";
 import {
   type Given,
@@ -198,6 +205,7 @@ function LoanRow({
   const { t } = useTranslation(["today", "loans"]);
   const { action, place } = useReturnFromRow(loan, kept);
   const reminder = useReminder(loan);
+  const details = useLoanDetails(loan);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const day = useDay();
   const today = useToday();
@@ -230,6 +238,13 @@ function LoanRow({
             {t("needs.late", { count: daysBetween(due, today) })}
           </span>
         </p>
+        {/* "More time" changes the due day here. */}
+        <LoanChips
+          details={details}
+          due={false}
+          className={cn("pt-1", kept.has(loan) && "invisible")}
+        />
+        {!kept.has(loan) && <LoanField details={details} />}
         <ActionReason action={action} />
       </div>
       <div {...place} className={actions}>
@@ -276,6 +291,7 @@ function LoanRow({
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <LoanMenu details={details} remindInRow />
           </>
         )}
         {reminder.dialog}

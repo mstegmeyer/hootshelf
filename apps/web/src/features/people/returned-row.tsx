@@ -4,7 +4,13 @@ import { useTranslation } from "react-i18next";
 import { HeldRow } from "../../components/ui/held-row";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
-import { heldLoan, LoanMenu } from "../loans/loan-dialogs";
+import {
+  LoanChips,
+  LoanField,
+  LoanMenu,
+  useLoanDetails,
+} from "../loans/loan-details";
+import { heldLoan } from "../loans/loan-dialogs";
 import type { Loan } from "../loans/queries";
 import { personPage } from "./links";
 
@@ -47,6 +53,7 @@ export function ReturnedRow({
   const period = useLoanPeriod();
   const { book, startedOn, endedOn } = loan;
   const days = daysBetween(startedOn, endedOn ?? startedOn);
+  const details = useLoanDetails(loan);
   return (
     <HeldRow
       held={heldLoan(loan)}
@@ -84,8 +91,12 @@ export function ReturnedRow({
             {period(loan)} ·{" "}
             {days === 0 ? t("sameDay") : t("days", { count: days })}
           </p>
+          <LoanChips details={details} />
         </div>
-        <LoanMenu loan={loan} />
+        <LoanMenu details={details} />
+      </div>
+      <div className="pt-2 empty:hidden">
+        <LoanField details={details} />
       </div>
     </HeldRow>
   );

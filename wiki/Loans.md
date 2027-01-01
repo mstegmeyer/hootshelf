@@ -37,20 +37,21 @@ date on a phone, the app asks whether it may notify you.
 
 To ask for a book back, open the loan's "…" menu and choose "Copy reminder"
 ("Share reminder" in the phone apps): it gives you a short, friendly text to
-send.
+send. Once the book is overdue, "Remind …" stands in the row itself.
 
 ## When a book is back
 
-"Mark returned" ("It's back" and "Given back" in the phone apps) ends a loan. It
-then moves to "Returned loans" (in the phone apps, to the person's page and the
-book's "Earlier loans"), with the days it lasted. One press is enough: the book is back today, and for a few seconds "Undo"
-takes that back. For another day, choose "Returned on another day…" in the "…"
-menu ("It came back another day" in the phone apps).
+"Mark returned" ("It's back" and "Given back" in the phone apps and on the
+People page) ends a loan. It then moves to "Returned loans" (in the phone apps,
+to the person's page and the book's "Earlier loans"), with the days it lasted.
+One press is enough: the book is back today, and for a few seconds "Undo" takes
+that back.
 
-"Edit loan" in the "…" menu changes the person, the dates and the note. In the
-phone apps, the due date and the note are changed on the loan's card, and the
-"…" menu has "Since …", "It was someone else" and "It came back another day".
-"Delete loan" ("Delete this entry" in the phone apps) is for one entered by
+A loan is changed where it stands. Its row, or its card in the phone apps, has
+the due day and the note: press one to change it. The "…" menu has "Since …",
+"It was someone else" and "It came back another day" ("Returned on another
+day…" for a book you borrowed). In the web app, press the line of a lent copy on
+the book's page for the same. "Delete this entry" is for a loan entered by
 mistake: it disappears from the history too. For ten seconds, "Undo" brings it
 back.
 

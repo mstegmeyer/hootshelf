@@ -58,24 +58,24 @@ export function useLoanMenu() {
         onPress: () => shareReminder(loan),
       },
       since: {
-        label: t("phone-people:card.since", {
+        label: t("loans:card.since", {
           date: format.shortDay(loan.startedOn, today),
         }),
         onPress: unfold("since"),
       },
       person: {
-        label: t("phone-people:card.someoneElse"),
+        label: t("loans:card.someoneElse"),
         onPress: unfold("person"),
       },
       returned: {
         label:
           loan.direction === "lent"
-            ? t("phone-people:card.cameBack")
+            ? t("loans:card.cameBack")
             : t("menu.returnedOn"),
         onPress: unfold("returned"),
       },
       delete: {
-        label: t("phone-people:card.deleteEntry"),
+        label: t("loans:card.deleteEntry"),
         destructive: true,
         disabled: !reachable,
         onPress: () => remove(loan),

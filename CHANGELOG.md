@@ -19,6 +19,7 @@ Older versions are described on the
 - **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
 - **Several books at once:** in the web app, moving them and giving them a genre each take one choice, with Undo.
 - **Lending** in the web app is a face to press and a day to give the book back, with Undo.
+- **Lending** in the web app is a face to press and a day to give the book back, with Undo. A loan is changed right in its row, without a window.
 - **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.

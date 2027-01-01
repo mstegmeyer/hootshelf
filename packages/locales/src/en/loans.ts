@@ -36,7 +36,6 @@ const loans = {
   days_other: "{{count}} days",
   sameDay: "Same day",
   today: "today",
-  dueOn: "Back by {{date}}",
   overdue: "Overdue, back by {{date}}",
   overdueShort: "Overdue",
   lentToName: "Lent to {{name}}",
@@ -50,7 +49,6 @@ const loans = {
   itsBack: "It's back",
   givenBack: "Given back",
   return: {
-    title: "Mark as returned",
     returnedOn: "Returned on",
     done: "Marked as returned",
     /** One that was lent, or one that we had borrowed. */
@@ -105,21 +103,30 @@ const loans = {
     noCopy: "This book has no copy to lend.",
     change: "Choose another book",
   },
+  /** What stands in the row of a loan and in its "…". */
+  card: {
+    dueBack: "Due back {{date}}",
+    goesBack: "Goes back {{date}}",
+    remind: "Remind {{name}}",
+    since: "Since {{date}}",
+    someoneElse: "It was someone else",
+    cameBack: "It came back another day",
+    deleteEntry: "Delete this entry",
+    returnedOn: "Returned {{date}}",
+  },
   menu: {
     label: "More for {{title}}",
+    labelLent: "More for {{title}}, lent to {{name}}",
+    labelBorrowed: "More for {{title}}, borrowed from {{name}}",
     returnedOn: "Returned on another day…",
-    edit: "Edit loan",
     copyReminder: "Copy reminder",
     shareReminder: "Share reminder",
-    delete: "Delete loan",
   },
   edit: {
-    title: "Edit loan",
     startedOn: "Started on",
     endedOn: "Returned on",
     dueOn: "Back by",
     note: "Note",
-    save: "Save",
   },
   reminder: {
     text: "Hi {{name}}, do you still have my copy of “{{title}}”? No rush, I'd just love it back when you're done.",

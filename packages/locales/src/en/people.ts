@@ -14,8 +14,6 @@ const people = {
   has: {
     since: "Has <1>{{title}}</1> since {{date}}",
     sinceToday: "Has <1>{{title}}</1> since today",
-    due: "Has <1>{{title}}</1> since {{date}}, back by {{due}}",
-    dueSinceToday: "Has <1>{{title}}</1> since today, back by {{due}}",
     overdue_one:
       "Has <1>{{title}}</1> since {{date}}, <2>overdue: due {{due}}, {{count}} day ago</2>",
     overdue_other:
@@ -25,7 +23,6 @@ const people = {
   lentUs: {
     since: "You have <1>{{title}}</1> of theirs since {{date}}",
     sinceToday: "You have <1>{{title}}</1> of theirs since today",
-    due: "You have <1>{{title}}</1> of theirs, back by {{due}}",
     overdue_one:
       "You have <1>{{title}}</1> of theirs, <2>overdue: due {{due}}, {{count}} day ago</2>",
     overdue_other:

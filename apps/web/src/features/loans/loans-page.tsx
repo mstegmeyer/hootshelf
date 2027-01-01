@@ -26,7 +26,8 @@ import { PeopleCard } from "../contacts/people-card";
 import { addBorrowed } from "../people/links";
 import { withKept } from "./kept-loans";
 import { LendButton, useLend } from "./lend-panel";
-import { heldLoan, LoanMenu } from "./loan-dialogs";
+import { LoanChips, LoanField, LoanMenu, useLoanDetails } from "./loan-details";
+import { heldLoan } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
 import { ReturnButton } from "./return-button";
 import { type Kept, useKept, useReturnFromRow } from "./use-kept";
@@ -227,22 +228,6 @@ function useLoanText() {
   };
 }
 
-/**
- * The day an open loan should end by, if it has one. An overdue loan stands
- * out, as a reminder to ask for the book back or to give it back.
- */
-function Due({ loan }: { loan: Loan }) {
-  const { t } = useTranslation("loans");
-  const text = useLoanText();
-  if (!loan.dueOn) return null;
-  const date = text.date(loan.dueOn);
-  return isOverdue(loan, todayIso()) ? (
-    <span className="font-semibold text-danger">{t("overdue", { date })}</span>
-  ) : (
-    t("dueOn", { date })
-  );
-}
-
 function Cover({ loan, className }: { loan: Loan; className: string }) {
   return (
     <BookCover
@@ -282,6 +267,18 @@ const th = cn(
   cell,
   "text-left font-semibold text-ink-muted text-xs leading-[18px]",
 );
+/** An overdue loan stands out, as a reminder to ask for the book back. */
+function Late({ loan }: { loan: Loan }) {
+  const { t } = useTranslation("loans");
+  const text = useLoanText();
+  if (!loan.dueOn || !isOverdue(loan, todayIso())) return null;
+  return (
+    <span className="block font-semibold text-danger text-[13px] leading-[18px]">
+      {t("overdue", { date: text.date(loan.dueOn) })}
+    </span>
+  );
+}
+
 const td = cell;
 
 type LoanListProps = { list: LoanList; loans: Loan[]; kept: Kept };
@@ -344,6 +341,8 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
   const { t } = useTranslation("loans");
   const text = useLoanText();
   const { action, place } = useReturnFromRow(loan, kept);
+  const details = useLoanDetails(loan);
+  const chips = cn("whitespace-normal pt-1", kept.has(loan) && "invisible");
 
   return (
     <HeldRow
@@ -376,13 +375,10 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
             <div className="text-[13px] text-ink-muted leading-[18px]">
               {text.since(loan)}
             </div>
-            {loan.dueOn && (
-              <div className="text-[13px] text-ink-muted leading-[18px]">
-                <Due loan={loan} />
-              </div>
-            )}
+            <Late loan={loan} />
           </>
         )}
+        <LoanChips details={details} className={chips} />
       </td>
       {list === "lent" && <td className={cn(td, name)}>{text.place(loan)}</td>}
       {list === "returned" && (
@@ -400,7 +396,10 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
               )}
             />
           )}
-          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+          <LoanMenu details={details} disabled={kept.has(loan)} />
+        </div>
+        <div className="flex w-0 min-w-full justify-end empty:hidden">
+          <LoanField details={details} />
         </div>
         {/* Without a say in how wide the column is. */}
         <div className="w-0 min-w-full pt-1 text-right empty:hidden">
@@ -426,6 +425,7 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
   const { t } = useTranslation("loans");
   const text = useLoanText();
   const { action, place } = useReturnFromRow(loan, kept);
+  const details = useLoanDetails(loan);
 
   const note =
     list === "returned" ? (
@@ -468,11 +468,11 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
           <span className="truncate text-[13px] text-ink-muted leading-[18px]">
             {note}
           </span>
-          {list !== "returned" && loan.dueOn && (
-            <span className="text-[13px] text-ink-muted leading-[18px]">
-              <Due loan={loan} />
-            </span>
-          )}
+          {list !== "returned" && <Late loan={loan} />}
+          <LoanChips
+            details={details}
+            className={kept.has(loan) ? "invisible" : undefined}
+          />
         </div>
         {list !== "returned" && (
           <ReturnButton
@@ -485,7 +485,10 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
           />
         )}
         <div className="-col-end-1 row-start-1">
-          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+          <LoanMenu details={details} disabled={kept.has(loan)} />
+        </div>
+        <div className="col-span-full empty:hidden">
+          <LoanField details={details} />
         </div>
         <div className="@xs:col-start-2 -col-end-1 col-start-1 empty:hidden @min-[35rem]:text-right">
           <ActionReason action={action} />
