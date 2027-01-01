@@ -64,7 +64,7 @@ export function edgeSpeed(y: number, height: number): number {
   return down > 0 ? down : 0 - into(edge - y);
 }
 
-/** A finger on a row. Places are the window's, lengths in points. */
+/** A finger on a row. Places are on the page as it shows, lengths in points. */
 export type Drag = {
   /** The list as it was when the row was lifted, and the row's place in it. */
   ids: readonly string[];
@@ -84,18 +84,18 @@ const still = (ids: readonly string[], present: readonly string[]) => {
 
 /**
  * Where the held row is: its top, which stays within the list, and the place
- * it would take.
+ * in the list it would take.
  */
 export function heldAt(
-  { ids, from, dy, scrolled }: Drag,
+  { ids, from, dy, listTop, scrolled }: Drag,
   present: readonly string[],
   rowHeight: number,
 ): { top: number; at: number } {
   const count = still(ids, present).length;
   const way = dy + scrolled;
-  const top = Math.min(from * rowHeight + way, (count - 1) * rowHeight);
+  const inList = Math.min(from * rowHeight + way, (count - 1) * rowHeight);
   return {
-    top: Math.max(0, top),
+    top: listTop - scrolled + Math.max(0, inList),
     at: dropIndex(from, way, rowHeight, count),
   };
 }

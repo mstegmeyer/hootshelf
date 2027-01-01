@@ -1,4 +1,5 @@
 import type { Beside } from "@hootshelf/core";
+import type { TFunction } from "i18next";
 import {
   memo,
   type ReactNode,
@@ -10,7 +11,6 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   PanResponder,
-  type ScrollViewInstance,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -18,15 +18,17 @@ import {
   type ViewProps,
 } from "react-native";
 import Animated, {
-  type AnimatedRef,
+  cancelAnimation,
+  ReduceMotion,
   type SharedValue,
-  scrollTo,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
-import { scheduleOnUI } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import type { MenuAction } from "./action-menu";
 import { announce } from "./announce.tsx";
@@ -54,6 +56,8 @@ import { TouchHold } from "./touch-hold";
 const handleSize = 44;
 /** A frame that took longer, in milliseconds, scrolls no further. */
 const longestFrame = 50;
+/** How long a new view may take to draw a row with its cover, in milliseconds. */
+const drawnAfter = 80;
 
 /** A row's moves for those who do not drag it; empty where nothing moves. */
 export type RowMoves = {
@@ -68,16 +72,47 @@ export type RowMoves = {
 
 type RenderRow<T> = (item: T, handle: ReactNode, moves: RowMoves) => ReactNode;
 
-/** Both in one frame, or the held row would tremble while the page goes along. */
-function goAlong(
-  page: AnimatedRef<ScrollViewInstance>,
-  offset: number | null,
-  top: SharedValue<number>,
-  to: number,
-) {
+/**
+ * The held row is drawn a second time, above the page: in the page's contents
+ * it would tremble while they scroll, as no frame is sure to have both moves.
+ */
+type Lifted = {
+  /** How far down the page it is. */
+  top: SharedValue<number>;
+  /** 0 as it lies in the list, 1 raised from it. */
+  lift: SharedValue<number>;
+  /** 1 while it is seen instead of the list's own row, which is seen at 0. */
+  shown: SharedValue<number>;
+};
+
+/** Once it is drawn, it takes the place of the list's own row and rises. */
+function raise({ lift, shown }: Lifted) {
   "worklet";
-  if (offset !== null) scrollTo(page, 0, offset, false);
-  top.value = to;
+  shown.value = withDelay(
+    drawnAfter,
+    withTiming(1, { duration: 0 }),
+    ReduceMotion.Never,
+  );
+  lift.value = withDelay(
+    drawnAfter,
+    withSpring(1, buttonSpring),
+    ReduceMotion.Never,
+  );
+}
+
+/** Once it lies on the list's own row, the two change places in one frame. */
+function land({ top, lift, shown }: Lifted, to: number, landed: () => void) {
+  "worklet";
+  const arrived = (finished?: boolean) => {
+    "worklet";
+    if (!finished || top.value !== to || lift.value !== 0) return;
+    shown.value = 0;
+    scheduleOnRN(landed);
+  };
+  // One that was let go before it was seen stays unseen.
+  cancelAnimation(shown);
+  top.value = withSpring(to, buttonSpring, arrived);
+  lift.value = withSpring(0, buttonSpring, arrived);
 }
 
 /**
@@ -87,7 +122,8 @@ function goAlong(
  * may stand above and below it.
  *
  * Every row is `rowHeight` high, and only those near the screen are drawn. Each
- * keeps its view wherever it goes, and with it a screen reader's focus.
+ * keeps its view wherever it goes, and with it a screen reader's focus: a held
+ * one too, which is not seen while the page shows it above the others.
  *
  * `onMoved` makes the move at once, so that `items` have the new order when
  * it returns, and lets the hand feel it. An order that arrives while a row is
@@ -117,87 +153,119 @@ export function ReorderList<T>({
   const draggable = movable && items.length > 1;
 
   const [held, setHeld] = useState<Held | null>(null);
-  const [dragged, setDragged] = useState<string | null>(null);
+  /** The row that shows above the page: the held one, until it has landed. */
+  const [lifted, setLifted] = useState<{ id: string } | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
   const [seen, setSeen] = useState({ top: 0, height: windowHeight });
 
   // A touch and the page's events find here what is true by then. The functions
   // below read nothing else, so that those of the first render stay good.
-  const latest = useRef({ ids, byId, rowHeight, onMoved, page, still, t });
-  latest.current = { ids, byId, rowHeight, onMoved, page, still, t };
+  const now = { ids, byId, rowHeight, onMoved, renderRow, page, still, t };
+  const latest = useRef(now);
+  latest.current = now;
   const list = useRef<ViewInstance>(null);
   /** How far down the page's contents the list begins. */
   const listTop = useRef(0);
-  const tops = useRef(new Map<string, SharedValue<number>>());
   const drag = useRef<
     | (Drag & {
         id: string;
         at: number;
-        /** The page's place when the finger landed. */
-        offset: number;
-        /** Where the page shows; null until it is measured. */
-        page: { top: number; bottom: number } | null;
+        /** The part of the page that no bar covers. */
+        page: { top: number; bottom: number };
         time: number;
         frame: number;
       })
     | null
   >(null);
+  /** How far the page is scrolled while a row is held and until it has landed. */
+  const offset = useRef(0);
+  const flight = {
+    top: useSharedValue(0),
+    lift: useSharedValue(0),
+    shown: useSharedValue(0),
+  };
 
-  /** Tells where the page shows in the window, below and above the bars. */
+  /**
+   * Tells at once which part of the page no bar covers, and where in the
+   * window the page begins.
+   */
   const measurePage = (
-    tell: (visible: { top: number; bottom: number }, pageTop: number) => void,
+    tell: (
+      visible: { top: number; bottom: number },
+      page: { x: number; y: number },
+    ) => void,
   ) => {
     const { view, visible } = latest.current.page;
-    view.current?.measureInWindow((_x, y, _width, height) =>
+    view.current?.measureInWindow((x, y, _width, height) =>
       tell(
         {
-          top: Math.max(y, visible.top),
-          bottom: Math.min(y + height, visible.bottom),
+          top: Math.max(0, visible.top - y),
+          bottom: Math.min(height, visible.bottom - y),
         },
-        y,
+        { x, y },
       ),
     );
   };
 
   const take = (pageY: number, locationY: number) => {
-    const { ids, rowHeight, page } = latest.current;
+    const { ids, byId, rowHeight, renderRow, page, t } = latest.current;
     const from = Math.floor(locationY / rowHeight);
     const id = ids[from];
-    if (id === undefined) return;
-    const taken = {
-      ids,
-      id,
-      from,
-      at: from,
-      start: pageY,
-      dy: 0,
-      listTop: pageY - locationY,
-      scrolled: 0,
-      offset: page.place.offset,
-      page: null,
-      time: performance.now(),
-      frame: requestAnimationFrame(scrollAtEdge),
-    };
-    drag.current = taken;
-    measurePage((visible) => Object.assign(taken, { page: visible }));
-    page.setDragging(true);
-    setDragged(id);
-    setHeld({ ids, id, at: from });
+    const item = id === undefined ? undefined : byId.get(id);
+    if (id === undefined || item === undefined) return;
+    measurePage((visible, pageAt) =>
+      list.current?.measureInWindow((x, y, width) => {
+        const top = y - pageAt.y;
+        const time = performance.now();
+        drag.current = {
+          ids,
+          id,
+          from,
+          at: from,
+          start: pageY - pageAt.y,
+          dy: 0,
+          listTop: top,
+          scrolled: 0,
+          page: visible,
+          time,
+          frame: requestAnimationFrame(scrollAtEdge),
+        };
+        offset.current = listTop.current - top;
+        flight.top.value = top + from * rowHeight;
+        flight.lift.value = 0;
+        flight.shown.value = 0;
+        setLifted({ id });
+        setHeld({ ids, id, at: from });
+        page.setLifted(
+          <LiftedRow
+            key={time}
+            left={x - pageAt.x}
+            width={width}
+            height={rowHeight}
+            flight={flight}
+          >
+            {renderRow(
+              item,
+              <Handle />,
+              movesOf({ id, slot: from, count: ids.length, move, t }),
+            )}
+          </LiftedRow>,
+        );
+      }),
+    );
   };
 
   /** Puts the held row under the finger, and lets the others make room. */
-  const follow = (scrolls: boolean) => {
+  const follow = () => {
     const row = drag.current;
-    const top = row && tops.current.get(row.id);
-    if (!row || !top) return;
-    const { ids, rowHeight, page } = latest.current;
-    const now = heldAt(row, ids, rowHeight);
-    const offset = scrolls ? row.offset + row.scrolled : null;
-    scheduleOnUI(goAlong, page.view, offset, top, now.top);
-    if (now.at === row.at) return;
-    row.at = now.at;
+    if (!row) return;
+    const { ids, rowHeight } = latest.current;
+    const { top, at } = heldAt(row, ids, rowHeight);
+    flight.top.value = top;
+    if (at === row.at) return;
+    row.at = at;
     feel("tick");
-    setHeld({ ids: row.ids, id: row.id, at: now.at });
+    setHeld({ ids: row.ids, id: row.id, at });
   };
 
   const scrollAtEdge = (now: number) => {
@@ -206,18 +274,19 @@ export function ReorderList<T>({
     row.frame = requestAnimationFrame(scrollAtEdge);
     const passed = Math.max(0, Math.min(now - row.time, longestFrame));
     row.time = now;
-    if (!row.page) return;
     const { rowHeight, page } = latest.current;
     let step = edgeStep(row, row.page, rowHeight, passed);
     if (process.env.EXPO_OS === "android") {
-      // Its page stops at its end, whatever it is told, and the row would not.
+      // Its page stops at its end, whatever it is told.
       const { height, contentHeight } = page.place;
-      const left = contentHeight - height - row.offset - row.scrolled;
+      const left = contentHeight - height - offset.current;
       step = Math.min(step, Math.max(0, left));
     }
     if (step === 0) return;
     row.scrolled += step;
-    follow(true);
+    offset.current += step;
+    page.view.current?.scrollTo({ y: offset.current, animated: false });
+    follow();
   };
 
   const end = () => {
@@ -225,7 +294,6 @@ export function ReorderList<T>({
     cancelAnimationFrame(drag.current.frame);
     drag.current = null;
     setHeld(null);
-    latest.current.page.setDragging(false);
   };
 
   const drop = () => {
@@ -248,7 +316,7 @@ export function ReorderList<T>({
       onPanResponderMove: (_event, { dy }) => {
         if (!drag.current) return;
         drag.current.dy = dy;
-        follow(false);
+        follow();
       },
       onPanResponderRelease: drop,
       // The system took the touch: the row goes back.
@@ -262,7 +330,36 @@ export function ReorderList<T>({
     if (lost) end();
   }, [lost]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the list goes
-  useEffect(() => end, []);
+  useEffect(
+    () => () => {
+      end();
+      latest.current.page.setLifted(null);
+    },
+    [],
+  );
+
+  /** Null while the row is held, -1 once it has gone. */
+  const landsAt = lifted && !held ? ids.indexOf(lifted.id) : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `flight` has the same values in any render
+  useLayoutEffect(() => {
+    if (!lifted) return;
+    if (landsAt === null) {
+      scheduleOnUI(raise, flight);
+      return;
+    }
+    const landed = () => {
+      // Another row may be held by now.
+      if (drag.current) return;
+      setLifted(null);
+      latest.current.page.setLifted(null);
+    };
+    if (landsAt < 0) {
+      landed();
+      return;
+    }
+    const to = listTop.current + landsAt * rowHeight - offset.current;
+    scheduleOnUI(land, flight, to, landed);
+  }, [lifted, landsAt, rowHeight]);
 
   const look = () => {
     const { page, rowHeight, ids } = latest.current;
@@ -305,13 +402,10 @@ export function ReorderList<T>({
 
   /** Scrolls to a row that left the screen with a screen reader's focus. */
   const show = (at: number) =>
-    measurePage((visible, pageTop) => {
+    measurePage((visible) => {
       const { page, rowHeight, still } = latest.current;
-      const top = pageTop + listTop.current - page.place.offset;
-      const by = intoView(
-        { top: top + at * rowHeight, bottom: top + (at + 1) * rowHeight },
-        visible,
-      );
+      const top = listTop.current + at * rowHeight - page.place.offset;
+      const by = intoView({ top, bottom: top + rowHeight }, visible);
       if (by === 0) return;
       const y = page.place.offset + by;
       page.view.current?.scrollTo({ y, animated: !still });
@@ -330,12 +424,6 @@ export function ReorderList<T>({
     announce(t("order.place", { place: to + 1, total: ids.length }));
     if (focused) show(to);
   });
-  const [register] = useState(() => (id: string, top: SharedValue<number>) => {
-    tops.current.set(id, top);
-    return () => {
-      tops.current.delete(id);
-    };
-  });
 
   const order = (held && orderHeld(held, ids)) ?? ids;
   const near = rowsInView({ ...seen, rowHeight, count: order.length });
@@ -344,8 +432,7 @@ export function ReorderList<T>({
     .filter(
       ({ id, slot }) =>
         (slot >= near.first && slot <= near.last) ||
-        // The one under the finger or the focus, and one on its way.
-        id === dragged ||
+        // The one under the focus, and one on its way.
         id === moved,
     )
     // Not in the list's order: a view that changes its place among the others
@@ -369,19 +456,17 @@ export function ReorderList<T>({
                 slot={slot}
                 count={order.length}
                 height={rowHeight}
-                held={held?.id === id}
-                above={dragged === id}
+                shown={id === lifted?.id ? flight.shown : null}
                 movable={draggable}
                 renderRow={renderRow}
                 move={move}
-                register={register}
               />
             ),
         )}
       </View>
       {draggable && (
-        // One for all rows, and not in them: a row that comes above the others
-        // is taken out for a moment too, and would lose the touch on it.
+        // One for all rows, and not in them: the touch goes on whatever becomes
+        // of a row.
         <TouchHold
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
@@ -393,6 +478,44 @@ export function ReorderList<T>({
   );
 }
 
+function movesOf({
+  id,
+  slot,
+  count,
+  move,
+  t,
+}: {
+  id: string;
+  slot: number;
+  count: number;
+  move: (id: string, by: Move, focused: boolean) => void;
+  t: TFunction<"common">;
+}): RowMoves {
+  const moves = (
+    [
+      { name: "earlier", label: t("order.earlier") },
+      { name: "later", label: t("order.later") },
+      { name: "toTop", label: t("order.toTop") },
+    ] as const
+  ).filter(({ name }) => targetOf(name, slot, count) !== null);
+  return {
+    accessibility: {
+      accessibilityActions: moves,
+      onAccessibilityAction: ({ nativeEvent }) => {
+        const { actionName } = nativeEvent;
+        const chosen = moves.find(({ name }) => name === actionName);
+        if (chosen) move(id, chosen.name, true);
+      },
+    },
+    menu: moves.map(({ name, label }) => ({
+      label,
+      onPress: () => move(id, name, false),
+    })),
+  };
+}
+
+const noMoves: RowMoves = { accessibility: {}, menu: [] };
+
 // Draws again only what has moved: dragging changes the list at every place.
 const Row = memo(MovingRow) as typeof MovingRow;
 
@@ -402,84 +525,80 @@ function MovingRow<T>({
   slot,
   count,
   height,
-  held,
-  above,
+  shown,
   movable,
   renderRow,
   move,
-  register,
 }: {
   id: string;
   item: T;
   slot: number;
   count: number;
   height: number;
-  /** The finger leads it. */
-  held: boolean;
-  /** Dragged last, and so on its way over the others. */
-  above: boolean;
+  /** `Lifted.shown` while the page shows this row, null for all others. */
+  shown: SharedValue<number> | null;
   movable: boolean;
   renderRow: RenderRow<T>;
   move: (id: string, by: Move, focused: boolean) => void;
-  register: (id: string, top: SharedValue<number>) => () => void;
 }) {
-  const styles = useThemed(themedStyles);
-  const card = useCard();
   const { t } = useTranslation("common");
   const still = useReducedMotion();
   const top = useSharedValue(slot * height);
-  const lifted = useSharedValue(0);
 
-  useLayoutEffect(() => register(id, top), [register, id, top]);
   useLayoutEffect(() => {
-    if (held) return;
     const to = slot * height;
-    top.value = still ? to : withSpring(to, buttonSpring);
-  }, [held, slot, height, still, top]);
-  useLayoutEffect(() => {
-    lifted.value = withSpring(held ? 1 : 0, buttonSpring);
-  }, [held, lifted]);
+    top.value = still || shown ? to : withSpring(to, buttonSpring);
+  }, [slot, height, still, shown, top]);
 
   // `top` and no transform: TalkBack goes through the rows by their layout.
   const placed = useAnimatedStyle(() => ({
     top: top.value,
-    transform: [{ scale: still ? 1 : 1 + 0.03 * lifted.value }],
+    opacity: shown ? 1 - shown.value : 1,
   }));
-  const raised = useAnimatedStyle(() => ({ opacity: lifted.value }));
-
-  const moves = (
-    [
-      { name: "earlier", label: t("order.earlier") },
-      { name: "later", label: t("order.later") },
-      { name: "toTop", label: t("order.toTop") },
-    ] as const
-  ).filter(({ name }) => movable && targetOf(name, slot, count) !== null);
 
   return (
-    <Animated.View
-      style={[fixed.row, { height }, above && fixed.above, placed]}
-    >
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.raised, card, raised]}
-      />
-      {renderRow(item, movable ? <Handle /> : null, {
-        accessibility: {
-          accessibilityActions: moves.map(({ name, label }) => ({
-            name,
-            label,
-          })),
-          onAccessibilityAction: ({ nativeEvent }) => {
-            const { actionName } = nativeEvent;
-            const chosen = moves.find(({ name }) => name === actionName);
-            if (chosen) move(id, chosen.name, true);
-          },
-        },
-        menu: moves.map(({ name, label }) => ({
-          label,
-          onPress: () => move(id, name, false),
-        })),
-      })}
+    <Animated.View style={[fixed.row, { height }, placed]}>
+      {renderRow(
+        item,
+        movable ? <Handle /> : null,
+        movable ? movesOf({ id, slot, count, move, t }) : noMoves,
+      )}
+    </Animated.View>
+  );
+}
+
+/** The held row, which the page shows above its contents. */
+function LiftedRow({
+  left,
+  width,
+  height,
+  flight,
+  children,
+}: {
+  left: number;
+  width: number;
+  height: number;
+  flight: Lifted;
+  children: ReactNode;
+}) {
+  const styles = useThemed(themedStyles);
+  const card = useCard();
+  const still = useReducedMotion();
+  const { top, lift, shown } = flight;
+
+  const placed = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    transform: [
+      { translateY: top.value },
+      { scale: still ? 1 : 1 + 0.03 * lift.value },
+    ],
+  }));
+  const raised = useAnimatedStyle(() => ({ opacity: lift.value }));
+
+  return (
+    <Animated.View style={[fixed.lifted, { left, width, height }, placed]}>
+      <Animated.View style={[styles.raised, card, raised]} />
+      {children}
     </Animated.View>
   );
 }
@@ -518,7 +637,7 @@ const fixed = StyleSheet.create({
     justifyContent: "center",
   },
   row: { position: "absolute", left: 0, right: 0 },
-  above: { zIndex: 1 },
+  lifted: { position: "absolute", top: 0 },
 });
 
 const themedStyles = themed((colors) =>

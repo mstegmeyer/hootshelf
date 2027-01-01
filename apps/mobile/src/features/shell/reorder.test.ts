@@ -90,7 +90,7 @@ describe("the speed near an edge", () => {
 
 const rows = (count: number) => Array.from({ length: count }, (_, i) => `${i}`);
 
-/** The third of ten rows of 76 points, in a list that begins 230 down the window. */
+/** The third of ten rows of 76 points, in a list that begins 230 down the page. */
 const drag: Drag = {
   ids: rows(10),
   from: 2,
@@ -101,28 +101,37 @@ const drag: Drag = {
 };
 
 describe("the held row", () => {
-  test("follows the finger, and the page when that goes along", () => {
+  test("is under the finger, and over the place nearest to it", () => {
     expect(heldAt({ ...drag, dy: 40 }, rows(10), 76)).toEqual({
-      top: 192,
+      top: 422,
       at: 3,
     });
-    expect(heldAt({ ...drag, dy: 40, scrolled: 300 }, rows(10), 76)).toEqual({
-      top: 492,
-      at: 6,
-    });
+  });
+
+  test("stands still under a finger that rests while the page goes along", () => {
+    for (const scrolled of [0, 15, 30, 300]) {
+      expect(
+        heldAt({ ...drag, dy: 40, scrolled }, rows(10), 76).top,
+      ).toBeCloseTo(422, 9);
+    }
+    expect(heldAt({ ...drag, dy: 40, scrolled: 300 }, rows(10), 76).at).toBe(6);
   });
 
   test("stays within the list, also in one that has become shorter", () => {
     expect(heldAt({ ...drag, dy: -900 }, rows(10), 76)).toEqual({
-      top: 0,
+      top: 230,
       at: 0,
     });
     expect(heldAt({ ...drag, dy: 900 }, rows(10), 76)).toEqual({
-      top: 684,
+      top: 914,
+      at: 9,
+    });
+    expect(heldAt({ ...drag, dy: 900, scrolled: 300 }, rows(10), 76)).toEqual({
+      top: 614,
       at: 9,
     });
     expect(heldAt({ ...drag, dy: 900 }, rows(4), 76)).toEqual({
-      top: 228,
+      top: 458,
       at: 3,
     });
   });
