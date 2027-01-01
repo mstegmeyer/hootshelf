@@ -243,7 +243,7 @@ function Spine({ read, size, bottom, icon }: BookSpine) {
   if (format === "ebook") {
     const foot = icon ? screenFoot : screenInset;
     return (
-      <View style={[shapes.spine, styles.ebook, place]}>
+      <View style={[shapes.spine, styles.edge, styles.ebook, place]}>
         {height > foot + 2 * screenInset && (
           <View
             style={[shapes.screen, { bottom: foot, backgroundColor: color }]}
@@ -262,6 +262,7 @@ function Spine({ read, size, bottom, icon }: BookSpine) {
     <View
       style={[
         shapes.spine,
+        styles.edge,
         heard ? shapes.audiobook : shapes.print,
         place,
         { backgroundColor: color },
@@ -343,12 +344,11 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
     },
     chosenLetter: { fontWeight: "700", color: colors.ink },
-    ebook: {
-      borderRadius: 5,
-      backgroundColor: "#1a2320",
-      // The dark page is nearly as dark as the tablet.
+    // The dark page is nearly as dark as most cloths and the tablet.
+    edge: {
       borderWidth: colors === lightColors ? 0 : StyleSheet.hairlineWidth,
       borderColor: colors.control,
     },
+    ebook: { borderRadius: 5, backgroundColor: "#1a2320" },
   }),
 );
