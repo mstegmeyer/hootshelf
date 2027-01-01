@@ -100,6 +100,8 @@ export function PersonPicker({
   const isLargeText = useWindowDimensions().fontScale > largeTextScale;
   const [opened, setOpened] = useState(false);
   const first = useRef<ViewInstance>(null);
+  const chosenFace = useRef<ViewInstance>(null);
+  const [suggestionsTaken, setSuggestionsTaken] = useState(0);
   const field = useRef<TextInputInstance>(null);
   // A new name that someone already has means that person, as on the server.
   const chosen =
@@ -137,6 +139,13 @@ export function PersonPicker({
     if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
   }, [hop]);
 
+  // The pill pressed goes with the field: a screen reader goes on at the face.
+  useEffect(() => {
+    if (suggestionsTaken > 0 && chosenFace.current) {
+      AccessibilityInfo.sendAccessibilityEvent(chosenFace.current, "focus");
+    }
+  }, [suggestionsTaken]);
+
   return (
     <View style={styles.picker}>
       <Text style={styles.label}>{label}</Text>
@@ -148,7 +157,10 @@ export function PersonPicker({
         {faces.map((contact, index) => (
           <Face
             key={contact.id}
-            ref={index === 0 ? first : undefined}
+            ref={(node) => {
+              if (index === 0) first.current = node;
+              if (contact.id === chosen?.id) chosenFace.current = node;
+            }}
             pictureRef={contact.id === chosen?.id ? chosenRef : undefined}
             person={contact}
             label={labelOf(contact)}
@@ -208,7 +220,10 @@ export function PersonPicker({
                   key={contact.id}
                   label={labelOf(contact)}
                   selected={false}
-                  onPress={() => choose(contact.id)}
+                  onPress={() => {
+                    choose(contact.id);
+                    setSuggestionsTaken(suggestionsTaken + 1);
+                  }}
                 />
               ))}
             </View>
@@ -242,8 +257,11 @@ function Face({
 }) {
   const styles = useThemed(themedStyles);
   const jump = useSharedValue(0);
+  // A face that is new, or stands elsewhere, has not been asked to hop.
+  const hopped = useRef(hop);
   useEffect(() => {
-    if (hop === 0) return;
+    if (hop === hopped.current) return;
+    hopped.current = hop;
     jump.set(
       withDelay(
         index * 60,
