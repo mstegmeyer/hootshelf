@@ -51,7 +51,6 @@ export default {
   returned: "Restituito",
   itsBack: "È tornato",
   givenBack: "L’ho restituito",
-  markReturnedShort: "Restituito",
   return: {
     title: "Segna come restituito",
     returnedOn: "Data di restituzione",

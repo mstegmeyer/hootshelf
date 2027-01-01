@@ -51,7 +51,6 @@ export default {
   returned: "Teruggebracht",
   itsBack: "Is terug",
   givenBack: "Teruggegeven",
-  markReturnedShort: "Is terug",
   return: {
     title: "Markeren als teruggebracht",
     returnedOn: "Teruggebracht op",

@@ -51,7 +51,6 @@ export default {
   returned: "Rendu",
   itsBack: "De retour",
   givenBack: "Je l’ai rendu",
-  markReturnedShort: "Rendu",
   return: {
     title: "Marquer comme rendu",
     returnedOn: "Rendu le",

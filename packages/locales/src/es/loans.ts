@@ -51,7 +51,6 @@ export default {
   returned: "Devuelto",
   itsBack: "Ya está de vuelta",
   givenBack: "Ya lo devolví",
-  markReturnedShort: "Devuelto",
   return: {
     title: "Marcar como devuelto",
     returnedOn: "Devuelto el",
