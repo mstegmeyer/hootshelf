@@ -22,6 +22,8 @@ export default {
   toDecide_other: "{{formatted}} da decidere",
   newBooks_one: "{{formatted}} libro nuovo",
   newBooks_other: "{{formatted}} libri nuovi",
+  reading_one: "{{formatted}} lettura",
+  reading_other: "{{formatted}} letture",
   ebooks_one: "{{formatted}} e-book",
   ebooks_other: "{{formatted}} e-book",
   audiobooks_one: "{{formatted}} audiolibro",

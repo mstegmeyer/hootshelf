@@ -125,31 +125,12 @@ export default {
       goodreads: "Goodreads-export",
       storygraph: "StoryGraph-export",
     },
-    filters: {
-      all: "Alle ({{count}})",
-      matched: "Gekoppeld ({{count}})",
-      lookedUp: "Opgezocht ({{count}})",
-      notFound: "Niet gevonden ({{count}})",
-      alreadyImported: "Al geïmporteerd ({{count}})",
-    },
     lookup: {
-      pending_one: "{{count}} boek nog niet opgezocht in de catalogi.",
-      pending_other: "{{count}} boeken nog niet opgezocht in de catalogi.",
+      looking: "Zoeken…",
       running:
         "Gegevens worden opgezocht in de catalogi ({{done}} van {{total}})…",
-      start: "Opzoeken in catalogi",
-      resume: "Verder zoeken",
-      stop: "Stoppen met zoeken",
       unavailable:
         "De catalogi waren niet bereikbaar. Je kunt later verdergaan of importeren met de gegevens uit het csv-bestand.",
-    },
-    badges: {
-      matchedIsbn: "In de bibliotheek (ISBN)",
-      matchedTitle: "In de bibliotheek (titel en auteur)",
-      lookedUp: "Gevonden in catalogi",
-      notFound: "Niet gevonden in catalogi",
-      pending: "Nog niet opgezocht",
-      alreadyImported: "Al in je leesgeschiedenis",
     },
     statuses: {
       read: "Gelezen",
@@ -162,39 +143,34 @@ export default {
         "{{count}} regel in het bestand heeft geen titel en is weggelaten.",
       skipped_other:
         "{{count}} regels in het bestand hebben geen titel en zijn weggelaten.",
-      repeated_one:
-        "{{count}} boek komt meer dan één keer in het bestand voor.",
-      repeated_other:
-        "{{count}} boeken komen meer dan één keer in het bestand voor.",
-      unreadable_one:
-        "Bij {{count}} item kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
-      unreadable_other:
-        "Bij {{count}} items kon een datum, aantal pagina’s of beoordeling niet worden gelezen.",
     },
     hints: {
-      repeated: "Zelfde boek als op regel {{line}} van het bestand",
       dates: "Datum niet leesbaar",
       pages: "Aantal pagina’s niet leesbaar",
       rating: "Beoordeling niet leesbaar",
     },
-    columns: {
-      book: "Boek",
-      match: "Koppeling",
-      action: "Actie",
-    },
-    actions: {
-      match: "Koppelen aan “{{title}}”",
-      create: "Boek toevoegen (niet in bezit)",
-      skip: "Overslaan",
-    },
-    actionLabel: "Wat moet er met {{title}} gebeuren",
+    inLibrary: "In je bibliotheek",
+    found: "Gevonden in catalogi",
+    line: "Regel {{line}}",
+    twice: "“{{title}}” staat {{times}} keer in het bestand.",
+    both: "Beide",
+    all: "Alle {{times}}",
+    unknownBook: "Geen catalogus kent “{{title}}”.",
+    addWithout: "Toevoegen zonder gegevens",
+    addAll: "Alle {{formatted}} zonder gegevens toevoegen",
+    moreReady_one: "Nog {{formatted}} is klaar",
+    moreReady_other: "Nog {{formatted}} zijn klaar",
     start_one: "{{count}} item importeren",
     start_other: "{{count}} items importeren",
-    nothingChosen: "Niets gekozen om te importeren",
+    imported_one: "{{formatted}} item geïmporteerd",
+    imported_other: "{{formatted}} items geïmporteerd",
+    already_one: "{{formatted}} stond al in je leesgeschiedenis.",
+    already_other: "{{formatted}} stonden al in je leesgeschiedenis.",
+    here_one: "{{formatted}} staat al in je leesgeschiedenis.",
+    here_other: "{{formatted}} staan al in je leesgeschiedenis.",
+    toJournal: "Dagboek openen",
+    another: "Ander bestand kiezen",
+    showMore: "Meer tonen",
     discard: "Opnieuw beginnen",
-    doneSummary:
-      "{{readings}} items geïmporteerd ({{books}} nieuwe boeken toegevoegd, {{skipped}} overgeslagen).",
-    toReading: "Naar Lezen",
-    toStatistics: "Naar Statistieken",
   },
 } satisfies Translation<"imports">;

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export type Answer = {
   key: string;
   label: string;
-  sub?: string;
+  sub?: ReactNode;
   cover?: ReactNode;
   onClick: () => void;
 };
@@ -18,7 +18,7 @@ export function DecisionRow({
 }: {
   id: string;
   title: string;
-  question: string;
+  question: ReactNode;
   answers: Answer[];
   /** What else the row offers, such as the search. */
   children?: ReactNode;

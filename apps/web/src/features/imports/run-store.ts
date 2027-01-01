@@ -39,6 +39,7 @@ export type Arrived = {
 const pages = {
   ebooks: "/settings/import-ebooks",
   audiobooks: "/settings/import-audiobooks",
+  reading: "/settings/reading-import",
 } as const;
 export type ImportKind = keyof typeof pages;
 
@@ -138,7 +139,7 @@ function clear(kind: ImportKind) {
 }
 
 /** How many pages of a kind are open. */
-const pagesOpen = { ebooks: 0, audiobooks: 0 };
+const pagesOpen = { ebooks: 0, audiobooks: 0, reading: 0 };
 
 /** What came of an import goes with the page that showed it. */
 function showOn(kind: ImportKind) {
@@ -154,7 +155,7 @@ function showOn(kind: ImportKind) {
   };
 }
 
-/** The import of a folder, which the menu shows while it runs. */
+/** An import, which the menu shows while it runs. */
 export function useImportRun(kind: ImportKind) {
   const { t } = useTranslation("activity");
   const format = useFormat();

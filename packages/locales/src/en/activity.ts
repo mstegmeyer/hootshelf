@@ -20,6 +20,8 @@ const activity = {
   toDecide_other: "{{formatted}} to decide",
   newBooks_one: "{{formatted}} new book",
   newBooks_other: "{{formatted}} new books",
+  reading_one: "{{formatted}} read",
+  reading_other: "{{formatted}} reads",
   ebooks_one: "{{formatted}} e-book",
   ebooks_other: "{{formatted}} e-books",
   audiobooks_one: "{{formatted}} audiobook",

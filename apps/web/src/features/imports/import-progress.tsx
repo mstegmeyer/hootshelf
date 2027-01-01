@@ -7,8 +7,9 @@ import { BookCover } from "../books/book-cover";
 import type { Arrived, Run } from "./run-store";
 
 /** Takes the focus that a button leaves behind which is gone. */
-const takeLostFocus = (element: HTMLElement | null) => {
-  if (element && document.activeElement === document.body) {
+export const takeLostFocus = (element: HTMLElement | null) => {
+  const focused = document.activeElement;
+  if (element && (focused === document.body || focused?.id === "main")) {
     element.focus({ preventScroll: true });
   }
 };
