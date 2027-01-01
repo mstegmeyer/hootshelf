@@ -151,6 +151,82 @@ test("looking into the empty import folder again keeps the focus and says what w
   expect(asked).toBe(2);
 });
 
+test("an import goes on while other pages are open, and the menu leads back to it", async ({
+  page,
+  ebookDir,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  fillImportFolder(ebookDir);
+  let sent = 0;
+  let goOn = () => {};
+  const held = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  await page.route("**/api/v1/uploads/import-batch", async (route) => {
+    if (route.request().method() === "POST" && ++sent > 9) await held;
+    await route.continue();
+  });
+  await page.goto("/settings/import-ebooks");
+  await page.getByRole("button", { name: "Import 45 books" }).first().click();
+  await expect(page.getByText("Imported 9 of 45")).toBeVisible();
+
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  const pill = menu.getByRole("button", { name: "Importing books" });
+  await expect(pill).toContainText("45 e-books, 20%");
+  if (isMobile) expect((await pill.boundingBox())?.height).toBe(40);
+
+  await pill.click();
+  await expect(page).toHaveURL(/\/settings\/import-ebooks$/);
+  await expect(page.getByText("Imported 9 of 45")).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  goOn();
+  await expect(page.getByText("10 books imported.")).toBeVisible();
+  await expect(page.getByText(/^Stopped\./)).toBeVisible();
+  await expect(pill).toBeHidden();
+  expect(sent).toBe(10);
+});
+
+test("the menu says that an import has ended, and opens what came of it", async ({
+  page,
+  ebookDir,
+}) => {
+  await setupAdmin(page);
+  const importDir = join(ebookDir, "_import");
+  mkdirSync(importDir, { recursive: true });
+  writeFileSync(
+    join(importDir, "first.epub"),
+    buildEpub({ title: "First Import", authors: ["Ada Author"] }),
+  );
+  let goOn = () => {};
+  const held = new Promise<void>((resolve) => {
+    goOn = resolve;
+  });
+  await page.route("**/api/v1/uploads/import-batch", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.goto("/settings/import-ebooks");
+  await page.getByRole("button", { name: "Import 1 book" }).first().click();
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Loans" }).click();
+  await expect(
+    menu.getByRole("button", { name: "Importing books" }),
+  ).toBeVisible();
+  goOn();
+
+  const ended = menu.getByRole("button", { name: "Import finished" });
+  await ended.click();
+  await expect(page.getByText("1 book imported.")).toBeVisible();
+  await expect(ended).toBeHidden();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByText("The import folder holds no e-books."),
+  ).toBeVisible();
+});
+
 test("a large import folder is offered as a whole", async ({
   page,
   ebookDir,

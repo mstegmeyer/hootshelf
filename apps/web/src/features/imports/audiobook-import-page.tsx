@@ -79,6 +79,7 @@ export function AudiobookImportPage() {
   return (
     <>
       <BatchPage
+        kind="audiobooks"
         title={t("audiobooks.title")}
         subtitle={
           <>

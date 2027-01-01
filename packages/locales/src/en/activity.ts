@@ -1,0 +1,32 @@
+const activity = {
+  running: {
+    transcript: "Writing a transcript",
+    import: "Importing books",
+    upload: "Uploading",
+  },
+  done: {
+    transcript: "Transcript ready",
+    import: "Import finished",
+    upload: "Upload finished",
+  },
+  failed: {
+    transcript: "Transcript stopped",
+    import: "Import stopped",
+    upload: "Upload stopped",
+  },
+  open: "Open it",
+  more_one: "{{formatted}} more",
+  more_other: "{{formatted}} more",
+  ebooks_one: "{{formatted}} e-book",
+  ebooks_other: "{{formatted}} e-books",
+  audiobooks_one: "{{formatted}} audiobook",
+  audiobooks_other: "{{formatted}} audiobooks",
+};
+
+export default activity;
+
+declare module "../types.ts" {
+  interface Namespaces {
+    activity: typeof activity;
+  }
+}

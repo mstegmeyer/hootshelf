@@ -7,12 +7,14 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { activities } from "../../features/activity/activities";
+import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { dropImports } from "../../features/imports/run-store";
 import { FormatQuestionProvider } from "../../features/reading/format-question";
 import { ReviewProvider } from "../../features/reading/review";
-import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { ToastProvider, ToastViewport } from "../ui/toast";
@@ -23,10 +25,19 @@ import { Rail } from "./rail";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 
 export function AppShell() {
+  useEffect(
+    () => () => {
+      // What runs or has ended is not for the next person who signs in.
+      dropImports();
+      for (const { id } of activities.get()) activities.remove(id);
+    },
+    [],
+  );
   return (
     <PlayerProvider>
       <ToastProvider>
         <HeldProvider>
+          <ActivityAnnouncer />
           <TranscriberProvider>
             <ReviewProvider>
               <FormatQuestionProvider>
@@ -163,7 +174,6 @@ function Shell() {
         tabIndex={-1}
         className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--dock)+var(--bar)+var(--toast)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
       >
-        <TranscriberLine />
         <InShellContext value={true}>
           <Outlet />
         </InShellContext>

@@ -102,11 +102,7 @@ export default {
     leaveLine: "Togli dalla coda",
     offline:
       "Nessuna connessione al server. Le righe vengono conservate e inviate più tardi.",
-    shell: "Trascrizione di “{{title}}” in corso",
-    shellMore_one: "{{formatted}} altro in coda",
-    shellMore_other: "{{formatted}} altri in coda",
     done: "“{{title}}” è stato trascritto",
-    failed: "La trascrizione di “{{title}}” si è interrotta",
     upTo: "Trascritto fino a {{time}}. Puoi già cercare in questa parte.",
     made_one:
       "Creata nel browser il {{date}} con {{model}} · {{formatted}} riga",

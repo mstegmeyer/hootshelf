@@ -347,6 +347,10 @@ test("the last copy stays while an e-book is on its way to the book", async ({
     buffer: Buffer.from(buildPdf()),
   });
   await expect(bookContents(page).getByRole("progressbar")).toBeVisible();
+  const inMenu = page
+    .getByRole("navigation", { name: "Main" })
+    .getByText("Uploading");
+  await expect(inMenu).toBeVisible();
   await expect(removeBook).toHaveCount(0);
 
   await rowAction(page, rows.first(), "Remove this copy");
@@ -359,6 +363,7 @@ test("the last copy stays while an e-book is on its way to the book", async ({
 
   arrive.resolve();
   await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+  await expect(inMenu).toBeHidden();
   await expect(removeBook).toBeVisible();
   await rowAction(page, rows.nth(1), "Remove this copy");
   await expect(removedCopy(page)).toHaveCount(2);

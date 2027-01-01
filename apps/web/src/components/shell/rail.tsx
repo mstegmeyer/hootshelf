@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ActivityPill } from "../../features/activity/activity-pill";
 import { membersQuery } from "../../features/statistics/queries";
 import { cn } from "../../lib/cn";
 import { buttonVariants } from "../ui/button";
@@ -67,6 +68,7 @@ export function Rail() {
         ))}
       </ul>
       <div className="mt-auto flex flex-col gap-2">
+        <ActivityPill variant="rail" />
         <AccountMenu variant="rail" />
       </div>
     </nav>

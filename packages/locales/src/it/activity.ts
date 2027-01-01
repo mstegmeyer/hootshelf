@@ -1,0 +1,26 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  running: {
+    transcript: "Trascrizione in corso",
+    import: "Importazione in corso",
+    upload: "Caricamento in corso",
+  },
+  done: {
+    transcript: "Trascrizione pronta",
+    import: "Importazione completata",
+    upload: "Caricamento completato",
+  },
+  failed: {
+    transcript: "Trascrizione interrotta",
+    import: "Importazione interrotta",
+    upload: "Caricamento interrotto",
+  },
+  open: "Apri",
+  more_one: "{{formatted}} in più",
+  more_other: "{{formatted}} in più",
+  ebooks_one: "{{formatted}} e-book",
+  ebooks_other: "{{formatted}} e-book",
+  audiobooks_one: "{{formatted}} audiolibro",
+  audiobooks_other: "{{formatted}} audiolibri",
+} satisfies Translation<"activity">;

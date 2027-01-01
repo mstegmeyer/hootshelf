@@ -102,11 +102,7 @@ export default {
     leaveLine: "Aus der Warteschlange nehmen",
     offline:
       "Keine Verbindung zum Server. Die Zeilen werden aufbewahrt und später gesendet.",
-    shell: "„{{title}}“ wird transkribiert",
-    shellMore_one: "{{formatted}} weiteres in der Warteschlange",
-    shellMore_other: "{{formatted}} weitere in der Warteschlange",
     done: "„{{title}}“ ist transkribiert",
-    failed: "Das Transkribieren von „{{title}}“ wurde abgebrochen",
     upTo: "Bis {{time}} transkribiert. Diesen Teil kannst du schon durchsuchen.",
     made_one:
       "Im Browser erstellt am {{date}} mit {{model}} · {{formatted}} Zeile",

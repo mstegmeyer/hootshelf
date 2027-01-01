@@ -1,39 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  createContext,
   type ReactNode,
-  useContext,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { useTranslation } from "react-i18next";
-import { useToast } from "../../components/ui/toast";
-import { isPhoneOrTablet } from "./can-transcribe";
+import { pressedControl } from "../../lib/pressed";
+import { activities } from "../activity/activities";
 import { useSendRemoval } from "./queries";
-import {
-  type Book,
-  createTranscriber,
-  type Ending,
-  type TranscriberState,
-} from "./transcriber";
+import { type Book, createTranscriber, type Ending } from "./transcriber";
 import { transcriberCalls } from "./transcriber-calls";
-
-const TranscriberContext = createContext<{
-  state: TranscriberState;
-  /** Over once the removal of the transcript from before was answered. */
-  start(book: Book): Promise<void>;
-  stop(fileId: string): void;
-} | null>(null);
-
-export function useTranscriber() {
-  const transcriber = useContext(TranscriberContext);
-  if (!transcriber) {
-    throw new Error("useTranscriber needs a TranscriberProvider");
-  }
-  return transcriber;
-}
+import { TranscriptDialog } from "./transcript-dialog";
+import {
+  sleepsWhenHidden,
+  TranscriberContext,
+  useEndingReason,
+} from "./use-transcriber";
 
 /** Keeps the tab open and the computer awake while `isBusy`. */
 function useStayingAwake(isBusy: boolean) {
@@ -65,11 +48,6 @@ function useStayingAwake(isBusy: boolean) {
   }, [isBusy]);
 }
 
-/** Safari puts a hidden page to sleep and gives it no graphics chip. */
-export const sleepsWhenHidden = navigator.vendor.startsWith("Apple");
-
-export const isPhone = isPhoneOrTablet(navigator);
-
 const whenAwake = () =>
   new Promise<void>((resolve) => {
     const check = () => {
@@ -86,17 +64,28 @@ const rememberedKey = "transcripts.unfinished";
 /** Holds the app's one transcriber, so that it goes on whatever page is open. */
 export function TranscriberProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const toast = useToast();
-  const { t } = useTranslation("transcripts");
+  const endingReason = useEndingReason();
+  const [opened, setOpened] = useState<Book>();
+  const opener = useRef<Element | null>(null);
+  const activityOf = (book: Book) => ({
+    id: `transcript-${book.fileId}`,
+    kind: "transcript" as const,
+    title: book.title,
+    share: null,
+    waiting: 0,
+    open: () => {
+      opener.current = pressedControl();
+      setOpened(book);
+    },
+  });
   const onEnd = useRef((_book: Book, _ending: Ending) => {});
   onEnd.current = (book, ending) => {
-    if (ending === "stopped") return;
-    const { title } = book;
-    toast({
-      message:
-        ending === "finished"
-          ? t("transcribe.done", { title })
-          : t("transcribe.failed", { title }),
+    const activity = activityOf(book);
+    if (ending === "stopped") return activities.remove(activity.id);
+    activities.set({
+      ...activity,
+      state: ending === "finished" ? "done" : "failed",
+      reason: endingReason(ending),
     });
   };
   const [remembered] = useState<Book[]>(() =>
@@ -119,10 +108,26 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
   );
   const state = useSyncExternalStore(transcriber.subscribe, transcriber.get);
 
+  const onChange = useRef(() => {});
+  onChange.current = () => {
+    const { current, waiting } = transcriber.get();
+    if (!current) return;
+    const { position, total } = current;
+    activities.set({
+      ...activityOf(current),
+      share: total > 0 ? position / total : null,
+      waiting: waiting.length,
+      state: "running",
+    });
+  };
+
   useEffect(() => {
+    // Not from `state`, which is drawn later than `onEnd` is called.
+    const unsubscribe = transcriber.subscribe(() => onChange.current());
     transcriber.resume(remembered);
     window.addEventListener("online", transcriber.sendNow);
     return () => {
+      unsubscribe();
       window.removeEventListener("online", transcriber.sendNow);
       transcriber.dispose();
     };
@@ -144,6 +149,18 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
       value={{ state, start, stop: transcriber.stop }}
     >
       {children}
+      {opened && (
+        <TranscriptDialog
+          book={opened}
+          // What opened it goes when it said how a transcript ended.
+          closeFocus={() =>
+            opener.current instanceof HTMLElement && opener.current.isConnected
+              ? opener.current
+              : document.getElementById("main")
+          }
+          onClose={() => setOpened(undefined)}
+        />
+      )}
     </TranscriberContext.Provider>
   );
 }

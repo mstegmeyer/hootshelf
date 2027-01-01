@@ -98,11 +98,7 @@ const transcripts = {
     waiting: "This audiobook is next in line, after “{{title}}”.",
     leaveLine: "Take it out of the line",
     offline: "No connection to the server. The lines are kept and sent later.",
-    shell: "Transcribing “{{title}}”",
-    shellMore_one: "{{formatted}} more in line",
-    shellMore_other: "{{formatted}} more in line",
     done: "“{{title}}” is transcribed",
-    failed: "Transcribing “{{title}}” stopped early",
     upTo: "Transcribed up to {{time}}. This part can be searched already.",
     made_one:
       "Made in the browser on {{date}} with {{model}} · {{formatted}} line",

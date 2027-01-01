@@ -250,16 +250,42 @@ const cutLabels = (page: Page) =>
       .map((button) => button.textContent),
   );
 
+const twiceTheSize = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(":root { font-size: 200% }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+
+test("the menu's words stay clear of each other at twice the size", async ({
+  page,
+}) => {
+  await german(page);
+  await twiceTheSize(page);
+  await setupAdmin(page);
+  await page.goto("/library");
+  const menu = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(menu).toBeVisible();
+  const words = await menu.getByRole("link").evaluateAll((links) =>
+    links.map((link) => {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  expect(words).toHaveLength(5);
+  for (const [position, { left }] of words.entries()) {
+    expect(left).toBeGreaterThanOrEqual(words[position - 1]?.right ?? 0);
+  }
+});
+
 test("round buttons hold their words in German at twice the size", async ({
   page,
   audiobookDir,
 }) => {
   await german(page);
-  await page.addInitScript(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(":root { font-size: 200% }");
-    document.adoptedStyleSheets.push(sheet);
-  });
+  await twiceTheSize(page);
   await setupAdmin(page);
   const book = await createBook(page, {
     title: "Dune",

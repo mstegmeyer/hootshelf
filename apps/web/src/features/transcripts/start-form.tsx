@@ -7,7 +7,7 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { speechLanguage } from "./can-transcribe";
 import { downloadSize, type SpeechModel } from "./speech-models";
-import { isPhone } from "./transcriber-provider";
+import { isPhone } from "./use-transcriber";
 
 function useDownloadSize() {
   const format = useFormat();
