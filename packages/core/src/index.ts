@@ -72,6 +72,7 @@ export {
   goalRate,
   goalTarget,
   isLeapYear,
+  isTooEarlyToBeBehind,
   plannedCount,
   steppedGoal,
   suggestedGoal,

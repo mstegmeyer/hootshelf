@@ -1,4 +1,4 @@
-import type { GoalTarget } from "@hootshelf/core";
+import { type GoalTarget, isTooEarlyToBeBehind } from "@hootshelf/core";
 import {
   formatGoalPace,
   formatGoalProgress,
@@ -208,17 +208,13 @@ function GoalLines({
   const { t: tStatistics } = useTranslation("statistics");
   const format = useFormat();
   const isRunning = year === Number(today.slice(0, 4));
-  // A few days into January the plan is ahead of anybody.
-  const isEarly = isRunning && today.slice(5) <= "01-07";
-
   /** How one stands, in the words of the phone. */
   const words = (kind: "books" | "pages", item: GoalTarget) => {
     const { current, target, pace } = item;
     const progress = formatGoalProgress(kind, item, tStatistics, format.number);
-    const pacing =
-      isEarly && pace.status === "behind"
-        ? null
-        : formatGoalPace(kind, pace, tStatistics, format.number);
+    const pacing = isTooEarlyToBeBehind(pace, year, today)
+      ? null
+      : formatGoalPace(kind, pace, tStatistics, format.number);
     if (current >= target) return [progress, reached?.(kind, target) ?? pacing];
     if (!isRunning) return [progress, pacing];
     const amount = { count: current, value: format.number(current) };
