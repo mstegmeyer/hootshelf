@@ -111,19 +111,29 @@ export function SignInDetails({
   name,
   email,
   password,
+  focusIntro = false,
   onDone,
 }: {
   name: string;
   email: string;
   password: string;
+  /** Where no window says it: the focus goes to what says they can sign in. */
+  focusIntro?: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation(["users", "common"]);
+  const intro = useRef<HTMLParagraphElement>(null);
   const toast = useToast();
   const messageId = useId();
   const message = useRef<HTMLTextAreaElement>(null);
   const [copyFailed, setCopyFailed] = useState(false);
   const address = window.location.origin;
+
+  useEffect(() => {
+    if (focusIntro && document.activeElement === document.body) {
+      intro.current?.focus();
+    }
+  }, [focusIntro]);
 
   // The text shows only once copying failed; then it is selected to copy.
   useEffect(() => {
@@ -154,7 +164,9 @@ export function SignInDetails({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm">{t("signsInNow", { name })}</p>
+      <p ref={intro} tabIndex={-1} className="text-sm">
+        {t("signsInNow", { name })}
+      </p>
       <dl className="flex flex-col gap-3 rounded-lg border border-border bg-raised p-4">
         {rows.map((row) => (
           <div key={row.label} className="flex min-w-0 flex-col gap-0.5">
@@ -189,7 +201,7 @@ export function SignInDetails({
       <p className="text-ink-muted text-sm">{t("shownOnce")}</p>
       <DialogFooter>
         <Button onClick={onDone}>{t("sent")}</Button>
-        <Button variant="secondary" onClick={copy} autoFocus>
+        <Button variant="secondary" onClick={copy} autoFocus={!focusIntro}>
           <Copy aria-hidden size={16} />
           {t("copyAll")}
         </Button>

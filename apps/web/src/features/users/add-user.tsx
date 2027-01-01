@@ -47,23 +47,19 @@ function NewPerson({ onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
-  const result = useRef<HTMLDivElement>(null);
 
   const create = useMutation({
     mutationFn: (json: NewUser) => unwrap(api.users.$post({ json })),
     // The password must not outlive this card in the cache.
     gcTime: 0,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.users.all }),
+    // Sent later, nobody would be there to see the password.
+    networkMode: "always",
+    // Also after a lost answer: they may have been added all the same.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+    },
   });
   const added = create.isSuccess ? create.variables : undefined;
-
-  // The form went, and the focus with it.
-  useEffect(() => {
-    if (added && document.activeElement === document.body) {
-      result.current?.focus();
-    }
-  }, [added]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -77,14 +73,13 @@ function NewPerson({ onClose }: { onClose: () => void }) {
 
   if (added) {
     return (
-      <div ref={result} tabIndex={-1}>
-        <SignInDetails
-          name={added.name}
-          email={added.email}
-          password={added.password}
-          onDone={onClose}
-        />
-      </div>
+      <SignInDetails
+        name={added.name}
+        email={added.email}
+        password={added.password}
+        focusIntro
+        onDone={onClose}
+      />
     );
   }
 
@@ -99,6 +94,7 @@ function NewPerson({ onClose }: { onClose: () => void }) {
         label={t("common:form.name")}
         value={name}
         onChange={(event) => setName(event.target.value)}
+        readOnly={create.isPending}
         autoComplete="off"
         autoFocus
         pattern=".*\S.*"
@@ -110,8 +106,9 @@ function NewPerson({ onClose }: { onClose: () => void }) {
         value={email}
         onChange={(event) => {
           setEmail(event.target.value);
-          create.reset();
+          if (create.isError) create.reset();
         }}
+        readOnly={create.isPending}
         autoComplete="off"
         required
       />
@@ -131,6 +128,7 @@ function NewPerson({ onClose }: { onClose: () => void }) {
           name="password"
           value={password}
           onValueChange={setPassword}
+          readOnly={create.isPending}
         />
       )}
       <FormError>

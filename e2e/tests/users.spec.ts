@@ -140,6 +140,62 @@ test("an email somebody has keeps both fields, and a password can be chosen", as
   );
 });
 
+test("the fields keep still while a person is added", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/users", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await answer.promise;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  const email = who.getByLabel("Email");
+  await email.fill("ben@example.com");
+  await who.getByRole("button", { name: "Add Ben" }).click();
+  await email.focus();
+  await email.press("x");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveValue("ben@example.com");
+  answer.resolve();
+  await expect(who.getByRole("definition").nth(1)).toHaveText(
+    "ben@example.com",
+  );
+  await expect(
+    who.getByText("Ben can sign in now. Send this to Ben:"),
+  ).toBeFocused();
+});
+
+test("offline, nobody is added later, and a lost answer shows who was", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  await expect(row(page, "mara@example.com")).toBeVisible();
+  await page.getByRole("button", { name: "Add someone" }).click();
+  const who = page.getByRole("region", { name: "Who can sign in" });
+  await who.getByLabel("Name").fill("Ben");
+  await who.getByLabel("Email").fill("ben@example.com");
+  const add = who.getByRole("button", { name: "Add Ben" });
+  await context.setOffline(true);
+  await add.click();
+  await expect(who.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+  await context.setOffline(false);
+
+  await page.route("**/api/v1/users", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await add.click();
+  await expect(row(page, "ben@example.com")).toBeVisible();
+});
+
 test("resetting a member's password signs the member out", async ({
   page,
   browser,
