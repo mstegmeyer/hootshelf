@@ -429,23 +429,21 @@ export function CataloguesPage() {
     mutationFn: ({ target }: { target?: TestTargetId }) =>
       runCatalogueTest(target),
     onMutate: () => keyVersion.current,
-    onSuccess: (report, { target }, version) => {
+    onSuccess: (report, _target, version) => {
       setTestedIsbn(report.isbn);
       const isOfOldKey = (id: TestTargetId) =>
         id === "googlebooks" && version !== keyVersion.current;
-      if (target) {
-        setSaid(
-          report.results
-            .filter((entry) => !isOfOldKey(entry.id))
-            .map((entry) =>
-              t("common:action.about", {
-                word: t(`names.${entry.id}`),
-                about: resultText(entry),
-              }),
-            )
-            .join(", "),
-        );
-      }
+      setSaid(
+        report.results
+          .filter((entry) => !isOfOldKey(entry.id))
+          .map((entry) =>
+            t("common:action.about", {
+              word: t(`names.${entry.id}`),
+              about: resultText(entry),
+            }),
+          )
+          .join(", "),
+      );
       setResultsById((current) => {
         const next = { ...current };
         for (const entry of report.results) {

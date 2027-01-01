@@ -251,6 +251,11 @@ test.describe("dragging and testing catalogues", () => {
     await expect(rows(page).nth(2)).toContainText("Not asked yet");
     await page.getByRole("button", { name: "Test them all" }).click();
     await expect(page.getByText("Not asked yet")).toHaveCount(0);
+    await expect(
+      page
+        .locator("[aria-live]")
+        .filter({ hasText: /Open Library: .*BNE\): / }),
+    ).toBeAttached();
   });
 
   test("an answer does not stay after its key was changed", async ({
