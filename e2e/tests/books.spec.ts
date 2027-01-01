@@ -352,6 +352,37 @@ test.describe("choosing a cover", () => {
     await expect(refusal).toHaveCount(0);
   });
 
+  test("keeps such a message in sight when the covers come later", async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    const book = await createBook(page, {
+      title: "The Girl on the Train",
+      isbns: [editionsIsbn],
+      copy: {},
+    });
+    const answer = Promise.withResolvers<void>();
+    await page.route("**/api/v1/metadata/covers?*", async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(`/books/${book.id}`);
+    const picker = await openChoice(page);
+    await picker.getByLabel("Upload image").setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("not a picture"),
+    });
+    const refusal = picker.getByText("This file is not an image we can read.");
+    await expect(refusal).toBeInViewport();
+    answer.resolve();
+    await expect(
+      picker.getByRole("region", { name: "Other editions" }),
+    ).toBeVisible();
+    await expect(refusal).toBeInViewport();
+  });
+
   test("drops the message of an older press once a newer one is taken", async ({
     page,
   }) => {
@@ -373,8 +404,11 @@ test.describe("choosing a cover", () => {
     });
     await page.goto(`/books/${book.id}`);
     const picker = await openChoice(page);
+    const own = picker.getByRole("button", { name: "Your image" });
     await upload(picker);
+    const older = await own.locator("img").getAttribute("src");
     await upload(picker);
+    await expect(own.locator("img")).not.toHaveAttribute("src", older ?? "");
     answer.resolve();
     const refusal = picker.getByText("This file is too large.");
     await expect(refusal).toBeVisible();
