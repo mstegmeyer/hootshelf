@@ -39,6 +39,9 @@ import {
 } from "./side-space.tsx";
 import { useLightStatusBar } from "./status-bar.ts";
 
+/** The iPad's navigation bar, in which the tabs stand, below the status bar. */
+const padBarHeight = 54;
+
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
  * the left and the chosen book's page shows on the right.
@@ -70,6 +73,8 @@ export function TwoPane({
   // Android's navigation bar, which only Today hides, is above both panes.
   const reachesTop = isIos || tab === "today";
   const isCapped = wide && reachesTop && !hasSideBar;
+  // The strip ends below the iPad's tabs, which Today's safe area has in it.
+  const capHeight = tab === "today" ? top : top + padBarHeight;
   // A side bar holds the clock, and lies over the book alone.
   const underClock = hasSideBar ? bookRoom : (listRoom ?? bookRoom);
   useLightStatusBar(
@@ -89,7 +94,7 @@ export function TwoPane({
               <View style={{ width: ownWidth }}>
                 {children}
                 {isCapped && !listRoom && bookRoom && (
-                  <Cap room={bookRoom} height={top} />
+                  <Cap room={bookRoom} height={capHeight} />
                 )}
               </View>
             </PaneWidthProvider>
@@ -97,7 +102,11 @@ export function TwoPane({
         </PaneRoomProvider>
         {wide && (
           <>
-            <View style={styles.divider} />
+            <View style={styles.divider}>
+              {isCapped && underClock && (
+                <Cap room={underClock} height={capHeight} />
+              )}
+            </View>
             <PaneRoomProvider value={setBookRoom}>
               <PageSidesProvider value={{ ...sides, left: 0 }}>
                 <PaneWidthProvider value={width - listWidth - 1}>
@@ -115,7 +124,10 @@ export function TwoPane({
                     )}
                     {/* Or a scrolled book would run under the clock. */}
                     {isCapped && !bookRoom && (listRoom || bookId) && (
-                      <Cap room={listRoom ?? colors.surface} height={top} />
+                      <Cap
+                        room={listRoom ?? colors.surface}
+                        height={capHeight}
+                      />
                     )}
                   </View>
                 </PaneWidthProvider>
@@ -128,7 +140,7 @@ export function TwoPane({
   );
 }
 
-/** The strip under the clock in the colour that the pane beside it has there. */
+/** The strip under the clock and the tabs in the colour that the pane beside it has there. */
 function Cap({ room, height }: { room: string; height: number }) {
   const styles = useThemed(themedStyles);
   return (
