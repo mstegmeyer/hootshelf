@@ -1532,6 +1532,21 @@ test("a page that failed does not keep a cleared status", async ({ page }) => {
   await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
 });
 
+test("a page saved in the dialog ends the undo of the one before", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await card.getByRole("button", { name: "Update progress" }).click();
+  await page.keyboard.type("120");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(card).toContainText("Page 120 of 300");
+  await expect(undoMove(page)).toBeHidden({ timeout: 1000 });
+  expect(await loggedPlaces(page.request, book.id)).toEqual([120, 90, 60]);
+});
+
 test("a page can no longer be undone while the book is being finished", async ({
   page,
 }) => {

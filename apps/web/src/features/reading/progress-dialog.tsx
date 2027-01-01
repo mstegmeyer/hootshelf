@@ -132,8 +132,9 @@ export function ProgressDialog({
   const save = useMutation({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
+      // Its undo would be taken for one of what is saved here.
+      await whileHere(awaitMoves(book.id));
       if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
-        await whileHere(awaitMoves(book.id));
         await whileHere(sendRemoved(book.id));
       }
       const param = { bookId: book.id };
