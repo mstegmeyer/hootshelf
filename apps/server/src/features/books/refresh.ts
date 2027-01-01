@@ -164,13 +164,12 @@ export async function chooseCover(
 }
 
 /**
- * Replaces the book's details with what the catalogues say about its ISBNs:
- * metadata, cover and genre, and with a single ISBN the copies' format, then
- * keeps the book's files in step. What the catalogues lack keeps its value.
+ * What the catalogues say about the book's ISBNs that may replace its details:
+ * `changes` holds only what differs. What they lack, a page count below a
+ * logged page and a genre that the household does not have are left out.
  */
-export async function refreshFromCatalogue(
+export async function catalogueChanges(
   db: Db,
-  paths: Paths,
   catalogues: Catalogues,
   bookId: string,
 ) {
@@ -224,6 +223,25 @@ export async function refreshFromCatalogue(
         !same(value, current[key as keyof typeof current]),
     ),
   ) as Partial<BookInput>;
+  return { current, isbns, found, changes };
+}
+
+/**
+ * Replaces the book's details with what the catalogues say about its ISBNs:
+ * metadata, cover and genre, and with a single ISBN the copies' format, then
+ * keeps the book's files in step. What the catalogues lack keeps its value.
+ */
+export async function refreshFromCatalogue(
+  db: Db,
+  paths: Paths,
+  catalogues: Catalogues,
+  bookId: string,
+) {
+  const { isbns, found, changes } = await catalogueChanges(
+    db,
+    catalogues,
+    bookId,
+  );
   // Which copy is which edition is unknown once the book has several ISBNs.
   const format = isbns.length === 1 ? guessBinding(found.bindings) : null;
   const { titleOrAuthorsChanged } = db.transaction((tx) => {
