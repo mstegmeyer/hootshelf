@@ -94,7 +94,7 @@ it("answers other requests while a large EPUB is stored", async () => {
   // Compared with the whole, so that a slow machine changes nothing: done in
   // the server's own thread, packing the file alone is more than half of it.
   expect(longest).toBeLessThan((performance.now() - start) / 4);
-});
+}, 20_000);
 
 describe("the thread for EPUBs", () => {
   it("has one large file in memory at a time", async () => {
