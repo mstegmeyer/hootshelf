@@ -49,6 +49,7 @@ export function TwoPane({
     useWindowDimensions().width,
     besideMargin(left, pageMargin),
   );
+  const ownWidth = wide ? listWidth : width;
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
 
@@ -56,11 +57,11 @@ export function TwoPane({
     <BesideProvider value={wide}>
       <View style={styles.row}>
         {/* The list stays mounted when the window crosses the width, which
-          keeps its scroll position and search. */}
-        <PaneWidthProvider value={wide ? listWidth : width}>
-          <View style={wide ? { width: listWidth } : styles.fill}>
-            {children}
-          </View>
+          keeps its scroll position and search. Its width is always set: on a
+          folded iPhone Duo it kept the one of before when it was to fill the
+          space instead. */}
+        <PaneWidthProvider value={ownWidth}>
+          <View style={{ width: ownWidth }}>{children}</View>
         </PaneWidthProvider>
         {wide && (
           <>
