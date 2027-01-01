@@ -89,10 +89,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Lets the server in this process answer, for which no time passes. */
+let isAnswering = () => false;
+
+/**
+ * Lets the server in this process answer, for which no time passes, and what
+ * the phone asks next, until there was nothing to answer for a while.
+ */
 const answered = async () => {
-  for (let turn = 0; turn < 50; turn++) {
+  for (let idleTurns = 0; idleTurns < 50; idleTurns++) {
     await new Promise((resolve) => setImmediate(resolve));
+    if (isAnswering()) idleTurns = 0;
   }
 };
 
@@ -101,6 +107,7 @@ async function setup() {
   const { admin, member, net, db } = household;
   phone.db = db;
   vi.stubGlobal("fetch", net.fetch);
+  isAnswering = () => net.answering > 0;
 
   const { heldDeletions } = await import("./held.ts");
   const { refresh, refreshCopy } = await import("./refresh.ts");

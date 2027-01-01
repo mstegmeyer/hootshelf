@@ -121,6 +121,8 @@ export type Fault = "fail" | "drop" | "hang" | number | Response;
 export function transport(server: TestServer) {
   const control = {
     reached: [] as string[],
+    /** How many requests the server is at work on. */
+    answering: 0,
     fault: (
       _request: Request,
     ): Fault | undefined | Promise<Fault | undefined> => undefined,
@@ -146,12 +148,16 @@ export function transport(server: TestServer) {
           { status: fault },
         );
       }
+      control.answering++;
       const res = await server.app.request(request);
+      // Read here, so that it is there in full once nothing is being answered.
+      const body = await res.arrayBuffer();
+      control.answering--;
       control.reached.push(
         `${request.method} ${new URL(request.url).pathname}`,
       );
       if (fault === "drop") throw new TypeError("Network request failed");
-      return res;
+      return new Response(body.byteLength > 0 ? body : null, res);
     },
   };
   return control;
