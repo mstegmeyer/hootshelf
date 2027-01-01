@@ -86,6 +86,17 @@ export function useLend(
     if (error instanceof CameBack) return t("lend.cameBack");
     return errorMessage(error);
   };
+  /** Says that it is lent, with the way back. */
+  const say = (loan: Loan) => {
+    const undo = () =>
+      void takeBack(loan).catch((error: Error) =>
+        toast({ message: reason(error), tone: "error" }),
+      );
+    toast({
+      message: said(loan),
+      undo: { ms: actionTimes.undo, onClick: undo },
+    });
+  };
   const action = useAction({
     run: async () => made.current as Loan,
     undo: takeBack,
@@ -112,6 +123,7 @@ export function useLend(
     name: made.current?.contact.name ?? "",
     /** While true the button has to stay, whatever the book says by now. */
     isBusy: open || action.phase !== "idle",
+    say,
     made(loan: Loan) {
       made.current = loan;
       if (isThere.current) {
@@ -119,14 +131,7 @@ export function useLend(
         return;
       }
       // The button's page was left while it saved.
-      const undo = () =>
-        void takeBack(loan).catch((error: Error) =>
-          toast({ message: reason(error), tone: "error" }),
-        );
-      toast({
-        message: said(loan),
-        undo: { ms: actionTimes.undo, onClick: undo },
-      });
+      say(loan);
     },
   };
 }
@@ -191,9 +196,11 @@ function LendWindow({
   book,
   copyId,
   contact,
+  returnFocus,
   onLent,
   onDone,
 }: {
+  returnFocus?: () => HTMLElement | null | undefined;
   book?: BookDetail;
   copyId?: string;
   contact?: ContactChoice;
@@ -211,6 +218,7 @@ function LendWindow({
           : t("lend.whichBook")
       }
       layout="sheet"
+      closeFocus={returnFocus}
     >
       <LendPanel
         book={chosen}
@@ -222,6 +230,28 @@ function LendWindow({
         onDone={onDone}
       />
     </DialogContent>
+  );
+}
+
+/** The window to lend in where no button stands for it: the message has the Undo. */
+export function LendDialog({
+  open,
+  onOpenChange,
+  returnFocus,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocus: () => HTMLElement | null | undefined;
+}) {
+  const lend = useLend();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <LendWindow
+        returnFocus={returnFocus}
+        onLent={lend.say}
+        onDone={() => onOpenChange(false)}
+      />
+    </Dialog>
   );
 }
 
