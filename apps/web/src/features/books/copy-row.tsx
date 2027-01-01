@@ -79,6 +79,8 @@ export function CopyRow({
   const queryClient = useQueryClient();
   const toast = useToast();
   const change = useMutation({
+    // One request after the other, so that the last choice is the one kept.
+    scope: { id: `copy:${copy.id}` },
     networkMode: "always",
     mutationFn: (json: { format?: CopyFormat | null; note?: string }) =>
       unwrap(
@@ -196,6 +198,7 @@ export function CopyRow({
             <>
               {isNew && (
                 <Button
+                  data-new-undo
                   variant="ghost"
                   size="small"
                   onClick={() => {

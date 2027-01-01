@@ -30,7 +30,18 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
   const [added, setAdded] = useState<string>();
   useEffect(() => {
     if (!added) return;
-    const timer = setTimeout(() => setAdded(undefined), actionTimes.undo);
+    const timer = setTimeout(() => {
+      // The focus on "Undo" would be lost with it.
+      const row = document.activeElement
+        ?.closest("[data-new-undo]")
+        ?.closest("li");
+      // A copy lent meanwhile has no button for its place.
+      (
+        row?.querySelector<HTMLElement>("[data-place]") ??
+        row?.querySelector("button")
+      )?.focus();
+      setAdded(undefined);
+    }, actionTimes.undo);
     return () => clearTimeout(timer);
   }, [added]);
   const copy = useAddCopy(book, ({ id }) => setAdded(id));
@@ -57,6 +68,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
               (run) => run.kind === "audiobook" && run.state === "running",
             ),
           }}
+          isAddingCopy={copy.isPending}
           onCopy={copy.add}
         />
       </div>

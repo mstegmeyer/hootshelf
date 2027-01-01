@@ -20,6 +20,7 @@ export function AddMenu({
   ebook,
   audiobook,
   hidden,
+  isAddingCopy,
   onCopy,
 }: {
   ref: RefObject<HTMLButtonElement | null>;
@@ -27,9 +28,12 @@ export function AddMenu({
   ebook: { pick: () => void; pending: boolean };
   audiobook: { pick: () => void; pending: boolean };
   hidden: boolean;
+  /** A copy is being made: nothing else can be added until it is there. */
+  isAddingCopy: boolean;
   onCopy: (locationId: string | null) => void;
 }) {
   const { t } = useTranslation("books");
+  const [isOpen, setOpen] = useState(false);
   const [isPlacing, setPlacing] = useState(false);
   /** The tree takes the focus the closing menu would give back. */
   const toTree = useRef(false);
@@ -57,9 +61,17 @@ export function AddMenu({
 
   return (
     <span className={cn("relative", hidden && "invisible")}>
-      <DropdownMenu>
+      <DropdownMenu
+        open={isOpen}
+        onOpenChange={(next) => setOpen(next && !isAddingCopy)}
+      >
         <DropdownMenuTrigger asChild>
-          <Button ref={ref} variant="secondary" size="small">
+          <Button
+            ref={ref}
+            variant="secondary"
+            size="small"
+            pending={isAddingCopy}
+          >
             {t("contents.add")}
             <ChevronDown aria-hidden size={16} />
           </Button>
