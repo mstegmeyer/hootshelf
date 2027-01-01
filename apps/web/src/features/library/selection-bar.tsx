@@ -53,6 +53,9 @@ export function SelectionBar({
   const { playing } = usePlayer();
   const holdBooks = useHoldBooks();
   const [dialog, setDialog] = useState<Dialogs>(null);
+  const selected = { bookIds, books, from };
+  /** What a window is about, even if Back changes the filter behind it. */
+  const [opened, setOpened] = useState(selected);
 
   useEffect(() => {
     if (dialog) return;
@@ -64,12 +67,16 @@ export function SelectionBar({
   }, [dialog, onDone]);
 
   const none = bookIds.length === 0;
+  const open = (which: Dialogs) => {
+    setOpened(selected);
+    setDialog(which);
+  };
   const openChange = (which: Dialogs) => (open: boolean) =>
     setDialog(open ? which : null);
 
   const remove = () => {
     if (needsQuestion(books)) {
-      setDialog("remove");
+      open("remove");
       return;
     }
     holdBooks(books);
@@ -99,7 +106,7 @@ export function SelectionBar({
             <Button
               disabled={none}
               blocked={blocked}
-              onClick={() => setDialog("move")}
+              onClick={() => open("move")}
               className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.move")}
@@ -107,7 +114,7 @@ export function SelectionBar({
             <Button
               disabled={none}
               blocked={blocked}
-              onClick={() => setDialog("genre")}
+              onClick={() => open("genre")}
               className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.genre")}
@@ -147,20 +154,20 @@ export function SelectionBar({
       <MoveDialog
         open={dialog === "move"}
         onOpenChange={openChange("move")}
-        bookIds={bookIds}
-        from={from}
+        bookIds={opened.bookIds}
+        from={opened.from}
         onDone={onDone}
       />
       <GenreDialog
         open={dialog === "genre"}
         onOpenChange={openChange("genre")}
-        bookIds={bookIds}
+        bookIds={opened.bookIds}
         onDone={onDone}
       />
       <RemoveBooksDialog
         open={dialog === "remove"}
         onOpenChange={openChange("remove")}
-        books={books}
+        books={opened.books}
         onRemoved={onDone}
       />
     </>

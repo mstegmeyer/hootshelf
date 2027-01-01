@@ -583,6 +583,58 @@ test("nothing is done to the selected books of the filter before", async ({
   await expect(toasts(page)).toContainText("Momo");
 });
 
+/** Selection mode with Dune ticked and, one step back, a search for Momo. */
+async function tickDuneAfterMomo(page: Page) {
+  await page.goto("/library?q=Momo");
+  await expect(listed(page)).toHaveText([/Momo/]);
+  await page
+    .getByRole("link", { name: "Library", exact: true })
+    .first()
+    .click();
+  await expect(listed(page)).toHaveCount(2);
+  await choose(placeFilter(page), "Home");
+  await expect(listed(page)).toHaveText([/Dune/]);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Dune" }).check();
+}
+
+/** The list behind an open window, which hides it from the roles. */
+const listedBehind = (page: Page) => page.locator('[aria-label="Books"] li');
+
+test("the genre window keeps its books when Back changes the filter", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await tickDuneAfterMomo(page);
+  await page.getByRole("button", { name: "Genre…" }).click();
+  const genre = page.getByRole("dialog", { name: "Set the genre" });
+  await expect(genre).toBeVisible();
+  await page.goBack();
+  await expect(listedBehind(page)).toHaveText([/Momo/]);
+  await choose(genre.getByLabel("Genre"), "Crime");
+  await genre.getByRole("button", { name: "Set genre" }).click();
+  await expect(toasts(page)).toContainText("Set the genre of 1 book.");
+  await page.goto("/library?genre=none");
+  await expect(listed(page)).toHaveText([/Momo/]);
+});
+
+test("the move window keeps its books and their place when Back changes the filter", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await tickDuneAfterMomo(page);
+  await page.getByRole("button", { name: "Move…", exact: true }).click();
+  const move = page.getByRole("dialog", { name: "Move books" });
+  const from = move.getByText("Moves the copies that are in Home.");
+  await expect(from).toBeVisible();
+  await page.goBack();
+  await expect(listedBehind(page)).toHaveText([/Momo/]);
+  await expect(from).toBeVisible();
+  await choose(move.getByLabel("Move to"), "Lake house");
+  await move.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(toasts(page)).toContainText("Moved 1 book.");
+});
+
 test("that nothing was found stays until the next answer is there", async ({
   page,
 }) => {
