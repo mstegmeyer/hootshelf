@@ -30,6 +30,7 @@ import {
   attachUpload,
   type BookMatch,
   type Candidate,
+  fetchBook,
   uploadCover,
 } from "./queries";
 import { StatusLine } from "./status-line";
@@ -130,6 +131,11 @@ async function startReading({ book, reading }: BookMatch) {
     throw error;
   }
 }
+
+// What an attempt that failed has left behind, by book and choice: a second try
+// adds only what is missing. Outside the card, which may be closed in between.
+const madeAlready = new Map<string, unknown>();
+const unanswered = new Set<string>();
 
 /**
  * The ownership (with the remembered shelf) and saving: either creating a new
@@ -276,17 +282,34 @@ export function useAddBook({
       };
     }
     if (action.kind === "copy") {
-      const updated = await unwrap(
-        api.books[":id"].copies.$post({
-          param: { id: action.bookId },
-          json: {
-            locationId: action.locationId,
-            format: action.format,
-            ...(request.note ? { note: request.note } : {}),
-          },
-        }),
-      );
       const had = new Set(request.match.copies.map((copy) => copy.id));
+      // A lost answer says nothing: the copy may be there already.
+      const arrived = unanswered.has(action.bookId)
+        ? await fetchBook(action.bookId).then((book) =>
+            book.copies.some(
+              (copy) =>
+                !had.has(copy.id) &&
+                (copy.location?.id ?? null) === action.locationId &&
+                copy.format === action.format,
+            )
+              ? book
+              : undefined,
+          )
+        : undefined;
+      unanswered.add(action.bookId);
+      const updated =
+        arrived ??
+        (await unwrap(
+          api.books[":id"].copies.$post({
+            param: { id: action.bookId },
+            json: {
+              locationId: action.locationId,
+              format: action.format,
+              ...(request.note ? { note: request.note } : {}),
+            },
+          }),
+        ));
+      unanswered.delete(action.bookId);
       return {
         bookId: action.bookId,
         title: updated.title,
@@ -358,10 +381,17 @@ export function useAddBook({
 
   const save = useMutation({
     mutationFn: async (request: Save) => {
-      const result = await add(request);
       // A new book is started by the request that creates it.
-      if (!start || request.kind !== "match") return result;
+      if (request.kind !== "match") return add(request);
+      const key = `${request.match.book.id} ${current.kind}`;
+      const result =
+        (madeAlready.get(key) as Awaited<ReturnType<typeof add>> | undefined) ??
+        (await add(request));
+      madeAlready.delete(key);
+      if (!start) return result;
+      madeAlready.set(key, result);
       const started = await startReading(request.match);
+      madeAlready.delete(key);
       return {
         ...result,
         statusKept: !started,
