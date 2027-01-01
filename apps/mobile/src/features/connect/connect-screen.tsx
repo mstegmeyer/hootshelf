@@ -13,6 +13,7 @@ import {
   Image,
   Linking,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   type TextInputInstance,
@@ -80,6 +81,7 @@ export function ConnectScreen() {
   const [address, setAddress] = useState(storedServer);
   const [check, setCheck] = useState<Check>();
   const firstField = useRef<TextInputInstance>(null);
+  const page = useRef<ScrollViewInstance>(null);
   const [scanning, setScanning] = useState(false);
   const [typing, setTyping] = useState(false);
   /** The server a link or a code led to. */
@@ -162,6 +164,7 @@ export function ConnectScreen() {
     setScanning(true);
   };
   const anotherServer = () => {
+    page.current?.scrollTo({ y: 0, animated: false });
     setLeft(true);
     setArrived(undefined);
     setAddress("");
@@ -179,6 +182,7 @@ export function ConnectScreen() {
     // Padded rather than inset, so that nothing scrolls under the status bar.
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
+        ref={page}
         contentContainerStyle={[
           styles.content,
           { paddingBottom: insets.bottom + 34 },
@@ -218,7 +222,10 @@ export function ConnectScreen() {
         {!showAddress && (
           <TextButton
             label={t("typeAddress")}
-            onPress={() => setTyping(true)}
+            onPress={() => {
+              setScanning(false);
+              setTyping(true);
+            }}
           />
         )}
         {showAddress && (
