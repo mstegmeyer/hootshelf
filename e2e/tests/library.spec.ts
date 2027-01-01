@@ -1,5 +1,4 @@
 import type { Locator, Page } from "@playwright/test";
-import sharp from "sharp";
 import { buildPdf } from "../../apps/server/src/test/epub.ts";
 import {
   addFile,
