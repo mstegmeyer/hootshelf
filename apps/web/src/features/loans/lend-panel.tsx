@@ -279,7 +279,8 @@ function LendPanel({
   const [person, setPerson] = useState<ContactChoice | null>(
     contactId ? { id: contactId } : null,
   );
-  const [term, setTerm] = useState(2);
+  // No due day until somebody chooses one: it comes with a reminder.
+  const [term, setTerm] = useState(0);
   const [pickedDay, setPickedDay] = useState<string>();
   const [note, setNote] = useState<string>();
 

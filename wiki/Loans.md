@@ -11,8 +11,8 @@ Who has which of your books and since when, and what you borrowed from whom.
 Choose **Lend** on the book's page, beside the copy, "Lend a book" on
 **People** (in the phone apps, the button at the top), or "Lend Lena a book" on a
 person's page. Without a book in hand you first tap its
-cover. Then tap a face (or "Someone else…" and type a name) and a day: none, two
-weeks, four weeks (chosen at first) or another. A note is optional. The window
+cover. Then tap a face (or "Someone else…" and type a name) and a day: none
+(chosen at first), two weeks, four weeks or another. A note is optional. The window
 tells you when somebody in the household is reading the book or wants to.
 
 Afterwards "Undo" is offered for a few seconds: in the web app on the button you

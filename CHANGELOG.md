@@ -15,7 +15,7 @@ Older versions are described on the
 - **Today** is the new start page: the book you are reading, what needs you, your goal and the household.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your lists, goals and figures.
 - **People**, in place of Loans: who has which book, and a page for everyone at home and everyone you lend to.
-- **Lending** is a face and a day, and one press says that a book is back. Both can be undone.
+- **Lending** is one face, and a day only if you want one. One press says that a book is back. Both can be undone.
 - **Find or add** is one field for everything (⌘K or Ctrl K on the web): it finds your books and people, and adds new books on a short card.
 - **Many new books:** scan one after the other in the phone apps and put the whole pile on a shelf, or switch on "Keep adding" on the web.
 - **Shelves:** see your books where they stand, drag one to another shelf, and add, rename and move places right there. "Location" is now "Place" everywhere.

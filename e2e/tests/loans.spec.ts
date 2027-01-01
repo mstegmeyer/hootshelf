@@ -738,9 +738,7 @@ const lentCopies = async (page: Page) => {
   return (await res.json()).items;
 };
 
-test("two presses lend a book for four weeks, and Undo takes it back", async ({
-  page,
-}) => {
+test("two presses lend a book, and Undo takes it back", async ({ page }) => {
   const now = await stopClock(page);
   await setupAdmin(page);
   await createContact(page, "Lena K.");
@@ -757,10 +755,8 @@ test("two presses lend a book for four weeks, and Undo takes it back", async ({
   await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
   const [loan] = await lentCopies(page);
-  const due = new Date(now);
-  due.setDate(due.getDate() + 28);
   expect(loan.startedOn).toBe(today(now));
-  expect(loan.dueOn).toBe(today(due));
+  expect(loan.dueOn).toBeNull();
 
   await expect(button(copies, "Undo")).toBeFocused();
   await button(copies, "Undo").press("Enter");
