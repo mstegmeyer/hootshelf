@@ -18,6 +18,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { themed, useThemed } from "../../use-colors.ts";
 import { feel } from "../shell/feel.ts";
+import { pageMargin } from "../shell/layout.ts";
 import { titleFont } from "../shell/title-font.ts";
 import { pagerPlace } from "../today/pager-math.ts";
 
@@ -122,6 +123,7 @@ export function YearBar({
           if (!byHand.value) settle();
         }}
         scrollEventThrottle={16}
+        style={{ marginHorizontal: -pageMargin }}
         contentContainerStyle={{ paddingHorizontal: (width - step) / 2 }}
       >
         {years.map((each, at) => (

@@ -132,7 +132,7 @@ function Journal() {
     year,
     ...(stats?.years ?? []),
   ]).reverse();
-  const width = Math.min(usePaneWidth(), readableWidth) - 2 * pageMargin;
+  const width = Math.min(usePaneWidth(), readableWidth);
   const { refreshing, onRefresh } = usePullToRefresh();
   const { inset, scroll } = usePageEnd();
 
