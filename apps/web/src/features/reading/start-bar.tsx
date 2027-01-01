@@ -98,7 +98,7 @@ export function StartBar({
       <p id={questionId} className="text-center font-semibold text-sm">
         {question}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
           className={cn(answer, palette && "border")}
