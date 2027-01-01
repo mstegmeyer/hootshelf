@@ -139,11 +139,14 @@ export function FinishMoment() {
   const latestKeepNote = useRef(keepNote);
   latestKeepNote.current = keepNote;
   useEffect(() => {
+    isClosed.current = false;
     const stop = whenInterrupted(() => latestKeepNote.current());
     return () => {
       stop();
       latestKeepNote.current();
       clearTimeout(savedTimer.current);
+      // Also left by Android's Back.
+      isClosed.current = true;
     };
   }, []);
   useEffect(() => feel("done"), []);
@@ -176,6 +179,12 @@ export function FinishMoment() {
     return null;
   };
 
+  /** Says a refusal here, or at the bottom once this screen is gone. */
+  const tell = (message: string) => {
+    if (isClosed.current) showSnackbar({ message, tone: "error" });
+    else setProblem(message);
+  };
+
   const done = () => {
     if (isClosed.current) return;
     keepNote();
@@ -199,10 +208,10 @@ export function FinishMoment() {
     setTakingBack(true);
     try {
       const refused = await takeBack(bookId, readingId, undo);
-      if (refused) setProblem(refusalMessage(refused));
+      if (refused) tell(refusalMessage(refused));
       else close();
     } catch (error) {
-      setProblem(errorMessage(error as Error));
+      tell(errorMessage(error as Error));
     }
     setTakingBack(false);
     isBusy.current = false;
