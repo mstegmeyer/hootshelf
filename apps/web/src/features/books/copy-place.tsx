@@ -117,6 +117,8 @@ export function CopyPlace({
   const [open, setOpen] = useState(false);
   const [offer, setOffer] = useState<{ from: string | null; to: string }>();
   const [refusal, setRefusal] = useState<string>();
+  /** What a screen reader hears of the last move, also of the one taken back. */
+  const [said, setSaid] = useState<string>();
   const isMounted = useRef(true);
   useEffect(() => {
     isMounted.current = true;
@@ -126,7 +128,10 @@ export function CopyPlace({
   }, []);
   useEffect(() => {
     if (!offer) return;
-    const timer = setTimeout(() => setOffer(undefined), actionTimes.undo);
+    const timer = setTimeout(() => {
+      setOffer(undefined);
+      setSaid(undefined);
+    }, actionTimes.undo);
     return () => clearTimeout(timer);
   }, [offer]);
 
@@ -173,6 +178,7 @@ export function CopyPlace({
       {
         onError: (error) => {
           setOffer(undefined);
+          setSaid(undefined);
           // "Unknown location", the one thing the server can refuse here.
           const isGone =
             to !== null && error instanceof ApiError && error.status === 400;
@@ -182,14 +188,15 @@ export function CopyPlace({
     );
   };
 
+  const movedTo = (to: string | null) =>
+    to ? t("head.moved", { place: nameOf(to) }) : t("head.movedNone");
+
   const choose = (to: string | null) => {
     setOpen(false);
     const from = shown?.id ?? null;
     if (to === from) return;
-    setOffer({
-      from,
-      to: to ? t("head.moved", { place: nameOf(to) }) : t("head.movedNone"),
-    });
+    setOffer({ from, to: movedTo(to) });
+    setSaid(movedTo(to));
     send(to, "head.placeGone", nameOf(from));
   };
 
@@ -202,6 +209,7 @@ export function CopyPlace({
         trigger={
           <button
             type="button"
+            data-place
             aria-label={offer ? undefined : label}
             // Prevented, the press does not open the tree.
             onClick={(event) => {
@@ -210,6 +218,7 @@ export function CopyPlace({
               // Safari does not focus a clicked button.
               event.currentTarget.focus();
               setOffer(undefined);
+              setSaid(movedTo(offer.from));
               send(offer.from, "head.oldPlaceGone", nameOf(offer.from));
             }}
             className={cn(
@@ -233,11 +242,10 @@ export function CopyPlace({
       >
         <PlaceChooser value={shown?.id ?? null} onChoose={choose} />
       </PickerPopup>
-      {offer && (
-        <span role="status" className="sr-only">
-          {offer.to}
-        </span>
-      )}
+      {/* Read out only if it stood there before its words. */}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
       {refusal && (
         <span className="block basis-full">
           <FormError>{refusal}</FormError>
