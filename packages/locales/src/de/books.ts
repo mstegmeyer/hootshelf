@@ -37,9 +37,6 @@ export default {
     cameraMissing: "Auf diesem Gerät ist keine Kamera verfügbar.",
     isbnInvalid: "Eine der ISBNs ist ungültig. Bitte prüfe die Ziffern.",
     imageInvalid: "Diese Datei ist kein lesbares Bild.",
-    sortAs: "Sortieren als",
-    sortAsHint:
-      "So sortiert die Bibliothek dieses Buch nach Autor. Leer lassen, um nach dem Nachnamen zu sortieren.",
   },
   add: {
     title: "Buch hinzufügen",
@@ -305,7 +302,6 @@ export default {
     notFound: "Die Kataloge kennen dieses Buch nicht.",
   },
   edit: {
-    title: "Angaben bearbeiten",
     isbnTaken: "Ein anderes Buch hat bereits diese ISBN.",
     beyondLastPage_one:
       "Der Fortschritt ist bis Seite {{count}} eingetragen, das Buch braucht also mindestens {{count}} Seite.",
@@ -355,6 +351,7 @@ export default {
     published: "Erschienen",
     fromAudiobook: "Aus dem Hörbuch",
     addName: "Hinzufügen",
+    removeName: "{{name}} entfernen",
     changes: "Ändert den Wert.",
     readToPage: "Du hast schon bis Seite {{page}} gelesen.",
     isbnOf: "Diese ISBN gehört zu {{title}}.",

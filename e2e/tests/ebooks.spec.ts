@@ -8,8 +8,8 @@ import {
   addToBook,
   bookContents,
   contentsRow,
-  editDetails,
   expect,
+  openDetail,
   rowAction,
   setupAdmin,
   test,
@@ -182,11 +182,9 @@ test("renaming a book moves its file", async ({ page, ebookDir }) => {
     section.getByTitle("Eco, Umberto/Name of the Rose.pdf"),
   ).toBeVisible();
 
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByLabel("Title", { exact: true }).fill("Der Name der Rose");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  const title = await openDetail(page, "Title");
+  await title.fill("Der Name der Rose");
+  await title.press("Enter");
 
   await expect(
     section.getByTitle("Eco, Umberto/Der Name der Rose.pdf"),

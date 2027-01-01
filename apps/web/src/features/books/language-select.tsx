@@ -58,7 +58,7 @@ export function LanguageSelect({
   );
 }
 
-function LanguageList({ value, own, onChange }: Props) {
+export function LanguageList({ value, own, onChange }: Props) {
   const { t, i18n } = useTranslation(["books", "common"]);
   const format = useFormat();
   const { data: counted = [] } = useQuery(languagesQuery);

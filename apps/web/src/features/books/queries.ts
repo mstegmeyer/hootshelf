@@ -108,9 +108,6 @@ export const chooseCover = (bookId: string, url: string) =>
     }),
   );
 
-export const updateFromCatalogue = (bookId: string) =>
-  unwrap(api.books[":id"].lookup.$post({ param: { id: bookId } }));
-
 export async function uploadCover(bookId: string, file: File) {
   return unwrap(
     api.books[":id"].cover.$put({ param: { id: bookId }, form: { file } }),

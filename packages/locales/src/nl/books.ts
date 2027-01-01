@@ -37,9 +37,6 @@ export default {
     cameraMissing: "Er is geen camera beschikbaar op dit apparaat.",
     isbnInvalid: "Een van de ISBN’s is ongeldig. Controleer de cijfers.",
     imageInvalid: "Dit bestand is geen afbeelding die we kunnen lezen.",
-    sortAs: "Sorteren als",
-    sortAsHint:
-      "Zo sorteert de bibliotheek dit boek op auteur. Laat dit leeg om de achternaam te gebruiken.",
   },
   add: {
     title: "Boek toevoegen",
@@ -306,7 +303,6 @@ export default {
     notFound: "De catalogi kennen dit boek niet.",
   },
   edit: {
-    title: "Gegevens bewerken",
     isbnTaken: "Een ander boek heeft dit ISBN al.",
     beyondLastPage_one:
       "Er is al voortgang ingevoerd tot pagina {{count}}, dus het boek moet minstens {{count}} pagina hebben.",
@@ -356,6 +352,7 @@ export default {
     published: "Verschenen",
     fromAudiobook: "Uit het luisterboek",
     addName: "Toevoegen",
+    removeName: "{{name}} verwijderen",
     changes: "Wijzigt de waarde.",
     readToPage: "Je hebt al tot pagina {{page}} gelezen.",
     isbnOf: "Dit ISBN hoort bij {{title}}.",

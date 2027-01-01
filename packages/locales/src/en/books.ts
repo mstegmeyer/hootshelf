@@ -35,9 +35,6 @@ const books = {
     cameraMissing: "No camera is available on this device.",
     isbnInvalid: "One of the ISBNs is not valid. Please check its digits.",
     imageInvalid: "This file is not an image we can read.",
-    sortAs: "Sort as",
-    sortAsHint:
-      "How the Library sorts this book by author. Leave empty to use the surname.",
   },
   add: {
     title: "Add a book",
@@ -299,7 +296,6 @@ const books = {
     notFound: "The catalogues do not know this book.",
   },
   edit: {
-    title: "Edit details",
     isbnTaken: "Another book already has this ISBN.",
     beyondLastPage_one:
       "Progress is logged up to page {{count}}, so the book needs at least {{count}} page.",
@@ -348,6 +344,7 @@ const books = {
     published: "Published",
     fromAudiobook: "From the audiobook",
     addName: "Add",
+    removeName: "Remove {{name}}",
     changes: "Changes the value.",
     readToPage: "You have read to page {{page}} already.",
     isbnOf: "This ISBN belongs to {{title}}.",

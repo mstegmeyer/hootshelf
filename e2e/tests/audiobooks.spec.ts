@@ -15,8 +15,9 @@ import {
 import {
   addToBook,
   bookContents,
+  bookDetails,
   contentsRow,
-  editDetails,
+  detail,
   expect,
   rowAction,
   setupAdmin,
@@ -172,10 +173,9 @@ test("the length is not edited while there is an audiobook", async ({
     { attachTo: created.id },
   );
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await expect(dialog.getByText("Length", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Hours")).toBeHidden();
+  const details = bookDetails(page);
+  await expect(details.getByText("From the audiobook")).toBeVisible();
+  await expect(detail(page, "Length")).toHaveCount(0);
 });
 
 test("the e-book section leaves the audiobook alone", async ({

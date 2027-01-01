@@ -203,16 +203,6 @@ export const invalidations = {
     queryKeys.statistics.all,
     queryKeys.marks.all,
   ],
-  /** A book's metadata was refreshed from the catalogues (including page count and genre). */
-  bookMetadata: [
-    queryKeys.library.all,
-    queryKeys.books.all,
-    queryKeys.locations.all,
-    queryKeys.genres.all,
-    queryKeys.series.all,
-    queryKeys.reading.all,
-    queryKeys.statistics.all,
-  ],
   /** Reading status, dates, progress or listening position changed. */
   reading: [
     queryKeys.reading.all,

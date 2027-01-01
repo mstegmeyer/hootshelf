@@ -17,15 +17,11 @@ import { YourReading } from "../reading/book-reading";
 import { BookHead } from "./book-head";
 import { CopiesAndFiles } from "./copies-and-files";
 import { Details } from "./details";
-import { EditBookDialog } from "./edit-book-dialog";
 import { useHoldBooks, useIsUploading, useLastToGo } from "./hold-removal";
 import { bookQuery } from "./queries";
 import { heldBook, needsQuestion, removableBook } from "./removal";
 import { RemoveBooksDialog } from "./remove-books-dialog";
 import { RemovedBook } from "./removed-book";
-
-/** The dialog the book page shows. */
-type BookDialog = "edit" | "remove";
 
 export function BookPage() {
   const { t } = useTranslation("books");
@@ -39,9 +35,7 @@ export function BookPage() {
   useRoom(
     isNotFound || (isError && !shown) ? null : shown && toneOf(shown.coverUrl),
   );
-  const [dialog, setDialog] = useState<BookDialog | null>(null);
-  const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
-    setDialog(open ? which : null);
+  const [asksToRemove, setAsksToRemove] = useState(false);
   const holdBooks = useHoldBooks();
   // The page stays as it was until the library has taken its place.
   const [isLeaving, setIsLeaving] = useState(false);
@@ -84,7 +78,7 @@ export function BookPage() {
   const books = book ? [removableBook(book)] : [];
   const remove = () => {
     if (needsQuestion(books)) {
-      setDialog("remove");
+      setAsksToRemove(true);
       return;
     }
     setIsLeaving(true);
@@ -102,7 +96,7 @@ export function BookPage() {
         book={book}
         shown={shown}
         isGoing={isGoing}
-        onEdit={() => setDialog("edit")}
+        onEdit={goToDetails}
         onRemove={isUploading ? undefined : remove}
         removeLabel={t(
           needsQuestion(books) ? "remove.action" : "remove.actionNow",
@@ -116,7 +110,7 @@ export function BookPage() {
           <>
             <div className="flex min-w-0 flex-col gap-8">
               <YourReading key={book.id} book={book} />
-              <Details book={book} />
+              <Details key={book.id} book={book} editable={!isGoing} />
             </div>
             <div className="flex min-w-0 flex-col gap-8">
               <CopiesAndFiles book={book} />
@@ -127,21 +121,36 @@ export function BookPage() {
       </Sheet>
       {book && (
         <>
-          <EditBookDialog
-            book={book}
-            open={dialog === "edit"}
-            onOpenChange={dialogOpenChange("edit")}
-          />
           <RemoveBooksDialog
             books={books}
-            open={dialog === "remove"}
-            onOpenChange={dialogOpenChange("remove")}
+            open={asksToRemove}
+            onOpenChange={setAsksToRemove}
             onRemoved={leave}
           />
         </>
       )}
     </div>
   );
+}
+
+/** Leads to the book's details, to their first value. */
+function goToDetails() {
+  const focusFirst = () => {
+    const first = document.querySelector<HTMLElement>(
+      "#details-title ~ div dd button",
+    );
+    first?.scrollIntoView({ block: "center" });
+    first?.focus({ preventScroll: true });
+  };
+  // A menu that is gone gives the focus back to its button a moment later.
+  const afterMenu = () => {
+    if (document.querySelector('[role="menu"]')) {
+      requestAnimationFrame(afterMenu);
+    } else {
+      setTimeout(focusFirst);
+    }
+  };
+  setTimeout(afterMenu);
 }
 
 /** For the title: gives it the focus that was on "Undo" in the book's place. */

@@ -10,10 +10,13 @@ import {
 import {
   addToBook,
   bookContents,
+  bookDetails,
   bookMenu,
   contentsRow,
+  detail,
   editDetails,
   expect,
+  openDetail,
   rowAction,
   setupAdmin,
   test,
@@ -819,7 +822,7 @@ test("the book page names the book's language", async ({ page }) => {
   });
   await page.goto(`/books/${known.id}`);
   for (const fact of ["1983", "536 pages", "English"]) {
-    await expect(page.getByText(fact, { exact: true })).toBeVisible();
+    await expect(page.getByText(fact, { exact: true }).first()).toBeVisible();
   }
 
   const unknown = await createBook(page, {
@@ -828,7 +831,7 @@ test("the book page names the book's language", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${unknown.id}`);
-  await expect(page.getByText("xx", { exact: true })).toBeVisible();
+  await expect(page.getByText("xx", { exact: true }).first()).toBeVisible();
 });
 
 test("editing the page count below the logged progress says how far it is", async ({
@@ -843,61 +846,55 @@ test("editing the page count below the logged progress says how far it is", asyn
   await setStatus(page.request, book.id, "reading");
   await addProgress(page.request, book.id, today(), 200);
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByLabel("Pages").fill("100");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  const pages = await openDetail(page, "Pages");
+  await pages.fill("100");
+  await pages.press("Enter");
   await expect(
-    dialog.getByText(
-      "Progress is logged up to page 200, so the book needs at least 200 pages.",
-    ),
+    bookDetails(page).getByText("You have read to page 200 already."),
   ).toBeVisible();
+  await expect(pages).toHaveValue("100");
 });
 
 test("a book's length is asked for only once wanted", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue("Dune");
-  await expect(dialog.getByRole("group", { name: "Length" })).toHaveCount(0);
-  await expect(dialog.getByLabel("Hours")).toHaveCount(0);
+  const details = bookDetails(page);
+  await expect(detail(page, "Title")).toBeVisible();
+  await expect(details.getByRole("group", { name: "Length" })).toHaveCount(0);
 
-  await dialog.getByRole("button", { name: "Add listening length" }).click();
-  const length = dialog.getByRole("group", { name: "Length" });
+  const add = details.getByRole("button", { name: "Add listening length" });
+  await add.click();
+  const length = details.getByRole("group", { name: "Length" });
   await expect(length.getByLabel("Hours")).toBeFocused();
   await expect(
-    dialog.getByText("For an audiobook you listen to outside Hootshelf."),
+    details.getByText("For an audiobook you listen to outside Hootshelf."),
   ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Add listening length" }),
-  ).toHaveCount(0);
+  await expect(add).toHaveCount(0);
 });
 
 test("a book's length is set, shown and cleared", async ({ page }) => {
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  await dialog.getByRole("button", { name: "Add listening length" }).click();
-  const length = dialog.getByRole("group", { name: "Length" });
+  const details = bookDetails(page);
+  await details.getByRole("button", { name: "Add listening length" }).click();
+  const length = details.getByRole("group", { name: "Length" });
   await length.getByLabel("Hours").fill("10");
   await length.getByLabel("Minutes").fill("5");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await length.getByLabel("Minutes").press("Enter");
+  await expect(detail(page, "Length")).toContainText("10 h 5 min");
+  await expect(detail(page, "Length")).toBeFocused();
   await expect(
     page.getByRole("img", { name: "10 h 5 min to listen to" }),
   ).toBeVisible();
 
-  await editDetails(page);
+  await detail(page, "Length").click();
   await expect(length.getByLabel("Hours")).toHaveValue("10");
   await expect(length.getByLabel("Minutes")).toHaveValue("5");
   await length.getByLabel("Hours").fill("");
   await length.getByLabel("Minutes").fill("");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole("heading", { name: "Dune" }).click();
   await expect(page.getByRole("img", { name: /to listen to/ })).toHaveCount(0);
 });
 
@@ -909,32 +906,17 @@ test("a book's language is picked by name", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
-  const language = dialog.getByRole("button", {
-    name: "Language",
-    exact: true,
-  });
+  const language = detail(page, "Language");
   await expect(language).toHaveText("German");
-  await choose(language, "French");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("French", { exact: true })).toBeVisible();
-  const saved = await page.request.get(`/api/v1/books/${book.id}`);
-  expect((await saved.json()).language).toBe("fr");
-
-  await editDetails(page);
-  await choose(language, "Other…");
-  const code = dialog.getByRole("textbox", { name: "Language code" });
-  await expect(code).toBeFocused();
-  await code.fill("ca");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByText("Catalan", { exact: true })).toBeVisible();
-
-  // Not in the list, so it comes back as an option of its own.
-  await editDetails(page);
-  await expect(language).toHaveText("Catalan");
+  await language.click();
+  await page.getByRole("option", { name: "French" }).click();
+  await expect(language).toHaveText("French");
+  await expect
+    .poll(async () => {
+      const saved = await page.request.get(`/api/v1/books/${book.id}`);
+      return (await saved.json()).language;
+    })
+    .toBe("fr");
 });
 
 test("a book's language outside the list is kept", async ({ page }) => {
@@ -945,99 +927,245 @@ test("a book's language outside the list is kept", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect(detail(page, "Language")).toHaveText(/^(gsw|Swiss German)$/);
+  await detail(page, "Language").click();
   await expect(
-    dialog.getByRole("button", { name: "Language", exact: true }),
-  ).toHaveText(/^(gsw|Swiss German)$/);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
-  const saved = await page.request.get(`/api/v1/books/${book.id}`);
-  expect((await saved.json()).language).toBe("gsw");
+    page
+      .getByRole("group", { name: "All languages" })
+      .getByRole("option", { name: /^(gsw|Swiss German)$/ }),
+  ).toHaveAttribute("aria-selected", "true");
 });
 
-test("the head's menu opens the book's edits", async ({ page }) => {
+test("a detail is changed where it is read, and goes alone", async ({
+  page,
+}) => {
   await setupAdmin(page);
-  const withIsbn = await createBook(page, {
-    title: "Der Teepalast",
-    isbns: [dnbOnlyIsbn],
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await expect(detail(page, "Title")).toHaveAccessibleName(
+    "Title, Dune. Changes the value.",
+  );
+  await expect(detail(page, "Subtitle")).toContainText("Add a subtitle");
+  await page.request.patch(`/api/v1/books/${book.id}`, {
+    data: { title: "Dune, says Ben" },
+  });
+
+  const sent: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") sent.push(request.postDataJSON());
+  });
+  let year = await openDetail(page, "Published");
+  await year.fill("2005");
+  await year.press("Enter");
+  await expect(detail(page, "Published")).toContainText("2005");
+  await expect(detail(page, "Published")).toBeFocused();
+  await expect(detail(page, "Title")).toContainText("Dune, says Ben");
+  expect(sent).toEqual([{ publishedYear: 2005 }]);
+
+  year = await openDetail(page, "Published");
+  await year.fill("1999");
+  await year.press("Escape");
+  await expect(detail(page, "Published")).toContainText("2005");
+  await expect(detail(page, "Published")).toBeFocused();
+  expect(sent).toHaveLength(1);
+
+  await bookDetails(page)
+    .getByRole("button", { name: "Undo: Published" })
+    .click();
+  await expect(detail(page, "Published")).toContainText("Add the year");
+  await expect(detail(page, "Published")).toBeFocused();
+  expect(sent[1]).toEqual({ publishedYear: null });
+});
+
+test("a refused detail stays in its field with the reason", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const other = await createBook(page, {
+    title: "The Name of the Rose",
+    isbns: ["9780156001311"],
     copy: {},
   });
-  const withoutIsbn = await createBook(page, { title: "Notes", copy: {} });
-
-  await page.goto(`/books/${withIsbn.id}`);
-  await editDetails(page);
-  const details = page.getByRole("dialog", { name: "Edit details" });
-  await expect(details.getByLabel("Title", { exact: true })).toHaveValue(
-    "Der Teepalast",
-  );
-  await page.keyboard.press("Escape");
-  await expect(details).toBeHidden();
-
-  await editDetails(page);
-  const load = details.getByRole("button", {
-    name: "Load details from the catalogue",
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    authors: ["George Eliot"],
+    pageCount: 536,
+    copy: {},
   });
-  await load.click();
-  const update = page.getByRole("dialog", {
-    name: "Load details from the catalogue?",
-  });
-  await expect(update).toContainText("will be replaced");
-  await update.getByRole("button", { name: "Cancel" }).click();
-  await expect(update).toBeHidden();
-  // Only the confirmation closes; the form stays.
-  await expect(details).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.goto(`/books/${book.id}`);
+  const details = bookDetails(page);
 
-  await page.goto(`/books/${withoutIsbn.id}`);
-  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  await editDetails(page);
-  await expect(details).toBeVisible();
-  await expect(load).toHaveCount(0);
+  const refused = async (label: string, text: string, reason: string) => {
+    const field = await openDetail(page, label);
+    await field.fill(text);
+    await field.press("Enter");
+    await expect(details.getByText(reason)).toBeVisible();
+    await expect(field).toHaveValue(text);
+    await expect(field).toHaveAccessibleDescription(
+      new RegExp(reason.replace(/[.?]/g, "\\$&")),
+    );
+    await field.press("Escape");
+    await expect(details.getByText(reason)).toHaveCount(0);
+  };
+  await refused("Title", "", "A book needs a title.");
+  await refused("Pages", "many", "Enter a number of pages.");
+  await refused("Published", "soon", "Enter a year, such as 2005.");
+
+  await details.getByRole("button", { name: "Remove George Eliot" }).click();
+  await expect(details.getByText("A book needs an author.")).toBeVisible();
+  await expect(
+    details.getByRole("button", { name: /^Authors, George Eliot/ }),
+  ).toBeVisible();
+
+  await details.getByRole("button", { name: /^ISBN, / }).click();
+  const isbn = details.getByRole("textbox", { name: "ISBN" });
+  await isbn.fill("9780156001311");
+  await isbn.press("Enter");
+  await expect(
+    details.getByText("This ISBN belongs to The Name of the Rose."),
+  ).toBeVisible();
+  await details.getByRole("link", { name: "Open that book" }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${other.id}$`));
 });
 
-test("Escape closes a question over the edit form as soon as it has focus, keeping the form", async ({
+test("names are added and taken out, and the sort name follows", async ({
   page,
 }) => {
   await setupAdmin(page);
   const book = await createBook(page, {
-    title: "Der Teepalast",
-    isbns: [dnbOnlyIsbn],
+    title: "Good Omens",
+    authors: ["Terry Pratchett"],
     copy: {},
   });
   await page.goto(`/books/${book.id}`);
-  await editDetails(page);
-  const details = page.getByRole("dialog", { name: "Edit details" });
-  const title = details.getByLabel("Title", { exact: true });
-  await title.fill("Half a title");
-
-  await details
-    .getByRole("button", { name: "Load details from the catalogue" })
-    .focus();
-  // A real key press only sometimes arrives before Radix has handed Escape on
-  // to the new dialog, a few milliseconds after its focus.
-  await page.evaluate(() =>
-    document.addEventListener(
-      "focusin",
-      ({ target }) =>
-        queueMicrotask(() =>
-          target?.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key: "Escape",
-              bubbles: true,
-              cancelable: true,
-            }),
-          ),
-        ),
-      { once: true },
-    ),
-  );
-  await page.keyboard.press("Enter");
-
+  const details = bookDetails(page);
+  await details.getByRole("button", { name: /^Authors, Add/ }).click();
+  const added = details.getByRole("textbox", { name: "Authors" });
+  await added.fill("Neil Gaiman");
+  await added.press("Enter");
   await expect(
-    page.getByRole("dialog", { name: "Load details from the catalogue?" }),
-  ).toBeHidden();
-  await expect(title).toHaveValue("Half a title");
+    details.getByRole("button", { name: "Remove Neil Gaiman" }),
+  ).toBeVisible();
+
+  await details.getByRole("button", { name: "Remove Terry Pratchett" }).click();
+  await expect(detail(page, "Sorted under")).toContainText("Gaiman, Neil");
+  await expect(
+    details.getByRole("button", { name: /^Authors, Add/ }),
+  ).toBeFocused();
+});
+
+test("a description takes new lines and is saved when the field is left", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const field = await openDetail(page, "Description");
+  await field.fill("Sand.");
+  await field.press("Enter");
+  await field.pressSequentially("More sand.");
+  await expect(field).toHaveValue("Sand.\nMore sand.");
+  await page.getByRole("heading", { name: "Dune" }).click();
+  await expect(detail(page, "Description")).toContainText("More sand.");
+
+  const again = await openDetail(page, "Subtitle");
+  await again.fill("A desert planet");
+  await page.goto("/library");
+  await page.goto(`/books/${book.id}`);
+  await expect(detail(page, "Subtitle")).toContainText("A desert planet");
+});
+
+test("genre, language and series are picked, and a series comes back by name", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+
+  await detail(page, "Language").click();
+  await page.getByRole("option", { name: "French" }).click();
+  await expect(detail(page, "Language")).toContainText("French");
+  await expect(detail(page, "Language")).toBeFocused();
+  await detail(page, "Language").click();
+  await page.getByRole("option", { name: "Other…" }).click();
+  const code = bookDetails(page).getByRole("textbox", {
+    name: "Language code",
+  });
+  await expect(code).toBeFocused();
+  await code.fill("ca");
+  await code.press("Enter");
+  await expect(detail(page, "Language")).toContainText("Catalan");
+
+  await detail(page, "Series").click();
+  await page.getByRole("combobox", { name: "Series" }).fill("Arrakis");
+  await page.getByRole("option", { name: 'Create "Arrakis"' }).click();
+  await expect(detail(page, "Series")).toContainText("Arrakis");
+  const number = await openDetail(page, "Number");
+  await number.fill("1,5");
+  await number.press("Enter");
+  await expect(detail(page, "Number")).toContainText("1.5");
+
+  await detail(page, "Series").click();
+  await page.getByRole("option", { name: "Clear series" }).click();
+  await expect(detail(page, "Series")).toContainText("Add to a series");
+  await bookDetails(page).getByRole("button", { name: "Undo: Series" }).click();
+  await expect(detail(page, "Series")).toContainText("Arrakis");
+  await expect(detail(page, "Number")).toContainText("1.5");
+});
+
+test("details are compared with the catalogues, and taken one at a time", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Another title",
+    isbns: [dnbOnlyIsbn],
+    copy: {},
+  });
+  await page.request.patch(`/api/v1/books/${book.id}`, {
+    data: { subtitle: "My own subtitle" },
+  });
+  await page.goto(`/books/${book.id}`);
+  const details = bookDetails(page);
+  await details
+    .getByRole("button", { name: "Compare with the catalogue" })
+    .click();
+  await expect(details.getByText(/^\d+ differences?$/)).toBeVisible();
+  await expect(detail(page, "Title")).toContainText("Another title");
+
+  const title = details.getByRole("group", { name: "Title", exact: true });
+  await title.getByRole("button", { name: "Take it" }).click();
+  await expect(detail(page, "Title")).toContainText("Der Teepalast");
+  await expect(title.getByRole("button", { name: "Take it" })).toHaveCount(0);
+  await expect(
+    details.getByRole("button", { name: "Undo: Title" }),
+  ).toBeVisible();
+
+  const first = details.getByRole("button", { name: "Keep mine" }).first();
+  const count = await details
+    .getByRole("button", { name: "Keep mine" })
+    .count();
+  await first.click();
+  await expect(details.getByRole("button", { name: "Keep mine" })).toHaveCount(
+    count - 1,
+  );
+  await page.reload();
+  await expect(detail(page, "Title")).toContainText("Der Teepalast");
+});
+
+test("the head's menu leads to the book's details", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Notes", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await editDetails(page);
+  await expect(detail(page, "Title")).toBeFocused();
+  await expect(detail(page, "Title")).toBeInViewport();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    bookDetails(page).getByRole("button", {
+      name: "Compare with the catalogue",
+    }),
+  ).toHaveCount(0);
 });
 
 const libraryBooks = (page: Page) =>
