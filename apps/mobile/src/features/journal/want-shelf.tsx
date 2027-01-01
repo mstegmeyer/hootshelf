@@ -10,7 +10,6 @@ import { openFind } from "../find/open-find.ts";
 import { useIsCleared } from "../reading/clear-status.ts";
 import { placeNow, stillWanted } from "../reading/still-wanted.ts";
 import { useSession } from "../session/session.ts";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { useHeld } from "../sync/held.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
@@ -101,7 +100,6 @@ export function WantShelf() {
             waiting,
           }))}
           says="place"
-          onOpen={(bookId) => openBook(rootPath.journal, bookId)}
         />
       )}
     </JournalSection>

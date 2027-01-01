@@ -1,7 +1,7 @@
 import { formatPath } from "@hootshelf/core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { isDownloaded } from "../../data/downloads.ts";
 import { foundParts, type Where } from "../../data/find.ts";
 import type { LibraryItem } from "../../data/library.ts";
@@ -9,7 +9,7 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Chevron } from "../shell/chevron.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { titleFont } from "../shell/title-font.ts";
 
 /** One of the household's books: what it is, and where. */
@@ -27,31 +27,38 @@ export function BookHit({
   const place = useWhereText(item, where);
   const authors = item.authors.join(", ");
   return (
-    <Pressable
-      accessibilityRole="button"
+    <CoverLink
+      tab="find"
+      bookId={item.id}
       accessibilityLabel={[item.title, authors, place]
         .filter(Boolean)
         .join(", ")}
-      onPress={() => openBook(rootPath.find, item.id)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={styles.row}
+      pressedStyle={styles.pressed}
     >
-      <BookCover
-        id={item.id}
-        title={item.title}
-        authors={item.authors}
-        thumbnailUrl={item.thumbnailUrl}
-        size="spine"
-        width={44}
-      />
-      <View style={styles.text}>
-        <Marked style={styles.title} text={item.title} q={q} />
-        {authors !== "" && (
-          <Marked style={styles.detail} text={authors} q={q} />
-        )}
-        {place && <Text style={styles.detail}>{place}</Text>}
-      </View>
-      <Chevron direction="right" />
-    </Pressable>
+      {(source) => (
+        <>
+          {source(
+            <BookCover
+              id={item.id}
+              title={item.title}
+              authors={item.authors}
+              thumbnailUrl={item.thumbnailUrl}
+              size="spine"
+              width={44}
+            />,
+          )}
+          <View style={styles.text}>
+            <Marked style={styles.title} text={item.title} q={q} />
+            {authors !== "" && (
+              <Marked style={styles.detail} text={authors} q={q} />
+            )}
+            {place && <Text style={styles.detail}>{place}</Text>}
+          </View>
+          <Chevron direction="right" />
+        </>
+      )}
+    </CoverLink>
   );
 }
 

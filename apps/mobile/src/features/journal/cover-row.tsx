@@ -2,7 +2,6 @@ import type { ReadFormat } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -11,6 +10,7 @@ import {
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
@@ -46,13 +46,14 @@ const firstCovers = 7;
 export function CoverRow({
   books,
   says,
-  onOpen,
+  fromPage,
   onChange,
 }: {
   books: RowBook[];
   /** What a book's `line` is: a place may need two, a day leaves room for the author. */
   says: "place" | "day";
-  onOpen: (bookId: string) => void;
+  /** Whether the row is on a page above the Journal, see `openFromPage`. */
+  fromPage?: boolean;
   /** Changes one's own entry: a long press, and the same for a screen reader. */
   onChange?: (item: RowBook) => void;
 }) {
@@ -86,7 +87,7 @@ export function CoverRow({
           says={says}
           placeHeight={2 * textLine * fontScale}
           hasStars={hasStars}
-          onOpen={onOpen}
+          fromPage={fromPage}
           onChange={onChange}
         />
       )}
@@ -101,7 +102,7 @@ function CoverCell({
   says,
   placeHeight,
   hasStars,
-  onOpen,
+  fromPage,
   onChange,
 }: {
   item: RowBook;
@@ -111,7 +112,7 @@ function CoverCell({
   placeHeight: number;
   /** Whether any book of the row has stars, and each keeps a line for them. */
   hasStars: boolean;
-  onOpen: (bookId: string) => void;
+  fromPage?: boolean;
   onChange?: (item: RowBook) => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -123,8 +124,10 @@ function CoverCell({
   const authors = book.authors.join(", ");
   const isPlace = says === "place";
   return (
-    <Pressable
-      accessibilityRole="button"
+    <CoverLink
+      tab="journal"
+      bookId={book.id}
+      fromPage={fromPage}
       accessibilityLabel={[
         book.title,
         authors,
@@ -139,57 +142,65 @@ function CoverCell({
         change && [{ name: changeLabel, label: changeLabel }]
       }
       onAccessibilityAction={change && (() => change())}
-      onPress={() => onOpen(book.id)}
       onLongPress={change}
-      style={({ pressed }) => [
-        styles.cell,
-        { width },
-        pressed && styles.pressed,
-      ]}
+      style={[styles.cell, { width }]}
+      pressedStyle={styles.pressed}
     >
-      <BookCover
-        id={book.id}
-        title={book.title}
-        authors={book.authors}
-        thumbnailUrl={book.thumbnailUrl}
-        size="grid"
-        width={coverWidth}
-      >
-        {waiting && <WaitingMark iconOnly />}
-        {(format === "ebook" || format === "audiobook") && (
-          <View style={styles.badge}>
-            <FormatSymbol format={format} size={13} color={colors.onInk} />
+      {(source) => (
+        <>
+          {source(
+            <BookCover
+              id={book.id}
+              title={book.title}
+              authors={book.authors}
+              thumbnailUrl={book.thumbnailUrl}
+              size="grid"
+              width={coverWidth}
+            >
+              {waiting && <WaitingMark iconOnly />}
+              {(format === "ebook" || format === "audiobook") && (
+                <View style={styles.badge}>
+                  <FormatSymbol
+                    format={format}
+                    size={13}
+                    color={colors.onInk}
+                  />
+                </View>
+              )}
+            </BookCover>,
+          )}
+          <View style={styles.heading}>
+            {/* Two lines for any title; a short one leaves the second to the author. */}
+            <Text style={styles.title}>{" \n "}</Text>
+            <View style={styles.over}>
+              <Text style={styles.title} numberOfLines={2}>
+                {book.title}
+              </Text>
+              {!isPlace && (
+                <Text style={styles.line} numberOfLines={1}>
+                  {authors}
+                </Text>
+              )}
+            </View>
           </View>
-        )}
-      </BookCover>
-      <View style={styles.heading}>
-        {/* Two lines for any title; a short one leaves the second to the author. */}
-        <Text style={styles.title}>{" \n "}</Text>
-        <View style={styles.over}>
-          <Text style={styles.title} numberOfLines={2}>
-            {book.title}
-          </Text>
-          {!isPlace && (
-            <Text style={styles.line} numberOfLines={1}>
-              {authors}
+          {line !== null && (
+            <Text
+              style={[styles.line, isPlace && { minHeight: placeHeight }]}
+              numberOfLines={isPlace ? 2 : 1}
+            >
+              {line}
             </Text>
           )}
-        </View>
-      </View>
-      {line !== null && (
-        <Text
-          style={[styles.line, isPlace && { minHeight: placeHeight }]}
-          numberOfLines={isPlace ? 2 : 1}
-        >
-          {line}
-        </Text>
+          {hasStars && (
+            <Text style={styles.stars} numberOfLines={1} adjustsFontSizeToFit>
+              {rating == null
+                ? " "
+                : "★".repeat(rating) + "☆".repeat(5 - rating)}
+            </Text>
+          )}
+        </>
       )}
-      {hasStars && (
-        <Text style={styles.stars} numberOfLines={1} adjustsFontSizeToFit>
-          {rating == null ? " " : "★".repeat(rating) + "☆".repeat(5 - rating)}
-        </Text>
-      )}
-    </Pressable>
+    </CoverLink>
   );
 }
 

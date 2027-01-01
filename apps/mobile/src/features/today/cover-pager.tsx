@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   type SharedValue,
   useAnimatedReaction,
@@ -12,6 +12,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import type { ReadingItem } from "../../data/reading.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { pagerPlace } from "./pager-math.ts";
 
 const coverWidth = 134;
@@ -31,7 +32,6 @@ export function CoverPager({
   width,
   x,
   onIndex,
-  onOpen,
 }: {
   items: ReadingItem[];
   index: number;
@@ -40,7 +40,6 @@ export function CoverPager({
   width: number;
   x: SharedValue<number>;
   onIndex: (index: number) => void;
-  onOpen: (bookId: string) => void;
 }) {
   const { t } = useTranslation("today");
   const scroll = useRef<Animated.ScrollView>(null);
@@ -138,16 +137,20 @@ export function CoverPager({
             <Slide key={item.id} at={at} x={x}>
               {/* With a dozen books only those near the middle are drawn. */}
               {Math.abs(at - index) <= 2 && (
-                <Pressable onPress={() => onOpen(item.book.id)}>
-                  <BookCover
-                    id={item.book.id}
-                    title={item.book.title}
-                    authors={item.book.authors}
-                    thumbnailUrl={item.book.thumbnailUrl}
-                    size="page"
-                    width={coverWidth}
-                  />
-                </Pressable>
+                <CoverLink tab="today" bookId={item.book.id}>
+                  {(source) =>
+                    source(
+                      <BookCover
+                        id={item.book.id}
+                        title={item.book.title}
+                        authors={item.book.authors}
+                        thumbnailUrl={item.book.thumbnailUrl}
+                        size="page"
+                        width={coverWidth}
+                      />,
+                    )
+                  }
+                </CoverLink>
               )}
             </Slide>
           ))}

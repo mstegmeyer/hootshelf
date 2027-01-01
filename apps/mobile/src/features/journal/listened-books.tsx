@@ -1,12 +1,12 @@
 import { latestListened } from "@hootshelf/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { Statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { JournalSection } from "./journal-section.tsx";
 
@@ -97,33 +97,36 @@ function ListenedRow({
   ];
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <CoverLink
+      tab="journal"
+      bookId={book.id}
       accessibilityLabel={[book.title, ...lines].join(", ")}
-      onPress={() => openBook(rootPath.journal, book.id)}
-      style={({ pressed }) => [
-        styles.row,
-        !isFirst && styles.line,
-        pressed && styles.pressed,
-      ]}
+      style={[styles.row, !isFirst && styles.line]}
+      pressedStyle={styles.pressed}
     >
-      <BookCover
-        id={book.id}
-        title={book.title}
-        authors={book.authors}
-        thumbnailUrl={book.thumbnailUrl}
-        size="spine"
-        width={48}
-      />
-      <View style={styles.texts}>
-        <Text style={styles.title}>{book.title}</Text>
-        {lines.map((line) => (
-          <Text key={line} style={styles.text}>
-            {line}
-          </Text>
-        ))}
-      </View>
-    </Pressable>
+      {(source) => (
+        <>
+          {source(
+            <BookCover
+              id={book.id}
+              title={book.title}
+              authors={book.authors}
+              thumbnailUrl={book.thumbnailUrl}
+              size="spine"
+              width={48}
+            />,
+          )}
+          <View style={styles.texts}>
+            <Text style={styles.title}>{book.title}</Text>
+            {lines.map((line) => (
+              <Text key={line} style={styles.text}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        </>
+      )}
+    </CoverLink>
   );
 }
 

@@ -27,12 +27,11 @@ import { useLoanRefusal } from "../loans/refusal.ts";
 import { useReturnLoan } from "../loans/return-button.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useCard } from "../shell/card.ts";
-import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { CoverLink } from "../shell/cover-link.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
-import { openFromPage } from "../shell/open-from-page.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { takeBackMoreTime, useGivenTime } from "../today/more-time.ts";
@@ -42,12 +41,6 @@ import { type CardBox, keptLoans, useKeptLoans } from "./open-loans.ts";
 
 const avatarSize = 62;
 const coverWidth = 56;
-
-const openFrom: Record<CardBox, (bookId: string) => void> = {
-  people: (id) => openBook(rootPath.people, id),
-  person: (id) => openFromPage("people", id),
-  today: (id) => openBook(rootPath.today, id),
-};
 
 /** What a card says under "Lena has Dune", and after the book is back. */
 function useWords(
@@ -263,21 +256,28 @@ export function LoanCard({
                 />
               </View>
               <View style={styles.beside}>{!textBelow && text}</View>
-              <Pressable
-                accessibilityRole="button"
+              <CoverLink
+                tab={box === "today" ? "today" : "people"}
+                bookId={loan.book.id}
+                fromPage={box === "person"}
+                // Only on Today does the cover travel.
+                zoom={box === "today"}
                 accessibilityLabel={loan.book.title}
-                onPress={() => openFrom[box](loan.book.id)}
-                style={({ pressed }) => pressed && styles.pressed}
+                pressedStyle={styles.pressed}
               >
-                <BookCover
-                  id={loan.book.id}
-                  title={loan.book.title}
-                  authors={loan.book.authors}
-                  thumbnailUrl={loan.book.thumbnailUrl}
-                  size="small"
-                  width={coverWidth}
-                />
-              </Pressable>
+                {(source) =>
+                  source(
+                    <BookCover
+                      id={loan.book.id}
+                      title={loan.book.title}
+                      authors={loan.book.authors}
+                      thumbnailUrl={loan.book.thumbnailUrl}
+                      size="small"
+                      width={coverWidth}
+                    />,
+                  )
+                }
+              </CoverLink>
             </View>
             {textBelow && text}
             {/* Given back they keep their room unseen, so that "Undo" stays

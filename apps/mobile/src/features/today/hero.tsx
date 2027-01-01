@@ -140,7 +140,6 @@ export function Hero({
             width={width}
             x={x}
             onIndex={onIndex}
-            onOpen={(bookId) => openBook(rootPath.today, bookId)}
           />
           <OpenedBook
             key={item.id}
