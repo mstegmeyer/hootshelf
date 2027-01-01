@@ -79,6 +79,10 @@ export default {
     dayInFuture: "La date ne peut pas être dans le futur.",
     retry: "Réessayer",
     pageTitle: "Une erreur s’est produite",
+    pageFailed: "Impossible d’ouvrir « {{page}} »",
+    thisPageFailed: "Impossible d’ouvrir cette page",
+    pageFailedText:
+      "Vos livres vont bien. C’est cette page qui a fait une erreur.",
     notFoundTitle: "Page introuvable",
     notFoundText: "La page que vous cherchez n’existe pas.",
     backToLibrary: "Retour à la bibliothèque",

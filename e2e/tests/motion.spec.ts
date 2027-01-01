@@ -825,20 +825,18 @@ test("a page takes clicks while a cover is still on its way there", async ({
   const back = await holdPageChange(page);
   await page.goBack();
   await back.held;
-  // Bars stay in front of the cover.
-  if (isMobile) {
-    const cutOff = await page.evaluate(() => {
-      const { clipPath } = getComputedStyle(
-        document.documentElement,
-        "::view-transition",
-      );
-      return Math.max(...(clipPath.match(/[\d.]+/g) ?? []).map(Number));
-    });
-    const bar = await page
-      .getByRole("navigation", { name: "Main" })
-      .evaluate((bar) => bar.getBoundingClientRect().height);
-    expect(cutOff).toBeCloseTo(bar, 0);
-  }
+  // The cover stays on the page's sheet, behind what stands around it.
+  const cutOff = await page.evaluate(() => {
+    const { clipPath } = getComputedStyle(
+      document.documentElement,
+      "::view-transition",
+    );
+    return (clipPath.match(/[\d.]+/g) ?? []).map(Number);
+  });
+  const bar = await page
+    .getByRole("navigation", { name: "Main" })
+    .evaluate((bar) => innerHeight - bar.getBoundingClientRect().top);
+  expect(cutOff).toEqual(isMobile ? [0, 0, bar] : [10, 10, 10, 244]);
   const other = await middle(bookLink(page, "Dune"));
   await page.mouse.click(other.x, other.y);
   await expect(heading(page, "Dune")).toBeVisible();

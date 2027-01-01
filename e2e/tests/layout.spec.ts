@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
+  admin,
   createMember,
   expect,
   setLanguage,
@@ -11,26 +12,103 @@ import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
 import { finishBook, signIn, today } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
-test("the tab bar replaces the sidebar at phone size", async ({
+test("the bottom bar replaces the rail at phone size", async ({
   page,
   isMobile,
 }) => {
   await setupAdmin(page);
   await page.goto("/library");
-  const nav = page.getByRole("navigation");
+  const nav = page.getByRole("navigation", { name: "Main" });
   const addBook = nav.getByRole("link", { name: "Add book" });
+  const entry = (name: string) => nav.getByRole("link", { name, exact: true });
+  const account = nav.getByRole("button", { name: /^Account: / });
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const bar = await nav.boundingBox();
 
+  await expect(entry("Library")).toHaveAttribute("aria-current", "page");
   if (isMobile) {
-    await expect(addBook).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Locations" })).toHaveCount(0);
+    // A card that floats 10 px from the edges.
+    expect(bar).toMatchObject({ x: 10, width: width - 20 });
+    expect((bar?.y ?? 0) + (bar?.height ?? 0)).toBe(height - 10);
+    for (const name of ["Library", "Reading", "Loans", "Statistics"])
+      expect((await entry(name).boundingBox())?.height).toBe(52);
+    expect(await addBook.boundingBox()).toMatchObject({
+      width: 52,
+      height: 52,
+    });
+    await expect(nav.getByRole("link")).toHaveCount(5);
     await expect(nav.getByText("Add book")).toHaveCount(0);
+    await expect(account).toHaveCount(0);
   } else {
-    await expect(nav.getByRole("link", { name: "Locations" })).toBeVisible();
+    expect(bar).toMatchObject({ x: 0, y: 0, width: 244, height });
+    expect((await entry("Locations").boundingBox())?.height).toBe(44);
     await expect(nav.getByText("Add book")).toBeVisible();
+    await expect(account).toContainText(admin.name);
+    const main = await page.getByRole("main").boundingBox();
+    expect(main).toMatchObject({ x: 244, width: width - 244 - 10 });
   }
+
+  await entry("Loans").click();
+  await expect(entry("Loans")).toHaveAttribute("aria-current", "page");
+  await expect(entry("Library")).not.toHaveAttribute("aria-current");
+  await page.goto("/settings");
+  await expect(nav.locator("[aria-current]")).toHaveCount(0);
 
   await addBook.click();
   await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
+});
+
+test("Windows contrast mode shows the current entry of the menu", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "only Windows has it");
+  await setupAdmin(page);
+  await page.emulateMedia({ forcedColors: "active" });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/library");
+    const loans = page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Loans" });
+    const picture = async () => {
+      await page.mouse.move(700, 300);
+      const taken = await loans.screenshot({ animations: "disabled" });
+      return taken.toString("base64");
+    };
+    const idle = await picture();
+    await loans.click();
+    await expect(loans).toHaveAttribute("aria-current", "page");
+    await expect.poll(async () => (await picture()) === idle).toBe(false);
+  }
+});
+
+test("the edges around the page's sheet take no click and are not printed", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "on phones the page fills the window");
+  await setupAdmin(page);
+  for (let i = 10; i < 40; i++) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  await page.goto("/library");
+  await expect(page.getByRole("link", { name: /Book 39/ })).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 300));
+  const at = (y: number) =>
+    page.evaluate(
+      (y) => Boolean(document.elementFromPoint(700, y)?.closest("main")),
+      y,
+    );
+  expect([await at(5), await at(300), await at(715)]).toEqual([
+    true,
+    true,
+    true,
+  ]);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  expect((await page.getByRole("main").boundingBox())?.x).toBe(0);
 });
 
 // The browser drops a click whose press and release miss each other because

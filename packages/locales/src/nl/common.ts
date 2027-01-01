@@ -79,6 +79,10 @@ export default {
     dayInFuture: "De datum mag niet in de toekomst liggen.",
     retry: "Opnieuw proberen",
     pageTitle: "Er ging iets mis",
+    pageFailed: "“{{page}}” kan niet worden geopend",
+    thisPageFailed: "Deze pagina kan niet worden geopend",
+    pageFailedText:
+      "Met je boeken is niets aan de hand. Deze pagina maakte een fout.",
     notFoundTitle: "Pagina niet gevonden",
     notFoundText: "De pagina die je zoekt, bestaat niet.",
     backToLibrary: "Terug naar de bibliotheek",

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import {
   admin,
@@ -46,15 +47,66 @@ test("unsafe external redirect query on /login is ignored", async ({
   await expect(page).toHaveURL(/\/library$/);
 });
 
-test("unknown routes render the localized 404 fallback", async ({ page }) => {
+const menu = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+test("an unknown address says so beside the menu", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/does-not-exist");
 
   await expect(
-    page.getByRole("heading", { name: "Page not found" }),
+    page.getByRole("main").getByRole("heading", { name: "Page not found" }),
   ).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(menu(page)).toBeVisible();
   await page.getByRole("link", { name: "Back to the library" }).click();
   await expect(page).toHaveURL(/\/library$/);
+});
+
+test("a page that breaks keeps the menu, and opens when it is tried again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const request = "**/api/v1/users/default-language";
+  await page.route(request, (route) =>
+    route.fulfill({
+      status: 400,
+      json: { error: { code: "bad_request", message: "broken" } },
+    }),
+  );
+  await page.goto("/settings/users");
+
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "This page could not be opened" }),
+  ).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveText(
+    "Your books are fine. This page made a mistake.",
+  );
+  await expect(main).toHaveCount(1);
+  await expect(menu(page)).toBeVisible();
+
+  await page.unroute(request);
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    main.getByRole("heading", { name: "Users", exact: true }),
+  ).toBeVisible();
+});
+
+test("a broken page of the menu is called by its name", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  // An answer that the page cannot read, which is a mistake of its own.
+  await page.route("**/api/v1/loans/lent?*", (route) =>
+    route.fulfill({ json: { items: [null], nextCursor: null } }),
+  );
+  await menu(page).getByRole("link", { name: "Loans" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Loans could not be opened" }),
+  ).toBeVisible();
+  await menu(page).getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
 
 test("opening Add book preserves library filters and current route", async ({

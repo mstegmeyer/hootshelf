@@ -79,6 +79,10 @@ export default {
     dayInFuture: "Ein Tag darf nicht in der Zukunft liegen.",
     retry: "Erneut versuchen",
     pageTitle: "Etwas ist schiefgelaufen",
+    pageFailed: "„{{page}}“ lässt sich nicht öffnen",
+    thisPageFailed: "Diese Seite lässt sich nicht öffnen",
+    pageFailedText:
+      "Deinen Büchern ist nichts passiert. Diese Seite hat einen Fehler gemacht.",
     notFoundTitle: "Seite nicht gefunden",
     notFoundText: "Die gesuchte Seite gibt es nicht.",
     backToLibrary: "Zurück zur Bibliothek",

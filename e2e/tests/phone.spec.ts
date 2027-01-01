@@ -110,6 +110,8 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   });
   await setStatus(page.request, book.id, "reading");
   await page.goto(`/books/${book.id}`);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  expect(await safeAreasOf(menu.locator(".."))).toEqual(["bottom"]);
 
   await page.getByRole("button", { name: "Update progress" }).click();
   const sheet = page.getByRole("dialog", { name: "Update progress" });

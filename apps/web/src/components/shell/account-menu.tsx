@@ -5,14 +5,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import {
-  ChevronsUpDown,
-  Heart,
-  LogOut,
-  MapPin,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Heart, LogOut, MapPin, Settings, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
@@ -56,8 +49,8 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
   );
 }
 
-/** The account menu: a full-width row in the sidebar, an avatar at phone width. */
-export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
+/** The account menu: a full-width row in the rail, an avatar at phone width. */
+export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
   const { t } = useTranslation(["common", "settings", "support"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const { data: members } = useQuery(membersQuery);
@@ -104,22 +97,21 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
       <DropdownMenuTrigger
         aria-label={t("account.menu", { name })}
         className={
-          variant === "sidebar"
-            ? "flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-full px-2 text-left font-medium text-sm text-white hover:bg-white/7"
+          variant === "rail"
+            ? "flex h-11 w-full cursor-pointer items-center gap-[11px] rounded-[13px] px-2 text-left font-semibold text-white hover:bg-white/10 forced-colors:border"
             : "flex size-11 cursor-pointer items-center justify-end"
         }
       >
-        {variant === "sidebar" ? (
+        {variant === "rail" ? (
           <>
             <Avatar name={name} size="sm" />
             <span className="flex-1 truncate">{name}</span>
-            <ChevronsUpDown aria-hidden size={16} className="text-white/70" />
           </>
         ) : (
           <Avatar name={name} size="md" />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={variant === "sidebar" ? "start" : "end"}>
+      <DropdownMenuContent align={variant === "rail" ? "start" : "end"}>
         <DropdownMenuLabel>{t("account.appearance")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={theme}
@@ -142,7 +134,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {/* The tab bar has no room for Household or Locations, so on phones they are here. */}
+        {/* The bottom bar has no room for Household or Locations, so on phones they are here. */}
         {variant === "avatar" && hasHousehold && (
           <DropdownMenuItem asChild>
             <Link to="/household">

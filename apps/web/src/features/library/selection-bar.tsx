@@ -25,7 +25,7 @@ type Dialogs = "move" | "genre" | "remove" | null;
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move…",
- * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the tab bar and
+ * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the menu and
  * the player bar; Escape leaves selection mode as Cancel does.
  */
 export function SelectionBar({
@@ -87,7 +87,7 @@ export function SelectionBar({
       <section
         ref={bar}
         aria-label={t("selection.bar")}
-        className="fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-3 md:left-[232px] md:px-10"
+        className="fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-2.5 md:right-(--sheet-right) md:left-(--sheet-left)"
       >
         <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float forced-colors:border [--focus:var(--color-on-ink)]">
           <p

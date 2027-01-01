@@ -39,10 +39,10 @@ const selectedDefault = "text-ink";
 const idleDefault = "text-ink-muted hover:text-ink disabled:text-control";
 
 /**
- * Lies under the chosen segment. There it is a new one after each choice,
- * which comes from the segment chosen before.
+ * Lies under the chosen segment, or the current entry of a menu. There it is a
+ * new one after each choice, which comes from the one chosen before.
  */
-function Thumb({
+export function Thumb({
   last,
   className,
 }: {

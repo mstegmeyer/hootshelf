@@ -444,7 +444,13 @@
   --dock: 0px;
   --bar: 0px;
   --toast: 0px;
-  /* The Tab key leads to nothing that is hidden there. */
+  /* From the edges of the window to the page's sheet, which fills it on phones. */
+  --sheet-top: env(safe-area-inset-top);
+  --sheet-right: 0px;
+  --sheet-bottom: 0px;
+  --sheet-left: 0px;
+  /* The Tab key leads to nothing that is hidden at the edges. */
+  scroll-padding-top: calc(var(--sheet-top) + 12px);
   scroll-padding-bottom: calc(var(--dock) + var(--bar) + var(--toast) + 12px);
 
   /* As long as `--d-settle`, which reduced motion cuts: here nothing moves. */
@@ -457,13 +463,26 @@
   }
 }
 
+/* Beside the rail. Printed, the page has the paper to itself. */
+@media screen and (width >= 48rem) {
+  :root {
+    --sheet-top: max(10px, env(safe-area-inset-top));
+    --sheet-right: max(10px, env(safe-area-inset-right));
+    --sheet-bottom: max(10px, env(safe-area-inset-bottom));
+    --sheet-left: calc(244px + env(safe-area-inset-left));
+  }
+}
+
 /*
  * From one page to the next: the old page fades away over the new one
  * (`page-transition.ts`), and the cover that was pressed moves to its place
- * there (`travelling-cover.ts`), both below the bars at the edges.
+ * there (`travelling-cover.ts`), both on the page's sheet and below what stands
+ * at the bottom of the window.
  */
 ::view-transition {
-  clip-path: inset(env(safe-area-inset-top) 0 var(--dock));
+  clip-path: inset(
+    var(--sheet-top) var(--sheet-right) var(--dock) var(--sheet-left)
+  );
   pointer-events: none;
 }
 :root[data-arrived] {
@@ -521,6 +540,11 @@
 @layer base {
   body {
     @apply bg-ground font-sans text-[0.9375rem] text-ink leading-normal antialiased;
+  }
+
+  /* Behind the whole window, since it shows where a browser scrolls past the end. */
+  body:has(#main) {
+    @apply bg-surface;
   }
 
   a {

@@ -16,10 +16,11 @@ import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { ToastProvider, ToastViewport } from "../ui/toast";
+import { BottomBar } from "./bottom-bar";
 import { useDock } from "./dock";
+import { InShellContext } from "./error-states";
+import { Rail } from "./rail";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
-import { Sidebar } from "./sidebar";
-import { TabBar } from "./tab-bar";
 
 export function AppShell() {
   return (
@@ -139,7 +140,7 @@ function Shell() {
   }
 
   return (
-    <div className="min-h-dvh md:flex">
+    <>
       <a
         href="#main"
         className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-round focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-float focus:-outline-offset-4"
@@ -149,31 +150,36 @@ function Shell() {
       {/* Where the page scrolls under the status bar, keep it readable. */}
       <div
         aria-hidden
-        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground"
+        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground md:hidden"
       />
-      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 bg-[color-mix(in_srgb,var(--color-room),#000_16%)] [--focus:var(--color-white)] md:block">
-        <Sidebar />
-      </aside>
+      <Rail />
+      {/* The window scrolls, not the sheet: only the edges stand still over it. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed top-(--sheet-top) right-(--sheet-right) bottom-(--sheet-bottom) left-(--sheet-left) z-10 hidden rounded-sheet outline-[100px] outline-room md:block forced-colors:hidden print:hidden"
+      />
       <main
         id="main"
         tabIndex={-1}
-        className="min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--dock)+var(--bar)+var(--toast)+24px)] outline-none md:px-10 md:pt-8"
+        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--dock)+var(--bar)+var(--toast)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
       >
         <TranscriberLine />
-        <Outlet />
+        <InShellContext value={true}>
+          <Outlet />
+        </InShellContext>
       </main>
       <div
         ref={dock}
-        className="fixed inset-x-0 bottom-0 z-20 flex flex-col md:left-[232px]"
+        className="fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
       >
         <PlayerBar />
-        <TabBar />
+        <BottomBar />
       </div>
       {/* On phones a dialog is a sheet at the bottom with its buttons there, so
           while one is open the toast goes to the top instead of covering them. */}
       <ToastViewport
         ref={toast}
-        className="md:left-[232px] max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
+        className="md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
       <AddBookDialog
         open={search.add === true}
@@ -199,6 +205,6 @@ function Shell() {
           })
         }
       />
-    </div>
+    </>
   );
 }
