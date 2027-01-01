@@ -29,5 +29,5 @@ export function useNeeds() {
       .sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? "")),
   );
   const count = rows.filter(isThere).length;
-  return { rows, all, count, queries: [lent, borrowed] };
+  return { rows, all, count };
 }

@@ -201,24 +201,22 @@ test("borrowed books say who they are borrowed from", async ({ page }) => {
 });
 
 // What comes in above would push the buttons away from under a finger.
-for (const late of ["statistics", "loans/lent"]) {
-  test(`Today offers no tap until ${late} is there`, async ({ page }) => {
-    await setupAdmin(page);
-    await open(page, "Middlemarch", "2026-01-01");
-    const answer = Promise.withResolvers<void>();
-    await page.route(`**/api/v1/${late}?*`, async (route) => {
-      await answer.promise;
-      await route.continue();
-    });
-    await page.goto("/today");
-    const button = page.getByText("I finished it");
-    await expect(button).toBeAttached();
-    await expect(button).toBeHidden();
-
-    answer.resolve();
-    await expect(button).toBeVisible();
+test("Today offers no tap until the statistics are there", async ({ page }) => {
+  await setupAdmin(page);
+  await open(page, "Middlemarch", "2026-01-01");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/api/v1/statistics?*", async (route) => {
+    await answer.promise;
+    await route.continue();
   });
-}
+  await page.goto("/today");
+  const button = page.getByText("I finished it");
+  await expect(button).toBeAttached();
+  await expect(button).toBeHidden();
+
+  answer.resolve();
+  await expect(button).toBeVisible();
+});
 
 test("Today does not wait for statistics that fail", async ({ page }) => {
   await setupAdmin(page);

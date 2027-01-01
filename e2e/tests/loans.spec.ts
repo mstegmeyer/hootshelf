@@ -1098,11 +1098,12 @@ test("an entry deleted on the book page can be taken back in its row", async ({
   expect(await lentNow(page)).toHaveLength(1);
 });
 
-test("an entry deleted on Today can be taken back in its row", async ({
+test("an entry deleted behind Today's bell can be taken back in its row", async ({
   page,
 }) => {
   await lendDune(page, "2026-12-03");
   await page.goto("/today");
+  await button(page, "1 thing needs you").click();
   await chooseFor(page, lenasMenu, "Delete this entry");
   const undo = button(page, "Undo: Loan of “Dune” deleted");
   await expect(undo).toBeFocused();

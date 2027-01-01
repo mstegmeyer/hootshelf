@@ -27,7 +27,6 @@ import { Goal } from "./goal";
 import { Hero, NothingOpen } from "./hero";
 import { Lately, NewOnShelves, ReadingAtHome } from "./lately";
 import { NeedsBell } from "./needs";
-import { useNeeds } from "./use-needs";
 
 const chosenKey = "today.book";
 const besides = 5;
@@ -84,13 +83,12 @@ export function TodayPage() {
     ...statisticsQuery(userId, Number(today.slice(0, 4))),
     enabled: !!userId,
   });
-  const loans = useNeeds().queries;
   const summary = useQuery(summaryQuery);
   const isCleared = useIsCleared();
   const { has } = useHeld();
   // These push the buttons around when they come, and a tap at that moment
   // would be lost: nothing shows until all are there or have failed once.
-  const isSettling = [current, stats, summary, ...loans].some(
+  const isSettling = [current, stats, summary].some(
     (query) => query.isLoading && query.failureCount === 0,
   );
   const items = current.data?.items.filter(
