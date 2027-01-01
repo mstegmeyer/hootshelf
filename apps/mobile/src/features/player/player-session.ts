@@ -1,10 +1,10 @@
 import {
+  addSleep,
   chapterAt,
   markLeadMs,
   newerPlaceWaitMs,
   opensAt,
   placeAfterPause,
-  addSleep,
   type SleepChoice,
   type SleepTimer,
   sleepAfterMove,

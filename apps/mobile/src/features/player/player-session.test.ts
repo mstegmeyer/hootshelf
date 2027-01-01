@@ -3,8 +3,8 @@ import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { recordDownload } from "../../data/downloads.ts";
-import { positionToOpen } from "../../data/positions.ts";
 import { playerSettings } from "../../data/player-settings.ts";
+import { positionToOpen } from "../../data/positions.ts";
 import { getMyReading } from "../../data/reading.ts";
 import {
   audioChapter,

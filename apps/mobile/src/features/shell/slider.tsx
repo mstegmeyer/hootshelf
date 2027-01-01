@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { announceNow } from "./announce.tsx";
 import type { Palette } from "./palette.ts";
 import { valueAt as sliderValueAt, thumbGrip } from "./slider-math.ts";
 import { TouchHold } from "./touch-hold";
@@ -96,6 +97,14 @@ export function ReaderSlider({
     }),
   ).current;
 
+  // TalkBack, unlike VoiceOver, does not read the value it has changed.
+  const stepped = useRef(false);
+  useEffect(() => {
+    if (!stepped.current) return;
+    stepped.current = false;
+    announceNow(valueText);
+  }, [valueText]);
+
   const nudge = step ?? (max - min) / 50;
   const share = max > min ? (value - min) / (max - min) : 0;
   const clamped = Math.min(1, Math.max(0, share));
@@ -112,9 +121,9 @@ export function ReaderSlider({
         onAccessibilityAction={(event) => {
           const direction =
             event.nativeEvent.actionName === "increment" ? 1 : -1;
-          latest.current.onRelease(
-            Math.min(max, Math.max(min, value + direction * nudge)),
-          );
+          const next = Math.min(max, Math.max(min, value + direction * nudge));
+          stepped.current = process.env.EXPO_OS === "android" && next !== value;
+          latest.current.onRelease(next);
         }}
         onLayout={(event) => {
           touchWidth.current = event.nativeEvent.layout.width;
