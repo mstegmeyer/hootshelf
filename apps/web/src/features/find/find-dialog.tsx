@@ -223,13 +223,32 @@ export function FindProvider({ children }: { children: ReactNode }) {
  */
 function useFindEntry() {
   const router = useRouter();
-  const isOpen = useRouterState({
+  const isMarked = useRouterState({
     select: (state) => state.location.state.find === true,
   });
+  const opened = useRef(false);
+  const isOpen = isMarked && opened.current;
+  // The history outlives a reload, what was in the window does not.
+  useEffect(() => {
+    if (!isMarked || opened.current) return;
+    void router.navigate({
+      to: ".",
+      search: true,
+      hash: true,
+      state: (previous) => ({
+        ...previous,
+        find: undefined,
+        findCard: undefined,
+      }),
+      replace: true,
+      resetScroll: false,
+    });
+  }, [isMarked, router]);
   const isClosing = useRef(false);
   if (!isOpen) isClosing.current = false;
 
   const show = useCallback(async () => {
+    opened.current = true;
     if (router.history.location.state.find) return;
     await router.navigate({
       to: ".",

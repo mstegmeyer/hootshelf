@@ -728,3 +728,21 @@ test("a command that leads to this page adds no entry to the history", async ({
   await page.goBack();
   await expect(page).toHaveURL(/\/library$/);
 });
+
+test("after a reload the window stays closed, and Back does not open it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  const button = page.getByRole("button", { name: "Find or add" });
+  await button.click();
+  await option(page, "Enter a book by hand").click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toBeVisible();
+
+  await page.reload();
+  await expect(button).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+  await page.goBack();
+  await expect(button).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+});
