@@ -530,11 +530,17 @@
   --color-ink-muted: rgb(255 255 255 / 0.86);
   --color-accent: #9fe6c9;
   --color-accent-hover: #c4f0dd;
+  /* What is written on the ink or the accent, such as in the bar's bubble. */
+  --color-on-ink: var(--room);
+  --color-on-accent: var(--room);
   --color-surface: var(--room);
+  --color-raised: rgb(255 255 255 / 0.14);
   --color-border: rgb(255 255 255 / 0.25);
   --color-chip: rgb(255 255 255 / 0.14);
   --color-chip-hover: rgb(255 255 255 / 0.22);
   --color-danger: #ffc9c2;
+  --color-danger-tint: #5c1c17;
+  --color-danger-tint-hover: #70251e;
 }
 /* Two covers of Today's open books changing places. */
 ::view-transition-group(*.stage-cover) {
