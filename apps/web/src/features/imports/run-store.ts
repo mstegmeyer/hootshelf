@@ -165,7 +165,6 @@ export function useImportRun(kind: ImportKind) {
     subscribe,
     () => runs.get(kind)?.isStopped ?? false,
   );
-  const { t: tImports } = useTranslation("imports");
   useEffect(() => showOn(kind), [kind]);
   return {
     run,
@@ -191,7 +190,7 @@ export function useImportRun(kind: ImportKind) {
                     formatted: format.number(run.added),
                   }),
                 run.undecided > 0 &&
-                  tImports("groups.decision", {
+                  t("toDecide", {
                     count: run.undecided,
                     formatted: format.number(run.undecided),
                   }),

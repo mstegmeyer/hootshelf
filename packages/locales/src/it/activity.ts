@@ -18,6 +18,8 @@ export default {
   },
   more_one: "{{formatted}} in più",
   more_other: "{{formatted}} in più",
+  toDecide_one: "{{formatted}} da decidere",
+  toDecide_other: "{{formatted}} da decidere",
   newBooks_one: "{{formatted}} libro nuovo",
   newBooks_other: "{{formatted}} libri nuovi",
   ebooks_one: "{{formatted}} e-book",

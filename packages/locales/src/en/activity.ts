@@ -16,6 +16,8 @@ const activity = {
   },
   more_one: "{{formatted}} more",
   more_other: "{{formatted}} more",
+  toDecide_one: "{{formatted}} to decide",
+  toDecide_other: "{{formatted}} to decide",
   newBooks_one: "{{formatted}} new book",
   newBooks_other: "{{formatted}} new books",
   ebooks_one: "{{formatted}} e-book",
