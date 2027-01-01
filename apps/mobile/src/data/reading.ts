@@ -4,6 +4,7 @@
 // in reading.test.ts compare the two.
 
 import { shownReview, zoneShifts } from "@hootshelf/core";
+import * as queries from "@hootshelf/queries";
 import {
   and,
   asc,
@@ -18,7 +19,7 @@ import {
 } from "drizzle-orm";
 import type { InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
-import { coverUrls } from "./library.ts";
+import { coverUrls, source } from "./library.ts";
 import {
   book,
   bookFile,
@@ -48,6 +49,10 @@ export type MyReading = InferResponseType<
 >;
 export type HouseholdReading = InferResponseType<
   ReadingApi["books"][":bookId"]["household"]["$get"],
+  200
+>;
+export type NextBooks = InferResponseType<
+  ReadingApi["books"][":bookId"]["next"]["$get"],
   200
 >;
 export type HouseholdActivity = Omit<
@@ -366,6 +371,16 @@ export function getMyReading(
     borrowedFrom: lender,
   };
 }
+
+/** What the user could read after a book; null where the API answers 404. */
+export const nextBooks = (
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+): NextBooks | null =>
+  hasBook(db, bookId)
+    ? { items: queries.nextBooks(db, source, userId, bookId) }
+    : null;
 
 /**
  * The other household members' current status for a book, by name; null

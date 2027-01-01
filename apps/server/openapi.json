@@ -3325,6 +3325,76 @@
         "required": ["current", "earlier", "onWishlist", "borrowedFrom"],
         "type": "object"
       },
+      "NextBook": {
+        "properties": {
+          "audiobook": {
+            "type": "boolean"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bookId": {
+            "type": "string"
+          },
+          "borrowed": {
+            "description": "The household has the book on a borrowed loan now",
+            "type": "boolean"
+          },
+          "coverUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ebook": {
+            "type": "boolean"
+          },
+          "locationPath": {
+            "description": "Where the first available copy is; empty if not placed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "position": {
+            "description": "The book's number in its own series; null for none",
+            "nullable": true,
+            "type": "number"
+          },
+          "thumbnailUrl": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wanted": {
+            "description": "The book is on the user's list of books to read, which the next volume can be too",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "`series`: the next volume of the same series; `want`: on the user's list of books to read",
+            "enum": ["series", "want"],
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookId",
+          "title",
+          "authors",
+          "why",
+          "position",
+          "wanted",
+          "locationPath",
+          "ebook",
+          "audiobook",
+          "borrowed",
+          "coverUrl",
+          "thumbnailUrl"
+        ],
+        "type": "object"
+      },
       "PlayerSettings": {
         "description": "What the person has set; what is absent has its default",
         "properties": {
@@ -14549,6 +14619,94 @@
           }
         },
         "summary": "Other household members' current status for a book",
+        "tags": ["Reading"]
+      }
+    },
+    "/api/v1/reading/books/{bookId}/next": {
+      "get": {
+        "description": "At most four books that are within reach now: with a copy that is not lent, with a file, or borrowed. First the next volume of the book's series, the one with the lowest number above the book's that the user has neither read nor is reading. When every copy of that one is lent and it has no file, or the user abandoned it, no later one takes its place. A volume of which the household has no copy and no file and which it has not borrowed is passed over, whoever wants to read it. Books with the same number are editions of one volume, and one of them read is the volume read. Then the user's list of books to read, in its order. Empty when there is nothing to offer.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bookId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/NextBook"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The next volume first, then the wanted books"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "What the signed-in user could read after a book",
         "tags": ["Reading"]
       }
     },

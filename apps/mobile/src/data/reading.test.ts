@@ -13,6 +13,7 @@ import {
   listHouseholdCurrent,
   listHouseholdWishlists,
   listWanted,
+  nextBooks,
 } from "./reading.ts";
 import { copy, type LocalDb } from "./schema.ts";
 import {
@@ -283,6 +284,100 @@ describe("reading parity", () => {
     expect(getMyReading(db, admin.id, "unknown")).toBeNull();
   });
 
+  test("what could come next equals GET /reading/books/{id}/next for every user and book", async () => {
+    const { db, admin, member, namesake, books } = await setup();
+    for (const user of [admin, member, namesake]) {
+      for (const bookId of Object.values(books)) {
+        const remote = await ok(
+          user.api.reading.books[":bookId"].next.$get({ param: { bookId } }),
+        );
+        expect(nextBooks(db, user.id, bookId), bookId).toEqual(remote);
+      }
+    }
+    expect(nextBooks(db, admin.id, books.dune)?.items).toMatchObject([
+      { bookId: books.borrowed, why: "series", position: 1.5, borrowed: true },
+      { bookId: books.earthsea, why: "want", locationPath: ["Living room"] },
+    ]);
+    // Its only copy is lent.
+    expect(
+      nextBooks(db, member.id, books.borrowed)?.items.map((next) => next.why),
+    ).not.toContain("series");
+    expect(nextBooks(db, member.id, books.wanted)?.items[0]).toMatchObject({
+      bookId: books.dune,
+      why: "series",
+      wanted: true,
+      locationPath: ["Study"],
+      coverUrl: expect.stringMatching(/&c=/),
+    });
+
+    const res = await admin.api.reading.books[":bookId"].next.$get({
+      param: { bookId: "unknown" },
+    });
+    expect(res.status).toBe(404);
+    expect(nextBooks(db, admin.id, "unknown")).toBeNull();
+  });
+
+  test("the next volume is past one of which nothing is here, but never past a lent one, like the API", async () => {
+    const server = createTestApp();
+    const { admin, addMember } = await signInAdmin(server);
+    const ben = await addMember("Ben", "ben@example.com");
+    type NewBook = Parameters<Api["books"]["$post"]>[0]["json"];
+    const volume = (
+      seriesPosition: number,
+      ownership: Partial<NewBook>,
+      by = admin.api,
+    ) =>
+      ok(
+        by.books.$post({
+          json: {
+            title: `Volume ${seriesPosition}`,
+            authors: [],
+            seriesName: "Saga",
+            seriesPosition,
+            ...ownership,
+          },
+        }),
+      );
+    const first = await volume(1, { copy: {} });
+    await volume(2, { wantToRead: true }, ben.api);
+    await volume(3, {
+      borrowedFrom: { name: "Lena" },
+      borrowedOn: "2026-09-01",
+    });
+    const borrowed = await ok(admin.api.loans.borrowed.$get({ query: {} }));
+    await ok(
+      admin.api.loans[":id"].return.$post({
+        param: { id: borrowed.items[0]?.id ?? "" },
+        json: { endedOn: "2026-09-30" },
+      }),
+    );
+    const fourth = await volume(4, { copy: {} });
+    await volume(5, { copy: {} });
+    const both = async () => {
+      const db = localCopy();
+      await pullInto(db, admin.api);
+      const remote = await ok(
+        admin.api.reading.books[":bookId"].next.$get({
+          param: { bookId: first.id },
+        }),
+      );
+      expect(nextBooks(db, admin.id, first.id)).toEqual(remote);
+      return remote.items.map((next) => next.title);
+    };
+
+    expect(await both()).toEqual(["Volume 4"]);
+    await ok(
+      admin.api.loans.lent.$post({
+        json: {
+          copyId: fourth.copies[0]?.id ?? "",
+          contact: { name: "Tom" },
+          startedOn: "2026-11-01",
+        },
+      }),
+    );
+    expect(await both()).toEqual([]);
+  });
+
   test("the household's reading equals GET /reading/books/{id}/household", async () => {
     const { db, admin, member, namesake, books } = await setup();
     for (const user of [admin, member, namesake]) {
@@ -418,6 +513,11 @@ describe("wanted books in an order of their own", () => {
           ),
         );
       }
+      expect(nextBooks(db, person.id, zoo)).toEqual(
+        await ok(
+          reading.books[":bookId"].next.$get({ param: { bookId: zoo } }),
+        ),
+      );
       const wishlists = await ok(reading.household.wishlists.$get());
       expect(listHouseholdWishlists(db, person.id)).toEqual({
         items: wishlists.items.map(({ user, wishes }) => ({
@@ -433,6 +533,9 @@ describe("wanted books in an order of their own", () => {
       titles(listWanted(copyOf(mara), mara.id, reach).items);
     expect(ofMara("wishlist")).toEqual(["Ada", "Dune", "Momo", "Zoo"]);
     expect(ofMara("within")).toEqual(["Emma", "Quiz"]);
+    expect(
+      nextBooks(copyOf(mara), mara.id, zoo)?.items.map((next) => next.title),
+    ).toEqual(["Emma", "Quiz"]);
     expect(
       listHouseholdWishlists(copyOf(admin), admin.id).items.map((list) => [
         list.user.name,
@@ -514,6 +617,7 @@ describe("reading at the size of a real household", () => {
       (db: LocalDb) => listAbandoned(db, "user-1"),
       (db: LocalDb) => getMyReading(db, "user-1", "book-3"),
       (db: LocalDb) => householdReading(db, "user-1", "book-3"),
+      (db: LocalDb) => nextBooks(db, "user-1", "book-3"),
       (db: LocalDb) => listHouseholdActivity(db, "user-1"),
       (db: LocalDb) => listHouseholdActivity(db, "user-1", "Europe/Berlin"),
       (db: LocalDb) => listHouseholdCurrent(db, "user-1"),

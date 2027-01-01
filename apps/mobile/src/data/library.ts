@@ -53,7 +53,7 @@ export type LibraryQuery = Omit<
   "cursor" | "limit"
 >;
 
-const source: queries.LibrarySource = {
+export const source: queries.LibrarySource = {
   person: member,
   audioTrack,
   book,
