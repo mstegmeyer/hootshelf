@@ -56,6 +56,7 @@ export default defineConfig({
       "src/features/shell/action-word.test.ts",
       "src/features/shell/alerts.test.ts",
       "src/features/shell/announce.test.ts",
+      "src/features/shell/cover-zoom.test.ts",
       "src/features/shell/feel.test.ts",
       "src/features/shell/layout.test.ts",
       "src/features/shell/lingering.test.ts",
