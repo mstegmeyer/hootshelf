@@ -82,10 +82,18 @@ export default {
   readingProgress: "Lese ich · {{progress}} %",
   shown: "{{shown}} von {{total}} angezeigt",
   loadMore: "Mehr laden",
-  empty: "Deine Bibliothek ist leer.",
-  emptyHow:
-    "Gib eine ISBN ein, suche nach dem Titel oder scanne Barcodes mit der Handy-App.",
-  addFirst: "Füge dein erstes Buch hinzu",
+  begin: {
+    title: "Deine Regale warten",
+    search: "Ein Buch suchen",
+    searchNote: "Nach Titel, Autor oder ISBN",
+    scan: "Ein Regal scannen",
+    scanNote: "Mit der Handy-App",
+    ebooks: "E-Books mitbringen",
+    folder: "Aus einem Ordner oder aus Calibre",
+    upload: "Dateien hochladen",
+    waiting_one: "{{count}} E-Book wartet im Importordner.",
+    waiting_other: "{{count}} E-Books warten im Importordner.",
+  },
   emptyShelf: {
     title: "Dein Regal ist leer",
     scan: "Scanne dein erstes Buch",

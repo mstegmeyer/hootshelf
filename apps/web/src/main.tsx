@@ -90,6 +90,9 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// The "Get started" card of before is gone.
+localStorage.removeItem("library.gettingStarted");
+
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(

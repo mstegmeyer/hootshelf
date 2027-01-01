@@ -379,6 +379,7 @@ test("a read that is being cleared is not on the shelf, a book that leaves the l
 test("a year without books has its empty board", async ({ page }) => {
   await stopClock(page, december);
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   await expect(
     page.getByText(
@@ -756,6 +757,7 @@ test("the goal is set with steppers, and its removal can be undone", async ({
 }) => {
   await stopClock(page);
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   const now = new Date();
   await page.goto("/journal");
   await goals(page)
@@ -859,6 +861,7 @@ test("the goal's window takes its numbers from a fresh answer", async ({
 test("the goal's window says why it has no numbers", async ({ page }) => {
   await stopClock(page);
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   const set = goals(page).getByRole("button", { name: `Set a goal for` });
   await expect(set).toBeVisible();
@@ -1005,6 +1008,7 @@ test("a goal says how one stands, but is not behind in early January", async ({
 test("December plans the next year", async ({ page }) => {
   await stopClock(page, december);
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   await goals(page)
     .getByRole("button", { name: `Plan ${year + 1}` })
@@ -1215,6 +1219,7 @@ test("stopped books have their own list and can be picked up again", async ({
   page,
 }) => {
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/journal");
   await expect(strip(page)).toContainText("What would you like to read next?");
   const stopped = page.getByRole("button", { name: /^Stopped/ });

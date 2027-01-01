@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { EmptyState, PageHeader } from "../../components/shell/page-header";
+import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
@@ -29,7 +29,6 @@ import { LibraryLines } from "../transcripts/library-lines";
 import { ActiveFilters } from "./active-filters";
 import { BookGrid, BookList } from "./book-views";
 import { FilterPanel } from "./filter-panel";
-import { GettingStarted } from "./getting-started";
 import { useFilters } from "./library-filters";
 import { NothingFound } from "./nothing-found";
 import { knownBook, summaryQuery } from "./queries";
@@ -49,6 +48,7 @@ import { ShelvesView, useShelves } from "./shelves-view";
 import { SortMenu } from "./sort-menu";
 import { useFilteredBooks } from "./use-filtered-books";
 import { useLibrarySelection } from "./use-library-selection";
+import { WaysToBegin } from "./ways-to-begin";
 
 const viewKey = "library.view";
 
@@ -196,8 +196,6 @@ export function LibraryPage() {
         subtitlePending={!summary.data}
       />
 
-      <GettingStarted summary={summary.data} />
-
       {selectedSeries && (
         <SeriesHeading
           key={selectedSeries.id}
@@ -298,17 +296,7 @@ export function LibraryPage() {
             }}
           />
         ) : (
-          <EmptyState>
-            <p>{t("empty")}</p>
-            <p className="mt-1">{t("emptyHow")}</p>
-            <button
-              type="button"
-              onClick={() => find.open()}
-              className="mt-2 inline-block cursor-pointer font-semibold text-accent hover:text-accent-hover"
-            >
-              {t("addFirst")}
-            </button>
-          </EmptyState>
+          <WaysToBegin />
         ))}
 
       {onShelves ? (

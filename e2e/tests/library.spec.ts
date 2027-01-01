@@ -219,12 +219,11 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   // The catalogues' answer would draw the rows anew under the click.
   await page.route("**/api/v1/metadata/**", (route) => route.abort());
   await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
 
-  await page
-    .getByRole("button", { name: "Add your first book" })
-    .first()
-    .click();
+  await page.getByRole("button", { name: /^Search for a book/ }).click();
   const dialog = page.getByRole("dialog", { name: "Find or add" });
   await dialog.getByRole("combobox", { name: "Find or add" }).fill("Dune");
   await dialog.getByRole("option", { name: /by hand/ }).click();
@@ -1191,7 +1190,9 @@ test("a selection with a file asks before it is removed", async ({ page }) => {
   await expect(dialog).toContainText("Also removed: 2 copies and 1 e-book.");
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(toasts(page)).toContainText("Removed 2 books from the library.");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
 });
 
 test("the focus goes to Select when the bar of selected books goes", async ({
@@ -1251,7 +1252,9 @@ test("the rest of a long library loads when all the books shown are removed", as
   await expect(bar).toContainText("30 selected");
   await bar.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(listed(page)).toHaveCount(0);
-  await expect(page.getByText("Your library is empty.")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toHaveCount(0);
   more.resolve();
   await expect(listed(page)).toHaveText([/Book 1/]);
 });

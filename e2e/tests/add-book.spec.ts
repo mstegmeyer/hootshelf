@@ -198,7 +198,9 @@ test("a book borrowed from a new person is a loan, not in the library", async ({
   ).toBeVisible();
 
   await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
   await page.goto("/people");
   const lenas = page
     .getByRole("region", { name: /^Books that are away/ })
@@ -221,7 +223,9 @@ test("a book only on the wishlist is not in the library", async ({ page }) => {
   ).toBeVisible();
 
   await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
   await page.goto("/people");
   await page.getByRole("link", { name: "You 1 book" }).click();
   await expect(

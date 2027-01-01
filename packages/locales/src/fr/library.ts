@@ -82,10 +82,18 @@ export default {
   readingProgress: "En cours · {{progress}} %",
   shown: "{{shown}} sur {{total}} affichés",
   loadMore: "Charger plus",
-  empty: "Votre bibliothèque est vide.",
-  emptyHow:
-    "Saisissez un ISBN, cherchez par titre ou scannez les codes-barres avec l’application mobile.",
-  addFirst: "Ajouter un premier livre",
+  begin: {
+    title: "Vos étagères attendent",
+    search: "Chercher un livre",
+    searchNote: "Par titre, auteur ou ISBN",
+    scan: "Scanner une étagère",
+    scanNote: "Avec l’application mobile",
+    ebooks: "Apporter vos e-books",
+    folder: "D’un dossier ou de Calibre",
+    upload: "Importer les fichiers",
+    waiting_one: "{{count}} e-book attend dans le dossier d’import.",
+    waiting_other: "{{count}} e-books attendent dans le dossier d’import.",
+  },
   emptyShelf: {
     title: "Votre étagère est vide",
     scan: "Scannez votre premier livre",

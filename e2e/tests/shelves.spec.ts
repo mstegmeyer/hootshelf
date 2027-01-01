@@ -112,8 +112,6 @@ async function centre(page: Page, name: string) {
 
 /** Drags the book's spine with the mouse, or with a finger that rests first. */
 async function drag(page: Page, from: string, to: string, isMobile: boolean) {
-  // It is there late and pushes the shelves down.
-  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
   const spine = spineOn(page, from);
   await spine.scrollIntoViewIfNeeded();
   const box = await spine.boundingBox();
@@ -270,7 +268,6 @@ const held = (page: Page) => page.locator("body > [inert]");
 
 /** Takes Dune's spine in the study with the mouse and holds it over a shelf. */
 async function lift(page: Page, over: string) {
-  await expect(page.getByRole("region", { name: "Get started" })).toBeVisible();
   const box = await spineOn(page, "Study").boundingBox();
   if (!box) throw new Error("no spine");
   const end = await centre(page, over);

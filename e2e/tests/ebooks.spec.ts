@@ -361,7 +361,9 @@ test("an EPUB with the ISBN of a wishlist book moves it into the library", async
   });
   expect(res.status()).toBe(201);
   await page.goto("/library");
-  await expect(page.getByText("Your library is empty.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your shelves are waiting" }),
+  ).toBeVisible();
 
   const card = await uploadFiles(page, [
     epub({ title: "Fantastic Mr Fox", isbn: "9780140328721" }),

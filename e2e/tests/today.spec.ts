@@ -214,6 +214,7 @@ for (const late of ["statistics", "loans/lent"]) {
 
 test("Today does not wait for statistics that fail", async ({ page }) => {
   await setupAdmin(page);
+  await createBook(page, { title: "Emma", copy: {} });
   await page.route("**/api/v1/statistics?*", (route) =>
     route.fulfill({ status: 503 }),
   );

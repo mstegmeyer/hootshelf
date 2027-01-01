@@ -14,7 +14,6 @@ const userKeys = new Set([
   demoLanguageKey,
   "books.lastLocation",
   "books.lastLocations",
-  "library.gettingStarted",
   "player.open",
   "player.settings",
   "player.chosen",
