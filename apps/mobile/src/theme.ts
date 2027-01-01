@@ -131,7 +131,13 @@ export const darkColors: Colors = {
 /** How round things are. */
 export const corners = {
   card: process.env.EXPO_OS === "android" ? 24 : 20,
+  /** A field or a segmented control. */
   control: 12,
+  /**
+   * Half of the highest button with one line. A lower one is round too, and one
+   * whose label wraps keeps its words clear of the corners.
+   */
+  button: 27,
   /** The upper corners of a sheet that the app draws itself. */
   sheet: 26,
 };

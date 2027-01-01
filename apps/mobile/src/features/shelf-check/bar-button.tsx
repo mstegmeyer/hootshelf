@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text } from "react-native";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
@@ -60,7 +61,7 @@ const themedStyles = themed((colors) =>
       minHeight: 50,
       paddingVertical: 6,
       paddingHorizontal: 18,
-      borderRadius: 12,
+      borderRadius: corners.button,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",

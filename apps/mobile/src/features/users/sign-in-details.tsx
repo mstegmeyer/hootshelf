@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
@@ -198,7 +199,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       borderWidth: 1,
       borderColor: colors.control,
-      borderRadius: 10,
+      borderRadius: corners.button,
       backgroundColor: colors.surface,
       alignItems: "center",
       justifyContent: "center",

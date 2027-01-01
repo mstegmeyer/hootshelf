@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { AlertText } from "./announce.tsx";
 import { readableColumn, sheetMargin } from "./layout.ts";
@@ -292,7 +293,7 @@ const themedStyles = themed((colors) =>
       minHeight: 40,
       justifyContent: "center",
       paddingHorizontal: 12,
-      borderRadius: 8,
+      borderRadius: corners.button,
       backgroundColor: colors.border,
     },
     dateValue: { fontSize: 15, lineHeight: 20, color: colors.ink },

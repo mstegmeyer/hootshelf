@@ -169,7 +169,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 6,
       paddingHorizontal: 14,
       borderWidth: 1,
-      borderRadius: corners.control,
+      borderRadius: corners.button,
       alignItems: "center",
       justifyContent: "center",
     },

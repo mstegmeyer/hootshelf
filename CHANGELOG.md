@@ -33,6 +33,7 @@ Older versions are described on the
 - **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
 - **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
+- **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 
 ### App stores: English
 

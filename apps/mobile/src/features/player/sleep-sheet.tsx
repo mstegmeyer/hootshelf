@@ -13,6 +13,7 @@ import {
   saveOwnSleepMinutes,
 } from "../../data/sleep-minutes.ts";
 import { localDb } from "../../local-db.ts";
+import { corners } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
@@ -147,9 +148,9 @@ const themedStyles = themed((colors) =>
       minHeight: 52,
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 6,
+      paddingHorizontal: 10,
       paddingVertical: 6,
-      borderRadius: 14,
+      borderRadius: corners.button,
       backgroundColor: colors.accentTint,
     },
     presetLabel: {

@@ -22,6 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
 import { Ring } from "./ring.tsx";
@@ -345,7 +346,7 @@ const themedStyles = themed((colors) =>
       gap: 8,
       minHeight: 44,
       paddingHorizontal: 12,
-      borderRadius: 22,
+      borderRadius: corners.button,
     },
     pressed: { opacity: 0.6 },
     buttonLabel: { flexShrink: 1, fontSize: 15, fontWeight: "600" },

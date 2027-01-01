@@ -17,6 +17,7 @@ import {
   listHouseholdCurrent,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
+import { corners } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
@@ -558,7 +559,7 @@ const themedStyles = themed((colors) =>
       alignSelf: "center",
       paddingHorizontal: 18,
       paddingVertical: 10,
-      borderRadius: 10,
+      borderRadius: corners.button,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
       backgroundColor: colors.surface,
