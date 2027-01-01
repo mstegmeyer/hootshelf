@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
@@ -9,6 +9,7 @@ import {
 } from "../fixtures.ts";
 import { createContact, daysAgo, lendCopy, returnLoan } from "../loans.ts";
 import { finishBook, signIn, today } from "../reading.ts";
+import { dismissToast, toasts } from "../toast.ts";
 
 test("the tab bar replaces the sidebar at phone size", async ({
   page,
@@ -141,6 +142,155 @@ test("a Greek or Cyrillic name is in the system's font as a whole", async ({
   expect(await widthsIn("inherit")).toEqual(
     await widthsIn("system-ui, sans-serif"),
   );
+});
+
+const edgesOf = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return { top, bottom };
+  });
+
+for (const { width, text } of [
+  { width: 390, text: 100 },
+  { width: 1280, text: 100 },
+  { width: 390, text: 150 },
+  { width: 1280, text: 150 },
+]) {
+  test.describe(`at the bottom of the window, ${width} px wide, with text at ${text} %`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test("the page's end, a message and the selection bar keep clear of the player and each other", async ({
+      page,
+      audiobookDir,
+    }) => {
+      await page.addInitScript((text) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(`:root { font-size: ${text}% }`);
+        document.adoptedStyleSheets.push(sheet);
+      }, text);
+      await setupAdmin(page);
+      const book = await importAudiobook(page, audiobookDir, "Two Files", [
+        "01 one.mp3",
+        "02 two.mp3",
+      ]);
+      for (let i = 10; i < 26; i++) {
+        await createBook(page, { title: `Book ${i}`, copy: {} });
+      }
+      await page.goto(`/books/${book.id}`);
+      await page.getByRole("button", { name: "Listen", exact: true }).click();
+      const player = page.getByRole("region", { name: "Audiobook player" });
+      const looking = player.getByRole("button", { name: "Just looking" });
+      await expect(looking).toBeVisible();
+      // At its end the player would grow while it is being measured.
+      await player.getByRole("button", { name: "Pause" }).click();
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Library", exact: true })
+        .click();
+
+      const bar = page.getByRole("region", { name: "Selected books" });
+      const message = toasts(page).getByRole("listitem");
+      const select = page.getByRole("button", { name: "Select", exact: true });
+      const remove = async (title: string) => {
+        await select.click();
+        await page.getByRole("checkbox", { name: title }).check();
+        await bar.getByRole("button", { name: "Remove" }).click();
+        await expect(
+          message.getByRole("button", { name: "Undo" }),
+        ).toBeVisible();
+      };
+      const last = page.getByRole("link", { name: /Two Files/ });
+      // The page gets its room a frame after the message is there.
+      const expectClear = () =>
+        expect(async () => {
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+          const end = await edgesOf(last);
+          const said = await edgesOf(message);
+          expect(end.bottom).toBeGreaterThan(0);
+          expect(end.bottom).toBeLessThan(said.top);
+          expect(said.bottom).toBeLessThan((await edgesOf(player)).top);
+        }).toPass({ timeout: 3000 });
+
+      await remove("Book 10");
+      await expectClear();
+
+      await looking.click();
+      await expect(looking).toBeHidden();
+      await remove("Book 11");
+      await expectClear();
+
+      await select.click();
+      const { top, bottom } = await edgesOf(bar);
+      expect((await edgesOf(message)).bottom).toBeLessThan(top);
+      const above = (await edgesOf(player)).top;
+      expect(bottom).toBeLessThan(above);
+
+      // The player gives its room back.
+      await bar.getByRole("button", { name: "Cancel" }).click();
+      if (width < 768)
+        await player
+          .getByRole("button", { name: "Show the player controls" })
+          .click();
+      await page.getByRole("button", { name: "Close the player" }).click();
+      await expect(player).toBeHidden();
+      await select.click();
+      expect((await edgesOf(bar)).bottom).toBeGreaterThan(above);
+    });
+  });
+}
+
+test("the page's end stays where it is when a message leaves", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (let i = 10; i < 40; i++) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Book 39" }).check();
+  await page
+    .getByRole("region", { name: "Selected books" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" }),
+  ).toBeVisible();
+  const last = page.getByRole("link", { name: /Book 10/ });
+  const toTheEnd = () =>
+    page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await toTheEnd();
+  const { bottom } = await edgesOf(last);
+
+  await dismissToast(page);
+  expect((await edgesOf(last)).bottom).toBe(bottom);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        addEventListener("scroll", resolve, { once: true });
+        scrollBy(0, -200);
+      }),
+  );
+  await toTheEnd();
+  expect((await edgesOf(last)).bottom).toBeGreaterThan(bottom);
+});
+
+test("what gets the focus is not behind what stands at the bottom", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "only phones have a bar there without the player");
+  await setupAdmin(page);
+  for (let i = 10; i < 40; i++) {
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  }
+  await page.goto("/library");
+  const bar = page.getByRole("navigation", { name: "Main" });
+  for (const title of ["Book 30", "Book 25", "Book 20"]) {
+    const link = page.getByRole("link", { name: new RegExp(title) });
+    await link.focus();
+    expect((await edgesOf(link)).bottom).toBeLessThan((await edgesOf(bar)).top);
+  }
 });
 
 /** The phone page must fit its width: nothing may push it sideways. */

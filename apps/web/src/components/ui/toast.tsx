@@ -3,6 +3,7 @@ import { Toast as Primitive } from "radix-ui";
 import {
   createContext,
   type ReactNode,
+  type Ref,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -153,15 +154,22 @@ function CloseButton() {
   );
 }
 
-/** Where toasts appear: at the bottom centre, over the page. */
-export function ToastViewport({ className }: { className?: string }) {
+/** Where toasts appear: at the bottom centre, above what stands there. */
+export function ToastViewport({
+  ref,
+  className,
+}: {
+  ref?: Ref<HTMLOListElement>;
+  className?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Primitive.Viewport
+      ref={ref}
       label={t("toast.region")}
       className={cn(
         // One that leaves and the next one share a place.
-        "pointer-events-none fixed inset-x-0 z-[60] mx-auto grid w-full max-w-[480px] grid-cols-1 items-end p-4 outline-none *:[grid-area:1/1]",
+        "pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock)+var(--bar)+12px)] z-[60] mx-auto grid w-full max-w-[480px] grid-cols-1 items-end px-4 outline-none *:[grid-area:1/1]",
         className,
       )}
     />

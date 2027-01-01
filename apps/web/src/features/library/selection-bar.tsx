@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDock } from "../../components/shell/dock";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -11,10 +12,8 @@ import {
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { usePlayer } from "../audiobooks/player";
 import { useHoldBooks } from "../books/hold-removal";
 import { needsQuestion, type Removable } from "../books/removal";
 import { RemoveBooksDialog } from "../books/remove-books-dialog";
@@ -50,7 +49,7 @@ export function SelectionBar({
   onDone: () => void;
 }) {
   const { t } = useTranslation("library");
-  const { playing } = usePlayer();
+  const bar = useDock("bar");
   const holdBooks = useHoldBooks();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const selected = { bookIds, books, from };
@@ -86,14 +85,9 @@ export function SelectionBar({
   return (
     <>
       <section
-        data-selection-bar
+        ref={bar}
         aria-label={t("selection.bar")}
-        className={cn(
-          "fixed inset-x-0 z-30 px-3 md:left-[232px] md:px-10",
-          playing
-            ? "bottom-[calc(121px+max(env(safe-area-inset-bottom),8px))] md:bottom-[80px]"
-            : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
-        )}
+        className="fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-3 md:left-[232px] md:px-10"
       >
         <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float forced-colors:border [--focus:var(--color-on-ink)]">
           <p

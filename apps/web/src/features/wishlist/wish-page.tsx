@@ -15,7 +15,7 @@ export function WishPage({ token }: { token: string }) {
   return (
     <ToastProvider>
       <Wishlist token={token} />
-      <ToastViewport className="bottom-[env(safe-area-inset-bottom)]" />
+      <ToastViewport className="bottom-[calc(env(safe-area-inset-bottom)+16px)]" />
     </ToastProvider>
   );
 }

@@ -12,12 +12,11 @@ import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
 import { FormatQuestionProvider } from "../../features/reading/format-question";
 import { ReviewProvider } from "../../features/reading/review";
-import { useStartOffer } from "../../features/reading/start-bar";
 import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
-import { cn } from "../../lib/cn";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
 import { ToastProvider, ToastViewport } from "../ui/toast";
+import { useDock } from "./dock";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
@@ -121,21 +120,20 @@ function useShortcuts(enabled: boolean) {
 
 function Shell() {
   const { t } = useTranslation();
-  const { playing } = usePlayer();
-  // The player bar is higher while it offers to start the book.
-  const startOffered = useStartOffer(playing?.bookId).shown;
   const isReader = Boolean(
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
   useShortcuts(!isReader);
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
+  const dock = useDock("dock");
+  const toast = useDock("toast");
 
   if (isReader) {
     return (
       <>
         <Outlet />
-        <ToastViewport className="bottom-0" />
+        <ToastViewport />
       </>
     );
   }
@@ -159,39 +157,23 @@ function Shell() {
       <main
         id="main"
         tabIndex={-1}
-        className={cn(
-          "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] outline-none md:px-10 md:pt-8",
-          !playing
-            ? "pb-28 md:pb-12"
-            : startOffered
-              ? "pb-72 md:pb-56"
-              : "pb-44 md:pb-28",
-          "md:in-[body:has([data-read-along])]:mb-read-along",
-        )}
+        className="min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--dock)+var(--bar)+var(--toast)+24px)] outline-none md:px-10 md:pt-8"
       >
         <TranscriberLine />
         <Outlet />
       </main>
-      <div className="md:hidden">
+      <div
+        ref={dock}
+        className="fixed inset-x-0 bottom-0 z-20 flex flex-col md:left-[232px]"
+      >
+        <PlayerBar />
         <TabBar />
       </div>
-      <PlayerBar />
-      {/* Above the tab bar on phones and above the player bar while it shows.
-          On phones a dialog is a sheet at the bottom with its buttons there, so
+      {/* On phones a dialog is a sheet at the bottom with its buttons there, so
           while one is open the toast goes to the top instead of covering them. */}
       <ToastViewport
-        className={cn(
-          "md:left-[232px]",
-          !playing
-            ? "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0"
-            : startOffered
-              ? "bottom-[calc(223px+max(env(safe-area-inset-bottom),8px))] md:bottom-[182px]"
-              : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
-          "md:in-[body:has([data-read-along])]:mb-read-along",
-          // Above it in the longest language, or "Undo" would cover "Remove".
-          "in-[body:has([data-selection-bar])]:mb-36",
-          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start",
-        )}
+        ref={toast}
+        className="md:left-[232px] max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
       <AddBookDialog
         open={search.add === true}

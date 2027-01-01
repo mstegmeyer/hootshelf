@@ -398,9 +398,8 @@ function ReadAlongPanel({
     <section
       id={id}
       aria-label={t("readAlong.action")}
-      data-read-along
       onKeyDown={(event) => event.key === "Escape" && onClose(true)}
-      className="hidden h-read-along border-border border-b px-3 pt-2 md:block"
+      className="hidden h-[min(420px,50dvh)] border-border border-b px-3 pt-2 md:block"
     >
       <div className="mx-auto flex h-full max-w-[720px] flex-col">
         <div className="flex items-center justify-between gap-3 pl-[15px]">
@@ -628,7 +627,7 @@ function ListeningStartBar({ className }: { className?: string }) {
   );
 }
 
-/** The bar fixed at the bottom of every signed-in page while an audiobook is open. */
+/** The bar at the bottom of every signed-in page while an audiobook is open. */
 export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
   const { playing } = usePlayer();
@@ -637,8 +636,7 @@ export function PlayerBar() {
   return (
     <section
       aria-label={t("player.region")}
-      data-bar
-      className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
+      className="border-border border-t bg-surface"
     >
       <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
       <DesktopBar key={`bar ${playing.fileId}`} marks={marks} />

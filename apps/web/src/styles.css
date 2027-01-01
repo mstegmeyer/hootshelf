@@ -127,9 +127,6 @@
   --text-section--letter-spacing: -0.012em;
   --text-section--font-weight: 560;
 
-  /* The text above the player's controls; the page and the toasts keep clear of it. */
-  --spacing-read-along: min(420px, 50dvh);
-
   --font-sans:
     "Hanken Grotesk Variable", "Hanken Grotesk Stand-in", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
@@ -443,6 +440,13 @@
   --d-settle: 520ms;
   --d-quick: 160ms;
 
+  /* What stands at the bottom of the window, as `components/shell/dock.ts` measures it. */
+  --dock: 0px;
+  --bar: 0px;
+  --toast: 0px;
+  /* The Tab key leads to nothing that is hidden there. */
+  scroll-padding-bottom: calc(var(--dock) + var(--bar) + var(--toast) + 12px);
+
   /* As long as `--d-settle`, which reduced motion cuts: here nothing moves. */
   transition: --room 520ms var(--ease-settle);
 }
@@ -459,7 +463,7 @@
  * there (`travelling-cover.ts`), both below the bars at the edges.
  */
 ::view-transition {
-  clip-path: inset(env(safe-area-inset-top) 0 var(--bars));
+  clip-path: inset(env(safe-area-inset-top) 0 var(--dock));
   pointer-events: none;
 }
 :root[data-arrived] {

@@ -47,11 +47,5 @@ export function pageDeparts() {
  * the new one, but not over the bars, below which the pages go on.
  */
 export function pageArrives() {
-  const tops = [...document.querySelectorAll("[data-bar]")]
-    .map((bar) => bar.getBoundingClientRect())
-    .filter(({ height }) => height > 0)
-    .map(({ top }) => top);
-  const bars = innerHeight - Math.min(innerHeight, ...tops);
-  root().style.setProperty("--bars", `${bars}px`);
   root().setAttribute("data-arrived", "");
 }
