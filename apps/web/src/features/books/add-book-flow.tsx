@@ -87,6 +87,8 @@ export type Made = {
   borrowed?: boolean;
   loanId?: string;
   wished?: boolean;
+  /** The adding started it as "Reading". */
+  started?: boolean;
 };
 
 const nothing: Made = { newBook: false, copyIds: [] };
@@ -235,6 +237,7 @@ export function useAddBook({
           copyIds: book.copies.map((copy) => copy.id),
           borrowed: "borrowedFrom" in ownershipJson(chosen),
           wished: chosen.kind === "reading-list",
+          started: start,
         } satisfies Made as Made,
       };
     }
@@ -357,9 +360,13 @@ export function useAddBook({
     mutationFn: async (request: Save) => {
       const result = await add(request);
       // A new book is started by the request that creates it.
-      return start && request.kind === "match"
-        ? { ...result, statusKept: !(await startReading(request.match)) }
-        : result;
+      if (!start || request.kind !== "match") return result;
+      const started = await startReading(request.match);
+      return {
+        ...result,
+        statusKept: !started,
+        made: { ...result.made, started },
+      };
     },
     onSuccess: (result) => {
       const { bookId, title, statusKept } = result;

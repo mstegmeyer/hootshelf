@@ -542,3 +542,31 @@ test("a found ISBN is added on a card inside the window, and Undo removes it", a
   const books = await page.request.get("/api/v1/books");
   expect((await books.json()).items).toHaveLength(0);
 });
+
+test("Undo also removes the reading status the adding set", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, "9780140328721");
+  await option(page, /Fantastic Mr. Fox/)
+    .first()
+    .click();
+  await dialog(page).getByText("More", { exact: true }).click();
+  await dialog(page).getByRole("switch", { name: "I am reading it" }).click();
+  await dialog(page)
+    .getByRole("button", { name: "Add to your library" })
+    .click();
+  await expect(
+    dialog(page).getByRole("heading", {
+      name: "Fantastic Mr. Fox is in your library",
+    }),
+  ).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Undo" }).click();
+  await expect(
+    dialog(page).getByRole("button", { name: "Undone" }),
+  ).toBeVisible();
+
+  const books = await page.request.get("/api/v1/books");
+  expect((await books.json()).items).toHaveLength(0);
+});

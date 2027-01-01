@@ -7,7 +7,8 @@ export const canTakeBack = (made: Made) =>
   made.newBook ||
   made.copyIds.length > 0 ||
   made.loanId !== undefined ||
-  made.wished === true;
+  made.wished === true ||
+  made.started === true;
 
 /**
  * Removes what an adding made and nothing else. "kept" when something of it
@@ -18,16 +19,22 @@ export async function takeBack(
   made: Made,
 ): Promise<"gone" | "kept"> {
   let kept = false;
-  if (made.wished) {
+  const status = made.wished ? "want" : made.started ? "reading" : null;
+  if (status) {
     const param = { bookId };
     const { current } = await unwrap(
       api.reading.books[":bookId"].$get({ param }),
     );
-    if (current?.status === "want") {
+    // A page logged since would go with the read-through.
+    if (
+      current?.status === status &&
+      current.page === null &&
+      current.time === null
+    ) {
       await unwrap(
         api.reading.books[":bookId"].$delete({
           param,
-          query: { readingId: current.id, status: current.status },
+          query: { readingId: current.id, status },
         }),
       );
     } else if (current) kept = true;
