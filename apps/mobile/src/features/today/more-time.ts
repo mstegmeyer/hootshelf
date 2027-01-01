@@ -2,7 +2,9 @@ import { actionTimes, todayIso } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import type { LoanItem } from "../../data/loans.ts";
 import { editLoan, type RefusalCode } from "../../data/queue.ts";
-import { moreTime } from "../../data/today.ts";
+import { moreTime, stillGiven } from "../../data/today.ts";
+import { subscribe as onDataChange } from "../../data/version.ts";
+import { localDb } from "../../local-db.ts";
 import { keptLoans } from "../people/open-loans.ts";
 import { onSessionReset } from "../session/session.ts";
 import { clock } from "../shell/clock.ts";
@@ -10,8 +12,8 @@ import { isScreenReaderOn } from "../shell/screen-reader.ts";
 import { closingMs } from "../sync/held.ts";
 import { saveChange } from "../sync/save-change.ts";
 
-/** The due day each loan had before, while "Undo" is on offer on its card. */
-const given = new Map<string, { before: string | null }>();
+/** The loans whose card offers "Undo", with their due day before and since. */
+const given = new Map<string, { before: string | null; dueOn: string }>();
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const listener of listeners) listener();
@@ -36,13 +38,30 @@ function drop(loanId: string) {
   tell();
 }
 
+function end(loanId: string) {
+  drop(loanId);
+  keptLoans.today.release(loanId);
+}
+
+// Returned or put off elsewhere meanwhile, "Undo" would overwrite that.
+onDataChange(() => {
+  for (const [loanId, { dueOn }] of given) {
+    if (!stillGiven(localDb, loanId, dueOn)) end(loanId);
+  }
+});
+
+/** Leaving the page ends the offers, which with a screen reader never run out. */
+export function endOffers() {
+  for (const loanId of given.keys()) end(loanId);
+}
+
 /** Returns why the phone refused it, or null. */
 export function giveMoreTime(
   loan: LoanItem,
   weeks: 1 | 2 | 4,
 ): RefusalCode | null {
   const dueOn = moreTime(todayIso(), weeks);
-  const entry = { before: loan.dueOn };
+  const entry = { before: loan.dueOn, dueOn };
   // Kept first, or the card would be gone between the change and this.
   keptLoans.today.keep(loan.id);
   given.set(loan.id, entry);
@@ -67,12 +86,13 @@ export function giveMoreTime(
   return null;
 }
 
-export function takeBackMoreTime(loan: LoanItem) {
+/** Returns why the phone refused it, or null. */
+export function takeBackMoreTime(loan: LoanItem): RefusalCode | null {
   const entry = given.get(loan.id);
-  if (!entry) return;
-  saveChange((db, actor) =>
+  if (!entry) return null;
+  const refused = saveChange((db, actor) =>
     editLoan(db, actor, { loanId: loan.id, dueOn: entry.before }),
   );
-  drop(loan.id);
-  keptLoans.today.release(loan.id);
+  if (!refused) end(loan.id);
+  return refused;
 }

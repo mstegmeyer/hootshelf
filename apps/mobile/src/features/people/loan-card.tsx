@@ -16,6 +16,7 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { heldLoan, useLoanMenu, useShareReminder } from "../loans/loan-menu.ts";
+import { useLoanRefusal } from "../loans/refusal.ts";
 import { useReturnLoan } from "../loans/return-button.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useCard } from "../shell/card.ts";
@@ -25,6 +26,7 @@ import { HeldRow } from "../shell/held-row.tsx";
 import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { openFromPage } from "../shell/open-from-page.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
 import { takeBackMoreTime, useGivenTime } from "../today/more-time.ts";
 import { Avatar } from "./avatar.tsx";
@@ -132,6 +134,7 @@ export function LoanCard({
   const { fontScale } = useWindowDimensions();
   const openMenu = useLoanMenu();
   const remind = useShareReminder();
+  const refusalMessage = useLoanRefusal("edit");
   const given = useGivenTime(loan.id);
   const words = useWords(loan, daysLate, box, given !== undefined);
   const isToday = box === "today";
@@ -290,7 +293,13 @@ export function LoanCard({
                   <RowButton
                     label={t("common:action.undo")}
                     accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
-                    onPress={() => takeBackMoreTime(loan)}
+                    onPress={() => {
+                      const refused = takeBackMoreTime(loan);
+                      if (refused) {
+                        const message = refusalMessage(refused);
+                        showSnackbar({ message, tone: "error" });
+                      }
+                    }}
                   />
                 )}
                 {isToday && given === undefined && (

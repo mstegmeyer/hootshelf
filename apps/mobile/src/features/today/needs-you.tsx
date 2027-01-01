@@ -1,3 +1,5 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { activityCount } from "../../data/activity.ts";
@@ -11,7 +13,7 @@ import { titleFont } from "../shell/title-font.ts";
 import { useHeld } from "../sync/held.ts";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { openActivity } from "../you/open-you.ts";
-import { dueBefore } from "./more-time.ts";
+import { dueBefore, endOffers } from "./more-time.ts";
 
 /** The loans that are late and what else waits for a look. */
 export function NeedsYou() {
@@ -29,6 +31,7 @@ export function NeedsYou() {
   const waiting = useWaitingIds().loans;
   const { has } = useHeld();
   const count = useLocalData((db) => activityCount(db, has));
+  useFocusEffect(useCallback(() => endOffers, []));
   if (loans.length === 0 && count === 0) return null;
   return (
     <View style={styles.section}>
