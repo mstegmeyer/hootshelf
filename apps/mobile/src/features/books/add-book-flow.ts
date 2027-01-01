@@ -182,7 +182,8 @@ export function useAddBook({
   };
 
   const finish = (added: AddedBook, target: Ownership) => {
-    rememberLocation(target.locationId);
+    // A borrowed book or a wish has no place to start the next one at.
+    if (target.kind === "library") rememberLocation(target.locationId);
     refresh();
     onAdded(added);
   };
