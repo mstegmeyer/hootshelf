@@ -226,6 +226,8 @@ export function AddCard({
     onAdded: () => {},
   });
   const { ownership } = flow;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for the book
+  useEffect(() => flow.prefillFormat(candidate), []);
   const person = useChosenName(ownership.person);
   const { data: places } = useQuery(locationsQuery);
   const place = places
