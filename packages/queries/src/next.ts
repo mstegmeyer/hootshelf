@@ -95,7 +95,7 @@ function nextVolume(
 /**
  * What the person could read after a book, at most four: the next volume of
  * its series, then their list "Want to read" in its order, as far as the books
- * are within reach.
+ * are within reach and no other edition of the book or of that volume.
  */
 export function nextBooks(
   db: Database,
@@ -113,6 +113,15 @@ export function nextBooks(
     finished?.seriesId && finished.position !== null
       ? nextVolume(db, source, userId, finished.seriesId, finished.position)
       : undefined;
+  const sameVolumes = finished?.seriesId
+    ? and(
+        eq(book.seriesId, finished.seriesId),
+        inArray(
+          book.seriesPosition,
+          [finished, volume].flatMap((row) => row?.position ?? []),
+        ),
+      )
+    : undefined;
   const wanted = db
     .select({ id: book.id })
     .from(reading)
@@ -122,7 +131,8 @@ export function nextBooks(
         eq(reading.userId, userId),
         eq(reading.status, "want"),
         ne(book.id, bookId),
-        volume && ne(book.id, volume.id),
+        // For a book without a series or a number the comparison is null.
+        sameVolumes && sql`not coalesce(${sameVolumes}, 0)`,
         withinReach(db, source),
       ),
     )

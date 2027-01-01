@@ -378,6 +378,45 @@ describe("reading parity", () => {
     expect(await both()).toEqual([]);
   });
 
+  test("no other edition of the book or of the next volume is offered, like the API", async () => {
+    const server = createTestApp();
+    const { admin } = await signInAdmin(server);
+    const { books, reading } = admin.api;
+    const add = async (title: string, seriesPosition?: number | null) => {
+      const series =
+        seriesPosition === undefined
+          ? {}
+          : { seriesName: "Dune", seriesPosition };
+      const { id } = await ok(
+        books.$post({ json: { title, authors: [], copy: {}, ...series } }),
+      );
+      return id;
+    };
+    const want = async (bookId: string) =>
+      ok(
+        reading.books[":bookId"].$put({
+          param: { bookId },
+          json: { status: "want", date: "2026-12-31" },
+        }),
+      );
+    const dune = await add("Dune", 1);
+    await want(await add("Dune, other edition", 1));
+    await want(await add("A Messiah", 2));
+    await want(await add("B Messiah", 2));
+    await want(await add("The Dune Companion", null));
+    await want(await add("Momo"));
+    const db = localCopy();
+    await pullInto(db, admin.api);
+
+    const local = nextBooks(db, admin.id, dune);
+    expect(local).toEqual(
+      await ok(reading.books[":bookId"].next.$get({ param: { bookId: dune } })),
+    );
+    const [first, ...others] = local?.items.map((next) => next.title) ?? [];
+    expect(first).toBe("A Messiah");
+    expect(others.sort()).toEqual(["Momo", "The Dune Companion"]);
+  });
+
   test("the household's reading equals GET /reading/books/{id}/household", async () => {
     const { db, admin, member, namesake, books } = await setup();
     for (const user of [admin, member, namesake]) {

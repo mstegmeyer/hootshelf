@@ -248,6 +248,27 @@ describe("what could come next", () => {
     ]);
   });
 
+  it("offers no other edition of the book or of the next volume", async () => {
+    const { add, volume, addBook, want, titles, dune } = await household();
+    await want(await volume("Dune, other edition", 1));
+    expect(await titles(dune)).toEqual([]);
+
+    await want(await volume("A Messiah", 2));
+    await want(await volume("B Messiah", 2));
+    expect(await titles(dune)).toEqual(["A Messiah"]);
+
+    const elsewhere = { seriesName: "Earthsea", seriesPosition: 1, copy: {} };
+    await want(await addBook({ title: "A Wizard of Earthsea", ...elsewhere }));
+    await want(await volume("The Dune Companion", null));
+    await want(await add("Momo"));
+    expect(await titles(dune)).toEqual([
+      "A Messiah",
+      "Momo",
+      "The Dune Companion",
+      "A Wizard of Earthsea",
+    ]);
+  });
+
   it("offers no volume the person stopped, nor one after it", async () => {
     const { setStatus, titles, dune, messiah } = await trilogy();
     await setStatus(messiah, "abandoned", day);
