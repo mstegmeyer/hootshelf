@@ -45,11 +45,10 @@ export function useFullPlayer() {
  */
 export function useLeaveFullPlayer(isPlaying: boolean) {
   const { isOpen, close } = useFullPlayer();
-  const wasPlaying = useRef(isPlaying);
+  // Also the entry that Forward leads to after the audiobook was closed.
   useEffect(() => {
-    if (wasPlaying.current && !isPlaying) close();
-    wasPlaying.current = isPlaying;
-  }, [isPlaying, close]);
+    if (isOpen && !isPlaying) close();
+  }, [isOpen, isPlaying, close]);
   const opened = useRef(isOpen);
   useEffect(() => {
     if (opened.current) close();
