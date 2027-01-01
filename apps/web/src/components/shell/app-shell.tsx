@@ -164,10 +164,13 @@ function Shell() {
         className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground md:hidden"
       />
       <Rail />
-      {/* The window scrolls, not the sheet: only the edges stand still over it. */}
+      {/* The window scrolls, not the sheet: only the edges stand still over it.
+          A scroll bar that takes room goes while a menu or dialog is open, and
+          `width-before-scroll-bar` is how Radix' scroll lock leaves its room to
+          what does not stand in the page. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed top-(--sheet-top) right-(--sheet-right) bottom-(--sheet-bottom) left-(--sheet-left) z-10 hidden rounded-sheet outline-[100px] outline-room md:block forced-colors:hidden print:hidden"
+        className="width-before-scroll-bar pointer-events-none fixed top-(--sheet-top) right-(--sheet-right) bottom-(--sheet-bottom) left-(--sheet-left) z-10 hidden rounded-sheet outline-[100px] outline-room md:block forced-colors:hidden print:hidden"
       />
       <main
         id="main"
@@ -180,7 +183,7 @@ function Shell() {
       </main>
       <div
         ref={dock}
-        className="fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
+        className="width-before-scroll-bar fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
       >
         <PlayerBar />
         <BottomBar />

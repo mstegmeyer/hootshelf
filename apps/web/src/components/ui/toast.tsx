@@ -169,7 +169,7 @@ export function ToastViewport({
       label={t("toast.region")}
       className={cn(
         // One that leaves and the next one share a place.
-        "pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock)+var(--bar)+12px)] z-[60] mx-auto grid w-full max-w-[480px] grid-cols-1 items-end px-4 outline-none *:[grid-area:1/1]",
+        "width-before-scroll-bar pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock)+var(--bar)+12px)] z-[60] grid grid-cols-[minmax(0,448px)] items-end justify-center px-4 outline-none *:[grid-area:1/1]",
         className,
       )}
     />
