@@ -26,4 +26,6 @@ export default {
   atHome: "À la maison",
   done: "Terminé",
   doneAndStart: "Terminer et commencer {{title}}",
+  noteNotSaved: "Votre note sur {{title}} n’a pas été enregistrée.",
+  openAgain: "Rouvrir",
 } satisfies Translation<"finish">;

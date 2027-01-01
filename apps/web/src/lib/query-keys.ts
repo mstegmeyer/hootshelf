@@ -78,6 +78,7 @@ export const queryKeys = {
   reading: {
     all: ["reading"] as const,
     book: (bookId: string) => ["reading", "book", bookId] as const,
+    next: (bookId: string) => ["reading", "next", bookId] as const,
     household: (bookId: string) => ["reading", "household", bookId] as const,
     householdActivity: () => ["reading", "household", "activity"] as const,
     householdCurrent: () => ["reading", "household", "current"] as const,

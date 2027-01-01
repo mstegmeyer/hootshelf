@@ -26,4 +26,6 @@ export default {
   atHome: "Thuis",
   done: "Klaar",
   doneAndStart: "Klaar, en begin aan {{title}}",
+  noteNotSaved: "Je notitie over {{title}} is niet opgeslagen.",
+  openAgain: "Opnieuw openen",
 } satisfies Translation<"finish">;

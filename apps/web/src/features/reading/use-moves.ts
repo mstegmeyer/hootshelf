@@ -24,7 +24,7 @@ import {
   myReadingQuery,
   refreshReading,
 } from "./queries";
-import { useConfirmFinished } from "./use-finish";
+import { pageNow, useConfirmFinished } from "./use-finish";
 import { entryKeys, useSendRemoved } from "./use-logged";
 
 /** How long the keys rest before the place they led to is saved. */
@@ -122,6 +122,7 @@ export function useMoves({
   });
 
   const isHere = useRef(false);
+  const movedOn = useRef<ReturnType<typeof pageNow>>(undefined);
   const outranked = (entry: Entry) => {
     // Another move has begun since, and is what counts now.
     if (moved.current !== null) return;
@@ -156,7 +157,13 @@ export function useMoves({
     refresh: () => refreshReading(queryClient),
     saved: onSaved,
     finished: (state: MyReading) =>
-      void confirmFinished({ book, before: { status: "reading" }, state }),
+      confirmFinished({
+        book,
+        before: { status: "reading" },
+        state,
+        // Where the move was made: a page saved on the way out opens nothing.
+        at: movedOn.current ?? pageNow(),
+      }),
     outranked,
     toast,
     errorMessage,
@@ -229,6 +236,7 @@ export function useMoves({
   };
 
   const moveTo = (to: number) => {
+    movedOn.current = pageNow();
     if (moved.current === null) ask();
     clearTimeout(rest.current);
     moved.current = to;

@@ -51,7 +51,7 @@ import {
   wantQuery,
 } from "./queries";
 import { reachedText } from "./reached-text";
-import { Stars } from "./review";
+import { Stars } from "./stars";
 import { useFinish } from "./use-finish";
 
 const tabs = ["reading", "want", "finished", "abandoned"] as const;

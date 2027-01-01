@@ -12,9 +12,8 @@ import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { FinishProvider } from "../../features/finish/finish-provider";
 import { dropImports } from "../../features/imports/run-store";
-import { FormatQuestionProvider } from "../../features/reading/format-question";
-import { ReviewProvider } from "../../features/reading/review";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { UploadEffects } from "../../features/uploads/upload-effects";
 import { dropUploads } from "../../features/uploads/upload-runs";
@@ -44,11 +43,9 @@ export function AppShell() {
           <ActivityAnnouncer />
           <UploadEffects />
           <TranscriberProvider>
-            <ReviewProvider>
-              <FormatQuestionProvider>
-                <Shell />
-              </FormatQuestionProvider>
-            </ReviewProvider>
+            <FinishProvider>
+              <Shell />
+            </FinishProvider>
           </TranscriberProvider>
         </HeldProvider>
       </ToastProvider>

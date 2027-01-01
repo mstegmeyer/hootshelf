@@ -26,4 +26,6 @@ export default {
   atHome: "Zu Hause",
   done: "Fertig",
   doneAndStart: "Fertig, und {{title}} beginnen",
+  noteNotSaved: "Deine Notiz zu {{title}} wurde nicht gespeichert.",
+  openAgain: "Erneut öffnen",
 } satisfies Translation<"finish">;

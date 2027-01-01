@@ -12,57 +12,36 @@ import {
 import { Field, FormError } from "../../components/ui/field";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { type CurrentReading, refreshReading } from "./queries";
-import { useConfirmFinished } from "./use-finish";
+import { refreshReading } from "./queries";
 
-/**
- * Changes the start or finish date of the current read, or forgets it. Given
- * `confirm`, a finish is a new one: it is confirmed with a toast that offers
- * to undo it.
- */
+/** Changes the start date of the current read, or forgets it. */
 export function DateDialog({
   bookId,
-  kind,
   value,
   trigger,
-  confirm,
 }: {
   bookId: string;
-  kind: "start" | "finish";
   value: string | null;
   trigger: ReactNode;
-  confirm?: {
-    book: { id: string; title: string };
-    /** The current read-through before the finish, null for none. */
-    before: Pick<CurrentReading, "status"> | null;
-  };
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
-  const confirmFinished = useConfirmFinished();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const [unknown, setUnknown] = useState(false);
 
   const save = useMutation({
-    mutationFn: () => {
-      const request = {
-        param: { bookId },
-        json: { date: unknown ? null : date },
-      };
-      return unwrap(
-        kind === "start"
-          ? api.reading.books[":bookId"]["start-date"].$put(request)
-          : api.reading.books[":bookId"].finish.$post(request),
-      );
-    },
-    onSuccess: async (state) => {
+    mutationFn: () =>
+      unwrap(
+        api.reading.books[":bookId"]["start-date"].$put({
+          param: { bookId },
+          json: { date: unknown ? null : date },
+        }),
+      ),
+    onSuccess: async () => {
       await refreshReading(queryClient);
       setOpen(false);
-      if (confirm && kind === "finish") {
-        void confirmFinished({ ...confirm, state });
-      }
     },
   });
 
@@ -82,10 +61,10 @@ export function DateDialog({
   return (
     <Dialog open={open} onOpenChange={openChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent title={t(`${kind}Date.title`)} layout="sheet">
+      <DialogContent title={t("startDate.title")} layout="sheet">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field
-            label={t(`${kind}Date.date`)}
+            label={t("startDate.date")}
             type="date"
             required={!unknown}
             max={todayIso()}
@@ -103,7 +82,7 @@ export function DateDialog({
               autoFocus={unknown}
               className="size-4 accent-accent"
             />
-            {t(`${kind}Date.unknown`)}
+            {t("startDate.unknown")}
           </label>
           <FormError>
             {save.error ? errorMessage(save.error) : undefined}

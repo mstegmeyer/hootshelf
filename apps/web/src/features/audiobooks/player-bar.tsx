@@ -1,4 +1,4 @@
-import { chapterAt, clock, todayIso } from "@hootshelf/core";
+import { chapterAt, clock } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -15,12 +15,15 @@ import { type ComponentProps, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
+import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { BookCover } from "../books/book-cover";
+import { useFinishMoment } from "../finish/finish-provider";
 import { NoteDialog } from "../marks/note-dialog";
-import { DateDialog } from "../reading/date-dialog";
 import { myReadingQuery } from "../reading/queries";
 import { StartBar } from "../reading/start-bar";
+import { useFinish } from "../reading/use-finish";
 import { useTranscript } from "../transcripts/queries";
 import {
   TranscriptView,
@@ -223,6 +226,10 @@ function Status({ className }: { className?: string }) {
   const { t } = useTranslation("audiobooks");
   const { failed, book } = usePlayer();
   const now = useNow();
+  const finish = useFinish();
+  const moments = useFinishMoment();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
   const { data: reading } = useQuery({
     ...myReadingQuery(book?.id ?? ""),
     enabled: book !== null,
@@ -231,17 +238,28 @@ function Status({ className }: { className?: string }) {
     return (
       <div className={cn("flex flex-wrap items-center gap-3", className)}>
         <p className="text-sm">{t("player.ended")}</p>
-        <DateDialog
-          bookId={now.book.id}
-          kind="finish"
-          value={todayIso()}
-          trigger={<Button className="h-9">{t("player.finish")}</Button>}
-          // Unknown until the status has loaded: no toast rather than an
-          // Undo that guesses the status from before.
-          confirm={
-            reading && { book: now.book, before: reading.current ?? null }
-          }
-        />
+        <Button
+          className="h-9"
+          pending={finish.isPending}
+          onClick={() => {
+            const current = reading?.current;
+            // One that is read already keeps its day, which the window changes.
+            if (current?.status === "read") {
+              moments.edit({ book: now.book, readingId: current.id });
+              return;
+            }
+            finish.mutate(
+              // Unknown until the status has loaded: nothing is offered back.
+              { book: now.book, before: reading && (current ?? null) },
+              {
+                onError: (error) =>
+                  toast({ message: errorMessage(error), tone: "error" }),
+              },
+            );
+          }}
+        >
+          {t("player.finish")}
+        </Button>
       </div>
     );
   }

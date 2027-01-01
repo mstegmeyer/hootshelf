@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { FormatIcon } from "../books/format-icon";
-import { Stars } from "../reading/review";
+import { Stars } from "../reading/stars";
 import type { BarBook } from "./queries";
 
 /** A book that was read: which, by whom where that is not clear, and how. */
