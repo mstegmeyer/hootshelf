@@ -226,7 +226,6 @@ function GoogleBooksKeySection({
             variant="danger"
             pending={update.isPending}
             onClick={removeKey}
-            className="px-2"
           >
             {t("keyRemove")}
           </Button>

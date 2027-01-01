@@ -123,14 +123,14 @@ export function SelectionBar({
             <Button
               variant="ghost"
               onClick={onSelectAll}
-              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink active:bg-on-ink/10"
             >
               {t("selection.selectAll")}
             </Button>
             <Button
               variant="ghost"
               onClick={onDone}
-              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink active:bg-on-ink/10"
             >
               {t("selection.cancel")}
             </Button>
