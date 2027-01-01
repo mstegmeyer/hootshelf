@@ -823,7 +823,7 @@ test("your own wishes come first", async ({ page, playwright, baseURL }) => {
   await names(["You 2 books", "Ben 1 book"]);
 
   await wishes.getByRole("link", { name: "You 2 books" }).click();
-  await expect(page).toHaveURL(/\/reading$/);
+  await expect(page).toHaveURL(/\/people\/home\/[^/#]+#wishes$/);
   await ben.dispose();
 });
 
@@ -1104,4 +1104,94 @@ test("nothing is cut off, however long the names and narrow the window", async (
   ).toBeVisible();
   expect(await cutOff(page), "de with large letters").toEqual([]);
   await member.dispose();
+});
+
+test("a person is added by lending, renamed on the page and deleted when nothing is lent", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const loan = await lend(page, "Dune", { name: "Lena" });
+  await createContact(page, "Tobias");
+  await page.goto("/people");
+  await block(page, "Lena").getByRole("link", { name: "Lena" }).click();
+
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Lena");
+  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+  const name = page.getByRole("textbox", { name: "Rename Lena" });
+  await title.getByRole("button").click();
+  await name.fill("Nobody");
+  await name.press("Escape");
+  await expect(title).toHaveText("Lena");
+  await title.getByRole("button").click();
+  await name.fill("tobias");
+  await name.press("Enter");
+  await expect(
+    page.getByText("There is already someone called tobias"),
+  ).toBeVisible();
+  await name.fill("Lene");
+  await name.press("Enter");
+  await expect(title.getByRole("button", { name: "Lene" })).toBeFocused();
+
+  await returnLoan(page, loan.id);
+  await page.reload();
+  const returned = section(page, "Returned");
+  await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();
+  await button(returned, "More for Dune").click();
+  await page.getByRole("menuitem", { name: "Delete loan" }).click();
+  await expect(button(returned, "Undo: Loan of “Dune” deleted")).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await button(page, "Delete Lene").click();
+  await expect(button(page, "Undo: Lene deleted")).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page).toHaveURL(/\/people$/);
+});
+
+test("returned loans are on the person's page, in one list and on the book's page", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const copyId = book.copies[0]?.id ?? "";
+  let contactId = "";
+  for (let i = 0; i < 45; i++) {
+    const loan = await lendCopy(page, copyId, { name: "Lena" });
+    contactId = loan.contact.id;
+    await returnLoan(page, loan.id);
+  }
+
+  await page.goto("/people");
+  await page.getByRole("link", { name: "Everything that came back" }).click();
+  const rows = page.getByRole("main").getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  await page.getByRole("link", { name: "Lent to Lena" }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/people/${contactId}$`));
+  await expect(section(page, /^Books that are away/)).toHaveCount(0);
+  await expect(rows).toHaveCount(20);
+  await button(page, "Load more").click();
+  await expect(rows).toHaveCount(40);
+  await button(page, "Load more").click();
+  await expect(rows).toHaveCount(45);
+  await button(page, "Lend Lena a book").click();
+  const dialog = page.getByRole("dialog", { name: "Lend a book" });
+  await dialog.getByLabel("Search the library").fill("Dune");
+  await dialog.getByRole("button", { name: /Dune/ }).click();
+  await expect(button(dialog, "Lend to Lena")).toBeVisible();
+
+  await page.goto(`/books/${book.id}`);
+  await expect(page.getByRole("link", { name: "Lent to Lena" })).toHaveCount(3);
+  await button(page, "Show all 45").click();
+  await expect(page.getByRole("link", { name: "Lent to Lena" })).toHaveCount(
+    20,
+  );
+
+  await page.goto("/people/nobody");
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+  await page.goto("/people/home/nobody");
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
 });

@@ -15,16 +15,20 @@ async function wishFor(page: Page, title: string, isbns: string[] = []) {
   expect(res.status()).toBe(201);
 }
 
+/** The page of whoever is signed in there. */
+async function ownPage(page: Page) {
+  const res = await page.request.get("/api/v1/session");
+  const { user } = await res.json();
+  return `/people/home/${user.id}`;
+}
+
 async function openShareDialog(page: Page) {
-  await page.goto("/reading");
+  await page.goto(await ownPage(page));
   return shareWishlist(page);
 }
 
-/** Opens the dialog on the Reading page, which is already there. */
+/** Opens the dialog on one's own page, which is already there. */
 async function shareWishlist(page: Page) {
-  // At phone width the wishlist is on the "Want to read" tab.
-  const tab = page.getByRole("button", { name: "Want to read", exact: true });
-  if ((page.viewportSize()?.width ?? 1280) < 768) await tab.click();
   await page.getByRole("button", { name: "Share wishlist" }).click();
   return page.getByRole("dialog", { name: "Share wishlist" });
 }
@@ -103,9 +107,8 @@ test("a shared book is taken for everybody but its wisher", async ({
   const bens = await browser.newContext({ baseURL, locale: "en-US" });
   const ben = await bens.newPage();
   await ben.request.post("/api/v1/session", { data: member });
-  await ben.goto("/household");
-  await ben.getByRole("button", { name: "Wishlists" }).click();
-  await expect(ben).toHaveURL(/\/household\?view=wishlists$/);
+  const marasPage = await ownPage(page);
+  await ben.goto(marasPage);
   await expect(book(ben, "Momo").getByText("Taken")).toBeVisible();
   // No book here offers to be bought: Momo is taken and Emma has no ISBN.
   await expect(ben.getByText("earns a commission")).toHaveCount(0);
@@ -152,7 +155,7 @@ test("the household's wishlists explain the buy link once", async ({
   const bens = await browser.newContext({ baseURL, locale: "en-US" });
   const ben = await bens.newPage();
   await ben.request.post("/api/v1/session", { data: member });
-  await ben.goto("/household?view=wishlists");
+  await ben.goto(await ownPage(page));
   await expect(ben.getByRole("link", { name: /^Buy this book/ })).toHaveCount(
     2,
   );
@@ -244,7 +247,7 @@ test("an admin turns links off and on again in the settings", async ({
   const bens = await browser.newContext({ baseURL, locale: "en-US" });
   const ben = await bens.newPage();
   await ben.request.post("/api/v1/session", { data: member });
-  await ben.goto("/household?view=wishlists");
+  await ben.goto(await ownPage(page));
   await ben.getByRole("button", { name: "I’ll get this one: Momo" }).click();
   await expect(
     book(ben, "Momo").getByText("You’re getting this one"),
@@ -415,4 +418,21 @@ test("a link that cannot be switched off comes back and says why", async ({
   );
   await expect(linkField(page)).toHaveValue(url);
   expect(await status()).toBe(200);
+});
+
+test("a book added under Wishlist is wished for", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto(await ownPage(page));
+  await page.getByRole("link", { name: "Add a wish" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByRole("tab", { name: "Enter by hand" }).click();
+  await expect(
+    dialog.getByRole("radio", { name: /reading list/i }),
+  ).toBeChecked();
+  await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("region", { name: "Your wishlist" }),
+  ).toContainText("Field Notes");
 });
