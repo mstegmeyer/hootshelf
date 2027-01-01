@@ -2,10 +2,12 @@ import { formatPath, fromIsoDate, placeLine } from "@hootshelf/core";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Library, MapPin } from "lucide-react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { useShelfRoom } from "../../lib/use-desktop";
 import { shelvesQuery } from "../library/queries";
 import { withoutHeld } from "../library/shelves";
 import { loansQuery } from "../loans/queries";
@@ -109,11 +111,16 @@ function LentLine({
 function HomeLine({ bookId, copy }: { bookId: string; copy: CopyDetail }) {
   const { t } = useTranslation("books");
   const shown = useShownPlace(copy);
+  const hasRoom = useShelfRoom();
   const path = shown ? formatPath(shown.path) : "";
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: not a group of form fields */}
-      <span role="group" aria-label={t("head.moveTitle")} className={line}>
+      <span
+        role="group"
+        aria-label={t("head.moveTitle")}
+        className={cn(line, "flex-wrap")}
+      >
         <CopyPlace
           bookId={bookId}
           copy={copy}
@@ -126,9 +133,31 @@ function HomeLine({ bookId, copy }: { bookId: string; copy: CopyDetail }) {
           {path || t("copies.noLocation")}
         </CopyPlace>
       </span>
-      {shown && <Neighbours bookId={bookId} placeId={shown.id} copy={copy} />}
+      {/* The server's place: the one chosen does not have the copy yet. */}
+      {hasRoom && copy.location && (
+        <Neighbours bookId={bookId} placeId={copy.location.id} copy={copy} />
+      )}
     </>
   );
+}
+
+/** This copy and the four on each side of it, if the shelf has it. */
+function beside(
+  { books, copies }: ReturnType<typeof withoutHeld>,
+  placeId: string,
+  copyId: string,
+) {
+  // Only of this place, not of those inside it, and what is lent is away.
+  const ofBook = new Map<string, string[]>();
+  for (const { id, bookId, locationId, lent } of copies) {
+    if (locationId !== placeId || lent) continue;
+    ofBook.set(bookId, [...(ofBook.get(bookId) ?? []), id]);
+  }
+  const standing = books.flatMap((book) =>
+    (ofBook.get(book.id) ?? []).map((id) => ({ id, book })),
+  );
+  const at = standing.findIndex((spine) => spine.id === copyId);
+  return at < 0 ? undefined : standing.slice(Math.max(0, at - 4), at + 5);
 }
 
 /** The books beside this one on its shelf, four on each side. */
@@ -142,28 +171,19 @@ function Neighbours({
   copy: CopyDetail;
 }) {
   const { has } = useHeld();
-  const { data } = useQuery(
+  const { data, isFetching } = useQuery(
     shelvesQuery({ location: placeId, sort: "author" }),
   );
-  if (!data) return null;
-  const { books, copies } = withoutHeld(data, has);
-  // Only of this place, not of those inside it, and what is lent is away.
-  const standing = books.flatMap((book) =>
-    copies
-      .filter(
-        (other) =>
-          other.bookId === book.id &&
-          other.locationId === placeId &&
-          !other.lent,
-      )
-      .map((other) => ({ id: other.id, book })),
-  );
-  const at = standing.findIndex((spine) => spine.id === copy.id);
-  if (at < 0) return null;
-  const from = Math.max(0, at - 4);
+  const found = data && beside(withoutHeld(data, has), placeId, copy.id);
+  /** Stays while the books of another place are on their way. */
+  const before = useRef(found);
+  if (found) before.current = found;
+  const spines = found ?? (isFetching ? (before.current ?? []) : null);
+  if (!spines) return null;
   return (
-    <ul className="order-last hidden basis-full items-end gap-0.5 pt-4 min-[700px]:flex">
-      {standing.slice(from, at + 5).map(({ id, book }) => (
+    // As high as the tallest back, so that the page does not move under it.
+    <ul className="order-last flex min-h-[142px] basis-full items-end gap-0.5 pt-4">
+      {spines.map(({ id, book }) => (
         <li key={id} className="shrink-0">
           {book.id === bookId ? (
             <span className="block -translate-y-3">
