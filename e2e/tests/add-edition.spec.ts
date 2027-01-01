@@ -207,3 +207,30 @@ test("borrowing again after a lost answer makes one loan", async ({ page }) => {
   const loans = await page.request.get("/api/v1/loans/borrowed");
   expect((await loans.json()).items).toHaveLength(1);
 });
+
+test("an Undo whose answer was lost can be pressed again", async ({ page }) => {
+  await setupAdmin(page);
+  let lost = false;
+  await page.route("**/api/v1/loans/*", async (route) => {
+    if (lost || route.request().method() !== "DELETE") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+  await createBook(page, {
+    title: `${title} (Band 2)`,
+    authors: ["Roald Dahl"],
+    wantToRead: true,
+  });
+  await openCard(page);
+  await choice(page, /Band 2/).check();
+  await dialog(page).getByRole("radio", { name: "Borrowed" }).check();
+  await dialog(page).getByLabel("Find or add a person").fill("Lena");
+  await press(page, "Add as borrowed from Lena");
+  await added(page, `${title} (Band 2) is borrowed from Lena`);
+  await press(page, "Undo");
+  await press(page, "Try again");
+  await expect(
+    dialog(page).getByRole("button", { name: "Undone" }),
+  ).toBeVisible();
+});
