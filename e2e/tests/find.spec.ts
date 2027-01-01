@@ -14,8 +14,6 @@ const marked = (page: Page) =>
     const id = input.getAttribute("aria-activedescendant");
     return document.getElementById(`${id}-label`)?.textContent ?? null;
   });
-const _addWindow = (page: Page) =>
-  page.getByRole("dialog", { name: "Add a book" });
 
 const dune = { title: "Dune", authors: ["Frank Herbert"], copy: {} };
 

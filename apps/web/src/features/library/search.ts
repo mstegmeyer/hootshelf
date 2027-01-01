@@ -15,28 +15,24 @@ export const owns = ["borrowed", "reading-list"] as const;
 export const views = ["covers", "shelves", "list"] as const;
 export type LibraryView = (typeof views)[number];
 
-/** Search params that open the "Add a book" dialog from any app route. */
+/** Search params that open "Find or add" from any app route. */
 export type AddBookSearch = {
-  /** Opens the "Add a book" dialog. */
   add?: boolean;
   /** Preselects how the added book is owned. */
   own?: (typeof owns)[number];
   /** The added book starts as "Reading" today. */
   start?: boolean;
-  /** Opens the dialog's manual entry with this ISBN. */
+  /** Opens the book typed by hand with this ISBN. */
   isbn?: string;
-  /** Opens the dialog's title search and searches the catalogues for this. */
+  /** Searches for this. */
   title?: string;
-  /** Opens the dialog's ISBN lookup and looks this ISBN up. */
+  /** Looks this ISBN up. */
   lookupIsbn?: string;
-  /** Opens the dialog's manual entry with this title. */
+  /** Opens the book typed by hand with this title. */
   byHand?: string;
 };
 
-/**
- * What the words of an address ask "Find or add" for. Nothing for a bare
- * `add`: a file is still added in the old window.
- */
+/** What the words of an address ask "Find or add" for. */
 export function findOptionsOf({
   add,
   own,
@@ -47,10 +43,9 @@ export function findOptionsOf({
   byHand,
 }: AddBookSearch): FindOptions | null {
   const byHandGiven = byHand !== undefined || isbn !== undefined;
-  const text = lookupIsbn ?? title;
-  if (!add || !(own || start || byHandGiven || text !== undefined)) return null;
+  if (!add) return null;
   return {
-    text,
+    text: lookupIsbn ?? title,
     wish: own === "reading-list",
     own: own === "borrowed" ? own : undefined,
     start,

@@ -134,6 +134,10 @@ test("an address that asks for Find or add preserves library filters and current
   await page.goto("/people?add=true&title=Momo");
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/people$/);
+
+  await page.goto("/library?add=true");
+  await expect(dialog.getByRole("combobox")).toHaveValue("");
+  await expect(page).toHaveURL(/\/library$/);
 });
 
 const oldAddresses = [

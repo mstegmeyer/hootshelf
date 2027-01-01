@@ -101,7 +101,7 @@ it("does not count the catalogue lookup as a filter", () => {
 });
 
 it("turns the words of an address into what Find or add is asked for", () => {
-  expect(findOptionsOf({ add: true })).toBeNull();
+  expect(findOptionsOf({ add: true })).toEqual({ wish: false });
   expect(findOptionsOf({ own: "borrowed" })).toBeNull();
   expect(
     findOptionsOf({ add: true, own: "borrowed", start: true }),
