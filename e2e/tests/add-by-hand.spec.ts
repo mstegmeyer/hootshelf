@@ -224,3 +224,34 @@ test("closing or going back with something typed asks first", async ({
   await page.keyboard.press("Escape");
   await expect(discard(page)).toBeVisible();
 });
+
+test("with Keep adding, what was typed stays until the server has taken it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "The Name of the Rose",
+    isbns: ["9780156001311"],
+    copy: {},
+  });
+  await byHand(page, "Rose");
+  await dialog(page).getByRole("switch", { name: "Keep adding" }).click();
+  await more(page).click();
+  await isbn(page).fill("9780156001311");
+  await add(page).click();
+  await expect(
+    dialog(page).getByText("Another book already has this ISBN."),
+  ).toBeVisible();
+  await expect(title(page)).toHaveValue("Rose");
+
+  await isbn(page).fill("");
+  await dialog(page).getByRole("button", { name: "Try again" }).click();
+  const field = dialog(page).getByRole("combobox", { name: "Find or add" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(discard(page)).toBeHidden();
+  await expect(
+    dialog(page).getByRole("region", { name: "Added just now" }),
+  ).toContainText("Rose");
+  expect(await books(page)).toHaveLength(2);
+});

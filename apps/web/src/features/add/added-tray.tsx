@@ -1,5 +1,6 @@
 import { ChevronUp } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -123,7 +124,8 @@ function Row({
       if (!row.current) return;
       moveFocus();
       if (done.current === "kept") setStays(true);
-      else tray.remove(entry);
+      // At once, so that another Undo ending now does not lead to this row.
+      else flushSync(() => tray.remove(entry));
     },
     errorMessage: entry.errorMessage,
   });

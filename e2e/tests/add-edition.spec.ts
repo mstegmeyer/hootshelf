@@ -143,7 +143,7 @@ test("a taken ISBN leads to the book that has it", async ({ page }) => {
   await expect(
     dialog(page).getByText("Another book already has this ISBN."),
   ).toBeVisible();
-  await press(page, "Open the book");
+  await press(page, "Open that book");
   await expect(page.getByRole("heading", { name: "Other Fox" })).toBeVisible();
   await expect(dialog(page)).toBeHidden();
 });
