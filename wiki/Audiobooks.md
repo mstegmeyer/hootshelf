@@ -45,7 +45,7 @@ Coming from Audible or Audiobookshelf? See
 Copy the audiobooks into the server's
 [import folder](Import-and-Export.md#the-import-folder), `/audiobook/_import`,
 wait until everything is copied, and open
-**Settings → Files** in the web app, then **Look through them** (admins only).
+**Settings → Files** in the web app, then **Look through the audiobooks** (admins only).
 The page lists one row per audiobook:
 
 - A folder that holds audio files is one audiobook, however deep it lies. So
