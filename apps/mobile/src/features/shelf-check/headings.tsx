@@ -60,9 +60,16 @@ export function GroupHeading({
   }
   return (
     <View style={styles.group}>
-      <Text accessibilityRole="header" style={titleStyle}>
-        {title}
-      </Text>
+      {/* As high as the button: a screen reader reads first what begins
+        higher up. */}
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        style={styles.groupTitle}
+      >
+        <Text style={titleStyle}>{title}</Text>
+      </View>
       {action && <TextButton {...action} />}
     </View>
   );
@@ -94,6 +101,7 @@ const themedStyles = themed((colors) =>
       columnGap: 12,
       backgroundColor: colors.ground,
     },
+    groupTitle: { minHeight: 44, justifyContent: "center" },
     place: {
       paddingTop: 4,
       paddingBottom: 8,

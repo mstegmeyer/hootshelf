@@ -44,14 +44,19 @@ export function ShelfRow({
   return (
     <View style={styles.shelf}>
       <View style={styles.cap}>
-        <Text
+        {/* As high as the button: a screen reader reads first what begins
+          higher up. */}
+        <View
+          accessible
           accessibilityRole="header"
           accessibilityLabel={`${spokenName}, ${count}`}
-          style={styles.name}
+          style={styles.title}
         >
-          {name}
-          <Text style={styles.count}>{`  ${count}`}</Text>
-        </Text>
+          <Text style={styles.name}>
+            {name}
+            <Text style={styles.count}>{`  ${count}`}</Text>
+          </Text>
+        </View>
         <CheckButton locationId={locationId} name={spokenName} check={check} />
       </View>
       {copies.length === 0 ? (
@@ -135,10 +140,14 @@ const themedStyles = themed((colors) =>
       columnGap: 12,
     },
     // With large text the button goes below the name instead of squeezing it.
-    name: {
+    title: {
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: "55%",
+      minHeight: 44,
+      justifyContent: "center",
+    },
+    name: {
       fontSize: 16,
       lineHeight: 22,
       fontWeight: "700",
