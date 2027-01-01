@@ -1,6 +1,7 @@
 import { homeOf } from "@hootshelf/core";
 import {
   keepPreviousData,
+  notifyManager,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -118,6 +119,15 @@ export function ShelvesView({
   const { t: tPlaces } = useTranslation(["locations", "places"]);
   const placeError = useLocationErrorMessage();
   const held = useHeld();
+  const deletions = useHeldDeletions();
+  /** Unfiltered: a move takes all that stands in a place. */
+  const { data: everything } = useQuery(shelvesQuery({}));
+  const standing = (placeId: string) =>
+    everything
+      ? withoutHeld(everything, held.has).copies.filter(
+          ({ locationId }) => locationId === placeId,
+        ).length
+      : 0;
   const staying = locations.filter(({ id }) => !held.has(`place:${id}`));
   const home = homeOf(locations);
   /** The heading being filled in; `inside` is the place it was asked from. */
@@ -129,6 +139,8 @@ export function ShelvesView({
   const [dialog, setDialog] = useState<{
     kind: "move" | "moveBooks" | "delete";
     id: string;
+    /** The id of the menu it was chosen in. */
+    menu: string;
   }>();
   const asked = locations.find(({ id }) => id === dialog?.id);
 
@@ -143,13 +155,38 @@ export function ShelvesView({
     setDraft({ n: drafts.current, inside });
   };
 
+  /**
+   * For a place that leaves the page with the focus: to it where it still
+   * shows, else to the page's heading, and nothing is left waiting.
+   */
+  const focusShelf = async (placeId: string | null) => {
+    // Until the page shows what was just fetched.
+    await new Promise<void>((resolve) => notifyManager.schedule(resolve));
+    const places = queryClient.getQueryData(locationsQuery.queryKey) ?? [];
+    const isShown =
+      placeId === null ? !narrowed : showsPlace(places, location, placeId);
+    if (isShown) setFocusPlace(placeId);
+    else if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>("main h1")?.focus();
+    }
+  };
+
+  const ask = (kind: "move" | "delete", id: string) =>
+    setDialog({ kind, id, menu: placeMenuId(id) });
+
   /** An empty place goes with "Undo", one that holds something asks. */
   const remove = (id: string) => {
     const place = locations.find((other) => other.id === id);
     if (!place) return;
     const { name, bookCount } = place;
-    if (bookCount > 0 || locations.some((other) => other.parentId === id)) {
-      setDialog({ kind: "delete", id });
+    // A place inside that is on its way out goes first, and does not count.
+    for (const inside of locations) {
+      if (inside.parentId === id && held.has(`place:${inside.id}`)) {
+        void deletions.send(`place:${inside.id}`);
+      }
+    }
+    if (bookCount > 0 || staying.some((other) => other.parentId === id)) {
+      ask("delete", id);
       return;
     }
     held.hold({
@@ -172,8 +209,9 @@ export function ShelvesView({
     focus: focusPlace,
     onFocused: onPlaceFocused,
     addInside: addPlace,
-    move: (id) => setDialog({ kind: "move", id }),
-    moveBooks: (id) => setDialog({ kind: "moveBooks", id }),
+    move: (id) => ask("move", id),
+    standing,
+    moveBooks: (id, menu) => setDialog({ kind: "moveBooks", id, menu }),
     remove,
   };
 
@@ -197,7 +235,7 @@ export function ShelvesView({
   const dialogProps = asked && {
     node: asked,
     onClose: () => setDialog(undefined),
-    returnFocus: () => document.getElementById(placeMenuId(asked.id)),
+    returnFocus: () => document.getElementById(dialog?.menu ?? ""),
   };
 
   /** Found by its copy: an answer may have moved the others meanwhile. */
@@ -311,25 +349,25 @@ export function ShelvesView({
           place={dialogProps.node}
           locations={staying}
           onClose={dialogProps.onClose}
-          onMoved={() => setFocusPlace(dialogProps.node.id)}
+          onMoved={() => focusShelf(dialogProps.node.id)}
           returnFocus={dialogProps.returnFocus}
         />
       )}
       {dialogProps && dialog?.kind === "moveBooks" && (
         <MoveBooksDialog
           {...dialogProps}
-          hasChildren={locations.some((l) => l.parentId === dialog.id)}
+          hasChildren={staying.some((l) => l.parentId === dialog.id)}
           onMoved={() => invalidate(queryClient, "locations")}
         />
       )}
       {dialogProps && dialog?.kind === "delete" && (
         <DeleteLocationDialog
           {...dialogProps}
-          childCount={locations.filter((l) => l.parentId === dialog.id).length}
+          childCount={staying.filter((l) => l.parentId === dialog.id).length}
           onDeleted={async (movedTo) => {
             await invalidate(queryClient, "locations");
             // The home has no name to take the focus.
-            setFocusPlace(movedTo === home?.id ? null : movedTo);
+            await focusShelf(movedTo === home?.id ? null : movedTo);
           }}
         />
       )}

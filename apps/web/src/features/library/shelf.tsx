@@ -28,6 +28,7 @@ import { useToday } from "../../lib/use-today";
 import { Spine } from "../books/spine";
 import { BookLink, type BookSelection, shiftHeld } from "./book-views";
 import {
+  looseMenuId,
   type PlaceActions,
   PlaceMenu,
   PlaceName,
@@ -95,7 +96,9 @@ export type PlaceTools = {
   onFocused: () => void;
   addInside: (placeId: string) => void;
   move: (placeId: string) => void;
-  moveBooks: (placeId: string) => void;
+  /** How many books stand in the place itself, whatever is filtered for. */
+  standing: (placeId: string) => number;
+  moveBooks: (placeId: string, menuId: string) => void;
   remove: (placeId: string) => void;
 };
 
@@ -141,8 +144,11 @@ export function ShelfHeader({
         remove: () => tools.remove(named.id),
       }
     : {};
-  if (place && place.bookCount > 0 && kind !== "heading") {
-    actions.moveBooks = () => tools.moveBooks(place.id);
+  const menuId =
+    place && (kind === "loose" ? looseMenuId : placeMenuId)(place.id);
+  const standing = place && kind !== "heading" ? tools.standing(place.id) : 0;
+  if (menuId && place && standing > 0) {
+    actions.moveBooks = () => tools.moveBooks(place.id, menuId);
   }
 
   return (
@@ -150,7 +156,7 @@ export function ShelfHeader({
       {Icon && <Icon aria-hidden size={19} className="shrink-0" />}
       {named ? (
         <h2 aria-label={named.name} className={cn("min-w-0", titleClassName)}>
-          <PlaceName ref={name} place={named} />
+          <PlaceName ref={name} place={named} path={full} />
         </h2>
       ) : (
         <h2 className={cn("min-w-0", titleClassName)}>
@@ -160,12 +166,12 @@ export function ShelfHeader({
       <span aria-hidden className="text-ink-muted tabular-nums">
         {count}
       </span>
-      {place && (named || actions.moveBooks) && (
+      {menuId && (named || actions.moveBooks) && (
         <PlaceMenu
-          id={placeMenuId(place.id)}
+          id={menuId}
           name={full}
           isRoom={shelf.path.length <= 1}
-          bookCount={place.bookCount}
+          bookCount={standing}
           actions={actions}
         />
       )}

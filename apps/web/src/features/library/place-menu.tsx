@@ -24,6 +24,8 @@ import type { LocationNode } from "../locations/queries";
 const maxPlaceName = 100;
 
 export const placeMenuId = (placeId: string) => `place-menu-${placeId}`;
+/** The row of what lies about in a room has a menu beside the room's. */
+export const looseMenuId = (placeId: string) => `place-menu-loose-${placeId}`;
 
 /** What the "…" of a place offers; an absent entry is left out. */
 export type PlaceActions = {
@@ -99,15 +101,18 @@ export function PlaceMenu({
 /** The name of a place, which becomes a field on a press. */
 export function PlaceName({
   place,
+  path,
   ref,
 }: {
   place: LocationNode;
+  /** The whole name, which tells two "Shelf 1" apart. */
+  path: string;
   ref: Ref<EditInPlaceHandle>;
 }) {
   const { t } = useTranslation("locations");
   const queryClient = useQueryClient();
   const errorMessage = useLocationErrorMessage();
-  const label = t("renameNamed", { name: place.name });
+  const label = t("renameNamed", { name: path });
   return (
     <EditInPlace
       ref={ref}
@@ -126,7 +131,7 @@ export function PlaceName({
         await invalidate(queryClient, "locations");
       }}
       reason={(error) => errorMessage(error as Error)}
-      className="px-1"
+      className="px-1 touch:min-h-11"
     />
   );
 }
@@ -182,7 +187,7 @@ export function MovePlaceDialog({
   place: LocationNode;
   locations: LocationNode[];
   onClose: () => void;
-  onMoved: () => void;
+  onMoved: () => Promise<void>;
   returnFocus: () => HTMLElement | null;
 }) {
   const { t } = useTranslation(["locations", "places"]);
@@ -215,7 +220,7 @@ export function MovePlaceDialog({
         }),
       );
       await invalidate(queryClient, "locations");
-      onMoved();
+      await onMoved();
     } catch (error) {
       toast({ message: errorMessage(error as Error), tone: "error" });
     }
