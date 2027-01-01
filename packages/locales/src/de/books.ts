@@ -163,6 +163,8 @@ export default {
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",
+    staysMeanwhile:
+      "Es wird gerade ein E-Book hinzugefügt. Bis das fertig ist, bleibt das Buch in der Bibliothek.",
     name: "E-Book · {{format}}",
   },
   same: {

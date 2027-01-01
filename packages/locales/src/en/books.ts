@@ -161,6 +161,8 @@ const books = {
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",
+    staysMeanwhile:
+      "An e-book is being added. Until that is done, the book stays in the library.",
     name: "E-book · {{format}}",
   },
   same: {

@@ -163,6 +163,8 @@ export default {
     protected:
       "Protegido contra copia: no se escriben en él el título, los autores ni la portada.",
     uploading: "Subiendo…",
+    staysMeanwhile:
+      "Se está añadiendo un e-book. Hasta que termine, el libro se queda en la biblioteca.",
     name: "E-book · {{format}}",
   },
   same: {

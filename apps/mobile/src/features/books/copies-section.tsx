@@ -56,16 +56,22 @@ export function CopyRow({
   const pending = [lentLoan, ...returned].some(
     (loan) => loan && waiting.loans.has(loan.id),
   );
-  const { heldLabel, removeCopy } = useHoldCopy(book, onLeave);
+  const { heldLabel, mustStay, removeCopy } = useHoldCopy(book, onLeave);
+  const stays = !lentLoan && mustStay(copy.id);
   const isBookHeld = useHeld().has(heldBook(book.id));
   const title = useRef<HostInstance>(null);
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
     : t("copies.copy");
+  const whyDimmed = () => {
+    if (lentLoan) return undefined;
+    if (!reachable) return t("sync:needsServer");
+    return stays ? t("ebook.staysMeanwhile") : undefined;
+  };
   const openMenu = () =>
     showActionMenu({
       title: name,
-      message: reachable || lentLoan ? undefined : t("sync:needsServer"),
+      message: whyDimmed(),
       cancel: t("common:form.cancel"),
       actions: lentLoan
         ? [
@@ -91,7 +97,7 @@ export function CopyRow({
             {
               label: t("copies.remove"),
               destructive: true,
-              disabled: !reachable,
+              disabled: !reachable || stays,
               onPress: () => removeCopy(copy.id),
             },
           ],

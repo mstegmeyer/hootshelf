@@ -59,6 +59,7 @@ import {
   removalOf,
   useHoldBook,
   useIsLeaving,
+  useIsUploading,
 } from "./hold-removal.ts";
 import { OpenActions } from "./open-actions.tsx";
 import { heldBook } from "./removal.ts";
@@ -448,6 +449,7 @@ function RemoveBook({
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
   const hold = useHoldBook();
+  const isUploading = useIsUploading(book.id);
   const button = useRef<HostInstance>(null);
   const copies = book.copies.length;
   const ebook = book.files.some((file) => file.format !== "audio");
@@ -507,8 +509,12 @@ function RemoveBook({
           ref={button}
           label={t(asks ? "remove.action" : "remove.actionNow")}
           danger
+          disabled={isUploading}
           onPress={press}
         />
+        {isUploading && (
+          <Text style={styles.hint}>{t("ebook.staysMeanwhile")}</Text>
+        )}
       </View>
     </HeldRow>
   );
@@ -578,6 +584,7 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
       padding: 24,
     },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     muted: {
       fontSize: 14,
       lineHeight: 20,

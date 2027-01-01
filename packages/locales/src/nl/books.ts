@@ -164,6 +164,8 @@ export default {
     protected:
       "Met kopieerbeveiliging: titel, auteurs en omslag worden er niet in gezet.",
     uploading: "Uploaden…",
+    staysMeanwhile:
+      "Er wordt een e-book toegevoegd. Tot dat klaar is, blijft het boek in de bibliotheek.",
     name: "E-book · {{format}}",
   },
   same: {

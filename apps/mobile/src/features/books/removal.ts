@@ -17,6 +17,13 @@ export function lastToGo(
   return going.length === copies.size ? going.at(-1) : undefined;
 }
 
+/** Whether the book would leave the library with this copy as well. */
+export const takesBookAlong = (
+  book: Parameters<typeof lastToGo>[0],
+  copyId: string,
+  held: ReadonlySet<string>,
+) => lastToGo(book, new Set([...held, heldCopy(copyId)])) !== undefined;
+
 /** Whether the book is about to go, by itself or with its last copy. */
 export const isLeaving = (
   book: { id: string } & Parameters<typeof lastToGo>[0],

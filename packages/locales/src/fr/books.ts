@@ -163,6 +163,8 @@ export default {
     protected:
       "Protégé contre la copie : le titre, les auteurs et la couverture n’y sont pas inscrits.",
     uploading: "Envoi en cours…",
+    staysMeanwhile:
+      "Un e-book est en cours d’ajout. D’ici là, le livre reste dans la bibliothèque.",
     name: "E-book · {{format}}",
   },
   same: {

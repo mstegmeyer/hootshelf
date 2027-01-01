@@ -34,6 +34,7 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
+import { ebookUploadKey } from "./hold-removal.ts";
 import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
@@ -66,6 +67,7 @@ export function useEbookUpload(
     if (upload && !taken) void discardUpload(upload.id);
   };
   const upload = useMutation({
+    mutationKey: ebookUploadKey(bookId),
     mutationFn: async ({ file, replace }: { file: File; replace: boolean }) => {
       if (sent.current?.file !== file) {
         sent.current = { file, id: await sendUpload(file) };
