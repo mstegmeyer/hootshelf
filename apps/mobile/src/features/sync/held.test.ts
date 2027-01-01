@@ -806,6 +806,16 @@ describe("a message at the bottom", () => {
     expect(h.sent()).toEqual([]);
   });
 
+  it("closes when all of it was taken back elsewhere", async () => {
+    const h = await setup();
+    h.holdGenre({ keys: [h.key, "genre:other"], message: "2 genres deleted" });
+    h.holdBook(h.books.letters);
+    h.heldDeletions.undo(`book:${h.books.letters}`);
+    expect(phone.closeSnackbar).not.toHaveBeenCalled();
+    h.heldDeletions.undo("genre:other");
+    expect(phone.closeSnackbar).toHaveBeenCalledOnce();
+  });
+
   it("closes the moment the deletion is sent, also for a screen reader", async () => {
     const h = await setup();
     h.holdGenre({ message: "Fantasy deleted" });

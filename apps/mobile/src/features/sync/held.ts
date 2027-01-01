@@ -193,6 +193,11 @@ function hold(
     undoMs: actionTimes.held,
     action: { label: words.undoLabel, onPress: () => undo(...keys) },
   });
+  const stop = store.subscribe(() => {
+    if (keys.some((key) => store.keys().has(key))) return;
+    stop();
+    closeMessage?.();
+  });
 }
 
 /** The app's deletions that wait, on top of the store that the web shares. */
