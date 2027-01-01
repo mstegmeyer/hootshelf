@@ -1,6 +1,6 @@
 import { contrast } from "@hootshelf/core";
 import { describe, expect, it } from "vitest";
-import { darkColors, lightColors } from "./theme.ts";
+import { calendarTint, darkColors, lightColors } from "./theme.ts";
 
 describe("segmented control contrast", () => {
   // The light chosen segment sits at about 1.17:1 on its track, below 3:1;
@@ -73,5 +73,22 @@ describe.each([
     expect(contrast(colors[text], colors[ground])).toBeGreaterThanOrEqual(
       least,
     );
+  });
+});
+
+describe.each([
+  ["light", false, lightColors],
+  ["dark", true, darkColors],
+])("the chosen day of a calendar in %s", (_, isDark, colors) => {
+  it("carries iOS's white number", () => {
+    expect(
+      contrast(calendarTint(isDark), lightColors.white),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it("stands out from the sheet", () => {
+    expect(
+      contrast(calendarTint(isDark), colors.surface),
+    ).toBeGreaterThanOrEqual(3);
   });
 });

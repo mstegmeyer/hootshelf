@@ -15,8 +15,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
-import { corners } from "../../theme.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { calendarTint, corners } from "../../theme.ts";
+import { themed, useIsDark, useThemed } from "../../use-colors.ts";
 import { AlertText } from "./announce.tsx";
 import { readableColumn, sheetMargin } from "./layout.ts";
 import { useSheetSides } from "./side-space.tsx";
@@ -149,7 +149,7 @@ export function DateField({
   maximumDate?: string;
   disabled?: boolean;
 }) {
-  const colors = useColors();
+  const isDark = useIsDark();
   const styles = useThemed(themedStyles);
   const format = useFormat();
   const { i18n } = useTranslation();
@@ -190,7 +190,7 @@ export function DateField({
           minimumDate={minimum}
           maximumDate={maximum}
           disabled={disabled}
-          accentColor={colors.accent}
+          accentColor={calendarTint(isDark)}
           onValueChange={(_, date) => choose(date)}
         />
       )}
