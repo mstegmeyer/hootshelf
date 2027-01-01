@@ -119,7 +119,7 @@ export default {
     noPlaceNow: "{{title}} hat jetzt keinen Ort",
     moveGone: "{{title}} wurde inzwischen verschoben oder gelöscht.",
     moveFailed: "{{title}} ließ sich nicht verschieben. {{reason}}",
-    placeGone: "Der bisherige Platz wurde gelöscht.",
+    placeGone: "Der bisherige Ort wurde gelöscht.",
     putAway: "Einräumen",
     putAwayNamed: "{{title}} einräumen",
     onDevices: "Auf deinen Geräten",
