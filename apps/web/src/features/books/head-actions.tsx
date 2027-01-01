@@ -1,6 +1,6 @@
 import { audiobookOnly, type HeadButtons, headButtons } from "@hootshelf/core";
 import { MoreHorizontal } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -57,7 +57,6 @@ export function HeadActions({
   const { shown, data, choose, isSaving } = status;
 
   const audiobook = audiobookOf(book);
-  const listen = audiobook && !audiobook.missing ? audiobook : undefined;
   const read = readableEpubOf(book);
   const buttons = headButtons(book, shown, {
     borrowedFrom: data?.borrowedFrom,
@@ -73,6 +72,18 @@ export function HeadActions({
   const freeCopy = book.copies.find((copy) => !copy.loan);
   const lentCopy = returned ?? book.copies[0];
 
+  // The main button may be replaced while it has the focus, which React does
+  // not report as leaving it.
+  const hadFocus = useRef(false);
+  const shownFirst = useRef(first);
+  useLayoutEffect(() => {
+    if (shownFirst.current === first) return;
+    shownFirst.current = first;
+    if (hadFocus.current && document.activeElement === document.body) {
+      place.current?.querySelector<HTMLElement>("button, a")?.focus();
+    }
+  }, [first]);
+
   const focusFirst = () =>
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return;
@@ -86,39 +97,57 @@ export function HeadActions({
 
   return (
     <div ref={place} className="flex flex-wrap items-start gap-2.5">
-      {first === "back" && lentCopy && (
-        <Back
-          key={lentCopy.id}
-          book={book.title}
-          copy={lentCopy}
-          onReturned={() => setReturned(lentCopy)}
-          onOver={() => {
-            setReturned(undefined);
-            focusFirst();
-          }}
-        />
-      )}
-      {first === "listen" && listen && (
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: only follows where the focus is */}
+      <div
+        className="contents"
+        onFocus={() => {
+          hadFocus.current = true;
+        }}
+        onBlur={() => {
+          hadFocus.current = false;
+        }}
+      >
+        {first === "back" && lentCopy && (
+          <Back
+            key={lentCopy.id}
+            book={book.title}
+            copy={lentCopy}
+            onReturned={() => setReturned(lentCopy)}
+            onOver={() => {
+              setReturned(undefined);
+              focusFirst();
+            }}
+          />
+        )}
+        {first === "listen" && audiobook && (
+          <ListenButton
+            book={book}
+            fileId={audiobook.id}
+            size="big"
+            className={main}
+          />
+        )}
+        {first === "read" && read && (
+          <ReadButton fileId={read.id} size="big" className={main} />
+        )}
+        {/* One place for all of them, so that the button stays the same one. */}
+        {first === "log" || first === "start" || first === "again"
+          ? plain(
+              first === "log"
+                ? t("today:logPages")
+                : first === "start"
+                  ? t("reader:startReading")
+                  : t("reader:readAgain"),
+              () => (first === "log" ? setIsLogging(true) : choose("reading")),
+            )
+          : first === "get"
+            ? plain(t("head.get"), () => setIsAdding(true))
+            : null}
+      </div>
+      {second === "listen" && audiobook && (
         <ListenButton
           book={book}
-          fileId={listen.id}
-          size="big"
-          className={main}
-        />
-      )}
-      {first === "read" && read && (
-        <ReadButton fileId={read.id} size="big" className={main} />
-      )}
-      {first === "log" && plain(t("today:logPages"), () => setIsLogging(true))}
-      {first === "start" &&
-        plain(t("reader:startReading"), () => choose("reading"))}
-      {first === "again" &&
-        plain(t("reader:readAgain"), () => choose("reading"))}
-      {first === "get" && plain(t("head.get"), () => setIsAdding(true))}
-      {second === "listen" && listen && (
-        <ListenButton
-          book={book}
-          fileId={listen.id}
+          fileId={audiobook.id}
           variant="glass"
           size="big"
         />
