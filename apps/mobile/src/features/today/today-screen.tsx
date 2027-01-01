@@ -125,6 +125,13 @@ function Today() {
           <InTheHouse />
         </View>
       </ScrollView>
+      {/* Or the cards would run under the clock once the stage has gone. */}
+      {isPast && (
+        <View
+          style={[styles.underStatusBar, { height: top }]}
+          pointerEvents="none"
+        />
+      )}
     </>
   );
 }
@@ -156,6 +163,13 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: pageMargin,
       borderTopLeftRadius: corners.sheet,
       borderTopRightRadius: corners.sheet,
+      backgroundColor: colors.surface,
+    },
+    underStatusBar: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
       backgroundColor: colors.surface,
     },
     notLoaded: { flex: 1 },
