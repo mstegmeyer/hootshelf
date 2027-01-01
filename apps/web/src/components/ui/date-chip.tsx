@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { FormError } from "./field";
 
 function yesterday() {
   const day = new Date(`${todayIso()}T12:00:00Z`);
@@ -26,6 +27,7 @@ export function DateChip({
   min,
   max = todayIso(),
   unknown = false,
+  outOfRange,
   save,
 }: {
   value: string | null;
@@ -35,6 +37,8 @@ export function DateChip({
   max?: string;
   /** Whether "I do not remember" is offered. */
   unknown?: boolean;
+  /** Why a day up to today but outside `min` and `max` is not taken. */
+  outOfRange?: string;
   save: (day: string | null) => void;
 }) {
   const { t } = useTranslation("common");
@@ -55,31 +59,59 @@ export function DateChip({
   const choose = (day: string | null) => {
     if (day !== value) save(day);
   };
-  const close = (keep: boolean, refocus: boolean) => {
-    if (keep && typed && isAllowed(typed)) choose(typed);
+  const [isRefused, setIsRefused] = useState(false);
+  const close = () => {
     setTyped(null);
-    if (refocus) requestAnimationFrame(() => chip.current?.focus());
+    setIsRefused(false);
   };
+  const backToChip = () => requestAnimationFrame(() => chip.current?.focus());
+  /** Takes the typed day; one that cannot be stays, with the reason. */
+  const leave = () => {
+    if (typed && !isAllowed(typed)) {
+      setIsRefused(true);
+      return false;
+    }
+    if (typed) choose(typed);
+    close();
+    return true;
+  };
+  // A window closed over the field takes a typed day with it all the same.
+  const latest = useRef(() => {});
+  latest.current = () => {
+    if (typed && isAllowed(typed)) choose(typed);
+  };
+  useEffect(() => () => latest.current(), []);
 
   if (typed !== null) {
     return (
-      <input
-        ref={field}
-        type="date"
-        aria-label={label}
-        data-keeps-escape
-        min={min}
-        max={max}
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        onBlur={() => close(true, false)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" && event.key !== "Escape") return;
-          event.preventDefault();
-          close(event.key === "Enter", true);
-        }}
-        className="h-(--h-small) self-center rounded-round bg-chip px-3.5 text-ink text-sm touch:text-base"
-      />
+      <span className="flex flex-col items-center gap-1">
+        <input
+          ref={field}
+          type="date"
+          aria-label={label}
+          data-keeps-escape
+          min={min}
+          max={max}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={leave}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            event.preventDefault();
+            if (event.key === "Escape") close();
+            else if (!leave()) return;
+            backToChip();
+          }}
+          className="h-(--h-small) rounded-round bg-chip px-3.5 text-ink text-sm touch:text-base"
+        />
+        <FormError>
+          {isRefused && typed && !isAllowed(typed)
+            ? typed > todayIso()
+              ? t("errors.dayInFuture")
+              : outOfRange
+            : undefined}
+        </FormError>
+      </span>
     );
   }
   const days = [
