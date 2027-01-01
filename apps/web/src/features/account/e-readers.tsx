@@ -46,6 +46,7 @@ export function EReaders() {
   const setup = useRef<HTMLDivElement>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [created, setCreated] = useState<{
+    id: string;
     name: string;
     secret: string;
   } | null>(null);
@@ -61,12 +62,14 @@ export function EReaders() {
     mutationFn: (name: string) =>
       unwrap(api.account["app-passwords"].$post({ json: { name } })),
     onSuccess: (result) => {
-      setCreated({ name: result.appPassword.name, secret: result.secret });
+      const { id, name } = result.appPassword;
+      setCreated({ id, name, secret: result.secret });
       queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
     },
   });
 
-  const onRevoked = () => {
+  const onRevoked = (id: string) => {
+    setCreated((shown) => (shown?.id === id ? null : shown));
     toast({ message: t("appPasswordRevoked") });
     queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
   };
@@ -196,7 +199,7 @@ export function EReaders() {
                         }),
                       )
                     }
-                    onRevoked={onRevoked}
+                    onRevoked={() => onRevoked(item.id)}
                   />
                 </li>
               ))}

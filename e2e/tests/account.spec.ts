@@ -200,6 +200,15 @@ test("creating and revoking an app password", async ({
   expect(await catalogue()).toBe(401);
   await expect(toasts(page)).toContainText("App password revoked");
   await expect(card).toContainText("No app passwords yet.");
+
+  // One that was just made does not stay to be copied once it is revoked.
+  await card.getByLabel("Device or app name").fill("KOReader");
+  await card.getByRole("button", { name: "Create" }).click();
+  await expect(shown).toBeVisible();
+  await revoke.click();
+  await question.getByRole("button", { name: "Revoke" }).click();
+  await expect(card).toContainText("No app passwords yet.");
+  await expect(shown).toHaveCount(0);
 });
 
 test("a key that cannot be revoked says so in the window", async ({ page }) => {
