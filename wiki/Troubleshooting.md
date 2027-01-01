@@ -46,7 +46,7 @@ wishlist link and looking up books then fail. Pass the `Host` header on, or set
 
 ## Somebody forgot their password
 
-An admin sets a new one on the Users page. If no admin can sign in either, set
+An admin sets a new one under **Settings → Household**. If no admin can sign in either, set
 one on the server with the `reset-password` command; see
 [Household members](Household-Members.md#forgotten-passwords).
 
@@ -61,7 +61,7 @@ one on the server with the `reset-password` command; see
 
 ## A book has no cover or is not found
 
-An admin can test each catalogue under **Settings → Book catalogues** in the
+An admin can test each catalogue under **Settings → Catalogues** in the
 web app. For German books, turning on DNB covers there helps. See
 [Book catalogues and covers](Book-Catalogues-and-Covers.md).
 

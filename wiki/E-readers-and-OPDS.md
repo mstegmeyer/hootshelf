@@ -10,7 +10,7 @@ you have read.
 An e-reader signs in with your e-mail address and an app password, never with
 your own password:
 
-1. Open **Settings → Apps & e-readers** in the web app and find **E-readers**.
+1. Open **Settings → Devices** in the web app and find **E-readers**.
 2. Enter a name for the device or app, such as `KOReader`, and choose
    **Create**.
 3. Type the password on the e-reader, or copy it. It is shown only once. It is
@@ -48,7 +48,7 @@ e-books on your own reading list, or search.
 ## Syncing your progress with KOReader
 
 With progress sync you continue where you stopped, in KOReader and Hootshelf.
-It works with books downloaded from Hootshelf. **Settings → Apps & e-readers →
+It works with books downloaded from Hootshelf. **Settings → Devices →
 Set up KOReader** shows these steps with drawings.
 
 1. Open a book downloaded from Hootshelf, open the top menu, then the tools tab

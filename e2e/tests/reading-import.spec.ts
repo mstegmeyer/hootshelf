@@ -18,7 +18,7 @@ test("importing a Goodreads CSV adds books to Reading and Statistics", async ({
 
   // Open from the settings.
   await page.goto("/settings/import-export");
-  await page.getByRole("link", { name: "Import reading history" }).click();
+  await page.getByRole("link", { name: "Choose the file" }).click();
   await expect(
     page.getByRole("heading", { name: "Import reading history" }),
   ).toBeVisible();
@@ -66,7 +66,7 @@ test("the preview reports skipped, repeated and unreadable rows and fits at 1024
   ].join("\n");
 
   await page.goto("/settings/import-export");
-  await page.getByRole("link", { name: "Import reading history" }).click();
+  await page.getByRole("link", { name: "Choose the file" }).click();
   await expect(
     page.getByRole("heading", { name: "Import reading history" }),
   ).toBeVisible();

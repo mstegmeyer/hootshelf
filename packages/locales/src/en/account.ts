@@ -1,4 +1,11 @@
 const account = {
+  youTitle: "Your account",
+  youIntro: "You sign in with {{email}}.",
+  nameHint: "The others at home see it.",
+  nameEmpty: "Enter a name.",
+  appearanceHint: "Only in this browser.",
+  passwordChoose: "Choose a new password",
+  passwordChange: "Change",
   title: "Account",
   nameTitle: "Name",
   nameSaved: "Your name was changed.",
@@ -32,10 +39,6 @@ const account = {
     "Or scan this code with the app's connect screen. It holds the address and your e-mail, not your password.",
   appStore: "App Store",
   playStore: "Google Play",
-  readingImportTitle: "Import reading history",
-  readingImportIntro:
-    "Bring in books, dates, ratings and notes from a Goodreads or StoryGraph CSV export. Imports add reading entries for your account only.",
-  readingImportAction: "Import reading history",
   opdsTitle: "E-readers",
   ereadersIntro: "Use an app password on your e-reader, never your real one.",
   ereadersHelp: "Help",

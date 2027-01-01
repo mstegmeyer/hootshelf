@@ -1,5 +1,9 @@
 import { type ReactNode, useId } from "react";
 
+/**
+ * One part of a page in the settings: its heading and explanation in a column
+ * of their own beside the rows, or above them where the page is narrow.
+ */
 export function Section({
   title,
   intro,
@@ -8,10 +12,10 @@ export function Section({
   children,
 }: {
   title: string;
-  intro?: string;
+  intro?: ReactNode;
   /** The section's `id`, for links to it. */
   anchor?: string;
-  /** Beside the title. */
+  /** Under the explanation. */
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -20,21 +24,16 @@ export function Section({
     <section
       id={anchor}
       aria-labelledby={id}
-      className="flex scroll-mt-6 flex-col gap-4 rounded-xl border border-border bg-surface p-5"
+      className="grid max-w-[980px] grid-cols-[minmax(0,1fr)] gap-4 border-border border-t py-7 first:border-t-0 @min-[46rem]:grid-cols-[236px_minmax(0,1fr)] @min-[46rem]:gap-x-14 @min-[46rem]:py-8.5"
     >
-      <div className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2
-            id={id}
-            className="font-semibold font-serif text-[22px] leading-7"
-          >
-            {title}
-          </h2>
-          {action}
-        </div>
-        {intro && <p className="text-ink-muted text-sm">{intro}</p>}
-      </div>
-      {children}
+      <header className="flex flex-col items-start gap-1.5">
+        <h2 id={id} className="break-words font-serif text-[21px] leading-7">
+          {title}
+        </h2>
+        {intro && <p className="text-ink-muted">{intro}</p>}
+        {action}
+      </header>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </section>
   );
 }

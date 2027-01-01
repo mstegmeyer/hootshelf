@@ -4,13 +4,12 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { FormError } from "../../components/ui/field";
 import { isLanguage, type Language } from "../../i18n";
 import { api, unwrap } from "../../lib/api";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { LanguageSelect } from "../account/language-select";
-import { Section } from "../account/section";
+import { SettingRow } from "../settings/setting-row";
 import { defaultLanguageQuery } from "./queries";
 
 /** The language people start with when an admin adds them. */
@@ -29,19 +28,20 @@ export function DefaultLanguage() {
   const saved = isLanguage(data.language) ? data.language : null;
 
   return (
-    <Section
+    <SettingRow
+      anchor="new-language"
       title={t("defaultLanguage.title")}
-      intro={t(
-        instance.demo ? "defaultLanguage.demo" : "defaultLanguage.intro",
-      )}
+      hint={t(instance.demo ? "defaultLanguage.demo" : "defaultLanguage.intro")}
+      error={save.error ? errorMessage(save.error) : undefined}
     >
-      <LanguageSelect
-        label={t("defaultLanguage.title")}
-        value={save.isPending ? save.variables : saved}
-        disabled={Boolean(instance.demo)}
-        onChange={(language) => save.mutate(language)}
-      />
-      <FormError>{save.error ? errorMessage(save.error) : undefined}</FormError>
-    </Section>
+      {() => (
+        <LanguageSelect
+          label={t("defaultLanguage.title")}
+          value={save.isPending ? save.variables : saved}
+          disabled={Boolean(instance.demo)}
+          onChange={(language) => save.mutate(language)}
+        />
+      )}
+    </SettingRow>
   );
 }

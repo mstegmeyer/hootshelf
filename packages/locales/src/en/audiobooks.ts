@@ -88,6 +88,10 @@ const audiobooks = {
     sleepTurnOff: "Turn off",
   },
   listening: {
+    player: "The player",
+    playerIntro: "The same on every device you listen on. Try it here:",
+    inSeconds: "Seconds",
+    tenHours: "A book of 10 hours takes {{duration}}.",
     skipBack: "Skip back",
     skipForward: "Skip forward",
     seconds: "{{count}} seconds",

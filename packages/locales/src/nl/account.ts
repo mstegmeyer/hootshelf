@@ -1,6 +1,13 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  youTitle: "Je account",
+  youIntro: "Je logt in met {{email}}.",
+  nameHint: "De anderen thuis zien die.",
+  nameEmpty: "Vul een naam in.",
+  appearanceHint: "Alleen in deze browser.",
+  passwordChoose: "Kies een nieuw wachtwoord",
+  passwordChange: "Wijzigen",
   title: "Account",
   nameTitle: "Naam",
   nameSaved: "Je naam is gewijzigd.",
@@ -33,10 +40,6 @@ export default {
     "Of scan deze code in het verbindingsscherm van de app. De code bevat het adres en je e-mailadres, niet je wachtwoord.",
   appStore: "App Store",
   playStore: "Google Play",
-  readingImportTitle: "Leesgeschiedenis importeren",
-  readingImportIntro:
-    "Neem boeken, datums, beoordelingen en notities over uit een csv-export van Goodreads of StoryGraph. De leesgeschiedenis wordt alleen aan jouw account toegevoegd.",
-  readingImportAction: "Leesgeschiedenis importeren",
   opdsTitle: "E-readers",
   ereadersIntro:
     "Gebruik op je e-reader een app-wachtwoord, nooit je echte wachtwoord.",

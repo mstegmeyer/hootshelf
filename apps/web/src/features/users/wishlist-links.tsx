@@ -3,13 +3,11 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { FormError } from "../../components/ui/field";
 import { Switch } from "../../components/ui/switch";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { Section } from "../account/section";
+import { SettingRow } from "../settings/setting-row";
 import { allowWishlistLinks, wishlistLinkQuery } from "../wishlist/queries";
 
 /** Whether people without an account can open wishlists. */
@@ -43,34 +41,23 @@ export function WishlistLinks() {
       void queryClient.invalidateQueries({ queryKey: instanceQuery.queryKey });
     },
   });
-  const id = useId();
-
   return (
-    <Section
+    <SettingRow
+      anchor="wishlist-links"
       title={t("wishlistLinks.title")}
-      intro={readOnly ? t("wishlistLinks.demo") : undefined}
+      hint={t(readOnly ? "wishlistLinks.demo" : "wishlistLinks.hint")}
+      error={allow.error ? errorMessage(allow.error) : undefined}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <label htmlFor={id} className="font-semibold text-sm">
-            {t("wishlistLinks.label")}
-          </label>
-          <p id={`${id}-hint`} className="text-ink-muted text-sm">
-            {t("wishlistLinks.hint")}
-          </p>
-        </div>
+      {(ids) => (
         <Switch
-          id={id}
-          aria-describedby={`${id}-hint`}
+          aria-labelledby={ids.title}
+          aria-describedby={ids.hint}
           checked={allow.isPending ? allow.variables : enabled}
           pending={allow.isPending}
           disabled={readOnly}
           onCheckedChange={(checked) => allow.mutate(checked)}
         />
-      </div>
-      <FormError>
-        {allow.error ? errorMessage(allow.error) : undefined}
-      </FormError>
-    </Section>
+      )}
+    </SettingRow>
   );
 }

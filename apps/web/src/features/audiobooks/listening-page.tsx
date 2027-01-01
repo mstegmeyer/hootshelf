@@ -1,66 +1,92 @@
 import { skipLengths } from "@hootshelf/core";
-import { useId } from "react";
+import { Play, RotateCcw, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { PageHeader } from "../../components/shell/page-header";
-import { SelectField } from "../../components/ui/select";
+import { Button } from "../../components/ui/button";
+import { Segmented } from "../../components/ui/segmented";
 import { Switch } from "../../components/ui/switch";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
+import { Section } from "../account/section";
+import { SettingRow } from "../settings/setting-row";
+import { useSettingsTitle } from "../settings/settings-title";
 import { usePlayerSettings } from "./player";
 import { SpeedControl } from "./speed-control";
+
+const tenHoursMs = 10 * 60 * 60 * 1000;
 
 export function ListeningPage() {
   const { t } = useTranslation(["audiobooks", "settings"]);
   const format = useFormat();
   const { settings, change } = usePlayerSettings();
-  const rewindId = useId();
-  const title = t("settings:pages.listening.title");
-  useDocumentTitle(title);
+  useSettingsTitle(t("settings:pages.listening.title"));
 
   return (
-    <>
-      <PageHeader title={title} />
-      <div className="flex max-w-xl flex-col gap-5 rounded-xl border border-border bg-surface p-5">
-        <div className="flex flex-col gap-1">
-          <p className="flex justify-between gap-3 font-semibold text-[13px] leading-[18px]">
-            <span>{t("player.speed")}</span>
-            <span className="tabular-nums">
-              {format.number(settings.rate)}×
-            </span>
-          </p>
-          <SpeedControl />
-        </div>
-        {(["skipBack", "skipForward"] as const).map((key) => (
-          <SelectField
-            key={key}
-            label={t(`listening.${key}`)}
-            value={settings[key]}
-            onChange={(event) => change({ [key]: Number(event.target.value) })}
-          >
-            {skipLengths.map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {t("listening.seconds", { count: seconds })}
-              </option>
-            ))}
-          </SelectField>
-        ))}
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <label htmlFor={rewindId} className="font-semibold text-sm">
-              {t("listening.rewind")}
-            </label>
-            <p id={`${rewindId}-hint`} className="text-ink-muted text-sm">
-              {t("listening.rewindHint")}
-            </p>
-          </div>
-          <Switch
-            id={rewindId}
-            aria-describedby={`${rewindId}-hint`}
-            checked={settings.rewind}
-            onCheckedChange={(rewind) => change({ rewind })}
-          />
-        </div>
+    <Section title={t("listening.player")} intro={t("listening.playerIntro")}>
+      {/* Only to try the feel of it: nothing plays. */}
+      <div
+        aria-hidden
+        className="flex items-center justify-center gap-3.5 rounded-[18px] bg-raised p-4.5 tabular-nums"
+      >
+        <Button variant="secondary" size="big" tabIndex={-1}>
+          <RotateCcw size={20} />
+          {settings.skipBack}
+        </Button>
+        <Button tabIndex={-1} className="size-14 rounded-full p-0">
+          <Play size={22} fill="currentColor" />
+        </Button>
+        <Button variant="secondary" size="big" tabIndex={-1}>
+          <RotateCw size={20} />
+          {settings.skipForward}
+        </Button>
       </div>
-    </>
+      <div>
+        {(["skipBack", "skipForward"] as const).map((key) => (
+          <SettingRow
+            key={key}
+            anchor={key === "skipBack" ? "skip-back" : "skip-forward"}
+            title={t(`listening.${key}`)}
+            hint={t("listening.inSeconds")}
+          >
+            {() => (
+              <Segmented
+                kind="choice"
+                name={key}
+                label={t(`listening.${key}`)}
+                className="flex"
+                itemClassName="flex min-w-11 items-center justify-center px-3 tabular-nums"
+                value={String(settings[key])}
+                onChange={(seconds) => change({ [key]: Number(seconds) })}
+                items={skipLengths.map((seconds) => ({
+                  value: String(seconds),
+                  label: seconds,
+                }))}
+              />
+            )}
+          </SettingRow>
+        ))}
+        <SettingRow
+          anchor="speed"
+          title={`${t("player.speed")} ${format.number(settings.rate)}×`}
+          hint={t("listening.tenHours", {
+            duration: format.length(tenHoursMs / settings.rate),
+          })}
+        >
+          {() => <SpeedControl className="basis-full" />}
+        </SettingRow>
+        <SettingRow
+          anchor="rewind"
+          title={t("listening.rewind")}
+          hint={t("listening.rewindHint")}
+        >
+          {(ids) => (
+            <Switch
+              aria-labelledby={ids.title}
+              aria-describedby={ids.hint}
+              checked={settings.rewind}
+              onCheckedChange={(rewind) => change({ rewind })}
+            />
+          )}
+        </SettingRow>
+      </div>
+    </Section>
   );
 }

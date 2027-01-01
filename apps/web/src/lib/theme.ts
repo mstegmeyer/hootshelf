@@ -92,6 +92,15 @@ export function storedTheme(storage: Pick<Storage, "getItem"> = localStorage) {
   }
 }
 
+const themeListeners = new Set<() => void>();
+
+export function subscribeTheme(listener: () => void) {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
+}
+
 export function saveTheme(
   choice: ThemeChoice,
   storage: Pick<Storage, "setItem" | "removeItem"> = localStorage,
@@ -103,4 +112,5 @@ export function saveTheme(
     // A browser that keeps nothing still shows the choice until the page closes.
   }
   applyTheme(choice);
+  for (const listener of themeListeners) listener();
 }

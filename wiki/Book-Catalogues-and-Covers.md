@@ -18,7 +18,7 @@ not asked for other ISBNs, nor when you search by title:
 - the Biblioteca Nacional de España (BNE) for 978-84 and 979-13.
 
 Admins can view and change catalogue settings in the web app under
-**Settings → Book catalogues**:
+**Settings → Catalogues**:
 
 - **Status and testing**: see whether each catalogue is on, off, or waiting for
   a Google Books API key, and run a test lookup against a known ISBN to check
@@ -57,7 +57,7 @@ that is turned off, the DNB covers, or Google Books without a key. While Open
 Library is on, it also points to "Choose cover" for a search by title.
 
 The DNB has covers for most German books, but the server does not ask for them
-unless you turn on DNB covers on the **Book catalogues** page or set
+unless you turn on DNB covers on the **Catalogues** tab or set
 `DNB_COVERS_URL` to `https://portal.dnb.de/opac/mvb/cover`.
 The DNB [shows these covers](https://www.dnb.de/EN/catalogueimage) in its own
 catalogue through the cover service of the VLB, under an agreement for

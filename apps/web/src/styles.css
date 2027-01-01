@@ -48,6 +48,8 @@
 }
 
 /* Below `md`, and wherever fingers do the pressing. */
+/* A window high enough to give a part of it away to what stays at the top. */
+@custom-variant tall (@media (height >= 32rem));
 @custom-variant touch {
   @media (width < 48rem), (pointer: coarse) {
     @slot;

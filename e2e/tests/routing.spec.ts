@@ -88,7 +88,7 @@ test("a page that breaks keeps the menu, and opens when it is tried again", asyn
   await page.unroute(request);
   await main.getByRole("button", { name: "Try again" }).click();
   await expect(
-    main.getByRole("heading", { name: "Users", exact: true }),
+    main.getByRole("heading", { name: "Who can sign in" }),
   ).toBeVisible();
 });
 

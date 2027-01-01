@@ -8,15 +8,16 @@ import type { LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { EmptyState, PageHeader } from "../../components/shell/page-header";
+import { EmptyState } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { Select } from "../../components/ui/select";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { CoverButton } from "../books/cover-picker";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import {
   type Choice,
   choicesOf,
@@ -99,7 +100,7 @@ export function BatchPage<
   ) => ReactNode;
 }) {
   const { t } = useTranslation("imports");
-  useDocumentTitle(title);
+  useSettingsTitle(title);
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
   const { hasNextPage, isFetching, isError, fetchNextPage } = items;
@@ -178,7 +179,7 @@ export function BatchPage<
 
   return (
     <>
-      <PageHeader
+      <PartHeader
         title={title}
         subtitle={subtitle}
         actions={

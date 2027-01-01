@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Select } from "../../components/ui/select";
 import { type Language, languages } from "../../i18n";
+import { rowFieldClass } from "../settings/setting-row";
 
 const automatic = "auto";
 
@@ -29,7 +30,7 @@ export function LanguageSelect({
             : (event.target.value as Language),
         )
       }
-      className="max-w-full self-start"
+      className={rowFieldClass}
     >
       <option value={automatic}>{t("account.languageAuto")}</option>
       {Object.entries(languages).map(([code, name]) => (

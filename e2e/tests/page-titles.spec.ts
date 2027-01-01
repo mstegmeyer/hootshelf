@@ -45,7 +45,7 @@ test("the document title follows the interface language", async ({ page }) => {
   await page
     .getByRole("combobox", { name: "Language" })
     .selectOption("Deutsch");
-  await expect(page).toHaveTitle("Konto · Hootshelf");
+  await expect(page).toHaveTitle("Du · Einstellungen · Hootshelf");
 
   await page.goto("/library");
   await expect(page).toHaveTitle("Bibliothek · Hootshelf");

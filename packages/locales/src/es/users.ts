@@ -31,7 +31,7 @@ export default {
     "No se pudieron copiar los datos de acceso. El texto está seleccionado para que lo copies tú.",
   detailsMessageLabel: "Texto para enviar",
   detailsMessage:
-    "Tu cuenta de Hootshelf: {{address}} · {{email}} · contraseña {{password}}. Puedes cambiar la contraseña en Cuenta.",
+    "Tu cuenta de Hootshelf: {{address}} · {{email}} · contraseña {{password}}. Puedes cambiar la contraseña en los ajustes.",
   revokeKeys:
     "Revocar también las contraseñas de aplicación y las claves de API",
   revokeKeysHint:
@@ -51,16 +51,21 @@ export default {
   removeText:
     "{{name}} ya no podrá iniciar sesión y se eliminará su historial de lectura. Los libros y ejemplares que añadió siguen en la biblioteca. Esto no se puede deshacer.",
   removeSubmit: "Quitar usuario",
+  signIn: {
+    title: "Quién puede iniciar sesión",
+    intro:
+      "Los amigos a los que solo prestas libros no necesitan cuenta. Están en “Personas”.",
+  },
+  addSomeone: "Añadir a alguien",
+  everyone: "Para todos en casa",
   wishlistLinks: {
     title: "Enlaces a listas de deseos",
-    label: "Permitir que las personas sin cuenta abran listas de deseos",
-    hint: "El servidor debe ser accesible desde fuera de casa. Los enlaces ya enviados solo funcionan mientras esté activado.",
+    hint: "Quien no tenga cuenta puede abrir una lista de deseos que le envíes, si el servidor es accesible desde fuera de casa. Los enlaces ya enviados solo funcionan mientras esté activado.",
     demo: "En la demo no se pueden cambiar los ajustes para compartir.",
   },
   defaultLanguage: {
-    title: "Idioma de los usuarios nuevos",
-    intro:
-      "Las personas que añadas empiezan con este idioma y pueden cambiarlo en “Ajustes” > “Cuenta”. Los usuarios actuales conservan el suyo.",
+    title: "Idioma de las personas nuevas",
+    intro: "Pueden cambiarlo más tarde.",
     demo: "Esto no se puede cambiar en la demo.",
   },
   loadMore: "Cargar más",

@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ImportExportPage } from "../../features/account/import-export-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/settings/import-export")({
-  component: ImportExportPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({ to: "/settings/files", hash, search: true });
+  },
 });

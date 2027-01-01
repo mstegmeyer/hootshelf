@@ -22,7 +22,7 @@ Each backup is a folder named after its day (in UTC), such as `2026-12-22`,
 with `library.db`, the covers and the sign-in secret `auth-secret` (not if you
 set `AUTH_SECRET`). It contains the password hashes of your household and that
 secret, so keep it where others cannot read it. If you saved a Google Books API
-key under **Settings → Book catalogues**, it is stored in `library.db` and
+key under **Settings → Catalogues**, it is stored in `library.db` and
 therefore included in backups too.
 
 [Transcripts](Transcripts.md) of audiobooks are in it as well,

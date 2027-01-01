@@ -8,14 +8,13 @@ import {
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { ApiError } from "../../lib/api";
-import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { Section } from "../account/section";
 import { LayoutList } from "./layout-list";
 import { type Move, MoveDialog } from "./move-dialog";
 import { MoveProgress } from "./move-progress";
@@ -104,7 +103,7 @@ function PatternsForm({
   const error = check.error ?? (move ? null : save.error);
 
   return (
-    <div className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-5">
+    <div className="flex flex-col gap-6">
       <LayoutList
         value={patterns}
         onChange={change}
@@ -156,21 +155,22 @@ function PatternsForm({
   );
 }
 
-export function FilePatternsPage() {
+export function FilePatternsSection() {
   const { t } = useTranslation(["file-patterns", "settings"]);
-  const title = t("settings:pages.files.title");
-  useDocumentTitle(title);
   const { data: instance } = useSuspenseQuery(instanceQuery);
   const demo = Boolean(instance.demo);
   const query = useQuery(filePatternsQuery);
 
   return (
-    <>
-      <PageHeader title={title} />
+    <Section
+      anchor="file-names"
+      title={t("settings:files.names")}
+      intro={t("settings:files.namesIntro")}
+    >
       {demo && (
         <p
           role="status"
-          className="mb-4 rounded-xl border border-border bg-raised px-4 py-3 text-ink-muted text-sm"
+          className="rounded-xl border border-border bg-raised px-4 py-3 text-ink-muted text-sm"
         >
           {t("demoNotice")}
         </p>
@@ -181,6 +181,6 @@ export function FilePatternsPage() {
       ) : query.isError ? (
         <QueryError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
-    </>
+    </Section>
   );
 }

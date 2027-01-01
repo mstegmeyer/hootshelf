@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Heart, LogOut, MapPin, Settings, Users } from "lucide-react";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
 import { membersQuery } from "../../features/statistics/queries";
@@ -19,7 +19,7 @@ import {
   parseTheme,
   saveTheme,
   storedTheme,
-  type ThemeChoice,
+  subscribeTheme,
   themeChoices,
 } from "../../lib/theme";
 import {
@@ -62,7 +62,7 @@ export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
   const toast = useToast();
   const { flush } = useHeldDeletions();
   const name = session?.user.name ?? "";
-  const [theme, setTheme] = useState<ThemeChoice>(storedTheme);
+  const theme = useSyncExternalStore(subscribeTheme, () => storedTheme());
 
   const signOut = async () => {
     // Afterwards the server would refuse the deletions that still wait.
@@ -116,9 +116,7 @@ export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(value) => {
-            const choice = parseTheme(value);
-            setTheme(choice);
-            saveTheme(choice);
+            saveTheme(parseTheme(value));
           }}
         >
           {themeChoices.map((choice) => (

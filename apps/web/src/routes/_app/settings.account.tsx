@@ -1,6 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AccountPage } from "../../features/account/account-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { phoneAppSectionId } from "../../features/account/phone-app";
 
 export const Route = createFileRoute("/_app/settings/account")({
-  component: AccountPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({
+      to: hash === phoneAppSectionId ? "/settings/devices" : "/settings/you",
+      hash,
+      search: true,
+    });
+  },
 });

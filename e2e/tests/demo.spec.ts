@@ -70,6 +70,7 @@ test("explains that a demo password cannot change", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/account");
   const password = page.getByRole("region", { name: "Password" });
+  await password.getByRole("button", { name: "Change" }).click();
   await password.getByLabel("Current password").fill("hootshelf");
   await password.getByLabel("New password").fill("another-one-1");
   await password.getByRole("button", { name: "Save" }).click();
@@ -108,7 +109,7 @@ test("keeps the language new users start with", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await page.goto("/settings/users");
   await expect(
-    page.getByRole("combobox", { name: "Language for new users" }),
+    page.getByRole("combobox", { name: "Language for new people" }),
   ).toBeDisabled();
   await expect(
     page.getByText("This cannot be changed in the demo."),

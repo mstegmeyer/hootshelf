@@ -14,7 +14,7 @@ export default {
   checkAgain: "Vérifier à nouveau",
   scanQr: "Scanner le QR code",
   scanQrPrompt:
-    "Ouvrez Hootshelf dans un navigateur web et visez le QR code avec l’appareil photo. Il se trouve sous « Paramètres » > « Applis et liseuses » ou, sur un serveur plus ancien, sur la page « Compte ».",
+    "Ouvrez Hootshelf dans un navigateur web et visez le QR code avec l’appareil photo. Il se trouve dans les paramètres, sous « Appareils » ou, sur un serveur plus ancien, sous « Applis et liseuses » ou « Compte ».",
   scanQrCancel: "Annuler",
   scanQrDenied:
     "L’accès à l’appareil photo est refusé. Autorisez-le dans Réglages ou saisissez l’adresse.",
@@ -23,7 +23,7 @@ export default {
   scanQrAllow: "Autoriser l’accès",
   scanQrSettings: "Ouvrir les réglages",
   invalidLink:
-    "Ce n’est pas un code de connexion Hootshelf. Utilisez le QR code de l’application web, sous « Paramètres » > « Applis et liseuses » ou, sur un serveur plus ancien, sur la page « Compte ».",
+    "Ce n’est pas un code de connexion Hootshelf. Utilisez le QR code des paramètres de l’application web, sous « Appareils » ou, sur un serveur plus ancien, sous « Applis et liseuses » ou « Compte ».",
   otherServer: {
     title: "Se connecter à un autre serveur ?",
     text: "Le lien ou le code mène à {{server}} au lieu de {{current}}. Ne continuez que si vous vous y attendiez.",

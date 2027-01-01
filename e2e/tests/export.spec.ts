@@ -13,13 +13,13 @@ test("exporting the library and reading history as CSV from the settings", async
   });
 
   await page.goto("/library");
-  await openSettings(page, "Import & export");
+  await openSettings(page, "Files");
 
-  const section = page.getByRole("region", { name: "Export as CSV" });
+  const section = page.getByRole("region", { name: "Take your data out" });
   await expect(section).toBeVisible();
 
   const libraryDownloadPromise = page.waitForEvent("download");
-  await section.getByRole("link", { name: "Library CSV" }).click();
+  await section.getByRole("link", { name: "Download: Library" }).click();
   const libraryDownload = await libraryDownloadPromise;
   expect(libraryDownload.suggestedFilename()).toMatch(
     /^hootshelf-library-\d{4}-\d{2}-\d{2}\.csv$/,
@@ -33,7 +33,9 @@ test("exporting the library and reading history as CSV from the settings", async
   expect(libraryLines[1]).toContain("Über die Brücke");
 
   const readingDownloadPromise = page.waitForEvent("download");
-  await section.getByRole("link", { name: "Reading history CSV" }).click();
+  await section
+    .getByRole("link", { name: "Download: Reading history" })
+    .click();
   const readingDownload = await readingDownloadPromise;
   expect(readingDownload.suggestedFilename()).toMatch(
     /^hootshelf-reading-\d{4}-\d{2}-\d{2}\.csv$/,

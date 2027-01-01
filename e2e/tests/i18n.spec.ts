@@ -46,7 +46,7 @@ test("the language is chosen in the settings, not in the account menu", async ({
   const language = page.getByRole("combobox", { name: "Language" });
   await expect(language).toHaveValue("auto");
   await language.selectOption("Deutsch");
-  await expect(heading(page, "Konto")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Konto" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
 
   await page.goto("/library");
@@ -61,7 +61,9 @@ test("the language is chosen in the settings, not in the account menu", async ({
   await page
     .getByRole("combobox", { name: "Sprache" })
     .selectOption({ index: 0 });
-  await expect(heading(page, "Account")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
 });
 
 test("the language follows the person, and signing out ends it", async ({
@@ -87,12 +89,14 @@ test("a language an older version left in the browser stays", async ({
   await page.goto("/library");
   await page.evaluate(() => localStorage.setItem("language", "de-DE"));
   await page.goto("/settings/account");
-  await expect(heading(page, "Konto")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Konto" })).toBeVisible();
 
   const language = page.getByRole("combobox", { name: "Sprache" });
   await expect(language).toHaveValue("de");
   await language.selectOption({ index: 0 });
-  await expect(heading(page, "Account")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue(
     "auto",
@@ -108,14 +112,16 @@ test("an admin sets the language new users start with", async ({
   await page.goto("/settings/users");
   const saved = page.waitForResponse(/default-language$/);
   const language = page.getByRole("combobox", {
-    name: "Language for new users",
+    name: "Language for new people",
   });
   await expect(language).toHaveValue("auto");
   await language.selectOption("Deutsch");
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(language).toHaveValue("de");
-  await expect(heading(page, "Users")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Who can sign in" }),
+  ).toBeVisible();
 
   const member = await createMember(page);
   const theirs = await signInElsewhere(browser, baseURL, "en-US", member);
@@ -124,6 +130,8 @@ test("an admin sets the language new users start with", async ({
   await theirs
     .getByRole("combobox", { name: "Sprache" })
     .selectOption("English");
-  await expect(heading(theirs, "Account")).toBeVisible();
+  await expect(
+    theirs.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
   await theirs.context().close();
 });

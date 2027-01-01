@@ -7,7 +7,6 @@ import deCatalogues from "./de/catalogues.ts";
 import deCommon from "./de/common.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
-import deExport from "./de/export.ts";
 import deFilePatterns from "./de/file-patterns.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
@@ -38,7 +37,6 @@ import catalogues from "./en/catalogues.ts";
 import common from "./en/common.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
-import exportStrings from "./en/export.ts";
 import filePatterns from "./en/file-patterns.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
@@ -69,7 +67,6 @@ import esCatalogues from "./es/catalogues.ts";
 import esCommon from "./es/common.ts";
 import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
-import esExport from "./es/export.ts";
 import esFilePatterns from "./es/file-patterns.ts";
 import esGenres from "./es/genres.ts";
 import esImports from "./es/imports.ts";
@@ -100,7 +97,6 @@ import frCatalogues from "./fr/catalogues.ts";
 import frCommon from "./fr/common.ts";
 import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
-import frExport from "./fr/export.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
 import frGenres from "./fr/genres.ts";
 import frImports from "./fr/imports.ts";
@@ -131,7 +127,6 @@ import itCatalogues from "./it/catalogues.ts";
 import itCommon from "./it/common.ts";
 import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
-import itExport from "./it/export.ts";
 import itFilePatterns from "./it/file-patterns.ts";
 import itGenres from "./it/genres.ts";
 import itImports from "./it/imports.ts";
@@ -162,7 +157,6 @@ import nlCatalogues from "./nl/catalogues.ts";
 import nlCommon from "./nl/common.ts";
 import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
-import nlExport from "./nl/export.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
 import nlGenres from "./nl/genres.ts";
 import nlImports from "./nl/imports.ts";
@@ -211,7 +205,6 @@ export const resources = {
     common,
     contacts,
     demo,
-    export: exportStrings,
     "file-patterns": filePatterns,
     genres,
     imports,
@@ -244,7 +237,6 @@ export const resources = {
     common: deCommon,
     contacts: deContacts,
     demo: deDemo,
-    export: deExport,
     "file-patterns": deFilePatterns,
     genres: deGenres,
     imports: deImports,
@@ -277,7 +269,6 @@ export const resources = {
     common: frCommon,
     contacts: frContacts,
     demo: frDemo,
-    export: frExport,
     "file-patterns": frFilePatterns,
     genres: frGenres,
     imports: frImports,
@@ -310,7 +301,6 @@ export const resources = {
     common: esCommon,
     contacts: esContacts,
     demo: esDemo,
-    export: esExport,
     "file-patterns": esFilePatterns,
     genres: esGenres,
     imports: esImports,
@@ -343,7 +333,6 @@ export const resources = {
     common: itCommon,
     contacts: itContacts,
     demo: itDemo,
-    export: itExport,
     "file-patterns": itFilePatterns,
     genres: itGenres,
     imports: itImports,
@@ -376,7 +365,6 @@ export const resources = {
     common: nlCommon,
     contacts: nlContacts,
     demo: nlDemo,
-    export: nlExport,
     "file-patterns": nlFilePatterns,
     genres: nlGenres,
     imports: nlImports,

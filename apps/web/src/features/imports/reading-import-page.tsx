@@ -17,16 +17,16 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { Select } from "../../components/ui/select";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import {
   buildApplyDecisions,
   filterCounts,
@@ -92,8 +92,8 @@ function MatchBadge({ row }: { row: ReadingImportRow }) {
 }
 
 export function ReadingImportPage() {
-  const { t } = useTranslation("imports");
-  useDocumentTitle(t("readingHistory.title"));
+  const { t } = useTranslation(["imports", "settings"]);
+  useSettingsTitle(t("settings:pages.files.title"));
   const format = useFormat();
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
@@ -260,7 +260,7 @@ export function ReadingImportPage() {
 
   return (
     <>
-      <PageHeader
+      <PartHeader
         title={t("readingHistory.title")}
         subtitle={t("readingHistory.subtitle")}
       />

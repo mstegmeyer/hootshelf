@@ -7,9 +7,9 @@ import {
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { PageHeader } from "../../components/shell/page-header";
-import { useDocumentTitle } from "../../lib/document-title";
 import { Section } from "../account/section";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import { speechModels } from "../transcripts/speech-models";
 import server from "./server.json";
 import web from "./web.json";
@@ -90,11 +90,11 @@ function SoftwareSection({
 export function ThirdPartyPage() {
   const { t } = useTranslation(["third-party", "settings", "transcripts"]);
   const title = t("settings:pages.openSource.title");
-  useDocumentTitle(title);
+  useSettingsTitle(t("settings:pages.about.title"));
 
   return (
     <>
-      <PageHeader title={title} subtitle={t("intro")} />
+      <PartHeader title={title} subtitle={t("intro")} />
       <div className="flex flex-col gap-6">
         <SoftwareSection title={t("web")} notices={web} />
         <SoftwareSection title={t("server")} notices={server} />

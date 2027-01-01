@@ -25,7 +25,7 @@ instead.
 
 Open <http://localhost:3000>. The first visitor creates the admin account;
 after that there is no public sign-up, and the admin adds household members on
-the Users page (see [Household members](Household-Members.md)).
+**Settings → Household** (see [Household members](Household-Members.md)).
 
 Your own settings go in a `docker-compose.override.yml`; see
 [Configuration](Configuration.md).

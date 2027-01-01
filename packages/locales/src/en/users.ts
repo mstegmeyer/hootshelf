@@ -29,7 +29,7 @@ const users = {
     "The sign-in details could not be copied. The text is selected, so copy it yourself.",
   detailsMessageLabel: "Text to send",
   detailsMessage:
-    "Your Hootshelf account: {{address}} · {{email}} · password {{password}}. You can change the password under Account.",
+    "Your Hootshelf account: {{address}} · {{email}} · password {{password}}. You can change the password in the settings.",
   revokeKeys: "Also revoke app passwords and API keys",
   revokeKeysHint:
     "Otherwise their e-readers, scripts and assistants keep access.",
@@ -48,16 +48,20 @@ const users = {
   removeText:
     "{{name}} will no longer be able to sign in, and their reading history will be deleted. The books and copies they added stay in the library. This cannot be undone.",
   removeSubmit: "Remove user",
+  signIn: {
+    title: "Who can sign in",
+    intro: "Friends you only lend to need no account. They are under People.",
+  },
+  addSomeone: "Add someone",
+  everyone: "For everyone at home",
   wishlistLinks: {
     title: "Wishlist links",
-    label: "Let people without an account open wishlists",
-    hint: "Needs a server that can be reached from outside your home. Links already sent work only while this is on.",
+    hint: "People without an account can open a wishlist you send them, if your server can be reached from outside your home. Links already sent work only while this is on.",
     demo: "Sharing settings cannot be changed in the demo.",
   },
   defaultLanguage: {
-    title: "Language for new users",
-    intro:
-      "People you add start in it and can change it under Settings, Account. Existing users keep theirs.",
+    title: "Language for new people",
+    intro: "They can change it later.",
     demo: "This cannot be changed in the demo.",
   },
   loadMore: "Load more",

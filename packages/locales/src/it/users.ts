@@ -31,7 +31,7 @@ export default {
     "Impossibile copiare i dati di accesso. Il testo è già selezionato: copialo a mano.",
   detailsMessageLabel: "Testo da inviare",
   detailsMessage:
-    "Il tuo account Hootshelf: {{address}} · {{email}} · password {{password}}. Puoi cambiare la password in Account.",
+    "Il tuo account Hootshelf: {{address}} · {{email}} · password {{password}}. Puoi cambiare la password nelle impostazioni.",
   revokeKeys: "Revoca anche le password per le app e le chiavi API",
   revokeKeysHint:
     "Altrimenti i suoi e-reader, script e assistenti mantengono l’accesso.",
@@ -50,16 +50,21 @@ export default {
   removeText:
     "{{name}} non potrà più accedere e la sua cronologia di lettura verrà eliminata. I libri e le copie che ha aggiunto restano nella biblioteca. L’operazione non si può annullare.",
   removeSubmit: "Rimuovi utente",
+  signIn: {
+    title: "Chi può accedere",
+    intro:
+      "Gli amici a cui presti soltanto non hanno bisogno di un account. Sono in “Persone”.",
+  },
+  addSomeone: "Aggiungi qualcuno",
+  everyone: "Per tutti in casa",
   wishlistLinks: {
     title: "Link alle liste dei desideri",
-    label: "Consenti a chi non ha un account di aprire le liste dei desideri",
-    hint: "Il server deve essere raggiungibile da fuori casa. I link già inviati funzionano solo finché l’opzione è attiva.",
+    hint: "Chi non ha un account può aprire una lista dei desideri che gli invii, se il server è raggiungibile da fuori casa. I link già inviati funzionano solo finché l’opzione è attiva.",
     demo: "Nella demo non è possibile modificare le impostazioni di condivisione.",
   },
   defaultLanguage: {
-    title: "Lingua dei nuovi utenti",
-    intro:
-      "Chi aggiungi inizia con questa lingua e può cambiarla in “Impostazioni” > “Account”. Gli utenti esistenti mantengono la loro.",
+    title: "Lingua per le persone nuove",
+    intro: "Possono cambiarla in seguito.",
     demo: "Nella demo non si può modificare.",
   },
   loadMore: "Carica altri",

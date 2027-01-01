@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AppsPage } from "../../features/account/apps-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/settings/apps")({
-  component: AppsPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({ to: "/settings/devices", hash, search: true });
+  },
 });

@@ -1,59 +1,58 @@
 import {
-  ArrowDownUp,
-  FolderTree,
+  Folder,
   Globe,
   Headphones,
+  Info,
   type LucideIcon,
-  PackageOpen,
-  Smartphone,
-  Tags,
+  TabletSmartphone,
+  Tag,
   UserRound,
   Users,
 } from "lucide-react";
 
-/** The list of settings pages; their texts are `pages.<key>` in the locales. */
-export const settingsGroups = [
-  {
-    key: "you",
-    pages: [
-      { key: "account", to: "/settings/account", icon: UserRound },
-      { key: "apps", to: "/settings/apps", icon: Smartphone },
-      { key: "listening", to: "/settings/listening", icon: Headphones },
-      { key: "importExport", to: "/settings/import-export", icon: ArrowDownUp },
-    ],
-  },
+/** The tabs of the settings; their names are `pages.<key>.title` in the locales. */
+export const settingsTabs = [
+  { key: "you", to: "/settings/you", icon: UserRound },
+  { key: "listening", to: "/settings/listening", icon: Headphones },
+  { key: "devices", to: "/settings/devices", icon: TabletSmartphone },
   {
     key: "household",
-    pages: [
-      { key: "users", to: "/settings/users", icon: Users, adminOnly: true },
-      { key: "genres", to: "/settings/genres", icon: Tags },
-      {
-        key: "catalogues",
-        to: "/settings/catalogues",
-        icon: Globe,
-        adminOnly: true,
-      },
-      {
-        key: "files",
-        to: "/settings/files",
-        icon: FolderTree,
-        adminOnly: true,
-      },
-    ],
+    to: "/settings/household",
+    icon: Users,
+    adminOnly: true,
   },
+  { key: "genres", to: "/settings/genres", icon: Tag },
   {
-    key: "about",
-    pages: [
-      { key: "openSource", to: "/settings/open-source", icon: PackageOpen },
-    ],
+    key: "catalogues",
+    to: "/settings/catalogues",
+    icon: Globe,
+    adminOnly: true,
   },
+  { key: "files", to: "/settings/files", icon: Folder },
+  { key: "about", to: "/settings/about", icon: Info },
 ] as const satisfies {
   key: string;
-  pages: {
-    key: string;
-    to: string;
-    icon: LucideIcon;
-    /** The page's route turns others away; here they do not see it. */
-    adminOnly?: true;
-  }[];
+  to: string;
+  icon: LucideIcon;
+  /** The tab's route turns others away; here they do not see it. */
+  adminOnly?: true;
 }[];
+
+export type SettingsTab = (typeof settingsTabs)[number]["key"];
+
+/** The pages without a tab of their own, and the tab they belong to. */
+const subPages: Record<string, SettingsTab> = {
+  "/settings/import-ebooks": "files",
+  "/settings/import-audiobooks": "files",
+  "/settings/reading-import": "files",
+  "/settings/open-source": "about",
+};
+
+/** Which tab the page at this address belongs to, and whether it is only a part of it. */
+export function tabOf(pathname: string) {
+  const parent = subPages[pathname];
+  return {
+    tab: settingsTabs.find(({ key, to }) => key === parent || to === pathname),
+    isSubPage: parent !== undefined,
+  };
+}

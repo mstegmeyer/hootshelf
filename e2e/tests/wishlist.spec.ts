@@ -31,12 +31,12 @@ async function shareWishlist(page: Page) {
 
 const linksSwitch = (page: Page) =>
   page.getByRole("switch", {
-    name: "Let people without an account open wishlists",
+    name: "Wishlist links",
   });
 
 /** Turns wishlist links on or off in the settings, without loading the page. */
 async function turnLinks(page: Page, on: boolean) {
-  await openSettings(page, "Users");
+  await openSettings(page, "Household");
   await expect(linksSwitch(page)).toBeChecked({ checked: !on });
   const saved = page.waitForResponse("**/wishlist-link/setting");
   await linksSwitch(page).click();

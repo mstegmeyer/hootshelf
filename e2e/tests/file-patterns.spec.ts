@@ -3,8 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { addFile } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
-import { signIn } from "../reading.ts";
+import { expect, setupAdmin, test } from "../fixtures.ts";
 
 const api = "**/api/v1/file-patterns";
 const stored = {
@@ -99,15 +98,6 @@ test("an admin writes own patterns with the list of words", async ({
   await page.reload();
   await expect(radio(page, "Own patterns")).toBeChecked();
   await expect(field(page)).toHaveValue("{author}/{year} - {title}");
-});
-
-test("a member is sent to the library", async ({ page, context }) => {
-  await setupAdmin(page);
-  const member = await createMember(page);
-  await context.clearCookies();
-  await signIn(page.request, member);
-  await page.goto("/settings/files");
-  await expect(page).toHaveURL(/\/library$/);
 });
 
 test("the page fits a phone", async ({ page }) => {

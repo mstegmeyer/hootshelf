@@ -1,6 +1,13 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  youTitle: "Tu cuenta",
+  youIntro: "Inicias sesión con {{email}}.",
+  nameHint: "Los demás en casa lo ven.",
+  nameEmpty: "Escribe un nombre.",
+  appearanceHint: "Solo en este navegador.",
+  passwordChoose: "Elegir una contraseña nueva",
+  passwordChange: "Cambiar",
   title: "Cuenta",
   nameTitle: "Nombre",
   nameSaved: "Se cambió tu nombre.",
@@ -36,10 +43,6 @@ export default {
     "O escanea este código en la pantalla de conexión de la app. Contiene la dirección y tu correo, pero no tu contraseña.",
   appStore: "App Store",
   playStore: "Google Play",
-  readingImportTitle: "Importar historial de lectura",
-  readingImportIntro:
-    "Trae libros, fechas, valoraciones y notas de un archivo CSV exportado de Goodreads o StoryGraph. La importación solo añade entradas de lectura a tu cuenta.",
-  readingImportAction: "Importar historial de lectura",
   opdsTitle: "E-readers",
   ereadersIntro:
     "En tu e-reader, usa una contraseña de aplicación, nunca la de tu cuenta.",
