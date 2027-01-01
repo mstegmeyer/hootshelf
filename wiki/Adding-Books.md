@@ -8,7 +8,7 @@ already, the card asks which one it is: one of yours, or another book. **Enter a
 hand** opens the same card with fields for title and authors; the rest of the details and the
 cover are under "More". **Upload files** and **Upload a folder** in the window take e-books and
 audiobooks, and you can also drop them anywhere on the page. In the phone app, the tab
-**Find** offers **Scan a stack**, **Add an e-book or audiobook file** and **Enter
+**Find** offers **Scan a stack**, **Add an e-book file** and **Enter
 a book by hand**, and what you type there is also looked up in the catalogues. Search
 results show publisher, binding and language, on the web also the ISBN, and mark
 books you already have. Title, authors, cover, genre, binding and series come
