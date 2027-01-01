@@ -1,4 +1,4 @@
-import { type MainAction, mainAction } from "@hootshelf/core";
+import { type MainAction, mainAction } from "./main-action.ts";
 
 export type HeadButtons = {
   main: MainAction | "back" | "again";
@@ -10,8 +10,8 @@ type Book = {
   files: readonly { format: string }[];
 };
 
-/** The head's buttons: what `mainAction` says, with the phone's two before it. */
-export function bookButtons(
+/** A book page's two buttons: what `mainAction` says, with "back" and "again" before it. */
+export function headButtons(
   book: Book,
   reading: { status: string; time: number | null } | null,
   {

@@ -88,6 +88,7 @@ export {
   suggestedGoal,
 } from "./goal.ts";
 export { type GoalMeaning, goalMeaning } from "./goal-meaning.ts";
+export { type HeadButtons, headButtons } from "./head-buttons.ts";
 export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,
