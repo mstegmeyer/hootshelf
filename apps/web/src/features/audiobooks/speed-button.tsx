@@ -28,7 +28,7 @@ export function SpeedButton({ tone = "bar" }: { tone?: PlayerTone }) {
       trigger={
         <Button
           variant={tone === "room" ? "glass" : "ghost"}
-          aria-label={t("player.speed")}
+          aria-label={`${t("player.speed")} ${format.number(rate)}×`}
           className="h-11 min-w-11 rounded-full px-1.5 tabular-nums"
         >
           {format.number(rate)}×

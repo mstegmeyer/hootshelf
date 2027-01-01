@@ -238,7 +238,7 @@ test("the speed card says how long the rest takes", async ({
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   await expect(button).toBeFocused();
-  await expect(button).toContainText("1.95×");
+  await expect(button).toHaveAccessibleName("Speed 1.95×");
 });
 
 test("a changed setting applies in another session", async ({
