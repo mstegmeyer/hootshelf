@@ -59,7 +59,6 @@ export default {
     clear: "Quitar estado",
     cleared: "Estado quitado",
     statusOf: "Tu estado de “{{title}}”",
-    more: "Más opciones para tu estado de lectura",
     wantSince: "En tu lista desde el {{date}}",
     updateProgress: "Actualizar progreso",
     started: "Empezado el {{date}}",

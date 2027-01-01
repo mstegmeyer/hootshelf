@@ -200,9 +200,6 @@ const books = {
   },
   page: {
     more: "More",
-    library: "Library",
-    breadcrumb: "Breadcrumb",
-    edit: "Edit",
     editDetails: "Edit details",
     readBy: "Read by",
     pages_one: "{{count}} page",

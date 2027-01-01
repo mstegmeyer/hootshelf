@@ -204,9 +204,6 @@ export default {
   },
   page: {
     more: "Mehr",
-    library: "Bibliothek",
-    breadcrumb: "Brotkrumen",
-    edit: "Bearbeiten",
     editDetails: "Angaben bearbeiten",
     readBy: "Gelesen von",
     pages_one: "{{count}} Seite",

@@ -55,7 +55,6 @@ const reading = {
     clear: "Clear status",
     cleared: "Status cleared",
     statusOf: "Your status for “{{title}}”",
-    more: "More about your reading status",
     wantSince: "On your list since {{date}}",
     updateProgress: "Update progress",
     started: "Started {{date}}",

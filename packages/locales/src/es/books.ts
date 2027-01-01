@@ -203,9 +203,6 @@ export default {
   },
   page: {
     more: "Más",
-    library: "Biblioteca",
-    breadcrumb: "Ruta de navegación",
-    edit: "Editar",
     editDetails: "Editar detalles",
     readBy: "Leído por",
     pages_one: "{{count}} página",

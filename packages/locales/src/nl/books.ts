@@ -205,9 +205,6 @@ export default {
   },
   page: {
     more: "Meer",
-    library: "Bibliotheek",
-    breadcrumb: "Kruimelpad",
-    edit: "Bewerken",
     editDetails: "Gegevens bewerken",
     readBy: "Voorgelezen door",
     pages_one: "{{count}} pagina",

@@ -58,7 +58,6 @@ export default {
     clear: "Status entfernen",
     cleared: "Status entfernt",
     statusOf: "Dein Status zu „{{title}}“",
-    more: "Mehr zu deinem Lesestatus",
     wantSince: "Auf deiner Liste seit {{date}}",
     updateProgress: "Fortschritt eintragen",
     started: "Begonnen am {{date}}",

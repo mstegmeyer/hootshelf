@@ -57,7 +57,6 @@ export default {
     clear: "Effacer le statut",
     cleared: "Statut effacé",
     statusOf: "Votre statut pour « {{title}} »",
-    more: "Plus d’options pour votre statut de lecture",
     wantSince: "Sur votre liste depuis le {{date}}",
     updateProgress: "Mettre à jour",
     started: "Commencé le {{date}}",

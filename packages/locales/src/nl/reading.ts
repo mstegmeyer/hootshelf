@@ -58,7 +58,6 @@ export default {
     clear: "Status wissen",
     cleared: "Status gewist",
     statusOf: "Je status van “{{title}}”",
-    more: "Meer over je leesstatus",
     wantSince: "Op je lijst sinds {{date}}",
     updateProgress: "Bijwerken",
     started: "Begonnen op {{date}}",

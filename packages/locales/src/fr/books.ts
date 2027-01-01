@@ -204,9 +204,6 @@ export default {
   },
   page: {
     more: "Plus",
-    library: "Bibliothèque",
-    breadcrumb: "Fil d’Ariane",
-    edit: "Modifier",
     editDetails: "Modifier les informations",
     readBy: "Lu par",
     pages_one: "{{count}} page",
