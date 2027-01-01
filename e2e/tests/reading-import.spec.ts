@@ -78,9 +78,18 @@ test("the preview sorts the rows into groups and fits on a narrow window", async
   await expect(
     decisions.getByRole("heading", { name: "4 need a decision." }),
   ).toBeVisible();
-  const problems = group(page, /cannot be read/);
+  const problems = group(page, /could not be read in full/);
   await expect(
     problems.getByText("1 row in the file has no title and was left out."),
+  ).toBeVisible();
+  await expect(problems.getByText(/Lines: 2$/)).toBeVisible();
+  await expect(
+    problems.getByRole("heading", {
+      name: "2 rows could not be read in full.",
+    }),
+  ).toBeVisible();
+  await expect(
+    problems.getByText("This row comes in without that cell."),
   ).toBeVisible();
   await expect(
     problems.getByText("Line 4 · Date could not be read"),
@@ -229,4 +238,151 @@ test("the import keeps the focus and takes no other choice while it runs", async
     page.getByRole("heading", { name: "1 read imported" }),
   ).toBeVisible();
   expect(applied).toBe(1);
+});
+
+test("what is still asked about stays, and both imports end in the Journal", async ({
+  page,
+}) => {
+  const year = (await stopClock(page, december)).getFullYear();
+  await setupAdmin(page);
+  await silenceCatalogues(page);
+  await page.goto("/settings/reading-import");
+  await upload(page, [
+    row(1, "Dune", { read: `${year}/02/01` }),
+    row(2, "Twice Told", { read: `${year}/03/01` }),
+    row(3, "Twice Told", { read: `${year}/05/01` }),
+  ]);
+  await page.getByRole("button", { name: "Import 1 read" }).click();
+  await page.getByRole("button", { name: "Back to the rest" }).click();
+  await expect(group(page, /ready/)).toHaveCount(0);
+
+  await page.reload();
+  await group(page, /needs a decision/)
+    .getByRole("button", { name: "Both" })
+    .click();
+  await page.getByRole("button", { name: "Import 2 reads" }).click();
+  await page.getByRole("link", { name: "Open the Journal" }).click();
+  await expect(page.getByText("Dune").first()).toBeVisible();
+  await expect(page.getByText("Twice Told").first()).toBeVisible();
+});
+
+test("an import whose answer was lost says that it was brought in", async ({
+  page,
+}) => {
+  const year = (await stopClock(page, december)).getFullYear();
+  await setupAdmin(page);
+  await silenceCatalogues(page);
+  await page.goto("/settings/reading-import");
+  await upload(page, [row(1, "Dune", { read: `${year}/02/01` })]);
+  await expect(page.getByText("Goodreads export")).toBeVisible();
+  // The server does its work, and neither answer gets through.
+  await page.route("**/api/v1/imports/reading/*/apply", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  const preview = "**/api/v1/imports/reading/*";
+  await page.route(preview, (route) => route.fulfill({ status: 503 }));
+  const start = page.getByRole("button", { name: "Import 1 read" });
+  await start.click();
+  await expect(page.getByRole("alert")).toBeVisible();
+
+  await page.unroute(preview);
+  await page.unroute("**/api/v1/imports/reading/*/apply");
+  await start.click();
+  await expect(page.getByText("This was brought in already.")).toBeVisible();
+  await page.getByRole("link", { name: "Open the Journal" }).click();
+  await expect(page.getByText("Dune").first()).toBeVisible();
+});
+
+test("a failed import says why beside the button and keeps the choices", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await silenceCatalogues(page);
+  await page.goto("/settings/reading-import");
+  await upload(page, [row(1, "Dune"), row(2, "Piranesi")]);
+  await page.getByRole("button", { name: "Show the list" }).click();
+  await page.getByRole("button", { name: "Leave it out: Dune" }).click();
+  await page.route("**/api/v1/imports/reading/*/apply", (route) =>
+    route.fulfill({
+      status: 500,
+      json: { error: { code: "internal", message: "no" } },
+    }),
+  );
+  const start = page.getByRole("button", { name: "Import 1 read" });
+  await start.click();
+  await expect(start.locator("..").getByRole("alert")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Put it back in: Dune" }),
+  ).toBeVisible();
+});
+
+test("a book matched by its title can be taken as a new one", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.request.post("/api/v1/books", {
+    data: { title: "Dune", authors: ["Frank Herbert"], copy: {} },
+  });
+  await page.goto("/settings/reading-import");
+  await upload(page, [row(1, "Dune")]);
+  await page.getByRole("button", { name: "Show the list" }).click();
+  const dune = group(page, /ready/).getByRole("listitem", { name: "Dune" });
+  await expect(dune).toContainText("In your library · Dune · Frank Herbert");
+
+  const isNew = dune.getByRole("button", { name: "It is a new book: Dune" });
+  await isNew.click();
+  const back = dune.getByRole("button", {
+    name: "Add to the book you have: Dune",
+  });
+  await expect(back).toBeFocused();
+  await back.click();
+  await expect(isNew).toBeFocused();
+  await isNew.click();
+
+  // Leaving it out and putting it back keeps the place and the answer.
+  await dune.getByRole("button", { name: "Leave it out: Dune" }).click();
+  const putBack = dune.getByRole("button", { name: "Put it back in: Dune" });
+  await expect(putBack).toBeFocused();
+  await putBack.click();
+  await expect(
+    dune.getByRole("button", { name: "Leave it out: Dune" }),
+  ).toBeFocused();
+  await expect(back).toBeVisible();
+
+  await page.getByRole("button", { name: "Import 1 read" }).click();
+  await expect(page.getByText("1 new book in your library")).toBeVisible();
+});
+
+test("the lookups can be tried again, and a book being read stays so", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const lookup = "**/api/v1/imports/reading/*/lookup";
+  await page.route(lookup, (route) =>
+    route.fulfill({
+      status: 502,
+      json: { error: { code: "metadata_unavailable", message: "no" } },
+    }),
+  );
+  await page.goto("/settings/reading-import");
+  await upload(page, [row(1, "Dune").replace(",read,", ",currently-reading,")]);
+  await expect(page.getByRole("alert")).toContainText("Try again, or import");
+  await page.getByRole("button", { name: "Show the list" }).click();
+  await expect(page.getByText("Looking up…")).toHaveCount(0);
+
+  await page.unroute(lookup);
+  await silenceCatalogues(page);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByText("Looking up details in catalogues"),
+  ).toBeFocused();
+  await expect(page.getByText("Looking up…")).toBeVisible();
+
+  await page.getByRole("button", { name: "Import 1 read" }).click();
+  await expect(
+    page.getByRole("heading", { name: "1 read imported" }),
+  ).toBeVisible();
+  await page.goto("/reading");
+  await expect(page.getByRole("main").getByText("Dune").first()).toBeVisible();
 });
