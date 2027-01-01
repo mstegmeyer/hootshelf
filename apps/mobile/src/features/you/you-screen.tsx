@@ -39,6 +39,7 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { useHeld } from "../sync/held.ts";
+import { useAskWhenAway } from "../sync/refresh.ts";
 import { AboutTab } from "./about-tab.tsx";
 import { Avatar } from "./avatar.tsx";
 import { HouseholdTab } from "./household-tab.tsx";
@@ -64,6 +65,7 @@ const roomyHeight = 560;
 
 /** Your settings, the household's and the phone's, all behind your picture. */
 export function YouScreen() {
+  useAskWhenAway();
   const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState(() => parseYouTab(params.tab));

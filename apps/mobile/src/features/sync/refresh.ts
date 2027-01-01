@@ -203,6 +203,16 @@ async function run({
   return pulled;
 }
 
+/**
+ * Asks the server once when a page opens while it is away: nothing else may
+ * find out that it is back, and what the page offers waits for it.
+ */
+export function useAskWhenAway() {
+  useEffect(() => {
+    if (found.offline) refresh();
+  }, []);
+}
+
 /** A screen's pull to refresh: whether it runs, and what starts it. */
 export function usePullToRefresh() {
   const [refreshing, setRefreshing] = useState(false);
