@@ -147,6 +147,7 @@ export function useAddBook({
   own,
   file,
   start,
+  initial,
   onAdded,
 }: {
   /** Preselects how the book is owned; "In our library" otherwise. */
@@ -155,6 +156,8 @@ export function useAddBook({
   file?: Staged;
   /** The book starts as "Reading" today. */
   start?: boolean;
+  /** What the book before was added with. */
+  initial?: Partial<Ownership>;
   onAdded: (added: Added) => void;
 }) {
   const { t } = useTranslation("books");
@@ -167,6 +170,8 @@ export function useAddBook({
     format: "",
     person: null,
     dueOn: "",
+    ...initial,
+    ...(own && { kind: own }),
   }));
   const newPlace: NewPlace = useRef(undefined);
   const [personMissing, setPersonMissing] = useState(false);
