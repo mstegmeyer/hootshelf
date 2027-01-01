@@ -499,6 +499,72 @@ test("Enter saves the name, says so, and the last text wins", async ({
   await expect(name).toHaveValue("Second");
 });
 
+/** Holds the first saving of the account back until `release`. */
+async function holdSaving(page: Page, status?: number) {
+  const sent: string[] = [];
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/account", async (route) => {
+    sent.push(route.request().postDataJSON().name);
+    if (sent.length === 1) await held;
+    if (status) return route.fulfill({ status, json: {} });
+    await route.continue().catch(() => {});
+  });
+  return { sent, release: () => release() };
+}
+
+test("a name refused after the tab was left is sent and told of once", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const { sent, release } = await holdSaving(page, 500);
+  await page.getByLabel("Name", { exact: true }).fill("Mara Neu");
+  await settingsTabs(page).filter({ hasText: "Genres" }).click();
+  // The tab is marked before its page is there.
+  await expect(page.getByRole("list", { name: "Genres" })).toBeVisible();
+  release();
+  await expect(page.getByText(/^Name: /)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(sent).toEqual(["Mara Neu"]);
+  await expect(page.getByText(/^Name: /)).toHaveCount(1);
+});
+
+test("the old name typed again wins over one under way when the page closes", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const name = page.getByLabel("Name", { exact: true });
+  await expect(name).not.toHaveValue("");
+  const old = await name.inputValue();
+  const { sent } = await holdSaving(page);
+  await name.fill("Second thoughts");
+  await name.press("Enter");
+  await expect.poll(() => sent).toEqual(["Second thoughts"]);
+  await name.fill(old);
+  // Playwright does not see what a page that really goes sends.
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => sent).toEqual(["Second thoughts", old]);
+});
+
+test("Saved stays its time when the field is left unchanged", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Mara Neu");
+  await name.press("Enter");
+  const saved = page.getByRole("status").filter({ hasText: "Saved" });
+  await expect(saved).toBeVisible();
+  await name.press("Tab");
+  expect(await saved.count()).toBe(1);
+  await expect(saved).toHaveCount(0);
+});
+
 test("a name is saved when the page is reloaded", async ({ page }) => {
   await setupAdmin(page);
   await page.goto("/settings/you");

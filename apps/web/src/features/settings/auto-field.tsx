@@ -40,6 +40,8 @@ export function AutoField({
   const typed = useRef(value);
   const wanted = useRef(value);
   const saved = useRef(value);
+  // Differs from `saved` while a request is under way.
+  const asked = useRef(value);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saveNewest = useRef(save);
   saveNewest.current = save;
@@ -50,14 +52,24 @@ export function AutoField({
       .then(async () => {
         while (wanted.current !== saved.current) {
           const next = wanted.current;
-          await saveNewest.current(next);
+          asked.current = next;
+          try {
+            await saveNewest.current(next);
+          } catch (error) {
+            asked.current = saved.current;
+            throw error;
+          }
           saved.current = next;
         }
       });
     queue.current = done;
     return done;
   };
-  const action = useAction({ run: send, errorMessage: why });
+  const action = useAction({
+    run: send,
+    // Told at the bottom when the field is gone, where it needs its name.
+    errorMessage: (error) => `${label}: ${why(error)}`,
+  });
 
   useEffect(() => {
     if (wanted.current !== saved.current) return;
@@ -67,6 +79,7 @@ export function AutoField({
     }
     wanted.current = value;
     saved.current = value;
+    asked.current = value;
   }, [value]);
 
   const commit = () => {
@@ -74,7 +87,7 @@ export function AutoField({
     wanted.current = next;
     // "Saved" or a reason still shows: start over.
     if (
-      action.phase === "done" ||
+      (action.phase === "done" && next !== saved.current) ||
       (action.phase === "failed" && next === saved.current)
     ) {
       action.leave();
@@ -85,8 +98,11 @@ export function AutoField({
   const onTheWayOut = useRef<(init?: RequestInit) => void>(() => {});
   onTheWayOut.current = (init) => {
     const next = typed.current.trim();
-    if (next === saved.current) return;
+    const isUnderWay = asked.current !== saved.current;
+    if (next === saved.current && !isUnderWay) return;
     wanted.current = next;
+    // The save under way takes the newest text with it and tells of a refusal.
+    if (isUnderWay && !init) return;
     // A tab that closes takes the queue with it.
     const done = init ? saveNewest.current(next, init) : send();
     done.catch((error: Error) =>
@@ -110,10 +126,10 @@ export function AutoField({
       error={action.error ? why(action.error) : undefined}
     >
       {(ids) => (
-        <div className={cn("flex items-center gap-3", rowFieldClass)}>
+        <div className={cn("flex items-center", rowFieldClass)}>
           <span
             role="status"
-            className="inline-flex items-center gap-1 font-medium text-accent text-sm"
+            className="inline-flex items-center gap-1 font-medium text-accent text-sm not-empty:mr-3"
           >
             {action.phase === "done" && (
               <>
