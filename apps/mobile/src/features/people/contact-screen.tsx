@@ -12,8 +12,8 @@ import {
   View,
 } from "react-native";
 import type { ContactItem } from "../../data/contacts.ts";
-import { type LoanItem, listLoans } from "../../data/loans.ts";
-import { findPerson } from "../../data/people.ts";
+import type { LoanItem } from "../../data/loans.ts";
+import { findPerson, returnedBeside } from "../../data/people.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -40,7 +40,7 @@ import { useHeld } from "../sync/held.ts";
 import { refresh, refreshCopy, useServerReachable } from "../sync/refresh.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { LoanCard } from "./loan-card.tsx";
-import { useOpenLoans } from "./open-loans.ts";
+import { useKeptLoans, useOpenLoans } from "./open-loans.ts";
 
 /** One person: what they have now, what came back, and their name. */
 export function ContactScreen() {
@@ -62,9 +62,8 @@ function Person({ person }: { person: ContactItem }) {
   const { t } = useTranslation(["phone-people", "loans", "contacts", "common"]);
   const { id, name } = person;
   const cards = useOpenLoans("person", id);
-  const returned = useLocalData((db) =>
-    listLoans(db, "returned", { contactId: id }),
-  ).items;
+  const kept = useKeptLoans("person").ids;
+  const returned = useLocalData((db) => returnedBeside(db, id, kept));
   const waiting = useWaitingIds().loans;
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
@@ -124,6 +123,11 @@ function Person({ person }: { person: ContactItem }) {
         keyExtractor={(loan) => loan.id}
         ListHeaderComponent={
           <View>
+            {!reachable && !isRenaming && (
+              <View style={styles.hint}>
+                <NeedsServerHint />
+              </View>
+            )}
             {isRenaming && (
               <Rename person={person} onDone={() => setIsRenaming(false)} />
             )}
@@ -307,6 +311,7 @@ const themedStyles = themed((colors) =>
     },
     heading: { marginTop: 18, marginBottom: 3 },
     footer: { paddingTop: 18 },
+    hint: { paddingBottom: 12 },
     rename: { gap: 10, paddingBottom: 12 },
     between: { paddingVertical: 5 },
     row: {

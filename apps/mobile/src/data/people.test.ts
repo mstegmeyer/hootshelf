@@ -9,6 +9,7 @@ import {
   namesakes,
   openLoans,
   peopleAtRest,
+  returnedBeside,
 } from "./people.ts";
 import { lendCopy } from "./queue.ts";
 import { contact, loan, member, reading } from "./schema.ts";
@@ -123,6 +124,19 @@ describe("open loans", () => {
     );
     expect(kept[1]?.loan.endedOn).toBe("2027-01-10");
     expect(openLoans(db, "2027-01-10")).toHaveLength(3);
+  });
+
+  test("is not among what came back while its card still stands", async () => {
+    const { db, idOf } = await copyOfLibrary();
+    const lena = idOf("Lena");
+    const open = openLoans(db, "2027-01-10")[0]?.loan.id ?? "";
+    const before = returnedBeside(db, lena, [open]);
+    db.update(loan)
+      .set({ endedOn: "2027-01-10" })
+      .where(eq(loan.id, open))
+      .run();
+    expect(returnedBeside(db, lena, [open])).toEqual(before);
+    expect(returnedBeside(db, lena, []).map(({ id }) => id)).toContain(open);
   });
 
   test("of one person are only theirs", async () => {

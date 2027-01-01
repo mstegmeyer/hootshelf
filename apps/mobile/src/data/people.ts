@@ -40,6 +40,19 @@ export const openLoans = (
           : 0,
     }));
 
+/**
+ * What came back from one person, or went back to them, without the loans in
+ * `kept`: those still have their card, with "Undo".
+ */
+export const returnedBeside = (
+  db: LocalDb,
+  contactId: string,
+  kept: readonly string[],
+): LoanItem[] =>
+  listLoans(db, "returned", { contactId }).items.filter(
+    ({ id }) => !kept.includes(id),
+  );
+
 /** Those who have no book of ours, nor we of theirs, by name. */
 export const peopleAtRest = (db: LocalDb): ContactItem[] =>
   listContacts(db).filter(({ lent, borrowed }) => lent + borrowed === 0);

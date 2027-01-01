@@ -18,6 +18,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { DeletableRows, Section } from "../books/section.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
@@ -106,6 +107,7 @@ function People() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
+        {!reachable && <NeedsServerHint />}
         {cards.length === 0 ? (
           <Text style={styles.empty}>{t("phone-people:nothingAway")}</Text>
         ) : (
