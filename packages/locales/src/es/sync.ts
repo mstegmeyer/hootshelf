@@ -24,6 +24,7 @@ export default {
     empty:
       "Nada que revisar. Aquí aparecen los escaneos nuevos, los cambios que no han llegado y las descargas.",
     scans: "Escaneos por añadir",
+    checks: "Revisiones de estantes",
     downloads: "Descargas",
     add: "Añadir",
     remove: "Quitar",

@@ -20,6 +20,7 @@ const sync = {
     empty:
       "Nothing to look at. New scans, changes that did not arrive and downloads show here.",
     scans: "Scans to add",
+    checks: "Shelf checks",
     downloads: "Downloads",
     add: "Add",
     remove: "Remove",

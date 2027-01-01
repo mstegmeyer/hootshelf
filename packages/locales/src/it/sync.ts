@@ -23,6 +23,7 @@ export default {
     empty:
       "Niente da controllare. Qui compaiono le nuove scansioni, le modifiche non arrivate e i download.",
     scans: "Scansioni da aggiungere",
+    checks: "Controlli degli scaffali",
     downloads: "Download",
     add: "Aggiungi",
     remove: "Rimuovi",

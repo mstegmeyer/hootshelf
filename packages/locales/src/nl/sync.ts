@@ -25,6 +25,7 @@ export default {
     empty:
       "Niets te bekijken. Nieuwe scans, niet aangekomen wijzigingen en downloads staan hier.",
     scans: "Scans om toe te voegen",
+    checks: "Plankcontroles",
     downloads: "Downloads",
     add: "Toevoegen",
     remove: "Verwijderen",

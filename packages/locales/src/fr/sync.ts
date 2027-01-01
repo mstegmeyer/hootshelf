@@ -25,6 +25,7 @@ export default {
     empty:
       "Rien à regarder. Les nouveaux scans, les modifications qui ne sont pas arrivées et les téléchargements apparaissent ici.",
     scans: "Scans à ajouter",
+    checks: "Vérifications d’étagères",
     downloads: "Téléchargements",
     add: "Ajouter",
     remove: "Retirer",

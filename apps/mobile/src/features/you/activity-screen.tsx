@@ -62,6 +62,7 @@ const sections = {
   refused: "notSent.title",
   stuck: "notSent.title",
   toAdd: "activity.scans",
+  check: "activity.checks",
   download: "activity.downloads",
 } as const;
 
@@ -69,6 +70,8 @@ function keyOf(row: Row) {
   switch (row.kind) {
     case "toAdd":
       return `toAdd:${row.entry.seq}`;
+    case "check":
+      return `check:${row.check.locationId}`;
     case "download":
       return `download:${row.transfer.fileId}`;
     default:
@@ -82,7 +85,8 @@ type RowRef = (key: string) => (element: HostInstance | null) => void;
 export function ActivityScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["sync", "scan"]);
-  const activities = useLocalData(listActivity);
+  const { has } = useHeld();
+  const activities = useLocalData((db) => listActivity(db, has));
   const transfers = useTransfers();
   const rows = useMemo<Row[]>(
     () => [
@@ -242,9 +246,48 @@ function ActivityRow({
       return (
         <Scan entry={row.entry} reachable={reachable} nameRef={props.nameRef} />
       );
+    case "check":
+      return <Check check={row.check} nameRef={props.nameRef} />;
     case "download":
       return <Download transfer={row.transfer} {...props} />;
   }
+}
+
+/** A shelf check that was left, said as its shelf says it. */
+function Check({
+  check,
+  nameRef,
+}: {
+  check: Extract<Activity, { kind: "check" }>["check"];
+  nameRef: (element: HostInstance | null) => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("shelf-check");
+  const progress = check.total > 0 ? t("progress", check) : null;
+  const goOn = () => {
+    // As a book does from here: "You" closes, and the shelf lies below.
+    openLibrary();
+    router.push({
+      pathname: "/shelf-check",
+      params: { id: check.locationId },
+    });
+  };
+  return (
+    <Card
+      nameRef={nameRef}
+      label={[check.name, progress, t("continue")]}
+      actions={[]}
+      onOpen={goOn}
+    >
+      <View>
+        <Text style={styles.title}>{check.name}</Text>
+        {progress && <Text style={styles.muted}>{progress}</Text>}
+      </View>
+      <View style={styles.actions}>
+        <RowButton primary label={t("continue")} onPress={goOn} />
+      </View>
+    </Card>
+  );
 }
 
 /** One element to a screen reader, with what its buttons do as its actions. */

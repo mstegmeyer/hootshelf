@@ -1,8 +1,10 @@
+import { createTestApp } from "@hootshelf/server/test";
 import { expect, test } from "vitest";
 import { activityCount, listActivity } from "./activity.ts";
 import { discardRefused, listRefused, stuckAfter } from "./queue-list.ts";
 import { queuedChange } from "./schema.ts";
-import { localCopy } from "./test/fixture.ts";
+import { startCheck } from "./shelf-check.ts";
+import { buildLibrary, localCopy, pullInto } from "./test/fixture.ts";
 import { keepToAdd, scanKey, toAddCount } from "./to-add.ts";
 
 const db = localCopy();
@@ -61,4 +63,29 @@ test("a scan held by Remove counts nowhere", () => {
   const isHeld = (key: string) => key === scanKey(seq);
   expect(activityCount(db, isHeld)).toBe(before);
   expect(toAddCount(db, isHeld)).toBe(waiting);
+});
+
+test("open shelf checks come last, without one whose place is about to go", async () => {
+  const library = await buildLibrary(createTestApp());
+  const copy = localCopy();
+  await pullInto(copy, library.admin.api);
+  const { shelf, study } = library.locations;
+  startCheck(copy, { locationId: study, inside: false }, 1);
+  startCheck(copy, { locationId: shelf, inside: false }, 2);
+  keepToAdd(copy, {
+    isbn13: "9780441013593",
+    destination: { kind: "reading-list" },
+    scannedAt: 1,
+  });
+
+  const listed = listActivity(copy);
+  expect(listed.map((item) => item.kind)).toEqual(["toAdd", "check", "check"]);
+  expect(listed[1]).toMatchObject({
+    check: { locationId: study, found: 0, total: expect.any(Number) },
+  });
+  expect(activityCount(copy)).toBe(3);
+
+  const isHeld = (key: string) => key === `place:${study}`;
+  expect(listActivity(copy, isHeld)).toHaveLength(2);
+  expect(activityCount(copy, isHeld)).toBe(2);
 });

@@ -22,6 +22,7 @@ export default {
     empty:
       "Nichts anzusehen. Neue Scans, nicht angekommene Änderungen und Downloads erscheinen hier.",
     scans: "Scans zum Hinzufügen",
+    checks: "Regalprüfungen",
     downloads: "Downloads",
     add: "Hinzufügen",
     remove: "Entfernen",
