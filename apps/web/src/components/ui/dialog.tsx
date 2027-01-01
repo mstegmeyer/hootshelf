@@ -47,6 +47,11 @@ const layouts = {
    */
   screen:
     "max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-surface max-sm:border-t-[length:env(safe-area-inset-top)] max-sm:px-4 max-sm:pb-[max(24px,env(safe-area-inset-bottom))]",
+  /**
+   * At the top of the window, so that it does not move while what is in it
+   * grows; at phone width a tall sheet, which stands on the soft keyboard.
+   */
+  top: "top-[12dvh] max-h-[calc(100dvh-12dvh-16px)] max-w-[680px] translate-y-0 gap-0 overflow-hidden p-0 max-md:animate-sheet-in max-md:data-leaving:animate-sheet-out max-md:top-auto max-md:bottom-(--keyboard,0px) max-md:left-0 max-md:h-[min(88dvh,calc(100dvh-var(--keyboard,0px)-8px))] max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]",
 };
 
 /**
@@ -79,6 +84,7 @@ export function DialogContent({
   dirty = false,
   returnFocus,
   closeFocus,
+  bare = false,
   className,
   style,
   children,
@@ -113,6 +119,8 @@ export function DialogContent({
    * opened it: what the dialog made, such as a new row in a list.
    */
   closeFocus?: () => HTMLElement | null | undefined;
+  /** No title in sight, and the close button lies over what comes first. */
+  bare?: boolean;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -233,8 +241,18 @@ export function DialogContent({
         )}
         style={style}
       >
-        <div className="flex items-center justify-between gap-4">
-          <Primitive.Title className="min-w-0 break-words font-[560] font-serif text-[1.4375rem] leading-[1.2]">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-4",
+            bare && "absolute top-3 right-3 z-10",
+          )}
+        >
+          <Primitive.Title
+            className={cn(
+              "min-w-0 break-words font-[560] font-serif text-[1.4375rem] leading-[1.2]",
+              bare && "sr-only",
+            )}
+          >
             {title}
           </Primitive.Title>
           <Primitive.Close

@@ -2,8 +2,10 @@ import { Check, ChevronRight, Search } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import { cn } from "../../lib/cn";
@@ -17,6 +19,10 @@ export type PickItem = {
   /** Stands at the end, such as the number of books. */
   count?: string;
   icon?: ReactNode;
+  /** A second line under the label. */
+  note?: string;
+  /** Stands before the label, larger than an icon. */
+  picture?: ReactNode;
   /** What it does is under way. */
   busy?: boolean;
   muted?: boolean;
@@ -37,6 +43,12 @@ export type PickSearch = {
   value: string;
   onChange: (value: string) => void;
   maxLength?: number;
+  /** Where it says more than the label. */
+  placeholder?: string;
+  inputRef?: Ref<HTMLInputElement>;
+  enterKeyHint?: "search";
+  /** The field is the window's head. */
+  large?: boolean;
 };
 
 /**
@@ -51,6 +63,7 @@ export function PickList({
   inline = false,
   groups,
   empty,
+  holdsMark = false,
 }: {
   /** What the list is of. */
   label: string;
@@ -61,14 +74,25 @@ export function PickList({
   /** It stands between other things, and what is around them scrolls. */
   inline?: boolean;
   groups: PickGroup[];
-  /** Says that nothing was found. */
-  empty?: string;
+  /** Says that nothing was found, or what is still looked for. */
+  empty?: ReactNode;
+  /**
+   * What is marked stays marked when rows come in above it. Set it once the
+   * rows of the typed text are there, not while those of before still show.
+   */
+  holdsMark?: boolean;
 }) {
   const id = useId();
   const [activeKey, setActiveKey] = useState<string>();
   const items = groups.flatMap((group) => group.items);
   const searching = Boolean(search?.value.trim());
-  const found = items.findIndex((item) => item.key === activeKey);
+  const held = useRef<{ value?: string; key: string }>(null);
+  const kept =
+    activeKey ??
+    (holdsMark && held.current?.value === search?.value
+      ? held.current?.key
+      : undefined);
+  const found = items.findIndex((item) => item.key === kept);
   const active =
     found >= 0
       ? found
@@ -76,6 +100,10 @@ export function PickList({
         ? // The first hit, not a place that is only on the way to it.
           items.findIndex((item) => !item.muted)
         : items.findIndex((item) => item.selected);
+  const marked = items[active]?.key;
+  if (holdsMark && marked) {
+    held.current = { value: search?.value, key: marked };
+  }
   const activeId = items[active] ? `${id}-${active}` : undefined;
   // Until a key or a search moves it, the chosen row's own mark is enough.
   const showActive = searching || found >= 0;
@@ -139,7 +167,11 @@ export function PickList({
               }
             : { role: "option", "aria-selected": item.selected ?? false })}
           aria-labelledby={`${rowId}-label`}
-          aria-describedby={item.count ? `${rowId}-count` : undefined}
+          aria-describedby={
+            [item.note && `${rowId}-note`, item.count && `${rowId}-count`]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           aria-busy={item.busy || undefined}
           // Keeps the cursor where the keys are heard.
           onMouseDown={(event) => event.preventDefault()}
@@ -161,20 +193,35 @@ export function PickList({
           ))}
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
             {item.busy ? <Ring phase="working" /> : item.icon}
-            <span
-              id={`${rowId}-label`}
-              className={cn(
-                "min-w-0 flex-1 break-words",
-                tree && !item.depth && "font-semibold",
+            {item.picture}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span
+                id={`${rowId}-label`}
+                className={cn(
+                  "break-words",
+                  tree && !item.depth && "font-semibold",
+                  item.note !== undefined && "font-semibold",
+                )}
+              >
+                {item.label}
+              </span>
+              {item.note && (
+                <span
+                  id={`${rowId}-note`}
+                  className="break-words text-ink-muted"
+                >
+                  {item.note}
+                </span>
               )}
-            >
-              {item.label}
             </span>
             {item.selected && (
               <Check aria-hidden size={16} className="shrink-0" />
             )}
             {item.count && (
-              <span id={`${rowId}-count`} className="text-ink-muted">
+              <span
+                id={`${rowId}-count`}
+                className="max-w-[45%] break-words text-right text-ink-muted"
+              >
                 {item.count}
               </span>
             )}
@@ -218,8 +265,11 @@ export function PickList({
         <div className="relative shrink-0">
           <Search
             aria-hidden
-            size={16}
-            className="-translate-y-1/2 absolute top-1/2 left-3 text-ink-muted"
+            size={search.large ? 20 : 16}
+            className={cn(
+              "-translate-y-1/2 absolute top-1/2 text-ink-muted",
+              search.large ? "left-5" : "left-3",
+            )}
           />
           <input
             type="text"
@@ -232,7 +282,9 @@ export function PickList({
             autoComplete="off"
             // Escape closes the popup, unlike a list under a field.
             data-closes-dialog
-            placeholder={search.label}
+            ref={search.inputRef}
+            enterKeyHint={search.enterKeyHint}
+            placeholder={search.placeholder ?? search.label}
             maxLength={search.maxLength}
             value={search.value}
             onChange={(event) => {
@@ -242,7 +294,12 @@ export function PickList({
             // Searching is not entering something into the form around it.
             onInput={(event) => event.stopPropagation()}
             onKeyDown={onKeyDown}
-            className="h-11 w-full rounded-control bg-segment pr-3 pl-9 text-base text-ink md:h-[42px] md:text-sm"
+            className={cn(
+              "w-full text-ink",
+              search.large
+                ? "h-[66px] border-border border-b bg-transparent pr-16 pl-14 text-ellipsis text-lg"
+                : "h-11 rounded-control bg-segment pr-3 pl-9 text-base md:h-[42px] md:text-sm",
+            )}
           />
         </div>
       )}
@@ -271,7 +328,11 @@ export function PickList({
             ),
           )}
         </div>
-        {empty && <p className="px-2.5 py-3 text-ink-muted text-sm">{empty}</p>}
+        {empty && (
+          <div className="flex items-center gap-2 px-2.5 py-3 text-ink-muted text-sm">
+            {empty}
+          </div>
+        )}
       </div>
     </>
   );
