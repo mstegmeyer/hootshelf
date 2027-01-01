@@ -5,6 +5,7 @@ export {
   type Clock,
   createAction,
 } from "./action.ts";
+export { addWords } from "./add-words.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
 export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
 export {

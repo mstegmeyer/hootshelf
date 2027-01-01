@@ -1,4 +1,5 @@
 import {
+  addWords,
   fold,
   isCertainMatch,
   matchesToChoose,
@@ -124,32 +125,13 @@ export function AddCard({
     ?.path.filter(Boolean)
     .at(-1);
   const title = match?.book.title ?? candidate.title;
-  const words =
-    ownership.kind === "borrowed"
-      ? {
-          idle: person
-            ? t("add:button.borrowed", { person })
-            : t("add:button.borrowedNobody"),
-          done: t("add:done.borrowed"),
-          added: t("add:added.borrowed", { title, person: person ?? "" }),
-        }
-      : ownership.kind === "reading-list"
-        ? {
-            idle: t("add:button.wish"),
-            done: t("add:done.wish"),
-            added: t("add:added.wish", { title }),
-          }
-        : place
-          ? {
-              idle: t("add:button.place", { place }),
-              done: t("add:done.place", { place }),
-              added: t("add:added.place", { title, place }),
-            }
-          : {
-              idle: t("add:button.library"),
-              done: t("add:done.library"),
-              added: t("add:added.library", { title }),
-            };
+  const keys = addWords({ kind: ownership.kind, person, place });
+  const values = { title, ...keys.values };
+  const words = {
+    idle: t(`add:${keys.idle}`, values),
+    done: t(`add:${keys.done}`, values),
+    added: t(`add:${keys.added}`, values),
+  };
 
   const undo = async ({ bookId, title, made }: Result) => {
     const outcome = await takeBack(bookId, made);
