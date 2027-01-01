@@ -75,6 +75,9 @@ export function ReorderScroll({
       <ScrollView
         scrollEventThrottle={16}
         {...props}
+        // Or iOS would not scroll on to the rows that the title bar and the tab
+        // bar cover at either end of the page.
+        scrollToOverflowEnabled
         ref={view}
         onScroll={(event) => {
           onScroll?.(event);

@@ -41,8 +41,10 @@ import {
   type Held,
   heldAt,
   intoView,
+  type Move,
   orderHeld,
   rowsInView,
+  targetOf,
 } from "./reorder.ts";
 import { useReorderPage } from "./reorder-scroll.tsx";
 import { PlatformSymbol } from "./symbol.tsx";
@@ -315,12 +317,14 @@ export function ReorderList<T>({
       page.view.current?.scrollTo({ y, animated: !still });
     });
 
-  const [move] = useState(() => (id: string, to: number, focused: boolean) => {
+  const [move] = useState(() => (id: string, by: Move, focused: boolean) => {
     const { ids, byId, onMoved, t } = latest.current;
+    // Worked out only now: the order may have changed while the menu was open.
     const from = ids.indexOf(id);
-    const beside = from < 0 ? null : besideOf(ids, from, to);
+    const to = targetOf(by, from, ids.length);
+    const beside = to === null ? null : besideOf(ids, from, to);
     const item = byId.get(id);
-    if (drag.current || !beside || item === undefined) return;
+    if (drag.current || to === null || !beside || item === undefined) return;
     setMoved(id);
     onMoved(item, beside);
     announce(t("order.place", { place: to + 1, total: ids.length }));
@@ -416,7 +420,7 @@ function MovingRow<T>({
   above: boolean;
   movable: boolean;
   renderRow: RenderRow<T>;
-  move: (id: string, to: number, focused: boolean) => void;
+  move: (id: string, by: Move, focused: boolean) => void;
   register: (id: string, top: SharedValue<number>) => () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -443,11 +447,13 @@ function MovingRow<T>({
   }));
   const raised = useAnimatedStyle(() => ({ opacity: lifted.value }));
 
-  const moves = [
-    { name: "earlier", label: t("order.earlier"), to: slot - 1 },
-    { name: "later", label: t("order.later"), to: slot + 1 },
-    { name: "toTop", label: t("order.toTop"), to: 0 },
-  ].filter(({ to }) => movable && to !== slot && to >= 0 && to < count);
+  const moves = (
+    [
+      { name: "earlier", label: t("order.earlier") },
+      { name: "later", label: t("order.later") },
+      { name: "toTop", label: t("order.toTop") },
+    ] as const
+  ).filter(({ name }) => movable && targetOf(name, slot, count) !== null);
 
   return (
     <Animated.View
@@ -466,12 +472,12 @@ function MovingRow<T>({
           onAccessibilityAction: ({ nativeEvent }) => {
             const { actionName } = nativeEvent;
             const chosen = moves.find(({ name }) => name === actionName);
-            if (chosen) move(id, chosen.to, true);
+            if (chosen) move(id, chosen.name, true);
           },
         },
-        menu: moves.map(({ label, to }) => ({
+        menu: moves.map(({ name, label }) => ({
           label,
-          onPress: () => move(id, to, false),
+          onPress: () => move(id, name, false),
         })),
       })}
     </Animated.View>

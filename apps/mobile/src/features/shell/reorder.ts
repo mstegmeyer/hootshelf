@@ -23,6 +23,22 @@ export function besideOf(
   return to < from ? { before: passed } : { after: passed };
 }
 
+/** What a row's menu offers. */
+export type Move = "earlier" | "later" | "toTop";
+
+/**
+ * The place to which a move takes the row that stands at `from`; null when it
+ * is there already or `from` is no place.
+ */
+export function targetOf(
+  move: Move,
+  from: number,
+  count: number,
+): number | null {
+  const to = { earlier: from - 1, later: from + 1, toTop: 0 }[move];
+  return from < 0 || to === from || to < 0 || to >= count ? null : to;
+}
+
 /** The place a row lifted at `from` is over once it has gone `dy` down. */
 export function dropIndex(
   from: number,

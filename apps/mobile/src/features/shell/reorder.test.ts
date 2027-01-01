@@ -8,9 +8,11 @@ import {
   edgeStep,
   heldAt,
   intoView,
+  type Move,
   moved,
   orderHeld,
   rowsInView,
+  targetOf,
 } from "./reorder.ts";
 
 describe("moving a row", () => {
@@ -24,6 +26,37 @@ describe("moving a row", () => {
     expect(besideOf(["a", "b", "c"], 2, 0)).toEqual({ before: "a" });
     expect(besideOf(["a", "b", "c"], 0, 1)).toEqual({ after: "b" });
     expect(besideOf(["a", "b", "c"], 1, 1)).toBeNull();
+  });
+});
+
+describe("a move from the menu", () => {
+  const choose = (ids: string[], id: string, move: Move) => {
+    const from = ids.indexOf(id);
+    const to = targetOf(move, from, ids.length);
+    return to === null ? null : moved(ids, from, to);
+  };
+
+  test("leads one place up, one place down or to the top", () => {
+    const ids = ["a", "b", "c", "d"];
+    expect(choose(ids, "c", "earlier")).toEqual(["a", "c", "b", "d"]);
+    expect(choose(ids, "c", "later")).toEqual(["a", "b", "d", "c"]);
+    expect(choose(ids, "c", "toTop")).toEqual(["c", "a", "b", "d"]);
+  });
+
+  test("goes from where the row is by then, not from where the menu opened", () => {
+    // It was the last one until then.
+    const pulled = ["e", "a", "b", "c", "d"];
+    expect(choose(pulled, "e", "earlier")).toBeNull();
+    expect(choose(pulled, "e", "toTop")).toBeNull();
+    expect(choose(pulled, "e", "later")).toEqual(["a", "e", "b", "c", "d"]);
+  });
+
+  test("leads nowhere at the end of the list and for a row that has gone", () => {
+    expect(choose(["a", "b"], "b", "later")).toBeNull();
+    for (const move of ["earlier", "later", "toTop"] as const) {
+      expect(choose(["a"], "a", move)).toBeNull();
+      expect(choose(["a", "b"], "gone", move)).toBeNull();
+    }
   });
 });
 
