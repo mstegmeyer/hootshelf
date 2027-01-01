@@ -433,7 +433,7 @@ function KindChoice({
   );
 }
 
-const nothingRead = { pagesRead: 0, timeListened: 0, pagesPerMonth: [0] };
+const nothingRead = { pagesRead: 0, listened: [], pagesPerMonth: [0] };
 
 /** The year in a sentence or two. */
 function Lede({

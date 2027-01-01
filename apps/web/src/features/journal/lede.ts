@@ -54,9 +54,7 @@ export function deedsText({
   const listened = listenedAmount(time);
   const inTime = listened && amount(`lede.${listened.unit}`, listened.value);
   const audiobooks =
-    audiobook > 0
-      ? amount("lede.audiobook", audiobook)
-      : inTime && t("lede.someAudiobooks");
+    audiobook > 0 ? amount("lede.audiobook", audiobook) : undefined;
 
   const said = { who, books, pages: inPages, audiobooks, time: inTime };
   if (!books) {

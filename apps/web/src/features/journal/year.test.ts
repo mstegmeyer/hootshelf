@@ -10,6 +10,7 @@ type Format = "print" | "ebook" | "audiobook" | null;
 
 const read = (endedOn: string, format: Format = "print", name = endedOn) => ({
   name,
+  readingId: name,
   endedOn,
   format,
 });
@@ -51,7 +52,11 @@ describe("readsByMonth", () => {
 describe("yearFigures", () => {
   const statistics = {
     pagesRead: 720,
-    timeListened: minutes(90),
+    listened: [
+      { readingId: "a", time: minutes(60) },
+      { readingId: "b", time: minutes(30) },
+      { readingId: "unfinished", time: minutes(6) },
+    ],
     pagesPerMonth: months({ 3: 200, 9: 520 }),
   };
 
@@ -69,9 +74,24 @@ describe("yearFigures", () => {
     expect(byKind).toEqual({ print: 2, ebook: 1, audiobook: 1, unknown: 1 });
   });
 
-  it("takes the pages and the time from the statistics", () => {
-    const { pages, time } = yearFigures([], statistics);
-    expect({ pages, time }).toEqual({ pages: 720, time: minutes(90) });
+  it("takes the pages from the statistics", () => {
+    expect(yearFigures([], statistics).pages).toBe(720);
+  });
+
+  it("takes the time of the finished audiobooks on the shelf alone", () => {
+    const { time } = yearFigures(
+      [
+        read("2026-03-01", "audiobook", "a"),
+        read("2026-03-02", "audiobook", "b"),
+        read("2026-03-03", "print", "c"),
+      ],
+      statistics,
+    );
+    expect(time).toBe(minutes(90));
+    const one = [read("2026-03-02", "audiobook", "b")];
+    expect(yearFigures(one, statistics).time).toBe(minutes(30));
+    const without = [read("2026-03-03", "audiobook", "d")];
+    expect(yearFigures(without, statistics).time).toBe(0);
   });
 
   it("names the month with the most pages, the first of two equal ones", () => {
@@ -83,7 +103,7 @@ describe("yearFigures", () => {
   it("names no month without pages", () => {
     const figures = yearFigures([read("2026-03-01", "audiobook")], {
       pagesRead: 0,
-      timeListened: minutes(90),
+      listened: [],
       pagesPerMonth: months(),
     });
     expect(figures.bestMonth).toBeNull();
@@ -91,6 +111,10 @@ describe("yearFigures", () => {
 });
 
 describe("listenedAmount", () => {
+  it("drops the seconds, as a length does elsewhere", () => {
+    expect(listenedAmount(minutes(5.9))).toEqual({ unit: "minutes", value: 5 });
+  });
+
   it("is in minutes under half an hour, then in half hours", () => {
     expect(listenedAmount(minutes(29))).toEqual({ unit: "minutes", value: 29 });
     expect(listenedAmount(minutes(30))).toEqual({ unit: "hours", value: 0.5 });

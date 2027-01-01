@@ -104,17 +104,10 @@ describe("deedsText", () => {
       "You listened to 2 audiobooks for 10 hours.",
     ],
     [
-      some({}, { time: hour / 3 }),
-      "You listened to audiobooks for 20 minutes.",
-    ],
-    [
       some({ ebook: 1, audiobook: 2 }),
       "You read 1 e-book and listened to 2 audiobooks.",
     ],
-    [
-      some({ ebook: 1 }, { time: 1.5 * hour }),
-      "You read 1 e-book and listened to audiobooks for 1.5 hours.",
-    ],
+    [some({ ebook: 1 }, { time: 1.5 * hour }), "You read 1 e-book."],
     [
       some({ ebook: 1, audiobook: 2 }, { pages: 300 }),
       "You read 1 e-book, 300 pages in all, and listened to 2 audiobooks.",

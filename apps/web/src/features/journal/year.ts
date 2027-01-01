@@ -1,4 +1,4 @@
-import { type ReadFormat, readFormats } from "@hootshelf/core";
+import { type ReadFormat, readFormats, toParts } from "@hootshelf/core";
 
 /** How a book was read; `unknown` where nobody said so. */
 export const kinds = [...readFormats, "unknown"] as const;
@@ -21,14 +21,15 @@ export function readsByMonth<Read extends { endedOn: string }>(
 }
 
 /**
- * What the Journal says about a year. The books are those of `reads`; pages and
- * time are the server's, which also counts books that are not finished.
+ * What the Journal says about a year. The books are those of `reads`, and the
+ * time is what was listened to the audiobooks among them. Pages are the
+ * server's, which also counts books that are not finished.
  */
 export function yearFigures(
-  reads: readonly { format: ReadFormat | null }[],
+  reads: readonly { readingId: string; format: ReadFormat | null }[],
   statistics: {
     pagesRead: number;
-    timeListened: number;
+    listened: readonly { readingId: string; time: number }[];
     pagesPerMonth: number[];
   },
 ) {
@@ -39,7 +40,13 @@ export function yearFigures(
     unknown: 0,
   };
   for (const read of reads) byKind[kindOf(read)] += 1;
-  const { pagesRead: pages, timeListened: time, pagesPerMonth } = statistics;
+  const { pagesRead: pages, pagesPerMonth, listened } = statistics;
+  const audiobooks = new Set(
+    reads.filter((r) => r.format === "audiobook").map((r) => r.readingId),
+  );
+  const time = listened
+    .filter(({ readingId }) => audiobooks.has(readingId))
+    .reduce((sum, read) => sum + read.time, 0);
   const most = Math.max(...pagesPerMonth);
   const bestMonth = most > 0 ? pagesPerMonth.indexOf(most) + 1 : null;
   return { byKind, pages, time, bestMonth };
@@ -50,7 +57,8 @@ export function yearFigures(
  * than one. Null where that leaves nothing.
  */
 export function listenedAmount(ms: number) {
-  const minutes = Math.round(ms / 60_000);
+  const parts = toParts(ms);
+  const minutes = parts.hours * 60 + parts.minutes;
   if (minutes === 0) return null;
   return minutes < 30
     ? { unit: "minutes" as const, value: minutes }
