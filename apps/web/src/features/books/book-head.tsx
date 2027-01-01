@@ -84,6 +84,8 @@ export function BookHead({
                 id={shown.id}
                 title={shown.title}
                 authors={shown.authors}
+                // Clear of the pencil, where there is no picture.
+                className="pb-11 md:pb-14"
                 imageUrl={shown.coverUrl}
                 smallUrl={shown.thumbnailUrl}
                 size="page"
@@ -207,6 +209,7 @@ function Yours({
         book={{ ...book, audiobookOnly: audiobookOnly(book) }}
         page={shown.page}
         time={shown.time}
+        isWaiting={status.isMenuOpen}
       />
     </div>
   );
