@@ -10,7 +10,11 @@ export default {
   lendBook: "Prêter un livre",
   addBorrowed: "Ajouter un livre emprunté",
   add: "Ajouter",
-  sections: { lent: "Prêtés", borrowed: "Empruntés", returned: "Rendus" },
+  sections: {
+    lent: "Prêtés",
+    borrowed: "Empruntés",
+    returned: "Rendus",
+  },
   showReturned: "Livres rendus",
   empty: {
     lent: "Aucun livre n’est prêté.",

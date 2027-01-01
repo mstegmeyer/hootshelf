@@ -8,7 +8,11 @@ const loans = {
   lendBook: "Lend a book",
   addBorrowed: "Add a borrowed book",
   add: "Add",
-  sections: { lent: "Lent out", borrowed: "Borrowed", returned: "Returned" },
+  sections: {
+    lent: "Lent out",
+    borrowed: "Borrowed",
+    returned: "Returned",
+  },
   showReturned: "Returned loans",
   empty: {
     lent: "Nothing is lent out.",

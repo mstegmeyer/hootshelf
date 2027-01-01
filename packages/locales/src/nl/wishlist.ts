@@ -31,7 +31,7 @@ export default {
     notSwitchedOff:
       "De link naar je verlanglijst kon niet worden uitgeschakeld. {{reason}}",
     linksOff:
-      "Links naar verlanglijsten staan hier uit. Je kunt je lijst nog steeds als tekst versturen, en je huishouden ziet hem op de pagina “Huishouden”.",
+      "Links naar verlanglijsten staan hier uit. Je kunt je lijst nog steeds als tekst versturen, en je huishouden ziet hem in Hootshelf.",
   },
   newLink: {
     title: "Nieuwe link maken?",

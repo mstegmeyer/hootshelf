@@ -31,7 +31,7 @@ export default {
     notSwitchedOff:
       "Le lien vers votre liste d’envies n’a pas pu être désactivé. {{reason}}",
     linksOff:
-      "Les liens vers les listes d’envies sont désactivés ici. Vous pouvez toujours envoyer votre liste sous forme de texte, et votre foyer la voit sur la page « Foyer ».",
+      "Les liens vers les listes d’envies sont désactivés ici. Vous pouvez toujours envoyer votre liste sous forme de texte, et votre foyer la voit dans Hootshelf.",
   },
   newLink: {
     title: "Créer un nouveau lien ?",

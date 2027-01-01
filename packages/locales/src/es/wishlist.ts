@@ -31,7 +31,7 @@ export default {
     notSwitchedOff:
       "No se pudo desactivar el enlace a tu lista de deseos. {{reason}}",
     linksOff:
-      "Aquí los enlaces a listas de deseos están desactivados. Puedes seguir enviando tu lista como texto, y tu hogar la ve en la página “Hogar”.",
+      "Aquí los enlaces a listas de deseos están desactivados. Puedes seguir enviando tu lista como texto, y tu hogar la ve en Hootshelf.",
   },
   newLink: {
     title: "¿Crear un enlace nuevo?",

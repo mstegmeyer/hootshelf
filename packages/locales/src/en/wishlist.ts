@@ -29,7 +29,7 @@ const wishlist = {
     notSwitchedOff:
       "The link to your wishlist could not be switched off. {{reason}}",
     linksOff:
-      "Links to wishlists are turned off here. You can still send your list as text, and your household sees it on the Household page.",
+      "Links to wishlists are turned off here. You can still send your list as text, and your household sees it in Hootshelf.",
   },
   newLink: {
     title: "Make a new link?",

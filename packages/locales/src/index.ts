@@ -1,6 +1,7 @@
 import deConnect from "./de/connect.ts";
 import deDownloads from "./de/downloads.ts";
 import deJournal from "./de/journal.ts";
+import dePhonePeople from "./de/phone-people.ts";
 import deReader from "./de/reader.ts";
 import deScan from "./de/scan.ts";
 import deServer from "./de/server.ts";
@@ -13,6 +14,7 @@ import deYou from "./de/you.ts";
 import connect from "./en/connect.ts";
 import downloads from "./en/downloads.ts";
 import journal from "./en/journal.ts";
+import phonePeople from "./en/phone-people.ts";
 import reader from "./en/reader.ts";
 import scan from "./en/scan.ts";
 import server from "./en/server.ts";
@@ -25,6 +27,7 @@ import you from "./en/you.ts";
 import esConnect from "./es/connect.ts";
 import esDownloads from "./es/downloads.ts";
 import esJournal from "./es/journal.ts";
+import esPhonePeople from "./es/phone-people.ts";
 import esReader from "./es/reader.ts";
 import esScan from "./es/scan.ts";
 import esServer from "./es/server.ts";
@@ -37,6 +40,7 @@ import esYou from "./es/you.ts";
 import frConnect from "./fr/connect.ts";
 import frDownloads from "./fr/downloads.ts";
 import frJournal from "./fr/journal.ts";
+import frPhonePeople from "./fr/phone-people.ts";
 import frReader from "./fr/reader.ts";
 import frScan from "./fr/scan.ts";
 import frServer from "./fr/server.ts";
@@ -49,6 +53,7 @@ import frYou from "./fr/you.ts";
 import itConnect from "./it/connect.ts";
 import itDownloads from "./it/downloads.ts";
 import itJournal from "./it/journal.ts";
+import itPhonePeople from "./it/phone-people.ts";
 import itReader from "./it/reader.ts";
 import itScan from "./it/scan.ts";
 import itServer from "./it/server.ts";
@@ -61,6 +66,7 @@ import itYou from "./it/you.ts";
 import nlConnect from "./nl/connect.ts";
 import nlDownloads from "./nl/downloads.ts";
 import nlJournal from "./nl/journal.ts";
+import nlPhonePeople from "./nl/phone-people.ts";
 import nlReader from "./nl/reader.ts";
 import nlScan from "./nl/scan.ts";
 import nlServer from "./nl/server.ts";
@@ -81,6 +87,7 @@ export const resources = {
     connect,
     downloads,
     journal,
+    "phone-people": phonePeople,
     reader,
     scan,
     server,
@@ -96,6 +103,7 @@ export const resources = {
     connect: deConnect,
     downloads: deDownloads,
     journal: deJournal,
+    "phone-people": dePhonePeople,
     reader: deReader,
     scan: deScan,
     server: deServer,
@@ -111,6 +119,7 @@ export const resources = {
     connect: frConnect,
     downloads: frDownloads,
     journal: frJournal,
+    "phone-people": frPhonePeople,
     reader: frReader,
     scan: frScan,
     server: frServer,
@@ -126,6 +135,7 @@ export const resources = {
     connect: esConnect,
     downloads: esDownloads,
     journal: esJournal,
+    "phone-people": esPhonePeople,
     reader: esReader,
     scan: esScan,
     server: esServer,
@@ -141,6 +151,7 @@ export const resources = {
     connect: itConnect,
     downloads: itDownloads,
     journal: itJournal,
+    "phone-people": itPhonePeople,
     reader: itReader,
     scan: itScan,
     server: itServer,
@@ -156,6 +167,7 @@ export const resources = {
     connect: nlConnect,
     downloads: nlDownloads,
     journal: nlJournal,
+    "phone-people": nlPhonePeople,
     reader: nlReader,
     scan: nlScan,
     server: nlServer,

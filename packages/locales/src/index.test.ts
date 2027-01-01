@@ -10,6 +10,7 @@ const mobileOnlyNamespaces = [
   "connect",
   "downloads",
   "journal",
+  "phone-people",
   "scan",
   "server",
   "share",

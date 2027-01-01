@@ -31,7 +31,7 @@ export default {
     notSwitchedOff:
       "Der Link zu deiner Wunschliste konnte nicht abgeschaltet werden. {{reason}}",
     linksOff:
-      "Links auf Wunschlisten sind hier abgeschaltet. Du kannst deine Liste weiterhin als Text verschicken, und dein Haushalt sieht sie auf der Seite „Haushalt“.",
+      "Links auf Wunschlisten sind hier abgeschaltet. Du kannst deine Liste weiterhin als Text verschicken, und dein Haushalt sieht sie in Hootshelf.",
   },
   newLink: {
     title: "Neuen Link erstellen?",
