@@ -853,7 +853,7 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     async (c) => {
       const { bookIds, only } = c.req.valid("json");
       return c.json(
-        await removeBooks(c.var.db, c.var.paths, bookIds, only),
+        await removeBooks(c.var.db, c.var.paths, c.var.clock, bookIds, only),
         200,
       );
     },
@@ -1195,7 +1195,10 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
     }),
     async (c) => {
       const { id, copyId } = c.req.valid("param");
-      return c.json(await removeCopy(c.var.db, c.var.paths, id, copyId), 200);
+      return c.json(
+        await removeCopy(c.var.db, c.var.paths, c.var.clock, id, copyId),
+        200,
+      );
     },
   )
   .openapi(

@@ -214,6 +214,7 @@ export const usersRoutes = router
       await removeUser(
         c.var.db,
         c.var.paths,
+        c.var.clock,
         c.var.user.id,
         id,
         c.var.config.demo,

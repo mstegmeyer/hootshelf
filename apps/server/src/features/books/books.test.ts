@@ -129,7 +129,7 @@ describe("books", () => {
 
 describe("removing copies", () => {
   it("deletes a book without references and its cover files", async () => {
-    const { app, db, paths, call, token } = await setup();
+    const { app, db, paths, clock, call, token } = await setup();
     const book = (await call("/books", "POST", { title: "Dune", copy: {} }))
       .body;
     expect((await uploadCover(app, token, book.id)).status).toBe(200);
@@ -137,7 +137,7 @@ describe("removing copies", () => {
     const covers = paths.coversDir;
     expect(readdirSync(covers)).toHaveLength(2);
 
-    expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
+    expect(await deleteBookIfUnreferenced(db, paths, clock, book.id)).toEqual({
       kept: false,
       inLibrary: false,
     });

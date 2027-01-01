@@ -102,7 +102,7 @@ describe("removing copies", () => {
   });
 
   it("keeps the book when it has a loan record", async () => {
-    const { db, paths, addBook } = await setup();
+    const { db, paths, clock, addBook } = await setup();
     const book = await addBook({ title: "Dune" });
     const lena = db.insert(contact).values({ name: "Lena" }).returning().get();
     db.insert(loan)
@@ -113,7 +113,7 @@ describe("removing copies", () => {
         startedOn: "2026-10-02",
       })
       .run();
-    expect(await deleteBookIfUnreferenced(db, paths, book.id)).toEqual({
+    expect(await deleteBookIfUnreferenced(db, paths, clock, book.id)).toEqual({
       kept: true,
       inLibrary: true,
     });

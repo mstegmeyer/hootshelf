@@ -38,7 +38,7 @@ import {
   listCurrent,
   listFinished,
 } from "./reading.ts";
-import { copy, loan, queuedChange } from "./schema.ts";
+import { book, copy, loan, queuedChange, series } from "./schema.ts";
 import { copiesAt } from "./shelves.ts";
 import { sync } from "./sync.ts";
 import {
@@ -1380,6 +1380,25 @@ describe("removing books", () => {
       expect.objectContaining({ id: h.hobbitLoan }),
     ]);
     await expectSynced(h);
+  });
+
+  test("removing the only book of a series takes the series with it", async () => {
+    const h = await setup();
+    const named = () =>
+      h.db.select().from(series).where(eq(series.id, "alone"));
+    h.db
+      .insert(series)
+      .values({ id: "alone", name: "Alone", foldedName: "alone", createdAt: 0 })
+      .run();
+    h.db
+      .update(book)
+      .set({ seriesId: "alone" })
+      .where(eq(book.id, h.books.letters))
+      .run();
+
+    removeBooks(h.db, h.actor, { bookIds: [h.books.letters] });
+
+    expect(named().all()).toEqual([]);
   });
 
   test("a later change of a book kept in the histories still reaches the server", async () => {

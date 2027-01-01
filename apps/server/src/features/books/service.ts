@@ -23,7 +23,11 @@ import {
   type readingStatuses,
 } from "../../db/schema.ts";
 import { assertGenreExists } from "../genres/service.ts";
-import { assertSeriesExists, findOrCreateSeries } from "../series/service.ts";
+import {
+  assertSeriesExists,
+  findOrCreateSeries,
+  removeEmptySeries,
+} from "../series/service.ts";
 import { deleteCoverFiles } from "./covers.ts";
 import { bookNotFound } from "./find.ts";
 import { withFolded } from "./fold.ts";
@@ -304,6 +308,10 @@ export function updateBook(
       if (Object.values(fields).some((value) => value !== undefined)) {
         tx.update(book).set(fields).where(eq(book.id, id)).run();
       }
+      // Only `editBook` changes a series, and it passes its clock.
+      if (clock && current.seriesId && nextSeriesId !== current.seriesId) {
+        removeEmptySeries(tx, clock, current.seriesId);
+      }
       if (isbns) {
         tx.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
         for (const isbn13 of isbns) {
@@ -353,6 +361,7 @@ export function fillNarrators(db: Db, bookId: string, narrators: string[]) {
 export function deleteUnreferencedBook(
   tx: Pick<DbOrTx, "select" | "delete">,
   bookId: string,
+  clock: Clock,
 ) {
   const referenced = (
     table:
@@ -375,8 +384,9 @@ export function deleteUnreferencedBook(
     const deleted = tx
       .delete(book)
       .where(eq(book.id, bookId))
-      .returning({ coverPath: book.coverPath })
+      .returning({ coverPath: book.coverPath, seriesId: book.seriesId })
       .get();
+    removeEmptySeries(tx, clock, deleted?.seriesId ?? null);
     return {
       kept: false as const,
       inLibrary,
@@ -399,10 +409,11 @@ export function deleteUnreferencedBook(
 export async function deleteBookIfUnreferenced(
   db: Db,
   paths: Paths,
+  clock: Clock,
   bookId: string,
 ) {
   const { kept, inLibrary, coverPath } = db.transaction((tx) =>
-    deleteUnreferencedBook(tx, bookId),
+    deleteUnreferencedBook(tx, bookId, clock),
   );
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { kept, inLibrary };

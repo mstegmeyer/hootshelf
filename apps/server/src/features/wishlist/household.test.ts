@@ -92,7 +92,7 @@ describe("the household's wishlists", () => {
   });
 
   it("keeps the mark of a member who is removed, without their name", async () => {
-    const { ben, wishes, list, db, paths } = await household();
+    const { ben, wishes, list, db, paths, clock } = await household();
     await ben.call(`/reading/wishes/${wishes.Momo}/mark`, "PUT", {
       markId: randomUUID(),
     });
@@ -105,6 +105,7 @@ describe("the household's wishlists", () => {
     await removeUser(
       db,
       paths,
+      clock,
       id("admin@example.com"),
       id("ben@example.com"),
       false,

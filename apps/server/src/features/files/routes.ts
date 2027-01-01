@@ -208,7 +208,7 @@ export const filesRoutes = createRouter()
       const { createdAt, missing } = c.req.valid("query");
       const { db, paths } = c.var;
       return c.json(
-        await removeFile(db, paths, file.bookId, file.id, {
+        await removeFile(db, paths, c.var.clock, file.bookId, file.id, {
           createdAt,
           missing: missing === "true",
         }),

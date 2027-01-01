@@ -71,6 +71,7 @@ export function updateCopy(
 export async function removeCopy(
   db: Db,
   paths: Paths,
+  clock: Clock,
   bookId: string,
   copyId: string,
 ) {
@@ -82,7 +83,7 @@ export async function removeCopy(
       throw new ApiError(409, "copy_lent", "The copy is lent out");
     }
     tx.delete(copy).where(eq(copy.id, copyId)).run();
-    return deleteUnreferencedBook(tx, bookId);
+    return deleteUnreferencedBook(tx, bookId, clock);
   });
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept, bookInLibrary: inLibrary };

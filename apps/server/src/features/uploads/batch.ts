@@ -636,7 +636,7 @@ export async function importGroup(
   } catch (error) {
     if (choice.action === "new" && stored.length === 0) {
       // A book created only to hold the files must not stay behind without them.
-      await deleteBookIfUnreferenced(db, paths, bookId);
+      await deleteBookIfUnreferenced(db, paths, clock, bookId);
     }
     await removeImported(importDir, group, stored);
     throw error;

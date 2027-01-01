@@ -608,6 +608,7 @@ export function setReview(
 export async function clearStatus(
   db: Db,
   paths: Paths,
+  clock: Clock,
   userId: string,
   bookId: string,
   seen: { readingId?: string; status?: string } = {},
@@ -621,7 +622,7 @@ export async function clearStatus(
       throw readingChanged();
     }
     tx.delete(reading).where(eq(reading.id, current.id)).run();
-    return deleteUnreferencedBook(tx, bookId);
+    return deleteUnreferencedBook(tx, bookId, clock);
   });
   if (coverPath) await deleteCoverFiles(paths, coverPath);
   return { bookKept: kept };

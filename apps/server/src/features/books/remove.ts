@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { ApiError } from "../../api/errors.ts";
+import type { Clock } from "../../clock.ts";
 import type { Paths } from "../../config.ts";
 import type { Db } from "../../db/client.ts";
 import { book, bookFile, copy, loan } from "../../db/schema.ts";
@@ -19,6 +20,7 @@ import { deleteBookIfUnreferenced } from "./service.ts";
 export async function removeBooks(
   db: Db,
   paths: Paths,
+  clock: Clock,
   bookIds: string[],
   only?: { copyIds: string[]; files: { id: string; createdAt: number }[] },
 ) {
@@ -79,7 +81,7 @@ export async function removeBooks(
   for (const id of ids) {
     for (const file of files.filter((f) => f.bookId === id)) {
       try {
-        await removeFile(db, paths, file.bookId, file.id, {
+        await removeFile(db, paths, clock, file.bookId, file.id, {
           createdAt: listed.get(file.id),
         });
       } catch (error) {
@@ -87,7 +89,7 @@ export async function removeBooks(
       }
     }
     try {
-      const left = await deleteBookIfUnreferenced(db, paths, id);
+      const left = await deleteBookIfUnreferenced(db, paths, clock, id);
       if (left.kept) kept.push(id);
       if (left.inLibrary) inLibrary.push(id);
     } catch (error) {

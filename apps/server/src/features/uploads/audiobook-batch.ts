@@ -370,7 +370,7 @@ async function importAudiobook(
   } catch (error) {
     if (choice.action === "new") {
       // A book created only to hold the files must not stay behind without them.
-      await deleteBookIfUnreferenced(db, paths, bookId);
+      await deleteBookIfUnreferenced(db, paths, clock, bookId);
     }
     throw error;
   }

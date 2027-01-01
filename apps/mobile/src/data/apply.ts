@@ -49,6 +49,7 @@ import {
   reading,
   readingGoal,
   readingProgress,
+  series,
 } from "./schema.ts";
 import { latestEntry, latestIsAutomatic } from "./share.ts";
 
@@ -554,8 +555,22 @@ function applyRemove(db: LocalDb, { intent }: Of<"remove">) {
   for (const id of ids) {
     if (isInHistories(db, id) || isOwned(db, id) || isMarked(db, id)) continue;
     db.delete(bookIdentifier).where(eq(bookIdentifier.bookId, id)).run();
-    db.delete(book).where(eq(book.id, id)).run();
+    const gone = db
+      .delete(book)
+      .where(eq(book.id, id))
+      .returning({ seriesId: book.seriesId })
+      .get();
+    if (gone?.seriesId) removeSeriesIfEmpty(db, gone.seriesId);
   }
+}
+
+function removeSeriesIfEmpty(db: LocalDb, seriesId: string) {
+  const left = db
+    .select({ id: book.id })
+    .from(book)
+    .where(eq(book.seriesId, seriesId))
+    .get();
+  if (!left) db.delete(series).where(eq(series.id, seriesId)).run();
 }
 
 const isMarked = (db: LocalDb, bookId: string) =>

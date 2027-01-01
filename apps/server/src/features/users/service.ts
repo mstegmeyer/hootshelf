@@ -239,6 +239,7 @@ export function setRole(
 export async function removeUser(
   db: Db,
   paths: Paths,
+  clock: Clock,
   actorId: string,
   userId: string,
   demo: boolean,
@@ -269,7 +270,7 @@ export async function removeUser(
     for (const bookId of new Set(
       [...readings, ...marks].map((r) => r.bookId),
     )) {
-      const { coverPath } = deleteUnreferencedBook(tx, bookId);
+      const { coverPath } = deleteUnreferencedBook(tx, bookId, clock);
       if (coverPath) covers.push(coverPath);
     }
     tx.delete(user).where(eq(user.id, userId)).run();
