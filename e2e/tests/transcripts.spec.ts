@@ -336,8 +336,7 @@ test("a new version of an audiobook keeps the transcript it brings", async ({
   await dialog.getByRole("button", { name: "Close" }).click();
 
   await rowAction(page, contentsRow(page, "Audiobook"), "Upload a new version");
-  const replace = page.getByRole("dialog", { name: "Add an audiobook" });
-  await replace.getByLabel("Choose files").setInputFiles([
+  await page.getByLabel("Choose files").setInputFiles([
     {
       name: "chaptered.mp3",
       mimeType: "audio/mpeg",
@@ -345,8 +344,11 @@ test("a new version of an audiobook keeps the transcript it brings", async ({
     },
     vtt("chaptered.vtt", oneLine),
   ]);
-  await replace.getByRole("button", { name: /^Replace/ }).click();
-  await expect(replace).toBeHidden();
+  const question = page.getByRole("dialog", {
+    name: /Replace the audiobook of/,
+  });
+  await question.getByRole("button", { name: "Replace" }).click();
+  await expect(toasts(page)).toContainText("Replaced the audiobook");
   expect(changes).toEqual(["DELETE", "POST"]);
   await page.clock.fastForward(20_000);
   expect(await storedLines(page, fileId)).toBe(1);

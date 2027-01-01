@@ -227,9 +227,10 @@ test("a lent book about to be removed is not counted as lent", async ({
   const count = page.getByRole("link", { name: "1 of them lent" });
   await expect(count).toHaveAttribute("href", "/people");
 
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await page.getByRole("checkbox", { name: "Dune" }).check();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await listed(page).getByRole("link", { name: "Dune" }).click();
+  await page
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
   await expect(listed(page)).toHaveCount(2);
   await expect(count).toBeHidden();
 });
