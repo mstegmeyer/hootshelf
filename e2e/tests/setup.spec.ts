@@ -48,7 +48,9 @@ test("the first steps guide a new household and check themselves off", async ({
   }
   // Nothing to filter, sort or view differently without a book.
   await expect(page.getByRole("button", { name: /^Sort/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "List", exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "List", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Filter", exact: true }),
   ).toHaveCount(0);

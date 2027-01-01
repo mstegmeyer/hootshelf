@@ -43,6 +43,7 @@ export type PickSearch = {
 export function PickList({
   label,
   search,
+  above,
   tree = false,
   inline = false,
   groups,
@@ -51,6 +52,8 @@ export function PickList({
   /** What the list is of. */
   label: string;
   search?: PickSearch;
+  /** Stands between the search field and the rows. */
+  above?: ReactNode;
   tree?: boolean;
   /** It stands between other things, and what is around them scrolls. */
   inline?: boolean;
@@ -239,6 +242,7 @@ export function PickList({
           />
         </div>
       )}
+      {above}
       <div className={cn(!inline && "min-h-0 flex-1 overflow-y-auto")}>
         <div {...list}>
           {groups.map((group) =>

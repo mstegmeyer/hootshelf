@@ -214,7 +214,7 @@ test("the tree of places folds and is searched with the keyboard", async ({
   const field = dialog.getByLabel("Location");
 
   await field.click();
-  const search = page.getByRole("combobox", { name: "Find a place" });
+  const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.click();
   const places = page.getByRole("treeitem");
   await expect(places).toHaveText(["No location", "Home", "Cellar"]);
@@ -227,9 +227,9 @@ test("the tree of places folds and is searched with the keyboard", async ({
   await expect(places).toHaveCount(4);
 
   await search.fill("top");
-  await expect(places).toHaveText(["Home", "Study", "Top shelf"]);
+  await expect(places).toHaveText(["Home", "Study", "Top shelf", "Add “top”"]);
   await search.fill("nothing");
-  await expect(page.getByText("No place has this name.")).toBeVisible();
+  await expect(places).toHaveText(["Add “nothing”"]);
 
   // Escape closes the list and nothing else.
   await search.press("Escape");

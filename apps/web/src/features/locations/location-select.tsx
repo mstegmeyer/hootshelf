@@ -2,6 +2,8 @@ import { formatPath, placesOutside } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import type { Ref } from "react";
 import { PickerField } from "../../components/ui/picker";
+import { readLatest } from "./latest";
+import { useCreatePlace } from "./new-place";
 import { PlaceList } from "./place-list";
 import { locationsQuery } from "./queries";
 
@@ -9,6 +11,7 @@ import { locationsQuery } from "./queries";
 export function LocationSelect({
   noneLabel,
   exclude,
+  forBooks,
   value,
   onChange,
   ...field
@@ -19,6 +22,8 @@ export function LocationSelect({
   noneLabel: string;
   /** Leaves out this location and everything inside it. */
   exclude?: string;
+  /** Where books go: it offers the latest places and adds new ones. */
+  forBooks?: boolean;
   value: string;
   onChange: (locationId: string) => void;
   disabled?: boolean;
@@ -27,6 +32,7 @@ export function LocationSelect({
   className?: string;
 }) {
   const { data: locations = [] } = useQuery(locationsQuery);
+  const createPlace = useCreatePlace();
   const chosen = locations.find((node) => node.id === value);
   const above = chosen?.path.slice(0, -1) ?? [];
   return (
@@ -53,6 +59,8 @@ export function LocationSelect({
           places={placesOutside(locations, exclude)}
           chosen={value}
           none={{ label: noneLabel }}
+          latest={forBooks ? readLatest() : undefined}
+          onCreate={forBooks ? createPlace : undefined}
           onChoose={(id) => {
             onChange(id);
             close();

@@ -6,7 +6,6 @@ import { cn } from "../../lib/cn";
 import { PersonPicker } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { LocationSelect } from "../locations/location-select";
-import { NewPlaceButton } from "../locations/new-place-button";
 import { copyFormat } from "./copy-dialogs";
 
 export const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
@@ -109,6 +108,7 @@ export function OwnershipFieldset({
           )}
         >
           <LocationSelect
+            forBooks
             label={t("add.shelf")}
             hideLabel
             noneLabel={t("add.noLocation")}
@@ -116,10 +116,6 @@ export function OwnershipFieldset({
             disabled={value.kind !== "library"}
             onChange={(locationId) => onChange({ ...value, locationId })}
             className="flex-1"
-          />
-          <NewPlaceButton
-            disabled={value.kind !== "library"}
-            onCreated={(locationId) => onChange({ ...value, locationId })}
           />
         </div>
         {value.kind === "borrowed" && (

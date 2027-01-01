@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
-import { pick, closeFilters, openFilters } from "../pick.ts";
+import { closeFilters, openFilters, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
 test("creating a series from Edit details and viewing it in order with gaps", async ({

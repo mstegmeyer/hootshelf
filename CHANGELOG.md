@@ -20,6 +20,7 @@ Older versions are described on the
 - **Web app:** a book's cover moves from the library to its page and back, and the page shows at once what is already known.
 - **Web app:** filtering, searching or sorting no longer empties the library: the books that stay move to their new place.
 - **Web app:** one "Filter" button opens all of the library's filters, and an empty result says which one to drop.
+- **Web app:** choosing a place for a book offers the ones used last, and a new place is added by typing its name.
 - **Web app:** the small text is set in a new, warmer typeface.
 - **Web app:** the settings show all their tabs at once, can be searched, and save themselves.
 - **Web app:** a new look with a green frame, and on phones a floating menu. It shows transcripts, imports and uploads that are running, whatever page you open.

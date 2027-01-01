@@ -189,16 +189,27 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
 
-  await dialog.getByRole("button", { name: "New place…" }).click();
-  const place = page.getByRole("dialog", { name: "Add a location" });
-  await place.getByLabel("Name").fill("New shelf");
-  await choose(place.getByLabel("Inside"), "Room");
-  await place.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(place).toBeHidden();
+  await choose(dialog.getByLabel("Location"), "Room");
+  await dialog.getByLabel("Location").click();
+  // The places chosen before are offered on top, but not the one chosen now.
+  await expect(page.getByRole("group", { name: "Used lately" })).toBeHidden();
+  await page
+    .getByRole("combobox", { name: "Find or add a place" })
+    .fill("New shelf");
+  await page.getByRole("treeitem", { name: "Add “New shelf” in Room" }).click();
   await expect(dialog.getByLabel("Location")).toHaveText(/^New shelf\s*Room$/);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(copies.getByText("Room › New shelf")).toBeVisible();
+
+  await rowAction(page, copies, "Move to another place");
+  await choose(dialog.getByLabel("Location"), "No location");
+  await dialog.getByLabel("Location").click();
+  await page
+    .getByRole("group", { name: "Used lately" })
+    .getByRole("button", { name: "New shelf" })
+    .click();
+  await expect(dialog.getByLabel("Location")).toHaveText(/^New shelf\s*Room$/);
 });
 
 /** What has taken the place of a copy that is about to go. */
@@ -762,8 +773,8 @@ test("books without files are removed without a question and come back with Undo
   await removeBook(page);
   await expect(libraryBooks(page)).toHaveText([/Emma/]);
   await expect(toasts(page)).toContainText("Removed “Dune” from the library");
-  // Counted until it is gone for good.
-  await expect(page.getByText("1 of 2 shown")).toBeVisible();
+  // Not counted any more, though it can still come back.
+  await expect(page.getByText("1 of 1 shown")).toBeVisible();
   await toasts(page).getByRole("button", { name: "Undo" }).click();
   await expect(libraryBooks(page)).toHaveText([/Emma/, /Dune/]);
   await page.clock.fastForward(20_000);

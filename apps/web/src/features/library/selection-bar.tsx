@@ -18,7 +18,9 @@ import { useHoldBooks } from "../books/hold-removal";
 import { needsQuestion, type Removable } from "../books/removal";
 import { RemoveBooksDialog } from "../books/remove-books-dialog";
 import { GenreSelect } from "../genres/genre-select";
+import { rememberPlace } from "../locations/latest";
 import { LocationSelect } from "../locations/location-select";
+import { placeBeingMade } from "../locations/new-place";
 import { moveOutcome } from "./selection";
 
 type Dialogs = "move" | "genre" | "remove" | null;
@@ -187,12 +189,17 @@ function MoveDialog({
   const toast = useToast();
   const [to, setTo] = useState("");
   const move = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      // A place still being made counts as chosen.
+      const place = (await placeBeingMade()) ?? (to || null);
+      const result = await unwrap(
         api.books["move-copies"].$post({
-          json: { bookIds, from: from?.id, to: to || null },
+          json: { bookIds, from: from?.id, to: place },
         }),
-      ),
+      );
+      rememberPlace(place);
+      return result;
+    },
     onSuccess: async (result) => {
       await invalidate(queryClient, "catalogue");
       const { moved, skipped } = moveOutcome(bookIds, result);
@@ -226,6 +233,7 @@ function MoveDialog({
       <DialogContent title={t("selection.moveTitle")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <LocationSelect
+            forBooks
             label={t("selection.moveTo")}
             noneLabel={t("selection.noLocation")}
             autoFocus

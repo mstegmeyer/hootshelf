@@ -11,8 +11,9 @@ import { FormError } from "../../components/ui/field";
 import { Pill } from "../../components/ui/pill";
 import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { rememberPlace } from "../locations/latest";
 import { LocationSelect } from "../locations/location-select";
-import { NewPlaceButton } from "../locations/new-place-button";
+import { placeBeingMade } from "../locations/new-place";
 import { type BookDetail, type CopyDetail, refreshCatalogue } from "./queries";
 
 const formats = ["paperback", "hardcover", "other"] as const;
@@ -59,7 +60,6 @@ export function CopyFormatPills({
   );
 }
 
-/** "Location" of a copy, with "New place…" beside it. */
 function CopyLocationField({
   value,
   onChange,
@@ -69,19 +69,20 @@ function CopyLocationField({
 }) {
   const { t } = useTranslation("books");
   return (
-    <div className="flex items-end gap-2">
-      <LocationSelect
-        label={t("copies.location")}
-        noneLabel={t("copies.noLocation")}
-        autoFocus
-        value={value}
-        onChange={onChange}
-        className="flex-1"
-      />
-      <NewPlaceButton onCreated={onChange} />
-    </div>
+    <LocationSelect
+      forBooks
+      label={t("copies.location")}
+      noneLabel={t("copies.noLocation")}
+      autoFocus
+      value={value}
+      onChange={onChange}
+    />
   );
 }
+
+/** The place to save in: one still being made counts as chosen. */
+const savedPlace = async (chosen: string) =>
+  (await placeBeingMade()) ?? (chosen || null);
 
 /** After a change to the copies: the page loads it, then the dialog closes. */
 function useCopiesChanged(onClose: () => void) {
@@ -109,16 +110,16 @@ export function AddCopyDialog({
   const [locationId, setLocationId] = useState("");
   const [format, setFormat] = useState("");
   const add = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      const place = await savedPlace(locationId);
+      await unwrap(
         api.books[":id"].copies.$post({
           param: { id: book.id },
-          json: {
-            locationId: locationId || null,
-            format: copyFormat(format),
-          },
+          json: { locationId: place, format: copyFormat(format) },
         }),
-      ),
+      );
+      rememberPlace(place);
+    },
     onSuccess: done,
   });
 
@@ -161,13 +162,16 @@ export function MoveCopyDialog({
   const done = useCopiesChanged(onClose);
   const [locationId, setLocationId] = useState(copy.location?.id ?? "");
   const move = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      const place = await savedPlace(locationId);
+      await unwrap(
         api.books[":id"].copies[":copyId"].$patch({
           param: { id: book.id, copyId: copy.id },
-          json: { locationId: locationId || null },
+          json: { locationId: place },
         }),
-      ),
+      );
+      rememberPlace(place);
+    },
     onSuccess: done,
   });
 
