@@ -109,8 +109,13 @@ test("the edges around the page's sheet take no click and are not printed", asyn
     true,
   ]);
 
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await expect(bar).toBeVisible();
+
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+  await expect(bar).toBeHidden();
   expect((await page.getByRole("main").boundingBox())?.x).toBe(0);
 });
 

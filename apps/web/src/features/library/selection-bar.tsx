@@ -87,7 +87,7 @@ export function SelectionBar({
       <section
         ref={bar}
         aria-label={t("selection.bar")}
-        className="width-before-scroll-bar fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-2.5 md:right-(--sheet-right) md:left-(--sheet-left)"
+        className="width-before-scroll-bar fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-2.5 md:right-(--sheet-right) md:left-(--sheet-left) print:hidden"
       >
         <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float forced-colors:border [--focus:var(--color-on-ink)]">
           <p
