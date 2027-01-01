@@ -21,7 +21,7 @@ Older versions are described on the
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
-- **Find** in the phone apps says of a book you already have where it stands, and adds a book on one short card, with "Undo".
+- **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Genres** are changed in their list in the phone apps.
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
