@@ -54,7 +54,7 @@ export function Faces({ people }: { people: ReturnType<typeof houseFaces> }) {
                   authors={reading.authors}
                   thumbnailUrl={reading.thumbnailUrl}
                   size="spine"
-                  width={22}
+                  width={31}
                 />
               </View>
             )}
