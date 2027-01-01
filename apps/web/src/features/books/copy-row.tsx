@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -26,13 +26,8 @@ import { useFormat } from "../../lib/format";
 import { useHeld, useHeldDeletions } from "../../lib/held";
 import { outlivesPage } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
-import {
-  LoanChips,
-  LoanField,
-  useLoanDetails,
-  useLoanMenu,
-} from "../loans/loan-details";
 import { heldLoan } from "../loans/loan-dialogs";
+import { LoanMore, useLoanSheet } from "../loans/loan-sheet";
 import { loansQuery } from "../loans/queries";
 import { type CopyFormat, copyFormat, copyFormats } from "./copy-format";
 import { CopyLoanActions, useCopyReturn } from "./copy-loan-actions";
@@ -70,10 +65,7 @@ export function CopyRow({
         .flatMap((page) => page.items)
         .find((item) => item.copy?.id === copy.id)
     : undefined;
-  // A press on the line opens what the loan's row has.
-  const [isOpen, setOpen] = useState(false);
-  const details = useLoanDetails(loan, book.title);
-  const loanMenu = useLoanMenu(details, { onChoose: () => setOpen(true) });
+  const loanSheet = useLoanSheet();
   const { t } = useTranslation(["books", "loans", "common"]);
   const format = useFormat();
   const shown = useShownPlace(copy);
@@ -128,8 +120,10 @@ export function CopyRow({
     loan ? (
       <button
         type="button"
-        aria-expanded={isOpen}
-        onClick={() => setOpen((open) => !open)}
+        aria-haspopup="dialog"
+        onClick={(event) =>
+          loanSheet.open(loan, book.title, event.currentTarget)
+        }
         className="cursor-pointer rounded-md text-left hover:underline touch:min-h-11"
       >
         {line}
@@ -220,20 +214,18 @@ export function CopyRow({
       reason={
         <>
           <ActionReason action={giveBack.action} />
-          {isOpen && loan && !deleted && (
-            <div className="flex basis-full flex-col items-start gap-2">
-              <LoanChips details={{ ...details, loan }} />
-              <LoanField details={{ ...details, loan }} />
-            </div>
-          )}
+          {loanSheet.element}
         </>
       }
-      menuRef={details.trigger}
-      menuLabel={loan && !deleted ? loanMenu.label : undefined}
-      menuDisabled={isLent && !loan && !lentLoans.isError}
-      onMenuClosed={loanMenu.onClosed}
+      menuDisabled={isLent && !lentLoans.isError}
+      more={
+        isLent &&
+        loan && (
+          <LoanMore loan={loan} name={book.title} onOpen={loanSheet.open} />
+        )
+      }
       menu={
-        isLent && !loan && lentLoans.isError ? (
+        isLent && lentLoans.isError ? (
           <>
             <DropdownMenuItem disabled>
               {errorMessage(lentLoans.error)}
@@ -242,8 +234,6 @@ export function CopyRow({
               {t("common:errors.retry")}
             </DropdownMenuItem>
           </>
-        ) : isLent ? (
-          loanMenu.items
         ) : (
           <DropdownMenuItem
             disabled={mustStay(held)}

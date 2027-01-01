@@ -26,6 +26,7 @@ import { heldBook } from "../books/removal";
 import { type Contact, contactsQuery } from "../contacts/queries";
 import { withKept } from "../loans/kept-loans";
 import { LendButton, useLend } from "../loans/lend-panel";
+import { useLoanSheet } from "../loans/loan-sheet";
 import { type Loan, loansQuery } from "../loans/queries";
 import { type Kept, useKept } from "../loans/use-kept";
 import { LoanRow } from "./loan-row";
@@ -155,16 +156,25 @@ function Open({
   kept,
 }: ReturnType<typeof useOpen> & { kept: Kept }) {
   const { t } = useTranslation(["people", "loans"]);
+  const sheet = useLoanSheet();
   if (queries.some((query) => query.isLoadingError)) {
     return <SectionError queries={queries} />;
   }
   // The borrowed ones stand under the lent ones, which may be the later answer.
-  if (queries.some(isAwaited) || loans.length === 0) return null;
+  if (queries.some(isAwaited)) return null;
+  // The sheet stays for a loan that was the last one.
+  if (loans.length === 0) return sheet.element;
   return (
     <Section title={t("away.title")}>
       <ul>
         {loans.map((loan) => (
-          <LoanRow key={loan.id} loan={loan} among={loans} kept={kept} />
+          <LoanRow
+            key={loan.id}
+            loan={loan}
+            among={loans}
+            kept={kept}
+            onOpen={sheet.open}
+          />
         ))}
       </ul>
       {queries.map((query, index) => (
@@ -180,6 +190,7 @@ function Open({
           {t("loans:loadMore")}
         </LoadMore>
       ))}
+      {sheet.element}
     </Section>
   );
 }

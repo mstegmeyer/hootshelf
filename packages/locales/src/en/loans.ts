@@ -23,7 +23,6 @@ const loans = {
   itsBack: "It's back",
   givenBack: "Given back",
   return: {
-    returnedOn: "Returned on",
     done: "Marked as returned",
     /** One that was lent, or one that we had borrowed. */
     back: "“{{title}}” is back",
@@ -31,7 +30,6 @@ const loans = {
     /** At least two; the second also for those of both kinds. */
     allBack: "{{count}} books are back",
     allReturned: "{{count}} books returned",
-    undo: "Undo",
   },
   lend: {
     dueOn: "Back by (optional)",
@@ -82,17 +80,12 @@ const loans = {
     dueBack: "Due back {{date}}",
     goesBack: "Goes back {{date}}",
     since: "Since {{date}}",
-    someoneElse: "It was someone else",
-    cameBack: "It came back another day",
     deleteEntry: "Delete this entry",
-    returnedOn: "Returned {{date}}",
-    dueMoved: "The due date moved to {{date}} too",
     note: "Note: {{note}}",
   },
   menu: {
     labelLent: "More for {{title}}, lent to {{name}}",
     labelBorrowed: "More for {{title}}, borrowed from {{name}}",
-    returnedOn: "Returned on another day…",
   },
   /** The facts in the sheet of a loan. */
   sheet: {

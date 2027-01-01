@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { LoadMore } from "../../components/ui/load-more";
 import { useHeld } from "../../lib/held";
 import { heldBook } from "../books/removal";
+import { useLoanSheet } from "../loans/loan-sheet";
 import { type Loan, type LoansOf, loansQuery } from "../loans/queries";
 import { ReturnedRow } from "./returned-row";
 import { SectionError } from "./section";
@@ -25,6 +26,7 @@ export function ReturnedList({
   showPerson,
 }: ReturnType<typeof useReturned> & { showPerson?: boolean }) {
   const { t } = useTranslation("loans");
+  const sheet = useLoanSheet();
   if (query.isLoadingError) return <SectionError queries={[query]} />;
   return (
     <>
@@ -35,12 +37,14 @@ export function ReturnedList({
             loan={loan}
             among={loans}
             showPerson={showPerson}
+            onOpen={sheet.open}
           />
         ))}
       </ul>
       <LoadMore list={query} className="self-start">
         {t("loadMore")}
       </LoadMore>
+      {sheet.element}
     </>
   );
 }

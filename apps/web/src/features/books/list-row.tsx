@@ -25,10 +25,9 @@ export function ListRow({
   badge,
   action,
   reason,
+  more,
   menu,
   menuRef,
-  menuLabel,
-  onMenuClosed,
   menuDisabled,
   children,
 }: {
@@ -42,13 +41,12 @@ export function ListRow({
   action?: ReactNode;
   /** Why the button failed, in a line of its own so that nothing else moves. */
   reason?: ReactNode;
+  /** The "…" itself, where it opens no menu. */
+  more?: ReactNode;
   /** The items of the "…" menu. */
   menu?: ReactNode;
   /** The "…" itself, for what has to give focus back to it. */
   menuRef?: Ref<HTMLButtonElement>;
-  /** Names the "…", where "More for" and the row's name are not enough. */
-  menuLabel?: string;
-  onMenuClosed?: (event: Event) => void;
   /** While what the menu holds is still on its way. */
   menuDisabled?: boolean;
   /** The lines under the name. */
@@ -72,21 +70,20 @@ export function ListRow({
       {badge}
       <div className="ml-auto flex items-center gap-1">
         {action}
-        {menu && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              ref={menuRef}
-              aria-label={menuLabel ?? t("contents.more", { name })}
-              disabled={menuDisabled}
-              className="disabled:pointer-events-none disabled:opacity-60 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
-            >
-              <MoreHorizontal aria-hidden size={18} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onCloseAutoFocus={onMenuClosed}>
-              {menu}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        {more ||
+          (menu && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                ref={menuRef}
+                aria-label={t("contents.more", { name })}
+                disabled={menuDisabled}
+                className="disabled:pointer-events-none disabled:opacity-60 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
+              >
+                <MoreHorizontal aria-hidden size={18} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+            </DropdownMenu>
+          ))}
       </div>
       <div className="basis-full text-right empty:hidden">{reason}</div>
     </>

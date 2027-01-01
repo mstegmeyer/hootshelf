@@ -215,6 +215,7 @@ export function EditInPlace({
     <span className={cn("block", className)}>
       <Field
         ref={field}
+        data-keeps-escape
         aria-label={label}
         aria-invalid={error !== undefined}
         aria-describedby={error ? errorId : undefined}

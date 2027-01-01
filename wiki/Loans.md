@@ -42,13 +42,11 @@ web app, "Everything that came back" on People lists them all.
 One press is enough: the book is back today, and for a few seconds "Undo" takes
 that back.
 
-In the phone apps, tap a loan to see everything about it: who has the book, since
-when, when it is due or came back, and the note. Tap a line to change it.
-
-In the web app, a loan is changed where it stands. Its row has the due day and
-the note: press one to change it. The "…" menu has "Since …", "It was someone
-else" and "It came back another day" ("Returned on another day…" for a book you
-borrowed). Press the line of a lent copy on the book's page for the same.
+Tap a loan in the phone apps, or press its "…" in the web app, to see everything
+about it: who has the book, since when, when it is due or came back, and the
+note. Press one of them to change it. On the book's page, the line of a lent copy
+opens the same. If a book came back on another day, choose "It's back" there
+first and then change the day beside "Returned".
 
 A first day after the due day takes the due day along. "Delete this entry" is for a loan entered by
 mistake: it disappears from the history too. For ten seconds, "Undo" brings it

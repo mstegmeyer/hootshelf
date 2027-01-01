@@ -13,13 +13,8 @@ import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
-import {
-  LoanChips,
-  LoanField,
-  LoanMenu,
-  useLoanDetails,
-} from "../loans/loan-details";
 import { heldLoan } from "../loans/loan-dialogs";
+import { LoanLine, LoanMore, type OpenLoan } from "../loans/loan-sheet";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useReturnFromRow } from "../loans/use-kept";
@@ -76,18 +71,20 @@ const placeLook =
  * it: "Has Dune since October 18". The list has to show the loans that are
  * `kept` with its own, so that one marked returned stays while "Undo" is on
  * offer. In a wide list the first row's cover stands beside the name too, if
- * the list says in `--name-line` how high that is. In a narrow one the chips and
+ * the list says in `--name-line` how high that is. In a narrow one the small print and
  * buttons take the room under an avatar as wide as `--beside-avatar`.
  */
 export function LoanRow({
   loan,
   among,
   kept,
+  onOpen,
 }: {
   loan: Loan;
   /** The loans of the list: a title that occurs twice says which copy it is. */
   among: readonly Loan[];
   kept: Kept;
+  onOpen: OpenLoan;
 }) {
   const { t } = useTranslation(["loans", "people", "books"]);
   const { action, place } = useReturnFromRow(loan, kept);
@@ -96,7 +93,6 @@ export function LoanRow({
     t(`books:copies.formats.${format}`),
   );
   const title = which ? `${book.title} (${which})` : book.title;
-  const details = useLoanDetails(loan, title);
   const isBack = loan.direction === "lent" && kept.has(loan);
   const itsPlace =
     isBack && copy?.locationPath.length
@@ -130,10 +126,7 @@ export function LoanRow({
         </div>
         {/* Given back they keep their room, so that "Undo" stays put. */}
         <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:col-span-1 col-span-full @min-[38rem]:col-start-1 @min-[38rem]:row-start-2 row-start-2">
-          <LoanChips
-            details={details}
-            className={cn("pt-1.5", kept.has(loan) && "invisible")}
-          />
+          <LoanLine loan={loan} className="pt-0.5" />
           <ActionReason action={action} />
         </div>
         <Link
@@ -189,13 +182,13 @@ export function LoanRow({
             besideName,
           )}
         >
-          <LoanMenu details={details} disabled={kept.has(loan)} />
+          <LoanMore
+            loan={loan}
+            name={title}
+            disabled={kept.has(loan)}
+            onOpen={onOpen}
+          />
         </div>
-        {details.field && !kept.has(loan) && (
-          <div className="col-span-full flex flex-col items-start gap-2 pt-3">
-            <LoanField details={details} />
-          </div>
-        )}
       </div>
     </HeldRow>
   );

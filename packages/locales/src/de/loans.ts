@@ -25,13 +25,11 @@ export default {
   itsBack: "Ist zurück",
   givenBack: "Ist zurückgegeben",
   return: {
-    returnedOn: "Zurückgegeben am",
     done: "Als zurückgegeben markiert",
     back: "„{{title}}“ ist zurück",
     givenBack: "„{{title}}“ zurückgegeben",
     allBack: "{{count}} Bücher sind zurück",
     allReturned: "{{count}} Bücher zurückgegeben",
-    undo: "Rückgängig",
   },
   lend: {
     dueOn: "Zurück bis (optional)",
@@ -82,17 +80,12 @@ export default {
     dueBack: "Zurück bis {{date}}",
     goesBack: "Geht zurück bis {{date}}",
     since: "Seit {{date}}",
-    someoneElse: "Es war jemand anderes",
-    cameBack: "Es kam an einem anderen Tag zurück",
     deleteEntry: "Diesen Eintrag löschen",
-    returnedOn: "Zurück am {{date}}",
-    dueMoved: "Das Rückgabedatum ist jetzt auch der {{date}}",
     note: "Notiz: {{note}}",
   },
   menu: {
     labelLent: "Mehr zu {{title}}, an {{name}} verliehen",
     labelBorrowed: "Mehr zu {{title}}, von {{name}} geliehen",
-    returnedOn: "An einem anderen Tag zurückgegeben…",
   },
   sheet: {
     lentTo: "Verliehen an",

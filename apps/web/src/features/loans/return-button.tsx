@@ -31,7 +31,6 @@ export function useReturn({
   loanId,
   book,
   direction,
-  endedOn,
   onReturned,
   onOver,
 }: {
@@ -43,8 +42,6 @@ export function useReturn({
   /** The book's title. */
   book: string;
   direction: Loan["direction"];
-  /** Asked on the press. Today, if left out. */
-  endedOn?: () => string | undefined;
   onReturned: () => void;
   onOver?: () => void;
 }) {
@@ -64,7 +61,7 @@ export function useReturn({
     mutationFn: async (): Promise<Returned | undefined> => {
       const id = await loanId();
       if (!id) return undefined;
-      const day = endedOn?.() ?? todayIso();
+      const day = todayIso();
       const loan = await unwrap(
         api.loans[":id"].return.$post({
           param: { id },

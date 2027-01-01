@@ -25,13 +25,11 @@ export default {
   itsBack: "È tornato",
   givenBack: "L’ho restituito",
   return: {
-    returnedOn: "Data di restituzione",
     done: "Segnato come restituito",
     back: "“{{title}}” è tornato",
     givenBack: "“{{title}}” restituito",
     allBack: "{{count}} libri sono tornati",
     allReturned: "{{count}} libri restituiti",
-    undo: "Annulla",
   },
   lend: {
     dueOn: "Scadenza (facoltativa)",
@@ -81,17 +79,12 @@ export default {
     dueBack: "Deve tornare entro: {{date}}",
     goesBack: "Da restituire entro: {{date}}",
     since: "Dal {{date}}",
-    someoneElse: "Era qualcun altro",
-    cameBack: "È tornato un altro giorno",
     deleteEntry: "Elimina questa voce",
-    returnedOn: "Restituito il {{date}}",
-    dueMoved: "Anche la data di restituzione passa al {{date}}",
     note: "Nota: {{note}}",
   },
   menu: {
     labelLent: "Altre azioni per {{title}}, prestato a {{name}}",
     labelBorrowed: "Altre azioni per {{title}}, prestato da {{name}}",
-    returnedOn: "Restituito un altro giorno…",
   },
   sheet: {
     lentTo: "Prestato a",

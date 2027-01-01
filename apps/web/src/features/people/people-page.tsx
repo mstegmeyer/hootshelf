@@ -24,6 +24,7 @@ import { useFind } from "../find/use-find";
 import { withKept } from "../loans/kept-loans";
 import { LendButton, useLend } from "../loans/lend-panel";
 import { heldLoan } from "../loans/loan-dialogs";
+import { type OpenLoan, useLoanSheet } from "../loans/loan-sheet";
 import { type Loan, openLoansQuery } from "../loans/queries";
 import { type Kept, useKept } from "../loans/use-kept";
 import { useIsCleared } from "../reading/clear-status";
@@ -159,6 +160,7 @@ function Away({
   const { t } = useTranslation("people");
   const { subscribe, sending } = useHeldDeletions();
   const sent = useSyncExternalStore(subscribe, sending);
+  const sheet = useLoanSheet();
   const [showsAll, setShowsAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   // Their rows are away and come back only if the server refuses.
@@ -212,6 +214,7 @@ function Away({
                     {...one}
                     hidden={isGone(one)}
                     kept={kept}
+                    onOpen={sheet.open}
                   />
                 ),
               )}
@@ -228,6 +231,7 @@ function Away({
           )}
         </>
       )}
+      {sheet.element}
     </Section>
   );
 }
@@ -241,7 +245,8 @@ function PersonBlock({
   borrowed,
   hidden,
   kept,
-}: PersonLoans & { hidden: boolean; kept: Kept }) {
+  onOpen,
+}: PersonLoans & { hidden: boolean; kept: Kept; onOpen: OpenLoan }) {
   const loans = [...lent, ...borrowed];
   return (
     <li hidden={hidden} className={blockGrid}>
@@ -261,7 +266,13 @@ function PersonBlock({
         {/* The name's line and the padding above the row. */}
         <ul className="[--beside-avatar:calc(46px+0.875rem)] [--name-line:calc(1.75rem+6px)]">
           {loans.map((loan) => (
-            <LoanRow key={loan.id} loan={loan} among={loans} kept={kept} />
+            <LoanRow
+              key={loan.id}
+              loan={loan}
+              among={loans}
+              kept={kept}
+              onOpen={onOpen}
+            />
           ))}
         </ul>
       </div>

@@ -25,13 +25,11 @@ export default {
   itsBack: "De retour",
   givenBack: "Je l’ai rendu",
   return: {
-    returnedOn: "Rendu le",
     done: "Marqué comme rendu",
     back: "« {{title}} » est de retour",
     givenBack: "« {{title}} » rendu",
     allBack: "{{count}} livres sont de retour",
     allReturned: "{{count}} livres rendus",
-    undo: "Annuler",
   },
   lend: {
     dueOn: "Retour prévu (facultatif)",
@@ -81,17 +79,12 @@ export default {
     dueBack: "Retour prévu le {{date}}",
     goesBack: "À rendre le {{date}}",
     since: "Depuis le {{date}}",
-    someoneElse: "C’était quelqu’un d’autre",
-    cameBack: "Il est revenu un autre jour",
     deleteEntry: "Supprimer cette entrée",
-    returnedOn: "Rendu le {{date}}",
-    dueMoved: "La date de retour passe aussi au {{date}}",
     note: "Commentaire : {{note}}",
   },
   menu: {
     labelLent: "Options pour {{title}}, prêté à {{name}}",
     labelBorrowed: "Options pour {{title}}, emprunté à {{name}}",
-    returnedOn: "Rendu un autre jour…",
   },
   sheet: {
     lentTo: "Prêté à",

@@ -25,13 +25,11 @@ export default {
   itsBack: "Is terug",
   givenBack: "Teruggegeven",
   return: {
-    returnedOn: "Teruggebracht op",
     done: "Gemarkeerd als teruggebracht",
     back: "“{{title}}” is terug",
     givenBack: "“{{title}}” teruggegeven",
     allBack: "{{count}} boeken zijn terug",
     allReturned: "{{count}} boeken teruggegeven",
-    undo: "Ongedaan maken",
   },
   lend: {
     dueOn: "Uiterlijk terug (optioneel)",
@@ -81,17 +79,12 @@ export default {
     dueBack: "Terug op {{date}}",
     goesBack: "Gaat terug op {{date}}",
     since: "Sinds {{date}}",
-    someoneElse: "Het was iemand anders",
-    cameBack: "Het kwam op een andere dag terug",
     deleteEntry: "Dit item verwijderen",
-    returnedOn: "Teruggekomen op {{date}}",
-    dueMoved: "De inleverdatum is nu ook {{date}}",
     note: "Notitie: {{note}}",
   },
   menu: {
     labelLent: "Meer voor {{title}}, uitgeleend aan {{name}}",
     labelBorrowed: "Meer voor {{title}}, geleend van {{name}}",
-    returnedOn: "Op een andere dag teruggebracht…",
   },
   sheet: {
     lentTo: "Uitgeleend aan",
