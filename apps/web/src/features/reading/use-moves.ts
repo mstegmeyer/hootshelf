@@ -283,6 +283,7 @@ export function useMoves({
         if (isHere.current) latest.current.settleAll();
         saver.keep();
       },
+      giveUp: saver.giveUp,
       arrive: () => {
         if (isHere.current) latest.current.settleAll();
         return saver.arrive();

@@ -6,6 +6,8 @@ type OpenMoves = {
   bookId: string;
   /** Ends their undo. */
   keep(): void;
+  /** Gives up the last one if it has failed. */
+  giveUp(): void;
   /**
    * Sends them for good, and rejects when the last one does not get through.
    * Answers with the last page when that has finished the book.
@@ -29,6 +31,11 @@ const movesOf = (bookId: string) =>
 /** Ends the undo of the moves of a book. */
 export function keepMoves(bookId: string) {
   for (const listed of movesOf(bookId)) listed.keep();
+}
+
+/** Gives up what has failed in a book, for whoever saves its place instead. */
+export function giveUpFailed(bookId: string) {
+  for (const listed of movesOf(bookId)) listed.giveUp();
 }
 
 /**

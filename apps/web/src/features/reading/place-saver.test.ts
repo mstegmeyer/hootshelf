@@ -480,6 +480,53 @@ describe("waiting for a move", () => {
   });
 });
 
+describe("one that failed, when its place is saved in another way", () => {
+  it("is given up before whatever waits goes on", async () => {
+    const { saver, move, add, server, pages, sent, saved, pass } = setup();
+    // It arrived, but the answer was lost.
+    add.mockImplementationOnce(async (entry) => {
+      await server.add(entry);
+      return offline();
+    });
+    move("a", 90);
+    await pass();
+    saver.giveUp();
+    await expect(saver.arrive()).resolves.toBeNull();
+    expect(sent).toEqual(["add a", "remove a"]);
+    expect([...pages]).toEqual([["old", 60]]);
+    expect(saver.view().phase).toBe("idle");
+    // So that it is not typed there any more.
+    expect(saved.mock.calls).toEqual([[90]]);
+  });
+
+  it("is waited for while it is under way", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    const answer = Promise.withResolvers<null>();
+    add.mockReturnValueOnce(answer.promise);
+    move("a", 90);
+    await pass();
+    saver.giveUp();
+    const arrived = saver.arrive();
+    answer.reject(new Error("offline"));
+    await expect(arrived).rejects.toBeInstanceOf(PlaceNotSaved);
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+    expect([...pages]).toEqual([["old", 60]]);
+  });
+
+  it("still tries an undo again that failed", async () => {
+    const { saver, move, remove, pages, pass, untilUndo } = setup();
+    move("a", 90);
+    await untilUndo();
+    remove.mockImplementationOnce(offline);
+    saver.press();
+    await pass();
+    expect(saver.view().phase).toBe("failed");
+    saver.giveUp();
+    await saver.arrive();
+    expect([...pages]).toEqual([["old", 60]]);
+  });
+});
+
 describe("a move that would not count", () => {
   it("is not sent, and the one before can still be undone", async () => {
     const setUp = setup();

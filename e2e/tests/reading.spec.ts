@@ -1629,6 +1629,63 @@ test("“Want to read” over the last page keeps the review from before", async
   });
 });
 
+for (const { name, change, entries } of [
+  {
+    name: "another page",
+    change: async (dialog: Locator) => {
+      await dialog.getByLabel("I am on page").fill("85");
+      await dialog.getByRole("button", { name: "Save" }).click();
+    },
+    entries: [
+      { page: 85, date: today() },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+  {
+    name: "another day",
+    change: async (dialog: Locator) => {
+      await dialog.getByLabel("Read on").fill("2026-02-01");
+      await dialog.getByRole("button", { name: "Save" }).click();
+    },
+    entries: [
+      { page: 90, date: "2026-02-01" },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+  {
+    name: "a finish",
+    change: (dialog: Locator) =>
+      dialog.getByRole("button", { name: "I finished the book" }).click(),
+    entries: [
+      { page: 300, date: today() },
+      { page: 90, date: today() },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+]) {
+  test(`a page that failed is followed by ${name} from the dialog`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    await page.route(progressOf, (route) => route.abort(), { times: 1 });
+    await numberButton(page).click();
+    await page.keyboard.type("90");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await card.getByRole("button", { name: "Update progress" }).click();
+    const dialog = page.getByRole("dialog", { name: "Update progress" });
+    await expect(dialog.getByLabel("I am on page")).toHaveValue("90");
+    await change(dialog);
+    await expect(dialog).toBeHidden();
+    await expect(card.getByRole("alert")).toHaveCount(0);
+    await expect(numberField(page)).toHaveCount(0);
+    // A second save would follow within this time.
+    await page.waitForTimeout(300);
+    const { current } = await readingOf(page, book.id);
+    expect(current.entries).toMatchObject(entries);
+  });
+}
+
 test("giving up after the last page was typed can be undone", async ({
   page,
 }) => {

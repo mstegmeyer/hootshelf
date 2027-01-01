@@ -330,6 +330,16 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
     }
   };
 
+  const forget = () => {
+    const move = last;
+    if (!move) return;
+    const step = move.state === "failed" ? takeBack : put;
+    follow(null);
+    void inTurn((hurried) => step(move, hurried))
+      .catch(() => {})
+      .then(() => given.refresh());
+  };
+
   return {
     save,
     /** For the button beside the place: takes the move back, or tries it again. */
@@ -341,14 +351,13 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       show();
     },
     /** Gives up what failed: a move, or only its undo. */
-    forget() {
-      const move = last;
-      if (!move) return;
-      const step = move.state === "failed" ? takeBack : put;
-      follow(null);
-      void inTurn((hurried) => step(move, hurried))
-        .catch(() => {})
-        .then(() => given.refresh());
+    forget,
+    /** Gives up a move that has failed, as its place is saved in another way. */
+    giveUp() {
+      if (last?.state !== "failed") return;
+      // What it was typed into would send it again.
+      given.saved(amount(last.entry));
+      forget();
     },
     keep,
     /**
@@ -367,7 +376,10 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
         move.action.press();
       }
       keep();
-      if (!move) return null;
+      if (!move) {
+        await turn;
+        return null;
+      }
       const known = move.error;
       move.isAwaited = true;
       await turn;

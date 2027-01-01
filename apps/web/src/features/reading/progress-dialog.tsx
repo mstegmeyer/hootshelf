@@ -26,7 +26,7 @@ import { useHeld } from "../../lib/held";
 import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { awaitMoves } from "./open-moves";
+import { awaitMoves, giveUpFailed } from "./open-moves";
 import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
@@ -132,6 +132,8 @@ export function ProgressDialog({
   const save = useMutation({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
+      // Its page is in the field here, as it was or corrected.
+      if (!finished) giveUpFailed(book.id);
       // Its undo would be taken for one of what is saved here.
       await whileHere(awaitMoves(book.id)).catch((error) => {
         // One that would not count leads to this dialog, so it is no hindrance.
