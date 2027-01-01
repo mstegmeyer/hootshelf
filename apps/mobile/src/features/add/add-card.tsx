@@ -93,7 +93,7 @@ export function AddCard({
   );
   const [unchosen, setUnchosen] = useState(false);
   const match = choices.find(({ book }) => book.id === chosen) ?? null;
-  const standing = cardStanding(chosen, match, choices, certain);
+  const standing = cardStanding(chosen, match, certain);
 
   const [open, setOpen] = useState(false);
   const [genreId, setGenreId] = useState(candidate.genreId);

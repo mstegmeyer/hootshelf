@@ -78,13 +78,13 @@ describe("a book being added", () => {
   });
 });
 
-test("'another book' still says where the look-alike stands", () => {
+test("'another book' says nothing of where the first one stands", () => {
   const yours = {
     book: { id: "a" },
     copies: [{ location: null, loan: null }],
     files: [],
     borrowed: null,
   };
-  expect(cardStanding(undefined, null, [yours], [])).toBeNull();
-  expect(cardStanding(null, null, [yours], [])).toMatchObject({ bookId: "a" });
+  expect(cardStanding(undefined, null, [yours])).toMatchObject({ bookId: "a" });
+  expect(cardStanding(null, null, [yours])).toBeNull();
 });

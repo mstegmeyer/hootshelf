@@ -125,13 +125,9 @@ export function withMade<C extends Looked & { matches: BookMatch[] }>(
 
 type Held = Parameters<typeof whereItStands>[0];
 
-/**
- * What the card says of where the household has it. With "another book" chosen
- * it still says where the look-alikes stand.
- */
+/** What the card says of where the household has it, or null. */
 export const cardStanding = (
   chosen: string | null | undefined,
   match: Held[number] | null,
-  choices: Held,
   certain: Held,
-) => whereItStands(match ? [match] : chosen === null ? choices : certain);
+) => (chosen === null ? null : whereItStands(match ? [match] : certain));
