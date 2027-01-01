@@ -6,7 +6,7 @@ import { copiesAt, type Room, type Shelf } from "../../data/shelves.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocationError } from "../locations/location-error.ts";
 import { changePlace } from "../locations/place-changes.ts";
-import { directChildCount } from "../locations/targets.ts";
+import { directChildCount, topEntry } from "../locations/targets.ts";
 import { callServer, errorCode } from "../server/call.ts";
 import { type MenuAction, showActionMenu } from "../shell/action-menu";
 import { showSnackbar } from "../shell/snackbar.tsx";
@@ -57,20 +57,27 @@ export function useShelfMenus(onRename: (locationId: string) => void) {
     ];
   };
 
-  const movePlace = (id: string, parentId: string | null, title: string) =>
+  const movePlace = (id: string, title: string) => {
+    const places = listLocations(localDb);
+    const parentId = places.find((place) => place.id === id)?.parentId ?? null;
+    const top = topEntry(places, parentId);
     pick({
       kind: "place",
       title,
       value: parentId,
-      noneLabel: t("locations:topLevel"),
+      noneLabel: top
+        ? t(top.own ? "ownRoom" : "locations:topLevel")
+        : undefined,
       exclude: id,
       allowNew: false,
       onPick: (to) => {
-        changePlace(id, { parentId: to }).catch((error: Error) =>
-          showSnackbar({ message: locationError(error), tone: "error" }),
+        changePlace(id, { parentId: to ?? top?.to ?? null }).catch(
+          (error: Error) =>
+            showSnackbar({ message: locationError(error), tone: "error" }),
         );
       },
     });
+  };
 
   /**
    * An empty place goes with "Undo". One that holds books or places asks where
@@ -122,13 +129,7 @@ export function useShelfMenus(onRename: (locationId: string) => void) {
     {
       label: moveLabel,
       disabled: !reachable,
-      onPress: () =>
-        movePlace(
-          id,
-          listLocations(localDb).find((place) => place.id === id)?.parentId ??
-            null,
-          moveLabel,
-        ),
+      onPress: () => movePlace(id, moveLabel),
     },
     {
       label: t("delete"),

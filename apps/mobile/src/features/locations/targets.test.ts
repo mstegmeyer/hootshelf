@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocationNode } from "../../data/locations.ts";
-import { directChildCount } from "./targets.ts";
+import { directChildCount, topEntry } from "./targets.ts";
 
 const node = (
   id: string,
@@ -31,4 +31,18 @@ describe("directChildCount", () => {
     expect(directChildCount(tree, "top")).toBe(0);
     expect(directChildCount(tree, "attic")).toBe(0);
   });
+});
+
+it("a place moves to the top, and with a home into it as a room", () => {
+  const place = (id: string, parentId: string | null) => ({ id, parentId });
+  const rooms = [place("Living room", null), place("Study", null)];
+  expect(topEntry(rooms, "Study")).toEqual({ to: null, own: false });
+
+  const home = [
+    place("Home", null),
+    place("Living room", "Home"),
+    place("Shelf", "Living room"),
+  ];
+  expect(topEntry(home, "Living room")).toEqual({ to: "Home", own: true });
+  expect(topEntry(home, "Home")).toBeNull();
 });

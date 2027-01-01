@@ -20,6 +20,7 @@ const places = {
   add: "Add",
   deleteBooks_one: "Where does its {{count}} book go?",
   deleteBooks_other: "Where do its {{count}} books go?",
+  ownRoom: "As a room of its own",
   notEmpty: "Something was put there meanwhile, so it stays.",
 };
 

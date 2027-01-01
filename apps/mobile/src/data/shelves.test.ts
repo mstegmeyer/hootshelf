@@ -188,37 +188,76 @@ describe("rooms", () => {
     const db = localCopy();
     applyPull(db, largeLibrary(6));
     db.delete(location).run();
-    db.insert(location)
-      .values(
-        places.map(([id, parentId], position) => ({
-          id,
-          parentId,
-          name: id,
-          position,
-        })),
-      )
-      .run();
+    if (places.length > 0) {
+      db.insert(location)
+        .values(
+          places.map(([id, parentId], position) => ({
+            id,
+            parentId,
+            name: id,
+            position,
+          })),
+        )
+        .run();
+    }
     db.update(copy).set({ locationId: null }).run();
     return db;
   };
   const rooms = (db: LocalDb) =>
     listShelves(db, "user-1", today).rooms.map(({ name }) => name);
 
-  test("are what is in the only home", () => {
-    const db = withPlaces([
-      ["Home", null],
-      ["Living room", "Home"],
-      ["Study", "Home"],
-    ]);
-    expect(rooms(db)).toEqual(["Living room", "Study"]);
-    expect(listShelves(db, "user-1", today).homeId).toBe("Home");
+  const home: [string, string | null][] = [
+    ["Home", null],
+    ["Living room", "Home"],
+    ["Shelf", "Living room"],
+  ];
+  const shown = (db: LocalDb) => {
+    const { rooms, homeId } = listShelves(db, "user-1", today);
+    return {
+      homeId,
+      rooms: rooms.map(({ name, shelves }) => [
+        name,
+        shelves.map((shelf) => shelf.name),
+      ]),
+    };
+  };
+
+  test("are none while there are no places", () => {
+    expect(shown(withPlaces([]))).toEqual({ homeId: null, rooms: [] });
+  });
+
+  test("are the only place on top while nothing in it has places", () => {
+    expect(
+      shown(
+        withPlaces([
+          ["Living room", null],
+          ["Shelf", "Living room"],
+        ]),
+      ),
+    ).toEqual({ homeId: null, rooms: [["Living room", ["Shelf"]]] });
+    expect(
+      shown(
+        withPlaces([
+          ["Home", null],
+          ["Living room", "Home"],
+          ["Study", "Home"],
+        ]),
+      ),
+    ).toEqual({ homeId: null, rooms: [["Home", ["Living room", "Study"]]] });
+  });
+
+  test("are what is in the home, once a place in it has places", () => {
+    expect(shown(withPlaces([...home, ["Study", "Home"]]))).toEqual({
+      homeId: "Home",
+      rooms: [
+        ["Living room", ["Shelf"]],
+        ["Study", []],
+      ],
+    });
   });
 
   test("end with the home itself when a book is only somewhere in it", () => {
-    const db = withPlaces([
-      ["Home", null],
-      ["Living room", "Home"],
-    ]);
+    const db = withPlaces(home);
     db.update(copy)
       .set({ locationId: "Home" })
       .where(eq(copy.bookId, "book-1"))
@@ -232,10 +271,7 @@ describe("rooms", () => {
   });
 
   test("keep the home while it is being checked, without a book too", () => {
-    const db = withPlaces([
-      ["Home", null],
-      ["Living room", "Home"],
-    ]);
+    const db = withPlaces(home);
     startCheck(db, { locationId: "Living room", inside: true }, 1);
     expect(rooms(db)).toEqual(["Living room"]);
     startCheck(db, { locationId: "Home", inside: true }, 2);

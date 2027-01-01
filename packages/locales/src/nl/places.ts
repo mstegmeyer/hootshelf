@@ -22,5 +22,6 @@ export default {
   add: "Toevoegen",
   deleteBooks_one: "Waar gaat het {{count}} boek heen?",
   deleteBooks_other: "Waar gaan de {{count}} boeken heen?",
+  ownRoom: "Als aparte kamer",
   notEmpty: "Er is intussen iets neergezet, dus deze blijft.",
 } satisfies Translation<"places">;

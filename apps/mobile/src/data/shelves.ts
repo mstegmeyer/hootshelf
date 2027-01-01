@@ -55,10 +55,27 @@ export type Shelves = {
 };
 
 /**
- * Every copy of the household where it stands, by author and then title. An
- * only place on top is the home, whose places are the rooms; what is in the
- * home but in no room comes last, as a room of its own. That one is also there
- * while the home is being checked, to go on with the check.
+ * The only place on top is the home, whose places are the rooms, once one of
+ * them has places of its own. Until then it is a room with its shelves, so that
+ * the next room stands beside it.
+ */
+export function homeOf<T extends { id: string; parentId: string | null }>(
+  places: readonly T[],
+): T | undefined {
+  const [only, ...others] = places.filter(({ parentId }) => parentId === null);
+  if (!only || others.length > 0) return undefined;
+  const inIt = new Set(
+    places.filter(({ parentId }) => parentId === only.id).map(({ id }) => id),
+  );
+  return places.some(({ parentId }) => inIt.has(parentId ?? ""))
+    ? only
+    : undefined;
+}
+
+/**
+ * Every copy of the household where it stands, by author and then title. What is
+ * in the home but in no room comes last, as a room of its own. That one is also
+ * there while the home is being checked, to go on with the check.
  *
  * With a search there are only the books it finds, and the shelves that have
  * one. Without it an empty place is there too, to put books into.
@@ -139,12 +156,12 @@ export function listShelves(
   };
 
   const top = placesIn.get("") ?? [];
-  const home = top.length === 1 ? top[0] : undefined;
+  const home = homeOf(places);
   const roomsAtHome = home && placesIn.get(home.id);
   const rooms = (roomsAtHome ?? top).map((place) =>
     roomAt(place, shelvesIn(place.id, [])),
   );
-  if (home && roomsAtHome) {
+  if (home) {
     const inNoRoom = roomAt(home, []);
     if (inNoRoom.shelves.length > 0 || isBeingChecked(db, home.id)) {
       rooms.push(inNoRoom);
@@ -162,7 +179,7 @@ export function listShelves(
       : rooms,
     withoutPlace,
     onDevices,
-    homeId: home && roomsAtHome ? home.id : null,
+    homeId: home?.id ?? null,
   };
 }
 
