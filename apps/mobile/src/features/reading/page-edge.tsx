@@ -14,6 +14,7 @@ import {
 import { useFormat } from "../../format.ts";
 import { type Colors, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { usePlayerSession } from "../player/player-session.ts";
 import { useIsBeside } from "../shell/pane-width.tsx";
 import { Ring } from "../shell/ring.tsx";
 import { roomColors } from "../shell/room.ts";
@@ -57,6 +58,10 @@ export function PageEdge({
   const format = useFormat();
   const { t } = useTranslation(["reading", "common", "today"]);
   const { fontScale } = useWindowDimensions();
+  const session = usePlayerSession();
+  // What is heard is logged only once a minute.
+  const heard =
+    session?.playing && session.bookId === book.id ? session.time : 0;
   const {
     inTime,
     total,
@@ -72,7 +77,15 @@ export function PageEdge({
     panHandlers,
     barWidth,
     setBarWidth,
-  } = usePageMoves({ book, page, time, timeOnly });
+  } = usePageMoves({
+    book,
+    page,
+    time:
+      heard > 0 && (time !== null || timeOnly)
+        ? Math.max(time ?? 0, heard)
+        : time,
+    timeOnly,
+  });
 
   const words = placeText(shown);
   const left = Math.max(0, total - shown);
