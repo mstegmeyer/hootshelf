@@ -24,7 +24,7 @@ import type { Staged } from "../uploads/queries";
 import { forgetUpload } from "../uploads/upload";
 import { BookCover } from "./book-cover";
 import { type BookFormValues, useBookErrorMessage } from "./book-form";
-import { copyFormat } from "./copy-dialogs";
+import { copyFormat } from "./copy-format";
 import { type Ownership, type OwnershipKind, ownershipJson } from "./ownership";
 import {
   attachUpload,

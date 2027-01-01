@@ -212,7 +212,6 @@ const books = {
     seeLess: "See less",
   },
   copies: {
-    add: "Add a copy",
     copy: "Copy",
     formats: {
       paperback: "Paperback",
@@ -224,13 +223,8 @@ const books = {
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
     since: "{{name}} · since {{date}}",
-    move: "Move to another place",
-    moveTitle: "Move this copy",
     location: "Place",
     note: "Note (optional)",
-    save: "Save",
-    addTitle: "Add a copy",
-    addSubmit: "Add copy",
     remove: "Remove this copy",
     removeTitle: "Remove this copy?",
     removeLast:
@@ -308,6 +302,8 @@ const books = {
     stands: "Stands on {{place}}. Moves the book.",
     standsNowhere: "Without a place. Moves the book.",
     has: "{{name}} has it",
+    hasDue: "{{name}} has it, due {{date}}",
+    belongs: "It belongs on {{place}}.",
     lentBy: "Lent by {{name}}",
     nextIn: "Next in {{series}}",
     next: "Book {{position}}",

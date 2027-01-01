@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import sharp from "sharp";
 import { buildPdf } from "../../apps/server/src/test/epub.ts";
 import {
+  addFile,
   createBook,
   createCopy,
   createLocation,
@@ -425,6 +426,22 @@ test.describe("choosing a cover", () => {
   });
 });
 
+/** The place under the title. */
+const headLine = (page: Page) =>
+  page.getByRole("group", { name: "Where does it stand?" });
+/** The button of the place, in the head or in a copy's row. */
+const mover = (within: Locator) =>
+  within.getByRole("button", { name: /Moves the book\.$|Undo$/ });
+/** Where the copies stand on the server. */
+const placesOnServer = async (page: Page, bookId: string) => {
+  const res = await page.request.get(`/api/v1/books/${bookId}`);
+  const { copies } = await res.json();
+  return copies.map(
+    (copy: { location: { path: string[] } | null }) =>
+      copy.location?.path.at(-1) ?? null,
+  );
+};
+
 test("moving a copy to another location", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
@@ -436,42 +453,84 @@ test("moving a copy to another location", async ({ page }) => {
     copy: { locationId: shelf.id, format: "paperback" },
   });
   await page.goto(`/books/${book.id}`);
-  await expect(page.getByRole("heading", { name: "Dune" })).toBeVisible();
-  const copies = bookContents(page);
-  await expect(copies.getByText("Home › Shelf A")).toBeVisible();
-
-  await rowAction(page, copies, "Move to another place");
-  const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await choose(dialog.getByLabel("Place"), "Lake house");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(copies.getByText("Lake house")).toBeVisible();
-  await expect(copies.getByText("Home › Shelf A")).toHaveCount(0);
+  const line = mover(headLine(page));
+  await expect(line).toHaveText("Home › Shelf A");
+  await choose(line, "Lake house");
+  await expect(line).toHaveText("Moved to Lake houseUndo");
+  await expect(line).toBeFocused();
+  await expect(mover(bookContents(page))).toHaveText("Lake house");
+  await page.reload();
+  await expect(line).toHaveText("Lake house");
 });
 
-test("a cancelled move starts again from the copy's location", async ({
+test("Undo brings a copy back to its place, also to none", async ({ page }) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const line = mover(headLine(page));
+  await choose(line, "Study");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
+  await line.click();
+  await expect(line).toHaveText("Without a place");
+  await expect(line).toBeFocused();
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual([null]);
+});
+
+test("a move to a place that is gone brings the old place back", async ({
   page,
 }) => {
   await setupAdmin(page);
-  const home = await createLocation(page, "Home");
-  const shelf = await createLocation(page, "Shelf A", home.id);
-  await createLocation(page, "Lake house");
+  const shelf = await createLocation(page, "Shelf A");
+  const gone = await createLocation(page, "Attic");
   const book = await createBook(page, {
     title: "Dune",
     copy: { locationId: shelf.id },
   });
   await page.goto(`/books/${book.id}`);
-  const copies = bookContents(page);
-  await rowAction(page, copies, "Move to another place");
-  const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await choose(dialog.getByLabel("Place"), "Lake house");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
-
-  await rowAction(page, copies, "Move to another place");
+  const line = mover(headLine(page));
+  await line.click();
+  const attic = page.getByRole("treeitem", { name: "Attic" });
+  await expect(attic).toBeVisible();
+  await page.request.delete(`/api/v1/locations/${gone.id}`);
+  await attic.click();
   await expect(
-    page.getByRole("dialog", { name: "Move this copy" }).getByLabel("Place"),
-  ).toHaveText(/^Shelf A\s*Home$/);
+    page.getByText("This place is gone. The book stays put: Shelf A."),
+  ).toBeVisible();
+  await expect(line).toHaveText("Shelf A");
+});
+
+test("only the copy pressed moves, and the last of two quick choices stays", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const cellar = await createLocation(page, "Cellar");
+  const attic = await createLocation(page, "Attic");
+  await createLocation(page, "Study");
+  await createLocation(page, "Hall");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: cellar.id },
+  });
+  await createCopy(page, book.id, { locationId: attic.id });
+  await page.goto(`/books/${book.id}`);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/copies/*", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const rows = bookContents(page).getByRole("listitem");
+  const first = mover(rows.nth(0));
+  await choose(first, "Study");
+  await expect(first).toContainText("Moved to Study");
+  await first.click();
+  await expect(first).toHaveText("Cellar");
+  await choose(first, "Hall");
+  release.resolve();
+  await expect
+    .poll(() => placesOnServer(page, book.id))
+    .toEqual(["Hall", "Attic"]);
+  await expect(mover(rows.nth(1))).toHaveText("Attic");
 });
 
 test("moving a copy to a new place inside a room", async ({ page }) => {
@@ -479,31 +538,30 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await createLocation(page, "Room");
   const book = await createBook(page, { title: "Dune", copy: {} });
   await page.goto(`/books/${book.id}`);
-  const copies = bookContents(page);
-  await rowAction(page, copies, "Move to another place");
-  const dialog = page.getByRole("dialog", { name: "Move this copy" });
-
-  await choose(dialog.getByLabel("Place"), "Room");
-  await dialog.getByLabel("Place").click();
+  const line = mover(headLine(page));
+  await choose(line, "Room");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Room"]);
+  await page.reload();
+  await line.click();
   // The places chosen before are offered on top, but not the one chosen now.
   await expect(page.getByRole("group", { name: "Used lately" })).toBeHidden();
   await page
     .getByRole("combobox", { name: "Find or add a place" })
     .fill("New shelf");
   await page.getByRole("treeitem", { name: "Add “New shelf” in Room" }).click();
-  await expect(dialog.getByLabel("Place")).toHaveText(/^New shelf\s*Room$/);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(copies.getByText("Room › New shelf")).toBeVisible();
-
-  await rowAction(page, copies, "Move to another place");
-  await choose(dialog.getByLabel("Place"), "Without a place");
-  await dialog.getByLabel("Place").click();
+  await expect(line).toContainText("Moved to New shelf");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["New shelf"]);
+  await page.reload();
+  await expect(line).toHaveText("Room › New shelf");
+  await choose(line, "Without a place");
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual([null]);
+  await page.reload();
+  await line.click();
   await page
     .getByRole("group", { name: "Used lately" })
     .getByRole("button", { name: "New shelf" })
     .click();
-  await expect(dialog.getByLabel("Place")).toHaveText(/^New shelf\s*Room$/);
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["New shelf"]);
 });
 
 /** What has taken the place of a copy that is about to go. */
@@ -661,7 +719,7 @@ test("the last copy stays while an e-book is on its way to the book", async ({
   });
   const openMenu = page.getByRole("button", { name: "More", exact: true });
   const chooser = page.waitForEvent("filechooser");
-  await addToBook(page, "Add e-book");
+  await addToBook(page, "An e-book");
   await (await chooser).setFiles({
     name: "dune.pdf",
     mimeType: "application/pdf",
@@ -1663,6 +1721,7 @@ test("the head stands at once, and its first stops are the way back, cover, stat
   for (const next of [
     page.getByRole("button", { name: "Choose cover" }),
     page.getByRole("button", { name: /^Status: / }),
+    page.getByRole("button", { name: /Moves the book\.$/ }).first(),
     start,
   ]) {
     await page.keyboard.press("Tab");
@@ -1697,3 +1756,200 @@ for (const language of ["de", "fr", "nl"]) {
     expect(cut).toEqual([]);
   });
 }
+
+async function openPlaces(page: Page) {
+  await mover(headLine(page)).click();
+  return page.getByRole("combobox", { name: "Find or add a place" });
+}
+
+test("the tree of places works with the keyboard", async ({ page }) => {
+  await setupAdmin(page);
+  const home = await createLocation(page, "Home");
+  const study = await createLocation(page, "Study", home.id);
+  await createLocation(page, "Top shelf", study.id);
+  const cellar = await createLocation(page, "Cellar");
+  const book = await createBook(page, {
+    title: "Dune",
+    copy: { locationId: cellar.id },
+  });
+  await page.goto(`/books/${book.id}`);
+  const line = mover(headLine(page));
+  await line.focus();
+  await page.keyboard.press("Enter");
+  const search = page.getByRole("combobox", { name: "Find or add a place" });
+  await search.click();
+  const places = page.getByRole("treeitem");
+  await expect(places).toHaveText(["Without a place", "Home", "Cellar"]);
+  await expect(page.getByRole("treeitem", { name: "Cellar" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // From Cellar up to Home, open it, down to Study, open and close it again.
+  for (const key of ["ArrowUp", "ArrowRight"]) await search.press(key);
+  await expect(places).toHaveText([
+    "Without a place",
+    "Home",
+    "Study",
+    "Cellar",
+  ]);
+  for (const key of ["ArrowDown", "ArrowRight", "ArrowLeft"]) {
+    await search.press(key);
+  }
+  await expect(places).toHaveCount(4);
+  await search.fill("top");
+  await expect(places).toHaveText([
+    "Home",
+    "Study",
+    "Top shelf",
+    "Add “top”",
+    "Add “top” in Cellar",
+  ]);
+  await search.fill("nothing");
+  await expect(places).toHaveText(["Add “nothing”", "Add “nothing” in Cellar"]);
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(line).toBeFocused();
+  await line.press("Enter");
+  await search.fill("shelf");
+  await search.press("Enter");
+  await expect(search).toBeHidden();
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Top shelf"]);
+});
+
+test("another choice drops a place that is still being made", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/v1/locations", async (route) => {
+    if (route.request().method() === "POST") await release.promise;
+    await route.continue();
+  });
+  const search = await openPlaces(page);
+  await search.fill("Attic");
+  const add = page.getByRole("treeitem", { name: "Add “Attic”" });
+  await add.click();
+  await expect(add).toHaveAttribute("aria-busy", "true");
+  await search.fill("");
+  await page.getByRole("treeitem", { name: "Study" }).click();
+  const made = page.waitForResponse(
+    (res) => res.request().method() === "POST" && res.status() === 201,
+  );
+  release.resolve();
+  await made;
+  await expect.poll(() => placesOnServer(page, book.id)).toEqual(["Study"]);
+});
+
+test("the latest places are told apart, and a nested name can be used on top", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  const cellar = await createLocation(page, "Cellar");
+  const ids = [
+    (await createLocation(page, "Shelf 1", study.id)).id,
+    (await createLocation(page, "Shelf 1", cellar.id)).id,
+  ];
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await page.evaluate(
+    (latest) =>
+      localStorage.setItem("books.lastLocations", JSON.stringify(latest)),
+    ids,
+  );
+  const search = await openPlaces(page);
+  await expect(
+    page.getByRole("group", { name: "Used lately" }).getByRole("button"),
+  ).toHaveCount(2);
+  for (const name of ["Shelf 1, Study", "Shelf 1, Cellar"]) {
+    await expect(page.getByRole("button", { name })).toBeVisible();
+  }
+  await search.fill("Shelf 1");
+  await expect(
+    page.getByRole("treeitem", { name: "Add “Shelf 1”", exact: true }),
+  ).toBeVisible();
+});
+
+test("another copy gets its place, then its format and note, and can be undone", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createLocation(page, "Study");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const contents = bookContents(page);
+  const rows = contents.getByRole("listitem");
+  await addToBook(page, "Another copy");
+  await page.getByRole("treeitem", { name: "Study" }).click();
+  await expect(rows).toHaveCount(2);
+  const made = rows.filter({ hasText: "Study" });
+  await expect(made.getByRole("button", { name: "Undo" })).toBeVisible();
+  await made.getByRole("button", { name: "Format: Copy" }).click();
+  await page.getByRole("menuitemradio", { name: "Hardcover" }).click();
+  await made.getByRole("button", { name: "Add a note" }).click();
+  await made.getByRole("textbox", { name: "Note (optional)" }).fill("Signed");
+  await page.keyboard.press("Enter");
+  await expect(made.getByRole("button", { name: /^Signed/ })).toBeFocused();
+  await page.reload();
+  await expect(
+    made.getByRole("button", { name: "Format: Hardcover" }),
+  ).toBeVisible();
+  await expect(made.getByRole("button", { name: /^Signed/ })).toBeVisible();
+
+  await addToBook(page, "Another copy");
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
+  await expect(rows).toHaveCount(3);
+  await contents.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(rows.filter({ hasText: "Copy removed" })).toBeVisible();
+});
+
+test("the add menu offers only what the book lacks", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const add = bookContents(page).getByRole("button", {
+    name: "Add",
+    exact: true,
+  });
+  await add.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "An e-book",
+    "An audiobook",
+    "Another copy",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await addFile(page, book.id, {
+    name: "dune.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(buildPdf()),
+  });
+  await page.reload();
+  await add.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "An audiobook",
+    "Another copy",
+  ]);
+});
+
+test("the books beside this one stand under its place", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a narrow window has no room for them");
+  await setupAdmin(page);
+  const shelf = await createLocation(page, "Shelf");
+  const copy = { locationId: shelf.id };
+  await createBook(page, { title: "Emma", authors: ["Austen"], copy });
+  const book = await createBook(page, {
+    title: "Dune",
+    authors: ["Herbert"],
+    copy,
+  });
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("link", { name: "Emma" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Emma");
+});

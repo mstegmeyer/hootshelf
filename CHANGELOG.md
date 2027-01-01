@@ -35,7 +35,7 @@ Older versions are described on the
 - **The player** in the web app is a small bar that grows into a large player with the transcript.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Four places** instead of the old menu and tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books, and old bookmarks still lead there.
-- **A book's page** in the web app starts with its cover, your status in one button and the next thing to do.
+- **A book's page** in the web app starts with its cover, your status in one button and the next thing to do. A press on its place moves it, with Undo.
 - **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.

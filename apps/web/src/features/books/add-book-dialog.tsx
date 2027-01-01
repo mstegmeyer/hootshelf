@@ -45,7 +45,7 @@ import {
 } from "./add-book-lookup";
 import { EbookUpload } from "./add-book-upload";
 import { BookForm, useBookErrorMessage } from "./book-form";
-import { CopyFormatPills, copyFormat } from "./copy-dialogs";
+import { CopyFormatPills, copyFormat } from "./copy-format";
 import { coverPreview } from "./cover-file";
 import type { PickedCover } from "./cover-picker";
 import { OwnershipFieldset, type OwnershipKind } from "./ownership";

@@ -217,7 +217,6 @@ export default {
     seeLess: "Minder tonen",
   },
   copies: {
-    add: "Exemplaar toevoegen",
     copy: "Exemplaar",
     formats: {
       paperback: "Paperback",
@@ -229,13 +228,8 @@ export default {
     onShelf: "Op de plank",
     lentTo: "Uitgeleend aan {{name}} sinds {{date}}",
     since: "{{name}} · sinds {{date}}",
-    move: "Naar een andere plek verplaatsen",
-    moveTitle: "Dit exemplaar verplaatsen",
     location: "Plek",
     note: "Notitie (optioneel)",
-    save: "Opslaan",
-    addTitle: "Exemplaar toevoegen",
-    addSubmit: "Toevoegen",
     remove: "Dit exemplaar verwijderen",
     removeTitle: "Dit exemplaar verwijderen?",
     removeLast:
@@ -315,6 +309,8 @@ export default {
     stands: "Staat in {{place}}. Verplaatst het boek.",
     standsNowhere: "Zonder plek. Verplaatst het boek.",
     has: "{{name}} heeft het",
+    hasDue: "{{name}} heeft het, terug op {{date}}",
+    belongs: "Het hoort op {{place}}.",
     lentBy: "Geleend van {{name}}",
     nextIn: "Verder in {{series}}",
     next: "Deel {{position}}",

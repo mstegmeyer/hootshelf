@@ -1,4 +1,9 @@
-import { audiobookOnly, type HeadButtons, headButtons } from "@hootshelf/core";
+import {
+  actionTimes,
+  audiobookOnly,
+  type HeadButtons,
+  headButtons,
+} from "@hootshelf/core";
 import { MoreHorizontal } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { useToast } from "../../components/ui/toast";
 import { ListenButton } from "../audiobooks/listen-button";
 import { audiobookOf } from "../audiobooks/queries";
 import { LendButton, useLend } from "../loans/lend-panel";
@@ -20,7 +26,8 @@ import { ReadButton } from "../reader/read-button";
 import { ProgressDialog } from "../reading/progress-dialog";
 import type { BookStatus } from "../reading/use-book-status";
 import { useLogged } from "../reading/use-logged";
-import { AddCopyDialog } from "./copy-dialogs";
+import { NewCopyPlace, useAddCopy } from "./copy-place";
+import { useHoldContents } from "./hold-removal";
 import { dangerItem } from "./list-row";
 import type { BookDetail, CopyDetail } from "./queries";
 
@@ -53,6 +60,15 @@ export function HeadActions({
   /** Keeps "Mark returned" in its place while it offers "Undo". */
   const [returned, setReturned] = useState<CopyDetail>();
   const [isAdding, setIsAdding] = useState(false);
+  const toast = useToast();
+  const { removeCopy } = useHoldContents(book);
+  const add = useAddCopy(book, (copy) => {
+    toast({
+      message: t("house.copyAdded"),
+      undo: { ms: actionTimes.undo, onClick: () => removeCopy(copy) },
+    });
+    focusFirst();
+  });
   const [isLogging, setIsLogging] = useState(false);
   const { shown, data, choose, isSaving } = status;
 
@@ -140,9 +156,23 @@ export function HeadActions({
                   : t("reader:readAgain"),
               () => (first === "log" ? setIsLogging(true) : choose("reading")),
             )
-          : first === "get"
-            ? plain(t("head.get"), () => setIsAdding(true))
-            : null}
+          : null}
+        {first === "get" && (
+          <NewCopyPlace
+            open={isAdding}
+            onOpenChange={setIsAdding}
+            onChoose={add.add}
+            trigger={
+              <Button
+                size="big"
+                pending={isSaving || add.isPending}
+                className={main}
+              >
+                {t("head.get")}
+              </Button>
+            }
+          />
+        )}
       </div>
       {second === "listen" && audiobook && (
         <ListenButton
@@ -194,15 +224,6 @@ export function HeadActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {isAdding && (
-        <AddCopyDialog
-          book={book}
-          onClose={() => {
-            setIsAdding(false);
-            focusFirst();
-          }}
-        />
-      )}
       {isLogging && (
         <Log
           book={book}

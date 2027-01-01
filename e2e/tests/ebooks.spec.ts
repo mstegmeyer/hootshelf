@@ -161,10 +161,8 @@ test("an e-book-only book is read from the header and downloaded from its row", 
   ).toHaveCount(0);
   await expect(bookContents(page).getByRole("listitem")).toHaveCount(1);
 
-  await addToBook(page, "Add a copy");
-  const add = page.getByRole("dialog", { name: "Add a copy" });
-  await add.getByRole("button", { name: "Add copy" }).click();
-  await expect(add).toBeHidden();
+  await addToBook(page, "A copy");
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
   await expect(bookContents(page).getByRole("listitem")).toHaveCount(2);
 });
 
@@ -209,7 +207,7 @@ test("attaching a PDF to a book on its page", async ({ page }) => {
   await expect(section).toHaveCount(0);
 
   const choosing = page.waitForEvent("filechooser");
-  await addToBook(page, "Add e-book");
+  await addToBook(page, "An e-book");
   await (await choosing).setFiles(pdf());
   await expect(
     section.getByTitle("Eliot, George/Middlemarch.pdf"),
@@ -242,7 +240,7 @@ async function holdPieces(page: Page) {
 
 async function chooseEbook(page: Page, file: ReturnType<typeof epub>) {
   const choosing = page.waitForEvent("filechooser");
-  await addToBook(page, "Add e-book");
+  await addToBook(page, "An e-book");
   await (await choosing).setFiles(file);
 }
 

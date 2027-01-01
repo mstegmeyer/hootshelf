@@ -215,7 +215,6 @@ export default {
     seeLess: "Ver menos",
   },
   copies: {
-    add: "Añadir un ejemplar",
     copy: "Ejemplar",
     formats: {
       paperback: "Tapa blanda",
@@ -227,13 +226,8 @@ export default {
     onShelf: "En el estante",
     lentTo: "Prestado a {{name}} desde el {{date}}",
     since: "{{name}} · desde el {{date}}",
-    move: "Mover a otro lugar",
-    moveTitle: "Mover este ejemplar",
     location: "Lugar",
     note: "Nota (opcional)",
-    save: "Guardar",
-    addTitle: "Añadir un ejemplar",
-    addSubmit: "Añadir ejemplar",
     remove: "Quitar este ejemplar",
     removeTitle: "¿Quitar este ejemplar?",
     removeLast:
@@ -312,6 +306,8 @@ export default {
     stands: "Está en {{place}}. Mueve el libro.",
     standsNowhere: "Sin sitio. Mueve el libro.",
     has: "Lo tiene {{name}}",
+    hasDue: "Lo tiene {{name}}, hasta el {{date}}",
+    belongs: "Su sitio es {{place}}.",
     lentBy: "Prestado por {{name}}",
     nextIn: "Sigue en {{series}}",
     next: "Libro {{position}}",

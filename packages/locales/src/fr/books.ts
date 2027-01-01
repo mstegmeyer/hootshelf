@@ -217,7 +217,6 @@ export default {
     seeLess: "Voir moins",
   },
   copies: {
-    add: "Ajouter un exemplaire",
     copy: "Exemplaire",
     formats: {
       paperback: "Broché ou poche",
@@ -229,13 +228,8 @@ export default {
     onShelf: "Sur l’étagère",
     lentTo: "Prêté à {{name}} depuis le {{date}}",
     since: "{{name}} · depuis le {{date}}",
-    move: "Déplacer vers un autre emplacement",
-    moveTitle: "Déplacer cet exemplaire",
     location: "Lieu",
     note: "Commentaire (facultatif)",
-    save: "Enregistrer",
-    addTitle: "Ajouter un exemplaire",
-    addSubmit: "Ajouter",
     remove: "Retirer cet exemplaire",
     removeTitle: "Retirer cet exemplaire ?",
     removeLast:
@@ -314,6 +308,8 @@ export default {
     stands: "Rangé ici : {{place}}. Déplace le livre.",
     standsNowhere: "Sans emplacement. Déplace le livre.",
     has: "{{name}} l’a",
+    hasDue: "{{name}} l’a, à rendre le {{date}}",
+    belongs: "Sa place : {{place}}.",
     lentBy: "Prêté par {{name}}",
     nextIn: "La suite de {{series}}",
     next: "Tome {{position}}",

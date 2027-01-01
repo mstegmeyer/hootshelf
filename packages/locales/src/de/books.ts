@@ -216,7 +216,6 @@ export default {
     seeLess: "Weniger anzeigen",
   },
   copies: {
-    add: "Exemplar hinzufügen",
     copy: "Exemplar",
     formats: {
       paperback: "Taschenbuch",
@@ -228,13 +227,8 @@ export default {
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
     since: "{{name}} · seit {{date}}",
-    move: "An einen anderen Ort verschieben",
-    moveTitle: "Exemplar verschieben",
     location: "Ort",
     note: "Notiz (optional)",
-    save: "Speichern",
-    addTitle: "Exemplar hinzufügen",
-    addSubmit: "Hinzufügen",
     remove: "Dieses Exemplar entfernen",
     removeTitle: "Dieses Exemplar entfernen?",
     removeLast:
@@ -314,6 +308,8 @@ export default {
     stands: "Steht in {{place}}. Verschiebt das Buch.",
     standsNowhere: "Ohne Ort. Verschiebt das Buch.",
     has: "{{name}} hat es",
+    hasDue: "{{name}} hat es, fällig am {{date}}",
+    belongs: "Es gehört nach {{place}}.",
     lentBy: "Geliehen von {{name}}",
     nextIn: "Weiter in {{series}}",
     next: "Band {{position}}",

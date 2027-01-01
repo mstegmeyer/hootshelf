@@ -2836,10 +2836,8 @@ test("a wishlist book links to the buy page until the household owns it", async 
   await expect(yourReading(page)).toContainText("earns a commission");
   await expect(yourReading(page)).not.toContainText("hootshelf.com");
 
-  await addToBook(page, "Add a copy");
-  const dialog = page.getByRole("dialog", { name: "Add a copy" });
-  await dialog.getByRole("button", { name: "Add copy" }).click();
-  await expect(dialog).toBeHidden();
+  await addToBook(page, "A copy");
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
   await expect(buy).toHaveCount(0);
 });
 

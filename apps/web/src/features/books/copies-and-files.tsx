@@ -1,14 +1,6 @@
-import { ChevronDown } from "lucide-react";
-import { useRef, useState } from "react";
+import { actionTimes } from "@hootshelf/core";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
-import { cn } from "../../lib/cn";
 import {
   AddAudiobookDialog,
   AudiobookRow,
@@ -17,7 +9,8 @@ import { audiobookOf } from "../audiobooks/queries";
 import { BookLoans } from "../loans/book-loans";
 import { UploadRow } from "../uploads/upload-row";
 import { useUploadRuns } from "../uploads/upload-runs";
-import { AddCopyDialog } from "./copy-dialogs";
+import { AddMenu } from "./add-menu";
+import { useAddCopy } from "./copy-place";
 import { CopyRow } from "./copy-row";
 import { EbookRow, ebookFilesOf, useEbookUpload } from "./ebook-section";
 import { useLastToGo } from "./hold-removal";
@@ -32,8 +25,15 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
   const ebookUpload = useEbookUpload(book, () => addButton.current);
   const uploads = useUploadRuns().filter((run) => run.bookId === book.id);
   const isGoing = useLastToGo(book) !== undefined;
-  const [dialog, setDialog] = useState<"copy" | "audiobook">();
-  const close = () => setDialog(undefined);
+  const [isAddingAudiobook, setAddingAudiobook] = useState(false);
+  /** The copy made last, whose row offers to take it back for a moment. */
+  const [added, setAdded] = useState<string>();
+  useEffect(() => {
+    if (!added) return;
+    const timer = setTimeout(() => setAdded(undefined), actionTimes.undo);
+    return () => clearTimeout(timer);
+  }, [added]);
+  const copy = useAddCopy(book, ({ id }) => setAdded(id));
   const ebooks = ebookFilesOf(book);
   const audiobook = audiobookOf(book);
 
@@ -43,49 +43,34 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
       className="flex flex-col gap-2 md:gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="contents-title" className={sectionTitle}>
+        <h2 id="contents-title" tabIndex={-1} className={sectionTitle}>
           {t("contents.title")}
         </h2>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              ref={addButton}
-              variant="secondary"
-              size="small"
-              className={cn(isGoing && "invisible")}
-            >
-              {t("contents.add")}
-              <ChevronDown aria-hidden size={16} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDialog("copy")}>
-              {t("copies.add")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={ebookUpload.pending}
-              onSelect={ebookUpload.pick}
-            >
-              {ebookUpload.pending ? t("ebook.uploading") : t("ebook.add")}
-            </DropdownMenuItem>
-            {!audiobook && (
-              <DropdownMenuItem
-                disabled={uploads.some(
-                  (run) => run.kind === "audiobook" && run.state === "running",
-                )}
-                onSelect={() => setDialog("audiobook")}
-              >
-                {t("audiobooks:section.add")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <AddMenu
+          ref={addButton}
+          book={book}
+          hidden={isGoing}
+          ebook={ebookUpload}
+          audiobook={{
+            pick: () => setAddingAudiobook(true),
+            pending: uploads.some(
+              (run) => run.kind === "audiobook" && run.state === "running",
+            ),
+          }}
+          onCopy={copy.add}
+        />
       </div>
       {ebookUpload.panel}
       {book.copies.length + book.files.length + uploads.length > 0 && (
         <ul className="rounded-xl border border-border bg-surface">
           {book.copies.map((copy) => (
-            <CopyRow key={copy.id} book={book} copy={copy} />
+            <CopyRow
+              key={copy.id}
+              book={book}
+              copy={copy}
+              isNew={copy.id === added}
+              onUndone={() => setAdded(undefined)}
+            />
           ))}
           {ebooks.map((file) => (
             <EbookRow
@@ -105,12 +90,11 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
         </ul>
       )}
       <BookLoans bookId={book.id} />
-      {dialog === "copy" && <AddCopyDialog book={book} onClose={close} />}
-      {dialog === "audiobook" && (
+      {isAddingAudiobook && (
         <AddAudiobookDialog
           book={book}
           closeFocus={() => addButton.current}
-          onClose={close}
+          onClose={() => setAddingAudiobook(false)}
         />
       )}
     </section>

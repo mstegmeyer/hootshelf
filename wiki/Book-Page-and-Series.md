@@ -4,8 +4,9 @@ A book's page starts with the cover in its own colour: where the book stands,
 your status and the next thing to do, such as **Read**, **Listen**, **Log
 pages** or **It is here now**. The faces beside the title say who at home has
 the book open or has rated it. In the browser, "…" beside the buttons edits the
-details, changes the cover and removes the book, and under "Copies and files"
-"Add" adds a copy or a file.
+details, changes the cover and removes the book. A press on the place moves the
+book, and "Undo" takes that back. Under "Copies and files" each copy has its
+place, format and note, and "Add" adds what the book lacks or another copy.
 
 In the phone apps, a tap on the place moves the book, and the copies and files
 are under "In this house".
