@@ -148,6 +148,9 @@ test("a shared book is taken for everybody but its wisher", async ({
   await expect(
     other.getByRole("button", { name: "I’ll get this one: Emma" }),
   ).toBeVisible();
+  await expect(
+    other.getByRole("button", { name: "I’ll get this one: Emma" }),
+  ).toBeFocused();
 
   await visitor.close();
   await another.close();
@@ -195,7 +198,7 @@ test("a mark that came too late says so", async ({
   );
   const [first, second] = pages as [Page, Page];
   const take = (on: Page) =>
-    on.getByRole("button", { name: "I’ll get this one: Momo" }).click();
+    on.getByRole("button", { name: "I’ll get this one: Momo" }).press("Enter");
   await expect(second.getByRole("heading", { level: 3 })).toBeVisible();
   await take(first);
   await expect(first.getByText("You’re getting this one")).toBeVisible();
@@ -204,6 +207,9 @@ test("a mark that came too late says so", async ({
     second.getByText("Somebody else marked this book a moment ago."),
   ).toBeVisible();
   await expect(second.getByText("Taken", { exact: true })).toBeVisible();
+  await expect(
+    second.getByRole("button", { name: "Make available again: Momo" }),
+  ).toBeFocused();
   for (const visitor of pages) await visitor.context().close();
 });
 
@@ -374,6 +380,9 @@ test("switching off the link can be undone, and until then it works", async ({
   await expect(onOff).toBeFocused();
   await expect(closed).toBeVisible();
   await expect(undoSwitchOff(page)).toBeVisible();
+  await expect(
+    share.getByText("Switched on again, it gets a new address."),
+  ).toBeVisible();
   // No way to copy it or to make another one.
   await expect(linkField(page)).toHaveCount(0);
   await expect(
@@ -581,9 +590,18 @@ test("the wisher's preview is the public page, without what is taken", async ({
   await expect(preview(page).getByRole("heading", { level: 3 })).toHaveText(
     await theirs.getByRole("heading", { level: 3 }).allTextContents(),
   );
-  await expect(preview(page).getByText("I’ll get this one")).toHaveCount(2);
+  await expect(
+    preview(page).getByText("I’ll get this one", { exact: true }),
+  ).toHaveCount(2);
   await expect(preview(page).getByRole("button")).toHaveCount(0);
   await expect(preview(page).getByRole("link")).toHaveCount(0);
+  // What visitors read, with nothing in it to press.
+  await expect(preview(page)).toContainText("Books Mara would like to have.");
+  await expect(preview(page)).toContainText("Would you like to give one?");
+  await expect(preview(page)).toContainText("earns a commission");
+  await expect(
+    preview(page).getByText("Buy this book", { exact: true }),
+  ).toHaveCount(1);
   await expect(page.getByText("Taken", { exact: true })).toHaveCount(0);
   await expect(
     page.getByText("Which ones are taken stays between the others."),
@@ -599,4 +617,141 @@ test("the wisher's preview is the public page, without what is taken", async ({
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
   await visitor.close();
+});
+
+const notLoaded = "The wishlist could not be loaded";
+
+test("the switched-off preview keeps its text at full strength", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  await openShare(page);
+  await expect(page.getByText("Nobody can open it now.")).toBeVisible();
+  const strength = await preview(page)
+    .getByRole("heading", { level: 3 })
+    .evaluate((title) => {
+      let opacity = 1;
+      for (let at: Element | null = title; at; at = at.parentElement) {
+        opacity *= Number(getComputedStyle(at).opacity);
+      }
+      return opacity;
+    });
+  expect(strength).toBe(1);
+});
+
+test("a link that cannot be loaded leaves the list as text", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  let fail = () => {};
+  const failing = new Promise<void>((resolve) => {
+    fail = resolve;
+  });
+  await page.route("**/reading/wishlist-link", async (route) => {
+    await failing;
+    await route.abort();
+  });
+  const share = await openShare(page);
+  const asText = share.getByRole("button", { name: "Copy as text" });
+  await expect(share.getByText("Loading…")).toBeVisible();
+  await expect(asText).toBeVisible();
+  fail();
+  const retry = share.getByRole("button", { name: "Try again" });
+  await expect(share.getByText("The link could not be loaded.")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(asText).toBeVisible();
+  await context.setOffline(true);
+  await retry.click();
+  await expect(share.getByText("You are offline.")).toBeVisible();
+  await expect(asText).toBeVisible();
+  await page.unroute("**/reading/wishlist-link");
+  await context.setOffline(false);
+  await expect(openSwitch(page)).toBeVisible();
+});
+
+test("wishes that cannot be loaded are said so, and asked for again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  await page.goto(await ownPage(page));
+  await expect(wishes(page)).toContainText("Momo");
+  // The page has its own list by now; sharing asks for all of them.
+  const all = (url: URL) => url.pathname.endsWith("/reading/want");
+  await page.route(all, (route) => route.abort());
+  const share = await unfoldShare(page);
+  await expect(share.getByText(notLoaded)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(notLoaded)).toHaveCount(2);
+  await page.unroute(all);
+  await share.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    share.getByRole("button", { name: "Copy as text" }),
+  ).toBeVisible();
+  await expect(preview(page)).toContainText("Momo");
+});
+
+test("the switch waits while switching off is being sent", async ({ page }) => {
+  await page.clock.install();
+  await shareLink(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/reading/wishlist-link", async (route) => {
+    if (route.request().method() === "DELETE") await answered;
+    await route.continue();
+  });
+  await openSwitch(page).click();
+  await page.clock.fastForward(10_000);
+  await expect(openSwitch(page)).toHaveAttribute("aria-busy", "true");
+  await expect(openSwitch(page)).not.toBeChecked();
+  answer();
+  await expect(openSwitch(page)).not.toHaveAttribute("aria-busy");
+});
+
+test("switching on takes the link that another device made meanwhile", async ({
+  page,
+  baseURL,
+}) => {
+  await setupAdmin(page);
+  await wishFor(page, "Momo");
+  await openShare(page);
+  await expect(openSwitch(page)).not.toBeChecked();
+  const made = await page.request.post("/api/v1/reading/wishlist-link", {
+    headers: { origin: new URL(baseURL ?? "").origin },
+  });
+  const { token } = await made.json();
+  const url = await createLink(page);
+  expect(url).toBe(`${baseURL}/wish/${token}`);
+});
+
+test("a new link under way keeps its question open and is said", async ({
+  page,
+}) => {
+  const { share, url } = await shareLink(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/reading/wishlist-link", async (route) => {
+    if (route.request().method() === "POST") await answered;
+    await route.continue();
+  });
+  await share.getByRole("button", { name: "More for the wishlist" }).click();
+  await page.getByRole("menuitem", { name: "Make a new link" }).click();
+  const question = page.getByRole("dialog", { name: "Make a new link?" });
+  await question.getByRole("button", { name: "Make a new link" }).click();
+  const cancel = question.getByRole("button", { name: "Cancel" });
+  await expect(cancel).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await cancel.click({ force: true });
+  await expect(question).toBeVisible();
+  answer();
+  await expect(question).toHaveCount(0);
+  await expect(share.getByText("This is the new link.")).toBeVisible();
+  await expect(linkField(page)).not.toHaveValue(url);
 });
