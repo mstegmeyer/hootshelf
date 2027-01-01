@@ -69,25 +69,37 @@ test("finds people by the start of their name", async ({ page }) => {
 
 test("offers that come late do not move the marked row", async ({ page }) => {
   await setupAdmin(page);
-  await createBook(page, { title: "Der Vorleser und ich", copy: {} });
-  await page.route("**/api/v1/metadata/search?*", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    await route.fallback();
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
   });
+  await page.route("**/api/v1/metadata/search?*", async (route) => {
+    await answered;
+    const found = {
+      title: "Lending",
+      authors: [],
+      isbn13: null,
+      publishedYear: null,
+      coverPreviewUrl: null,
+      matches: [],
+    };
+    await route.fulfill({ json: { items: [found] } });
+  });
+  // "Lend a book" is there once there is a book.
+  await createBook(page, { title: "Emma", copy: {} });
   await page.goto("/library");
-  await find(page, "Der Vorleser");
-
-  await expect(option(page, "Der Vorleser und ich")).toBeVisible();
+  // A command, which the offers then come in above of.
+  await find(page, "Lend");
   await expect(
     dialog(page).getByText("Looking in the catalogues"),
   ).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowUp");
-  expect(await marked(page)).toBe("Der Vorleser und ich");
+  await expect.poll(() => marked(page)).toBe("Lend a book");
+  answer();
+
   await expect(
     dialog(page).getByRole("group", { name: "Add to your library" }),
   ).toBeVisible();
-  expect(await marked(page)).toBe("Der Vorleser und ich");
+  expect(await marked(page)).toBe("Lend a book");
 });
 
 test("after adding an offered book the field is back with its text", async ({
@@ -209,4 +221,276 @@ test("a command opens the window to lend, and Escape gives the focus back", asyn
   await expect(page.getByRole("dialog", { name: "Which book?" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
+});
+
+const lookups = "**/api/v1/metadata/**";
+const fox = "9780140328721";
+
+test("another edition of a book one has shows that book", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Fantastic Mr. Fox",
+    authors: ["Roald Dahl"],
+    copy: {},
+  });
+  await page.goto("/library");
+  await find(page, fox);
+
+  await expect(
+    dialog(page)
+      .getByRole("group", { name: "In your library" })
+      .getByRole("option", { name: /Fantastic Mr\. Fox/ }),
+  ).toBeVisible();
+  await expect(option(page, "Enter it by hand")).toHaveCount(0);
+});
+
+test("a wished book is not offered as new", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, {
+    title: "Fantastic Mr. Fox",
+    authors: ["Roald Dahl"],
+    wantToRead: true,
+  });
+  await page.goto("/library");
+  await find(page, fox);
+
+  await expect(option(page, /Fantastic Mr\. Fox/)).toContainText("Wishlist");
+  await expect(
+    dialog(page).getByRole("group", { name: "Add to your library" }),
+  ).toHaveCount(0);
+});
+
+test("by hand after an ISBN keeps the ISBN out of the title", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, "978-0-00-000000-2");
+  await option(page, "Enter it by hand").click();
+
+  await expect(
+    addWindow(page).getByLabel("Title", { exact: true }),
+  ).toHaveValue("");
+  await expect(addWindow(page).getByLabel(/^ISBN/)).toHaveValue(
+    "9780000000002",
+  );
+});
+
+test("offline, the books of the words before are not the answer", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await page.goto("/library");
+  await find(page, "dune");
+  await expect(option(page, "Dune")).toBeVisible();
+
+  await page.context().setOffline(true);
+  await field(page).fill("solaris");
+  await expect(
+    dialog(page).getByRole("group", { name: "Your library does not answer." }),
+  ).toBeVisible();
+  await expect(option(page, "Dune")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/library/);
+  await expect(dialog(page)).toBeVisible();
+});
+
+test("a failed search of one's own books says so and tries again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await page.goto("/library");
+  const search = (url: URL) =>
+    url.pathname === "/api/v1/books" && url.searchParams.get("q") === "dune";
+  await page.route(search, (route) => route.fulfill({ status: 400 }));
+  await page.route(lookups, (route) => route.fulfill({ json: { items: [] } }));
+  await find(page, "dune");
+
+  const failed = dialog(page).getByRole("group", {
+    name: "Your library does not answer.",
+  });
+  await expect(failed).toBeVisible();
+  await expect(option(page, "Enter it by hand")).toHaveCount(0);
+  await expect(dialog(page)).not.toContainText("0 books");
+  await page.unroute(search);
+  await failed.getByRole("option", { name: "Try again" }).click();
+  await expect(option(page, "Dune")).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
+
+test("Enter while composing belongs to the input method", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await page.goto("/library");
+  await find(page, "dune");
+  await expect(option(page, "Dune")).toBeVisible();
+
+  await field(page).dispatchEvent("keydown", {
+    key: "Enter",
+    isComposing: true,
+  });
+  await field(page).dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await expect(dialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/library$/);
+});
+
+/** Holds every catalogue answer back until the returned function is called. */
+async function holdLookups(page: Page) {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(lookups, async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  return answer;
+}
+
+test("a scanner's Enter acts once the ISBN's answer is there", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  const answer = await holdLookups(page);
+  await find(page, fox);
+  await page.keyboard.press("Enter");
+  await expect(
+    dialog(page).getByText("Looking in the catalogues"),
+  ).toBeVisible();
+  answer();
+
+  await expect(addWindow(page)).toContainText("Fantastic Mr. Fox");
+});
+
+test("a kept Enter is dropped once the row is marked by hand", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  const answer = await holdLookups(page);
+  await find(page, fox);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  answer();
+
+  await expect(option(page, /^Fantastic Mr\. Fox/)).toBeVisible();
+  await expect(addWindow(page)).toBeHidden();
+});
+
+test("Back closes the window and stays on the page", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/journal");
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await expect(field(page)).toBeFocused();
+  await page.goBack();
+
+  await expect(dialog(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/library$/);
+});
+
+test("the added book is opened from its message, not covered", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await find(page, fox);
+  await option(page, /^Fantastic Mr\. Fox/).click();
+  await addWindow(page)
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await expect(field(page)).toBeFocused();
+  await page.getByText("Open", { exact: true }).click();
+
+  await expect(dialog(page)).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Fantastic Mr. Fox" }),
+  ).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("finds one's own by author and by ISBN-10 with hyphens", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await createBook(page, {
+    title: "The Name of the Rose",
+    authors: ["Umberto Eco"],
+    isbns: ["9780156001311"],
+    copy: {},
+  });
+  await page.goto("/library");
+  await find(page, "herbert");
+  await expect(option(page, "Dune")).toBeVisible();
+  await expect(option(page, /Rose/)).toHaveCount(0);
+
+  await field(page).fill("0-15-600131-4");
+  await expect(option(page, /Rose/)).toBeVisible();
+  await expect(option(page, "Dune")).toHaveCount(0);
+});
+
+test("with nothing anywhere it says so", async ({ page }) => {
+  await setupAdmin(page);
+  await page.route(lookups, (route) => route.fulfill({ json: { items: [] } }));
+  await page.goto("/library");
+  await find(page, "nothing like this");
+
+  await expect(
+    dialog(page).getByRole("group", { name: "It is not in the list" }),
+  ).toBeVisible();
+});
+
+test("the Library's link looks the words up in the catalogues", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await page.goto("/library?q=Der%20Vorleser");
+  await page
+    .getByRole("link", { name: "Look up “Der Vorleser” in the catalogues" })
+    .click();
+
+  await expect(
+    addWindow(page).getByRole("searchbox", { name: "Title, author or ISBN" }),
+  ).toHaveValue("Der Vorleser");
+  await expect(
+    addWindow(page)
+      .getByRole("list", { name: "Search results" })
+      .getByRole("listitem"),
+  ).toHaveCount(7);
+});
+
+test("a late answer for the words before is not shown", async ({ page }) => {
+  await setupAdmin(page);
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(lookups, async (route) => {
+    if (route.request().url().includes("zzzz")) {
+      return route.fulfill({ json: { items: [] } });
+    }
+    await answered;
+    await route.fallback();
+  });
+  await page.goto("/library");
+  await find(page, "Der Vorleser");
+  await expect(
+    dialog(page).getByText("Looking in the catalogues"),
+  ).toBeVisible();
+  await field(page).fill("zzzz");
+  await expect(
+    dialog(page).getByRole("group", { name: "It is not in the list" }),
+  ).toBeVisible();
+
+  const late = page.waitForResponse(/Vorleser/);
+  answer();
+  await (await late).finished();
+  await expect(
+    dialog(page).getByRole("group", { name: "Add to your library" }),
+  ).toHaveCount(0);
 });
