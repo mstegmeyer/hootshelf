@@ -10,7 +10,7 @@ export type SleepTimer =
 type Line = { duration: number; chapters: { start: number }[] };
 
 /** The minutes that the sleep timer's card offers beside a person's own. */
-export const sleepPresets = [15, 30, 60];
+export const sleepPresets = [15, 30, 45];
 
 /** The minutes a person can set, and those the card shows before they did. */
 export const sleepRange = { min: 1, max: 120, step: 5, first: 40 };
@@ -39,6 +39,16 @@ export function sleepFor(
   if (choice === "chapter")
     return { kind: "chapter", end: chapterAt(line, time).end };
   return { kind: "time", until: now + choice * 60_000 };
+}
+
+/** More minutes for a timer that runs by the clock; one by the chapter has its end. */
+export function addSleep(
+  timer: SleepTimer,
+  minutes: number,
+  now: number,
+): SleepTimer {
+  if (timer?.kind !== "time") return timer;
+  return { kind: "time", until: Math.max(timer.until, now) + minutes * 60_000 };
 }
 
 /** A timer for the end of the chapter follows a jump into another chapter. */

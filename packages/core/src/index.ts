@@ -255,6 +255,7 @@ export {
   type Totals,
 } from "./share.ts";
 export {
+  addSleep,
   nearestSleepMinutes,
   type SleepChoice,
   type SleepTimer,
@@ -273,6 +274,7 @@ export {
   softwareOf,
   withoutLineBreaks,
 } from "./third-party.ts";
+export { timeLeft } from "./time-left.ts";
 export {
   dayIn,
   isTimeZone,

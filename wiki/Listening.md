@@ -19,7 +19,7 @@ The full player skips back and forward, changes the speed, lists the chapters
 and has a sleep timer. While an audiobook plays, a mini player stays at the
 bottom of the screen.
 
-The sleep timer stops the book after 15, 30 or 60 minutes, at the end of the
+The sleep timer stops the book after 15, 30 or 45 minutes, at the end of the
 chapter, or after any time up to two hours that you set yourself: type the
 minutes or change them by five. While it runs, the same button shows the time
 left, which you can change in the same way, and turns the timer off. On the
