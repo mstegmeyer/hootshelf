@@ -592,6 +592,25 @@ test("the knob and the number are large enough to hit", async ({
   expect(await reach(numberButton(page), 0.5)).toBeGreaterThanOrEqual(enough);
 });
 
+test("the number grows with the text and stays inside its button", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(":root { font-size: 200% }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await openAtPage60(page);
+  const room = await numberButton(page).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(button);
+    const text = words.getBoundingClientRect();
+    return Math.min(text.top - box.top, box.bottom - text.bottom);
+  });
+  expect(room).toBeGreaterThanOrEqual(-1);
+});
+
 test("with reduced motion the bar follows but does not grow", async ({
   page,
 }) => {
