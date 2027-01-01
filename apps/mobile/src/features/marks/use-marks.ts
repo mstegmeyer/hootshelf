@@ -55,13 +55,10 @@ export function deleteMark(id: string) {
   saveChange((db, actor) => removeMark(db, actor, { id }));
 }
 
-export const editNote = (id: string) => ({
-  pathname: "/mark-note" as const,
-  params: { id },
-});
-
-/** A highlight's sheet; `note` puts the cursor in its note. */
+/** A mark's sheet; `note` puts the cursor in its note. */
 export const openHighlight = (id: string, note = false) => ({
   pathname: "/highlight" as const,
   params: { id, ...(note && { note: "1" }) },
 });
+
+export const editNote = (id: string) => openHighlight(id, true);

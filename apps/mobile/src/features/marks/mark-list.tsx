@@ -9,7 +9,7 @@ import { MoreButton } from "../shell/more-button.tsx";
 import { MarkSign } from "./mark-sign.tsx";
 import { useMarkText } from "./mark-text.ts";
 import { useMarkActions } from "./use-mark-actions.ts";
-import { editNote, openHighlight } from "./use-marks.ts";
+import { openHighlight } from "./use-marks.ts";
 
 type Colors = { ink: string; muted: string; line: string };
 
@@ -47,8 +47,7 @@ function Row({
   const { menu, accessibility } = useMarkActions(mark, {
     title:
       colour || page === null ? passage : t("page", { page: number(page) }),
-    onNote: () =>
-      router.push(colour ? openHighlight(mark.id, true) : editNote(mark.id)),
+    onNote: () => router.push(openHighlight(mark.id, true)),
     onRemoved,
   });
 

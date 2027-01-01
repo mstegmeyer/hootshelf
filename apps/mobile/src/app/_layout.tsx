@@ -166,7 +166,6 @@ export default function RootLayout() {
               options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
             <Stack.Screen name="edit-reading" options={changeSheet} />
-            <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
             <Stack.Screen name="book-marks" options={modal} />
             <Stack.Screen name="reading-goal" options={changeSheet} />
