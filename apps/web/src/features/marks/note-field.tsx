@@ -55,6 +55,11 @@ export function NoteField({
   const errorId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const reason = useRef<HTMLSpanElement>(null);
+  // Where the field stands at the end of what scrolls, the reason is below it.
+  useEffect(() => {
+    if (error) reason.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   /** Held while a save runs, and once the field is given up: both blur it. */
   const isDone = useRef(false);
   const isThere = useRef(true);
@@ -216,6 +221,7 @@ export function NoteField({
         style={palette && fieldColours(palette)}
       />
       <span
+        ref={reason}
         id={errorId}
         className={cn("block text-sm", palette && "[&_p]:text-(--note-error)")}
         style={palette && fieldColours(palette)}
