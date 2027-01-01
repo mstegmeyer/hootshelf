@@ -56,8 +56,16 @@ export function MonthBars({
     monthLabel(i, format.month(months[i] ?? new Date()));
   const max = Math.max(...values);
   const top = axisTop(max);
-  const labelled = (value: number, month: number) =>
-    value > 0 && (value === max || month === currentMonth);
+  // The highest months and then the current one. A number is wider than a
+  // month, so none stands within two months of another.
+  const labelled: number[] = [];
+  const highest = [...values.keys()].filter((i) => values[i] === max);
+  for (const i of [...highest, currentMonth]) {
+    if (i === null) continue;
+    const value = values[i] ?? 0;
+    if (value === 0) continue;
+    if (labelled.every((other) => Math.abs(other - i) > 2)) labelled.push(i);
+  }
   const text = (i: number) => write?.(i) ?? format.number(values[i] ?? 0);
 
   return (
@@ -117,7 +125,7 @@ export function MonthBars({
             {values.map((value, i) => {
               const column = (
                 <>
-                  {labelled(value, i) && (
+                  {labelled.includes(i) && (
                     <span className="whitespace-nowrap font-semibold text-[11px] text-ink leading-[14px] md:text-xs md:leading-4">
                       {text(i)}
                     </span>
