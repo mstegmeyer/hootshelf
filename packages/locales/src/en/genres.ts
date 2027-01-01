@@ -11,7 +11,6 @@ const genres = {
   books_one: "{{count}} book",
   books_other: "{{count}} books",
   empty: "No genres. Add the first one, such as Crime or Cookbook.",
-  noSelection: "Select a genre to rename or delete it.",
   genre: "Genre",
   none: "No genre",
   gone: "a genre that is gone",
@@ -31,6 +30,9 @@ const genres = {
   notRenamed: "{{name}} not renamed: {{reason}}",
   notSaved: "Not saved: {{reason}}",
   notAdded: "{{name}} not added: {{reason}}",
+  nameEmpty: "A name cannot be empty.",
+  renamePress: "{{name}}, rename",
+  addNamed: "Add “{{name}}”",
   builtIn: {
     novel: "Novel",
     crime: "Crime",

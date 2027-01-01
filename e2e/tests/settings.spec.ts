@@ -424,19 +424,6 @@ test("no settings page scrolls sideways", async ({ page, ebookDir }) => {
   }
 });
 
-test("the genre's editor is beside the list at 1280 px", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await setupAdmin(page);
-  await page.goto("/settings/genres");
-  const list = page.getByRole("list", { name: "Genres" });
-  await list.getByRole("button", { name: /^Crime/ }).click();
-  const [listBox, editorBox] = await Promise.all([
-    list.boundingBox(),
-    page.getByRole("region", { name: "Crime" }).boundingBox(),
-  ]);
-  expect(editorBox?.y).toBe(listBox?.y);
-});
-
 test("the licences of the software in Hootshelf are listed", async ({
   page,
 }) => {
@@ -524,7 +511,7 @@ test("a name refused after the tab was left is sent and told of once", async ({
   await page.getByLabel("Name", { exact: true }).fill("Mara Neu");
   await settingsTabs(page).filter({ hasText: "Genres" }).click();
   // The tab is marked before its page is there.
-  await expect(page.getByRole("list", { name: "Genres" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Genres" })).toBeVisible();
   release();
   await expect(page.getByText(/^Name: /)).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -655,7 +642,7 @@ test("the search finds the genres when there are none", async ({ page }) => {
   await setupAdmin(page);
   await page.route("**/api/v1/genres", (route) => route.fulfill({ json: [] }));
   await page.goto("/settings/genres");
-  await expect(page.getByRole("list", { name: "Genres" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Genres" })).toHaveCount(0);
   await expect(page.locator("#genres")).toHaveCount(1);
 });
 

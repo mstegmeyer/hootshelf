@@ -14,7 +14,6 @@ export default {
   books_other: "{{count}} libros",
   empty:
     "No hay géneros. Añade el primero, por ejemplo, Novela negra o Cocina.",
-  noSelection: "Selecciona un género para cambiarle el nombre o eliminarlo.",
   genre: "Género",
   none: "Sin género",
   gone: "un género que ya no existe",
@@ -34,6 +33,9 @@ export default {
   notRenamed: "No se ha renombrado {{name}}: {{reason}}",
   notSaved: "No se ha guardado: {{reason}}",
   notAdded: "No se ha añadido {{name}}: {{reason}}",
+  nameEmpty: "El nombre no puede estar vacío.",
+  renamePress: "{{name}}, cambiar el nombre",
+  addNamed: "Añadir «{{name}}»",
   builtIn: {
     novel: "Novela",
     crime: "Novela negra",

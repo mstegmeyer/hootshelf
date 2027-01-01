@@ -1,17 +1,18 @@
 import type { Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { createBook } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import { admin, createMember, expect, setupAdmin, test } from "../fixtures.ts";
 import { addProgress, setStatus, today } from "../reading.ts";
 
-/** Opens the genre "Fantasy" in the settings. */
-async function openFantasy(page: Page) {
+/** The form that changes the password, filled in with `current`. */
+async function fillPassword(page: Page, current = admin.password) {
   await setupAdmin(page);
-  await page.goto("/settings/genres");
-  await page
-    .getByRole("list", { name: "Genres" })
-    .getByRole("button", { name: /^Fantasy/ })
-    .click();
+  await page.goto("/settings/you");
+  const form = page.getByRole("region", { name: "Password" });
+  await form.getByRole("button", { name: "Change" }).click();
+  await form.getByLabel("Current password").fill(current);
+  await form.getByLabel("New password").fill("another-password");
+  return form;
 }
 
 /** Holds back the answers to changes sent to `url` and counts them. */
@@ -35,17 +36,12 @@ const seeThrough = /^rgba\(.*, 0\)$/;
 test("a saving button keeps focus and width and sends once", async ({
   page,
 }) => {
-  await openFantasy(page);
-  let requests = 0;
-  const answer = Promise.withResolvers<void>();
-  await page.route("**/api/v1/genres/*", async (route) => {
-    requests += 1;
-    await answer.promise;
-    await route.continue();
-  });
-  const name = page.getByLabel("Name");
-  await name.fill("Fantastic");
-  const save = page.getByRole("button", { name: "Save" });
+  const form = await fillPassword(page);
+  const { sent, release } = await holdChanges(
+    page,
+    "**/api/v1/account/password",
+  );
+  const save = form.getByRole("button", { name: "Save" });
   const width = (await save.boundingBox())?.width;
 
   // Safari does not focus a button that is clicked, so the keyboard presses it.
@@ -57,32 +53,34 @@ test("a saving button keeps focus and width and sends once", async ({
   await expect(save).toHaveCSS("-webkit-text-fill-color", seeThrough);
   expect((await save.boundingBox())?.width).toBe(width);
   await page.keyboard.press("Enter");
-  await name.press("Enter");
+  await form.getByLabel("New password").press("Enter");
   await save.focus();
 
-  answer.resolve();
+  release();
   await expect(save).not.toHaveAttribute("aria-busy");
   await expect(save).toBeFocused();
-  await expect(page.getByRole("region", { name: "Fantastic" })).toBeVisible();
-  expect(requests).toBe(1);
+  await expect(form.getByRole("status")).toHaveText(
+    "Your password was changed.",
+  );
+  expect(sent).toEqual(["PUT"]);
 });
 
 test("a refused save says why and can be tried again", async ({ page }) => {
-  await openFantasy(page);
-  const panel = page.getByRole("region", { name: "Fantasy" });
-  const save = panel.getByRole("button", { name: "Save" });
-  await panel.getByLabel("Name").fill("Crime");
+  const form = await fillPassword(page, "wrong-password");
+  const save = form.getByRole("button", { name: "Save" });
   await save.press("Enter");
-  await expect(panel.getByRole("alert")).toHaveText(
-    "There is already a genre with this name.",
+  await expect(form.getByRole("alert")).toHaveText(
+    "The current password is incorrect.",
   );
   await expect(save).toBeFocused();
   await expect(save).not.toHaveAttribute("aria-busy");
   await expect(save).not.toHaveAttribute("aria-disabled");
 
-  await panel.getByLabel("Name").fill("Fantastic");
+  await form.getByLabel("Current password").fill(admin.password);
   await save.press("Enter");
-  await expect(page.getByRole("region", { name: "Fantastic" })).toBeVisible();
+  await expect(form.getByRole("status")).toHaveText(
+    "Your password was changed.",
+  );
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
@@ -91,7 +89,7 @@ test("a press at the very edge of a button counts", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await setupAdmin(page);
   await page.goto("/settings/genres");
-  const add = page.getByRole("button", { name: "Add genre" });
+  const add = page.getByRole("button", { name: "Add", exact: true });
   const box = await add.boundingBox();
   if (!box) throw new Error("the button is not on the page");
   await page.mouse.move(box.x + 1, box.y + box.height / 2);
@@ -99,7 +97,8 @@ test("a press at the very edge of a button counts", async ({ page }) => {
   // The pressed button has become smaller by now.
   await page.waitForTimeout(500);
   await page.mouse.up();
-  await expect(page.getByRole("dialog", { name: "Add a genre" })).toBeVisible();
+  // Pressed with nothing typed, it asks for a name.
+  await expect(page.getByRole("textbox", { name: "New genre" })).toBeFocused();
 });
 
 test("beside a button that works the other one waits, and none sends again", async ({

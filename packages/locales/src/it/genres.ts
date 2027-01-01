@@ -13,7 +13,6 @@ export default {
   books_one: "{{count}} libro",
   books_other: "{{count}} libri",
   empty: "Nessun genere. Aggiungi il primo, per esempio Giallo o Cucina.",
-  noSelection: "Seleziona un genere per rinominarlo o eliminarlo.",
   genre: "Genere",
   none: "Nessun genere",
   gone: "un genere che non c’è più",
@@ -33,6 +32,9 @@ export default {
   notRenamed: "{{name}} non rinominato: {{reason}}",
   notSaved: "Non salvato: {{reason}}",
   notAdded: "{{name}} non aggiunto: {{reason}}",
+  nameEmpty: "Il nome non può essere vuoto.",
+  renamePress: "{{name}}, rinomina",
+  addNamed: "Aggiungi «{{name}}»",
   builtIn: {
     novel: "Narrativa",
     crime: "Giallo",
