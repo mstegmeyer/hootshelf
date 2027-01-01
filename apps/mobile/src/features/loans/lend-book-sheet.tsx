@@ -9,8 +9,9 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { heldBook } from "../books/removal.ts";
-import { NoneBox } from "../books/section.tsx";
+import { NoneBox, Rows } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
+import { useCard } from "../shell/card.ts";
 import { Field, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
@@ -70,6 +71,7 @@ export function LendBookSheet() {
 
 function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const { t } = useTranslation("loans");
   const userId = useSession().user?.id ?? "";
   const [q, setQ] = useState("");
@@ -104,7 +106,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
         <NoneBox text={t("pick.noMatches")} />
       )}
       {items.length > 0 && (
-        <View style={styles.results} accessibilityLabel={t("pick.search")}>
+        <View style={card} accessibilityLabel={t("pick.search")}>
           {items.map((item, index) => (
             <Pressable
               key={item.id}
@@ -169,7 +171,7 @@ function CopyChoice({
       ) : (
         <>
           <Text style={styles.label}>{t("lend.copy")}</Text>
-          <View style={styles.results}>
+          <Rows>
             {copies.map((copy, index) => {
               const name = copy.format
                 ? t(`books:copies.formats.${copy.format}`)
@@ -193,7 +195,7 @@ function CopyChoice({
                 </Pressable>
               );
             })}
-          </View>
+          </Rows>
         </>
       )}
     </View>
@@ -204,12 +206,6 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20 },
     search: { gap: 16 },
-    results: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
     result: {
       minHeight: 52,
       flexDirection: "row",
@@ -219,7 +215,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 8,
     },
     line: { borderTopWidth: 1, borderTopColor: colors.border },
-    pressed: { backgroundColor: colors.raised },
+    pressed: { opacity: 0.5 },
     text: { flex: 1 },
     title: {
       fontSize: 15,

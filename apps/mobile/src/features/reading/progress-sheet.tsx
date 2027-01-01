@@ -22,6 +22,7 @@ import { localDb } from "../../local-db.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Rows } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import {
@@ -324,7 +325,7 @@ export function ProgressSheet() {
               <Text style={styles.progressText}>
                 {t("progress.entriesHint")}
               </Text>
-              <View style={styles.entryList}>
+              <Rows>
                 {entries.map((entry, index) => {
                   const place = placeOf(entry);
                   const day = format.day(entry.date);
@@ -360,7 +361,7 @@ export function ProgressSheet() {
                     </View>
                   );
                 })}
-              </View>
+              </Rows>
             </>
           ) : null}
         </View>
@@ -433,12 +434,6 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
     },
     pressed: { opacity: 0.5 },
-    entryList: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
     entry: {
       flexDirection: "row",
       alignItems: "center",

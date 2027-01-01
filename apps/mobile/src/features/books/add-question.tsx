@@ -6,6 +6,7 @@ import { getBook } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useCard } from "../shell/card.ts";
 import { titleFont } from "../shell/title-font.ts";
 import type { BookMatch } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
@@ -27,6 +28,7 @@ export function KnownBook({
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const format = useFormat();
+  const card = useCard();
   const book = useLocalData((db) => getBook(db, bookId));
 
   return (
@@ -37,7 +39,7 @@ export function KnownBook({
         </Text>
       )}
       {book && (
-        <View style={styles.card}>
+        <View style={[styles.card, card]}>
           <BookCover
             id={book.id}
             title={book.title}
@@ -110,7 +112,7 @@ export function MatchCard({ match }: { match: BookMatch }) {
     copies.length === 0 && files.length === 0 && !borrowed;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, useCard()]}>
       <BookCover
         id={book.id}
         title={book.title}
@@ -286,10 +288,6 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       gap: 14,
       padding: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.ground,
     },
     cardText: { flex: 1, gap: 2 },
     title: {

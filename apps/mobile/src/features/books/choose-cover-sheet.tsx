@@ -31,6 +31,7 @@ import { BookCover } from "./book-cover.tsx";
 import { coverRequest, sendCover } from "./cover-choice.ts";
 import { type CoverOption, coverOptions } from "./cover-options.ts";
 import { useCoverSources } from "./cover-picker.ts";
+import { Rows } from "./section.tsx";
 import { sourceNames } from "./source-names.ts";
 
 type Listed = Awaited<
@@ -304,7 +305,7 @@ export function ChooseCoverSheet() {
           {covers.error && (
             <Text style={styles.message}>{errorMessage(covers.error)}</Text>
           )}
-          <View style={styles.card}>
+          <Rows>
             <Pressable
               accessibilityRole="button"
               onPress={add(sources.fromCamera)}
@@ -323,7 +324,7 @@ export function ChooseCoverSheet() {
             >
               <Text style={styles.rowLabel}>{t("form.coverFromPhotos")}</Text>
             </Pressable>
-          </View>
+          </Rows>
           {others.length > 0 && (
             <View style={styles.group}>
               <Text style={styles.heading} accessibilityRole="header">
@@ -380,12 +381,6 @@ const themedStyles = themed((colors) =>
       color: colors.inkMuted,
     },
     message: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-    card: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.ground,
-    },
     row: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
     separated: { borderTopWidth: 1, borderTopColor: colors.border },
     pressed: { opacity: 0.5 },

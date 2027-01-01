@@ -16,6 +16,7 @@ import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
+import { useCard } from "../shell/card.ts";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
 
@@ -148,7 +149,7 @@ export function SignInDetailsSheet({
     >
       {notice && <AlertText style={styles.notice}>{notice}</AlertText>}
       <Text style={styles.intro}>{t("detailsIntro")}</Text>
-      <View style={styles.card}>
+      <View style={[styles.card, useCard()]}>
         {rows.map((row) => (
           <View key={row.label} style={styles.detailRow}>
             <Text style={styles.detailLabel}>{row.label}</Text>
@@ -212,10 +213,6 @@ const themedStyles = themed((colors) =>
     card: {
       gap: 12,
       padding: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.ground,
     },
     detailRow: { gap: 2 },
     detailLabel: {

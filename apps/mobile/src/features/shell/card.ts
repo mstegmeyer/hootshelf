@@ -3,10 +3,10 @@ import type { ColorValue } from "react-native";
 import { corners } from "../../theme.ts";
 import { useColors } from "../../use-colors.ts";
 
-/** The screen's own background, as its `contentStyle` says. */
+/** What a card stands on: the screen's `contentStyle`, or the card around it. */
 export const ScreenGround = createContext<ColorValue | undefined>(undefined);
 
-/** The fill that sets a card off from the screen it stands on. */
+/** The fill that sets a card off from what it stands on. */
 export function useCardColor() {
   const colors = useColors();
   return useContext(ScreenGround) === colors.ground

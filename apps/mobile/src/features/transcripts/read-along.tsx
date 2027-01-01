@@ -248,7 +248,7 @@ const themedStyles = themed((colors) =>
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
-      backgroundColor: colors.ground,
+      backgroundColor: colors.surface,
     },
     lines: { flex: 1, paddingHorizontal: 6 },
     // Room below the last line for "Back to the current line".

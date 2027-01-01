@@ -13,6 +13,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { useSession } from "../session/session.ts";
+import { useCard } from "../shell/card.ts";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { saveChange } from "../sync/save-change.ts";
@@ -26,6 +27,7 @@ import { useReadingRefusal } from "./refusal.ts";
 export function ReadFormatSheet() {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const { bookId, readingId } = useLocalSearchParams<{
     bookId: string;
     readingId: string;
@@ -100,7 +102,11 @@ export function ReadFormatSheet() {
               accessibilityRole="button"
               accessibilityLabel={`${name}, ${detail}`}
               onPress={() => choose(value)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.row,
+                card,
+                pressed && styles.pressed,
+              ]}
             >
               <FormatSymbol format={value} size={22} color={colors.inkMuted} />
               <View style={styles.text}>
@@ -125,11 +131,8 @@ const themedStyles = themed((colors) =>
       minHeight: 56,
       paddingHorizontal: 14,
       paddingVertical: 8,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
     },
-    pressed: { backgroundColor: colors.raised },
+    pressed: { opacity: 0.5 },
     text: { flex: 1 },
     name: {
       fontSize: 15,
