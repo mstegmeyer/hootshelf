@@ -26,13 +26,14 @@ books.
 
 ## Places
 
-Places are set up on the Locations page and can be nested as deep as you like
+Places are set up on the Locations page of the web app, or on **Shelves** in the
+phone apps, and can be nested as deep as you like
 (room, shelf, box). A book can have several copies in different places and
 formats, so you always know where to find it.
 
-Click or tap a place on the Locations page to see its books, together with those
+In the web app, click a place on the Locations page to see its books, together with those
 in the places inside it. Its "…" menu renames or moves it, adds a place inside,
-moves all its books and deletes it.
+moves all its books and deletes it. The phone apps have the same on Shelves.
 
 To see whether the books of a place really stand there, see
 [Checking a shelf](Checking-a-Shelf.md).
@@ -72,6 +73,11 @@ that says who has it. Books without a place wait below the rooms, where **Put
 away** asks where they stand; books that you have only as files are at the end,
 under **On your devices**. The search works here too, the filters belong to the
 covers.
+
+Places are kept there too. **Add a shelf** stands at the end of each room and
+**Add a room** below the rooms; the "…" of a room or a shelf renames, moves and
+deletes it, and moves all its books at once. Hold a book to move it somewhere
+else. Moving books also works without a connection.
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen
 book beside the list.

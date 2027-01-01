@@ -40,6 +40,8 @@ Older versions are described on the
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
 - **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
 - **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
+- **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and hold a book to move it.
+- A finished audiobook counts as listening time in your statistics, no longer as pages.
 
 ### Fixed
 
@@ -51,7 +53,7 @@ The app asks less: for ten seconds, "Undo" brings back what you deleted, and one
 
 The new Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
 
-People shows who has which book, and the library shows your shelves.
+People shows who has which book. The library shows your shelves: move books and set up places there.
 
 New colours, calmer cards, and all settings on one page, "You".
 
@@ -61,7 +63,7 @@ Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rüc
 
 Das neue Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
-Die Bibliothek zeigt auch deine Regale, mit jedem Buch an seinem Platz. „Personen“ zeigt, wer welches Buch hat.
+„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben, ruhigere Karten, alle Einstellungen auf Seite „Du“.
 
