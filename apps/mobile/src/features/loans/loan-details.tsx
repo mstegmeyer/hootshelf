@@ -329,7 +329,7 @@ function PersonField({ loan, box }: { loan: LoanItem; box: CardBox }) {
   const refusalMessage = useLoanRefusal("edit");
   const [person, setPerson] = useState<PersonChoice>({ id: loan.contact.id });
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
-  // A name typed and not saved yet.
+  // A name typed and not saved yet. Leaving drops it: half a name is no person.
   const typed = useRef<PersonChoice | null>(null);
   const save = (chosen: PersonChoice) => {
     typed.current = null;
@@ -343,15 +343,6 @@ function PersonField({ loan, box }: { loan: LoanItem; box: CardBox }) {
     if (typed.current) save(typed.current);
     else fields.close(cardKey(box, loan.id), "person");
   };
-  // Only on leaving: a half typed name is no person while the field stands.
-  const latestSave = useRef(save);
-  latestSave.current = save;
-  useEffect(
-    () => () => {
-      if (typed.current) latestSave.current(typed.current);
-    },
-    [],
-  );
   return (
     <View style={styles.stretch}>
       <PersonPicker
