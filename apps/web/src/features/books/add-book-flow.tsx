@@ -9,7 +9,7 @@ import {
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
@@ -133,7 +133,8 @@ async function startReading({ book, reading }: BookMatch) {
 }
 
 // What an attempt that failed has left behind, by book and choice: a second try
-// adds only what is missing. Outside the card, which may be closed in between.
+// adds only what is missing. Outside the card, which may be closed before the
+// attempt ends; once a card that said the failure closes, it is forgotten.
 const madeAlready = new Map<string, unknown>();
 const unanswered = new Set<string>();
 
@@ -194,6 +195,15 @@ export function useAddBook({
   };
 
   const sentTo = useRef("");
+  const isShown = useRef(true);
+  const said = useRef(new Set<string>());
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+      for (const key of said.current) madeAlready.delete(key);
+    };
+  }, []);
   const add = async (request: Save) => {
     // A place still being made counts as chosen.
     const made = current.kind === "library" ? await newPlace.current : null;
@@ -383,14 +393,18 @@ export function useAddBook({
     mutationFn: async (request: Save) => {
       // A new book is started by the request that creates it.
       if (request.kind !== "match") return add(request);
-      const key = `${request.match.book.id} ${current.kind}`;
+      const { kind, locationId, format } = current;
+      const key = `${request.match.book.id} ${kind} ${locationId} ${format}`;
       const result =
         (madeAlready.get(key) as Awaited<ReturnType<typeof add>> | undefined) ??
         (await add(request));
       madeAlready.delete(key);
       if (!start) return result;
       madeAlready.set(key, result);
-      const started = await startReading(request.match);
+      const started = await startReading(request.match).catch((error) => {
+        if (isShown.current) said.current.add(key);
+        throw error;
+      });
       madeAlready.delete(key);
       return {
         ...result,

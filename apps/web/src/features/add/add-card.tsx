@@ -1,10 +1,9 @@
 import {
   addWords,
   fold,
-  isCertainMatch,
-  matchesToChoose,
   todayIso,
   whereItStands,
+  whichBook,
 } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, Plus } from "lucide-react";
@@ -17,6 +16,7 @@ import { Segmented } from "../../components/ui/segmented";
 import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../components/ui/toast";
 import { useAction } from "../../components/ui/use-action";
+import { ApiError } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
 import {
   fromCandidate,
@@ -28,30 +28,15 @@ import { BookCover } from "../books/book-cover";
 import { useBookErrorMessage } from "../books/book-form";
 import { CopyFormatPills } from "../books/copy-dialogs";
 import type { OwnershipKind } from "../books/ownership";
-import type { BookMatch, Candidate } from "../books/queries";
+import type { Candidate } from "../books/queries";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import { GenreSelect } from "../genres/genre-select";
 import { locationsQuery } from "../locations/queries";
 import type { SeriesChoice } from "../series/queries";
 import { SeriesField } from "../series/series-picker";
+import { EditionChoice } from "./edition-choice";
 import { PlaceChooser } from "./place-chooser";
 import { canTakeBack, takeBack } from "./take-back";
-
-/**
- * The library's book a found one is added to, null for a new one, and undefined
- * while only the person can tell which it is.
- */
-export function certainMatch({
-  title,
-  matches,
-}: Candidate): BookMatch | null | undefined {
-  const likely = matchesToChoose(matches);
-  if (likely.length === 0) return null;
-  const [only] = likely;
-  return likely.length === 1 && only && isCertainMatch(title, only)
-    ? only
-    : undefined;
-}
 
 // A card that was closed and opened again must not send its book twice.
 const sending = new Map<string, Promise<Result>>();
@@ -84,7 +69,11 @@ export function AddCard({
   const toast = useToast();
   const queryClient = useQueryClient();
   const errorMessage = useBookErrorMessage();
-  const [match] = useState(() => certainMatch(candidate) ?? null);
+  const [which] = useState(() => whichBook(candidate.title, candidate.matches));
+  const [chosen, setChosen] = useState(which.chosen);
+  const [unchosen, setUnchosen] = useState(false);
+  const choice = useRef<HTMLDivElement>(null);
+  const match = which.likely.find(({ book }) => book.id === chosen) ?? null;
   const [genreId, setGenreId] = useState(candidate.genreId ?? "");
   const [series, setSeries] = useState<SeriesChoice | null>(
     () => fromCandidate(candidate).series,
@@ -116,7 +105,8 @@ export function AddCard({
 
   const flow = useAddBook({
     own,
-    start: reading,
+    // The switch goes away with a book that is read already.
+    start: reading && !keepsStatus(match?.reading ?? null),
     onAdded: () => {},
   });
   const { ownership } = flow;
@@ -214,6 +204,12 @@ export function AddCard({
     errorMessage,
   });
 
+  /** The book that has the ISBN which a new one was refused for. */
+  const takenBy =
+    add.error instanceof ApiError && add.error.code === "isbn_taken"
+      ? add.error.details.bookId
+      : undefined;
+
   const takeItBack = useAction({
     run: async () => {
       if (!added) return;
@@ -234,7 +230,8 @@ export function AddCard({
       {t("add:back")}
     </Button>
   );
-  const standing = whereItStands(match ? [match] : []);
+  const standing =
+    chosen === null ? null : whereItStands(match ? [match] : which.certain);
 
   if (added) {
     return (
@@ -274,7 +271,7 @@ export function AddCard({
 
   const canRead =
     ownership.kind !== "reading-list" && !keepsStatus(match?.reading ?? null);
-  const isNew = match === null;
+  const isNew = chosen === null;
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -321,6 +318,20 @@ export function AddCard({
             </p>
           )}
         </div>
+        {which.unsure && (
+          <div ref={choice}>
+            <EditionChoice
+              candidate={candidate}
+              matches={which.likely}
+              value={chosen}
+              error={unchosen ? t("add:edition.choose") : null}
+              onChoose={(bookId) => {
+                setChosen(bookId);
+                setUnchosen(false);
+              }}
+            />
+          </div>
+        )}
         <Segmented
           kind="choice"
           name="add-whose"
@@ -441,13 +452,21 @@ export function AddCard({
           action={{
             ...add,
             press: () => {
-              if (flow.ready()) add.press();
+              if (chosen === undefined) {
+                setUnchosen(true);
+                choice.current?.querySelector("input")?.focus();
+              } else if (flow.ready()) add.press();
             },
           }}
           words={{ idle: words.idle, done: words.done }}
           className="w-full"
         />
         <ActionReason action={add} />
+        {typeof takenBy === "string" && (
+          <Button variant="ghost" onClick={() => onOpenBook(takenBy)}>
+            {t("books:duplicate.open")}
+          </Button>
+        )}
       </div>
     </div>
   );

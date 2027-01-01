@@ -35,7 +35,7 @@ import {
   PickList,
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
-import { AddCard, certainMatch } from "../add/add-card";
+import { AddCard } from "../add/add-card";
 import { BookCover } from "../books/book-cover";
 import type { Candidate } from "../books/queries";
 import type { LibraryItem } from "../library/queries";
@@ -515,19 +515,7 @@ function Results({
       }
       case "offered": {
         const { candidate } = hit;
-        const choose = () => {
-          // Which of several it is, the old window still asks.
-          if (certainMatch(candidate) !== undefined) {
-            return onCard({ candidate, wish: hit.wish });
-          }
-          onLeave("add");
-          addBook({
-            ...(candidate.isbn13
-              ? { lookupIsbn: candidate.isbn13 }
-              : { title: candidate.title }),
-            own: hit.wish ? "reading-list" : undefined,
-          });
-        };
+        const choose = () => onCard({ candidate, wish: hit.wish });
         // The second row for one ISBN.
         if (hit.isIsbn && hit.wish && !wish) {
           return { label: t("find:toWishlist"), accent: true, choose };
