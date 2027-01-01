@@ -18,7 +18,7 @@ export function RemovedBook({
   children: React.ReactNode;
 }) {
   const { t } = useTranslation("books");
-  const { subscribe, sending } = useHeldDeletions();
+  const { subscribe, sending, messageOf } = useHeldDeletions();
   const held = heldBook(book.id);
   const isSending = useSyncExternalStore(subscribe, () => sending().has(held));
   return (
@@ -26,7 +26,8 @@ export function RemovedBook({
       <HeldRow
         as="div"
         held={held}
-        label={t("copies.removedBook", { title: book.title })}
+        // The same as at the bottom, since this also undoes all that it names.
+        label={messageOf(held)}
         slimClassName="flex-wrap justify-center gap-y-1"
       >
         {null}

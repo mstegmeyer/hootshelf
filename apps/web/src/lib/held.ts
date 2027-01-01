@@ -76,6 +76,7 @@ const pagesUpdated = () =>
 export function createHeldDeletions(queryClient: QueryClient) {
   const store = createHeldStore(browserClock);
   const endsAt = new Map<string, number>();
+  const messages = new Map<string, string | undefined>();
   // A mutation, so that an expired session leads to the sign-in page. Without
   // a connection it fails at once: signing out waits for it.
   const request = new MutationObserver(queryClient, {
@@ -99,7 +100,11 @@ export function createHeldDeletions(queryClient: QueryClient) {
     hold(options: HoldOptions, shown: Shown) {
       const { keys, within, send, refresh, message, errorMessage } = options;
       const end = performance.now() + actionTimes.held;
-      for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
+      for (const key of keys) {
+        if (store.keys().has(key)) continue;
+        endsAt.set(key, end);
+        messages.set(key, message);
+      }
       let closeMessage: (() => void) | undefined;
       // An error passed on would count as a refusal of what just went well.
       const refreshed = () => refresh().catch(reportError);
@@ -148,6 +153,8 @@ export function createHeldDeletions(queryClient: QueryClient) {
     },
     /** How long a held thing can still be taken back. */
     msLeft: (key: HeldKey) => (endsAt.get(key) ?? 0) - performance.now(),
+    /** What the message at the bottom says of a held thing, if it has one. */
+    messageOf: (key: HeldKey) => messages.get(key) ?? "",
   };
 }
 
