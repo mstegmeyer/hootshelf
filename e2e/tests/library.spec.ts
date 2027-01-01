@@ -52,12 +52,11 @@ test("a long one-word title is not cut on its placeholder cover", async ({
   const card = page.getByRole("link", { name: /Buddenbrooks/ });
   await expect.poll(() => coverTitleLines(card)).toBe(1);
 
-  await page.goto("/reading");
-  const reading = page.getByRole("region", { name: "Currently reading" });
-  await expect(reading).toContainText("Buddenbrooks");
-  await expect
-    .poll(() => coverTitleLines(reading.getByRole("listitem")))
-    .toBe(1);
+  await page.goto("/today");
+  const onStage = page
+    .getByRole("region", { name: "Books you are reading" })
+    .getByRole("link", { name: "Buddenbrooks" });
+  await expect.poll(() => coverTitleLines(onStage)).toBe(1);
 });
 
 /** Keeps covers from loading until the returned function is called. */
@@ -145,7 +144,7 @@ test("a cover that was loaded before shows at once", async ({ page }) => {
   await expect(picture).toHaveCSS("opacity", "1");
   await expect.poll(() => fades).toBe(1);
 
-  await open("Loans");
+  await open("People");
   await expect(picture).toHaveCount(0);
   await open("Library");
   await expect(picture).toHaveCSS("opacity", "1");
@@ -190,10 +189,7 @@ function showsInFull(title: Locator) {
   );
 }
 
-test("titles of two lines show in full under the covers", async ({
-  page,
-  isMobile,
-}) => {
+test("titles of two lines show in full under the covers", async ({ page }) => {
   await setupAdmin(page);
   const title = "Fairy Tales and Stories";
   const book = await createBook(page, { title, copy: {} });
@@ -206,17 +202,13 @@ test("titles of two lines show in full under the covers", async ({
   await expect(gridTitle).toHaveText(title);
   await expect.poll(() => showsInFull(gridTitle)).toBe(true);
 
-  await page.goto("/reading");
+  await page.goto("/journal");
+  // The title stands on the cover without a picture too, which comes first.
   const wantTitle = page
-    .getByRole("region", { name: "Want to read" })
-    .getByTitle(title, { exact: true });
-  // On the phone the section is a tab of its own.
-  if (isMobile) {
-    await page
-      .getByRole("group", { name: "Reading lists" })
-      .getByRole("button", { name: "Want to read", exact: true })
-      .click();
-  }
+    .getByRole("region", { name: "What you want to read next" })
+    .getByRole("listitem")
+    .getByText(title, { exact: true })
+    .last();
   await expect(wantTitle).toHaveText(title);
   await expect.poll(() => showsInFull(wantTitle)).toBe(true);
 });
@@ -228,7 +220,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await page.goto("/library");
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Add a book" }).click();
+  await page.getByRole("link", { name: "Add your first book" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
@@ -244,7 +236,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await expect(page.getByText("1 book", { exact: true })).toBeVisible();
 
   // The location is remembered for the next book.
-  await page.getByRole("link", { name: "Add a book" }).click();
+  await page.goto("/library?add=true");
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await expect(dialog.getByLabel("Shelf")).toHaveText(/^Shelf A\s*Home$/);
 });
@@ -1024,9 +1016,9 @@ test("selected books leave the library in one step and stay in the reading histo
   await expect(listed(page)).toHaveText([/Ulysses/]);
   expect(sent).toHaveLength(1);
 
-  await page.goto("/reading");
+  await page.goto("/today");
   await expect(
-    page.getByRole("region", { name: "Currently reading" }),
+    page.getByRole("region", { name: "Books you are reading" }),
   ).toContainText("Emma");
 });
 
@@ -1269,13 +1261,22 @@ test("a removed book is not suggested, lent or wanted any more", async ({
   await expect(page.getByText("No books match")).toBeVisible();
   await expect(link).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Currently reading" }),
+    page.getByRole("heading", { name: "No book is open" }),
+  ).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: `Start: ${potter}` }),
+  ).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(
+    page.getByText("What would you like to read next?"),
   ).toBeVisible();
   await expect(link).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Loans", exact: true }).click();
+  await page.getByRole("link", { name: "People", exact: true }).click();
   await page.getByRole("button", { name: "Lend a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Which book?" });
   await dialog.getByRole("searchbox").fill("harry");

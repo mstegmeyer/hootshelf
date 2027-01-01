@@ -450,8 +450,7 @@ test("entering a taken ISBN by hand refuses it and links to that book", async ({
     isbns: ["9780156001311"],
     copy: { locationId: home.id },
   });
-  await page.goto("/library");
-  await page.getByRole("link", { name: "Add a book" }).click();
+  await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Name of the Rose");
@@ -469,8 +468,7 @@ test("a publication year beyond next year is not accepted by hand", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library");
-  await page.getByRole("link", { name: "Add a book" }).click();
+  await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Far future");
@@ -756,6 +754,14 @@ const libraryBooks = (page: Page) =>
   page.getByRole("list", { name: "Books" }).getByRole("listitem");
 
 /** Removes the book of the page, which has no files to ask about. */
+/** As a link would: Today no longer offers a book that is about to go. */
+async function followTo(page: Page, path: string) {
+  await page.evaluate((path) => {
+    history.pushState(null, "", path);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+}
+
 async function removeBook(page: Page) {
   await bookMenu(page, "Remove from library");
   await expect(page).toHaveURL(/\/library/);
@@ -918,15 +924,15 @@ test("the page of a book that is about to go only offers to undo that", async ({
   await setStatus(page.request, dune.id, "reading");
   // One page of the book lies behind the one it is removed from.
   await page.goto(`/books/${dune.id}`);
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await page.getByRole("link", { name: "Dune" }).first().click();
   await removeBook(page);
 
   const main = page.getByRole("main");
   const undo = main.getByRole("button", { name: /^Undo/ });
   const openAgain = async () => {
-    await page.getByRole("link", { name: "Reading", exact: true }).click();
-    await page.getByRole("link", { name: "Dune" }).first().click();
+    await page.getByRole("link", { name: "Today", exact: true }).click();
+    await followTo(page, `/books/${dune.id}`);
     await expect(page).toHaveURL(new RegExp(dune.id));
   };
   await openAgain();
@@ -964,8 +970,8 @@ test("the page of a book removed with another says so, as its Undo brings both b
     await page.getByRole("link", { name: new RegExp(title) }).click();
     await removeBook(page);
   }
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
-  await page.getByRole("link", { name: "Dune" }).first().click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await followTo(page, `/books/${dune.id}`);
   const main = page.getByRole("main");
   await expect(main).toContainText("Removed 2 books from the library.");
   await main
