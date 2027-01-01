@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NotFoundPage, QueryError } from "../../components/shell/error-states";
+import { EmptyState } from "../../components/shell/page-header";
 import { Sheet } from "../../components/shell/stage";
 import { ApiError } from "../../lib/api";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -41,7 +42,10 @@ export function BookPage() {
   const shown = book ?? knownBook(queryClient, bookId);
   const navigate = useNavigate();
   useDocumentTitle(shown?.title);
-  useRoom(isError && !shown ? null : shown && toneOf(shown.coverUrl));
+  const isNotFound = error instanceof ApiError && error.status === 404;
+  useRoom(
+    isNotFound || (isError && !shown) ? null : shown && toneOf(shown.coverUrl),
+  );
   const [dialog, setDialog] = useState<BookDialog | null>(null);
   const dialogOpenChange = (which: BookDialog) => (open: boolean) =>
     setDialog(open ? which : null);
@@ -54,21 +58,27 @@ export function BookPage() {
   const isGoing = useLastToGo(book) !== undefined;
   const isUploading = useIsUploading(bookId);
 
-  if (error instanceof ApiError && error.status === 404) {
-    return <NotFoundPage />;
+  const toLibrary = (
+    <Link
+      to="/library"
+      search={lastLibraryFilters()}
+      className="mt-2 inline-block font-semibold"
+    >
+      {t("page.backToLibrary")}
+    </Link>
+  );
+  if (isNotFound) {
+    // One that was here and has gone is not a wrong address.
+    if (!book) return <NotFoundPage />;
+    return (
+      <EmptyState>
+        <p>{t("page.notFound")}</p>
+        {toLibrary}
+      </EmptyState>
+    );
   }
   if (isRemoved && shown) {
-    return (
-      <RemovedBook book={shown}>
-        <Link
-          to="/library"
-          search={lastLibraryFilters()}
-          className="mt-2 inline-block font-semibold"
-        >
-          {t("page.backToLibrary")}
-        </Link>
-      </RemovedBook>
-    );
+    return <RemovedBook book={shown}>{toLibrary}</RemovedBook>;
   }
 
   const leave = () =>
