@@ -663,7 +663,12 @@ export function AddCard({
             // A suggested series is only taken by somebody who sees it.
             open={
               startsReading ||
-              Boolean(candidate && fromCandidate(candidate).seriesSuggestion) ||
+              // One a file brings is filled in already.
+              Boolean(
+                !fileSeries &&
+                  candidate &&
+                  fromCandidate(candidate).seriesSuggestion,
+              ) ||
               undefined
             }
           >
