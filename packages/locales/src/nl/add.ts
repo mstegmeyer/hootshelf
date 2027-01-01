@@ -18,7 +18,8 @@ const add = {
     pages_other: "{{count}} pagina’s",
   },
   whose: {
-    ours: "Is van ons",
+    ours_one: "Is van ons",
+    ours_other: "Van ons",
     more: "Nog een exemplaar",
     wishlist: "Verlanglijst",
     is_one: "Dit boek is",
@@ -27,7 +28,8 @@ const add = {
     where_other: "Waar komen ze?",
     without: "Zonder plek",
     elsewhere: "Andere plek",
-    who: "Van wie is het?",
+    who_one: "Van wie is het?",
+    who_other: "Van wie zijn ze?",
     wishHint:
       "Het komt op je verlanglijst, die anderen zien als je haar deelt. Het telt niet als van jou.",
   },

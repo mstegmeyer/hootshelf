@@ -57,7 +57,7 @@ export function Whose({
         options={[
           {
             value: "library",
-            label: t(oneMore ? "whose.more" : "whose.ours"),
+            label: t(oneMore ? "whose.more" : "whose.ours", { count }),
           },
           { value: "borrowed", label: t("books:add.borrowedShort") },
           { value: "reading-list", label: t("whose.wishlist") },
@@ -74,7 +74,7 @@ export function Whose({
       {value.kind === "borrowed" && (
         <>
           <PersonPicker
-            label={t("whose.who")}
+            label={t("whose.who", { count })}
             value={value.person}
             onChange={(person) => onChange({ ...value, person })}
             hop={hop}

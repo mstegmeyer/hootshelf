@@ -70,7 +70,7 @@ export function useDescribeDestination() {
       case "library": {
         const place = locations.find((l) => l.id === destination.locationId);
         return [
-          t("add:whose.ours"),
+          t("add:whose.ours", { count: 1 }),
           place ? formatPath(place.path) : t("add:whose.without"),
           destination.format && t(`books:copies.formats.${destination.format}`),
         ]

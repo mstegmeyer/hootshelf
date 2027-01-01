@@ -18,7 +18,8 @@ const add = {
     pages_other: "{{count}} pages",
   },
   whose: {
-    ours: "Il est à nous",
+    ours_one: "Il est à nous",
+    ours_other: "À nous",
     more: "Un exemplaire de plus",
     wishlist: "Liste de souhaits",
     is_one: "Ce livre est",
@@ -27,7 +28,8 @@ const add = {
     where_other: "Où vont-ils ?",
     without: "Sans lieu",
     elsewhere: "Autre lieu",
-    who: "À qui est-il ?",
+    who_one: "À qui est-il ?",
+    who_other: "À qui sont-ils ?",
     wishHint:
       "Il va sur votre liste de souhaits, que les autres voient si vous la partagez. Il ne compte pas comme le vôtre.",
   },
