@@ -111,7 +111,7 @@ function Mark({ mark }: { mark: CoverMark }) {
     <View style={[markStyles.mark, late && markStyles.late]}>
       {mark.kind === "lent" && (
         <PlatformSymbol
-          name="hand.raised.fill"
+          name="arrow.left.arrow.right"
           size={14}
           color={color}
           contain

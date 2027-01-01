@@ -67,8 +67,7 @@ const androidSymbols = {
   heart: "favorite",
   shippingbox: "package_2",
   "hand.raised": "privacy_tip",
-  // The nearest to a hand that holds something which iOS has.
-  "hand.raised.fill": "front_hand",
+  "arrow.left.arrow.right": "swap_horiz",
   "slider.horizontal.3": "tune",
   "rectangle.portrait.and.arrow.right": "logout",
   "line.3.horizontal": "drag_handle",
