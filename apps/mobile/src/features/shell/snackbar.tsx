@@ -1,4 +1,3 @@
-import { actionTimes } from "@hootshelf/core";
 import {
   type Dispatch,
   type ReactNode,
@@ -27,13 +26,18 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
 import { Ring } from "./ring.tsx";
 import { useScreenReader } from "./screen-reader.ts";
+import { snackMs } from "./snack-time.ts";
 import { PlatformSymbol } from "./symbol.tsx";
+import { afterActive, whenActive } from "./while-active.ts";
 
 export type Snack = {
   message: string;
   /** A button beside the message, such as Undo; pressing it closes the snackbar. */
   action?: { label: string; onPress: () => void };
-  /** How long the action is on offer, which a ring in its button shows. */
+  /**
+   * How long the action is on offer, which a ring in its button shows; an
+   * error stays longer if it takes longer to read.
+   */
   undoMs?: number;
   /** Something failed. */
   tone?: "error";
@@ -70,8 +74,9 @@ let present: ((snack: Snack) => () => void) | undefined;
 
 /**
  * Shows a short message above the tab bar and the mini player, in place of
- * the one shown before, as long as its undo is on offer or for six seconds;
- * while a screen reader is on it stays until dismissed. Returns a function
+ * the one shown before, as long as its undo is on offer or for six seconds,
+ * longer when it says more; only the time counts in which the app is in front.
+ * While a screen reader is on it stays until dismissed. Returns a function
  * that closes this message earlier, and does nothing once it is gone.
  */
 export function showSnackbar(snack: Snack): () => void {
@@ -169,17 +174,23 @@ function Message({
   const wrapped =
     useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
 
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(snack.message);
-  }, [snack]);
+  useEffect(
+    () =>
+      whenActive(() =>
+        AccessibilityInfo.announceForAccessibility(snack.message),
+      ),
+    [snack],
+  );
 
+  // Less than at first after the app was away.
+  const [msLeft, setMsLeft] = useState(() => snackMs(snack));
   useEffect(() => {
     if (leaves || screenReader) return;
-    const timer = setTimeout(
+    return afterActive(
+      snackMs(snack),
       () => setMessages(closing(id)),
-      snack.undoMs ?? actionTimes.undo,
+      setMsLeft,
     );
-    return () => clearTimeout(timer);
   }, [id, snack, leaves, screenReader, setMessages]);
 
   useEffect(() => {
@@ -232,7 +243,11 @@ function Message({
                 label={action.label}
                 color={actionColor}
                 // While a screen reader is on the offer does not run out.
-                endsAfter={screenReader ? undefined : snack.undoMs}
+                endsAfter={
+                  screenReader || snack.undoMs === undefined
+                    ? undefined
+                    : msLeft
+                }
                 onPress={() => {
                   if (leaves) return;
                   close();
@@ -275,7 +290,7 @@ function SnackButton({
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
       {endsAfter !== undefined && (
-        <Ring phase="undo" ms={endsAfter} color={color} />
+        <Ring key={endsAfter} phase="undo" ms={endsAfter} color={color} />
       )}
       <Text style={[styles.buttonLabel, { color }]}>{label}</Text>
     </Pressable>

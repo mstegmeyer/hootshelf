@@ -14,6 +14,7 @@ import { clock } from "../shell/clock.ts";
 import { feel } from "../shell/feel.ts";
 import { isScreenReaderOn } from "../shell/screen-reader.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
+import { whenActive } from "../shell/while-active.ts";
 
 export type HeldKind =
   | "loan"
@@ -128,16 +129,6 @@ async function request(send: () => Promise<unknown>, answeredLate: () => void) {
   }
 }
 
-/** What is sent on leaving the app fails while nobody can see why. */
-function whenActive(tell: () => void) {
-  if (AppState.currentState === "active") return tell();
-  const subscription = AppState.addEventListener("change", (state) => {
-    if (state !== "active") return;
-    subscription.remove();
-    tell();
-  });
-}
-
 function undo(...keys: HeldKey[]) {
   const back = keys.filter((key) => store.undo(key));
   if (back.length === 0) return;
@@ -179,6 +170,7 @@ function hold(
       await pagesUpdated();
     },
     failed: (error) => {
+      // What is sent on leaving the app fails while nobody is there to feel it.
       whenActive(() => {
         feel("failed");
         const reason = (errorMessage ?? words.errorMessage)(error);
