@@ -24,17 +24,17 @@ export function LibraryLines({ q }: { q: string }) {
     const timer = setTimeout(() => setAsked(q), typingPauseMs);
     return () => clearTimeout(timer);
   }, [q]);
-  // Unmounted while too short, so no earlier hits come back with new words.
-  if (!offered || !reachable || !lineQuery(q) || !lineQuery(asked)) return null;
+  // Never lines of other words than those above them.
+  if (!offered || !reachable || !lineQuery(q) || asked !== q) return null;
   return <Lines q={asked} />;
 }
 
 function Lines({ q }: { q: string }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("transcripts");
-  const { data } = useQuery(linesQuery(q, shown, {}));
+  const { data, isPlaceholderData } = useQuery(linesQuery(q, shown, {}));
   // An error stays silent: the search for books does not depend on it.
-  if (!data || data.items.length === 0) return null;
+  if (!data || isPlaceholderData || data.items.length === 0) return null;
   return (
     <View style={styles.lines}>
       <Text accessibilityRole="header" style={styles.heading}>

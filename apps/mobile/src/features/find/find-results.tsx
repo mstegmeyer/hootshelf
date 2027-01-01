@@ -14,12 +14,12 @@ import { type Candidate, useAddBook } from "../books/add-book-flow.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { heldBook } from "../books/removal.ts";
 import { setLibraryText } from "../library/library-query.ts";
-import { KeepForLater } from "../scan/offline-isbn.tsx";
+import { KeepForLater, KnownOffline } from "../scan/offline-isbn.tsx";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAnnounce } from "../shell/announce.tsx";
-import { openBook, openLibrary, rootPath } from "../shell/chosen-book.ts";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { largeTextScale } from "../shell/layout.ts";
 import { useHeld } from "../sync/held.ts";
@@ -114,7 +114,6 @@ export function FindResults({ q }: { q: string }) {
           ))}
         </View>
       )}
-      <LibraryLines q={q} />
       {!reachable && (
         <View style={styles.section}>
           <Text style={styles.note}>{t("offline")}</Text>
@@ -156,6 +155,8 @@ export function FindResults({ q }: { q: string }) {
         </View>
       )}
       {nothing && <Nothing q={q} />}
+      {/* Last, because they come late and would push what is above them. */}
+      <LibraryLines q={q} />
     </>
   );
 }
@@ -229,15 +230,7 @@ function KeepIsbn({ isbn13 }: { isbn13: string }) {
   );
   const own = useLocalData((db) => bookIdForIsbn(db, isbn13));
   if (kept) return <Text style={styles.note}>{t("listed")}</Text>;
-  // A book of the wishlist, which the search of the own books leaves out.
-  if (own) {
-    return (
-      <TextButton
-        label={t("yours")}
-        onPress={() => openBook(rootPath.find, own)}
-      />
-    );
-  }
+  if (own) return <KnownOffline bookId={own} />;
   return (
     <KeepForLater
       isbn13={isbn13}
