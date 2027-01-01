@@ -84,7 +84,7 @@ export function EditInPlace({
           setDraft(value);
         }}
         className={cn(
-          "-mx-1 max-w-full cursor-text rounded-lg px-1 text-left [overflow-wrap:anywhere] hover:bg-chip",
+          "max-w-full cursor-text rounded-lg text-left break-words hover:bg-chip",
           className,
         )}
       >
@@ -109,7 +109,7 @@ export function EditInPlace({
         // biome-ignore lint/a11y/noAutofocus: it takes the place of what was pressed
         autoFocus
         onFocus={(event) => event.currentTarget.select()}
-        className="-mx-1 w-full min-w-0 rounded-lg border border-control bg-surface px-1"
+        className="w-full min-w-0 rounded-lg border border-control bg-surface px-1"
       />
       <span id={errorId} className="block font-sans text-sm">
         <FormError>{error}</FormError>
