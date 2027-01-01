@@ -333,11 +333,20 @@ function Player({
               </View>
               {bookmarks.offered && (
                 <IconButton
-                  symbol={bookmarks.justSet ? "bookmark.fill" : "bookmark"}
+                  // While a note is typed, it only closes the field.
+                  symbol={
+                    note
+                      ? "checkmark"
+                      : bookmarks.justSet
+                        ? "bookmark.fill"
+                        : "bookmark"
+                  }
                   label={
-                    bookmarks.justSet
-                      ? t("marks:removeBookmark")
-                      : t("marks:bookmarkMoment")
+                    note
+                      ? t("marks:done")
+                      : bookmarks.justSet
+                        ? t("marks:removeBookmark")
+                        : t("marks:bookmarkMoment")
                   }
                   size={24}
                   onPress={bookmarks.toggle}
