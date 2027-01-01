@@ -301,6 +301,38 @@
 }
 
 /*
+ * From one page to the next: the old page fades away over the new one
+ * (`page-transition.ts`), and the cover that was pressed moves to its place
+ * there (`travelling-cover.ts`), both below the bars at the edges.
+ */
+::view-transition {
+  clip-path: inset(env(safe-area-inset-top) 0 var(--bars));
+  pointer-events: none;
+}
+:root[data-arrived] {
+  view-transition-name: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--d-quick);
+}
+::view-transition-group(book-cover) {
+  animation-duration: var(--d-snap);
+  animation-timing-function: var(--ease-snap);
+}
+[data-travelling] {
+  view-transition-name: book-cover;
+}
+/*
+ * A window that closes with its page fades with the picture of that page. Taken
+ * out of it, the page would light up for a moment first.
+ */
+:root[data-arrived]:active-view-transition [data-leaving] {
+  display: none;
+}
+
+/*
  * Whatever moves or changes its size is there at once; fades stay, and so does
  * the ring of a button at work. Not 0, at which a transition has no end that
  * anything could wait for.
@@ -318,6 +350,10 @@
     --animate-sheet-in: fade-in var(--d-quick);
     --animate-sheet-out: fade-out var(--d-quick) forwards;
     --animate-menu-in: fade-in var(--d-quick);
+  }
+  /* Fades with its page. */
+  [data-travelling] {
+    view-transition-name: none;
   }
 }
 

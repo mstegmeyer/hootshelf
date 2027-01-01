@@ -6,6 +6,7 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { FormatIcon } from "../books/format-icon";
 import { StatusLine } from "../books/status-line";
+import { travelTo } from "../books/travelling-cover";
 import type { LibraryItem } from "./queries";
 import { markOpenedFromLibrary } from "./return-to-library";
 import type { SeriesEntry } from "./series-gaps";
@@ -27,9 +28,10 @@ function BookLink({
     <Link
       to="/books/$bookId"
       params={{ bookId: item.id }}
-      onClick={() =>
-        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index)
-      }
+      onClick={({ currentTarget }) => {
+        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index);
+        travelTo(item.id, currentTarget);
+      }}
       className={className}
     >
       {children}
@@ -139,6 +141,7 @@ export function BookGrid({
                 authors={item.authors}
                 imageUrl={item.thumbnailUrl}
                 size="grid"
+                travels
               >
                 {item.reading?.status === "read" && (
                   <span className="absolute top-1.5 right-1.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-on-accent md:top-2 md:right-2 md:size-[22px]">
@@ -309,6 +312,7 @@ export function BookList({
                       authors={item.authors}
                       imageUrl={item.thumbnailUrl}
                       size="spine"
+                      travels
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-semibold">

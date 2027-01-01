@@ -17,6 +17,7 @@ Older versions are described on the
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Web app:** drag the bar or type the number to update the page you have reached, and take it back with Undo.
+- **Web app:** a book's cover moves from the library to its page and back, and the page shows at once what is already known.
 
 ## 1.2.1
 

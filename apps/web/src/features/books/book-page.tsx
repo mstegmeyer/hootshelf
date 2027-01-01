@@ -270,6 +270,7 @@ function BookHeader({
               "right-1.5 bottom-1.5 size-8 md:right-2 md:bottom-2 md:size-11",
               isGoing && "invisible",
             )}
+            travels={shown.id}
           >
             <BookCover
               id={shown.id}

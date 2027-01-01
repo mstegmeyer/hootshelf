@@ -637,6 +637,7 @@ export function PlayerBar() {
   return (
     <section
       aria-label={t("player.region")}
+      data-bar
       className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
     >
       <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />

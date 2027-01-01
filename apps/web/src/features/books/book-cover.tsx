@@ -130,6 +130,7 @@ export function BookCover({
   imageUrl,
   smallUrl = null,
   size,
+  travels = false,
   className,
   children,
 }: {
@@ -140,6 +141,8 @@ export function BookCover({
   /** The same picture as the lists show it, which is often there already. */
   smallUrl?: string | null;
   size: keyof typeof sizes;
+  /** Moves to the book's page and back when its link calls `travelTo`. */
+  travels?: boolean;
   className?: string;
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
@@ -156,6 +159,7 @@ export function BookCover({
         className,
       )}
       style={{ background: placeColor(id, firstUrl) }}
+      data-travels={travels ? id : undefined}
     >
       {firstUrl ? (
         <>
