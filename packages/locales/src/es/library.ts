@@ -105,6 +105,7 @@ export default {
     allOfIt: "Todo",
     check: "Revisar",
     checkNamed: "Revisar este estante: {{name}}",
+    continueNamed: "Continuar la revisión: {{name}}, {{progress}}",
     hasIt: "Lo tiene {{name}}",
     nothingHere: "Aquí todavía no hay nada.",
     withoutPlace: "Sin lugar",

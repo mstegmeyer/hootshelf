@@ -103,6 +103,7 @@ const library = {
     allOfIt: "All of it",
     check: "Check",
     checkNamed: "Check this shelf: {{name}}",
+    continueNamed: "Continue check: {{name}}, {{progress}}",
     hasIt: "{{name}} has it",
     nothingHere: "Nothing stands here yet.",
     withoutPlace: "Without a place",

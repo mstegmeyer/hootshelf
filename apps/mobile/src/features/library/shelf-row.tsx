@@ -131,7 +131,7 @@ function CheckButton({
   return (
     <RowButton
       label={check.total > 0 ? progress : t("shelf-check:continue")}
-      accessibilityLabel={`${t("shelf-check:continue")}: ${name}, ${progress}`}
+      accessibilityLabel={t("shelves.continueNamed", { name, progress })}
       onPress={() =>
         router.push({ pathname: "/shelf-check", params: { id: locationId } })
       }

@@ -104,6 +104,7 @@ export default {
     allOfIt: "Alles",
     check: "Controleren",
     checkNamed: "Deze plank controleren: {{name}}",
+    continueNamed: "Controle hervatten: {{name}}, {{progress}}",
     hasIt: "{{name}} heeft het",
     nothingHere: "Hier staat nog niets.",
     withoutPlace: "Zonder plek",
