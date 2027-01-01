@@ -504,3 +504,102 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
   await scanStep(page);
   await fits("In the app, enter this address:");
 });
+
+test("the name and kind keep still while a password is made", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  const answer = Promise.withResolvers<void>();
+  await page.route("**/account/app-passwords", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await answer.promise;
+    await route.continue();
+  });
+  const card = await connect(page, readerChoice, "E-readers");
+  const name = card.getByLabel("Device or app name");
+  await card.getByRole("button", { name: "Make a password" }).click();
+  await name.focus();
+  await name.press("x");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("KOReader");
+  const other = card.getByRole("radio", { name: "Another with OPDS" });
+  await other.click({ force: true });
+  await expect(other).not.toBeChecked();
+  answer.resolve();
+  await expect(card.locator("code")).toBeVisible();
+});
+
+test("offline, nothing is made that would be sent later", async ({
+  page,
+  context,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  const card = await connect(page, assistantChoice, "Assistants and scripts");
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
+  await context.setOffline(true);
+  await card.getByRole("button", { name: "Make a key" }).click();
+  await expect(card.getByRole("alert")).toHaveText(
+    "The server cannot be reached.",
+  );
+});
+
+test("a key whose answer was lost is listed after all", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  await page.route("**/account/api-keys", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  const card = await connect(page, assistantChoice, "Assistants and scripts");
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
+  await card.getByRole("button", { name: "Make a key" }).click();
+  await expect(connected(page).getByRole("listitem")).toContainText(
+    "Assistant",
+  );
+});
+
+test("a phone signed in before is not taken for the one waited for", async ({
+  page,
+  request,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  await expect(connected(page)).toContainText("Nothing is connected yet.");
+  const res = await request.post("/api/v1/session", {
+    data: { email: admin.email, password: admin.password, token: true },
+  });
+  expect(res.status()).toBe(200);
+  let isDown = true;
+  let failed = 0;
+  await page.route("**/account/phones", (route) => {
+    if (!isDown) return route.continue();
+    failed += 1;
+    return route.abort();
+  });
+  const phone = await scanStep(page);
+  await phone.getByRole("button", { name: "I have it" }).click();
+  await expect.poll(() => failed, { timeout: 15_000 }).toBeGreaterThan(4);
+  const answered = page.waitForResponse("**/account/phones");
+  isDown = false;
+  await answered;
+  await expect(connected(page).getByRole("listitem")).toHaveCount(1);
+  await expect(phone).toContainText("Waiting for the phone");
+  await expect(phone).not.toContainText("Your phone is connected.");
+});
+
+test("a phone that signs in takes over the focus of the button that goes", async ({
+  page,
+  request,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/devices");
+  const phone = await scanStep(page);
+  await phone.getByRole("button", { name: "I have it" }).focus();
+  await request.post("/api/v1/session", {
+    data: { email: admin.email, password: admin.password, token: true },
+  });
+  await expect(phone.getByText("Your phone is connected.")).toBeFocused();
+});

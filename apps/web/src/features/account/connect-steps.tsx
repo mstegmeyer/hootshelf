@@ -78,6 +78,7 @@ function Steps({
   const heading = useRef<HTMLHeadingElement>(null);
   const stepHeadings = useRef<(HTMLHeadingElement | null)[]>([]);
   const shownStep = useRef(step);
+  const success = useRef<HTMLParagraphElement>(null);
   const reached = connected ? 3 : step;
 
   useEffect(() => {
@@ -92,6 +93,13 @@ function Steps({
       stepHeadings.current[step - 1]?.focus();
     }
   }, [step]);
+
+  // A phone may sign in while the focus is on a button that then goes.
+  useEffect(() => {
+    if (connected && document.activeElement === document.body) {
+      success.current?.focus();
+    }
+  }, [connected]);
 
   return (
     <Section
@@ -146,7 +154,11 @@ function Steps({
                 {number === 3 && (
                   <div role="status">
                     {connected ? (
-                      <p className="flex items-center gap-2 font-semibold text-sm">
+                      <p
+                        ref={success}
+                        tabIndex={-1}
+                        className="flex items-center gap-2 font-semibold text-sm"
+                      >
                         <CircleCheck
                           aria-hidden
                           size={20}
@@ -298,12 +310,15 @@ function Choice<T extends string>({
   name,
   value,
   options,
+  locked,
   onChange,
 }: {
   legend: string;
   name: string;
   value: T;
   options: [T, string][];
+  /** While it is sent: it keeps the focus and what was chosen. */
+  locked: boolean;
   onChange: (value: T) => void;
 }) {
   return (
@@ -316,7 +331,10 @@ function Choice<T extends string>({
               type="radio"
               name={name}
               checked={value === option}
-              onChange={() => onChange(option)}
+              aria-disabled={locked || undefined}
+              onChange={() => {
+                if (!locked) onChange(option);
+              }}
               className={radioClass}
             />
             {label}
@@ -355,8 +373,12 @@ export function ReaderSteps({
       unwrap(api.account["app-passwords"].$post({ json: { name } })),
     // The secret must not outlive the steps in the cache.
     gcTime: 0,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords }),
+    // Sent later, nobody would be there to see the secret.
+    networkMode: "always",
+    // Also after a lost answer: it may have been made all the same.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.appPasswords });
+    },
   });
 
   const submit = () => {
@@ -398,6 +420,7 @@ export function ReaderSteps({
               ["koreader", t("koreader")],
               ["opds", t("opds")],
             ]}
+            locked={create.isPending}
             onChange={setDevice}
           />
           <div className="self-stretch">
@@ -406,8 +429,9 @@ export function ReaderSteps({
               value={name}
               onChange={(event) => {
                 setTyped(event.target.value);
-                create.reset();
+                if (create.isError) create.reset();
               }}
+              readOnly={create.isPending}
               maxLength={100}
               pattern=".*\S.*"
               required
@@ -490,8 +514,10 @@ export function AssistantSteps({
     mutationFn: (json: { name: string; access: Access }) =>
       unwrap(api.account["api-keys"].$post({ json })),
     gcTime: 0,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys }),
+    networkMode: "always",
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys });
+    },
   });
 
   const submit = () => {
@@ -536,6 +562,7 @@ export function AssistantSteps({
               ["read", t("account:apiKeyRead")],
               ["write", t("account:apiKeyWrite")],
             ]}
+            locked={create.isPending}
             onChange={setAccess}
           />
           <div className="self-stretch">
@@ -544,8 +571,9 @@ export function AssistantSteps({
               value={name}
               onChange={(event) => {
                 setTyped(event.target.value);
-                create.reset();
+                if (create.isError) create.reset();
               }}
+              readOnly={create.isPending}
               maxLength={100}
               pattern=".*\S.*"
               required
