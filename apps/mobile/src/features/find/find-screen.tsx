@@ -37,6 +37,9 @@ import { FindResults } from "./find-results.tsx";
 import { FindStart } from "./find-start.tsx";
 
 const isAndroid = process.env.EXPO_OS === "android";
+/** iOS keeps an iPhone's search field above the keyboard, over the page. */
+const searchFieldRoom =
+  !isAndroid && !(Platform.OS === "ios" && Platform.isPad) ? 64 : 0;
 
 /** The one field that finds your books and adds new ones. */
 export function FindScreen() {
@@ -165,7 +168,7 @@ function Find() {
         contentContainerStyle={{
           ...readableColumn,
           padding: pageMargin,
-          paddingBottom: 24 + inset,
+          paddingBottom: 24 + inset + (searching ? searchFieldRoom : 0),
           gap: 24,
         }}
       >
