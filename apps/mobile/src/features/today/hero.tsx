@@ -79,15 +79,14 @@ export function Hero({
   // Only the server's address of a cover has its tone.
   const rooms = items.map((each) => roomOf(each.book.thumbnailUrl));
   const still = rooms[index] ?? lightColors.pine;
+  // Not in the style: the compiler lifts a callback without a closure out of
+  // the worklet, and the UI thread cannot call it there.
+  const stops = rooms.map((_, place) => place * pagerStep);
   const colored = useAnimatedStyle(() => ({
     backgroundColor:
       isReduced || rooms.length < 2
         ? still
-        : interpolateColor(
-            x.value,
-            rooms.map((_, place) => place * pagerStep),
-            rooms,
-          ),
+        : interpolateColor(x.value, stops, rooms),
   }));
 
   const onIndex = useCallback(
