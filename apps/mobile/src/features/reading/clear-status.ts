@@ -37,6 +37,9 @@ const isCurrent = (bookId: string, seen: Seen) => {
   return current?.id === seen.id && current.status === seen.status;
 };
 
+const forget = (bookId: string, seen: Seen) =>
+  forgetReading(localDb, getSession().user?.id ?? "", bookId, seen);
+
 /**
  * Clears the status of a book as long as it is the one that was `seen`;
  * resolves to whether the book is still in the library.
@@ -52,7 +55,7 @@ export async function clearStatus(bookId: string, seen: Seen) {
       query: { readingId: seen.id, status: seen.status },
     }),
   );
-  forgetReading(localDb, getSession().user?.id ?? "", bookId, seen);
+  forget(bookId, seen);
   return bookKept;
 }
 
@@ -71,6 +74,10 @@ export async function sendClearing(
       errorCode(error as Error) === "reading_changed" &&
       !isBookWaiting(localDb, bookId);
     if (!isNewer) throw error;
+    // A choice that waits builds on the newer status. Without a connection the
+    // phone only knows that its own is outdated: the choice goes into the queue
+    // then, as in memory it would be lost with the app.
+    if (!(await refresh())) forget(bookId, seen);
   }
 }
 

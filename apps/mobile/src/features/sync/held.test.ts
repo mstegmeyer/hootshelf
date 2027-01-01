@@ -879,6 +879,59 @@ describe("clearing a status", () => {
     expect(h.current()).toMatchObject({ id, status: "want" });
   });
 
+  describe("of which somebody set another one meanwhile", () => {
+    /** The clearing is on its way, and a new status was chosen. */
+    async function setupChosen(status: "want" | "reading") {
+      const h = await setupClearing();
+      h.clear();
+      await h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId: h.bookId },
+        json: { status: "abandoned", date: "2026-11-20" },
+      });
+      const release = Promise.withResolvers<undefined>();
+      h.net.fault = ({ method }) =>
+        method === "DELETE" ? release.promise : undefined;
+      await h.pass(actionTimes.held);
+      expect(h.choose(status)).toBe(false);
+      return { ...h, release: () => release.resolve(undefined) };
+    }
+
+    it("makes the waiting choice as soon as the phone knows that one", async () => {
+      const h = await setupChosen("want");
+      h.release();
+      await answered();
+      expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+      expect(h.current()).toMatchObject({ status: "want" });
+      await h.passAll();
+      expect(await h.serverStatus()).toBe("want");
+    });
+
+    it.each(["want", "reading"] as const)(
+      "keeps the waiting choice of %s in the queue without a connection",
+      async (status) => {
+        const { listRefused, waitingCount } = await import(
+          "../../data/queue-list.ts"
+        );
+        const h = await setupChosen(status);
+        const { fault } = h.net;
+        h.net.fault = (request) =>
+          request.method === "DELETE" ? fault?.(request) : "fail";
+        h.release();
+        await answered();
+        expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+        expect(h.current()).toMatchObject({ status });
+        expect(waitingCount(h.db)).toBe(1);
+
+        h.net.fault = () => undefined;
+        await h.refresh();
+        expect(listRefused(h.db)).toMatchObject([
+          { status, error: { code: "reading_changed" } },
+        ]);
+        expect(h.current()).toMatchObject({ status: "abandoned" });
+      },
+    );
+  });
+
   it("does not bring a cleared finish back when the book is read again", async () => {
     const h = await setupClearing();
     h.queue.finishBook(h.db, h.actor, { bookId: h.bookId, date: "2026-11-20" });
