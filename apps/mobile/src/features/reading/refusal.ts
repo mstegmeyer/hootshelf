@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
 import type { RefusalCode } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 
 /**
@@ -42,6 +42,8 @@ export function useSaveFromList() {
   const refusalMessage = useReadingRefusal();
   return (change: Parameters<typeof saveChange>[0]) => {
     const refused = saveChange(change);
-    if (refused) Alert.alert(refusalMessage(refused));
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
   };
 }

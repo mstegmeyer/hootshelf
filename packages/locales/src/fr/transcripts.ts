@@ -55,9 +55,8 @@ export default {
   tooMany:
     "Voici les {{formatted}} premiers résultats. Ajoutez un mot pour en voir moins.",
   playFrom: "Écouter à partir de {{time}}",
-  outdatedTitle: "Ce livre audio a été remplacé",
-  outdatedText:
-    "Cet appareil a encore l’ancien. Le nouveau se télécharge tout seul en Wi‑Fi une fois le lecteur fermé. Vous pourrez ensuite écouter cette phrase.",
+  outdated:
+    "Ce livre audio a été remplacé. Le nouveau se télécharge tout seul en Wi‑Fi une fois le lecteur fermé. Vous pourrez ensuite écouter cette phrase.",
   readAlong: {
     action: "Transcription",
     close: "Fermer la transcription",

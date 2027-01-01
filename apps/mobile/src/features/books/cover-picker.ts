@@ -7,7 +7,8 @@ import {
   UIImagePickerPreferredAssetRepresentationMode,
 } from "expo-image-picker";
 import { useTranslation } from "react-i18next";
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
+import { showSnackbar } from "../shell/snackbar.tsx";
 
 const options: ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -37,30 +38,31 @@ export function useCoverSources() {
   const takePhoto = async () => {
     const { granted } = await requestCameraPermissionsAsync();
     if (granted) return chosen(await launchCameraAsync(options));
-    Alert.alert(
-      t(
+    showSnackbar({
+      message: t(
         process.env.EXPO_OS === "android"
           ? "form.cameraDeniedAndroid"
           : "form.cameraDenied",
       ),
-      undefined,
-      [
-        { text: t("common:form.cancel"), style: "cancel" },
-        { text: t("scan:openSettings"), onPress: () => Linking.openSettings() },
-      ],
-    );
+      action: {
+        label: t("scan:openSettings"),
+        onPress: () => void Linking.openSettings(),
+      },
+      tone: "error",
+    });
     return null;
   };
 
   const guarded = (choose: () => Promise<string | null>) => () =>
     choose().catch((error: unknown) => {
-      Alert.alert(
-        t(
+      showSnackbar({
+        message: t(
           isCameraMissing(error)
             ? "form.cameraMissing"
             : "common:errors.generic",
         ),
-      );
+        tone: "error",
+      });
       return null;
     });
 

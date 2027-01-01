@@ -4,7 +4,6 @@ import Storage from "expo-sqlite/kv-store";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
 import { listLocations } from "../../data/locations.ts";
 import { lastingContact } from "../../data/queue.ts";
 import { localDb } from "../../local-db.ts";
@@ -17,6 +16,7 @@ import {
   callServer,
   useErrorMessage,
 } from "../server/call.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { type PickedCover, sendCover } from "./cover-choice.ts";
 import { type Ownership, ownershipJson } from "./ownership.tsx";
@@ -189,7 +189,13 @@ export function useAddBook({
         if (cover && "file" in cover) {
           // The book is added by now: failing would have it added twice.
           await sendCover(book.id, cover.file).catch((error) =>
-            Alert.alert(bookErrorMessage(error)),
+            showSnackbar({
+              message: t("add.coverFailed", {
+                title: book.title,
+                reason: bookErrorMessage(error),
+              }),
+              tone: "error",
+            }),
           );
         }
         return { title: book.title, statusKept: false };

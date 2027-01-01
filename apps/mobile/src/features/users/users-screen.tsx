@@ -26,6 +26,7 @@ import { SecondaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { PageScroll } from "../shell/page-scroll.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { type ListedUser, usersKey } from "./listed-user.ts";
@@ -134,18 +135,18 @@ function useUserMenu() {
   const change = async <
     Res extends { ok: boolean; status: number; json(): Promise<unknown> },
   >(
-    title: string,
     request: (api: Api) => Promise<Res>,
   ) => {
     try {
       await callServer(request);
     } catch (error) {
-      Alert.alert(
-        title,
-        errorCode(error as Error) === "last_admin"
-          ? t("lastAdmin")
-          : errorMessage(error as Error),
-      );
+      showSnackbar({
+        message:
+          errorCode(error as Error) === "last_admin"
+            ? t("lastAdmin")
+            : errorMessage(error as Error),
+        tone: "error",
+      });
       return;
     }
     await queryClient.invalidateQueries({ queryKey: usersKey });
@@ -193,7 +194,7 @@ function useUserMenu() {
               t(`${roleKey}Text`, { name: user.name }),
               t(roleKey),
               () =>
-                change(t(`${roleKey}Title`, { name: user.name }), (api) =>
+                change((api) =>
                   api.users[":id"].role.$put({
                     param: { id: user.id },
                     json: { role },
@@ -211,7 +212,7 @@ function useUserMenu() {
               t("removeText", { name: user.name }),
               t("removeSubmit"),
               () =>
-                change(t("removeTitle", { name: user.name }), (api) =>
+                change((api) =>
                   api.users[":id"].$delete({ param: { id: user.id } }),
                 ),
               true,

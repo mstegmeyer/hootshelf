@@ -28,6 +28,7 @@ import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -111,23 +112,24 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
       await refresh();
     },
     onSuccess: close,
-    // Save is in the navigation bar, away from most fields, so the answer
-    // comes as an alert where an inline message could be scrolled away.
+    // Save is in the navigation bar, away from most fields, where an inline
+    // message could be scrolled away.
     onError: (error) => {
       if (error instanceof ApiError && error.code === "isbn_taken") {
         const otherBookId = String(error.details.bookId);
-        Alert.alert(bookErrorMessage(error), undefined, [
-          { text: t("add.close"), style: "cancel" },
-          {
-            text: t("edit.openOther"),
+        showSnackbar({
+          message: bookErrorMessage(error),
+          action: {
+            label: t("edit.openOther"),
             onPress: () => {
               close();
               openBook(from, otherBookId);
             },
           },
-        ]);
+          tone: "error",
+        });
       } else {
-        Alert.alert(bookErrorMessage(error));
+        showSnackbar({ message: bookErrorMessage(error), tone: "error" });
       }
     },
   });
@@ -141,13 +143,15 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     },
     onError: (error) => {
       const code = errorCode(error);
-      Alert.alert(
-        code === "metadata_not_found"
-          ? t("update.notFound")
-          : code === "metadata_unavailable"
-            ? t("lookup.unavailable")
-            : errorMessage(error),
-      );
+      showSnackbar({
+        message:
+          code === "metadata_not_found"
+            ? t("update.notFound")
+            : code === "metadata_unavailable"
+              ? t("lookup.unavailable")
+              : errorMessage(error),
+        tone: "error",
+      });
     },
   });
   // It replaces what people may have corrected by hand. The sheet closes, as

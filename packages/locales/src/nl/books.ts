@@ -83,7 +83,6 @@ export default {
     open: "Openen",
     statusKept:
       "Je had al een leesstatus voor “{{title}}”. Die is niet gewijzigd.",
-    close: "Sluiten",
   },
   lookup: {
     searching: "De catalogi worden doorzocht…",

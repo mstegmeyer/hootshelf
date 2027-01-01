@@ -53,9 +53,8 @@ const transcripts = {
   typeMore: "Type at least three letters.",
   tooMany: "These are the first {{formatted}}. Add a word to see fewer.",
   playFrom: "Play from {{time}}",
-  outdatedTitle: "This audiobook was replaced",
-  outdatedText:
-    "This device still has the old one. The new one downloads by itself on Wi‑Fi once the player is closed. After that you can play this line.",
+  outdated:
+    "This audiobook was replaced. The new one downloads by itself on Wi‑Fi once the player is closed. After that you can play this line.",
   readAlong: {
     action: "Transcript",
     close: "Close the transcript",

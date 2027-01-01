@@ -83,7 +83,6 @@ export default {
     open: "Abrir",
     statusKept:
       "Ya tenías un estado de lectura para “{{title}}”, así que se dejó como estaba.",
-    close: "Cerrar",
   },
   lookup: {
     searching: "Buscando en los catálogos…",

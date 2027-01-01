@@ -85,7 +85,6 @@ export default {
     open: "Apri",
     statusKept:
       "Per “{{title}}” avevi già uno stato di lettura, che è rimasto com’era.",
-    close: "Chiudi",
   },
   lookup: {
     searching: "Ricerca nei cataloghi…",

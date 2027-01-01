@@ -83,7 +83,6 @@ export default {
     open: "Ouvrir",
     statusKept:
       "Vous aviez déjà un statut de lecture pour « {{title}} ». Il reste inchangé.",
-    close: "Fermer",
   },
   lookup: {
     searching: "Recherche dans les catalogues…",
