@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import {
+  SafeAreaInsetsContext,
   SafeAreaProvider,
   useSafeAreaFrame,
   useSafeAreaInsets,
@@ -31,6 +32,8 @@ import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 const isPad = Platform.OS === "ios" && Platform.isPad;
 
 type Sides = { left: number; right: number };
+
+const WindowSides = createContext<Sides>({ left: 0, right: 0 });
 
 const SheetSides = createContext<Sides>({ left: 0, right: 0 });
 const CardHeight = createContext(0);
@@ -53,7 +56,7 @@ export function sideSpace({
   children: ReactElement;
 }): ReactElement {
   // The tab bar belongs at the side; the stack in each tab spaces its pages.
-  if (route.name === "(tabs)") return children;
+  if (route.name === "(tabs)") return <Window>{children}</Window>;
   switch (options.presentation) {
     // The reader and the scanners fill the window and place their controls.
     case "fullScreenModal":
@@ -77,6 +80,30 @@ export function sideSpace({
         </ScreenGround.Provider>
       );
   }
+}
+
+function Window({ children }: { children: ReactNode }) {
+  return (
+    <WindowSides.Provider value={useSafeAreaInsets()}>
+      {children}
+    </WindowSides.Provider>
+  );
+}
+
+/**
+ * Goes around a tab's pages. Once the iPhone Duo was folded, iOS tells the
+ * tabs that nothing covers their sides, while the window still knows.
+ */
+export function TabSides({ children }: { children: ReactNode }) {
+  const window = useContext(WindowSides);
+  const insets = useSafeAreaInsets();
+  const left = Math.max(insets.left, window.left);
+  const right = Math.max(insets.right, window.right);
+  return (
+    <SafeAreaInsetsContext.Provider value={{ ...insets, left, right }}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
+  );
 }
 
 /** Whether clock and buttons stand in a bar at the side, as on the iPhone Duo. */
