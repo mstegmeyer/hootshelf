@@ -123,7 +123,7 @@ function Edition({
         checked={checked}
         onChange={onChoose}
       />
-      <BookCover {...cover} size="small" className="w-[104px]" />
+      <BookCover {...cover} size="small" className="aspect-[2/3] h-auto w-[104px]" />
       {facts && <span className="text-[13px] text-ink-muted">{facts}</span>}
       <span className="text-[13px]">{note}</span>
     </label>

@@ -284,7 +284,7 @@ export function AddCard({
             authors={candidate.authors}
             imageUrl={match?.book.thumbnailUrl ?? candidate.coverPreviewUrl}
             size="small"
-            className="w-[120px]"
+            className="aspect-[2/3] h-auto w-[120px]"
           />
           <h2
             ref={heading}

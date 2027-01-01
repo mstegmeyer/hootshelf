@@ -64,6 +64,9 @@ test("several likely books: nothing is chosen, and adding asks first", async ({
   await expect(choices(page).getByRole("radio")).toHaveCount(3);
   await expect(choice(page, /Band 2.*1972.*92 pages/)).not.toBeChecked();
   await expect(choice(page, /It is another book/)).not.toBeChecked();
+  const cover = choices(page).locator("label > :not(input)").first();
+  const { width = 0, height = 0 } = (await cover.boundingBox()) ?? {};
+  expect(height / width).toBeCloseTo(1.5, 1);
 
   await press(page, "Add to your library");
   await expect(
