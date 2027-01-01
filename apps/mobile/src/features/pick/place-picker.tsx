@@ -1,4 +1,4 @@
-import { fold, formatPath } from "@hootshelf/core";
+import { formatPath } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { useLocationError } from "../locations/location-error.ts";
 import { addPlace } from "../locations/place-changes.ts";
 import { NoFold, PlaceTree } from "../locations/place-tree.tsx";
+import { placeNamed } from "../locations/targets.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { ListRow } from "../shell/list-row.tsx";
 import { type PickRequest, placesToPick } from "../shell/picker-handover.ts";
@@ -118,11 +119,8 @@ function NewPlace({
   const parentId = parent?.id ?? null;
   const add = useMutation({
     mutationFn: () => addPlace(name, parentId),
-    onSuccess: onAdded,
   });
-  const taken = places.some(
-    (place) => place.parentId === parentId && fold(place.name) === fold(name),
-  );
+  const taken = placeNamed(places, parentId, name) !== undefined;
   if (taken) return null;
 
   return (
@@ -133,7 +131,9 @@ function NewPlace({
         label={t("addNamed", { name })}
         detail={parent?.name}
         disabled={!reachable || add.isPending}
-        onPress={() => add.mutate()}
+        // Given here and not above: this one is not called once the picker is
+        // gone, where choosing would close the page below it.
+        onPress={() => add.mutate(undefined, { onSuccess: onAdded })}
       />
       {!reachable && <NeedsServerHint />}
       <RefusalText message={add.error ? locationError(add.error) : null} />
