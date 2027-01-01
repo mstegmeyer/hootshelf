@@ -47,9 +47,22 @@ export function CoverPager({
 
   // Only what the finger or a screen reader moves chooses a book.
   const byHand = useSharedValue(false);
+  const isDragged = useSharedValue(false);
+  const choose = (near: number) => {
+    if (near !== index) onIndex(near);
+  };
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       byHand.value = true;
+      isDragged.value = true;
+    },
+    onEndDrag: () => {
+      isDragged.value = false;
+    },
+    // Whatever came or went during the swipe, the book in the middle counts.
+    onMomentumEnd: (event) => {
+      const { near } = pagerPlace(event.contentOffset.x, pagerStep, count);
+      scheduleOnRN(choose, near);
     },
     onScroll: (event) => {
       x.value = event.contentOffset.x;
@@ -59,16 +72,16 @@ export function CoverPager({
     () => pagerPlace(x.value, pagerStep, count).near,
     (near, before) => {
       if (byHand.value && before !== null && near !== before) {
-        scheduleOnRN(onIndex, near);
+        scheduleOnRN(choose, near);
       }
     },
-    [count, onIndex],
+    [count, choose],
   );
 
   // When books come or go, the one in the middle is put there without a move.
   const row = items.map((item) => item.id).join();
   const settle = () => {
-    byHand.value = false;
+    byHand.value = isDragged.value;
     x.value = index * pagerStep;
     scroll.current?.scrollTo({ x: index * pagerStep, animated: false });
   };
