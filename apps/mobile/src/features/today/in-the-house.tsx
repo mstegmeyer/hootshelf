@@ -19,6 +19,9 @@ export function InTheHouse() {
   const userId = useSession().user?.id ?? "";
   const people = useLocalData((db) => houseFaces(db, userId));
   if (people.length === 0) return null;
+  const news = people
+    .flatMap(({ latest }) => latest ?? [])
+    .sort((a, b) => b.day.localeCompare(a.day));
 
   const when = (day: string) =>
     daysBetween(day, today) < 7
@@ -36,23 +39,21 @@ export function InTheHouse() {
         {t("phone-people:house")}
       </Text>
       <Faces people={people} />
-      {people.map(({ user, latest }) =>
-        latest ? (
-          <Text key={user.id} style={styles.line}>
-            {t(
-              latest.kind === "added" && latest.bookCount > 1
-                ? "house.addedMany"
-                : `house.${latest.kind}`,
-              {
-                name: user.name,
-                title: latest.book.title,
-                count: latest.bookCount,
-                when: when(latest.day),
-              },
-            )}
-          </Text>
-        ) : null,
-      )}
+      {news.map((event) => (
+        <Text key={event.user.id} style={styles.line}>
+          {t(
+            event.kind === "added" && event.bookCount > 1
+              ? "house.addedMany"
+              : `house.${event.kind}`,
+            {
+              name: event.user.name,
+              title: event.book.title,
+              count: event.bookCount,
+              when: when(event.day),
+            },
+          )}
+        </Text>
+      ))}
     </View>
   );
 }
