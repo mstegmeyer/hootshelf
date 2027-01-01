@@ -4,6 +4,7 @@ import {
   type BookDetail,
   getBook,
   type LibraryQuery,
+  libraryChoices,
   libraryFacets,
   libraryShelves,
   librarySummary,
@@ -12,6 +13,7 @@ import {
   suggestBooks,
 } from "./library.ts";
 import { applyPull } from "./pull.ts";
+import { readOnce } from "./read-once.ts";
 import { book, type LocalDb } from "./schema.ts";
 import {
   type Api,
@@ -155,6 +157,34 @@ describe("library parity", () => {
       }
     }
   }, 20_000);
+
+  test("the choices count the whole library, and its lent books too", async () => {
+    const { db, admin } = await setup();
+    const { availability, ...facets } = libraryChoices(db, admin.id);
+    expect(facets).toEqual(libraryFacets(db, admin.id));
+    const lent = listLibrary(db, admin.id, { availability: "lent" }).total;
+    expect(lent).toBeGreaterThan(0);
+    expect(availability).toEqual({
+      any: listLibrary(db, admin.id).total,
+      options: [{ value: "lent", count: lent }],
+    });
+  });
+
+  test("the choices leave out the books that are about to go", async () => {
+    const { db, admin } = await setup();
+    const [lent, ...others] = listLibrary(db, admin.id, {
+      availability: "lent",
+    }).items;
+    if (!lent) throw new Error("the fixture changed");
+    const all = libraryChoices(db, admin.id);
+    const left = libraryChoices(db, admin.id, [lent.id]);
+    for (const key of Object.keys(all) as (keyof typeof all)[]) {
+      expect(left[key].any, key).toBe(all[key].any - 1);
+    }
+    expect(left.availability.options).toEqual(
+      others.length > 0 ? [{ value: "lent", count: others.length }] : [],
+    );
+  });
 
   test("the shelves equal GET /books/shelves for every filter, sort and user", async () => {
     const library = await setup();
@@ -481,6 +511,31 @@ describe("library at the size of a real household", () => {
       return { statements, ms: performance.now() - start };
     };
   }
+
+  test("a tap on a filter reads the list once for all that show it", () => {
+    const small = copyOfSize(30);
+    const large = copyOfSize(5000);
+    const shown = readOnce(listLibrary);
+    const taps: LibraryQuery[] = [
+      { format: "print" },
+      { format: "print", reading: "none" },
+      { format: "ebook", reading: "none" },
+      { availability: "lent" },
+      { genre: "genre-3" },
+      {},
+    ];
+    for (const query of taps) {
+      const list = (db: LocalDb) => shown(db, "user-1", query);
+      const first = large(list);
+      expect(first.statements).toBe(small(list).statements);
+      large(list);
+      expect(large(list).statements).toBe(0);
+      expect(first.ms).toBeLessThan(250);
+    }
+    expect(large((db) => libraryChoices(db, "user-1")).statements).toBe(
+      small((db) => libraryChoices(db, "user-1")).statements,
+    );
+  });
 
   test("answers with a fixed number of statements, quickly", () => {
     const small = copyOfSize(30);

@@ -4,8 +4,9 @@
 // server's own, from packages/queries; the parity tests in library.test.ts
 // compare the answers.
 
+import { facetOf } from "@hootshelf/core";
 import * as queries from "@hootshelf/queries";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import type { InferRequestType, InferResponseType } from "hono/client";
 import type { createApi } from "./api.ts";
 import {
@@ -75,6 +76,32 @@ export const libraryFacets = (
   userId: string,
   query: LibraryQuery = {},
 ): LibraryFacets => queries.libraryFacets(db, source, userId, query);
+
+/**
+ * What the whole library offers to filter by: `libraryFacets` without a filter,
+ * and how many books are lent. Books about to go can be left out.
+ */
+export function libraryChoices(
+  db: LocalDb,
+  userId: string,
+  without: readonly string[] = [],
+) {
+  const facets = queries.libraryFacets(db, source, userId, { without });
+  const lent = db
+    .select({ n: count() })
+    .from(book)
+    .where(
+      queries.libraryWhere(db, source, userId, {
+        availability: "lent",
+        without,
+      }),
+    )
+    .get();
+  return {
+    ...facets,
+    availability: facetOf(facets.genre.any, [["lent", lent?.n ?? 0]]),
+  };
+}
 
 /** As `GET /books/shelves`: where every copy of the matching books stands. */
 export const libraryShelves = (
