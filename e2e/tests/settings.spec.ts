@@ -613,6 +613,52 @@ test("the search leads to the setting and lights it up", async ({ page }) => {
   await expect(key).not.toHaveAttribute("data-lit");
 });
 
+test("a setting chosen without a mouse takes the focus", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const search = page.getByRole("searchbox", { name: "Find a setting" });
+  await search.fill("google");
+  // Not with Tab, which passes links by in WebKit.
+  await page.getByRole("link", { name: /Google Books API key/ }).press("Enter");
+  await expect(page).toHaveURL(/#google-books-key$/);
+  await expect(page.locator("#google-books-key")).toBeFocused();
+
+  await search.fill("password");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/you#/);
+  await expect(
+    page.locator(`[id="${page.url().split("#")[1]}"]`),
+  ).toBeFocused();
+});
+
+test("the search results close on Escape and on a click elsewhere", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/you");
+  const search = page.getByRole("searchbox", { name: "Find a setting" });
+  const result = page.getByRole("link", { name: /Google Books API key/ });
+
+  await search.fill("google");
+  await result.focus();
+  await page.keyboard.press("Escape");
+  await expect(result).toHaveCount(0);
+  await expect(search).toBeFocused();
+
+  await search.fill("google");
+  await expect(result).toBeVisible();
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(result).toHaveCount(0);
+});
+
+test("the search finds the genres when there are none", async ({ page }) => {
+  await setupAdmin(page);
+  await page.route("**/api/v1/genres", (route) => route.fulfill({ json: [] }));
+  await page.goto("/settings/genres");
+  await expect(page.getByRole("list", { name: "Genres" })).toHaveCount(0);
+  await expect(page.locator("#genres")).toHaveCount(1);
+});
+
 test("every setting the search knows is on its page", async ({ page }) => {
   await setupAdmin(page);
   for (const { tab, anchor } of searchIndex) {

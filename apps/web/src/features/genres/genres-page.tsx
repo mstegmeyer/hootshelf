@@ -53,6 +53,7 @@ export function GenresPage() {
   return (
     <>
       <PartHeader
+        anchor="genres"
         title={t("title")}
         actions={<AddGenreDialog onCreated={setSelectedId} />}
       />
@@ -63,7 +64,7 @@ export function GenresPage() {
         <EmptyState>{t("empty")}</EmptyState>
       )}
       {genres.length > 0 && (
-        <div id="genres" className="flex flex-wrap items-start gap-8">
+        <div className="flex flex-wrap items-start gap-8">
           <ul
             aria-label={t("title")}
             className="min-w-0 flex-[999_1_320px] overflow-hidden rounded-xl border border-border bg-surface"
