@@ -368,6 +368,88 @@ describe("time listened", () => {
     expect(result.timePerMonth[5]).toBe(0);
   });
 
+  it("counts a finished audiobook without entries as time, never as pages", async () => {
+    const { call, mara, addBook, readThrough, stats } = await setup();
+    const heard = (bookId: string, endedOn: string) =>
+      readThrough(mara, bookId, "read", endedOn, [], null, "audiobook");
+    // A paper copy at home says nothing about how it was read.
+    const withLength = await addBook(300, true, hours(10));
+    heard(withLength, "2026-01-09");
+    heard(await addBook(300), "2026-02-09");
+    // Entries still count in their own unit.
+    readThrough(
+      mara,
+      await addBook(400, true, hours(10)),
+      "read",
+      "2026-03-09",
+      [
+        ["2026-03-01", 100],
+        ["2026-03-09", { time: hours(10) }],
+      ],
+      null,
+      "audiobook",
+    );
+
+    const result = await stats(2026, mara);
+    expect(result.booksFinished).toBe(3);
+    expect(result.timePerMonth.slice(0, 3)).toEqual([hours(10), 0, hours(7.5)]);
+    expect(result.pagesPerMonth.slice(0, 3)).toEqual([0, 0, 100]);
+    expect(
+      result.listened.map((read: { book: { id: string } }) => read.book.id),
+    ).toContain(withLength);
+    const behind = async (unit: string) =>
+      (await call(`/statistics/read?year=2026&month=1&unit=${unit}`)).body
+        .items;
+    expect(await behind("pages")).toEqual([]);
+    expect(await behind("time")).toMatchObject([{ amount: hours(10) }]);
+  });
+
+  it("counts a finished audiobook as time although finishing stored its last page", async () => {
+    const { call, mara, addBook, readThrough, stats } = await setup();
+    const finishHeard = async (bookId: string, date: string) => {
+      const book = `/reading/books/${bookId}`;
+      await call(`${book}/finish`, "POST", { date });
+      await call(`${book}/review`, "PUT", { format: "audiobook" });
+    };
+    await finishHeard(await addBook(300, true, hours(10)), "2026-01-09");
+    await finishHeard(await addBook(300), "2026-02-09");
+    // What was logged on the way is what was read.
+    readThrough(
+      mara,
+      await addBook(400, true, hours(10)),
+      "read",
+      "2026-03-09",
+      [
+        ["2026-03-01", 100],
+        ["2026-03-09", 400],
+      ],
+      null,
+      "audiobook",
+    );
+
+    // What was heard stays on the day it was heard.
+    readThrough(
+      mara,
+      await addBook(300, true, hours(8)),
+      "read",
+      "2026-05-01",
+      [["2026-04-30", { time: hours(8) }]],
+      null,
+      "audiobook",
+    );
+
+    const result = await stats(2026, mara);
+    expect(result.booksFinished).toBe(4);
+    expect(result.timePerMonth.slice(0, 5)).toEqual([
+      hours(10),
+      0,
+      0,
+      hours(8),
+      0,
+    ]);
+    expect(result.pagesPerMonth.slice(0, 5)).toEqual([0, 0, 400, 0, 0]);
+  });
+
   it("lists a year that only has listening", async () => {
     const { mara, addBook, readThrough, stats } = await setup();
     readThrough(mara, await addBook(null, true, hours(10)), "reading", null, [

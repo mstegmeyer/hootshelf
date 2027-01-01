@@ -107,9 +107,11 @@ type Unit = "pages" | "time";
  * What was read or listened to per date and read-through. Each progress entry counts its
  * stretch in its own unit, from where the previous entry of the same
  * read-through left off (the first from the start); a dated finished read
- * without entries counts the whole book on the finish date, in pages when the
- * book has both totals, unless an audiobook is its only form. Entries without
- * a share count nothing and are not the previous entry.
+ * without entries counts the whole book on the finish date. One that was
+ * listened to counts as time, or nothing when the length is not known; others
+ * count in pages when the book has both totals, unless an audiobook is its
+ * only form. Entries without a share count nothing and are not the previous
+ * entry.
  */
 function reachedByDate(
   entries: {
@@ -125,6 +127,7 @@ function reachedByDate(
     endedOn: string | null;
     pageCount: number | null;
     duration: number | null;
+    format: ReadFormat | null;
     audiobookOnly: boolean;
   }[],
 ) {
@@ -148,8 +151,27 @@ function reachedByDate(
         (a.entry.page ?? 0) - (b.entry.page ?? 0) ||
         (a.entry.time ?? 0) - (b.entry.time ?? 0),
     );
+  // Finishing stores the last page as an entry, before anyone says that the
+  // book was listened to: alone, it is no reading of pages.
+  const heardUntil = new Map(
+    reads
+      .filter(({ format }) => format === "audiobook")
+      .map(({ id, endedOn }) => [id, endedOn]),
+  );
+  const isStoredEnd = ({ entry, share }: (typeof withShare)[number]) =>
+    share === 1 &&
+    entry.page !== null &&
+    heardUntil.get(entry.readingId) === entry.date;
+  const withOthers = new Set(
+    withShare
+      .filter((item) => !isStoredEnd(item))
+      .map(({ entry }) => entry.readingId),
+  );
+  const logged = withShare.filter(
+    (item) => !isStoredEnd(item) || withOthers.has(item.entry.readingId),
+  );
   let previous = { readingId: "", share: 0 };
-  for (const { entry, share } of withShare) {
+  for (const { entry, share } of logged) {
     const from = previous.readingId === entry.readingId ? previous.share : 0;
     const [unit, total, value] =
       entry.page !== null
@@ -164,10 +186,12 @@ function reachedByDate(
     });
     previous = { readingId: entry.readingId, share };
   }
-  const withEntries = new Set(withShare.map(({ entry }) => entry.readingId));
+  const withEntries = new Set(logged.map(({ entry }) => entry.readingId));
   for (const read of reads) {
     if (!read.endedOn || withEntries.has(read.id)) continue;
-    if (read.pageCount && !(read.audiobookOnly && read.duration)) {
+    const wasHeard =
+      read.format === "audiobook" || (read.audiobookOnly && read.duration);
+    if (read.pageCount && !wasHeard) {
       reached.push({
         readingId: read.id,
         date: read.endedOn,
