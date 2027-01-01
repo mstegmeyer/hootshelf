@@ -226,6 +226,8 @@ export function useHoldClearing(
     hold({
       keys: [statusKey(seen), clearingKey(book.id)],
       name: t("book.statusOf", { title: book.title }),
+      // Pressed on the head, far above the row that offers "Undo".
+      message: t("book.cleared"),
       send: () => sendClearing(book.id, seen, onLeave),
       refresh: refreshCopy,
       errorMessage: (error) =>
