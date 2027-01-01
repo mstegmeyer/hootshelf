@@ -45,7 +45,7 @@ const viewKey = "library.view";
 type View = "grid" | "list";
 
 export function LibraryPage() {
-  const { t } = useTranslation("library");
+  const { t } = useTranslation(["library", "common"]);
   useDocumentTitle(t("title"));
   const { data: allSeries = [] } = useQuery(seriesQuery);
   const search = useSearch({ from: "/_app/library" });
@@ -89,6 +89,7 @@ export function LibraryPage() {
 
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = books;
+  const isOffline = books.fetchStatus === "paused";
   useEffect(() => {
     const element = sentinel.current;
     if (!element || !hasNextPage) return;
@@ -120,12 +121,16 @@ export function LibraryPage() {
         title={t("title")}
         subtitle={
           <>
-            {summaryText(
-              t,
-              counts,
-              books.isSuccess && isNarrowed(shownFilters) ? total : undefined,
-            )}
-            {counts.lentOut > 0 && (
+            <span aria-live="polite">
+              {isOffline && t("common:errors.network")}
+            </span>
+            {!isOffline &&
+              summaryText(
+                t,
+                counts,
+                books.isSuccess && isNarrowed(shownFilters) ? total : undefined,
+              )}
+            {!isOffline && counts.lentOut > 0 && (
               <>
                 {" · "}
                 <Link to="/loans" className="underline underline-offset-2">

@@ -635,6 +635,25 @@ test("the move window keeps its books and their place when Back changes the filt
   await expect(toasts(page)).toContainText("Moved 1 book.");
 });
 
+test("the library says that it waits for the server without a connection", async ({
+  page,
+}) => {
+  await bookInEachPlace(page);
+  await page.goto("/library");
+  await expect(listed(page)).toHaveCount(2);
+  const unreachable = page.getByText("The server cannot be reached.");
+  await page.context().setOffline(true);
+  await expect(unreachable).toHaveCount(0);
+  await page.getByRole("searchbox").fill("Dune");
+  await expect(unreachable).toBeVisible();
+  await expect(listed(page)).toHaveCount(2);
+
+  await page.context().setOffline(false);
+  await expect(listed(page)).toHaveText([/Dune/]);
+  await expect(unreachable).toHaveCount(0);
+  await expect(page.getByText("1 of 2 books")).toBeVisible();
+});
+
 test("that nothing was found stays until the next answer is there", async ({
   page,
 }) => {
