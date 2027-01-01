@@ -170,11 +170,9 @@ test.describe("choosing a cover", () => {
     await picker.getByRole("button", { name: "Close" }).click();
     await expect(picker).toBeHidden();
     answer.resolve();
-    await expect(
-      page.getByText(
-        "The cover of “Notes” was not saved. This file is too large.",
-      ),
-    ).toBeVisible();
+    await expect(toasts(page)).toContainText(
+      "The cover of “Notes” was not saved. This file is too large.",
+    );
   });
 
   /** Hands the picture to the element as a drop or a paste would. */

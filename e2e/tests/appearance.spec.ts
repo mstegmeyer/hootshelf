@@ -4,6 +4,7 @@ import { coverTones, toneOf } from "../../packages/core/src/cover-tone.ts";
 import { addFile, createBook, saveCover } from "../catalogue.ts";
 import { edges, expectEdges } from "../edges.ts";
 import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
+import { setStatus } from "../reading.ts";
 
 const light = { ground: "rgb(238, 242, 236)", surface: "rgb(255, 255, 255)" };
 const dark = { ground: "rgb(11, 19, 16)", surface: "rgb(18, 28, 24)" };
@@ -93,9 +94,9 @@ test("Windows contrast mode shows what is chosen", async ({
   test.skip(browserName !== "chromium", "only Windows has it");
   await setupAdmin(page);
   const book = await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Emma", copy: {} });
+  await setStatus(page.request, book.id, "reading");
   await page.emulateMedia({ forcedColors: "active" });
-  await page.goto(`/books/${book.id}`);
-
   await page.goto("/library");
   const segment = page.getByRole("button", { name: "List", exact: true });
   const idle = await pictureOf(segment);
@@ -105,12 +106,8 @@ test("Windows contrast mode shows what is chosen", async ({
     .poll(async () => (await pictureOf(segment)) === idle)
     .toBe(false);
 
-  await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Copy" }).click();
-  const chip = page.getByRole("dialog").getByRole("button", {
-    name: "Paperback",
-  });
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const chip = page.getByRole("button", { name: "Reading", exact: true });
   const unpressed = await pictureOf(chip);
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
