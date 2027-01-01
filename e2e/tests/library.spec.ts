@@ -9,6 +9,7 @@ import {
 } from "../catalogue.ts";
 import {
   bookContents,
+  bookMenu,
   expect,
   rowAction,
   searchInAddress,
@@ -1262,9 +1263,7 @@ test("a removed book is not suggested, lent or wanted any more", async ({
   await expect(suggestions.getByRole("link")).toHaveText([potter]);
 
   await suggestions.getByRole("link").click();
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(page).toHaveURL(/q=harry/);
   await expect(page.getByText("No books match")).toBeVisible();
   await expect(link).toHaveCount(0);

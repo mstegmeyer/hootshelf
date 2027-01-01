@@ -8,20 +8,23 @@ import {
   importAudiobook,
 } from "../catalogue.ts";
 import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
-import { addProgress, finishBook, setStatus, today } from "../reading.ts";
+import {
+  addProgress,
+  chooseStatus,
+  finishBook,
+  setStatus,
+  statusButton,
+  today,
+} from "../reading.ts";
 import { toasts } from "../toast.ts";
 
-const yourReading = (page: Page) =>
-  page.getByRole("region", { name: "Reading", exact: true });
+const yourReading = (page: Page) => page.getByRole("main");
 const moment = (page: Page, title = "Dune") =>
   page.getByRole("dialog", { name: `You finished ${title}` });
 const stage = (page: Page) =>
   page.getByRole("region", { name: "Books you are reading" });
 const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
-const finished = (page: Page) =>
-  yourReading(page).getByRole("button", { name: "Finished", exact: true });
-
 async function readingOf(page: Page, bookId: string) {
   const res = await page.request.get(`/api/v1/reading/books/${bookId}`);
   return (await res.json()).current;
@@ -46,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 
 test("finishing on the book's page opens the moment", async ({ page }) => {
   const book = await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
 
   const window = moment(page);
   await expect(window).toContainText("896 pages since November 3");
@@ -117,7 +120,7 @@ test("a note that cannot be saved is told and comes back", async ({ page }) => {
   await page.route("**/api/v1/reading/books/*/review", (route) =>
     route.fulfill({ status: 500 }),
   );
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const note = window.getByRole("textbox", { name: /^A note about it/ });
   await note.fill("Spice.");
@@ -151,7 +154,7 @@ test("only a book in two forms shows how it was read", async ({ page }) => {
   });
   await setStatus(page.request, book.id, "reading", today(december));
   await page.goto(`/books/${book.id}`);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const forms = moment(page).getByRole("group", {
     name: "How did you read it?",
   });
@@ -163,7 +166,7 @@ test("only a book in two forms shows how it was read", async ({ page }) => {
   await page.keyboard.press("Escape");
   const other = await reading(page, "Emma");
   await page.goto(`/books/${other.id}`);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await expect(moment(page, "Emma")).toBeVisible();
   await expect(
     moment(page, "Emma").getByRole("group", { name: "How did you read it?" }),
@@ -172,7 +175,7 @@ test("only a book in two forms shows how it was read", async ({ page }) => {
 
 test("the day is changed where it stands", async ({ page }) => {
   const book = await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await window.getByRole("button", { name: "Finished today" }).click();
   await page.getByRole("menuitem", { name: "Yesterday" }).click();
@@ -208,7 +211,7 @@ test("not finished yet brings back the page", async ({ page }) => {
   const book = await reading(page);
   await addProgress(page.request, book.id, today(december), 412);
   await page.goto(`/books/${book.id}`);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await press(page, "Not finished yet");
 
   await expect(moment(page)).toBeHidden();
@@ -252,10 +255,8 @@ test("closing keeps the focus in place and starts nothing", async ({
   await setStatus(page.request, next.id, "want");
   const book = await reading(page);
   await page.goto(`/books/${book.id}`);
-  const read = page
-    .getByRole("group", { name: "Reading status" })
-    .getByRole("button", { name: "Read", exact: true });
-  await read.click();
+  const read = statusButton(page);
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await window.getByRole("button", { name: /^Dune Messiah/ }).click();
   for (let i = 0; i < 16; i++) {
@@ -282,7 +283,7 @@ test("a late answer does not open the window over another page", async ({
     await answer.promise;
     await route.continue();
   });
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await page.getByRole("link", { name: "Library" }).first().click();
   await expect(page).toHaveURL(/\/library/);
   answer.resolve();
@@ -297,7 +298,7 @@ test("a book finished earlier is edited without goal and next", async ({
   page,
 }) => {
   const book = await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await press(page, "Done");
   await press(page, "Rating, note, format and dates");
 
@@ -362,9 +363,7 @@ test("undoing Not finished yet sends the day alone, no amount", async ({
   });
   await finishBook(page.request, book.id, today(december));
   await page.goto(`/books/${book.id}`);
-  await yourReading(page)
-    .getByRole("button", { name: "More about your reading status" })
-    .click();
+  await statusButton(page).click();
   await page.getByRole("menuitem", { name: "Not finished yet" }).click();
   const sent = page.waitForRequest("**/api/v1/reading/books/*/finish");
   await toasts(page).getByRole("button", { name: "Undo" }).click();
@@ -442,7 +441,7 @@ test("Not finished yet stays open when the note cannot be saved", async ({
 }) => {
   const book = await open(page);
   await page.route(reviews, (route) => route.fulfill({ status: 500 }));
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await noteField(window).fill("Spice.");
   await window.getByRole("button", { name: "Not finished yet" }).click();
@@ -457,7 +456,7 @@ test("a choice that fails after the window closed is told with the book", async 
   page,
 }) => {
   await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const answer = await hold(page, reviews, "PUT");
   await star(window, 4).check();
@@ -472,7 +471,7 @@ test("two presses that fail go back to what the server has", async ({
   page,
 }) => {
   await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const answer = await hold(page, reviews, "PUT");
   await star(window, 2).check();
@@ -489,7 +488,7 @@ test("a note that was not saved is still there after its message is gone", async
 }) => {
   await open(page);
   await page.route(reviews, (route) => route.fulfill({ status: 500 }));
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await noteField(window).fill("Spice.");
   await done(window).click();
@@ -506,7 +505,7 @@ test("closing the tab sends the note at once, not behind another save", async ({
   page,
 }) => {
   await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const answer = await hold(page, reviews, "PUT");
   await star(window, 4).check();
@@ -526,7 +525,7 @@ test("Done stays in sight, and the note's field grows", async ({
 }) => {
   if (!isMobile) await page.setViewportSize({ width: 1280, height: 720 });
   await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await expect(done(window)).toBeInViewport({ ratio: 1 });
   const height = async () => (await noteField(window).boundingBox())?.height;
@@ -558,7 +557,7 @@ for (const { name, change } of [
     const book = await reading(page);
     await page.goto(`/books/${book.id}`);
     const answer = await hold(page, "**/api/v1/reading/books/*/finish");
-    await finished(page).click();
+    await chooseStatus(page, "Read");
     await page.getByRole("link", { name: "Library" }).first().click();
     await expect(page).toHaveURL(/\/library/);
     answer(200);
@@ -585,7 +584,7 @@ for (const { name, change } of [
 test("Not finished yet works in a window opened again", async ({ page }) => {
   const book = await open(page);
   await page.route(reviews, (route) => route.fulfill({ status: 500 }));
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   await noteField(window).fill("Spice.");
   await done(window).click();
@@ -602,7 +601,7 @@ test("a window opened again while a star is saved shows it", async ({
   page,
 }) => {
   const book = await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const answer = await hold(page, reviews, "PUT");
   await star(window, 4).check();
@@ -623,7 +622,7 @@ test("a next book that cannot be started is said with its title", async ({
   await setStatus(page.request, next.id, "want");
   const book = await reading(page);
   await page.goto(`/books/${book.id}`);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await page.route(`**/api/v1/reading/books/${next.id}`, (route) =>
     route.request().method() === "PUT"
       ? route.fulfill({ status: 500 })
@@ -640,7 +639,7 @@ test("a next book that cannot be started is said with its title", async ({
 
 test("a typed day that cannot be stays with the reason", async ({ page }) => {
   const book = await open(page);
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   const window = moment(page);
   const field = window.locator('input[type="date"]');
   await window.getByRole("button", { name: "Finished today" }).click();
@@ -710,7 +709,7 @@ test("the browser's Back closes the window, keeping what is typed", async ({
   const book = await reading(page);
   await page.goto("/library");
   await page.getByRole("link", { name: /Dune/ }).first().click();
-  await finished(page).click();
+  await chooseStatus(page, "Read");
   await noteField(moment(page)).fill("Spice.");
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);

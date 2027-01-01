@@ -145,3 +145,23 @@ export const closeMoment = (page: Page, title?: string) =>
 
 export const notFinished = (page: Page, title?: string) =>
   moment(page, title).getByRole("button", { name: "Not finished yet" }).click();
+
+/** The button in the head of a book's page that says your status. */
+export const statusButton = (page: Page) =>
+  page.getByRole("button", { name: /^Status: / });
+
+/** Picks a status from the button's menu. */
+export async function chooseStatus(
+  page: Page,
+  name: "Want to read" | "Reading" | "Read" | "Abandoned" | "Read again",
+) {
+  await statusButton(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+export const expectStatus = (page: Page, name: string) =>
+  expect(statusButton(page)).toHaveAccessibleName(`Status: ${name}`);
+
+/** "Undo" under the status button, for a moment after a change. */
+export const statusUndo = (page: Page) =>
+  page.getByRole("button", { name: "Undo: Reading status" });

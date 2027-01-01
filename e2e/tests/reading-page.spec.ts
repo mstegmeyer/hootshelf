@@ -11,6 +11,7 @@ import {
 } from "../fixtures.ts";
 import {
   addProgress,
+  chooseStatus,
   dragEdge,
   finishBook,
   moment,
@@ -137,13 +138,8 @@ test("abandoning a book and picking it up again", async ({
   await setStatus(page.request, book.id, "reading");
   await addProgress(page.request, book.id, today(), 148);
   await page.goto(`/books/${book.id}`);
-  await page
-    .getByRole("group", { name: "Reading status" })
-    .getByRole("button", { name: "Abandoned" })
-    .click();
-  await expect(
-    page.getByRole("region", { name: "Reading", exact: true }),
-  ).toContainText("Stopped on");
+  await chooseStatus(page, "Abandoned");
+  await expect(page.getByRole("main")).toContainText("Stopped today");
 
   await page.goto("/reading");
   await openTab(page, isMobile, "Abandoned");

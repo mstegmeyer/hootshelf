@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
+  editDetails,
   expect,
   openAccountMenu,
   openSettings,
@@ -119,7 +120,7 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   await expectFieldsZoomFree(page);
   await sheet.getByRole("button", { name: "Close" }).click();
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editDetails(page);
   const edit = page.getByRole("dialog", { name: "Edit details" });
   expect(await safeAreasOf(edit)).toEqual(["bottom", "top"]);
   await expectInside(edit);
@@ -334,7 +335,7 @@ test("a button has the height that its place gives it", async ({ page }) => {
       .evaluate((button: HTMLElement) => button.offsetHeight);
 
   await page.goto(`/books/${book.id}`);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await editDetails(page);
   expect(await height("Save")).toBe(52);
 
   await page.goto("/library");

@@ -4,7 +4,7 @@ import type { Frame, Locator, Page } from "@playwright/test";
 import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
-import { finishBook, setStatus } from "../reading.ts";
+import { expectStatus, finishBook, setStatus } from "../reading.ts";
 
 const paragraph = (label: string, repeat: number) =>
   Array.from(
@@ -573,11 +573,7 @@ test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Read", exact: true }),
   ).toHaveCount(1);
-  await expect(
-    page
-      .getByRole("group", { name: "Reading status" })
-      .getByRole("button", { name: "Read", exact: true }),
-  ).toBeVisible();
+  await expectStatus(page, "Read");
 });
 
 /** The section in the reader, whose frame no locator reaches. */

@@ -4,6 +4,7 @@ import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import {
   addToBook,
   bookContents,
+  bookMenu,
   contentsRow,
   editDetails,
   expect,
@@ -294,7 +295,6 @@ test("only the copy removed last takes the book with it", async ({ page }) => {
 
 test("a book that leaves with its last copy cannot be changed until Undo", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
   await setupAdmin(page);
@@ -304,7 +304,7 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await page.goto(`/books/${book.id}`);
   const button = (name: string) =>
     page.getByRole("main").getByRole("button", { name, exact: true });
-  const changes = [button("Add"), button(isMobile ? "Edit" : "Edit details")];
+  const changes = [button("Add"), button("More")];
   const cover = button("Choose cover");
   const rows = bookContents(page).getByRole("listitem");
   const cellarRow = rows.filter({ hasText: "Cellar" });
@@ -349,7 +349,10 @@ test("the last copy stays while an e-book is on its way to the book", async ({
   });
   await page.goto(`/books/${book.id}`);
   const rows = bookContents(page).getByRole("listitem");
-  const removeBook = page.getByRole("button", { name: "Remove from library" });
+  const removeBook = page.getByRole("menuitem", {
+    name: "Remove from library",
+  });
+  const openMenu = page.getByRole("button", { name: "More", exact: true });
   const chooser = page.waitForEvent("filechooser");
   await addToBook(page, "Add e-book");
   await (await chooser).setFiles({
@@ -362,7 +365,9 @@ test("the last copy stays while an e-book is on its way to the book", async ({
     .getByRole("navigation", { name: "Main" })
     .getByText("Uploading");
   await expect(inMenu).toBeVisible();
+  await openMenu.click();
   await expect(removeBook).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await rowAction(page, rows.first(), "Remove this copy");
   await expect(removedCopy(page)).toBeVisible();
@@ -375,7 +380,9 @@ test("the last copy stays while an e-book is on its way to the book", async ({
   arrive.resolve();
   await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
   await expect(inMenu).toBeHidden();
+  await openMenu.click();
   await expect(removeBook).toBeVisible();
+  await page.keyboard.press("Escape");
   await rowAction(page, rows.nth(1), "Remove this copy");
   await expect(removedCopy(page)).toHaveCount(2);
   await expect(removedCopy(page, leavesWithIt)).toHaveCount(0);
@@ -653,11 +660,7 @@ test("a book's language outside the list is kept", async ({ page }) => {
   expect((await saved.json()).language).toBe("gsw");
 });
 
-test("at phone width, Edit opens a menu of the book's edits", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "the menu is the phone's");
+test("the head's menu opens the book's edits", async ({ page }) => {
   await setupAdmin(page);
   const withIsbn = await createBook(page, {
     title: "Der Teepalast",
@@ -667,8 +670,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   const withoutIsbn = await createBook(page, { title: "Notes", copy: {} });
 
   await page.goto(`/books/${withIsbn.id}`);
-  const edit = page.getByRole("button", { name: "Edit", exact: true });
-  await edit.click();
+  await editDetails(page);
   const details = page.getByRole("dialog", { name: "Edit details" });
   await expect(details.getByLabel("Title", { exact: true })).toHaveValue(
     "Der Teepalast",
@@ -676,7 +678,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
 
-  await edit.click();
+  await editDetails(page);
   const load = details.getByRole("button", {
     name: "Load details from the catalogue",
   });
@@ -693,7 +695,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
 
   await page.goto(`/books/${withoutIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  await edit.click();
+  await editDetails(page);
   await expect(details).toBeVisible();
   await expect(load).toHaveCount(0);
 });
@@ -747,9 +749,7 @@ const libraryBooks = (page: Page) =>
 
 /** Removes the book of the page, which has no files to ask about. */
 async function removeBook(page: Page) {
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(page).toHaveURL(/\/library/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }

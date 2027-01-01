@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   admin,
+  bookMenu,
   createMember,
   expect,
   openAccountMenu,
@@ -365,7 +366,7 @@ test("removing the book closes the player without asking for its files", async (
     if (res.status() >= 400) failed.push(`${res.status()} ${res.url()}`);
   });
 
-  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await bookMenu(page, "Remove from library…");
   const dialog = page.getByRole("dialog", {
     name: "Remove this book from the library?",
   });
@@ -385,9 +386,7 @@ test("removing another book leaves the player alone", async ({
   await listen(page);
 
   await page.goto(`/books/${other.id}`);
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(toasts(page)).toContainText("Removed “Emma” from the library");
   // A reload restores the bar only if the player was not closed.
   await page.reload();

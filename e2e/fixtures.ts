@@ -232,13 +232,13 @@ export async function openSettings(page: Page, name: string) {
     .click();
 }
 
-/** "Edit details" from the header, or behind "Edit" on a phone. */
-export async function editDetails(page: Page) {
-  const phone = (page.viewportSize()?.width ?? 1280) < 768;
-  await page
-    .getByRole("button", { name: phone ? "Edit" : "Edit details", exact: true })
-    .click();
+/** Picks from the "…" menu in the head of a book's page. */
+export async function bookMenu(page: Page, item: string | RegExp) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
 }
+
+export const editDetails = (page: Page) => bookMenu(page, "Edit details");
 
 /** "Copies and files" on the book page. */
 export const bookContents = (page: Page) =>

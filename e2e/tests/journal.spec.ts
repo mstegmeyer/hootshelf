@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook, saveCover } from "../catalogue.ts";
 import {
+  bookMenu,
   createMember,
   december,
   expect,
@@ -16,6 +17,7 @@ import {
   rateBook,
   setStatus,
   signIn,
+  statusButton,
   today,
 } from "../reading.ts";
 import { toasts } from "../toast.ts";
@@ -349,7 +351,7 @@ test("a read that is being cleared is not on the shelf, a book that leaves the l
   // The copies go without a question, and both wait ten seconds.
   await page.goto("/journal");
   await shelf(page).getByRole("link", { name: "Dune" }).click();
-  await page.getByRole("button", { name: "More about your reading" }).click();
+  await statusButton(page).click();
   await page.getByRole("menuitem", { name: "Clear status" }).click();
   await page.goBack();
   await expect(booksOn(page)).toHaveCount(2);
@@ -1510,9 +1512,7 @@ test("a stopped book that is being removed is not listed or counted", async ({
   await twoStopped(page);
   await page.goto("/journal?list=stopped");
   await stoppedList(page).getByRole("link", { name: "Dune" }).click();
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.goBack();
   await expect(stoppedList(page).getByRole("listitem")).toHaveCount(1);

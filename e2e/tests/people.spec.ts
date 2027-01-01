@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import {
+  bookMenu,
   createMember,
   december,
   expect,
@@ -886,7 +887,7 @@ test("a book that is being removed is left out", async ({
   const home = section(page, "At home");
   await expect(home.getByText("Reads Dune")).toBeVisible();
   await home.getByRole("link", { name: "Dune", exact: true }).click();
-  await button(page, "Remove from library").click();
+  await bookMenu(page, "Remove from library");
   await expect(toasts(page)).toContainText("Removed “Dune”");
   await page.goBack();
   await expect(page).toHaveURL(/\/people$/);
