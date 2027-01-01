@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { ShowBooks } from "../../../features/library/sort-filter-sheet.tsx";
+import { filterHeights } from "../../../features/library/filter-heights.ts";
 import { TabStack } from "../../../features/shell/tab-stack.tsx";
 import { useColors } from "../../../use-colors.ts";
 
@@ -18,10 +18,8 @@ export default function LibraryLayout() {
           // Its own header would overlap the sheet's content.
           headerShown: false,
           sheetGrabberVisible: true,
-          sheetAllowedDetents: [0.7, 1],
+          sheetAllowedDetents: filterHeights,
           contentStyle: { backgroundColor: colors.surface },
-          unstable_sheetFooter:
-            process.env.EXPO_OS === "android" ? () => <ShowBooks /> : undefined,
         }}
       />
     </TabStack>

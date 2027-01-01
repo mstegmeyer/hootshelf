@@ -7,6 +7,7 @@ import {
 import type { ParamListBase } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  type HostInstance,
   Keyboard,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -103,11 +104,14 @@ function useOnceKeyboardCloses(wanted: boolean) {
 }
 
 /**
- * How much of the scroll view Android's keyboard covers: the app is drawn
- * behind it, and nothing makes room. Once the view ends above the keyboard,
- * the system itself scrolls to the field that is being typed in.
+ * How much of a view Android's keyboard covers, which is to be its bottom
+ * margin: the app is drawn behind the keyboard, and nothing makes room. Once a
+ * scroll view ends above it, the system itself scrolls to the field that is
+ * being typed in.
  */
-export function useCoveredHeight(ref: { current: ScrollViewInstance | null }) {
+export function useCoveredHeight(ref: {
+  current: Pick<HostInstance, "measureInWindow"> | null;
+}) {
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const [covered, setCovered] = useState(0);
   useEffect(() => {

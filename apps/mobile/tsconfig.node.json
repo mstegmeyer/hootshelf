@@ -16,6 +16,8 @@
     "src/features/connect/server.ts",
     "src/features/connect/server.test.ts",
     "src/features/demo/demo.ts",
+    "src/features/library/filter-heights.ts",
+    "src/features/library/filter-heights.test.ts",
     "src/features/library/grid-book-text.ts",
     "src/features/library/grid-book-text.test.ts",
     "src/features/locations/location-handover.ts",

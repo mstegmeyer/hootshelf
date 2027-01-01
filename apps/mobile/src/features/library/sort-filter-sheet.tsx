@@ -1,8 +1,14 @@
 import { findOptions, searchFrom } from "@hootshelf/core";
-import { router } from "expo-router";
-import { useRef, useState } from "react";
+import {
+  type NativeStackNavigationProp,
+  router,
+  useNavigation,
+} from "expo-router";
+import type { ParamListBase } from "expo-router/react-navigation";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  type HostInstance,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -25,6 +31,7 @@ import { ListRow, NoneFound } from "../shell/list-row.tsx";
 import { SearchField } from "../shell/search-field.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
+import { shownShare } from "./filter-heights.ts";
 import {
   chooseSort,
   clearFilters,
@@ -48,14 +55,27 @@ export function SortFilterSheet() {
   const filters = useFilters();
   const sides = useSheetSides(sheetMargin);
   const sort = currentSort(query);
+  const sheet = useRef<HostInstance>(null);
+  const covered = useCoveredHeight(sheet);
+  const maxHeight = `${100 * useShownShare()}%` as const;
   const list = useRef<ScrollViewInstance>(null);
-  const covered = useCoveredHeight(list);
+  // Once more when the list ends above Android's keyboard: until then it may
+  // be too short below the field to go that far. A frame later, because Android
+  // itself then takes the field to the list's end, with its hits out of sight.
+  useEffect(() => {
+    if (covered === 0) return;
+    const frame = requestAnimationFrame(() => showHits(list.current));
+    return () => cancelAnimationFrame(frame);
+  }, [covered]);
 
   return (
-    <View collapsable={false} style={styles.sheet}>
+    <View
+      ref={sheet}
+      collapsable={false}
+      style={[styles.sheet, { maxHeight, marginBottom: covered }]}
+    >
       <ScrollView
         ref={list}
-        style={{ marginBottom: covered }}
         contentContainerStyle={[styles.content, sides]}
         // Or a drag down moves Android's sheet instead of the list.
         nestedScrollEnabled
@@ -104,20 +124,30 @@ export function SortFilterSheet() {
             ))}
           </View>
         </View>
-        {process.env.EXPO_OS === "android" && (
-          // Its foot lies over the end of the list, which needs as much room.
-          <View
-            style={styles.footRoom}
-            pointerEvents="none"
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Foot />
-          </View>
-        )}
       </ScrollView>
-      {process.env.EXPO_OS !== "android" && <ShowBooks />}
+      <ShowBooks hidden={covered > 0} />
     </View>
   );
+}
+
+/**
+ * The share of the sheet that is seen. Android lays a sheet out for its full
+ * height and lets it stand lower by moving it down, its end out of sight.
+ */
+function useShownShare() {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+  const [share, setShare] = useState(() =>
+    process.env.EXPO_OS === "android"
+      ? shownShare({ index: 0, stable: true })
+      : 1,
+  );
+  useEffect(() => {
+    if (process.env.EXPO_OS !== "android") return;
+    return navigation.addListener("sheetDetentChange", ({ data }) =>
+      setShare(shownShare(data)),
+    );
+  }, [navigation]);
+  return share;
 }
 
 /**
@@ -133,31 +163,20 @@ function showHits(list: ScrollViewInstance | null) {
 }
 
 /**
- * The foot of the sheet, which says how many books the filters leave. Android
- * lays the sheet out at its full height, so there it is the stack's
- * `unstable_sheetFooter`, which stays at the edge that is seen and above the
- * keyboard. It does not make way for the keyboard: react-native-screens throws
- * when the footer's height changes while the sheet moves.
+ * The foot of the sheet, which says how many books the filters leave. Its
+ * number is announced also while it is `hidden` to leave the keyboard the room.
  */
-export function ShowBooks() {
-  const label = useShowLabel();
+function ShowBooks({ hidden }: { hidden: boolean }) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("library");
+  const { bottom } = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
+  const count = useShownBooks().length;
+  const label = count > 0 ? t("chips.show", { count }) : t("chips.noneFit");
   const query = useLibraryQuery();
   const [atFirst] = useState(query);
   useAnnounce(query !== atFirst && label);
-  return <Foot />;
-}
-
-function useShowLabel() {
-  const { t } = useTranslation("library");
-  const count = useShownBooks().length;
-  return count > 0 ? t("chips.show", { count }) : t("chips.noneFit");
-}
-
-function Foot() {
-  const styles = useThemed(themedStyles);
-  const label = useShowLabel();
-  const { bottom } = useSafeAreaInsets();
-  const sides = useSheetSides(sheetMargin);
+  if (hidden) return null;
   return (
     <View style={[styles.foot, sides, { paddingBottom: bottom + 12 }]}>
       <PrimaryButton label={label} onPress={() => router.back()} />
@@ -364,8 +383,6 @@ const themedStyles = themed((colors) =>
     foot: {
       ...readableColumn,
       paddingTop: 8,
-      backgroundColor: colors.surface,
     },
-    footRoom: { marginHorizontal: -sheetMargin, opacity: 0 },
   }),
 );
