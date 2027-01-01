@@ -71,6 +71,22 @@ test("the open book's page is logged and the sentence follows", async ({
   );
 });
 
+test("a pace of less than a page a day is not said", async ({ page }) => {
+  const now = await stopClock(page, december);
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Middlemarch",
+    pageCount: 30,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading", "2026-10-01");
+  await addProgress(page.request, book.id, today(now), 20);
+  await page.goto("/today");
+
+  await expect(stage(page)).toContainText(/You finish around \w+ \d+\./);
+  await expect(stage(page)).not.toContainText("a day");
+});
+
 test("another open book is put on the stage and stays there", async ({
   page,
 }) => {

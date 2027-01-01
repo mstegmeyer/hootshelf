@@ -38,4 +38,33 @@ describe("finishEstimate", () => {
   ])("says nothing with %s", (_, change) => {
     expect(finishEstimate({ ...reading, ...change })).toBeNull();
   });
+
+  it("names no pace that rounds to nothing", () => {
+    const slow = {
+      ...reading,
+      startedOn: "2026-11-01",
+      reached: 10,
+      total: 20,
+    };
+    expect(finishEstimate(slow)?.perDay).toBeNull();
+    expect(
+      finishEstimate({
+        ...reading,
+        reached: 200_000,
+        total: 400_000,
+        unit: 60_000,
+      }),
+    ).toEqual({ perDay: null, finishOn: "2026-12-20" });
+  });
+
+  it("rounds the pace to its unit", () => {
+    expect(
+      finishEstimate({
+        ...reading,
+        reached: 900_000,
+        total: 1_800_000,
+        unit: 60_000,
+      })?.perDay,
+    ).toBe(120_000);
+  });
 });

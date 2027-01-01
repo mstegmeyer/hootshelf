@@ -46,6 +46,7 @@ const today = {
     activity_other: "{{count}} things to look at",
   },
   pace: {
+    plain: "You finish around {{date}}.",
     pages_one: "At your {{value}} page a day you finish around {{date}}.",
     pages_other: "At your {{value}} pages a day you finish around {{date}}.",
     time: "At your {{time}} a day you finish around {{date}}.",
