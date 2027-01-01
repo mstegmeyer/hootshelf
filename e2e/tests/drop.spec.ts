@@ -168,7 +168,9 @@ test("a file that says nothing goes with the book chosen in the field", async ({
   expect(await filesOf(page, book.id)).toHaveLength(1);
 });
 
-test("several e-books follow one another", async ({ page }) => {
+test("several e-books follow one another, and closing keeps the rest", async ({
+  page,
+}) => {
   await setupAdmin(page);
   const card = await upload(
     page,
@@ -182,6 +184,12 @@ test("several e-books follow one another", async ({ page }) => {
   await expect(
     card.getByRole("heading", { name: "Foucault's Pendulum" }),
   ).toBeVisible();
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+
+  // The pill opens the card again.
+  await page.getByRole("button", { name: /Which book is it\?/ }).click();
+  await expect(window_(page)).toContainText("With the file");
 });
 
 test("a folder of audio files is one audiobook", async ({ page }) => {

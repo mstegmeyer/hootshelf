@@ -43,10 +43,10 @@ export function AppShell() {
       <ToastProvider>
         <HeldProvider>
           <ActivityAnnouncer />
-          <UploadEffects />
           <TranscriberProvider>
             <FinishProvider>
               <FindProvider>
+                <UploadEffects />
                 <Shell />
               </FindProvider>
             </FinishProvider>
