@@ -159,7 +159,7 @@ export function BookPage({
         {...aboveKeyboard}
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: inset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
       >
         {inPane && <PaneButtons book={book} />}
         {twoColumns ? (
@@ -523,7 +523,7 @@ function RemoveBook({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { padding: 16, paddingBottom: 32, gap: 24 },
+    content: { padding: 16, gap: 24 },
     singleColumn: { ...readableColumn, gap: 24 },
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
     column: { flex: 1, gap: 24 },

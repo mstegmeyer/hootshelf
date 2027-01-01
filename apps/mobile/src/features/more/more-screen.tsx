@@ -207,7 +207,7 @@ export function MoreScreen() {
       <ScrollView
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: inset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -314,7 +314,7 @@ function EntryRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { ...readableColumn, padding: 16, paddingBottom: 32, gap: 16 },
+    content: { ...readableColumn, padding: 16, gap: 16 },
     row: { flexWrap: "nowrap", columnGap: 12, minHeight: 48 },
     // In the icon's place, which it must not change.
     ring: {

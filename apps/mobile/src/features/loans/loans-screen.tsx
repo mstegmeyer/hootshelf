@@ -102,7 +102,7 @@ function LoanLists() {
       <ScrollView
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: inset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -361,7 +361,7 @@ function LoanRow({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { padding: 16, paddingBottom: 32, gap: 24 },
+    content: { padding: 16, gap: 24 },
     summary: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     row: {
       rowGap: 6,

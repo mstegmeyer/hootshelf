@@ -186,7 +186,7 @@ function ReadingLists() {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { padding: 16, paddingBottom: 32, gap: 28 },
+    content: { padding: 16, gap: 28 },
     header: { gap: 12 },
     summary: { gap: 4 },
     subtitle: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },

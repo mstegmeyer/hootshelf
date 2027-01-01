@@ -95,7 +95,7 @@ function HouseholdFeed() {
       <ScrollView
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: inset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -399,7 +399,6 @@ const themedStyles = themed((colors) =>
     content: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom: 32,
       gap: 20,
     },
     nowRow: {
