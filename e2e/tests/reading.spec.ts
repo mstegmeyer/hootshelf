@@ -1001,6 +1001,33 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await expect(entries.getByRole("listitem")).toHaveCount(2);
 });
 
+test("the note opens the entries that were folded just before", async ({
+  page,
+}) => {
+  await openAtPage60(page, today());
+  await yourReading(page)
+    .getByRole("button", { name: "Update progress" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByText("Logged so far").click();
+  await expect(dialog.getByRole("listitem")).toBeVisible();
+
+  // The browser tells of the folding later, when the note is there already.
+  await dialog
+    .getByLabel("I am on page")
+    .evaluate(async (field: HTMLInputElement) => {
+      field.form?.querySelector("summary")?.click();
+      const { set } =
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value") ??
+        {};
+      set?.call(field, "30");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+  await expect(dialog).toContainText("stays your progress");
+  await expect(dialog.getByRole("listitem")).toBeVisible();
+});
+
 test("Enter after the last entry has gone saves nothing", async ({ page }) => {
   await page.clock.install();
   const book = await openBook(page, { pageCount: 300 });

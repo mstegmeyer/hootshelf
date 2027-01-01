@@ -344,8 +344,15 @@ export function ProgressDialog({
               aria-labelledby={`${pageId}-entries`}
               className="group border-border border-y"
             >
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: it is pressed like a button */}
               <summary
                 ref={summary}
+                // The browser tells of it only in a while, by when the note may
+                // have opened the list: `onToggle` would fold that again.
+                onClick={(event) => {
+                  event.preventDefault();
+                  setEntriesOpen(!entriesOpen);
+                }}
                 className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm [&::-webkit-details-marker]:hidden"
               >
                 <span id={`${pageId}-entries`} className="font-semibold">
