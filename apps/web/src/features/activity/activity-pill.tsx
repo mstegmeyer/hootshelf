@@ -23,6 +23,8 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
   if (!shown) return null;
   const { id, kind, title, share, state, reason, open } = shown;
   const more = all.reduce((sum, { waiting }) => sum + waiting, all.length - 1);
+  const percent =
+    state === "running" && share !== null && format.percent(share);
   const className = cn(
     "flex w-full animate-pop items-center text-left font-[560] text-sm leading-[1.3] forced-colors:border",
     looks[variant],
@@ -33,9 +35,7 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
       <span
         className={cn(
           "flex min-w-0 flex-1 flex-col",
-          variant === "bar" &&
-            state !== "failed" &&
-            "flex-row flex-wrap items-baseline gap-x-2",
+          variant === "bar" && "flex-row flex-wrap items-baseline gap-x-2",
         )}
       >
         <span className="max-w-full shrink-0">{t(`${state}.${kind}`)}</span>
@@ -43,26 +43,25 @@ export function ActivityPill({ variant }: { variant: "rail" | "bar" }) {
           className={cn(
             "flex min-w-0 font-medium text-[13px] opacity-86",
             // Below the words where less room than this is left beside them.
-            variant === "bar" && state !== "failed" && "flex-[1_1_6rem]",
+            variant === "bar" && "flex-[1_1_6rem]",
           )}
         >
-          {state === "running" ? (
-            <>
-              {/* A title that is cut off takes the comma with it. */}
-              <span className="truncate">
-                {title}
-                {share !== null && ","}
-              </span>
-              {share !== null && (
-                <span className="shrink-0 whitespace-pre tabular-nums">
-                  {` ${format.percent(share)}`}
-                </span>
-              )}
-            </>
-          ) : (
-            (reason ?? t("open"))
+          {/* A title that is cut off takes the comma with it. */}
+          <span className="truncate">
+            {title}
+            {percent && ","}
+          </span>
+          {percent && (
+            <span className="shrink-0 whitespace-pre tabular-nums">
+              {` ${percent}`}
+            </span>
           )}
         </small>
+        {reason && (
+          <small className="w-full font-medium text-[13px] opacity-86">
+            {reason}
+          </small>
+        )}
       </span>
       {more > 0 && (
         <span className="shrink-0 tabular-nums">

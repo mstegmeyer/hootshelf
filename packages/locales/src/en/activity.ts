@@ -14,7 +14,6 @@ const activity = {
     import: "Import stopped",
     upload: "Upload stopped",
   },
-  open: "Open it",
   more_one: "{{formatted}} more",
   more_other: "{{formatted}} more",
   ebooks_one: "{{formatted}} e-book",

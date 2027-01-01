@@ -218,6 +218,7 @@ test("the menu says that an import has ended, and opens what came of it", async 
   goOn();
 
   const ended = menu.getByRole("button", { name: "Import finished" });
+  await expect(ended).toContainText("1 e-book");
   await ended.click();
   await expect(page.getByText("1 book imported.")).toBeVisible();
   await expect(ended).toBeHidden();

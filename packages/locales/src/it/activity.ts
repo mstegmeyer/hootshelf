@@ -16,7 +16,6 @@ export default {
     import: "Importazione interrotta",
     upload: "Caricamento interrotto",
   },
-  open: "Apri",
   more_one: "{{formatted}} in più",
   more_other: "{{formatted}} in più",
   ebooks_one: "{{formatted}} e-book",

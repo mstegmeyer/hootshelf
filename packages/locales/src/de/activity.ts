@@ -16,7 +16,6 @@ export default {
     import: "Import abgebrochen",
     upload: "Hochladen abgebrochen",
   },
-  open: "Öffnen",
   more_one: "{{formatted}} weiteres",
   more_other: "{{formatted}} weitere",
   ebooks_one: "{{formatted}} E-Book",

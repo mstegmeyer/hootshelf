@@ -96,9 +96,14 @@ async function addAudiobook(
   page: Page,
   audiobookDir: string,
   language: string,
+  { title: name, file } = { title, file: "long.mp3" },
 ) {
-  const book = await createBook(page, { title, language, wantToRead: true });
-  await importAudiobook(page, audiobookDir, title, ["long.mp3"], {
+  const book = await createBook(page, {
+    title: name,
+    language,
+    wantToRead: true,
+  });
+  await importAudiobook(page, audiobookDir, name, [file], {
     attachTo: book.id,
   });
   return book;
@@ -231,7 +236,7 @@ test.describe("on a computer", () => {
 
     // It says so until it is pressed.
     const ready = activity(page, "Transcript ready");
-    await expect(ready).toContainText("Open it");
+    await expect(ready).toContainText(title);
     await ready.click();
     await expect(dialog).toContainText("Made in the browser on");
     await dialog.getByRole("button", { name: "Close" }).click();
@@ -290,6 +295,7 @@ test.describe("on a computer", () => {
     await say(page, { type: "failed", reason: "unreadable" });
 
     const failed = activity(page, "Transcript stopped");
+    await expect(failed).toContainText(title);
     await expect(failed).toContainText(
       "This browser cannot read this audiobook's files.",
     );
@@ -299,6 +305,44 @@ test.describe("on a computer", () => {
     );
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(failed).toBeHidden();
+  });
+
+  test("a transcript that waits to start again no longer counts as stopped", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const first = await addAudiobook(page, audiobookDir, "de");
+    await addAudiobook(page, audiobookDir, "de", {
+      title: "Short Road",
+      file: "01 one.mp3",
+    });
+    const dialog = await openTranscript(page, first.id);
+    await transcribe(dialog).click();
+    await startedWorker(page, 1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const open = async (name: string) => {
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Library", exact: true })
+        .click();
+      await page
+        .getByRole("link", { name: new RegExp(name) })
+        .first()
+        .click();
+      await rowAction(page, contentsRow(page, "Audiobook"), "Add a transcript");
+      await transcribe(dialog).click();
+      await dialog.getByRole("button", { name: "Close" }).click();
+    };
+    await open("Short Road");
+    await say(page, { type: "failed", reason: "unreadable" });
+    await expect(activity(page, "Transcript stopped")).toContainText(title);
+    await open(title);
+    await expect(activity(page, "Transcript stopped")).toBeHidden();
+    const pill = activity(page, "Writing a transcript");
+    await expect(pill).toContainText("Short Road");
+    await expect(pill).toContainText("+1");
   });
 
   test("offers two models and makes a finished transcript anew", async ({

@@ -16,7 +16,6 @@ export default {
     import: "Import afgebroken",
     upload: "Upload afgebroken",
   },
-  open: "Openen",
   more_one: "nog {{formatted}}",
   more_other: "nog {{formatted}}",
   ebooks_one: "{{formatted}} e-book",

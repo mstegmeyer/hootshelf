@@ -61,6 +61,8 @@ const whenAwake = () =>
 
 const rememberedKey = "transcripts.unfinished";
 
+const activityId = ({ fileId }: Book) => `transcript-${fileId}`;
+
 /** Holds the app's one transcriber, so that it goes on whatever page is open. */
 export function TranscriberProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -68,7 +70,7 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<Book>();
   const opener = useRef<Element | null>(null);
   const activityOf = (book: Book) => ({
-    id: `transcript-${book.fileId}`,
+    id: activityId(book),
     kind: "transcript" as const,
     title: book.title,
     share: null,
@@ -80,10 +82,9 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
   });
   const onEnd = useRef((_book: Book, _ending: Ending) => {});
   onEnd.current = (book, ending) => {
-    const activity = activityOf(book);
-    if (ending === "stopped") return activities.remove(activity.id);
+    if (ending === "stopped") return activities.remove(activityId(book));
     activities.set({
-      ...activity,
+      ...activityOf(book),
       state: ending === "finished" ? "done" : "failed",
       reason: endingReason(ending),
     });
@@ -141,6 +142,8 @@ export function TranscriberProvider({ children }: { children: ReactNode }) {
     // So that the browser does not throw the model away when space is short.
     void navigator.storage?.persist();
     await sendRemoval(book.fileId);
+    // It may have to wait now, and how it ended before no longer counts.
+    activities.remove(activityId(book));
     transcriber.start(book);
   };
 
