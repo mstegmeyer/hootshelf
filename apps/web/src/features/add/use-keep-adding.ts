@@ -84,12 +84,16 @@ export function useKeepAdding(isOpen: boolean) {
     said,
     add(adding: Adding, carry: Carried) {
       setCarried(carry);
-      const underWay = current.current.some(
-        (entry) => entry.key === adding.key && entry.state !== "added",
-      );
-      if (underWay) return;
+      const same = current.current.filter((entry) => entry.key === adding.key);
+      if (same.some((entry) => entry.state === "sending")) return;
       const id = ++lastId.current;
-      change((all) => [{ ...adding, id, state: "sending" }, ...all]);
+      change((all) => [
+        { ...adding, id, state: "sending" },
+        // A refused one is tried again with what was chosen now.
+        ...all.filter(
+          (entry) => !(same.includes(entry) && entry.state === "failed"),
+        ),
+      ]);
       void send(id, adding);
     },
     retry(entry: Entry) {

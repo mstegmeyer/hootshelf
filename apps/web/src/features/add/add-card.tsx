@@ -38,6 +38,32 @@ import type { KeepAdding, Result } from "./use-keep-adding";
 // A card that was closed and opened again must not send its book twice.
 const sending = new Map<string, Promise<Result>>();
 
+type Spot = Pick<MouseEvent, "clientX" | "clientY">;
+let secondPress: AbortController | undefined;
+
+/**
+ * The card goes with the press on its button, and the second press of a double
+ * click would land on what lies there then, such as beside the window.
+ */
+function skipSecondPress(first: Spot) {
+  const over = new AbortController();
+  secondPress = over;
+  const skip = (event: MouseEvent) => {
+    const apart = Math.hypot(
+      event.clientX - first.clientX,
+      event.clientY - first.clientY,
+    );
+    if (apart > 10) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const options = { capture: true, signal: over.signal };
+  window.addEventListener("pointerdown", skip, options);
+  window.addEventListener("mousedown", skip, options);
+  window.addEventListener("click", skip, options);
+  setTimeout(() => over.abort(), 400);
+}
+
 /** The one card that adds a found book. */
 export function AddCard({
   candidate,
@@ -94,6 +120,8 @@ export function AddCard({
 
   useEffect(() => {
     isShown.current = true;
+    // The next card's button lies where the last one's did.
+    secondPress?.abort();
     return () => {
       isShown.current = false;
     };
@@ -216,6 +244,7 @@ export function AddCard({
       ? add.error.details.bookId
       : undefined;
 
+  const pressedAt = useRef<Spot>(undefined);
   /** A second click must not go back twice. */
   const left = useRef(false);
   const addAndGoOn = () => {
@@ -244,6 +273,7 @@ export function AddCard({
     // Nothing typed is lost, so going back must not ask.
     flushSync(() => onTyped(false));
     onKept();
+    if (pressedAt.current) skipSecondPress(pressedAt.current);
   };
 
   const takeItBack = useAction({
@@ -480,7 +510,12 @@ export function AddCard({
           </div>
         </details>
       </div>
-      <div className="flex flex-col gap-2 border-border border-t p-4">
+      <div
+        className="flex flex-col gap-2 border-border border-t p-4"
+        onPointerDown={({ clientX, clientY }) => {
+          pressedAt.current = { clientX, clientY };
+        }}
+      >
         <FormError>
           {flow.personMissing ? t("books:add.choosePerson") : null}
         </FormError>

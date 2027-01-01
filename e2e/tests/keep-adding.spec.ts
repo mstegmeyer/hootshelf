@@ -186,6 +186,39 @@ test("a refusal stands in the tray at its book and can be tried again", async ({
   expect(await books(page)).toHaveLength(1);
 });
 
+test("a refused book that is added anew takes the place of its row", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const release = await holdAdds(page, true);
+  await start(page);
+  await addKept(page, fox);
+  release();
+  await expect(
+    rows(page).getByRole("button", { name: /^Try again/ }),
+  ).toBeVisible();
+
+  await addKept(page, fox);
+  await expect(rows(page).getByRole("button", { name: /^Undo/ })).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  expect(await books(page)).toHaveLength(1);
+});
+
+test("a double click adds one book and keeps the window", async ({ page }) => {
+  await setupAdmin(page);
+  await start(page);
+  await openCard(page, fox);
+  await keepAdding(page).click();
+  await addButton(page).dblclick();
+  await expect(field(page)).toBeFocused();
+  await unfold(page);
+  await expect(rows(page).getByRole("button", { name: /^Undo/ })).toHaveCount(
+    1,
+  );
+  await expect(field(page)).toBeVisible();
+  expect(await books(page)).toHaveLength(1);
+});
+
 test("three Undos each take back their own book", async ({ page }) => {
   await setupAdmin(page);
   await start(page);
