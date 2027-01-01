@@ -3,13 +3,14 @@ import { useMutation } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { bookIdForIsbn } from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { themed, useThemed } from "../../use-colors.ts";
 import { AddCard } from "../add/add-card.tsx";
-import { Card } from "../add/add-screen.tsx";
+import { Card, ToFind } from "../add/add-screen.tsx";
 import { EditionHits } from "../add/edition-choice.tsx";
+import { Searching } from "../add/waiting.tsx";
 import {
   type Candidate,
   lookupIsbn,
@@ -29,20 +30,22 @@ import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { Problem } from "../shell/problem.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { byHandAfter, type Looked, searchUnreachable } from "./share-rules.ts";
 
 const own = "wishlist";
-
-type OfflineIsbn = {
-  isbn13: string;
-  bookId: string | null;
-};
 
 type Mode =
   | { kind: "resolving" }
   | { kind: "isbn"; isbn13: string }
   | { kind: "search" }
+  | { kind: "keep"; isbn13: string }
   | { kind: "offline-no-isbn" }
-  | { kind: "by-hand"; notice?: string; isbn13?: string };
+  | { kind: "find" }
+  | { kind: "nothing" }
+  | ReturnType<typeof byHandAfter>;
+
+/** The words go along with what they are asked for after. */
+type Search = { words: string; looked?: Looked };
 
 /**
  * Throws `Unreachable` when a server the last sync did not find is still not
@@ -96,19 +99,14 @@ function ShareContent({
   const errorMessage = useErrorMessage();
   const [parsed] = useState(() => parseSharedBook({ url, text, title }));
   const [query, setQuery] = useState(parsed.query ?? "");
-  const byHand = (isbn13?: string, notice?: string): Mode => ({
-    kind: "by-hand",
-    isbn13,
-    notice,
-  });
+  const [looked, setLooked] = useState<Looked>();
   const [mode, setMode] = useState<Mode>(() => {
     if (parsed.isbn13) return { kind: "isbn", isbn13: parsed.isbn13 };
     if (parsed.url) return { kind: "resolving" };
     if (parsed.query) return { kind: "search" };
-    return byHand(undefined, t("nothingUsable"));
+    return { kind: "nothing" };
   });
   const [chosen, setChosen] = useState<Candidate>();
-  const [offline, setOffline] = useState<OfflineIsbn>();
 
   const flow = useAddBook({
     initial: {
@@ -121,40 +119,47 @@ function ShareContent({
   });
 
   const titleSearch = useMutation({
-    mutationFn: async (title: string) => {
+    mutationFn: async ({ words }: Search) => {
       if (!reachable) await checkAgain();
-      return searchCatalogues(title);
+      return searchCatalogues(words);
     },
-    onSuccess: (found) => {
-      if (found.length === 0) setMode(byHand());
+    onSuccess: (found, { looked }) => {
+      if (found.length === 0) setMode(byHandAfter(looked));
+      else {
+        // One that the ISBN's own card was wrong about is listed, not opened.
+        const wasShown = looked && !looked.unknown;
+        setChosen(found.length === 1 && !wasShown ? found[0] : undefined);
+      }
     },
-    onError: (error) => {
+    onError: (error, { looked }) => {
       if (error instanceof Unreachable) {
         titleSearch.reset();
-        setMode({ kind: "offline-no-isbn" });
+        setMode(searchUnreachable(looked));
       }
     },
   });
 
-  const search = (words: string) => {
+  const search = (words: string, after?: Looked) => {
     setQuery(words);
+    setLooked(after);
+    setChosen(undefined);
     setMode({ kind: "search" });
-    titleSearch.mutate(words);
+    titleSearch.mutate({ words, looked: after });
   };
 
   const isbnLookup = useMutation({
-    // The words go along: a callback still knows the ones of before.
     mutationFn: async ({ isbn13 }: { isbn13: string; words: string }) => {
       if (!reachable) await checkAgain();
       return lookupIsbn(isbn13);
     },
     onError: (error, { isbn13, words }) => {
+      const unknown = { isbn13, unknown: true };
       if (error instanceof Unreachable) {
         isbnLookup.reset();
-        setOffline({ isbn13, bookId: bookIdForIsbn(localDb, isbn13) });
+        setMode({ kind: "keep", isbn13 });
       } else if (errorCode(error) === "metadata_not_found") {
-        if (words) search(words);
-        else setMode(byHand(isbn13, t("isbnNotFound", { isbn: isbn13 })));
+        if (words) search(words, unknown);
+        else setMode(byHandAfter(unknown));
       }
     },
   });
@@ -171,12 +176,12 @@ function ShareContent({
         setMode({ kind: "isbn", isbn13: resolved.isbn13 });
         isbnLookup.mutate({ isbn13: resolved.isbn13, words });
       } else if (words) search(words);
-      else setMode(byHand(undefined, t("nothingUsable")));
+      else setMode({ kind: "nothing" });
     },
     onError: (error) => {
       if (error instanceof Unreachable) setMode({ kind: "offline-no-isbn" });
       else if (parsed.query) search(parsed.query);
-      else setMode(byHand(undefined, t("nothingUsable")));
+      else setMode({ kind: "nothing" });
     },
   });
 
@@ -186,7 +191,7 @@ function ShareContent({
     if (parsed.isbn13) {
       isbnLookup.mutate({ isbn13: parsed.isbn13, words: query });
     } else if (parsed.url) urlLookup.mutate(parsed.url);
-    else if (parsed.query) titleSearch.mutate(parsed.query);
+    else if (parsed.query) titleSearch.mutate({ words: parsed.query });
   }, []);
 
   const handCard = (isbn13?: string, notice?: string) => (
@@ -211,15 +216,18 @@ function ShareContent({
   );
 
   let content: ReactNode;
-  if (offline) {
+  if (mode.kind === "find") {
+    return <ToFind own={own} q={query} />;
+  } else if (mode.kind === "keep") {
+    const bookId = bookIdForIsbn(localDb, mode.isbn13);
     content = (
       <>
         <AlertText style={styles.text}>{t("common:errors.network")}</AlertText>
-        {offline.bookId ? (
-          <KnownOffline bookId={offline.bookId} />
+        {bookId ? (
+          <KnownOffline bookId={bookId} />
         ) : (
           <KeepForLater
-            isbn13={offline.isbn13}
+            isbn13={mode.isbn13}
             flow={flow}
             keepLabel={t("offlineKeep")}
             onDone={closeShare}
@@ -228,15 +236,23 @@ function ShareContent({
       </>
     );
   } else if (mode.kind === "by-hand") {
-    return handCard(mode.isbn13, mode.notice);
+    return handCard(
+      mode.isbn13,
+      mode.unknown && mode.isbn13
+        ? t("isbnNotFound", { isbn: mode.isbn13 })
+        : undefined,
+    );
+  } else if (mode.kind === "nothing") {
+    return handCard(undefined, t("nothingUsable"));
   } else if (mode.kind === "resolving") {
-    content = <Waiting text={t("checkingLink")} />;
+    content = <Searching text={t("checkingLink")} />;
   } else if (mode.kind === "isbn") {
     if (isbnLookup.data) {
+      const found = { isbn13: mode.isbn13, unknown: false };
       return card(isbnLookup.data, () => {
         isbnLookup.reset();
-        if (query) search(query);
-        else setMode(byHand(mode.isbn13));
+        if (query) search(query, found);
+        else setMode(byHandAfter(found));
       });
     }
     if (isbnLookup.error) {
@@ -258,22 +274,20 @@ function ShareContent({
           />
           <SecondaryButton
             label={t("scan:enterByHand")}
-            onPress={() => setMode(byHand(mode.isbn13))}
+            onPress={() =>
+              setMode(byHandAfter({ isbn13: mode.isbn13, unknown: false }))
+            }
           />
         </Problem>
       );
     } else {
-      content = <Waiting text={t("books:lookup.searching")} />;
+      content = <Searching text={t("books:lookup.searching")} />;
     }
   } else if (mode.kind === "search") {
     const hits = titleSearch.data ?? [];
-    const only = hits.length === 1 ? hits[0] : undefined;
-    const found = only ?? chosen;
-    if (found) {
-      return card(found, () => {
-        if (only) setMode(byHand());
-        else setChosen(undefined);
-      });
+    const typeIt = () => setMode(byHandAfter(looked));
+    if (chosen) {
+      return card(chosen, () => setChosen(undefined));
     }
     if (titleSearch.error) {
       content = (
@@ -286,26 +300,25 @@ function ShareContent({
         >
           <SecondaryButton
             label={t("books:lookup.tryAgain")}
-            onPress={() => titleSearch.mutate(query)}
+            onPress={() => titleSearch.mutate({ words: query, looked })}
           />
-          <SecondaryButton
-            label={t("scan:enterByHand")}
-            onPress={() => setMode(byHand())}
-          />
+          <SecondaryButton label={t("scan:enterByHand")} onPress={typeIt} />
         </Problem>
       );
     } else if (hits.length > 0) {
       content = (
         <>
           <EditionHits candidates={hits} onChoose={setChosen} />
+          {/* Find takes other words. */}
           <TextButton
-            label={t("scan:enterByHand")}
-            onPress={() => setMode(byHand())}
+            label={t("books:lookup.notRight")}
+            onPress={() => setMode({ kind: "find" })}
           />
+          <TextButton label={t("scan:enterByHand")} onPress={typeIt} />
         </>
       );
     } else {
-      content = <Waiting text={t("books:lookup.searching")} />;
+      content = <Searching text={t("books:lookup.searching")} />;
     }
   } else {
     content = (
@@ -330,27 +343,9 @@ function ShareContent({
   );
 }
 
-function Waiting({ text }: { text: string }) {
-  const styles = useThemed(themedStyles);
-  const colors = useColors();
-  return (
-    <View style={styles.waiting}>
-      <ActivityIndicator size="small" color={colors.inkMuted} />
-      <Text style={styles.muted}>{text}</Text>
-    </View>
-  );
-}
-
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: 20, gap: 14 },
     text: { fontSize: 14, lineHeight: 20, color: colors.ink },
-    muted: {
-      flexShrink: 1,
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.inkMuted,
-    },
-    waiting: { flexDirection: "row", alignItems: "center", gap: 10 },
   }),
 );

@@ -64,17 +64,17 @@ function Find() {
     own,
     search,
   } = useLocalSearchParams<{ q?: string; own?: string; search?: string }>();
-  // "Add a borrowed book": how many books had been added when it arrived.
-  const [since, setSince] = useState<number>();
+  // "Add a borrowed book", or words from a shared page: whose the next book is,
+  // and how many books had been added when that arrived.
+  const [held, setHeld] = useState<{ own: string; since: number }>();
   const added = useSyncExternalStore(subscribeAdding, addedCount);
   const pathname = usePathname();
-  if (since !== undefined && !stillBorrowing(since, added, pathname)) {
-    setSince(undefined);
+  if (held && !stillBorrowing(held.since, added, pathname)) {
+    setHeld(undefined);
   }
-  const borrowing = since === undefined ? undefined : "borrowed";
   useEffect(() => {
     if (!own) return;
-    setSince(addedCount());
+    setHeld({ own, since: addedCount() });
     router.setParams({ own: undefined });
   }, [own]);
   useEffect(() => {
@@ -88,7 +88,7 @@ function Find() {
   }, [search]);
   const leaveSearch = () => {
     setQ(undefined);
-    setSince(undefined);
+    setHeld(undefined);
   };
   useEffect(() => {
     if (!asked) return;
@@ -119,7 +119,7 @@ function Find() {
         () => {
           searchBar.current?.cancelSearch();
           setQ(undefined);
-          setSince(undefined);
+          setHeld(undefined);
           return true;
         },
       );
@@ -169,7 +169,7 @@ function Find() {
           gap: 24,
         }}
       >
-        {borrowing && (
+        {held?.own === "borrowed" && (
           <View style={styles.borrowing}>
             <Text style={[styles.borrowingText, { color: colors.ink }]}>
               {t("borrowing")}
@@ -177,7 +177,7 @@ function Find() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t("stopBorrowing")}
-              onPress={() => setSince(undefined)}
+              onPress={() => setHeld(undefined)}
               style={styles.stop}
             >
               <PlatformSymbol name="xmark" size={16} color={colors.inkMuted} />
@@ -185,9 +185,9 @@ function Find() {
           </View>
         )}
         {q?.trim() ? (
-          <FindResults q={q.trim()} own={borrowing} />
+          <FindResults q={q.trim()} own={held?.own} />
         ) : (
-          <FindStart own={borrowing} />
+          <FindStart own={held?.own} />
         )}
       </ScrollView>
     </>
