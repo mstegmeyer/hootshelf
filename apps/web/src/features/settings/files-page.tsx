@@ -80,7 +80,7 @@ function Folders() {
 }
 
 export function FilesPage() {
-  const { t } = useTranslation(["settings", "books"]);
+  const { t } = useTranslation(["settings", "find"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const isAdmin = session?.user.role === "admin";
   useSettingsTitle(t("pages.files.title"));
@@ -94,7 +94,7 @@ export function FilesPage() {
     <>
       <Section
         title={t("files.bringIn")}
-        intro={t("files.bringInIntro", { add: t("books:add.title") })}
+        intro={t("files.bringInIntro", { add: t("find:title") })}
       >
         <div>
           {isAdmin && <Folders />}
