@@ -169,6 +169,7 @@ export function NewPlaceRow({
             await invalidate(queryClient, "locations");
           }}
           reason={(error) => errorMessage(error as Error)}
+          startOpen
           onClose={(hadFocus) => onDone(hadFocus, made.current)}
         />
       </h2>

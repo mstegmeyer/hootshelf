@@ -45,12 +45,15 @@ export function PersonPicker({
   value,
   onChange,
   autoFocus = false,
+  onSubmit,
 }: {
   label: string;
   value: ContactChoice | null;
   onChange: (value: ContactChoice) => void;
   /** Puts the cursor on the chosen person when the picker appears. */
   autoFocus?: boolean;
+  /** Enter on a name that nobody has yet. */
+  onSubmit?: () => void;
 }) {
   const { t } = useTranslation("contacts");
   const { contacts, isSuccess } = usePeople();
@@ -143,6 +146,7 @@ export function PersonPicker({
               event.preventDefault();
               const first = chosen ?? suggested[0];
               if (first) take(first.id);
+              else onSubmit?.();
             }}
             autoComplete="off"
             maxLength={maxContactName}

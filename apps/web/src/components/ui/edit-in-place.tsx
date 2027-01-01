@@ -35,6 +35,8 @@ export function EditInPlace({
   reason,
   className,
   ref,
+  empty,
+  startOpen = false,
   onClose,
 }: {
   value: string;
@@ -44,22 +46,25 @@ export function EditInPlace({
   pressLabel: string;
   maxLength: number;
   /** Said for a field that is left empty, which is not sent. */
-  emptyMessage: string;
+  emptyMessage?: string;
+  /** The text shown for no value, which then may also be saved empty. */
+  empty?: string;
+  /** Starts as the field. */
+  startOpen?: boolean;
+  /** The field is text again. */
+  onClose?: (hadFocus: boolean) => void;
   save: (value: string) => Promise<unknown>;
   /** Why the server refused `value`, if the usual message does not say it. */
   reason?: (error: unknown, value: string) => string | undefined;
   className?: string;
   ref?: Ref<EditInPlaceHandle>;
-  /**
-   * With it the field is open from the start, for something that has no text
-   * yet, and this is told once it closes.
-   */
-  onClose?: (hadFocus: boolean) => void;
 }) {
   const { t } = useTranslation("common");
   const toast = useToast();
   const errorMessage = useErrorMessage();
-  const [draft, setDraft] = useState(onClose ? value : undefined);
+  const [draft, setDraft] = useState<string | undefined>(
+    startOpen ? value : undefined,
+  );
   const [error, setError] = useState<string>();
   const [isSaving, setSaving] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -102,7 +107,7 @@ export function EditInPlace({
       close();
       return;
     }
-    if (!typed) {
+    if (!typed && empty === undefined) {
       setError(emptyMessage);
       return;
     }
@@ -150,7 +155,7 @@ export function EditInPlace({
           className,
         )}
       >
-        {value}
+        {value || empty}
       </button>
     );
   }

@@ -26,6 +26,8 @@ export function ListRow({
   reason,
   menu,
   menuRef,
+  menuLabel,
+  onMenuClosed,
   children,
 }: {
   /** What its removal is held as, and says while it can be undone. */
@@ -40,6 +42,9 @@ export function ListRow({
   menu?: ReactNode;
   /** The "…" itself, for what has to give focus back to it. */
   menuRef?: Ref<HTMLButtonElement>;
+  /** Names the "…", where "More for" and the row's name are not enough. */
+  menuLabel?: string;
+  onMenuClosed?: (event: Event) => void;
   /** The lines under the name. */
   children: ReactNode;
 }) {
@@ -65,12 +70,14 @@ export function ListRow({
           <DropdownMenu>
             <DropdownMenuTrigger
               ref={menuRef}
-              aria-label={t("contents.more", { name })}
+              aria-label={menuLabel ?? t("contents.more", { name })}
               className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
             >
               <MoreHorizontal aria-hidden size={18} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+            <DropdownMenuContent align="end" onCloseAutoFocus={onMenuClosed}>
+              {menu}
+            </DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
