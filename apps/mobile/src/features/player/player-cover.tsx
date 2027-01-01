@@ -17,7 +17,7 @@ const sheetSpring = { mass: 1, stiffness: 700, damping: 48 };
 /** The mini player's cover was about this wide, and the large one grows out of it. */
 const small = 44;
 
-/** The cover in the large player. With `grows` it does so as the sheet comes up. */
+/** The cover in the large player. With `grows` it does so as it appears, with the sheet. */
 export function PlayerCover({
   session,
   width,

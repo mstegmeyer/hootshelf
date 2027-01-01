@@ -159,6 +159,9 @@ function Player({
     width: paneWidth,
   });
   const scroll = useRef<ScrollViewInstance>(null);
+  // The cover grows while the sheet rises, not when it comes back later.
+  const [rising, setRising] = useState(true);
+  useEffect(() => setRising(false), []);
   const [textHeight, setTextHeight] = useState(leastText);
 
   const transcript = useTranscriptLines(session.fileId, session.time);
@@ -312,7 +315,7 @@ function Player({
             <ListeningStartBar bookId={session.bookId} />
             {!inPlace && (
               <View style={[styles.stage, { minHeight: cover * 1.5 + 8 }]}>
-                <PlayerCover session={session} width={cover} grows />
+                <PlayerCover session={session} width={cover} grows={rising} />
               </View>
             )}
             <View style={styles.heading}>
