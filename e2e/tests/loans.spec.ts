@@ -499,7 +499,7 @@ test("the person and the first day of a loan are changed in its sheet", async ({
   await expect(sheet.getByText("Tom has it")).toBeVisible();
   await button(sheet, "Close").click();
   await expect(button(page, "More for Dune, lent to Tom")).toBeFocused();
-  await expect(page.getByText("Has Dune since December 4")).toBeVisible();
+  await expect(page.getByText("Since December 4")).toBeVisible();
 });
 
 test("a book that came back another day, and one returned entry", async ({

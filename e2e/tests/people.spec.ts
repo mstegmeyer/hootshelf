@@ -103,11 +103,11 @@ test("the People page puts all books of one person together", async ({
   ).toBeVisible();
   await expect(namesAway(page)).toHaveText(["Lena K.", "Sophie"]);
   const lenas = block(page, "Lena K.");
-  await expect(lenas).toContainText(/You have Becoming of theirs since/);
+  await expect(lenas).toContainText("has 1 book · lent you 1 book");
   await expect(lenas).toContainText("Goes back Jan 29, 2027");
-  await expect(lenas).toContainText("Has The Name of the Rose since October 2");
+  await expect(lenas).toContainText("The Name of the RoseSince October 2");
   await expect(block(page, "Sophie")).toContainText(
-    "You have Klara and the Sun of theirs since October 20",
+    "Klara and the SunSince October 20",
   );
   await expect(away(page).getByRole("link", { name: "Momo" })).toHaveCount(0);
   await expect(
@@ -134,16 +134,14 @@ test("overdue loans come first and stand out, and a loan from today says today",
   await expect(away(page).getByRole("heading", { level: 2 })).toHaveText(
     /1 overdue$/,
   );
-  const late = block(page, "Lena K.").getByText(
-    "overdue: due November 15, 30 days ago",
-  );
+  const late = block(page, "Lena K.").getByText("30 days late");
   await expect(late).toBeVisible();
   const color = (text: Locator) =>
     text.evaluate((element) => getComputedStyle(element).color);
-  const usual = block(page, "Tobias").getByText("Has Momo since today");
+  const usual = block(page, "Tobias").getByText("Since today");
   expect(await color(late)).not.toBe(await color(usual));
   await expect(block(page, "Sophie")).toContainText("Goes back December 20");
-  await expect(block(page, "Sophie").getByText(/overdue/)).toHaveCount(0);
+  await expect(block(page, "Sophie").getByText(/late/)).toHaveCount(0);
 });
 
 test("a due date is set when lending and changed or removed later", async ({
@@ -164,7 +162,7 @@ test("a due date is set when lending and changed or removed later", async ({
   await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
   const lenas = block(page, "Lena K.");
-  await expect(lenas).toContainText("Has Dune since today");
+  await expect(lenas).toContainText("DuneSince today");
   await expect(lenas).toContainText("Due back December 29");
 
   await button(lenas, "More for Dune, lent to Lena K.").click();
@@ -372,22 +370,6 @@ test("the number of overdue loans keeps its room until Undo is over", async ({
   await expect.poll(() => undo.boundingBox()).toEqual(place);
 });
 
-test("a title with brackets stands in its sentence as it is", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  const title = "I <3 Books & <2>{{date}}</2>";
-  await lend(page, title, { name: "Lena" });
-  await page.goto("/people");
-  await expect(block(page, "Lena").getByRole("paragraph")).toHaveText(
-    `Has ${title} since October 2`,
-  );
-  await expect(
-    block(page, "Lena").getByRole("link", { name: title, exact: true }),
-  ).toBeVisible();
-});
-
 test("a click on Undo that comes too late does not return the next person's book", async ({
   page,
 }) => {
@@ -551,32 +533,19 @@ test("two copies of one book are told apart", async ({ page }) => {
   await page.goto("/people");
   const lenas = block(page, "Lena");
   for (const format of ["Hardcover", "Paperback"]) {
-    await expect(lenas).toContainText(`Has Dune (${format}) since October 2`);
+    await expect(lenas).toContainText(`Dune (${format})Since October 2`);
     await expect(button(lenas, `It's back: Dune (${format})`)).toBeVisible();
     await expect(
       button(lenas, `More for Dune (${format}), lent to Lena`),
     ).toBeVisible();
   }
-  await expect(lenas).toContainText("Has Momo since October 2");
+  await expect(lenas).toContainText("MomoSince October 2");
 
   await button(lenas, "More for Dune (Paperback), lent to Lena").click();
   await button(page.getByRole("dialog"), "Delete this entry").click();
   await expect(
     button(lenas, "Undo: Loan of “Dune (Paperback)” deleted"),
   ).toBeFocused();
-});
-
-test("a short sentence stands right under the name", async ({ page }) => {
-  await setupAdmin(page);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await lend(page, "Dune", { name: "Lena" });
-  await page.goto("/people");
-  const name = await namesAway(page).boundingBox();
-  const sentence = await block(page, "Lena")
-    .getByRole("paragraph")
-    .boundingBox();
-  const gap = (sentence?.y ?? 0) - (name?.y ?? 0) - (name?.height ?? 0);
-  expect(gap).toBeLessThanOrEqual(8);
 });
 
 test("the buttons of each row stand in one line", async ({ page }) => {
@@ -668,7 +637,7 @@ test("nobody is missing when more loans are open than the server sends at once",
   await expect(namesAway(page)).toHaveCount(10);
   await button(page, "Show all 51").click();
   await expect(namesAway(page)).toHaveCount(51);
-  await expect(block(page, "Zoe")).toContainText("Has Book 101");
+  await expect(block(page, "Zoe")).toContainText("Book 101");
   await expect(button(page, "Show all 51")).toHaveCount(0);
   await expect(
     namesAway(page).nth(10).getByRole("link"),
@@ -949,14 +918,12 @@ test("a page left open over midnight shows the new day", async ({ page }) => {
   await setupAdmin(page);
   await lend(page, "Dune", { name: "Lena" }, "2026-12-15", "2026-12-15");
   await page.goto("/people");
-  await expect(block(page, "Lena")).toContainText("Has Dune since today");
+  await expect(block(page, "Lena")).toContainText("DuneSince today");
   await page.clock.setSystemTime(new Date(2026, 11, 16, 8));
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await expect(block(page, "Lena")).toContainText(
-    "overdue: due December 15, 1 day ago",
-  );
+  await expect(block(page, "Lena")).toContainText("1 day late");
   await expect(away(page).getByText("1 overdue")).toBeVisible();
 });
 
@@ -974,13 +941,9 @@ test("the People page in German", async ({ page }) => {
   await page.goto("/people");
   await expect(page.getByRole("heading", { name: "Personen" })).toBeVisible();
   await expect(
-    page.getByText(
-      "Hat Momo seit dem 18. Oktober, überfällig: fällig war es am 30. November, vor 15 Tagen",
-    ),
+    page.getByText("15 Tage zu spät · Seit 18. Oktober"),
   ).toBeVisible();
-  await expect(
-    page.getByText("Hat dir Becoming am 28. Oktober geliehen"),
-  ).toBeVisible();
+  await expect(page.getByText("hat dir 1 Buch geliehen")).toBeVisible();
   await expect(button(page, "Ist zurück: Momo")).toBeVisible();
   await expect(button(page, "Ist zurückgegeben: Becoming")).toBeVisible();
 });

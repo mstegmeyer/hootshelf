@@ -197,19 +197,19 @@ function Away({
       {queries.some((query) => query.isLoadingError) ? (
         <SectionError queries={queries} />
       ) : queries.some((query) => query.isPending) ? (
-        <div aria-hidden>
-          <PersonPlaceholder />
-          <PersonPlaceholder />
-          <PersonPlaceholder />
+        <div aria-hidden className="flex flex-col gap-3">
+          <CardPlaceholder />
+          <CardPlaceholder />
+          <CardPlaceholder />
         </div>
       ) : (
         <>
           {count === 0 && <p className="text-ink-muted">{t("away.empty")}</p>}
           {people.length > 0 && (
-            <ul ref={list}>
+            <ul ref={list} className="flex flex-col gap-3">
               {(showsAll ? people : people.slice(0, shownAtFirst + gone)).map(
                 (one) => (
-                  <PersonBlock
+                  <PersonCard
                     key={one.person.id}
                     {...one}
                     hidden={isGone(one)}
@@ -236,10 +236,7 @@ function Away({
   );
 }
 
-const blockGrid =
-  "grid @min-[38rem]:grid-cols-[56px_minmax(0,1fr)] grid-cols-[46px_minmax(0,1fr)] @min-[38rem]:gap-x-5 gap-x-3.5 border-border border-t py-4";
-
-function PersonBlock({
+function PersonCard({
   person,
   lent,
   borrowed,
@@ -247,49 +244,50 @@ function PersonBlock({
   kept,
   onOpen,
 }: PersonLoans & { hidden: boolean; kept: Kept; onOpen: OpenLoan }) {
+  const { t } = useTranslation("people");
   const loans = [...lent, ...borrowed];
+  const openOf = (some: Loan[]) => some.filter((loan) => !kept.has(loan));
+  const has = openOf(lent).length;
+  const lentYou = openOf(borrowed).length;
+  const counts = [
+    has > 0 && t("counts.has", { count: has }),
+    lentYou > 0 && t("counts.lentYou", { count: lentYou }),
+  ].filter(Boolean);
   return (
-    <li hidden={hidden} className={blockGrid}>
-      <Avatar
-        {...person}
-        className="@min-[38rem]:size-14 @min-[38rem]:text-[21px]"
-      />
-      <div className="min-w-0">
-        <h3 className="@min-[38rem]:max-w-[calc(100%-20rem)] font-[560] font-serif text-[21px] leading-7 [overflow-wrap:anywhere]">
-          <Link
-            {...personPage(person.id)}
-            className="text-ink no-underline hover:text-ink hover:underline"
-          >
-            {person.name}
-          </Link>
-        </h3>
-        {/* The name's line and the padding above the row. */}
-        <ul className="[--beside-avatar:calc(46px+0.875rem)] [--name-line:calc(1.75rem+6px)]">
-          {loans.map((loan) => (
-            <LoanRow
-              key={loan.id}
-              loan={loan}
-              among={loans}
-              kept={kept}
-              onOpen={onOpen}
-            />
-          ))}
-        </ul>
+    <li hidden={hidden} className="rounded-card bg-raised pb-1">
+      <div className="flex items-center gap-3 px-4 pt-3 pb-1">
+        <Avatar {...person} className="size-10 text-base" />
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+          <h3 className="font-[560] font-serif text-[19px] leading-7 [overflow-wrap:anywhere]">
+            <Link
+              {...personPage(person.id)}
+              className="text-ink no-underline hover:text-ink hover:underline"
+            >
+              {person.name}
+            </Link>
+          </h3>
+          <span className="text-ink-muted text-sm">{counts.join(" · ")}</span>
+        </div>
       </div>
+      <ul>
+        {loans.map((loan) => (
+          <LoanRow
+            key={loan.id}
+            loan={loan}
+            among={loans}
+            kept={kept}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
     </li>
   );
 }
 
-/** As high as somebody with one book. */
-function PersonPlaceholder() {
+/** As high as the card of somebody with one book. */
+function CardPlaceholder() {
   return (
-    <div className={blockGrid}>
-      <span className="@min-[38rem]:size-14 size-[46px] animate-pulse rounded-full bg-chip" />
-      <div className="flex @min-[38rem]:h-[81px] h-[171px] flex-col gap-2">
-        <span className="h-6 w-32 animate-pulse rounded bg-chip" />
-        <span className="h-5 w-4/5 max-w-md animate-pulse rounded bg-chip" />
-      </div>
-    </div>
+    <div className="@min-[38rem]:h-[141px] h-[189px] animate-pulse rounded-card bg-raised" />
   );
 }
 

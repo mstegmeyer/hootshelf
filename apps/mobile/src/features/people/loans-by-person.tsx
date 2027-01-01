@@ -80,7 +80,7 @@ export function LoansByPerson({
 /** Who it is, and on People how many books; a press opens the person's page. */
 function PersonHead({ person, loans, box }: PersonLoans & { box: CardBox }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("phone-people");
+  const { t } = useTranslation("people");
   const countOf = (direction: LoanItem["direction"]) =>
     loans.filter(
       ({ loan }) => loan.direction === direction && loan.endedOn === null,
@@ -91,8 +91,8 @@ function PersonHead({ person, loans, box }: PersonLoans & { box: CardBox }) {
   const counts =
     box === "people"
       ? [
-          lent > 0 && t("person.has", { count: lent }),
-          borrowed > 0 && t("person.lentYou", { count: borrowed }),
+          lent > 0 && t("counts.has", { count: lent }),
+          borrowed > 0 && t("counts.lentYou", { count: borrowed }),
         ]
           .filter(Boolean)
           .join(" · ")
@@ -123,7 +123,7 @@ function PersonHead({ person, loans, box }: PersonLoans & { box: CardBox }) {
 
 /** The one thing worth saying about a loan in its row. */
 function useLine(loan: LoanItem, daysLate: number) {
-  const { t } = useTranslation(["phone-people", "loans"]);
+  const { t } = useTranslation(["people", "loans"]);
   const format = useFormat();
   const today = useToday();
   const isLent = loan.direction === "lent";

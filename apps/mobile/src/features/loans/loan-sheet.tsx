@@ -348,7 +348,7 @@ function Loan({
 /** How things stand, below the title. */
 function Standing({ loan }: { loan: LoanItem }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["loans", "phone-people"]);
+  const { t } = useTranslation(["loans", "people"]);
   const today = useToday();
   const late =
     loan.dueOn && isOverdue(loan, today) ? daysBetween(loan.dueOn, today) : 0;
@@ -356,9 +356,7 @@ function Standing({ loan }: { loan: LoanItem }) {
   if (loan.endedOn) return t("returned");
   if (late > 0) {
     return (
-      <Text style={styles.late}>
-        {t("phone-people:card.late", { count: late })}
-      </Text>
+      <Text style={styles.late}>{t("people:card.late", { count: late })}</Text>
     );
   }
   return t(loan.direction === "lent" ? "lend.has" : "borrowedFromName", {

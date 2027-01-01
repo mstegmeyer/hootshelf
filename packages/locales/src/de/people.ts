@@ -9,23 +9,20 @@ export default {
     empty: "Alle Bücher sind zu Hause.",
     showAll: "Alle {{count}} anzeigen",
   },
-  has: {
-    since: "Hat <1>{{title}}</1> seit dem {{date}}",
-    sinceToday: "Hat <1>{{title}}</1> seit heute",
-    overdue_one:
-      "Hat <1>{{title}}</1> seit dem {{date}}, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tag</2>",
-    overdue_other:
-      "Hat <1>{{title}}</1> seit dem {{date}}, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tagen</2>",
+  counts: {
+    has_one: "hat {{count}} Buch",
+    has_other: "hat {{count}} Bücher",
+    lentYou_one: "hat dir {{count}} Buch geliehen",
+    lentYou_other: "hat dir {{count}} Bücher geliehen",
   },
-  lentUs: {
-    since: "Hat dir <1>{{title}}</1> am {{date}} geliehen",
-    sinceToday: "Hat dir <1>{{title}}</1> heute geliehen",
-    overdue_one:
-      "Hat dir <1>{{title}}</1> geliehen, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tag</2>",
-    overdue_other:
-      "Hat dir <1>{{title}}</1> geliehen, <2>überfällig: fällig war es am {{due}}, vor {{count}} Tagen</2>",
+  card: {
+    sinceToday: "Seit heute",
+    late_one: "{{count}} Tag zu spät",
+    late_other: "{{count}} Tage zu spät",
+    itsPlace: "Gehört nach: {{place}}",
+    noPlace: "Hat noch keinen Ort",
+    hasItAgain: "{{name}} hat es wieder",
   },
-  itsPlace: "Sein Platz: {{place}}",
   home: {
     title: "Haushalt",
     invite: "Jemanden einladen",

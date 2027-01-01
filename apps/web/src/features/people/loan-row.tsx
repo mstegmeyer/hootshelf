@@ -1,78 +1,72 @@
-import {
-  daysBetween,
-  formatPath,
-  fromIsoDate,
-  isOverdue,
-} from "@hootshelf/core";
+import { daysBetween, formatPath, isOverdue } from "@hootshelf/core";
 import { Link } from "@tanstack/react-router";
 import { Check, Undo2 } from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { ActionReason } from "../../components/ui/action-button";
 import { HeldRow } from "../../components/ui/held-row";
 import { cn } from "../../lib/cn";
-import { useFormat } from "../../lib/format";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { heldLoan } from "../loans/loan-dialogs";
-import { LoanLine, LoanMore, type OpenLoan } from "../loans/loan-sheet";
+import { LoanMore, type OpenLoan, useShortDay } from "../loans/loan-sheet";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useReturnFromRow } from "../loans/use-kept";
 import { whichCopy } from "./by-person";
 
-/** Which sentence says what there is to say about an open loan. */
-function sentenceOf(loan: Loan, today: string) {
-  const isNew = loan.startedOn === today;
-  if (loan.direction === "lent") {
-    if (isOverdue(loan, today)) return "has.overdue";
-    return isNew ? "has.sinceToday" : "has.since";
-  }
-  if (isOverdue(loan, today)) return "lentUs.overdue";
-  return isNew ? "lentUs.sinceToday" : "lentUs.since";
-}
-
-function Sentence({ loan, title }: { loan: Loan; title: string }) {
-  const format = useFormat();
+/**
+ * The facts of an open loan under its title, or where the book belongs once it
+ * is back. The button says which way it goes.
+ */
+function Facts({ loan, isBack }: { loan: Loan; isBack: boolean }) {
+  const { t } = useTranslation(["people", "loans"]);
+  const shortDay = useShortDay();
   const today = useToday();
-  const day = (iso: string) => {
-    const isThisYear = iso.slice(0, 4) === today.slice(0, 4);
-    return (isThisYear ? format.dayMonth : format.date)(fromIsoDate(iso));
-  };
+  const { copy, dueOn, startedOn } = loan;
+  const isLent = loan.direction === "lent";
+  const look = "text-ink-muted text-sm leading-[19px] [overflow-wrap:anywhere]";
+  if (isBack) {
+    return (
+      <p className={look}>
+        {!isLent
+          ? t("card.hasItAgain", { name: loan.contact.name })
+          : copy?.locationPath.length
+            ? t("card.itsPlace", { place: formatPath(copy.locationPath) })
+            : t("card.noPlace")}
+      </p>
+    );
+  }
+  const isLate = isOverdue(loan, today);
+  const others = [
+    startedOn === today
+      ? t("card.sinceToday")
+      : t("loans:card.since", { date: shortDay(startedOn) }),
+    dueOn &&
+      !isLate &&
+      t(isLent ? "loans:card.dueBack" : "loans:card.goesBack", {
+        date: shortDay(dueOn),
+      }),
+    loan.note,
+  ].filter(Boolean);
   return (
-    <Trans
-      ns="people"
-      i18nKey={sentenceOf(loan, today)}
-      values={{
-        title,
-        date: day(loan.startedOn),
-        due: loan.dueOn && day(loan.dueOn),
-        count: loan.dueOn ? daysBetween(loan.dueOn, today) : 0,
-      }}
-      count={loan.dueOn ? daysBetween(loan.dueOn, today) : 0}
-      components={{
-        1: (
-          <Link
-            to="/books/$bookId"
-            params={{ bookId: loan.book.id }}
-            className="font-semibold text-ink no-underline hover:text-ink hover:underline"
-          />
-        ),
-        2: <span className="font-semibold text-danger" />,
-      }}
-    />
+    <p className={look}>
+      {isLate && dueOn && (
+        <>
+          <span className="font-semibold text-danger">
+            {t("card.late", { count: daysBetween(dueOn, today) })}
+          </span>
+          {" · "}
+        </>
+      )}
+      {others.join(" · ")}
+    </p>
   );
 }
 
-const placeLook =
-  "text-[13px] text-ink-muted leading-4 [overflow-wrap:anywhere]";
-
 /**
- * An open loan under the name of the person, as a sentence that goes on from
- * it: "Has Dune since October 18". The list has to show the loans that are
- * `kept` with its own, so that one marked returned stays while "Undo" is on
- * offer. In a wide list the first row's cover stands beside the name too, if
- * the list says in `--name-line` how high that is. In a narrow one the small print and
- * buttons take the room under an avatar as wide as `--beside-avatar`.
+ * An open loan in the card of its person. The list has to show the loans that
+ * are `kept` with its own, so that one marked returned stays while "Undo" is on
+ * offer. In a narrow list the button stands under the facts.
  */
 export function LoanRow({
   loan,
@@ -86,58 +80,45 @@ export function LoanRow({
   kept: Kept;
   onOpen: OpenLoan;
 }) {
-  const { t } = useTranslation(["loans", "people", "books"]);
+  const { t } = useTranslation(["loans", "books"]);
   const { action, place } = useReturnFromRow(loan, kept);
-  const { book, copy } = loan;
+  const { book } = loan;
   const which = whichCopy(loan, among, (format) =>
     t(`books:copies.formats.${format}`),
   );
   const title = which ? `${book.title} (${which})` : book.title;
-  const isBack = loan.direction === "lent" && kept.has(loan);
-  const itsPlace =
-    isBack && copy?.locationPath.length
-      ? t("people:itsPlace", { place: formatPath(copy.locationPath) })
-      : undefined;
   const isLent = loan.direction === "lent";
   const Icon = isLent ? Undo2 : Check;
-  const besideName =
-    "@min-[38rem]:group-first/loan:-mt-(--name-line,0px) @min-[38rem]:group-first/loan:self-start";
+  const toBook = { to: "/books/$bookId", params: { bookId: book.id } } as const;
 
   return (
     <HeldRow
       held={heldLoan(loan)}
       label={t("deleted", { title })}
-      className="group/loan py-1.5"
+      className="mx-4 border-border not-first:border-t py-2.5"
     >
-      {/* The menu stands beside the sentence on a phone, or the button would
-          not have the room for its longest words. There the chips and the
-          buttons have the whole width below, and the cover goes up. */}
       <div
         {...place}
-        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-2.5"
+        className="grid @min-[38rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3"
       >
-        <div className="@max-[38rem]:col-start-2 @max-[38rem]:row-start-1 @min-[38rem]:col-start-1 @min-[38rem]:row-start-1 @min-[38rem]:pr-2.5">
-          <p className="text-ink-muted [overflow-wrap:anywhere]">
-            <Sentence loan={loan} title={title} />
-          </p>
-          {itsPlace && (
-            <p className={cn(placeLook, "@max-[38rem]:hidden")}>{itsPlace}</p>
-          )}
-        </div>
-        {/* Given back they keep their room, so that "Undo" stays put. */}
-        <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:col-span-1 col-span-full @min-[38rem]:col-start-1 @min-[38rem]:row-start-2 row-start-2">
-          <LoanLine loan={loan} className="pt-0.5" />
+        {/* Before the cover, as the row's first control takes the focus. Three
+            lines of it are no higher than the cover, so that "Undo" stays put
+            when the facts get shorter. */}
+        <div className="@max-[14rem]:col-span-2 @max-[14rem]:col-start-1 col-start-2 row-start-1 leading-5">
+          <Link
+            {...toBook}
+            className="font-semibold text-ink no-underline [overflow-wrap:anywhere] hover:text-ink hover:underline"
+          >
+            {title}
+          </Link>
+          <Facts loan={loan} isBack={kept.has(loan)} />
           <ActionReason action={action} />
         </div>
         <Link
-          to="/books/$bookId"
-          params={{ bookId: book.id }}
+          {...toBook}
           tabIndex={-1}
           aria-hidden
-          className={cn(
-            "@max-[14rem]:hidden @min-[38rem]:col-start-2 col-start-1 @min-[38rem]:row-span-2 row-start-1 shrink-0 @min-[38rem]:self-center",
-            besideName,
-          )}
+          className="@max-[14rem]:hidden col-start-1 row-start-1"
         >
           <BookCover
             id={book.id}
@@ -145,43 +126,22 @@ export function LoanRow({
             authors={book.authors}
             imageUrl={book.thumbnailUrl}
             size="small"
-            className="h-[75px] w-[50px]"
+            className="h-[60px] w-10"
           />
         </Link>
-        <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:contents col-span-full row-start-3 flex flex-wrap items-start gap-2 pt-3">
-          <div
+        <div className="@min-[38rem]:col-span-1 col-span-2 @min-[38rem]:col-start-3 col-start-2 @min-[38rem]:row-start-1 row-start-2 @min-[38rem]:pt-0 pt-2">
+          <ReturnButton
+            action={action}
+            book={title}
+            word={t(isLent ? "itsBack" : "givenBack")}
+            icon={<Icon aria-hidden size={18} />}
             className={cn(
-              "@min-[38rem]:col-start-3 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1 flex @min-[38rem]:min-h-[75px] min-w-0 flex-col items-start @min-[38rem]:justify-center @min-[38rem]:self-center",
-              besideName,
+              "wrap-anywhere touch:h-auto touch:min-h-11",
+              kept.hasMoved(loan) && "pointer-events-none",
             )}
-          >
-            <ReturnButton
-              action={action}
-              book={title}
-              word={t(isLent ? "itsBack" : "givenBack")}
-              icon={<Icon aria-hidden size={18} />}
-              className={cn(
-                "wrap-anywhere touch:h-auto touch:min-h-11",
-                kept.hasMoved(loan) && "pointer-events-none",
-              )}
-            />
-          </div>
-          {/* Below the button: above, it would push "Undo" from under the
-              finger. */}
-          {itsPlace && (
-            <p className={cn(placeLook, "@min-[38rem]:hidden w-full")}>
-              {itsPlace}
-            </p>
-          )}
+          />
         </div>
-        <div
-          className={cn(
-            // No higher than a line on a phone, or a short sentence would stand
-            // in the middle of its room.
-            "@min-[38rem]:col-start-4 col-start-3 @min-[38rem]:row-span-2 row-start-1 @min-[38rem]:my-0 -my-[11px] @min-[38rem]:flex @min-[38rem]:h-[75px] items-center @min-[38rem]:self-center",
-            besideName,
-          )}
-        >
+        <div className="@min-[38rem]:col-start-4 col-start-3 row-start-1">
           <LoanMore
             loan={loan}
             name={title}

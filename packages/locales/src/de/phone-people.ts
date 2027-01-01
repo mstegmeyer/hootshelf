@@ -5,20 +5,6 @@ export default {
   addBorrowed: "Geliehenes Buch hinzufügen",
   addPerson: "Jemanden hinzufügen",
   nothingAway: "Nichts ist verliehen, und nichts hier gehört jemand anderem.",
-  person: {
-    has_one: "hat {{count}} Buch",
-    has_other: "hat {{count}} Bücher",
-    lentYou_one: "hat dir {{count}} Buch geliehen",
-    lentYou_other: "hat dir {{count}} Bücher geliehen",
-  },
-  card: {
-    sinceToday: "Seit heute",
-    late_one: "{{count}} Tag zu spät",
-    late_other: "{{count}} Tage zu spät",
-    itsPlace: "Gehört nach: {{place}}",
-    noPlace: "Hat noch keinen Ort",
-    hasItAgain: "{{name}} hat es wieder",
-  },
   before: {
     title: "Leute, denen du schon etwas geliehen hast",
     last: "zuletzt im {{month}}",

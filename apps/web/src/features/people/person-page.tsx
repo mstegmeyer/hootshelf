@@ -166,7 +166,7 @@ function Open({
   if (loans.length === 0) return sheet.element;
   return (
     <Section title={t("away.title")}>
-      <ul>
+      <ul className="rounded-card bg-raised py-1">
         {loans.map((loan) => (
           <LoanRow
             key={loan.id}

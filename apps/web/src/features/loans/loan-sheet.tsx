@@ -103,7 +103,7 @@ export function LoanMore({
       )}
       disabled={disabled}
       onClick={(event) => onOpen(loan, name, event.currentTarget)}
-      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
+      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-chip hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
     >
       <MoreHorizontal aria-hidden size={18} />
     </button>

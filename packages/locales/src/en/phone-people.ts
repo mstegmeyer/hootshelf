@@ -3,20 +3,6 @@ const phonePeople = {
   addBorrowed: "Add a book you borrowed",
   addPerson: "Add someone",
   nothingAway: "Nothing is lent out, and nothing here belongs to someone else.",
-  person: {
-    has_one: "has {{count}} book",
-    has_other: "has {{count}} books",
-    lentYou_one: "lent you {{count}} book",
-    lentYou_other: "lent you {{count}} books",
-  },
-  card: {
-    sinceToday: "Since today",
-    late_one: "{{count}} day late",
-    late_other: "{{count}} days late",
-    itsPlace: "Its place is {{place}}",
-    noPlace: "It has no place yet",
-    hasItAgain: "{{name}} has it again",
-  },
   before: {
     title: "People you lent to before",
     last: "last in {{month}}",
