@@ -188,6 +188,7 @@ function hold(
   closeMessage = showSnackbar({
     message,
     undoMs: waitMs,
+    undoMsLeft: () => end - performance.now(),
     action: { label: words.undoLabel, onPress: () => undo(...keys) },
   });
   const stop = store.subscribe(() => {

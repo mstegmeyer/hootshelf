@@ -929,6 +929,7 @@ describe("a message at the bottom", () => {
       {
         message: "2 genres deleted",
         undoMs: actionTimes.held,
+        undoMsLeft: expect.any(Function),
         action: { label: "Undo", onPress: expect.any(Function) },
       },
     ]);
@@ -937,6 +938,15 @@ describe("a message at the bottom", () => {
     expect(phone.felt).toEqual(["press", "press"]);
     await h.passAll();
     expect(h.sent()).toEqual([]);
+  });
+
+  it("knows what is left of it, also after the Control Centre", async () => {
+    const h = await setup();
+    h.holdGenre({ message: "Fantasy deleted" });
+    await h.moveApp("inactive");
+    await h.pass(4_000);
+    await h.moveApp("active");
+    expect(phone.shown[0]?.undoMsLeft?.()).toBe(6_000);
   });
 
   it("closes when all of it was taken back elsewhere", async () => {

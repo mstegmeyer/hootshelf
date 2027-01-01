@@ -47,6 +47,8 @@ export type Snack = {
    * error stays longer if it takes longer to read.
    */
   undoMs?: number;
+  /** What is left of that, if it also runs while the app is not in front. */
+  undoMsLeft?(): number;
   /** Something failed. */
   tone?: "error";
 };
@@ -241,7 +243,7 @@ function Message({
     return afterActive(
       snackMs(snack),
       () => setMessages(closing(id)),
-      setMsLeft,
+      (left) => setMsLeft(snack.undoMsLeft?.() ?? left),
     );
   }, [id, snack, leaves, screenReader, setMessages]);
 
