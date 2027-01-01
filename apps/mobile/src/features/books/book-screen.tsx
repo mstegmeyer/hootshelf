@@ -48,6 +48,7 @@ import { useLightStatusBar } from "../shell/status-bar.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useServerReachable } from "../sync/refresh.ts";
 import { BookHead } from "./book-head.tsx";
+import { setPageScrolled } from "./cover-sight.ts";
 import { Description } from "./description.tsx";
 import { Details } from "./details.tsx";
 import { useEbookUpload } from "./ebook-section.tsx";
@@ -170,6 +171,10 @@ function Page({
     // The title stands about two thirds down the head.
     setPast(event.nativeEvent.contentOffset.y > headHeight * 0.55);
   });
+  useEffect(() => {
+    setPageScrolled(book.id, isPast);
+    return () => setPageScrolled(book.id, false);
+  }, [book.id, isPast]);
   const sheetTop = useRef(0);
   const house = useRef<ViewInstance>(null);
   const others = useRef<ViewInstance>(null);
