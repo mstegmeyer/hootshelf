@@ -10,6 +10,7 @@ import { useLocalData } from "../../use-local-data.ts";
 import { getAdded, useAdded } from "../books/added.ts";
 import { NoneBox } from "../books/section.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { useCard } from "../shell/card.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
@@ -72,7 +73,7 @@ function Entry({
   const describe = useDescribeDestination();
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, useCard()]}>
       <View style={styles.details}>
         <Text style={styles.isbn}>
           {t("offline.isbn", { isbn: entry.isbn13 })}
@@ -115,10 +116,6 @@ const themedStyles = themed((colors) =>
       paddingVertical: 14,
       paddingHorizontal: 16,
       gap: 8,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
     },
     details: { gap: 2 },
     isbn: {

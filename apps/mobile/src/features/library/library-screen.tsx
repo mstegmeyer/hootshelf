@@ -26,6 +26,7 @@ import { heldBook } from "../books/removal.ts";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useCard } from "../shell/card.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { coverColumns } from "../shell/layout.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
@@ -71,6 +72,7 @@ export function LibraryScreen() {
 
 function LibraryGrid() {
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const colors = useColors();
   const { t } = useTranslation(["library", "common", "books"]);
   const user = useSession().user;
@@ -233,7 +235,7 @@ function LibraryGrid() {
           </View>
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
+          <View style={[styles.empty, card]}>
             {hasSearchOrFilters(query) ? (
               <>
                 <Text style={styles.emptyText}>{t("noMatches")}</Text>
@@ -420,11 +422,6 @@ const themedStyles = themed((colors) =>
       marginHorizontal: gap / 2,
       paddingHorizontal: 24,
       paddingVertical: 48,
-      borderWidth: 1,
-      borderStyle: "dashed",
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
       alignItems: "center",
     },
     emptyText: {

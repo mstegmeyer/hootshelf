@@ -59,7 +59,7 @@ export function ActionButton({
   /** The thing the button is about, said after its word by a screen reader. */
   about?: string;
   variant?: "primary" | "secondary";
-  /** For one across a sheet or card, as high as a `PrimaryButton`. */
+  /** For one across a sheet or card, the size of a `PrimaryButton`. */
   wide?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -93,7 +93,12 @@ export function ActionButton({
   const failed = word === "retry";
   const primary = variant === "primary";
   const color = failed ? colors.danger : primary ? colors.onAccent : colors.ink;
-  const labelStyle = [styles.label, primary && styles.primaryLabel, { color }];
+  const labelStyle = [
+    styles.label,
+    primary && styles.primaryLabel,
+    wide && styles.wideLabel,
+    { color },
+  ];
 
   return (
     <SpringPressable
@@ -210,6 +215,7 @@ const themedStyles = themed((colors) =>
       fontWeight: "500",
     },
     primaryLabel: { fontWeight: "600" },
+    wideLabel: { fontSize: 16 },
     reason: {
       fontSize: 14,
       lineHeight: 20,

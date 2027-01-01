@@ -18,6 +18,7 @@ import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { NoneBox } from "../books/section.tsx";
+import { useCard } from "../shell/card.ts";
 import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
@@ -169,7 +170,7 @@ function ChangeCard({
     );
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, useCard()]}>
       <Pressable
         accessibilityRole={book ? "link" : undefined}
         disabled={!book}
@@ -446,10 +447,6 @@ const themedStyles = themed((colors) =>
       paddingVertical: 14,
       paddingHorizontal: 16,
       gap: 8,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
     },
     details: { gap: 2 },
     title: {

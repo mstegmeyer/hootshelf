@@ -16,9 +16,11 @@ import { listWanted } from "../../data/reading.ts";
 import { linksAreOff } from "../../data/wishlist-links.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Rows } from "../books/section.tsx";
 import { callServer, errorCode } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
+import { useCard } from "../shell/card.ts";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
@@ -34,6 +36,7 @@ const share = (message: string) =>
 
 export function ShareWishlistSheet() {
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const { t } = useTranslation(["wishlist", "common"]);
   const queryClient = useQueryClient();
   const reachable = useServerReachable();
@@ -169,7 +172,7 @@ export function ShareWishlistSheet() {
               held={ownLink}
               label={t("dialog.switchedOff")}
               nameRef={linkText}
-              slimStyle={[styles.rows, styles.slim]}
+              slimStyle={[card, styles.slim]}
             >
               {url && (
                 <View style={styles.link}>
@@ -184,7 +187,7 @@ export function ShareWishlistSheet() {
                   </Text>
                   {reach}
                   {createFailed}
-                  <View style={styles.rows}>
+                  <Rows>
                     <Pressable
                       accessibilityRole="button"
                       disabled={create.isPending}
@@ -209,7 +212,7 @@ export function ShareWishlistSheet() {
                         {t("switchOff.action")}
                       </Text>
                     </Pressable>
-                  </View>
+                  </Rows>
                 </View>
               )}
             </HeldRow>
@@ -256,11 +259,6 @@ const themedStyles = themed((colors) =>
     error: { fontSize: 14, lineHeight: 20, color: colors.danger },
     failed: { gap: 8 },
     link: { gap: 18 },
-    rows: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-    },
     slim: { paddingHorizontal: 14 },
     row: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
     rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
