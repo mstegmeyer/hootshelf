@@ -80,7 +80,6 @@ export default {
   card: {
     dueBack: "Deve tornare entro: {{date}}",
     goesBack: "Da restituire entro: {{date}}",
-    remind: "Ricordalo a {{name}}",
     since: "Dal {{date}}",
     someoneElse: "Era qualcun altro",
     cameBack: "È tornato un altro giorno",
@@ -90,26 +89,20 @@ export default {
     note: "Nota: {{note}}",
   },
   menu: {
-    label: "Altre azioni per {{title}}",
     labelLent: "Altre azioni per {{title}}, prestato a {{name}}",
     labelBorrowed: "Altre azioni per {{title}}, prestato da {{name}}",
     returnedOn: "Restituito un altro giorno…",
-    copyReminder: "Copia promemoria",
-    shareReminder: "Condividi promemoria",
+  },
+  sheet: {
+    lentTo: "Prestato a",
+    borrowedFrom: "Preso in prestito da",
+    since: "Da",
   },
   edit: {
     startedOn: "Data di inizio",
     endedOn: "Data di restituzione",
     dueOn: "Scadenza",
     note: "Nota",
-  },
-  reminder: {
-    text: "Ciao {{name}}, hai ancora la mia copia di “{{title}}”? Nessuna fretta, mi farebbe solo piacere riaverla quando hai finito.",
-    copied: "Promemoria copiato",
-    copyFailed:
-      "Impossibile copiare il promemoria. Il testo è già selezionato: copialo a mano.",
-    title: "Promemoria per {{name}}",
-    label: "Testo da inviare",
   },
   deleted: "Prestito di “{{title}}” eliminato",
   loanOf: "Prestito di “{{title}}”",

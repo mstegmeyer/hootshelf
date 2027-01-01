@@ -2,7 +2,6 @@ import {
   actionTimes,
   dueWeeks,
   fromIsoDate,
-  isOverdue,
   loanChanges,
   maxLoanNote,
   moreTime,
@@ -37,7 +36,7 @@ import { outlivesPage } from "../../lib/page-left";
 import { useToday } from "../../lib/use-today";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
-import { useDeleteLoan, useReminder } from "./loan-dialogs";
+import { useDeleteLoan } from "./loan-dialogs";
 import { type Loan, refreshLoans } from "./queries";
 import { useReturn } from "./return-button";
 import { useLoanErrorMessage } from "./use-loan-error-message";
@@ -180,19 +179,11 @@ const dots =
 /** What a loan's "…" holds, for a row that has a menu of its own. */
 export function useLoanMenu(
   details: ReturnType<typeof useLoanDetails<Loan | undefined>>,
-  {
-    remindInRow = false,
-    onChoose,
-  }: {
-    /** The row has a button for the reminder already. */
-    remindInRow?: boolean;
-    onChoose?: () => void;
-  } = {},
+  { onChoose }: { onChoose?: () => void } = {},
 ) {
   const { t } = useTranslation("loans");
   const { loan, setField, trigger, cameBack, name } = details;
   const remove = useDeleteLoan(loan);
-  const reminder = useReminder(loan);
   const shortDay = useShortDay();
   const opensField = useRef(false);
   const isOpen = loan?.endedOn === null;
@@ -228,11 +219,6 @@ export function useLoanMenu(
     },
     items: loan && (
       <>
-        {isOpen && loan.direction === "lent" && !remindInRow && (
-          <DropdownMenuItem onSelect={reminder.copy}>
-            {t("menu.copyReminder")}
-          </DropdownMenuItem>
-        )}
         {!isOpen && loan.note === null && (
           <DropdownMenuItem onSelect={unfold("note")}>
             {t("lend.addNote")}
@@ -254,39 +240,33 @@ export function useLoanMenu(
         </DropdownMenuItem>
       </>
     ),
-    dialog: reminder.dialog,
   };
 }
 
 /** The "…" of a loan's row. */
 export function LoanMenu({
   details,
-  remindInRow,
   disabled,
 }: {
   details: LoanDetails;
-  remindInRow?: boolean;
   disabled?: boolean;
 }) {
-  const menu = useLoanMenu(details, { remindInRow });
+  const menu = useLoanMenu(details);
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          ref={details.trigger}
-          data-loan-menu={details.loan.id}
-          aria-label={menu.label}
-          disabled={disabled}
-          className={dots}
-        >
-          <MoreHorizontal aria-hidden size={18} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" onCloseAutoFocus={menu.onClosed}>
-          {menu.items}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {menu.dialog}
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        ref={details.trigger}
+        data-loan-menu={details.loan.id}
+        aria-label={menu.label}
+        disabled={disabled}
+        className={dots}
+      >
+        <MoreHorizontal aria-hidden size={18} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onCloseAutoFocus={menu.onClosed}>
+        {menu.items}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -550,33 +530,3 @@ function ReturnedDayField({ details }: { details: LoanDetails }) {
     />
   );
 }
-
-/** The button for a late book, which until then is in "…". */
-export function RemindButton({
-  details,
-  className,
-}: {
-  details: LoanDetails;
-  className?: string;
-}) {
-  const { t } = useTranslation("loans");
-  const { loan, name } = details;
-  const reminder = useReminder(loan);
-  const words = t("card.remind", { name: loan.contact.name });
-  return (
-    <>
-      <Button
-        variant="secondary"
-        className={cn("max-w-full wrap-anywhere", className)}
-        aria-label={`${words}, ${name}`}
-        onClick={reminder.copy}
-      >
-        {words}
-      </Button>
-      {reminder.dialog}
-    </>
-  );
-}
-
-export const remindsInRow = (loan: Loan, today: string) =>
-  loan.direction === "lent" && isOverdue(loan, today);

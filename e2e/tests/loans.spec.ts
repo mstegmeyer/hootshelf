@@ -533,37 +533,6 @@ test("the person and the first day of a loan are changed in its row", async ({
   await expect(button(page, "More for Dune, lent to Tom")).toBeVisible();
 });
 
-test("an overdue loan has the reminder in its row, another in its menu", async ({
-  page,
-}) => {
-  await stopClock(page, december);
-  await setupAdmin(page);
-  const dune = await createBook(page, { title: "Dune", copy: {} });
-  const momo = await createBook(page, { title: "Momo", copy: {} });
-  await lendCopy(
-    page,
-    dune.copies[0]?.id ?? "",
-    { name: "Lena" },
-    "2026-11-01",
-    "2026-12-01",
-  );
-  await lendCopy(page, momo.copies[0]?.id ?? "", { name: "Tom" });
-  await page.goto("/people");
-
-  await expect(button(page, "Remind Lena, Dune")).toBeVisible();
-  await button(page, "More for Dune, lent to Lena").click();
-  await expect(page.getByRole("menuitem", { name: /^Since/ })).toBeVisible();
-  await expect(
-    page.getByRole("menuitem", { name: "Copy reminder" }),
-  ).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(button(page, "Remind Tom, Momo")).toHaveCount(0);
-  await button(page, "More for Momo, lent to Tom").click();
-  await expect(
-    page.getByRole("menuitem", { name: "Copy reminder" }),
-  ).toBeVisible();
-});
-
 test("a book that came back another day, and one returned entry", async ({
   page,
 }) => {

@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, test } from "vitest";
-import { editLoan, lendCopy, reopenLoan, returnLoan } from "./queue.ts";
+import { lendCopy, reopenLoan, returnLoan } from "./queue.ts";
 import { copy, loan } from "./schema.ts";
 import { localCopy } from "./test/fixture.ts";
 import { type Household, setup } from "./test/queue-setup.ts";
 import { keepToAdd } from "./to-add.ts";
-import { stillGiven, todayNeeds } from "./today.ts";
+import { todayNeeds } from "./today.ts";
 
 let h: Household;
 let late = "";
@@ -74,15 +74,4 @@ describe("what needs you", () => {
   test("is nothing on an empty phone", () => {
     expect(todayNeeds(localCopy(), "2026-12-31")).toEqual([]);
   });
-});
-
-test("more time is on offer only while the loan is as it left it", () => {
-  const given = () => stillGiven(h.db, late, "2026-12-24");
-  editLoan(h.db, h.actor, { loanId: late, dueOn: "2026-12-24" });
-  expect(given()).toBe(true);
-  editLoan(h.db, h.actor, { loanId: late, dueOn: "2026-12-30" });
-  expect(given()).toBe(false);
-  editLoan(h.db, h.actor, { loanId: late, dueOn: "2026-12-24" });
-  returnLoan(h.db, h.actor, { loanId: late, endedOn: "2026-12-31" });
-  expect(given()).toBe(false);
 });

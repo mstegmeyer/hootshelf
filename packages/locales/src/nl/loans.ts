@@ -80,7 +80,6 @@ export default {
   card: {
     dueBack: "Terug op {{date}}",
     goesBack: "Gaat terug op {{date}}",
-    remind: "{{name}} herinneren",
     since: "Sinds {{date}}",
     someoneElse: "Het was iemand anders",
     cameBack: "Het kwam op een andere dag terug",
@@ -90,26 +89,20 @@ export default {
     note: "Notitie: {{note}}",
   },
   menu: {
-    label: "Meer voor {{title}}",
     labelLent: "Meer voor {{title}}, uitgeleend aan {{name}}",
     labelBorrowed: "Meer voor {{title}}, geleend van {{name}}",
     returnedOn: "Op een andere dag teruggebracht…",
-    copyReminder: "Herinnering kopiëren",
-    shareReminder: "Herinnering delen",
+  },
+  sheet: {
+    lentTo: "Uitgeleend aan",
+    borrowedFrom: "Geleend van",
+    since: "Sinds",
   },
   edit: {
     startedOn: "Begindatum",
     endedOn: "Teruggebracht op",
     dueOn: "Uiterlijk terug",
     note: "Notitie",
-  },
-  reminder: {
-    text: "Hoi {{name}}, heb jij mijn exemplaar van “{{title}}” nog? Geen haast hoor, maar ik krijg het graag terug als je het uit hebt.",
-    copied: "Herinnering gekopieerd",
-    copyFailed:
-      "De herinnering kon niet worden gekopieerd. De tekst is geselecteerd, dus je kunt die zelf kopiëren.",
-    title: "Herinnering voor {{name}}",
-    label: "Tekst om te versturen",
   },
   deleted: "Uitlening van “{{title}}” verwijderd",
   loanOf: "Uitlening van “{{title}}”",

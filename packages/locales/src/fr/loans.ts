@@ -80,7 +80,6 @@ export default {
   card: {
     dueBack: "Retour prévu le {{date}}",
     goesBack: "À rendre le {{date}}",
-    remind: "Relancer {{name}}",
     since: "Depuis le {{date}}",
     someoneElse: "C’était quelqu’un d’autre",
     cameBack: "Il est revenu un autre jour",
@@ -90,26 +89,20 @@ export default {
     note: "Commentaire : {{note}}",
   },
   menu: {
-    label: "Options pour {{title}}",
     labelLent: "Options pour {{title}}, prêté à {{name}}",
     labelBorrowed: "Options pour {{title}}, emprunté à {{name}}",
     returnedOn: "Rendu un autre jour…",
-    copyReminder: "Copier le rappel",
-    shareReminder: "Partager le rappel",
+  },
+  sheet: {
+    lentTo: "Prêté à",
+    borrowedFrom: "Emprunté à",
+    since: "Depuis",
   },
   edit: {
     startedOn: "Début du prêt",
     endedOn: "Rendu le",
     dueOn: "Retour prévu",
     note: "Commentaire",
-  },
-  reminder: {
-    text: "Salut {{name}}, as-tu toujours mon exemplaire de « {{title}} » ? Rien ne presse, j’aimerais juste le récupérer quand tu l’auras fini.",
-    copied: "Rappel copié",
-    copyFailed:
-      "Le rappel n’a pas pu être copié. Le texte est sélectionné : copiez-le vous-même.",
-    title: "Rappel pour {{name}}",
-    label: "Texte à envoyer",
   },
   deleted: "Prêt de « {{title}} » supprimé",
   loanOf: "Prêt de « {{title}} »",

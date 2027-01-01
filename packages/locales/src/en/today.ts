@@ -24,7 +24,6 @@ const today = {
   needs: {
     late_one: "{{count}} day late",
     late_other: "{{count}} days late",
-    remind: "Remind {{name}}",
     bell_one: "{{count}} thing needs you",
     bell_other: "{{count}} things need you",
     changed:

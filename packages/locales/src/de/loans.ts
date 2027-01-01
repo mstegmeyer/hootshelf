@@ -81,7 +81,6 @@ export default {
   card: {
     dueBack: "Zurück bis {{date}}",
     goesBack: "Geht zurück bis {{date}}",
-    remind: "{{name}} erinnern",
     since: "Seit {{date}}",
     someoneElse: "Es war jemand anderes",
     cameBack: "Es kam an einem anderen Tag zurück",
@@ -91,26 +90,20 @@ export default {
     note: "Notiz: {{note}}",
   },
   menu: {
-    label: "Mehr zu {{title}}",
     labelLent: "Mehr zu {{title}}, an {{name}} verliehen",
     labelBorrowed: "Mehr zu {{title}}, von {{name}} geliehen",
     returnedOn: "An einem anderen Tag zurückgegeben…",
-    copyReminder: "Erinnerung kopieren",
-    shareReminder: "Erinnerung teilen",
+  },
+  sheet: {
+    lentTo: "Verliehen an",
+    borrowedFrom: "Geliehen von",
+    since: "Seit",
   },
   edit: {
     startedOn: "Begonnen am",
     endedOn: "Zurückgegeben am",
     dueOn: "Zurück bis",
     note: "Notiz",
-  },
-  reminder: {
-    text: "Hallo {{name}}, hast du mein Exemplar von „{{title}}“ noch? Keine Eile, ich hätte es nur gern zurück, wenn du damit fertig bist.",
-    copied: "Erinnerung kopiert",
-    copyFailed:
-      "Die Erinnerung konnte nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",
-    title: "Erinnerung an {{name}}",
-    label: "Text zum Weitergeben",
   },
   deleted: "Ausleihe von „{{title}}“ gelöscht",
   loanOf: "Ausleihe von „{{title}}“",

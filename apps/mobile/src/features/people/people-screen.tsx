@@ -11,7 +11,12 @@ import {
   View,
 } from "react-native";
 import type { ContactItem } from "../../data/contacts.ts";
-import { houseFaces, namesakes, peopleAtRest } from "../../data/people.ts";
+import {
+  byPerson,
+  houseFaces,
+  namesakes,
+  peopleAtRest,
+} from "../../data/people.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -20,7 +25,6 @@ import { DeletableRows, Section } from "../books/section.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
-import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
@@ -33,14 +37,13 @@ import {
   usePullToRefresh,
   useServerReachable,
 } from "../sync/refresh.ts";
-import { useWaitingIds } from "../sync/waiting-mark.tsx";
 import { OwnWishlist } from "../wishlist/own-wishlist.tsx";
 import { Avatar } from "./avatar.tsx";
 import { Faces } from "./faces.tsx";
-import { LoanCard } from "./loan-card.tsx";
+import { LoansByPerson } from "./loans-by-person.tsx";
 import { useOpenLoans } from "./open-loans.ts";
 
-/** More cards than this are asked for, so that the page opens at once. */
+/** More people than this are asked for, so that the page opens at once. */
 const atFirst = 20;
 
 /** Who has which book, who is in the house, and what one wishes for. */
@@ -62,17 +65,12 @@ function People() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["people", "phone-people", "loans"]);
   const userId = useSession().user?.id ?? "";
-  const cards = useOpenLoans("people");
-  const waiting = useWaitingIds().loans;
+  const people = byPerson(useOpenLoans("people"));
   const faces = useLocalData((db) => houseFaces(db, userId));
   const [showAll, setShowAll] = useState(false);
   const reachable = useServerReachable();
   const { refreshing, onRefresh } = usePullToRefresh();
-  // For the note of a loan card.
-  const aboveKeyboard = useAboveKeyboard();
-  const { inset, scroll } = usePageEnd((event) =>
-    aboveKeyboard.onScroll?.(event),
-  );
+  const { inset, scroll } = usePageEnd();
 
   return (
     <>
@@ -105,7 +103,6 @@ function People() {
         </Toolbar.Menu>
       </Toolbar>
       <ScrollView
-        {...aboveKeyboard}
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
@@ -114,24 +111,17 @@ function People() {
         }
       >
         {!reachable && <NeedsServerHint />}
-        {cards.length === 0 ? (
+        {people.length === 0 ? (
           <Text style={styles.empty}>{t("phone-people:nothingAway")}</Text>
         ) : (
           <View>
-            {(showAll ? cards : cards.slice(0, atFirst)).map(
-              ({ loan, daysLate }) => (
-                <LoanCard
-                  key={loan.id}
-                  loan={loan}
-                  daysLate={daysLate}
-                  box="people"
-                  waiting={waiting.has(loan.id)}
-                />
-              ),
-            )}
-            {!showAll && cards.length > atFirst && (
+            <LoansByPerson
+              people={showAll ? people : people.slice(0, atFirst)}
+              box="people"
+            />
+            {!showAll && people.length > atFirst && (
               <TextButton
-                label={t("away.showAll", { count: cards.length })}
+                label={t("away.showAll", { count: people.length })}
                 onPress={() => setShowAll(true)}
               />
             )}

@@ -34,10 +34,6 @@ overdue and listed first. In the phone apps, "Remind me of loans" under
 should be back, for every loan of the household; the first time you set a due
 date on a phone, the app asks whether it may notify you.
 
-To ask for a book back, open the loan's "…" menu and choose "Copy reminder"
-("Share reminder" in the phone apps): it gives you a short, friendly text to
-send. Once the book is overdue, "Remind …" stands in the row itself.
-
 ## When a book is back
 
 "It's back" ("Given back" for a book you borrowed) ends a loan. It then moves to
@@ -46,12 +42,15 @@ web app, "Everything that came back" on People lists them all.
 One press is enough: the book is back today, and for a few seconds "Undo" takes
 that back.
 
-A loan is changed where it stands. Its row, or its card in the phone apps, has
-the due day and the note: press one to change it. The "…" menu has "Since …",
-"It was someone else" and "It came back another day" ("Returned on another
-day…" for a book you borrowed). In the web app, press the line of a lent copy on
-the book's page for the same. A first day after the due day takes the due day
-along, and "Undo" takes that back. "Delete this entry" is for a loan entered by
+In the phone apps, tap a loan to see everything about it: who has the book, since
+when, when it is due or came back, and the note. Tap a line to change it.
+
+In the web app, a loan is changed where it stands. Its row has the due day and
+the note: press one to change it. The "…" menu has "Since …", "It was someone
+else" and "It came back another day" ("Returned on another day…" for a book you
+borrowed). Press the line of a lent copy on the book's page for the same.
+
+A first day after the due day takes the due day along. "Delete this entry" is for a loan entered by
 mistake: it disappears from the history too. For ten seconds, "Undo" brings it
 back.
 

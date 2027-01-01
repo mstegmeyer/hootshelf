@@ -80,7 +80,6 @@ export default {
   card: {
     dueBack: "Vuelve el {{date}}",
     goesBack: "Se devuelve el {{date}}",
-    remind: "Recordárselo a {{name}}",
     since: "Desde el {{date}}",
     someoneElse: "Fue otra persona",
     cameBack: "Volvió otro día",
@@ -90,26 +89,20 @@ export default {
     note: "Nota: {{note}}",
   },
   menu: {
-    label: "Opciones de {{title}}",
     labelLent: "Opciones de {{title}}, prestado a {{name}}",
     labelBorrowed: "Opciones de {{title}}, prestado por {{name}}",
     returnedOn: "Devuelto otro día…",
-    copyReminder: "Copiar recordatorio",
-    shareReminder: "Compartir recordatorio",
+  },
+  sheet: {
+    lentTo: "Prestado a",
+    borrowedFrom: "Tomado prestado de",
+    since: "Desde",
   },
   edit: {
     startedOn: "Fecha de inicio",
     endedOn: "Devuelto el",
     dueOn: "Fecha límite",
     note: "Nota",
-  },
-  reminder: {
-    text: "¡Hola, {{name}}! ¿Todavía tienes mi libro “{{title}}”? No hay prisa, pero me gustaría que me lo devolvieras cuando lo termines.",
-    copied: "Recordatorio copiado",
-    copyFailed:
-      "No se pudo copiar el recordatorio. El texto está seleccionado para que lo copies tú.",
-    title: "Recordatorio para {{name}}",
-    label: "Texto para enviar",
   },
   deleted: "Préstamo de “{{title}}” eliminado",
   loanOf: "Préstamo de “{{title}}”",

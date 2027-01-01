@@ -81,7 +81,6 @@ const loans = {
   card: {
     dueBack: "Due back {{date}}",
     goesBack: "Goes back {{date}}",
-    remind: "Remind {{name}}",
     since: "Since {{date}}",
     someoneElse: "It was someone else",
     cameBack: "It came back another day",
@@ -91,26 +90,21 @@ const loans = {
     note: "Note: {{note}}",
   },
   menu: {
-    label: "More for {{title}}",
     labelLent: "More for {{title}}, lent to {{name}}",
     labelBorrowed: "More for {{title}}, borrowed from {{name}}",
     returnedOn: "Returned on another day…",
-    copyReminder: "Copy reminder",
-    shareReminder: "Share reminder",
+  },
+  /** The facts in the sheet of a loan. */
+  sheet: {
+    lentTo: "Lent to",
+    borrowedFrom: "Borrowed from",
+    since: "Since",
   },
   edit: {
     startedOn: "Started on",
     endedOn: "Returned on",
     dueOn: "Back by",
     note: "Note",
-  },
-  reminder: {
-    text: "Hi {{name}}, do you still have my copy of “{{title}}”? No rush, I'd just love it back when you're done.",
-    copied: "Reminder copied",
-    copyFailed:
-      "The reminder could not be copied. The text is selected, so copy it yourself.",
-    title: "Reminder for {{name}}",
-    label: "Text to send",
   },
   deleted: "Loan of “{{title}}” deleted",
   loanOf: "The loan of “{{title}}”",

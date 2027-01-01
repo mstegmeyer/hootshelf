@@ -6,12 +6,16 @@ export default {
   addPerson: "Ajouter quelqu’un",
   nothingAway:
     "Rien n’est prêté, et rien ici n’appartient à quelqu’un d’autre.",
+  person: {
+    has_one: "a {{count}} livre",
+    has_other: "a {{count}} livres",
+    lentYou_one: "vous a prêté {{count}} livre",
+    lentYou_other: "vous a prêté {{count}} livres",
+  },
   card: {
-    has: "{{name}} a {{title}}",
-    youHave: "{{name}} vous a prêté {{title}}",
+    sinceToday: "Depuis aujourd’hui",
     late_one: "{{count}} jour de retard",
     late_other: "{{count}} jours de retard",
-    isBack: "{{title}} est de retour",
     itsPlace: "Sa place : {{place}}",
     noPlace: "Pas encore de place",
     hasItAgain: "{{name}} l’a récupéré",

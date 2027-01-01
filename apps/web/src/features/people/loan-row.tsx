@@ -17,8 +17,6 @@ import {
   LoanChips,
   LoanField,
   LoanMenu,
-  RemindButton,
-  remindsInRow,
   useLoanDetails,
 } from "../loans/loan-details";
 import { heldLoan } from "../loans/loan-dialogs";
@@ -99,8 +97,6 @@ export function LoanRow({
   );
   const title = which ? `${book.title} (${which})` : book.title;
   const details = useLoanDetails(loan, title);
-  // Keeps its room once the book is marked returned, as the chips do.
-  const remind = remindsInRow(loan, useToday());
   const isBack = loan.direction === "lent" && kept.has(loan);
   const itsPlace =
     isBack && copy?.locationPath.length
@@ -163,8 +159,6 @@ export function LoanRow({
           <div
             className={cn(
               "@min-[38rem]:col-start-3 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1 flex min-w-0 flex-col items-start @min-[38rem]:self-center",
-              // In rem: large text puts them one below the other.
-              remind && "@max-[38rem]:flex-[1_1_8rem]",
               besideName,
             )}
           >
@@ -175,21 +169,10 @@ export function LoanRow({
               icon={<Icon aria-hidden size={18} />}
               className={cn(
                 "wrap-anywhere touch:h-auto touch:min-h-11",
-                remind && "@max-[38rem]:w-full",
                 kept.hasMoved(loan) && "pointer-events-none",
               )}
             />
           </div>
-          {remind && (
-            <div
-              className={cn(
-                "@max-[38rem]:flex-[1_1_8rem] @min-[38rem]:col-span-full @min-[38rem]:row-start-3 @min-[38rem]:pt-3",
-                kept.has(loan) && "invisible",
-              )}
-            >
-              <RemindButton details={details} className="@max-[38rem]:w-full" />
-            </div>
-          )}
           {/* Below the button: above, it would push "Undo" from under the
               finger. */}
           {itsPlace && (
@@ -206,11 +189,7 @@ export function LoanRow({
             besideName,
           )}
         >
-          <LoanMenu
-            details={details}
-            remindInRow={remind}
-            disabled={kept.has(loan)}
-          />
+          <LoanMenu details={details} disabled={kept.has(loan)} />
         </div>
         {details.field && !kept.has(loan) && (
           <div className="col-span-full flex flex-col items-start gap-2 pt-3">

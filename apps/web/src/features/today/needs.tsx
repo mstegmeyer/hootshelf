@@ -31,7 +31,7 @@ import {
   LoanMenu,
   useLoanDetails,
 } from "../loans/loan-details";
-import { heldLoan, useReminder } from "../loans/loan-dialogs";
+import { heldLoan } from "../loans/loan-dialogs";
 import { type Given, useMoreTime } from "../loans/more-time";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
@@ -226,7 +226,6 @@ function LoanRow({
 }) {
   const { t } = useTranslation(["today", "loans", "books", "common"]);
   const { action, place } = useReturnFromRow(loan, kept);
-  const reminder = useReminder(loan);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const day = useDay();
   const today = useToday();
@@ -291,15 +290,6 @@ function LoanRow({
           />
           {!kept.has(loan) && (
             <>
-              {isLent && (
-                <Button
-                  variant="ghost"
-                  aria-label={`${t("needs.remind", { name })}: ${title}`}
-                  onClick={reminder.copy}
-                >
-                  {t("needs.remind", { name })}
-                </Button>
-              )}
               {picksDay ? (
                 <DateChip
                   value={null}
@@ -363,10 +353,9 @@ function LoanRow({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <LoanMenu details={details} remindInRow />
+              <LoanMenu details={details} />
             </>
           )}
-          {reminder.dialog}
         </div>
       </div>
     </HeldRow>

@@ -173,137 +173,132 @@ export function CopyRow({
   );
 
   return (
-    <>
-      <ListRow
-        // Its row offers "Undo" for the entry, until that is being sent.
-        held={
-          deleted && !sent.has(deleted)
-            ? { key: deleted, label: t("loans:deleted", { title: book.title }) }
-            : { key: held, label: heldLabel(held, t("copies.removedCopy")) }
-        }
-        format="print"
-        name={name}
-        title={formatMenu}
-        badge={
-          <span
-            className={cn(
-              "hidden rounded-full px-2.5 py-0.5 font-medium text-xs leading-[18px] md:inline",
-              lent
-                ? "bg-lent-tint text-lent"
-                : "bg-accent-tint-light text-accent",
-            )}
-          >
-            {lent ? press(lent) : t("copies.onShelf")}
-          </span>
-        }
-        action={
-          // The server would still refuse to lend it again.
-          !deleted && (
-            <>
-              {isNew && (
-                <Button
-                  data-new-undo
-                  variant="ghost"
-                  size="small"
-                  onClick={() => {
-                    onUndone();
-                    removeCopy(copy);
-                  }}
-                >
-                  <Ring phase="undo" ms={actionTimes.undo} />
-                  {t("common:action.undo")}
-                </Button>
-              )}
-              <CopyLoanActions book={book} copy={copy} giveBack={giveBack} />
-            </>
-          )
-        }
-        reason={
-          <>
-            <ActionReason action={giveBack.action} />
-            {isOpen && loan && !deleted && (
-              <div className="flex basis-full flex-col items-start gap-2">
-                <LoanChips details={{ ...details, loan }} />
-                <LoanField details={{ ...details, loan }} />
-              </div>
-            )}
-          </>
-        }
-        menuRef={details.trigger}
-        menuLabel={loan && !deleted ? loanMenu.label : undefined}
-        menuDisabled={isLent && !loan && !lentLoans.isError}
-        onMenuClosed={loanMenu.onClosed}
-        menu={
-          isLent && !loan && lentLoans.isError ? (
-            <>
-              <DropdownMenuItem disabled>
-                {errorMessage(lentLoans.error)}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void lentLoans.refetch()}>
-                {t("common:errors.retry")}
-              </DropdownMenuItem>
-            </>
-          ) : isLent ? (
-            loanMenu.items
-          ) : (
-            <DropdownMenuItem
-              disabled={mustStay(held)}
-              className={dangerItem}
-              onSelect={() => removeCopy(copy)}
-            >
-              {t("copies.remove")}
-            </DropdownMenuItem>
-          )
-        }
-      >
+    <ListRow
+      // Its row offers "Undo" for the entry, until that is being sent.
+      held={
+        deleted && !sent.has(deleted)
+          ? { key: deleted, label: t("loans:deleted", { title: book.title }) }
+          : { key: held, label: heldLabel(held, t("copies.removedCopy")) }
+      }
+      format="print"
+      name={name}
+      title={formatMenu}
+      badge={
         <span
           className={cn(
-            rowDetail,
-            lent && "font-medium text-lent md:font-normal md:text-ink-muted",
+            "hidden rounded-full px-2.5 py-0.5 font-medium text-xs leading-[18px] md:inline",
+            lent
+              ? "bg-lent-tint text-lent"
+              : "bg-accent-tint-light text-accent",
           )}
         >
-          {lent ? (
-            <>
-              <span className="hidden md:inline">
-                {path ? (
-                  <StatusLine icon="location">{path}</StatusLine>
-                ) : (
-                  t("copies.noLocation")
-                )}
-              </span>
-              <span className="md:hidden">{press(lent)}</span>
-            </>
-          ) : (
-            <CopyPlace
-              bookId={book.id}
-              copy={copy}
-              label={
-                path
-                  ? t("head.stands", { place: path })
-                  : t("head.standsNowhere")
-              }
-              className="hover:underline"
-            >
+          {lent ? press(lent) : t("copies.onShelf")}
+        </span>
+      }
+      action={
+        // The server would still refuse to lend it again.
+        !deleted && (
+          <>
+            {isNew && (
+              <Button
+                data-new-undo
+                variant="ghost"
+                size="small"
+                onClick={() => {
+                  onUndone();
+                  removeCopy(copy);
+                }}
+              >
+                <Ring phase="undo" ms={actionTimes.undo} />
+                {t("common:action.undo")}
+              </Button>
+            )}
+            <CopyLoanActions book={book} copy={copy} giveBack={giveBack} />
+          </>
+        )
+      }
+      reason={
+        <>
+          <ActionReason action={giveBack.action} />
+          {isOpen && loan && !deleted && (
+            <div className="flex basis-full flex-col items-start gap-2">
+              <LoanChips details={{ ...details, loan }} />
+              <LoanField details={{ ...details, loan }} />
+            </div>
+          )}
+        </>
+      }
+      menuRef={details.trigger}
+      menuLabel={loan && !deleted ? loanMenu.label : undefined}
+      menuDisabled={isLent && !loan && !lentLoans.isError}
+      onMenuClosed={loanMenu.onClosed}
+      menu={
+        isLent && !loan && lentLoans.isError ? (
+          <>
+            <DropdownMenuItem disabled>
+              {errorMessage(lentLoans.error)}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void lentLoans.refetch()}>
+              {t("common:errors.retry")}
+            </DropdownMenuItem>
+          </>
+        ) : isLent ? (
+          loanMenu.items
+        ) : (
+          <DropdownMenuItem
+            disabled={mustStay(held)}
+            className={dangerItem}
+            onSelect={() => removeCopy(copy)}
+          >
+            {t("copies.remove")}
+          </DropdownMenuItem>
+        )
+      }
+    >
+      <span
+        className={cn(
+          rowDetail,
+          lent && "font-medium text-lent md:font-normal md:text-ink-muted",
+        )}
+      >
+        {lent ? (
+          <>
+            <span className="hidden md:inline">
               {path ? (
                 <StatusLine icon="location">{path}</StatusLine>
               ) : (
                 t("copies.noLocation")
               )}
-            </CopyPlace>
-          )}
-        </span>
-        <EditInPlace
-          value={copy.note ?? ""}
-          label={t("copies.note")}
-          shown={noteWords}
-          pressLabel={noteWords ?? t("house.addNote")}
-          empty={t("house.addNote")}
-          maxLength={500}
-          save={(note) => change.mutateAsync({ note })}
-          className={cn(rowDetail, "self-start touch:min-h-11")}
-        />
-      </ListRow>
-      {loanMenu.dialog}
-    </>
+            </span>
+            <span className="md:hidden">{press(lent)}</span>
+          </>
+        ) : (
+          <CopyPlace
+            bookId={book.id}
+            copy={copy}
+            label={
+              path ? t("head.stands", { place: path }) : t("head.standsNowhere")
+            }
+            className="hover:underline"
+          >
+            {path ? (
+              <StatusLine icon="location">{path}</StatusLine>
+            ) : (
+              t("copies.noLocation")
+            )}
+          </CopyPlace>
+        )}
+      </span>
+      <EditInPlace
+        value={copy.note ?? ""}
+        label={t("copies.note")}
+        shown={noteWords}
+        pressLabel={noteWords ?? t("house.addNote")}
+        empty={t("house.addNote")}
+        maxLength={500}
+        save={(note) => change.mutateAsync({ note })}
+        className={cn(rowDetail, "self-start touch:min-h-11")}
+      />
+    </ListRow>
   );
 }

@@ -27,7 +27,6 @@ export default {
   needs: {
     late_one: "{{count}} día de retraso",
     late_other: "{{count}} días de retraso",
-    remind: "Recordárselo a {{name}}",
     bell_one: "{{count}} cosa te espera",
     bell_other: "{{count}} cosas te esperan",
     changed:

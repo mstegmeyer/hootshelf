@@ -766,28 +766,6 @@ test("a failed fetch in the background leaves the page as it is", async ({
   await expect(onStage(page, "Middlemarch")).toBeVisible();
 });
 
-test("two reminders to one person say which book each is about", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  const lena = await lendOverdue(page, "Der Schwarm");
-  const book = await createBook(page, { title: "Emma", copy: {} });
-  await lendCopy(
-    page,
-    book.copies[0]?.id ?? "",
-    { id: lena.contact.id },
-    "2026-10-02",
-    "2026-11-30",
-  );
-  await openNeeds(page);
-
-  for (const title of ["Der Schwarm", "Emma"]) {
-    await expect(
-      needs(page).getByRole("button", { name: `Remind Lena: ${title}` }),
-    ).toBeVisible();
-  }
-});
-
 test("a long title keeps clear of the other open books", async ({
   page,
   isMobile,
