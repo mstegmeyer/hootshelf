@@ -35,17 +35,18 @@ There, and in the browser under **Household**, an admin can
 - make a member an admin, or remove the admin role (the last admin stays one),
 - choose the language new users start with in the web app (everyone can change
   their own, see [Appearance and languages](Appearance-and-Languages.md)),
-- remove a user: they can no longer sign in and their reading history is
-  deleted, while the books and copies they added stay in the library.
+- remove a user: they can no longer sign in, and their account is deleted with
+  reading history, stars, notes, bookmarks and wishlist. The books in the
+  library, places and loans stay.
 
 ## Deleting an account
 
 Your Hootshelf account exists only on your household's server, so the developer
 of the app can neither see nor delete it. To have it deleted, ask the person who
 manages your library: an admin opens **Settings → Household** in the browser, or
-your picture on **Today → Household** in the app, chooses you and removes you. That deletes
-your account and your reading history at once. The books and copies you added
-stay in the library, since they belong to the household.
+your picture on **Today → Household** in the app, chooses you and removes you.
+That deletes your account and your reading history at once. The books in the
+library stay, since they belong to the household.
 
 Whoever runs the server deletes everything, all accounts included, by removing the
 server and its data.
