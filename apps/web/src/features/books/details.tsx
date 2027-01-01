@@ -265,15 +265,13 @@ export function Details({
         : t(`detail.empty.${key}`);
     const error = saves.errors[key];
     let field: ReactNode;
-    if (!editable || fixed) {
+    if (fixed) {
       field = (
         <span className="whitespace-pre-line break-words">
-          {text ?? t("details.none")}
-          {fixed && (
-            <span className="block text-ink-muted">
-              {t("detail.fromAudiobook")}
-            </span>
-          )}
+          {text}
+          <span className="block text-ink-muted">
+            {t("detail.fromAudiobook")}
+          </span>
         </span>
       );
     } else if (kind === "names" || kind === "isbns") {
@@ -342,7 +340,7 @@ export function Details({
       <Row key={key} label={label}>
         <div className="flex flex-wrap items-start gap-x-2">
           <div className="min-w-0 flex-[1_1_8rem]">{field}</div>
-          {saves.undos[key] && editable && (
+          {saves.undos[key] && (
             <Undo
               key={JSON.stringify(saves.undos[key])}
               about={label}
@@ -357,7 +355,7 @@ export function Details({
             {t("edit.openOther")}
           </Link>
         )}
-        {offered !== undefined && editable && (
+        {offered !== undefined && (
           <CompareOffer
             label={label}
             compare={compare}
@@ -385,7 +383,12 @@ export function Details({
   );
 
   return (
-    <section aria-labelledby="details-title" className="flex flex-col gap-4">
+    // A book that is about to go keeps its look, so that the page stays still.
+    <section
+      aria-labelledby="details-title"
+      inert={!editable}
+      className="flex flex-col gap-4"
+    >
       <h2 id="details-title" className={sectionTitle}>
         {t("details.title")}
       </h2>
@@ -413,7 +416,7 @@ export function Details({
           </Row>
         </>,
       )}
-      {editable && !rows.some((each) => each.key === "duration") && (
+      {!rows.some((each) => each.key === "duration") && (
         <Button
           variant="ghost"
           size="small"
@@ -425,11 +428,9 @@ export function Details({
         </Button>
       )}
       {/* The catalogues are asked by the saved ISBNs. */}
-      {editable &&
-        book.isbns.length > 0 &&
-        instance?.capabilities.compareDetails && (
-          <CompareButton compare={compare} />
-        )}
+      {book.isbns.length > 0 && instance?.capabilities.compareDetails && (
+        <CompareButton compare={compare} />
+      )}
     </section>
   );
 }

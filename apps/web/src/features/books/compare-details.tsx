@@ -120,7 +120,7 @@ export function CompareOffer({
       aria-label={label}
       className="mt-1 flex flex-wrap items-center gap-2 text-ink-muted"
     >
-      <span className="min-w-0 flex-[1_1_8rem] break-words">
+      <span className="min-w-0 flex-[1_1_100%] break-words md:flex-[1_1_8rem]">
         {names.length === 1
           ? t("detail.compare.has", { source: names[0], value })
           : t("detail.compare.haveMany", { value })}
