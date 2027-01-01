@@ -59,6 +59,8 @@ describe("queryKeys prefixes", () => {
         queryKeys.loans.list("lent"),
         queryKeys.loans.list("borrowed"),
         queryKeys.loans.list("returned"),
+        queryKeys.loans.list("returned", { contactId: "contact-1" }),
+        queryKeys.loans.open("lent"),
       ],
     },
     {

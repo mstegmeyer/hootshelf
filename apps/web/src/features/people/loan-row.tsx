@@ -1,0 +1,139 @@
+import { daysBetween, fromIsoDate, isOverdue } from "@hootshelf/core";
+import { Link } from "@tanstack/react-router";
+import { Check, Undo2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+import { ActionReason } from "../../components/ui/action-button";
+import { HeldRow } from "../../components/ui/held-row";
+import { cn } from "../../lib/cn";
+import { useFormat } from "../../lib/format";
+import { useToday } from "../../lib/use-today";
+import { BookCover } from "../books/book-cover";
+import { heldLoan, LoanMenu } from "../loans/loan-dialogs";
+import type { Loan } from "../loans/queries";
+import { ReturnButton } from "../loans/return-button";
+import { type Kept, useReturnFromRow } from "../loans/use-kept";
+
+/** Which sentence says what there is to say about an open loan. */
+function sentenceOf(loan: Loan, today: string) {
+  const isNew = loan.startedOn === today;
+  if (loan.direction === "lent") {
+    if (isOverdue(loan, today)) return "has.overdue";
+    if (loan.dueOn) return isNew ? "has.dueSinceToday" : "has.due";
+    return isNew ? "has.sinceToday" : "has.since";
+  }
+  if (isOverdue(loan, today)) return "lentUs.overdue";
+  if (loan.dueOn) return "lentUs.due";
+  return isNew ? "lentUs.sinceToday" : "lentUs.since";
+}
+
+function Sentence({ loan }: { loan: Loan }) {
+  const format = useFormat();
+  const today = useToday();
+  const day = (iso: string) => {
+    const isThisYear = iso.slice(0, 4) === today.slice(0, 4);
+    return (isThisYear ? format.dayMonth : format.date)(fromIsoDate(iso));
+  };
+  return (
+    <Trans
+      ns="people"
+      i18nKey={sentenceOf(loan, today)}
+      values={{
+        title: loan.book.title,
+        date: day(loan.startedOn),
+        due: loan.dueOn && day(loan.dueOn),
+        count: loan.dueOn ? daysBetween(loan.dueOn, today) : 0,
+      }}
+      count={loan.dueOn ? daysBetween(loan.dueOn, today) : 0}
+      components={{
+        1: (
+          <Link
+            to="/books/$bookId"
+            params={{ bookId: loan.book.id }}
+            className="font-semibold text-ink no-underline hover:text-ink hover:underline"
+          />
+        ),
+        2: <span className="font-semibold text-danger" />,
+      }}
+    />
+  );
+}
+
+/**
+ * An open loan under the name of the person, as a sentence that goes on from
+ * it: "Has Dune since October 18". The list has to show the loans that are
+ * `kept` with its own, so that one marked returned stays while "Undo" is on
+ * offer. In a wide list the first row's cover stands beside the name too, if
+ * the list says in `--name-line` how high that is.
+ */
+export function LoanRow({ loan, kept }: { loan: Loan; kept: Kept }) {
+  const { t } = useTranslation("loans");
+  const { action, place } = useReturnFromRow(loan, kept);
+  const { book } = loan;
+  const isLent = loan.direction === "lent";
+  const Icon = isLent ? Undo2 : Check;
+  const besideName =
+    "@min-[38rem]:group-first/loan:-mt-(--name-line,0px) @min-[38rem]:group-first/loan:self-start";
+
+  return (
+    <HeldRow
+      held={heldLoan(loan)}
+      label={t("deleted", { title: book.title })}
+      className="group/loan py-1.5"
+    >
+      {/* The menu stands beside the sentence on a phone, or the button would
+          not have the room for its longest words. */}
+      <div
+        {...place}
+        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-3"
+      >
+        <div className="@min-[38rem]:pr-2.5 @min-[38rem]:group-first/loan:self-start">
+          <p className="text-ink-muted [overflow-wrap:anywhere]">
+            <Sentence loan={loan} />
+          </p>
+          <ActionReason action={action} />
+        </div>
+        <div
+          className={cn(
+            "@min-[38rem]:col-span-1 col-span-full @min-[38rem]:col-start-2 row-start-2 @min-[38rem]:row-start-1 flex items-center gap-2.5",
+            besideName,
+          )}
+        >
+          <Link
+            to="/books/$bookId"
+            params={{ bookId: book.id }}
+            tabIndex={-1}
+            aria-hidden
+            className="shrink-0"
+          >
+            <BookCover
+              id={book.id}
+              title={book.title}
+              authors={book.authors}
+              imageUrl={book.thumbnailUrl}
+              size="small"
+              className="h-[75px] w-[50px]"
+            />
+          </Link>
+          <ReturnButton
+            action={action}
+            book={book.title}
+            word={t(isLent ? "itsBack" : "givenBack")}
+            icon={<Icon aria-hidden size={18} />}
+            className={cn(
+              "wrap-anywhere touch:h-11",
+              kept.hasMoved(loan) && "pointer-events-none",
+            )}
+          />
+        </div>
+        <div
+          className={cn(
+            "@min-[38rem]:flex @min-[38rem]:h-[75px] items-center self-start @min-[38rem]:self-center",
+            besideName,
+          )}
+        >
+          <LoanMenu loan={loan} disabled={kept.has(loan)} />
+        </div>
+      </div>
+    </HeldRow>
+  );
+}

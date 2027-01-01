@@ -43,6 +43,8 @@ const loans = {
   loadMore: "Load more",
   markReturned: "Mark returned",
   returned: "Returned",
+  itsBack: "It's back",
+  givenBack: "Given back",
   markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",

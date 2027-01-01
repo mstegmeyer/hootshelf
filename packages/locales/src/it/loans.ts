@@ -49,6 +49,8 @@ export default {
   loadMore: "Carica altri",
   markReturned: "Segna come restituito",
   returned: "Restituito",
+  itsBack: "È tornato",
+  givenBack: "L’ho restituito",
   markReturnedShort: "Restituito",
   return: {
     title: "Segna come restituito",

@@ -49,6 +49,8 @@ export default {
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
   returned: "Zurückgegeben",
+  itsBack: "Ist zurück",
+  givenBack: "Ist zurückgegeben",
   markReturnedShort: "Zurückgeben",
   return: {
     title: "Als zurückgegeben markieren",

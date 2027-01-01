@@ -1,0 +1,42 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  title: "Personen",
+  away: {
+    title: "Boeken die van huis zijn",
+    overdue: "{{count}} te laat",
+    empty: "Alle boeken zijn thuis.",
+    showAll: "Alle {{count}} tonen",
+  },
+  has: {
+    since: "Heeft <1>{{title}}</1> sinds {{date}}",
+    sinceToday: "Heeft <1>{{title}}</1> sinds vandaag",
+    due: "Heeft <1>{{title}}</1> sinds {{date}}, uiterlijk terug op {{due}}",
+    dueSinceToday:
+      "Heeft <1>{{title}}</1> sinds vandaag, uiterlijk terug op {{due}}",
+    overdue_one:
+      "Heeft <1>{{title}}</1> sinds {{date}}, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
+    overdue_other:
+      "Heeft <1>{{title}}</1> sinds {{date}}, <2>te laat: moest terug op {{due}}, {{count}} dagen geleden</2>",
+  },
+  lentUs: {
+    since: "Heeft <1>{{title}}</1> op {{date}} aan je uitgeleend",
+    sinceToday: "Heeft <1>{{title}}</1> vandaag aan je uitgeleend",
+    due: "Heeft <1>{{title}}</1> aan je uitgeleend, uiterlijk terug op {{due}}",
+    overdue_one:
+      "Heeft <1>{{title}}</1> aan je uitgeleend, <2>te laat: moest terug op {{due}}, {{count}} dag geleden</2>",
+    overdue_other:
+      "Heeft <1>{{title}}</1> aan je uitgeleend, <2>te laat: moest terug op {{due}}, {{count}} dagen geleden</2>",
+  },
+  home: {
+    title: "Thuis",
+    invite: "Iemand uitnodigen",
+    you: "Jij",
+    reads: "Leest {{title}}",
+    readsNothing: "Leest nu niets",
+    youRead: "Je leest {{title}}",
+    youReadNothing: "Je leest nu niets",
+  },
+  wishes: "Wat iedereen wenst",
+  nothing: "Hebben nu niets van jou",
+} satisfies Translation<"people">;

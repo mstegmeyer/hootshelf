@@ -49,6 +49,8 @@ export default {
   loadMore: "Cargar más",
   markReturned: "Marcar como devuelto",
   returned: "Devuelto",
+  itsBack: "Ya está de vuelta",
+  givenBack: "Ya lo devolví",
   markReturnedShort: "Devuelto",
   return: {
     title: "Marcar como devuelto",

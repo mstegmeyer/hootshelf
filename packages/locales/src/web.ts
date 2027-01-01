@@ -17,6 +17,7 @@ import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
 import deMarks from "./de/marks.ts";
 import deOnboarding from "./de/onboarding.ts";
+import dePeople from "./de/people.ts";
 import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
@@ -47,6 +48,7 @@ import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
 import marks from "./en/marks.ts";
 import onboarding from "./en/onboarding.ts";
+import people from "./en/people.ts";
 import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
 import series from "./en/series.ts";
@@ -77,6 +79,7 @@ import esLoans from "./es/loans.ts";
 import esLocations from "./es/locations.ts";
 import esMarks from "./es/marks.ts";
 import esOnboarding from "./es/onboarding.ts";
+import esPeople from "./es/people.ts";
 import esReader from "./es/reader.ts";
 import esReading from "./es/reading.ts";
 import esSeries from "./es/series.ts";
@@ -107,6 +110,7 @@ import frLoans from "./fr/loans.ts";
 import frLocations from "./fr/locations.ts";
 import frMarks from "./fr/marks.ts";
 import frOnboarding from "./fr/onboarding.ts";
+import frPeople from "./fr/people.ts";
 import frReader from "./fr/reader.ts";
 import frReading from "./fr/reading.ts";
 import frSeries from "./fr/series.ts";
@@ -137,6 +141,7 @@ import itLoans from "./it/loans.ts";
 import itLocations from "./it/locations.ts";
 import itMarks from "./it/marks.ts";
 import itOnboarding from "./it/onboarding.ts";
+import itPeople from "./it/people.ts";
 import itReader from "./it/reader.ts";
 import itReading from "./it/reading.ts";
 import itSeries from "./it/series.ts";
@@ -167,6 +172,7 @@ import nlLoans from "./nl/loans.ts";
 import nlLocations from "./nl/locations.ts";
 import nlMarks from "./nl/marks.ts";
 import nlOnboarding from "./nl/onboarding.ts";
+import nlPeople from "./nl/people.ts";
 import nlReader from "./nl/reader.ts";
 import nlReading from "./nl/reading.ts";
 import nlSeries from "./nl/series.ts";
@@ -215,6 +221,7 @@ export const resources = {
     locations,
     marks,
     onboarding,
+    people,
     reader,
     reading,
     series,
@@ -247,6 +254,7 @@ export const resources = {
     locations: deLocations,
     marks: deMarks,
     onboarding: deOnboarding,
+    people: dePeople,
     reader: deReader,
     reading: deReading,
     series: deSeries,
@@ -279,6 +287,7 @@ export const resources = {
     locations: frLocations,
     marks: frMarks,
     onboarding: frOnboarding,
+    people: frPeople,
     reader: frReader,
     reading: frReading,
     series: frSeries,
@@ -311,6 +320,7 @@ export const resources = {
     locations: esLocations,
     marks: esMarks,
     onboarding: esOnboarding,
+    people: esPeople,
     reader: esReader,
     reading: esReading,
     series: esSeries,
@@ -343,6 +353,7 @@ export const resources = {
     locations: itLocations,
     marks: itMarks,
     onboarding: itOnboarding,
+    people: itPeople,
     reader: itReader,
     reading: itReading,
     series: itSeries,
@@ -375,6 +386,7 @@ export const resources = {
     locations: nlLocations,
     marks: nlMarks,
     onboarding: nlOnboarding,
+    people: nlPeople,
     reader: nlReader,
     reading: nlReading,
     series: nlSeries,
