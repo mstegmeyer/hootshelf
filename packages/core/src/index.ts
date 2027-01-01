@@ -37,6 +37,13 @@ export {
   todayIso,
   toIsoDate,
 } from "./dates.ts";
+export {
+  type DetailBook,
+  type DetailKey,
+  type DetailKind,
+  type DetailRow,
+  detailRows,
+} from "./detail-rows.ts";
 export { clock, countdown, fromParts, toParts } from "./duration.ts";
 export { epubLocator, fileMarks, totalAt } from "./epub-place.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
@@ -274,6 +281,7 @@ export {
   sleepRange,
   typedSleepMinutes,
 } from "./sleep-timer.ts";
+export { guessSortKey } from "./sort-key.ts";
 export { bookThickness, spineSize } from "./spine.ts";
 export {
   type Notice,

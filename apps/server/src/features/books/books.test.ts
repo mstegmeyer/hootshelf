@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { guessSortKey } from "@hootshelf/core";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bookFile, copy } from "../../db/schema.ts";
 import { createTestApp } from "../../test/app.ts";
 import { recordedResponse } from "../metadata/fixtures/recorded.ts";
 import { deleteBookIfUnreferenced } from "./service.ts";
-import { guessSortKey } from "./sort-key.ts";
 import { setup } from "./test-setup.ts";
 
 describe("sort key guess", () => {

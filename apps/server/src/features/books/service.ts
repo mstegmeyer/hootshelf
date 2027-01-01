@@ -1,3 +1,4 @@
+import { guessSortKey } from "@hootshelf/core";
 import { and, eq, inArray, max, ne, type SQL, sql } from "drizzle-orm";
 import {
   ApiError,
@@ -27,7 +28,6 @@ import { deleteCoverFiles } from "./covers.ts";
 import { bookNotFound } from "./find.ts";
 import { withFolded } from "./fold.ts";
 import { assertNotBeyondEnd } from "./length-check.ts";
-import { guessSortKey } from "./sort-key.ts";
 
 export type BookFormat = (typeof bookFormats)[number];
 
