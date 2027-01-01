@@ -617,7 +617,8 @@ test.describe("with motion", () => {
     await fullYear(page);
     await page.goto("/journal");
     const book = shelf(page).getByRole("link", { name: "Book 20," });
-    await book.scrollIntoViewIfNeeded();
+    // Centred: the spines still settle while it scrolls.
+    await book.evaluate((link) => link.scrollIntoView({ block: "center" }));
     await expect(book).toBeInViewport({ ratio: 1 });
     await book.click();
     await expect(page.getByRole("heading", { name: "Book 20" })).toBeVisible();
