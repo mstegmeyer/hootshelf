@@ -14,6 +14,7 @@ import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { transcriptQuery } from "../transcripts/queries.ts";
+import { useIsUploading } from "./hold-removal.ts";
 import { useListenButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 
@@ -64,6 +65,7 @@ export function AudiobookRow({
     enabled: offersTranscripts && reachable,
   });
   const last = book.copies.length === 0 && book.files.length === 1;
+  const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
       { text: t("common:form.cancel"), style: "cancel" },
@@ -77,7 +79,11 @@ export function AudiobookRow({
   const openMenu = () =>
     showActionMenu({
       title,
-      message: reachable ? undefined : t("sync:needsServer"),
+      message: !reachable
+        ? t("sync:needsServer")
+        : stays
+          ? t("books:ebook.staysMeanwhile")
+          : undefined,
       cancel: t("common:form.cancel"),
       actions: [
         // Without opening it, to have it for later.
@@ -107,7 +113,7 @@ export function AudiobookRow({
         {
           label: t("remove.action"),
           destructive: true,
-          disabled: !reachable || remove.isPending,
+          disabled: !reachable || remove.isPending || stays,
           onPress: confirmRemove,
         },
       ],

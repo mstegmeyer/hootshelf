@@ -34,7 +34,7 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
-import { ebookUploadKey } from "./hold-removal.ts";
+import { ebookUploadKey, useIsUploading } from "./hold-removal.ts";
 import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
@@ -177,6 +177,7 @@ export function EbookRow({
       size: file.size,
     });
   const last = book.copies.length === 0 && book.files.length === 1;
+  const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(
       t("ebook.removeTitle"),
@@ -197,7 +198,11 @@ export function EbookRow({
         format: file.format.toUpperCase(),
         size: format.fileSize(file.size),
       }),
-      message: reachable ? file.path : t("sync:needsServer"),
+      message: !reachable
+        ? t("sync:needsServer")
+        : stays
+          ? t("ebook.staysMeanwhile")
+          : file.path,
       cancel: t("common:form.cancel"),
       actions: [
         // Without opening it, to have it for later.
@@ -231,7 +236,7 @@ export function EbookRow({
         {
           label: t("ebook.remove"),
           destructive: true,
-          disabled: !reachable || remove.isPending,
+          disabled: !reachable || remove.isPending || stays,
           onPress: confirmRemove,
         },
       ],
