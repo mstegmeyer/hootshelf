@@ -42,7 +42,7 @@ const loans = {
     submitTo: "Lend to {{name}}",
     copyLent: "This copy is already lent out.",
     titleOf: "Lend {{title}}",
-    placeKept: "Its place on {{place}} is kept",
+    placeKept: "Its place in {{place}} is kept",
     who: "Who gets it?",
     when: "When should it be back?",
     noDay: "No day",

@@ -806,7 +806,7 @@ test("the copy that is chosen is lent", async ({ page }) => {
     .click();
   const dialog = page.getByRole("dialog", { name: "Lend Dune" });
   await dialog.getByRole("button", { name: /Study/ }).click();
-  await expect(dialog).toContainText("Its place on Study is kept");
+  await expect(dialog).toContainText("Its place in Study is kept");
   await button(dialog, "Lena K.").click();
   await button(dialog, "Lend to Lena K.").click();
   await expect(dialog).toBeHidden();
