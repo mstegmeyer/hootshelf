@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** Where a thing lies along the direction of its list. */
 export type Box = { key: string; start: number; end: number };
@@ -66,6 +66,9 @@ export function besideInGrid(
 export const isDrag = (x: number, y: number) => Math.hypot(x, y) >= 7;
 
 const edge = 60;
+
+/** How long a finger rests on a thing without a grip until it is lifted. */
+const holdToLift = 400;
 
 /** How far to scroll per frame with the pointer at `at` between two edges. */
 export function scrollStep(at: number, start: number, end: number) {
@@ -153,8 +156,9 @@ function swallowClickAfterRelease(pointerId: number) {
 
 /**
  * Dragging with our own pointer events: the browser's drag and drop cannot be
- * styled and does nothing on touch. A finger drags only from an element with
- * `data-grip`, which needs `touch-action: none`; elsewhere it scrolls.
+ * styled and does nothing on touch. A finger drags from an element with
+ * `data-grip`, which needs `touch-action: none`, or after resting on a thing
+ * with `hold`; elsewhere it scrolls.
  */
 export function useDrag(options: {
   onDrop(item: string, target: string, at: Point): void;
@@ -168,19 +172,34 @@ export function useDrag(options: {
   // The one pointer that holds something; no other takes a thing meanwhile.
   const held = useRef<{ pointerId: number; cancel: () => void }>(undefined);
   useEffect(() => () => held.current?.cancel(), []);
+  const lifted = useRef(false);
+  useEffect(() => {
+    // A lifted thing moves and the page does not. WebKit heeds this only from
+    // a listener that was there before the finger came down.
+    const stay = (event: TouchEvent) => {
+      if (lifted.current) event.preventDefault();
+    };
+    window.addEventListener("touchmove", stay, { passive: false });
+    return () => window.removeEventListener("touchmove", stay);
+  }, []);
 
-  const start = (key: string, event: React.PointerEvent<Element>) => {
+  const start = (
+    key: string,
+    event: React.PointerEvent<Element>,
+    hold: boolean,
+  ) => {
     const element = event.currentTarget as HTMLElement;
     const isTouch = event.pointerType === "touch";
     if (event.button !== 0) return;
-    if (isTouch && !(event.target as Element).closest("[data-grip]")) return;
+    const rests = isTouch && !(event.target as Element).closest("[data-grip]");
+    if (rests && !hold) return;
     const { pointerId } = event;
     if (held.current) {
       if (held.current.pointerId !== pointerId) return;
       held.current.cancel();
     }
     // No text selection and no drag of the browser's own.
-    event.preventDefault();
+    if (!rests) event.preventDefault();
     const from = { x: event.clientX, y: event.clientY };
     let at = from;
     let ghost: HTMLElement | undefined;
@@ -195,8 +214,18 @@ export function useDrag(options: {
       latest.current.onOver?.(target?.dataset.drop ?? null, at);
       frame = requestAnimationFrame(look);
     };
+    const lift = () => {
+      lifted.current = true;
+      ghost = ghostOf(element);
+      if (!reducedMotion()) ghost.style.rotate = "5deg";
+      setDragging(key);
+      frame = requestAnimationFrame(look);
+    };
+    const resting = rests ? setTimeout(lift, holdToLift) : undefined;
     const end = (how: "drop" | "cancel" | "lost") => {
       held.current = undefined;
+      lifted.current = false;
+      clearTimeout(resting);
       listeners.abort();
       cancelAnimationFrame(frame);
       if (!ghost) return;
@@ -237,16 +266,32 @@ export function useDrag(options: {
       at = { x: move.clientX, y: move.clientY };
       if (!ghost) {
         if (!isDrag(at.x - from.x, at.y - from.y)) return;
-        ghost = ghostOf(element);
-        if (!reducedMotion()) ghost.style.rotate = "5deg";
-        setDragging(key);
-        frame = requestAnimationFrame(look);
+        // A finger that moves before the thing is up is scrolling.
+        if (rests) return end("lost");
+        lift();
       }
-      ghost.style.translate = `${at.x - from.x}px ${at.y - from.y}px`;
+      if (ghost)
+        ghost.style.translate = `${at.x - from.x}px ${at.y - from.y}px`;
     });
     onOwn("pointerup", () => end("drop"));
     onOwn("pointercancel", () => end("lost"));
     on("blur", () => end("cancel"));
+    // A window or a menu that opens takes the drag with it.
+    const onFocusIn = (focus: FocusEvent) => {
+      const into = focus.target instanceof Element ? focus.target : null;
+      if (into?.closest('[role="dialog"], [role="alertdialog"], [role="menu"]'))
+        end("cancel");
+    };
+    window.addEventListener("focusin", onFocusIn, {
+      signal: listeners.signal,
+    });
+    // A long press would open the browser's menu, or the thing's own.
+    if (rests) {
+      on("contextmenu", (menu) => {
+        menu.preventDefault();
+        menu.stopPropagation();
+      });
+    }
     on("keydown", (press) => {
       if (press.key !== "Escape" || !ghost) return;
       press.preventDefault();
@@ -259,9 +304,12 @@ export function useDrag(options: {
   return {
     dragging,
     over,
-    itemProps: (key: string) => ({
+    /** Gives up what is held, as when the thing is gone. */
+    cancel: useCallback(() => held.current?.cancel(), []),
+    itemProps: (key: string, { hold = false } = {}) => ({
       "data-drag": key,
-      onPointerDown: (event: React.PointerEvent<Element>) => start(key, event),
+      onPointerDown: (event: React.PointerEvent<Element>) =>
+        start(key, event, hold),
     }),
     targetProps: (key: string) => ({ "data-drop": key }),
   };
