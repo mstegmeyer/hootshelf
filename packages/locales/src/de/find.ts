@@ -8,7 +8,7 @@ export default {
   scanStack: "Einen Stapel scannen",
   scanHint: "Halte einen Strichcode nach dem anderen davor",
   otherWays: "Andere Wege",
-  addFile: "E-Book- oder Hörbuchdatei hinzufügen",
+  addFile: "E-Book-Datei hinzufügen",
   uploadFiles: "Dateien hochladen",
   uploadFolder: "Ordner hochladen",
   byHandRow: "Buch von Hand eingeben",

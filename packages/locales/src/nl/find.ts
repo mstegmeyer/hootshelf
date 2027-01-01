@@ -8,7 +8,7 @@ export default {
   scanStack: "Scan een stapel",
   scanHint: "Richt op de ene streepjescode na de andere",
   otherWays: "Andere manieren",
-  addFile: "Een e-book- of luisterboekbestand toevoegen",
+  addFile: "Een e-bookbestand toevoegen",
   uploadFiles: "Bestanden uploaden",
   uploadFolder: "Een map uploaden",
   byHandRow: "Een boek met de hand invoeren",

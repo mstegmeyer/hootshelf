@@ -6,7 +6,7 @@ const find = {
   scanStack: "Scan a stack",
   scanHint: "Point at one barcode after the other",
   otherWays: "Other ways in",
-  addFile: "Add an e-book or audiobook file",
+  addFile: "Add an e-book file",
   uploadFiles: "Upload files",
   uploadFolder: "Upload a folder",
   byHandRow: "Enter a book by hand",

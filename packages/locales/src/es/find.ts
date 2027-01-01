@@ -8,7 +8,7 @@ export default {
   scanStack: "Escanea una pila",
   scanHint: "Apunta a un código de barras tras otro",
   otherWays: "Otras formas",
-  addFile: "Añadir un archivo de libro electrónico o audiolibro",
+  addFile: "Añadir un archivo de libro electrónico",
   uploadFiles: "Subir archivos",
   uploadFolder: "Subir una carpeta",
   byHandRow: "Introducir un libro a mano",
