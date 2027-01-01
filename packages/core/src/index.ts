@@ -7,7 +7,12 @@ export {
 } from "./action.ts";
 export { addWords } from "./add-words.ts";
 export { audiobookOnly } from "./audiobook-only.ts";
-export { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
+export {
+  dayEntry,
+  goesBackWithPlayer,
+  type LoggedEntry,
+  raisesProgress,
+} from "./auto-progress.ts";
 export {
   cleanBookQuery,
   type ExtractedPageBook,
@@ -304,6 +309,7 @@ export {
   maxDuration,
   outrankedBy,
   type Reached,
+  replacedBy,
   shareOf,
   type Totals,
 } from "./share.ts";

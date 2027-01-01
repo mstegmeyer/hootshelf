@@ -37,16 +37,15 @@ const setup = () => {
   const remove = vi.fn(server.remove);
   const saved = vi.fn();
   const finished = vi.fn();
-  const outranked = vi.fn();
   const refresh = vi.fn(async () => {});
-  const isOutranked = vi.fn(async () => false);
+  const further = vi.fn(async (): Promise<Entry[]> => []);
+  const undone = vi.fn();
   const saver = createPlaceSaver({
     add,
     remove,
     refresh,
     saved,
     finished,
-    outranked,
     toast: (options) => {
       toasts.push(options);
       return () => void toasts.splice(toasts.indexOf(options), 1);
@@ -56,12 +55,12 @@ const setup = () => {
     retryLabel: "Try again",
   });
   const move = (id: string, page: number, gone = "") =>
-    saver.save(at(id, page), { gone, isOutranked });
+    saver.save(at(id, page), { gone, further, undone });
   const pass = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
   const untilUndo = () => pass(1500);
   return {
     ...{ saver, add, remove, server, pages, sent, toasts, saved, finished },
-    ...{ move, isOutranked, outranked, refresh, pass, untilUndo },
+    ...{ move, further, undone, refresh, pass, untilUndo },
   };
 };
 
@@ -112,14 +111,14 @@ describe("one move", () => {
   });
 
   it("shows that it is working while it is still being checked", async () => {
-    const { saver, move, isOutranked, sent, pass } = setup();
-    const checked = Promise.withResolvers<boolean>();
-    isOutranked.mockReturnValueOnce(checked.promise);
+    const { saver, move, further, sent, pass } = setup();
+    const checked = Promise.withResolvers<Entry[]>();
+    further.mockReturnValueOnce(checked.promise);
     move("a", 90);
     await pass(300);
     expect(saver.view()).toMatchObject({ phase: "working", to: 90 });
     expect(sent).toEqual([]);
-    checked.resolve(false);
+    checked.resolve([]);
     await pass();
     expect(sent).toEqual(["add a"]);
   });
@@ -436,15 +435,6 @@ describe("waiting for a move", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects when it would not count, without a reason", async () => {
-    const { saver, move, isOutranked, sent } = setup();
-    isOutranked.mockResolvedValueOnce(true);
-    move("a", 30);
-    await expect(saver.arrive()).rejects.toMatchObject({ reason: null });
-    expect(sent).toEqual([]);
-    await saver.arrive();
-  });
-
   it("answers with the last page instead of telling of the finish", async () => {
     const { saver, move, finished } = setup();
     move("a", 300);
@@ -553,47 +543,54 @@ describe("one that failed, when its place is saved in another way", () => {
   });
 });
 
-describe("a move that would not count", () => {
-  it("is not sent, and the one before can still be undone", async () => {
-    const setUp = setup();
-    const { saver, move, isOutranked, outranked, pages, untilUndo } = setUp;
-    const { pass, saved } = setUp;
-    move("a", 90);
+describe("a move back below other entries of the day", () => {
+  it("replaces them, and Undo brings them all back", async () => {
+    const { saver, move, further, undone, pages, pass, untilUndo } = setup();
+    pages.set("read", 120).set("more", 150);
+    further.mockResolvedValueOnce([at("read", 120), at("more", 150)]);
+    move("a", 30);
     await untilUndo();
-    isOutranked.mockResolvedValueOnce(true);
-    move("b", 30);
-    await pass();
-    expect(isOutranked).toHaveBeenLastCalledWith(["a"]);
-    expect(outranked.mock.calls).toEqual([[at("b", 30)]]);
-    expect(saved).toHaveBeenCalledTimes(1);
-    expect(saver.view()).toMatchObject({ phase: "undo", to: null });
+    expect([...pages]).toEqual([
+      ["old", 60],
+      ["a", 30],
+    ]);
+    expect(undone).not.toHaveBeenCalled();
     saver.press();
+    expect(undone).toHaveBeenCalledOnce();
     await pass();
-    expect([...pages]).toEqual([["old", 60]]);
+    expect([...pages]).toEqual([
+      ["old", 60],
+      ["read", 120],
+      ["more", 150],
+    ]);
   });
 
-  it("is told after the page was left too", async () => {
-    const { saver, move, isOutranked, outranked, toasts, pass } = setup();
-    isOutranked.mockResolvedValueOnce(true);
-    move("a", 30, "Page 30");
-    saver.leave();
-    await pass(10_000);
-    expect(outranked).toHaveBeenCalledTimes(1);
-    expect(toasts).toEqual([]);
+  it("replaces them beside the move before", async () => {
+    const { saver, move, further, pages, pass, untilUndo } = setup();
+    move("a", 90);
+    await untilUndo();
+    further.mockResolvedValueOnce([at("old", 60)]);
+    move("b", 30);
+    await untilUndo();
+    expect(further).toHaveBeenLastCalledWith(["a"]);
+    expect([...pages]).toEqual([["b", 30]]);
+    saver.press();
+    await pass();
+    expect([...pages]).toEqual([
+      ["a", 90],
+      ["old", 60],
+    ]);
   });
 
   it("is skipped when another one follows before it is sent", async () => {
-    const setUp = setup();
-    const { saver, move, isOutranked, outranked, sent, pages } = setUp;
-    const { pass, untilUndo } = setUp;
-    const checked = Promise.withResolvers<boolean>();
-    isOutranked.mockReturnValueOnce(checked.promise);
+    const { saver, move, further, sent, pages, pass, untilUndo } = setup();
+    const checked = Promise.withResolvers<Entry[]>();
+    further.mockReturnValueOnce(checked.promise);
     move("a", 30);
     await pass();
     move("b", 90);
-    checked.resolve(true);
+    checked.resolve([at("old", 60)]);
     await untilUndo();
-    expect(outranked).not.toHaveBeenCalled();
     expect(sent).toEqual(["add b"]);
     saver.press();
     await pass();
@@ -630,20 +627,20 @@ describe("the last page", () => {
 
 describe("when the browser's page goes away", () => {
   it("sends everything at once instead of in turn", async () => {
-    const { saver, move, add, remove, isOutranked, pass } = setup();
+    const { saver, move, add, remove, further, pass } = setup();
     const never = new Promise<never>(() => {});
     add.mockReturnValue(never);
     remove.mockReturnValue(never);
     move("a", 90);
     await pass();
-    isOutranked.mockReturnValueOnce(never);
+    further.mockReturnValueOnce(never);
     move("b", 75);
     await pass();
     expect(add).toHaveBeenCalledTimes(1);
 
     saver.hurry();
     await pass();
-    expect(isOutranked).toHaveBeenLastCalledWith(["a"], true);
+    expect(further).toHaveBeenLastCalledWith(["a"], true);
     expect(add.mock.lastCall?.[0]).toEqual(at("b", 75));
     expect(remove.mock.calls).toEqual([["a"]]);
   });

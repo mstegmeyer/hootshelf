@@ -707,6 +707,43 @@ test("the progress on Today goes along with the player", async ({
   await expect(progress).toHaveText(/^0:00:1\d of /);
 });
 
+test("going back on Today or in the player goes back in both", async ({
+  page,
+  audiobookDir,
+}) => {
+  await setupAdmin(page);
+  const book = await importAudiobook(page, audiobookDir, title, ["long.mp3"]);
+  await setStatus(page.request, book.id, "reading");
+  await page.goto("/today");
+  const main = page.getByRole("main");
+  const progress = main.getByText(/^0:00:\d\d of /);
+  await listen(page);
+  const player = bar(page).getByRole("slider", {
+    name: "Position in the book",
+  });
+  await player.press("ArrowRight");
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await bar(page).getByRole("button", { name: "Pause" }).click();
+
+  await main.getByRole("slider").press("Home");
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await expect(player).toHaveAttribute("aria-valuenow", "0");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await main.getByRole("button", { name: /Undo/ }).click();
+  await expect(progress).toHaveText(/^0:00:1\d of /);
+  await expect(player).not.toHaveAttribute("aria-valuenow", "0");
+
+  await player.press("Home");
+  await expect(progress).toHaveText(/^0:00:00 of /);
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+      const { entries } = (await res.json()).current;
+      return entries.map((entry: { time: number }) => entry.time);
+    })
+    .toEqual([0]);
+});
+
 test("the Reading page resumes the audiobook", async ({
   page,
   audiobookDir,

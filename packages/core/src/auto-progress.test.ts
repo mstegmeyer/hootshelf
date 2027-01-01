@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { dayEntry, type LoggedEntry, raisesProgress } from "./auto-progress.ts";
+import {
+  dayEntry,
+  goesBackWithPlayer,
+  type LoggedEntry,
+  raisesProgress,
+} from "./auto-progress.ts";
 
 const pageEntry = (id: string, date: string, page: number): LoggedEntry => ({
   id,
@@ -146,4 +151,12 @@ describe("an automatic entry rises only above everything reached", () => {
       }),
     ).toBe(true);
   });
+});
+
+test("goes back with a player that stood where the progress is", () => {
+  expect(goesBackWithPlayer(130_000, 130_000, 115_000)).toBe(true);
+  expect(goesBackWithPlayer(130_000, 129_500, 115_000)).toBe(true);
+  expect(goesBackWithPlayer(130_000, 180_000, 115_000)).toBe(true);
+  expect(goesBackWithPlayer(130_000, 180_000, 150_000)).toBe(false);
+  expect(goesBackWithPlayer(130_000, 60_000, 45_000)).toBe(false);
 });

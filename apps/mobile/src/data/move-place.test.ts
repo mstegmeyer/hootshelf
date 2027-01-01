@@ -2,6 +2,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { describe, expect, test } from "vitest";
 import {
   isAt,
+  logPlace,
   type Move,
   movePlace,
   type Place,
@@ -94,17 +95,27 @@ describe("moving the place", () => {
     expect(pages()).toEqual([150, 130, 100]);
   });
 
-  test("below another entry of the day saves nothing", async () => {
+  test("back takes the place of what is further on that day, until it is undone", async () => {
     const h = await setup();
-    const { move, log, pages } = dune(h);
+    const { move, undo, log, pages } = dune(h);
     log(200);
-    const before = tablesOf(h.db);
-    expect(move({ page: 150 })).toBeNull();
-    expect(tablesOf(h.db)).toEqual(before);
+    log(120);
+    const back = move({ page: 150 });
+    expect(pages()).toEqual([150, 120, 100]);
+    undo(back);
+    expect(pages()).toEqual([200, 120, 100]);
 
-    const last = move({ page: 250 });
-    expect(move({ page: 150 }, last)).toBeNull();
-    expect(pages()).toEqual([250, 200, 100]);
+    move({ page: 110 }, move({ page: 250 }));
+    expect(pages()).toEqual([110, 100]);
+    await expectSynced(h);
+    expect(pages()).toEqual([110, 100]);
+  });
+
+  test("back behind an earlier day leaves that day alone", async () => {
+    const h = await setup();
+    const { move, days } = dune(h);
+    move({ page: 40 });
+    expect(days()).toEqual(["2026-11-20:40", "2026-11-02:100"]);
   });
 
   test("beyond the last page is refused and keeps the move before", async () => {
@@ -245,6 +256,23 @@ describe("moving the place", () => {
     if (move) undoMove(h.db, h.actor, { bookId, move });
     expect(tablesOf(h.db)).toEqual(before);
   });
+});
+
+test("a place logged for a day takes the place of what is further on that day", async () => {
+  const h = await setup();
+  const { log, days } = dune(h);
+  log(200);
+  log(120);
+  const at = { bookId: h.books.dune, page: 150 };
+  logPlace(h.db, h.actor, { ...at, date });
+  expect(days()).toEqual([
+    "2026-11-20:150",
+    "2026-11-20:120",
+    "2026-11-02:100",
+  ]);
+  logPlace(h.db, h.actor, { ...at, date: "2026-11-10" });
+  expect(days()).toContain("2026-11-20:150");
+  expect(days()).toHaveLength(4);
 });
 
 test("a place is where the book is only in the same unit", () => {

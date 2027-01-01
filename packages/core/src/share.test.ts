@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { latestOf, outrankedBy, shareOf } from "./share.ts";
+import { latestOf, outrankedBy, replacedBy, shareOf } from "./share.ts";
 
 it("measures an entry against the total of its own unit", () => {
   expect(
@@ -56,4 +56,24 @@ it("names the entry that stays the latest over a new one", () => {
   // Logging the latest again changes nothing to warn about.
   expect(outrankedBy(logged, on("2026-11-02", 24), totals)).toBeUndefined();
   expect(outrankedBy([], on("2026-11-02", 24), totals)).toBeUndefined();
+});
+
+it("names the entries of the day that one logged by hand replaces", () => {
+  const totals = { pageCount: 400, duration: 36_000_000 };
+  const on = (date: string, page: number) => ({ date, page, time: null });
+  const further = on("2026-11-02", 200);
+  const heard = { date: "2026-11-02", page: null, time: 21_600_000 };
+  const logged = [
+    further,
+    heard,
+    on("2026-11-02", 50),
+    on("2026-11-02", 100),
+    on("2026-11-01", 300),
+    on("2026-11-03", 300),
+  ];
+  expect(replacedBy(logged, on("2026-11-02", 100), totals)).toEqual([
+    further,
+    heard,
+  ]);
+  expect(replacedBy(logged, on("2026-11-02", 399), totals)).toEqual([]);
 });

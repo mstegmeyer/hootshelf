@@ -32,11 +32,6 @@ export default {
   abandonedToast: {
     marked: "Gestopt met “{{title}}”",
   },
-  notSavedToast: {
-    message:
-      "Niet opgeslagen voor “{{title}}”: {{place}}. Een vermelding van vandaag is verder.",
-    openBook: "Boek openen",
-  },
   format: {
     question: "Hoe heb je het gelezen?",
     readAs: "Gelezen als",
@@ -134,8 +129,6 @@ export default {
       "Dit boek heeft {{count}} pagina’s. Heeft jouw editie er meer, wijzig dan het aantal pagina’s bij “Gegevens bewerken”.",
     date: "Gelezen op",
     finished: "Ik heb het boek uit",
-    outranked:
-      "{{place}} op {{date}} blijft je voortgang, omdat die vermelding later of verder is. Verwijder die hieronder als je minder wilt invoeren.",
     entries: "Tot nu toe ingevoerd",
     entriesHint: "Verwijder een verkeerde vermelding en voer dan de juiste in.",
     entryCount_one: "{{count}} vermelding",

@@ -33,8 +33,7 @@ const roomyWidth = 448;
  * The place reached in a book that is being read, changed where it stands: its
  * bar is dragged and its number typed. "Undo" then stands beside the number
  * for a while, and in a message at the bottom when this is gone by then. The
- * pencil opens the progress sheet, which also takes over what this cannot
- * save: a place below another entry of today.
+ * pencil opens the progress sheet, which also has the fields of a time.
  */
 export function PageEdge({
   book,
@@ -77,15 +76,7 @@ export function PageEdge({
     panHandlers,
     barWidth,
     setBarWidth,
-  } = usePageMoves({
-    book,
-    page,
-    time:
-      heard > 0 && (time !== null || timeOnly)
-        ? Math.max(time ?? 0, heard)
-        : time,
-    timeOnly,
-  });
+  } = usePageMoves({ book, page, time, heard, timeOnly });
 
   const words = placeText(shown);
   const left = Math.max(0, total - shown);
@@ -98,6 +89,7 @@ export function PageEdge({
   const [before = "", after = ""] = placeText(gap).split(gap);
   const number = inTime ? clock(shown) : String(shown);
   const isRoomy = barWidth >= roomyWidth * fontScale;
+  const label = canUndo && !isRoomy ? before + number : words;
   // Large text needs less of it, and "Undo" may stand right under the number.
   const slop = {
     top: Math.max(0, target - lineHeight * fontScale - reach.bottom),
@@ -132,24 +124,21 @@ export function PageEdge({
         )}
         <View style={styles.line}>
           <View style={styles.words}>
-            {typed === null ? (
+            {inTime ? (
+              <Text style={[styles.place, styles.number]}>{label}</Text>
+            ) : typed === null ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t(
-                  inTime ? "progress.time" : "progress.page",
-                )}
+                accessibilityLabel={t("progress.page")}
                 accessibilityValue={{ text: words }}
-                // A time takes three fields, which the sheet has.
-                onPress={inTime ? moves.toSheet : moves.open}
+                onPress={moves.open}
                 hitSlop={slop}
                 style={({ pressed }) => [
                   styles.number,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.place}>
-                  {canUndo && !isRoomy ? before + number : words}
-                </Text>
+                <Text style={styles.place}>{label}</Text>
               </Pressable>
             ) : (
               <PageField

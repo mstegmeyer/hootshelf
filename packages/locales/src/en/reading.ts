@@ -30,11 +30,6 @@ const reading = {
   abandonedToast: {
     marked: "Gave up “{{title}}”",
   },
-  notSavedToast: {
-    message:
-      "Not saved for “{{title}}”: {{place}}. An entry from today is further on.",
-    openBook: "Open book",
-  },
   format: {
     question: "How did you read it?",
     readAs: "Read as",
@@ -129,8 +124,6 @@ const reading = {
       "This book has {{count}} pages. If your edition has more, change the page count under Edit details.",
     date: "Read on",
     finished: "I finished the book",
-    outranked:
-      "{{place}} on {{date}} stays your progress, as it is later or further on. Remove it below to log less.",
     entries: "Logged so far",
     entriesHint: "Remove a wrong entry, then log the right one.",
     entryCount_one: "{{count}} entry",

@@ -33,11 +33,6 @@ export default {
   abandonedToast: {
     marked: "„{{title}}“ abgebrochen",
   },
-  notSavedToast: {
-    message:
-      "Nicht gespeichert für „{{title}}“: {{place}}. Ein Eintrag von heute ist weiter.",
-    openBook: "Buch öffnen",
-  },
   format: {
     question: "Wie hast du es gelesen?",
     readAs: "Gelesen als",
@@ -134,8 +129,6 @@ export default {
       "Das Buch hat {{count}} Seiten. Hat deine Ausgabe mehr, ändere die Seitenzahl unter „Angaben bearbeiten“.",
     date: "Gelesen am",
     finished: "Ich habe das Buch beendet",
-    outranked:
-      "{{place}} vom {{date}} bleibt dein Fortschritt, weil der Eintrag später oder weiter ist. Entferne ihn unten, um weniger einzutragen.",
     entries: "Bisher eingetragen",
     entriesHint:
       "Entferne einen falschen Eintrag und trage dann den richtigen ein.",

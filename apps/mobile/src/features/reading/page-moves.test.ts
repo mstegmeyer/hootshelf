@@ -1,7 +1,12 @@
 import { actionTimes } from "@hootshelf/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Move, Place } from "../../data/move-place.ts";
-import { createMoves, type Drawn, lastStepAfter } from "./page-moves.ts";
+import {
+  createMoves,
+  type Drawn,
+  lastStepAfter,
+  type PageMove,
+} from "./page-moves.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -11,11 +16,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const moveTo = (to: Place): Move => ({
+const moveTo = (to: Place): PageMove => ({
   to,
   date: "2026-11-20",
   entryId: "entry",
-  replaced: null,
+  replaced: [],
+  from: 100,
 });
 
 /** A book of 300 pages at page 100, whose bar has a point for every page. */
@@ -27,7 +33,6 @@ function book(changed: Partial<Drawn> = {}) {
     openSheet: vi.fn(),
     isStillAt: vi.fn(() => true),
     tellGone: vi.fn((_move: Move, _takeBack: () => void) => {}),
-    tellNotSaved: vi.fn(),
     tick: vi.fn(),
   };
   const drawn: Drawn = {
@@ -239,14 +244,6 @@ describe("why a place was not saved", () => {
 });
 
 describe("the sheet", () => {
-  it("opens with a place below another entry, and nothing is saved", () => {
-    const { moves, openSheet } = book({ save: () => null });
-    moves.grab();
-    moves.letGo(20);
-    expect(openSheet).toHaveBeenCalledExactlyOnceWith({ page: 120 });
-    expect(moves.view().lastMove).toBeNull();
-  });
-
   it("takes over from the pencil what is typed or stepped but not saved", () => {
     const { moves, saved, openSheet } = book();
     moves.open();
@@ -363,30 +360,6 @@ describe("another page in front", () => {
     isStillAt.mockReturnValue(true);
     takeBack?.();
     expect(undo).toHaveBeenCalledExactlyOnceWith(moveTo({ page: 120 }));
-  });
-
-  it("is told of a place below another entry, and gets no sheet", () => {
-    const { moves, openSheet, tellNotSaved } = book({ save: () => null });
-    moves.open();
-    moves.type("50");
-    moves.leave();
-    moves.step("ArrowRight");
-    moves.leave();
-    expect(openSheet).not.toHaveBeenCalled();
-    expect(tellNotSaved.mock.calls).toEqual([[{ page: 50 }], [{ page: 101 }]]);
-  });
-
-  it("hears of that place rather than of the move before it", () => {
-    const { moves, save, tellGone, tellNotSaved } = book();
-    moves.grab();
-    moves.letGo(20);
-    save.mockReturnValue(null as never);
-    moves.open();
-    moves.type("50");
-    moves.leave();
-    expect(tellNotSaved).toHaveBeenCalledOnce();
-    expect(tellGone).not.toHaveBeenCalled();
-    expect(moves.view().lastMove).toBeNull();
   });
 
   it("gets no message when the book has moved on since", () => {

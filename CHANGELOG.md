@@ -21,7 +21,7 @@ Older versions are described on the
 - **Shelves:** see your books where they stand, drag one to another shelf, and add, rename and move places right there. "Location" is now "Place" everywhere.
 - **A book's page** starts with its cover, its place and the next thing to do. Details are changed right where you read them, and new covers are tried right on the book.
 - **Finishing a book** is a moment of its own: your stars, a note, the day and what comes next.
-- **The page you have reached** is changed by dragging the bar or typing the number.
+- **The page you have reached** is changed by dragging the bar or typing the number, forwards and back.
 - **What you want to read** goes into your own order, by dragging.
 - **The player** has a large cover, its controls under your thumb and room for the whole transcript, with a search field. On the web it grows out of a small bar.
 - **Highlights and bookmarks** of a book are one list, and a note is written right on its entry.

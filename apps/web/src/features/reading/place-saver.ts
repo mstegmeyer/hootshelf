@@ -11,10 +11,9 @@ export type Entry = Place & { id: string; date: string; readingId: string };
  * the place or at the bottom.
  */
 export class PlaceNotSaved extends Error {
-  /** Null when it would not have counted, and so was not sent. */
-  readonly reason: Error | null;
+  readonly reason: Error;
 
-  constructor(reason: Error | null) {
+  constructor(reason: Error) {
     super("place_not_saved");
     this.reason = reason;
   }
@@ -36,8 +35,6 @@ type Given<State> = {
   saved(place: number): void;
   /** The entry was the last page: the book is read, which has its own undo. */
   finished(state: State): void;
-  /** Another entry would stay the latest, so this one was not sent. */
-  outranked(entry: Entry): void;
   /** Returns how to close it. */
   toast(options: ToastOptions): () => void;
   errorMessage(error: Error): string;
@@ -50,10 +47,12 @@ type Told = {
   /** What happened, said at the bottom with "Undo" when the page was left. */
   gone: string;
   /**
-   * Whether another entry than the ones it replaces would stay the latest.
-   * In a hurry it answers with what is known already.
+   * The entries further on, beside the ones it replaces already: one of them
+   * would stay the latest. In a hurry it answers with what is known already.
    */
-  isOutranked(replaced: string[], isHurried?: true): Promise<boolean>;
+  further(replaced: string[], isHurried?: true): Promise<Entry[]>;
+  /** It is being taken back. */
+  undone(): void;
 };
 
 type Move<State> = Told & {
@@ -62,10 +61,10 @@ type Move<State> = Told & {
   before: Move<State> | null;
   /** The ids of the entries it still has to remove. */
   clears: string[];
-  /** The entry its undo brings back. */
-  restores: Entry | null;
+  /** The entries its undo brings back. */
+  restores: Entry[];
   /** "over" once it can no longer be undone, or was. */
-  state: "checking" | "outranked" | "saving" | "failed" | "saved" | "over";
+  state: "checking" | "saving" | "failed" | "saved" | "over";
   /** Why its last step did not get through. */
   error: Error | null;
   /** What it answered with when it finished the book. */
@@ -107,7 +106,7 @@ function following<State>(
   before: Move<State> | null,
 ): Pick<Move<State>, "before" | "clears" | "restores"> {
   if (!before || before.state === "over") {
-    return { before, clears: [], restores: null };
+    return { before, clears: [], restores: [] };
   }
   const { entry, clears, restores, state } = before;
   // Nothing of it was sent, and now it never will be.
@@ -116,7 +115,7 @@ function following<State>(
     before,
     // One that failed may have got as far as its entry.
     clears: [entry.id, ...clears],
-    restores: state === "failed" ? restores : entry,
+    restores: state === "failed" ? restores : [entry],
   };
 }
 
@@ -195,9 +194,9 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       if (move === last) show();
     });
 
-  /** Adds an entry, then removes others. Answers when that finished the book. */
+  /** Adds entries, then removes others. Answers when that finished the book. */
   const exchange = async (
-    entry: Entry | null,
+    entries: Entry[],
     ids: string[],
     hurried: Promise<void>,
   ) => {
@@ -206,8 +205,10 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       requests.push(request);
       return Promise.race([request, hurried]);
     };
-    const finished = entry && (await send(given.add(entry, hurried)));
-    if (finished) return finished;
+    for (const entry of entries) {
+      const finished = await send(given.add(entry, hurried));
+      if (finished) return finished;
+    }
     for (const id of ids) await send(given.remove(id));
     await Promise.all(requests);
     return null;
@@ -215,25 +216,19 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
 
   const put = async (move: Move<State>, hurried: Promise<void>) => {
     if (move.state === "checking") {
-      const isOutranked = await Promise.race([
-        move.isOutranked(move.clears),
-        hurried.then(() => move.isOutranked(move.clears, true)),
+      const further = await Promise.race([
+        move.further(move.clears),
+        hurried.then(() => move.further(move.clears, true)),
       ]);
       // Another one has followed in the meantime.
       if (move !== last) return;
-      if (isOutranked) {
-        last = move.before;
-        move.state = "outranked";
-        move.action.leave();
-        show();
-        given.outranked(move.entry);
-        return;
-      }
+      move.clears = [...move.clears, ...further.map(({ id }) => id)];
+      move.restores = [...move.restores, ...further];
       move.before?.action.leave();
       move.before = null;
       move.state = "saving";
     }
-    const finished = await exchange(move.entry, move.clears, hurried);
+    const finished = await exchange([move.entry], move.clears, hurried);
     if (finished) {
       if (move === last) {
         // What it was typed into would be left for the question that follows,
@@ -252,7 +247,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
   const takeBack = async (move: Move<State>, hurried: Promise<void>) => {
     const { entry, restores } = move;
     // Until the undo is through, what it brings back would have to go again.
-    move.clears = restores ? [restores.id] : [];
+    move.clears = restores.map(({ id }) => id);
     await exchange(restores, [entry.id], hurried);
   };
 
@@ -302,6 +297,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
         },
         undo: () => {
           move.state = "over";
+          move.undone();
           return run(move, takeBack, "saved");
         },
         canUndo: () => !move.isKept,
@@ -390,8 +386,7 @@ export function createPlaceSaver<State extends object>(first: Given<State>) {
       const known = move.error;
       move.isAwaited = true;
       await turn;
-      const { entry, state, error, finished } = move;
-      if (state === "outranked") throw new PlaceNotSaved(null);
+      const { entry, error, finished } = move;
       if (error && error !== known) {
         move.isKept = false;
         throw new PlaceNotSaved(error);

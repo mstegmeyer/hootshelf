@@ -33,11 +33,6 @@ export default {
   abandonedToast: {
     marked: "Has abandonado “{{title}}”",
   },
-  notSavedToast: {
-    message:
-      "No se ha guardado para “{{title}}”: {{place}}. Una entrada de hoy está más avanzada.",
-    openBook: "Abrir libro",
-  },
   format: {
     question: "¿Cómo lo has leído?",
     readAs: "Formato de lectura",
@@ -133,8 +128,6 @@ export default {
       "Este libro tiene {{count}} páginas. Si tu edición tiene más, cambia el número de páginas en “Editar detalles”.",
     date: "Leído el",
     finished: "Terminé el libro",
-    outranked:
-      "{{place}} ({{date}}) sigue siendo tu progreso, porque es posterior o está más avanzado. Quita esa entrada abajo para registrar menos.",
     entries: "Registrado hasta ahora",
     entriesHint: "Quita la entrada equivocada y registra la correcta.",
     entryCount_one: "{{count}} entrada",

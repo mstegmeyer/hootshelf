@@ -1,7 +1,8 @@
-import type { StampedSettings } from "@hootshelf/core";
+import { goesBackWithPlayer, type StampedSettings } from "@hootshelf/core";
 import { MutationObserver, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../lib/api";
 import { bookQuery } from "../books/queries";
+import { logPlace } from "../reading/log-place";
 import { myReadingQuery, refreshReading } from "../reading/queries";
 import { ignoreUnlessUnauthorized } from "../reading/tracking";
 import type { ServerSettings } from "./player-settings";
@@ -70,6 +71,24 @@ export function playerCalls(queryClient: QueryClient) {
     },
   });
 
+  type Back = { bookId: string; date: string; time: number; duration: number };
+  /** The last one on its way, which the reading known here does not show yet. */
+  let goingBack: Back | null = null;
+  const progressBack = new MutationObserver(queryClient, {
+    // One after the other, so that the last place is the one that stays.
+    scope: { id: "player-progress-back" },
+    mutationFn: async (back: Back) => {
+      const { bookId, date, time, duration } = back;
+      try {
+        await logPlace(bookId, { date, time }, { pageCount: null, duration });
+      } catch (error) {
+        ignoreUnlessUnauthorized(error);
+      }
+      await refreshReading(queryClient);
+      if (goingBack === back) goingBack = null;
+    },
+  });
+
   const settings = new MutationObserver(queryClient, {
     // One after the other, so that an older answer never comes last.
     scope: { id: "player-settings" },
@@ -107,6 +126,19 @@ export function playerCalls(queryClient: QueryClient) {
     knownStatus: (bookId: string) =>
       queryClient.getQueryData(myReadingQuery(bookId).queryKey)?.current
         ?.status,
+    /** Takes the progress back along with a player moved from `from`, if it goes along. */
+    takeProgressBack: (from: number, back: Back) => {
+      const { bookId } = back;
+      const current = queryClient.getQueryData(
+        myReadingQuery(bookId).queryKey,
+      )?.current;
+      if (current?.status !== "reading" || current.time === null) return;
+      const reached =
+        goingBack?.bookId === bookId ? goingBack.time : current.time;
+      if (!goesBackWithPlayer(reached, from, back.time)) return;
+      goingBack = back;
+      void progressBack.mutate(back).catch(() => {});
+    },
     savePlace: place.mutate,
     logProgress: progress.mutate,
   };

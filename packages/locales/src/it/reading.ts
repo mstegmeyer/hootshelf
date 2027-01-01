@@ -33,11 +33,6 @@ export default {
   abandonedToast: {
     marked: "“{{title}}” abbandonato",
   },
-  notSavedToast: {
-    message:
-      "Non salvato per “{{title}}”: {{place}}. Una voce di oggi è più avanti nel libro.",
-    openBook: "Apri libro",
-  },
   format: {
     question: "Come l’hai letto?",
     readAs: "Formato di lettura",
@@ -133,8 +128,6 @@ export default {
       "Questo libro ha {{count}} pagine. Se la tua edizione ne ha di più, cambia il numero di pagine in “Modifica dettagli”.",
     date: "Data di lettura",
     finished: "Ho finito il libro",
-    outranked:
-      "{{place}} ({{date}}) resta la tua posizione, perché la voce è più recente o più avanti nel libro. Per registrare un punto precedente, rimuovila qui sotto.",
     entries: "Voci registrate",
     entriesHint: "Rimuovi una voce sbagliata, poi registra quella giusta.",
     entryCount_one: "{{count}} voce",

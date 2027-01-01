@@ -1227,6 +1227,59 @@ test("moving back by hand moves the saved place too", async () => {
   expect(await h.placeOnServer()).toBe(103_000);
 });
 
+/** The book is being read, and was heard up to 130 seconds today. */
+async function readingAt130() {
+  const h = await pausedAt(129_000);
+  const { bookId } = h.file;
+  await ok(
+    h.admin.api.reading.books[":bookId"].$put({
+      param: { bookId },
+      json: { status: "reading", date: toIsoDate(new Date()) },
+    }),
+  );
+  await pullInto(h.db, h.admin.api);
+  h.db.update(book).set({ duration: 300_000 }).run();
+  await h.resume();
+  h.reach(130_000);
+  player.pausePlayer();
+  const times = () =>
+    getMyReading(h.db, h.admin.id, bookId)?.current?.entries.map(
+      ({ time }) => time,
+    );
+  expect(times()).toEqual([130_000]);
+  return { ...h, times };
+}
+
+test("moving back by hand takes the progress back too", async () => {
+  const { times } = await readingAt130();
+  player.skipBack();
+  expect(times()).toEqual([115_000]);
+  player.seekTo(20_000);
+  expect(times()).toEqual([20_000]);
+});
+
+test("listening to an earlier passage again leaves the progress alone", async () => {
+  const { times } = await readingAt130();
+  player.jumpToMark(60_000);
+  expect(times()).toEqual([130_000]);
+  player.skipBack();
+  expect(times()).toEqual([130_000]);
+});
+
+test("a place chosen outside of the player is where it goes on, open or not", async () => {
+  const h = await readingAt130();
+  player.moveAudiobook(h.file.bookId, 40_000);
+  expect(player.getPlayerSession()).toMatchObject({ time: 40_000 });
+  expect(await h.placeOnServer()).toBe(40_000);
+
+  player.closePlayer();
+  pass(minute);
+  player.moveAudiobook(h.file.bookId, 20_000);
+  expect(await h.placeOnServer()).toBe(20_000);
+  await h.open();
+  expect(player.getPlayerSession()).toMatchObject({ time: 20_000 });
+});
+
 test("the book played again from its end starts a new saved place", async () => {
   const h = await pausedAt(299_000);
   pass(20 * minute);

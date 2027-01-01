@@ -32,11 +32,6 @@ export default {
   abandonedToast: {
     marked: "« {{title}} » abandonné",
   },
-  notSavedToast: {
-    message:
-      "Non enregistré pour « {{title}} » : {{place}}. Une entrée d’aujourd’hui est plus avancée.",
-    openBook: "Ouvrir le livre",
-  },
   format: {
     question: "Comment l’avez-vous lu ?",
     readAs: "Format de lecture",
@@ -132,8 +127,6 @@ export default {
       "Ce livre a {{count}} pages. Si votre édition en a plus, changez le nombre de pages sous « Modifier les informations ».",
     date: "Lu le",
     finished: "J’ai terminé le livre",
-    outranked:
-      "Votre progression reste « {{place}} » du {{date}}, car cette entrée est plus récente ou plus avancée. Supprimez-la ci-dessous pour enregistrer moins.",
     entries: "Enregistré jusqu’ici",
     entriesHint: "Supprimez l’entrée erronée, puis enregistrez la bonne.",
     entryCount_one: "{{count}} entrée",

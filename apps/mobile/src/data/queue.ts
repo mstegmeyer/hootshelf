@@ -338,7 +338,7 @@ const progressParent = (db: LocalDb, userId: string, bookId: string) =>
       affectsProgress[c.kind] && "bookId" in c.refs && c.refs.bookId === bookId,
   );
 
-type ProgressInput = {
+export type ProgressInput = {
   bookId: string;
   date: string;
   pageCount?: number;

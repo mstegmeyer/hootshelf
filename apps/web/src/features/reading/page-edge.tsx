@@ -39,12 +39,12 @@ export type PlacedBook = {
   duration: number | null;
   /** It has no pages to stand on. */
   audiobookOnly: boolean;
+  audiobookFileId: string | null;
 };
 
 /**
  * Where a reading stands, to change right there: the bar is dragged or moved
- * with the arrow keys, the page is typed. The pencil opens the dialog, and so
- * does a place that would not count beside the entries there are.
+ * with the arrow keys, the page is typed. The pencil opens the dialog.
  *
  * So a place can come from the field, the bar, the dialog, a second try or
  * another device, and what the person did last on purpose wins. Moving the bar
@@ -125,11 +125,6 @@ export function PageEdge({
     typed: typedPage,
     onSaved: (place) => {
       if (typed !== null && Number(typed) === place) closeField();
-    },
-    onOutranked: (place, isLeaving) => {
-      closeField();
-      const opener = typed === null ? bar.current : number.current;
-      if (opener && !isLeaving) onOpenDialog(opener, place);
     },
   });
   const { shown, standing, isSaid, action } = moves;

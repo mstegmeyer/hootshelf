@@ -19,6 +19,7 @@ import { wayTo } from "../../lib/came-from";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { audiobookOf } from "../audiobooks/queries";
 import type { LibraryItem } from "../library/queries";
 import { lastLibraryFilters } from "../library/return-to-library";
 import { statusKey } from "../reading/clear-status";
@@ -230,7 +231,11 @@ function Yours({
       <CurrentPlace
         key={shown.id}
         readingId={shown.id}
-        book={{ ...book, audiobookOnly: audiobookOnly(book) }}
+        book={{
+          ...book,
+          audiobookOnly: audiobookOnly(book),
+          audiobookFileId: audiobookOf(book)?.id ?? null,
+        }}
         page={shown.page}
         time={shown.time}
         isWaiting={status.isMenuOpen}

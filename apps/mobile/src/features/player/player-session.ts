@@ -15,7 +15,7 @@ import {
 } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import { AppState, Vibration } from "react-native";
-import { getAudiobook } from "../../data/audiobooks.ts";
+import { audiobookOf, getAudiobook } from "../../data/audiobooks.ts";
 import { isDownloaded } from "../../data/downloads.ts";
 import { getBook } from "../../data/library.ts";
 import {
@@ -66,7 +66,7 @@ import {
   type EngineStatus,
 } from "./player-engine.ts";
 import { onShake, stayAwake } from "./shaking.ts";
-import { logProgress, savePlace } from "./tracking.ts";
+import { logProgress, savePlace, takeProgressBack } from "./tracking.ts";
 
 type Line = NonNullable<ReturnType<typeof getAudiobook>>;
 
@@ -801,7 +801,30 @@ export function togglePlay() {
   else playPlayer();
 }
 
+/** Moves the player, and the progress with it. */
 export function seekTo(time: number) {
+  const s = session;
+  // Started over from its end, the book has been heard all the same.
+  if (s && engine && !s.atEnd) {
+    takeProgressBack(s.line, placeHeard(s.time), time);
+  }
+  movePlayer(time);
+}
+
+/** Takes an audiobook to a place chosen outside of the player, open or not. */
+export function moveAudiobook(bookId: string, time: number) {
+  if (session?.bookId === bookId) {
+    movePlayer(time);
+    return;
+  }
+  const line = audiobookOf(localDb, bookId);
+  if (!line) return;
+  rememberChosenPlace(localDb, line.fileId, time);
+  savePlace(line, time);
+  void sendPositions();
+}
+
+function movePlayer(time: number) {
   const s = session;
   if (!s || !engine) return;
   const starts = asking?.waiting ?? false;
@@ -839,7 +862,7 @@ export function seekTo(time: number) {
 export function jumpToMark(at: number, leadMs = markLeadMs) {
   if (!session) return;
   const from = session.backTo ?? session.time;
-  seekTo(at - leadMs);
+  movePlayer(at - leadMs);
   update({ backTo: from });
 }
 

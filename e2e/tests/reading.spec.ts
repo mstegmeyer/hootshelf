@@ -368,31 +368,23 @@ test("dragging to the end does not finish the book", async ({ page }) => {
   await expectStatus(page, "Reading");
 });
 
-test("a page before an entry from today opens the dialog instead", async ({
-  page,
-}) => {
-  const { book, card, sent } = await openAtPage60(page, today());
-  await dragEdge(edge(page), -0.1);
+test("a page before an entry from today takes its place", async ({ page }) => {
+  const { book, card } = await openAtPage60(page, today());
   const dialog = page.getByRole("dialog", { name: "Update progress" });
-  await expect(dialog.getByLabel("I am on page")).toHaveValue("30");
-  await expect(dialog).toContainText("stays your progress");
-  await expect(
-    dialog
-      .getByRole("group", { name: "Logged so far" })
-      .getByText("Page 60 of 300"),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dragEdge(edge(page), -0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await expect(card).toContainText("Page 30 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([30]);
+  await undoMove(page).click();
   await expect(card).toContainText("Page 60 of 300");
-  await expect(edge(page)).toBeFocused();
+  await expect.poll(() => loggedPlaces(page.request, book.id)).toEqual([60]);
 
   await numberButton(page).click();
   await numberField(page).fill("20");
   await page.keyboard.press("Enter");
-  await expect(dialog.getByLabel("I am on page")).toHaveValue("20");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(numberButton(page)).toBeFocused();
-  expect(sent).toEqual([]);
-  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+  await expect(card).toContainText("Page 20 of 300");
+  await expect.poll(() => loggedPlaces(page.request, book.id)).toEqual([20]);
+  await expect(dialog).toHaveCount(0);
 });
 
 test("the page is typed where it stands", async ({ page }) => {
@@ -741,10 +733,10 @@ test("a page set just before another book opens stays with its book", async ({
 });
 
 for (const from of ["book", "reading"] as const) {
-  test(`a page typed before leaving the ${from} page is checked all the same`, async ({
+  test(`a page typed before leaving the ${from} page takes the place of a later one`, async ({
     page,
   }) => {
-    const { book, sent } = await openAtPage60(page, today());
+    const { book } = await openAtPage60(page, today());
     if (from === "reading") await page.goto("/today");
     const number = page.getByRole("button", { name: /^I am on page/ });
     const library = page.getByRole("link", { name: "Library", exact: true });
@@ -759,20 +751,8 @@ for (const from of ["book", "reading"] as const) {
     isTyped = true;
     await page.keyboard.type("30");
     await library.first().click();
-    await expect(toasts(page)).toContainText(
-      "Not saved for “Dune”: Page 30 of 300.",
-    );
-    expect(sent).toEqual([]);
-    isTyped = false;
-    await toasts(page).getByRole("button", { name: "Open book" }).click();
-    await expect(yourReading(page)).toContainText("Page 60 of 300");
-
-    await numberButton(page).click();
-    isTyped = true;
-    await page.keyboard.type("90");
-    await library.first().click();
-    await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
-    expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+    await expect(toasts(page)).toContainText("Dune: Page 30 of 300");
+    expect(await loggedPlaces(page.request, book.id)).toEqual([30]);
   });
 }
 
@@ -804,41 +784,7 @@ test("a page that would not count is not sent when the tab closes", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
 });
 
-test("a refused page is told once when the next page takes its time", async ({
-  page,
-}) => {
-  await openAtPage60(page, today());
-  await page.evaluate(() => {
-    const seen = new Set<Element>();
-    new MutationObserver(() => {
-      for (const toast of document.querySelectorAll("li[data-state=open]")) {
-        seen.add(toast);
-      }
-      document.body.dataset.toasts = String(seen.size);
-    }).observe(document.body, { childList: true, subtree: true });
-  });
-  const loaded = Promise.withResolvers<void>();
-  await page.route("**/assets/*.js", async (route) => {
-    await loaded.promise;
-    await route.continue();
-  });
-  await numberButton(page).click();
-  await page.keyboard.type("30");
-  await page.getByRole("link", { name: "People", exact: true }).first().click();
-  await expect(toasts(page)).toContainText("Not saved for “Dune”");
-  // The old page is still there, and is not left with a page nobody saves.
-  await expect(numberButton(page)).toHaveText("60");
-  await expect(numberField(page)).toHaveCount(0);
-
-  loaded.resolve();
-  await expect(yourReading(page)).toHaveCount(0);
-  await page.waitForTimeout(500);
-  await expect(page.locator("body")).toHaveAttribute("data-toasts", "1");
-});
-
-test("without the entries a page is sent instead of refused unchecked", async ({
-  page,
-}) => {
+test("a page is sent also without the entries", async ({ page }) => {
   const { book, sent } = await openAtPage60(page);
   await page.goto("/today");
   const number = page.getByRole("button", { name: /^I am on page/ });
@@ -1006,23 +952,12 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await expect(field).toHaveValue("240");
   await entries.getByText("Logged so far").click();
 
-  // A lower page that day would not count while the wrong one is there.
-  await field.fill("24");
-  await dialog.getByLabel("Read on").fill("2026-01-12");
-  await expect(dialog).toContainText(
-    "Page 240 of 300 on Jan 12, 2026 stays your progress",
-  );
-  // The note points at the list, so it has opened.
-  await expect(entries.getByRole("listitem")).toHaveCount(2);
-
   await remove.press("Enter");
   await expect(undo).toBeFocused();
   await expect(entries).toContainText("1 entry");
-  await expect(dialog).not.toContainText("stays your progress");
   await undo.press("Enter");
   await expect(remove).toBeFocused();
   await expect(entries).toContainText("2 entries");
-  await expect(dialog).toContainText("stays your progress");
 
   await remove.click();
   await expect(entries).toContainText("1 entry");
@@ -1031,6 +966,7 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await field.fill("70");
   await expect(dialog).toContainText("10 pages since last time");
   await field.fill("24");
+  await dialog.getByLabel("Read on").fill("2026-01-12");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   // Also before the removal is sent.
@@ -1051,31 +987,17 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await expect(entries.getByRole("listitem")).toHaveCount(2);
 });
 
-test("the note opens the entries that were folded just before", async ({
+test("a lower page logged in the dialog takes the place of a higher one that day", async ({
   page,
 }) => {
-  await openAtPage60(page, today());
-  await yourReading(page)
-    .getByRole("button", { name: "Update progress" })
-    .click();
+  const { book, card } = await openAtPage60(page, today());
+  await card.getByRole("button", { name: "Update progress" }).click();
   const dialog = page.getByRole("dialog", { name: "Update progress" });
-  await dialog.getByText("Logged so far").click();
-  await expect(dialog.getByRole("listitem")).toBeVisible();
-
-  // The browser tells of the folding later, when the note is there already.
-  await dialog
-    .getByLabel("I am on page")
-    .evaluate(async (field: HTMLInputElement) => {
-      field.form?.querySelector("summary")?.click();
-      const { set } =
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value") ??
-        {};
-      set?.call(field, "30");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
-  await expect(dialog).toContainText("stays your progress");
-  await expect(dialog.getByRole("listitem")).toBeVisible();
+  await dialog.getByLabel("I am on page").fill("40");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("Page 40 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([40]);
 });
 
 test("Enter after the last entry has gone saves nothing", async ({ page }) => {

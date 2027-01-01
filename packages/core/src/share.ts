@@ -60,3 +60,19 @@ export function outrankedBy<T extends Reached & { date: string }>(
     found.time === entry.time;
   return same ? undefined : found;
 }
+
+/**
+ * The entries whose place one logged by hand takes: those of its day that are
+ * further into the book, and would stay the latest. What is set last counts.
+ */
+export function replacedBy<T extends Reached & { date: string }>(
+  entries: readonly T[],
+  entry: Reached & { date: string },
+  book: Totals,
+): T[] {
+  return entries.filter(
+    (logged) =>
+      logged.date === entry.date &&
+      outrankedBy([logged], entry, book) !== undefined,
+  );
+}

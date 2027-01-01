@@ -287,7 +287,7 @@ function Log({
   });
   return (
     <ProgressDialog
-      book={book}
+      book={{ ...book, audiobookFileId: audiobookOf(book)?.id ?? null }}
       page={page}
       time={time}
       timeOnly={audiobookOnly(book)}

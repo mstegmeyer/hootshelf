@@ -10,21 +10,20 @@ import { useTranslation } from "react-i18next";
 import { PanResponder } from "react-native";
 import {
   isAt,
-  type Move,
   movePlace,
   type Place,
   undoMove,
 } from "../../data/move-place.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
+import { moveAudiobook } from "../player/player-session.ts";
 import { useSession } from "../session/session.ts";
 import { announce, announceNow } from "../shell/announce.tsx";
-import { goToBook } from "../shell/chosen-book.ts";
 import { feel } from "../shell/feel.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
 import { createTouchSense } from "./page-drag.ts";
-import { createMoves, type Drawn } from "./page-moves.ts";
+import { createMoves, type Drawn, type PageMove } from "./page-moves.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { useFinish } from "./use-finish.ts";
 
@@ -42,11 +41,14 @@ export function usePageMoves({
   book,
   page,
   time,
+  heard,
   timeOnly,
 }: {
   book: MovableBook;
   page: number | null;
   time: number | null;
+  /** How far the player is while it plays this book, else 0. */
+  heard: number;
   /** There is nothing but the audiobook, and so no page to be on. */
   timeOnly: boolean;
 }) {
@@ -57,7 +59,7 @@ export function usePageMoves({
   const [barWidth, setBarWidth] = useState(0);
 
   const inTime = time !== null || (page === null && timeOnly);
-  const reached = (inTime ? time : page) ?? 0;
+  const reached = inTime ? Math.max(time ?? 0, heard) : (page ?? 0);
   const total = (inTime ? book.duration : book.pageCount) ?? 0;
   const placeText = (place: number | string) => {
     const at = typeof place === "number" && inTime ? clock(place) : place;
@@ -67,13 +69,14 @@ export function usePageMoves({
     return total ? t("pageOf", { page: at, total }) : t("page", { page: at });
   };
 
-  const undo = (move: Move) => {
+  const undo = (move: PageMove) => {
     const refused = saveChange((db, actor) =>
       undoMove(db, actor, { bookId: book.id, move }),
     );
     if (refused) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
     } else {
+      if ("time" in move.to) moveAudiobook(book.id, move.from);
       announce(t("common:action.undone"));
     }
   };
@@ -86,18 +89,24 @@ export function usePageMoves({
     barWidth,
     beyondText: t("progress.beyondLastPage", { count: total }),
     save(to, last) {
-      let move = null as Move | null;
+      let move = null as PageMove | null;
       const refused = saveChange((db, actor) => {
         const date = toIsoDate(new Date());
-        move = movePlace(db, actor, { bookId: book.id, date, to, last });
+        const input = { bookId: book.id, date, to, last };
+        move = { ...movePlace(db, actor, input), from: reached };
       });
-      if (refused) {
+      if (!move) {
         const { pageCount, duration } = book;
         return {
-          refused: refusalMessage(refused, pageCount ?? undefined, duration),
+          refused: refusalMessage(
+            refused ?? "invalid",
+            pageCount ?? undefined,
+            duration,
+          ),
         };
       }
-      return move && { move };
+      if ("time" in to) moveAudiobook(book.id, to.time);
+      return { move };
     },
     finish() {
       const { refused } = finish(book, { status: "reading" });
@@ -124,17 +133,6 @@ export function usePageMoves({
               }),
         action: { label: t("common:action.undo"), onPress: takeBack },
         undoMs: actionTimes.undo,
-      }),
-    tellNotSaved: (to) =>
-      showSnackbar({
-        message: t("notSavedToast.message", {
-          title: book.title,
-          place: placeText("page" in to ? to.page : to.time),
-        }),
-        action: {
-          label: t("notSavedToast.openBook"),
-          onPress: () => goToBook(book.id),
-        },
       }),
     tick: () => feel("tick"),
   };
