@@ -87,6 +87,17 @@ test("a pace of less than a page a day is not said", async ({ page }) => {
   await expect(stage(page)).not.toContainText("a day");
 });
 
+test("the stage meets the top of a short window's sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await setupAdmin(page);
+  await open(page, "Middlemarch", "2026-01-01");
+  await page.goto("/today");
+  await expect(onStage(page, "Middlemarch")).toBeVisible();
+
+  // The sheet begins 10px below the window's top.
+  expect((await stage(page).boundingBox())?.y).toBe(10);
+});
+
 test("another open book is put on the stage and stays there", async ({
   page,
 }) => {
