@@ -1709,6 +1709,34 @@ for (const { name, label, value, endedOn, undone } of [
   });
 }
 
+test("clearing wins over the last page still under way", async ({ page }) => {
+  await page.clock.install();
+  const { book } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await clearStatus(page);
+  const reloaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      response.url().endsWith(`/reading/books/${book.id}`),
+  );
+  saved.resolve();
+  await reloaded;
+  await page.waitForTimeout(300);
+  expect(await readThroughs(page, book.id)).toEqual(["read"]);
+  await expect(undoClearing(page)).toBeVisible();
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+  await sendDeletions(page);
+  await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
+});
+
 for (const { name, change, entries } of [
   {
     name: "another page",

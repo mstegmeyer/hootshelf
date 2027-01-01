@@ -4,8 +4,6 @@ import type { MyReading } from "./queries";
 /** The moves of a book that are on their way or can still be undone. */
 type OpenMoves = {
   bookId: string;
-  /** Ends their undo. */
-  keep(): void;
   /** Gives up the last one if it has failed. */
   giveUp(): void;
   /**
@@ -27,11 +25,6 @@ export function listMoves(moves: OpenMoves) {
 
 const movesOf = (bookId: string) =>
   [...open].filter((listed) => listed.bookId === bookId);
-
-/** Ends the undo of the moves of a book. */
-export function keepMoves(bookId: string) {
-  for (const listed of movesOf(bookId)) listed.keep();
-}
 
 /** Gives up what has failed in a book, for whoever saves its place instead. */
 export function giveUpFailed(bookId: string) {

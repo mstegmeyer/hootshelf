@@ -279,10 +279,6 @@ export function useMoves({
     window.addEventListener("pagehide", onHide);
     const unlist = listMoves({
       bookId,
-      keep: () => {
-        if (isHere.current) latest.current.settleAll();
-        saver.keep();
-      },
       giveUp: saver.giveUp,
       arrive: () => {
         if (isHere.current) latest.current.settleAll();

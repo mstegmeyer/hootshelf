@@ -5,7 +5,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
-import { awaitMoves, keepMoves } from "./open-moves";
+import { awaitMoves } from "./open-moves";
 import type { CurrentReading } from "./queries";
 
 export type Seen = Pick<CurrentReading, "id" | "status">;
@@ -72,14 +72,19 @@ export function useHoldClearing(book: { id: string; title: string }) {
   const { hold } = useHeld();
   const clearStatus = useClearStatus();
   return (seen: Seen) => {
-    // Their undo would look like that of the clearing.
-    keepMoves(book.id);
+    // Now, as their undo would look like that of the clearing. A place that
+    // does not arrive would go with the status anyway.
+    const arrived = awaitMoves(book.id).catch(() => null);
+    const keys = [statusKey(seen), clearingKey(book.id)];
+    // The last page may be on its way, which finishes what is cleared.
+    if (seen.status === "reading") {
+      keys.push(statusKey({ ...seen, status: "read" }));
+    }
     hold({
-      keys: [statusKey(seen), clearingKey(book.id)],
+      keys,
       name: t("book.statusOf", { title: book.title }),
       send: async (init) => {
-        // A place that does not arrive would go with the status anyway.
-        const last = await whileHere(awaitMoves(book.id).catch(() => null));
+        const last = await whileHere(arrived);
         const finished = last?.state.current;
         return clearStatus(book.id, finished ?? seen, init).catch(
           ignoreChanged,
