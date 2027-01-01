@@ -5,6 +5,7 @@ import {
   addToBook,
   createMember,
   expect,
+  openAccountMenu,
   setupAdmin,
   stopClock,
   test,
@@ -238,6 +239,28 @@ test("the page is dragged, and Undo goes back", async ({ page }) => {
   await expect(card).toContainText("Page 60 of 300");
   expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
   expect(sent).toEqual(["POST 90", "DELETE"]);
+});
+
+test("signing out waits for a page that is still being saved", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  // A server that has to start its disks first.
+  await page.route("**/api/v1/reading/books/*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  await holdEdge(edge(page), 0.1);
+  await page.mouse.up();
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await signIn(page.request, {
+    email: "mara@example.com",
+    password: "password123",
+  });
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
 
 test("a tap on the bar, a move up or down and a cancelled one change nothing", async ({

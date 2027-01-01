@@ -49,3 +49,11 @@ export async function awaitMoves(
   );
   return answers.find((answer) => answer !== null);
 }
+
+/**
+ * Waits for every move, before signing out makes the server refuse them. One
+ * that fails is given up: its requests have time limits of their own.
+ */
+export async function awaitAllMoves() {
+  await Promise.allSettled([...open].map((listed) => listed.arrive()));
+}

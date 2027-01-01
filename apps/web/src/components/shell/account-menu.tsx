@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { phoneAppSectionId } from "../../features/account/phone-app";
 import { usePlayer } from "../../features/audiobooks/player";
+import { awaitAllMoves } from "../../features/reading/open-moves";
 import { api, unwrap } from "../../lib/api";
 import { useHeldDeletions } from "../../lib/held";
 import { isUnauthorizedError } from "../../lib/query-client";
@@ -62,8 +63,9 @@ export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
   const theme = useSyncExternalStore(subscribeTheme, () => storedTheme());
 
   const signOut = async () => {
-    // Afterwards the server would refuse the deletions that still wait.
+    // Afterwards the server would refuse the deletions and places that still wait.
     await flush();
+    await awaitAllMoves();
     // Flush the last listening position before the session is invalidated.
     // Offline it would wait for the connection, and nothing would happen.
     if (onlineManager.isOnline()) await player.flush();
