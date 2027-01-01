@@ -68,7 +68,7 @@ const users = {
   sent: "I have sent it",
   choosePassword: "Choose the password yourself",
   addNamed: "Add {{name}}",
-  emailInUse: "Somebody has this e-mail already.",
+  emailInUse: "Somebody has this email already.",
   removeAccount:
     "The account of {{name}}, with reading history, stars, notes, bookmarks and wishlist, is deleted.",
   removeStays: "The books in the library, places and loans stay.",
