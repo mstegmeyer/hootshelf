@@ -262,7 +262,8 @@ test("highlighting a passage and sharing it with the household", async ({
   await expect(popover).toBeHidden();
   await expect(progress(page)).not.toHaveText("Page 1 of 120");
   await page.reload();
-  await expect(progress(page)).not.toHaveText("Page 1 of 120");
+  // Until the page is back, the buttons turn nothing and no page is named.
+  await expect(progress(page)).toHaveText(/^Page (?!1 )\d+ of 120$/);
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(progress(page)).toHaveText("Page 1 of 120");
   // A highlight is no bookmark of its page.
