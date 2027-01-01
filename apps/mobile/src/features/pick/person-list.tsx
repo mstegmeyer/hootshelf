@@ -2,7 +2,7 @@ import { findOptions, isNewName, recentPeople } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePeople } from "../contacts/person-picker.tsx";
+import { useChoiceLabel, usePeople } from "../contacts/person-picker.tsx";
 import { ListRow } from "../shell/list-row.tsx";
 import type { PersonChoice, PickRequest } from "../shell/picker-handover.ts";
 import { GroupTitle, PickFrame } from "./pick-frame.tsx";
@@ -16,6 +16,7 @@ export function PersonList({
 }) {
   const { t } = useTranslation("contacts");
   const contacts = usePeople();
+  const labelOf = useChoiceLabel(contacts);
   const [search, setSearch] = useState("");
   const searching = search.trim() !== "";
   const found = searching
@@ -33,10 +34,10 @@ export function PersonList({
     router.back();
   };
   const add = () => choose({ name: search.trim() });
-  const row = (contact: { id: string; name: string }) => (
+  const row = (contact: (typeof contacts)[number]) => (
     <ListRow
       key={contact.id}
-      label={contact.name}
+      label={labelOf(contact)}
       selected={contact.id === request.chosenId}
       onPress={() => choose({ id: contact.id })}
     />
