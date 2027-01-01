@@ -30,6 +30,23 @@ export function listGenres(db: LocalDb): GenreItem[] {
     .all();
 }
 
+/** `listGenres` with the books that the Library shows for each genre. */
+export function libraryGenres(db: LocalDb): GenreItem[] {
+  const shown = new Map(
+    db
+      .select({ genreId: book.genreId, books: count() })
+      .from(book)
+      .where(ownedBook(source))
+      .groupBy(book.genreId)
+      .all()
+      .map((row) => [row.genreId, row.books]),
+  );
+  return listGenres(db).map((genre) => ({
+    ...genre,
+    bookCount: shown.get(genre.id) ?? 0,
+  }));
+}
+
 /** Of the books in the Library, which the number beside it leads to. */
 export function booksWithoutGenre(db: LocalDb): number {
   const row = db
