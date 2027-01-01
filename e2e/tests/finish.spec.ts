@@ -354,3 +354,27 @@ test("a read is edited from the journal and from the book's history", async ({
     window.getByRole("button", { name: "Finished today" }),
   ).toBeVisible();
 });
+
+test("undoing Not finished yet sends the day alone, no amount", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 896,
+    duration: 3_600_000,
+    copy: {},
+  });
+  await finishBook(page.request, book.id, today(december));
+  await page.goto(`/books/${book.id}`);
+  await yourReading(page)
+    .getByRole("button", { name: "More about your reading status" })
+    .click();
+  await page.getByRole("menuitem", { name: "Not finished yet" }).click();
+  const sent = page.waitForRequest("**/api/v1/reading/books/*/finish");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  const body = (await sent).postDataJSON();
+  expect(body).toMatchObject({ date: today(december) });
+  expect(body).not.toHaveProperty("pageCount");
+  expect(body).not.toHaveProperty("duration");
+});
