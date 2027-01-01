@@ -232,7 +232,7 @@ export function PageEdge({
                 onClick={() => setTyped(value)}
                 style={slot}
                 className={cn(
-                  "-mb-0.5 relative cursor-text border-accent border-b-2 border-dotted text-center before:absolute before:top-1/2 before:left-1/2 before:h-11 before:w-[max(100%,44px)] before:-translate-1/2 md:before:h-7 md:before:w-[max(100%,28px)]",
+                  "-mb-0.5 relative cursor-text border-accent border-b-2 border-dotted text-center before:absolute before:top-1/2 before:left-1/2 before:h-11 before:w-[max(100%,44px)] before:-translate-1/2 md:pointer-fine:before:h-7 md:pointer-fine:before:w-[max(100%,28px)]",
                   typed !== null && "invisible",
                 )}
               >
@@ -302,7 +302,7 @@ export function PageEdge({
               done: t("common:action.saved"),
             }}
             className={cn(
-              "ml-1 h-9 justify-self-start px-2 md:h-8",
+              "ml-1 h-11 justify-self-start px-2 md:pointer-fine:h-8",
               !isSaid && "invisible",
             )}
           />

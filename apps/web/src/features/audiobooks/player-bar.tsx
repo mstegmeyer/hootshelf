@@ -54,7 +54,7 @@ function OpenBar({ fileId }: { fileId: string }) {
           aria-label={`${t("player.expand")}: ${book.title}`}
           title={t("player.expand")}
           onClick={full.open}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left md:min-w-40 xl:w-56 xl:flex-none"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left touch:min-h-11 md:min-w-40 xl:w-56 xl:flex-none"
         >
           <span data-player-cover className="shrink-0">
             <BookCover

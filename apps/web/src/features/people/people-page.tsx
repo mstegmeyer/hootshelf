@@ -95,7 +95,7 @@ export function PeoplePage() {
         <Link
           {...returnedLoans}
           hidden={!showsOthers}
-          className="self-start font-semibold text-ink-muted text-sm hover:text-ink"
+          className="self-start font-semibold text-ink-muted text-sm hover:text-ink touch:inline-flex touch:min-h-11 touch:items-center"
         >
           {t("returned.everything")}
         </Link>
