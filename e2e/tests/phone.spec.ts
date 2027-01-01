@@ -212,13 +212,23 @@ const cutLabels = (page: Page) =>
       .filter((button) => {
         if (getComputedStyle(button).overflow !== "visible") return false;
         const box = button.getBoundingClientRect();
-        const words = document.createRange();
-        words.selectNodeContents(button);
-        return [...words.getClientRects()].some(
-          (line) =>
-            line.height > 2 &&
-            (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+        // The words a button may come to say lie in it unseen.
+        const seen = [button, ...button.querySelectorAll("*")].filter(
+          (part) => getComputedStyle(part).visibility === "visible",
         );
+        return seen
+          .flatMap((part) => [...part.childNodes])
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .flatMap((node) => {
+            const words = document.createRange();
+            words.selectNodeContents(node);
+            return [...words.getClientRects()];
+          })
+          .some(
+            (line) =>
+              line.height > 2 &&
+              (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+          );
       })
       .map((button) => button.textContent),
   );
