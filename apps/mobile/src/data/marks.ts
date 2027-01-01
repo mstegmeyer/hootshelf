@@ -22,9 +22,16 @@ export type Mark = typeof mark.$inferSelect;
 
 export type SharedHighlight = typeof sharedHighlight.$inferSelect;
 
-/** Whether what is typed as a mark's note is worth saving. */
-export const noteChanged = (mark: Pick<Mark, "note">, typed: string) =>
-  (typed.trim() || null) !== mark.note;
+/**
+ * Whether what is typed as a mark's note is worth saving. `opened` is what the
+ * field held at first: left alone, it must not go over a newer note that came
+ * from another device meanwhile.
+ */
+export const noteChanged = (
+  mark: Pick<Mark, "note">,
+  opened: string,
+  typed: string,
+) => typed.trim() !== opened.trim() && (typed.trim() || null) !== mark.note;
 
 /** The person's marks in a book, oldest first, as the server lists them. */
 export function listMarks(db: LocalDb, bookId: string): Mark[] {

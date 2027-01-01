@@ -9,9 +9,9 @@ import { useNotice } from "./notice.ts";
 import { deleteMark, draftOf, saveMark, useMarks } from "./use-marks.ts";
 
 /** Saves what was typed as a mark's note, if the mark is still there. */
-export function saveNote(id: string, typed: string) {
+export function saveNote(id: string, opened: string, typed: string) {
   const mark = getMark(localDb, id);
-  if (mark && noteChanged(mark, typed)) {
+  if (mark && noteChanged(mark, opened, typed)) {
     saveMark({ ...draftOf(mark), note: typed });
   }
 }

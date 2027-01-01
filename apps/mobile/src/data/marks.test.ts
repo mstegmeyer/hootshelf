@@ -298,11 +298,13 @@ describe("highlights", () => {
 
 describe("a note typed into the player", () => {
   test.each([
-    ["is new", null, "Here.", true],
-    ["is emptied", "Here.", " ", true],
-    ["stays as it was", "Here.", " Here. ", false],
-    ["was never written", null, "", false],
-  ])("counts as a change when it %s", (_, note, typed, changed) => {
-    expect(noteChanged({ note }, typed)).toBe(changed);
+    ["is new", null, "", "Here.", true],
+    ["is emptied", "Here.", "Here.", " ", true],
+    ["stays as it was", "Here.", "Here.", " Here. ", false],
+    ["was never written", null, "", "", false],
+    ["was left alone over a newer one", "Newer.", "Old.", "Old.", false],
+    ["was left alone over one since removed", null, "Old.", "Old.", false],
+  ])("counts as a change when it %s", (_, note, opened, typed, changed) => {
+    expect(noteChanged({ note }, opened, typed)).toBe(changed);
   });
 });

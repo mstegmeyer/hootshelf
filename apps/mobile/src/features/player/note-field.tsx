@@ -25,7 +25,12 @@ export function NoteField({
   const [note, setNote] = useState(mark.note ?? "");
   const typed = useRef(note);
   typed.current = note;
-  const save = useCallback(() => saveNote(mark.id, typed.current), [mark.id]);
+  // What the field held when it was opened, or at its last save.
+  const saved = useRef(note);
+  const save = useCallback(() => {
+    saveNote(mark.id, saved.current, typed.current);
+    saved.current = typed.current;
+  }, [mark.id]);
 
   useEffect(() => {
     const stop = whenInterrupted(save);
