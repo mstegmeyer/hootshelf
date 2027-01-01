@@ -2,7 +2,7 @@
 
 Your wishlist is the books you want to read but do not have. It is on your own
 page under **People**, where "Add a wish" puts a book on it. While adding a book,
-choose "Reading list only"; see [Adding books](Adding-Books.md).
+choose "Wishlist"; see [Adding books](Adding-Books.md).
 
 Drag a wish to another place, or move it from its menu. The others and the
 visitors of your link see the same order.
