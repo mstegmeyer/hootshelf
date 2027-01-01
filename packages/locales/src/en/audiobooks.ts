@@ -56,6 +56,7 @@ const audiobooks = {
     chapters: "Chapters",
     chapter: "Chapter {{number}}",
     position: "Position in the chapter",
+    bookPosition: "Position in the book",
     close: "Close the player",
     stop: "Stop the audiobook",
     openBook: "Open the book",

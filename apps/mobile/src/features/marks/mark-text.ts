@@ -13,7 +13,8 @@ export function useMarkText(mark: Mark, pageCount: number | null) {
     typeof at === "number" && pageCount ? pageAt(at, pageCount) : null;
   const main =
     place?.format === "audio"
-      ? clock(place.time)
+      ? // The place counts from its chapter, and all else from the book's start.
+        clock(mark.time ?? place.time)
       : place?.format === "pdf"
         ? t("page", { page: number(place.index + 1) })
         : excerpt(place?.text.highlight ?? "") ||

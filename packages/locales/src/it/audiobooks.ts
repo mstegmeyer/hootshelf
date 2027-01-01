@@ -58,6 +58,7 @@ export default {
     chapters: "Capitoli",
     chapter: "Capitolo {{number}}",
     position: "Posizione nel capitolo",
+    bookPosition: "Posizione nel libro",
     close: "Chiudi il player",
     stop: "Interrompi l’audiolibro",
     openBook: "Apri il libro",

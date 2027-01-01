@@ -58,6 +58,7 @@ export default {
     chapters: "Hoofdstukken",
     chapter: "Hoofdstuk {{number}}",
     position: "Positie in het hoofdstuk",
+    bookPosition: "Positie in het boek",
     close: "Speler sluiten",
     stop: "Luisterboek stoppen",
     openBook: "Boek openen",
