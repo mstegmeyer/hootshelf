@@ -73,7 +73,7 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
-New player, one settings page. Edit books on their page. Finished? Add stars.
+New colours and player, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
@@ -83,7 +83,7 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neuer Player, Seite „Du“. Angaben direkt am Buch ändern. Beendet: Sterne.
+Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
 
 ## 1.2.1
 
