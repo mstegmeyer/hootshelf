@@ -31,6 +31,7 @@ import { type FinishedRead, type Journal, journalQuery } from "./queries";
 import { household, type JournalSearch } from "./search";
 import { useCounted } from "./use-counted";
 import { type Kind, kindOf, kinds, yearFigures, yearsToChoose } from "./year";
+import { YearSections } from "./year-sections";
 import { YearList, YearShelf } from "./year-shelf";
 
 const asListKey = "journal.asList";
@@ -163,6 +164,14 @@ export function JournalPage() {
           />
         )}
       </section>
+      {journal && (
+        <YearSections
+          journal={journal}
+          thisMonth={shownYear === thisYear ? now.getMonth() + 1 : undefined}
+          isSelf={isSelf}
+          name={nameOf(shownUser)}
+        />
+      )}
     </>
   );
 }

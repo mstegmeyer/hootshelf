@@ -84,6 +84,8 @@ export default {
     pagesPerDayUnderOne: "Menos de 1 al día, la mayoría en {{month}}",
     timePerDay: "{{value}} al día, sobre todo en {{month}}",
     timePerDayUnderOne: "Menos de 1 min al día, sobre todo en {{month}}",
+    showNumbers: "Ver las cifras",
+    showCharts: "Ver los gráficos",
   },
   listened: {
     title: "Lo que has escuchado",
@@ -94,6 +96,10 @@ export default {
     stopped: "{{length}}, abandonado en {{month}}",
     more_one: "{{count}} audiolibro más",
     more_other: "{{count}} audiolibros más",
+    inDays_one: "{{length}} en {{count}} día",
+    inDays_other: "{{length}} en {{count}} días",
+    listening: "{{length}} hasta ahora, lo estás escuchando",
+    showAll: "Ver los {{value}}",
   },
   years: {
     title: "Año por año",
@@ -113,6 +119,9 @@ export default {
     reached: "de {{value}}, alcanzado",
     set: "Fijar un objetivo para {{year}}",
     plan: "Planificar {{year}}",
+    change: "Cambiar",
+    reachedIn: "alcanzado en {{month}}",
+    nameOf: "el objetivo de {{year}}",
   },
   goal: {
     lastYear_one: "El año pasado leíste {{value}} libro.",
@@ -136,6 +145,12 @@ export default {
     save: "Guardar el objetivo",
     saved: "Objetivo guardado",
     removed: "Sin objetivo para {{year}}",
+    addPages: "Añadir páginas",
+    onlyBooks: "Solo libros",
+    fewerBooks: "Menos libros",
+    moreBooks: "Más libros",
+    fewerPages: "Menos páginas",
+    morePages: "Más páginas",
   },
   lists: {
     label: "Listas",

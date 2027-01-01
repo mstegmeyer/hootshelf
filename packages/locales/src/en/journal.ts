@@ -89,6 +89,8 @@ const journal = {
     pagesPerDayUnderOne: "Less than 1 a day, most of them in {{month}}",
     timePerDay: "{{value}} a day, most of it in {{month}}",
     timePerDayUnderOne: "Less than 1 min a day, most of it in {{month}}",
+    showNumbers: "Show the numbers",
+    showCharts: "Show the charts",
   },
   listened: {
     title: "What you listened to",
@@ -99,6 +101,10 @@ const journal = {
     stopped: "{{length}}, stopped in {{month}}",
     more_one: "{{count}} more audiobook",
     more_other: "{{count}} more audiobooks",
+    inDays_one: "{{length}} in {{count}} day",
+    inDays_other: "{{length}} in {{count}} days",
+    listening: "{{length}} so far, you are listening",
+    showAll: "Show all {{value}}",
   },
   years: {
     title: "Year by year",
@@ -118,6 +124,9 @@ const journal = {
     reached: "of {{value}}, reached",
     set: "Set a goal for {{year}}",
     plan: "Plan {{year}}",
+    change: "Change",
+    reachedIn: "reached in {{month}}",
+    nameOf: "the goal for {{year}}",
   },
   goal: {
     lastYear_one: "Last year you read {{value}} book.",
@@ -141,6 +150,12 @@ const journal = {
     save: "Save the goal",
     saved: "Goal saved",
     removed: "No goal for {{year}}",
+    addPages: "Add pages",
+    onlyBooks: "Only books",
+    fewerBooks: "Fewer books",
+    moreBooks: "More books",
+    fewerPages: "Fewer pages",
+    morePages: "More pages",
   },
   lists: {
     label: "Lists",

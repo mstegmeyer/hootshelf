@@ -84,6 +84,8 @@ export default {
     pagesPerDayUnderOne: "Minder dan 1 per dag, de meeste in {{month}}",
     timePerDay: "{{value}} per dag, het meeste in {{month}}",
     timePerDayUnderOne: "Minder dan 1 min per dag, het meeste in {{month}}",
+    showNumbers: "Toon de cijfers",
+    showCharts: "Toon de grafieken",
   },
   listened: {
     title: "Waar je naar luisterde",
@@ -94,6 +96,10 @@ export default {
     stopped: "{{length}}, gestopt in {{month}}",
     more_one: "Nog {{count}} luisterboek",
     more_other: "Nog {{count}} luisterboeken",
+    inDays_one: "{{length}} in {{count}} dag",
+    inDays_other: "{{length}} in {{count}} dagen",
+    listening: "{{length}} tot nu toe, je luistert nog",
+    showAll: "Toon alle {{value}}",
   },
   years: {
     title: "Jaar na jaar",
@@ -113,6 +119,9 @@ export default {
     reached: "van {{value}}, bereikt",
     set: "Doel voor {{year}} instellen",
     plan: "{{year}} plannen",
+    change: "Wijzigen",
+    reachedIn: "gehaald in {{month}}",
+    nameOf: "het doel voor {{year}}",
   },
   goal: {
     lastYear_one: "Vorig jaar las je {{value}} boek.",
@@ -136,6 +145,12 @@ export default {
     save: "Doel opslaan",
     saved: "Doel opgeslagen",
     removed: "Geen doel voor {{year}}",
+    addPages: "Pagina’s toevoegen",
+    onlyBooks: "Alleen boeken",
+    fewerBooks: "Minder boeken",
+    moreBooks: "Meer boeken",
+    fewerPages: "Minder pagina’s",
+    morePages: "Meer pagina’s",
   },
   lists: {
     label: "Lijsten",

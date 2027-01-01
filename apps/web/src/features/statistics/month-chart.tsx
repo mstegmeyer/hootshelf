@@ -13,52 +13,55 @@ function axisTop(max: number) {
   }
 }
 
-const months = Array.from({ length: 12 }, (_, month) => new Date(2000, month));
+export const months = Array.from(
+  { length: 12 },
+  (_, month) => new Date(2000, month),
+);
 
-/**
- * Thin bars per month. Only the highest months and the current one carry a
- * number; "View as table" shows all of them. Each month with a bar is a
- * button, in the chart and in the table, named by `monthLabel`, which gets the
- * month from 0 and its name; `onSelectMonth` gets it from 1 to 12.
- */
-export function MonthChart({
-  title,
-  unit,
-  values,
-  currentMonth,
-  monthLabel,
-  onSelectMonth,
-}: {
+type Months = {
+  /** Names the table. */
   title: string;
   unit: string;
   values: number[];
   currentMonth: number | null;
   monthLabel: (month: number, name: string) => string;
   onSelectMonth: (month: number) => void;
+};
+
+/**
+ * Thin bars per month, or a table of them. Only the highest months and the
+ * current one carry a number; the table shows all of them. Each month with a
+ * bar is a button, in the chart and in the table, named by `monthLabel`, which
+ * gets the month from 0 and its name; `onSelectMonth` gets it from 1 to 12.
+ */
+export function MonthBars({
+  title,
+  unit,
+  values,
+  currentMonth,
+  monthLabel,
+  onSelectMonth,
+  asTable,
+  barClass = "bg-accent group-hover:bg-accent-hover",
+  write,
+}: Months & {
+  asTable: boolean;
+  barClass?: string;
+  /** How a month's value reads, on its bar and in the table. */
+  write?: (month: number) => string;
 }) {
   const { t } = useTranslation("statistics");
   const format = useFormat();
-  const [asTable, setAsTable] = useState(false);
   const buttonLabel = (i: number) =>
     monthLabel(i, format.month(months[i] ?? new Date()));
   const max = Math.max(...values);
   const top = axisTop(max);
   const labelled = (value: number, month: number) =>
     value > 0 && (value === max || month === currentMonth);
+  const text = (i: number) => write?.(i) ?? format.number(values[i] ?? 0);
 
   return (
-    <Card
-      title={title}
-      action={
-        <button
-          type="button"
-          onClick={() => setAsTable(!asTable)}
-          className="h-8 cursor-pointer px-2 font-semibold text-[13px] text-accent hover:text-accent-hover"
-        >
-          {asTable ? t("charts.viewAsChart") : t("charts.viewAsTable")}
-        </button>
-      }
-    >
+    <>
       {asTable ? (
         <table aria-label={title} className="w-full text-sm leading-5">
           <thead>
@@ -88,9 +91,7 @@ export function MonthChart({
                     format.month(month)
                   )}
                 </td>
-                <td className="py-1.5 text-right tabular-nums">
-                  {format.number(values[i] ?? 0)}
-                </td>
+                <td className="py-1.5 text-right tabular-nums">{text(i)}</td>
               </tr>
             ))}
           </tbody>
@@ -118,35 +119,36 @@ export function MonthChart({
                 <>
                   {labelled(value, i) && (
                     <span className="whitespace-nowrap font-semibold text-[11px] text-ink leading-[14px] md:text-xs md:leading-4">
-                      {format.number(value)}
+                      {text(i)}
                     </span>
                   )}
                   <div
-                    className="w-3 shrink-0 rounded-t bg-accent group-hover:bg-accent-hover md:w-5"
+                    className={cn(
+                      "w-3 shrink-0 rounded-t transition-[height] duration-(--d-settle) ease-settle md:w-5",
+                      barClass,
+                    )}
                     style={{ height: `${(value / top) * 100}%` }}
                   />
                 </>
               );
               const className =
                 "flex min-w-0 flex-1 flex-col items-center justify-end gap-[3px] md:gap-1";
-              return value > 0 ? (
+              // One element for every month, so that a bar grows from what it was.
+              return (
                 <button
                   key={months[i]?.getMonth()}
                   type="button"
                   aria-label={buttonLabel(i)}
+                  aria-hidden={value === 0 || undefined}
+                  disabled={value === 0}
                   onClick={() => onSelectMonth(i + 1)}
-                  className={cn(className, "group cursor-pointer rounded-t")}
+                  className={cn(
+                    className,
+                    "group rounded-t enabled:cursor-pointer",
+                  )}
                 >
                   {column}
                 </button>
-              ) : (
-                <div
-                  key={months[i]?.getMonth()}
-                  aria-hidden
-                  className={className}
-                >
-                  {column}
-                </div>
               );
             })}
           </div>
@@ -167,6 +169,28 @@ export function MonthChart({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export function MonthChart(props: Months) {
+  const { t } = useTranslation("statistics");
+  const [asTable, setAsTable] = useState(false);
+
+  return (
+    <Card
+      title={props.title}
+      action={
+        <button
+          type="button"
+          onClick={() => setAsTable(!asTable)}
+          className="h-8 cursor-pointer px-2 font-semibold text-[13px] text-accent hover:text-accent-hover"
+        >
+          {asTable ? t("charts.viewAsChart") : t("charts.viewAsTable")}
+        </button>
+      }
+    >
+      <MonthBars {...props} asTable={asTable} />
     </Card>
   );
 }

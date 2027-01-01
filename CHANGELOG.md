@@ -22,7 +22,7 @@ Older versions are described on the
 - **Web app:** the small text is set in a new, warmer typeface.
 - **Web app:** the settings show all their tabs at once, can be searched, and save themselves.
 - **Web app:** a new look with a green frame, and on phones a floating menu. It shows transcripts, imports and uploads that are running, whatever page you open.
-- **Web app:** the new Journal shows your year as a shelf: every book you finished stands in its month, as print, e-book or audiobook.
+- **Web app:** the new Journal shows your year as a shelf: every book you finished stands in its month, as print, e-book or audiobook. Below it are your pages and listening time, your audiobooks and your goal.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
 
