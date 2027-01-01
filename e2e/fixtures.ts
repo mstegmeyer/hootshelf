@@ -275,7 +275,11 @@ export async function find(page: Page, text: string) {
 /** Gives the Library a search, as a link does but without loading the page. */
 export const searchInAddress = (page: Page, q: string) =>
   page.evaluate((q) => {
-    history.pushState(null, "", `/library?q=${encodeURIComponent(q)}`);
+    const url = new URL("/library", location.href);
+    if (location.pathname === "/library") url.search = location.search;
+    if (q) url.searchParams.set("q", q);
+    else url.searchParams.delete("q");
+    history.pushState(null, "", url);
     dispatchEvent(new PopStateEvent("popstate"));
   }, q);
 

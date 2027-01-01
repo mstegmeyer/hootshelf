@@ -1,7 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
 import { createBook, createLocation, importAudiobook } from "../catalogue.ts";
-import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
+import {
+  december,
+  expect,
+  searchInAddress,
+  setupAdmin,
+  stopClock,
+  test,
+} from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
 import { finishBook, holdEdge, setStatus } from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
@@ -860,7 +867,10 @@ test("a cover travels only from and to a place in sight", async ({ page }) => {
   await standsStill(page);
 
   // Not back, so the list starts at its top.
-  await page.keyboard.press("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await expect(bookLink(page, "Book 24")).toBeVisible();
   await expect.poll(() => changes).toHaveLength(2);
   expect(changes[1]).not.toContain(coverMoves);
@@ -1074,8 +1084,7 @@ function expectSamePlaces(
   }
 }
 
-const search = (page: Page, text: string) =>
-  page.getByRole("searchbox").fill(text);
+const search = (page: Page, text: string) => searchInAddress(page, text);
 
 const shownBooks = (page: Page) =>
   page.getByRole("list", { name: "Books" }).getByRole("listitem");
@@ -1178,10 +1187,11 @@ test("a book that fits every letter typed stays in sight", async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     await route.continue();
   });
-  // Slower than the field waits, so that each letter asks.
-  await page
-    .getByRole("searchbox")
-    .pressSequentially("Book 12", { delay: 400 });
+  // Slower than the answer takes, so that each letter asks.
+  for (const end of [1, 2, 3, 4, 5, 6, 7]) {
+    await search(page, "Book 12".slice(0, end));
+    await page.waitForTimeout(400);
+  }
   await expect(shownBooks(page)).toHaveText([/Book 12/]);
   await standsStill(page);
   expect(asked).toContain("Bo");
@@ -1276,13 +1286,15 @@ test("a filter leaves the page where it has been scrolled to", async ({
 }) => {
   await setupAdmin(page);
   await fillLibrary(page);
-  await page.goto("/library?sort=title");
-  await expect(shownBooks(page)).toHaveCount(24);
-  await page.getByRole("searchbox").focus();
-  await page.evaluate(() => scrollTo(0, 40));
-  await page.keyboard.type("Book");
-  await expect(page).toHaveURL(/q=Book/);
+  await page.goto("/library?sort=title&q=Book");
   await expect(page.getByText("24 of 24 books")).toBeVisible();
+  await expect(shownBooks(page)).toHaveCount(24);
+  await page.evaluate(() => scrollTo(0, 40));
+  await page
+    .getByRole("button", { name: "Remove filter Search: Book" })
+    .click();
+  await expect(page).not.toHaveURL(/q=Book/);
+  await expect(page.getByText("24 books", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(40);
 });
 

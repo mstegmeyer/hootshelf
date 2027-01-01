@@ -25,6 +25,9 @@ describe("shortcutFor", () => {
   it("keeps the search shut behind the large player", () => {
     const inPlayer = true;
     expect(shortcutFor(press("/", { inPlayer }), open)).toBeNull();
+    expect(
+      shortcutFor(press("k", { inPlayer, ctrlKey: true }), open),
+    ).toBeNull();
     expect(shortcutFor(press(" ", { inPlayer }), open)).toBe("toggle");
   });
 

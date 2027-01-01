@@ -12,6 +12,7 @@ import {
   expect,
   rowAction,
   searchInAddress,
+  setLanguage,
   setupAdmin,
   test,
 } from "../fixtures.ts";

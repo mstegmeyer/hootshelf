@@ -196,3 +196,17 @@ test("the German field fits a phone", async ({ page }) => {
       .evaluate((box) => box.scrollWidth <= box.clientWidth),
   ).toBe(true);
 });
+
+test("a command opens the window to lend, and Escape gives the focus back", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, dune);
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await option(page, "Lend a book").click();
+
+  await expect(page.getByRole("dialog", { name: "Which book?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
+});

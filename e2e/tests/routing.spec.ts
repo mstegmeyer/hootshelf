@@ -26,7 +26,7 @@ test("deep-linking while signed out returns to the intended URL after sign-in", 
 
   await expect(page).toHaveURL(/\/library\?q=dune$/);
   await expect(
-    page.getByRole("button", { name: "Search “dune”: change" }),
+    page.getByText("No books match your search and filters."),
   ).toBeVisible();
 });
 

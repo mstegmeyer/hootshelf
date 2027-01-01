@@ -40,7 +40,7 @@ test("the bottom bar replaces the rail at phone size", async ({
       width: 52,
       height: 52,
     });
-    await expect(nav.getByRole("link")).toHaveCount(5);
+    await expect(nav.getByRole("link")).toHaveCount(4);
     await expect(nav.getByText("Find or add")).toHaveCount(0);
     await expect(account).toHaveCount(0);
   } else {
