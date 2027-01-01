@@ -1173,6 +1173,26 @@ describe("the order of the books someone wants to read", () => {
     expect(listRefused(h.db).map((change) => change.kind)).toEqual(["status"]);
   });
 
+  test("goes past a book whose clearing can still be undone", async () => {
+    const h = await setupWanting();
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    // The rows are c and a, and "Later" puts c after a.
+    expect(h.wanted()).toEqual([c, b, a]);
+    moveWanted(h.db, h.actor, { bookId: c, beside: { after: a } });
+    await expectSynced(h);
+    expect(listRefused(h.db)).toEqual([]);
+    expect(h.wanted()).toEqual([b, a, c]);
+
+    await ok(
+      h.admin.api.reading.books[":bookId"].$delete({
+        param: { bookId: b },
+        query: {},
+      }),
+    );
+    await expectSynced(h);
+    expect(h.wanted()).toEqual([a, c]);
+  });
+
   test("stays as it was left while the moves cannot be sent", async () => {
     const h = await setupWanting();
     const { momo: a, hobbit: b, letters: c } = h.books;

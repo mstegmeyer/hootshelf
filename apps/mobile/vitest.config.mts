@@ -44,6 +44,7 @@ export default defineConfig({
       "src/features/reading/page-drag.test.ts",
       "src/features/reading/page-moves.test.ts",
       "src/features/reading/progress-form.test.ts",
+      "src/features/reading/still-wanted.test.ts",
       "src/features/sync/held.test.ts",
       "src/theme.test.ts",
       "src/use-colors.test.ts",

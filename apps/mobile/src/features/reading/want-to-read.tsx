@@ -13,7 +13,6 @@ import { listWanted, type ReadingItem } from "../../data/reading.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
-import { heldBook } from "../books/removal.ts";
 import { Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { showActionMenu } from "../shell/action-menu";
@@ -28,6 +27,7 @@ import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { useWishlistLink } from "../wishlist/queries.ts";
 import { useIsCleared } from "./clear-status.ts";
 import { openBook } from "./open-book.ts";
+import { stillWanted } from "./still-wanted.ts";
 
 // The screen's margin and the web's grid: columns at least as wide as a
 // cover, with the space between them.
@@ -204,16 +204,7 @@ function useWanted(reach: "within" | "wishlist") {
   const { items, total } = useLocalData((db) => listWanted(db, userId, reach));
   const isCleared = useIsCleared();
   const { has } = useHeld();
-  // Gone from the library, a book is within reach only if it is borrowed.
-  const isLeavingReach = ({ book, borrowedFrom }: ReadingItem) =>
-    reach === "within" && !borrowedFrom && has(heldBook(book.id));
-  return {
-    items: items.filter(
-      (item) =>
-        !isCleared({ id: item.id, status: "want" }) && !isLeavingReach(item),
-    ),
-    total,
-  };
+  return { items: stillWanted(items, reach, { isCleared, has }), total };
 }
 
 /** The first row of the books on the list that are within reach. */
