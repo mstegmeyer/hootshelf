@@ -147,6 +147,8 @@ export function PageEdge({
                 onChange={moves.type}
                 onLeave={moves.settle}
                 onCancel={moves.close}
+                styles={styles}
+                room={room}
               />
             )}
             {canUndo ? (
@@ -210,6 +212,8 @@ function PageField({
   onChange,
   onLeave,
   onCancel,
+  styles,
+  room,
 }: {
   before: string;
   value: string;
@@ -219,8 +223,14 @@ function PageField({
   onChange: (value: string) => void;
   onLeave: () => void;
   onCancel: () => void;
+  /** The line's own, which are white on a room. */
+  styles: ReturnType<typeof sheet>;
+  room: string | undefined;
 }) {
-  const styles = useThemed(themedStyles);
+  const colors = room ? roomColors(room) : undefined;
+  // Android paints a selection in the colour as it is, so on a room it is a
+  // thin white; iOS thins it itself, and draws the caret in it too.
+  const isAndroid = process.env.EXPO_OS === "android";
   const { t } = useTranslation(["reading", "common"]);
   const isBeside = useIsBeside();
   const field = useRef<TextInputInstance>(null);
@@ -262,6 +272,9 @@ function PageField({
           maxLength={6}
           selectTextOnFocus
           autoFocus
+          selectionColor={isAndroid ? colors?.border : colors?.ink}
+          cursorColor={colors?.ink}
+          selectionHandleColor={colors?.ink}
           style={styles.input}
         />
         <View style={styles.underline} />
