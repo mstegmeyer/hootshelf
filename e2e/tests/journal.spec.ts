@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
+import { createBook, saveCover } from "../catalogue.ts";
 import {
   createMember,
   december,
@@ -1106,7 +1106,7 @@ const wantedTitles = (page: Page) =>
       .allTextContents(),
   );
 const cover = (page: Page, title: string) =>
-  strip(page).getByRole("link", { name: title });
+  strip(page).getByRole("link", { name: title, exact: true });
 
 async function dragOnto(page: Page, title: string, onto: string) {
   const from = await cover(page, title).boundingBox();
@@ -1131,7 +1131,15 @@ test("a book to read is dragged to its place, which stays", async ({
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
-  await expect(page).toHaveURL(/\/journal/);
+
+  // Let go over the cover that was taken, which would open it.
+  await dragOnto(page, "Kindred", "Kindred");
+  await page.keyboard.press("Escape");
+  // A hand lets go a while after the Escape, and the click opens at once.
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(page.url()).toMatch(/\/journal$/);
 
   await dragOnto(page, "Kindred", "Dune");
   await page.mouse.up();
@@ -1213,3 +1221,318 @@ test("stopped books have their own list and can be picked up again", async ({
   await page.getByRole("button", { name: "Go on reading: Dune" }).click();
   await expect(page.getByText("No book stopped.")).toBeVisible();
 });
+
+/** A pointer event of a pointer that Playwright's mouse cannot be. */
+const pointer = (page: Page, type: string, init: Record<string, unknown>) =>
+  page.evaluate(
+    ({ type, init }) => {
+      const target =
+        type === "pointerdown" ? document.querySelector("[data-drag]") : window;
+      target?.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, cancelable: true, ...init }),
+      );
+    },
+    { type, init },
+  );
+
+test.describe("dragging a wanted book", () => {
+  test.skip(({ isMobile }) => isMobile, "a finger scrolls the strip");
+
+  test.beforeEach(async ({ page }) => {
+    await setupAdmin(page);
+    const ids = await threeWanted(page);
+    await saveCover(page, ids.Kindred as string, "#246");
+    await page.goto("/journal");
+    await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
+  });
+
+  test("a finger elsewhere neither ends nor moves the drag of the mouse", async ({
+    page,
+  }) => {
+    await dragOnto(page, "Kindred", "Dune");
+    const finger = { pointerId: 99, pointerType: "touch", button: 0 };
+    await pointer(page, "pointerdown", finger);
+    await pointer(page, "pointermove", { ...finger, clientX: 900 });
+    await pointer(page, "pointerup", finger);
+    await expect(page.locator("body > [inert]")).toHaveCount(1);
+    await page.mouse.up();
+    await wantedTitles(page).toEqual(["Kindred", "Dune", "Emma"]);
+  });
+
+  test("a book whose button was let go unseen is put back", async ({
+    page,
+  }) => {
+    await dragOnto(page, "Kindred", "Dune");
+    await pointer(page, "pointermove", {
+      pointerId: 1,
+      pointerType: "mouse",
+      buttons: 0,
+    });
+    await expect(page.locator("body > [inert]")).toHaveCount(0);
+    await page.mouse.up();
+    await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
+  });
+
+  test("the gap shows at the front and at the end", async ({ page }) => {
+    /** Whether the gap is beyond this cover and not cut off by the strip. */
+    const seen = async (title: string, side: "before" | "after") => {
+      const gap = await strip(page).locator("[data-gap]").boundingBox();
+      const list = await strip(page).getByRole("list").boundingBox();
+      const beside = await cover(page, title).boundingBox();
+      if (!gap || !list || !beside) return false;
+      const isThere =
+        side === "before" ? gap.x < beside.x : gap.x >= beside.x + beside.width;
+      return (
+        isThere && gap.x >= list.x && gap.x + gap.width <= list.x + list.width
+      );
+    };
+    await dragOnto(page, "Kindred", "Dune");
+    await expect.poll(() => seen("Dune", "before")).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    const from = await cover(page, "Dune").boundingBox();
+    const to = await cover(page, "Kindred").boundingBox();
+    if (!from || !to) throw new Error("not on the page");
+    await page.mouse.move(from.x + 60, from.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width - 5, to.y + 60, { steps: 8 });
+    await expect.poll(() => seen("Kindred", "after")).toBe(true);
+    await page.mouse.up();
+  });
+
+  test("a cover is taken without the browser dragging its picture", async ({
+    page,
+  }) => {
+    const picture = cover(page, "Kindred").locator("img");
+    await expect(picture).toHaveAttribute("draggable", "false");
+    await expect(cover(page, "Kindred")).toHaveCSS("user-select", "none");
+    await dragOnto(page, "Kindred", "Dune");
+    await page.mouse.up();
+    await wantedTitles(page).toEqual(["Kindred", "Dune", "Emma"]);
+    await expect(page).toHaveURL(/\/journal/);
+  });
+});
+
+test("a swipe scrolls the strip, and the menu moves a book", async ({
+  browser,
+  page,
+  browserName,
+  baseURL,
+}) => {
+  test.skip(browserName !== "chromium", "a swipe needs Chromium's input");
+  await setupAdmin(page);
+  await threeWanted(page);
+  const context = await browser.newContext({
+    baseURL,
+    storageState: await page.context().storageState(),
+    viewport: { width: 390, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const phone = await context.newPage();
+  await phone.goto("/journal");
+  await wantedTitles(phone).toEqual(["Dune", "Emma", "Kindred"]);
+  const box = await cover(phone, "Emma").boundingBox();
+  if (!box) throw new Error("not on the page");
+  const session = await context.newCDPSession(phone);
+  await session.send("Input.synthesizeScrollGesture", {
+    x: box.x + 60,
+    y: box.y + 60,
+    xDistance: -200,
+    gestureSourceType: "touch",
+  });
+  await expect
+    .poll(() =>
+      strip(phone)
+        .getByRole("list")
+        .evaluate((list) => list.scrollLeft),
+    )
+    .toBeGreaterThan(20);
+  await wantedTitles(phone).toEqual(["Dune", "Emma", "Kindred"]);
+
+  await strip(phone).getByRole("button", { name: "Move “Dune”" }).tap();
+  await phone.getByRole("menuitem", { name: "Further back" }).tap();
+  await wantedTitles(phone).toEqual(["Emma", "Dune", "Kindred"]);
+  await context.close();
+});
+
+test("undoing a start gives back the day it was started before", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, book.id, "reading", "2020-02-03");
+  await setStatus(page.request, book.id, "want");
+  await page.goto("/journal");
+  await strip(page).getByRole("button", { name: "Start: Dune" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await wantedTitles(page).toEqual(["Dune"]);
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/v1/reading/books/${book.id}`);
+      return (await res.json()).current;
+    })
+    .toMatchObject({ status: "want", startedOn: "2020-02-03" });
+});
+
+test("two moves that both fail leave the order the server has", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await threeWanted(page);
+  await page.goto("/journal");
+  await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
+  const offline = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/**", async (route) => {
+    await offline.promise;
+    await route.abort();
+  });
+  for (let moves = 0; moves < 2; moves += 1) {
+    await strip(page).getByRole("button", { name: "Move “Dune”" }).click();
+    await page.getByRole("menuitem", { name: "Further back" }).click();
+  }
+  await wantedTitles(page).toEqual(["Emma", "Kindred", "Dune"]);
+  offline.resolve();
+  await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
+});
+
+test("a move to the end that fails takes no focus later", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "only a drag moves a book and leaves the focus be");
+  await setupAdmin(page);
+  for (let number = 51; number >= 1; number -= 1) {
+    const book = await createBook(page, { title: `Book ${number}`, copy: {} });
+    await setStatus(page.request, book.id, "want");
+  }
+  await page.route("**/api/v1/reading/want?*cursor=*", (route) =>
+    route.abort(),
+  );
+  await page.goto("/journal");
+  await strip(page).getByRole("button", { name: "Move “Book 1”" }).click();
+  await page.getByRole("menuitem", { name: "To the end" }).click();
+  // The query tries a few times first.
+  await expect(
+    page.getByText("The server cannot be reached.").first(),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await dragOnto(page, "Book 3", "Book 2");
+  await page.mouse.up();
+  await expect(strip(page).getByRole("listitem").nth(1)).toContainText(
+    "Book 3",
+  );
+  await expect(
+    strip(page).getByRole("button", { name: "Move “Book 1”" }),
+  ).not.toBeFocused();
+});
+
+test("after a start the focus is on the next book, then on the heading", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  for (const title of ["Emma", "Dune"]) {
+    const book = await createBook(page, { title, copy: {} });
+    await setStatus(page.request, book.id, "want");
+  }
+  await page.goto("/journal");
+  await strip(page).getByRole("button", { name: "Start: Dune" }).press("Enter");
+  const next = strip(page).getByRole("button", { name: "Start: Emma" });
+  await expect(next).toBeFocused();
+  await next.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "What you want to read next" }),
+  ).toBeFocused();
+});
+
+/** Dune and Emma stopped. */
+async function twoStopped(page: Page) {
+  const ids: Record<string, string> = {};
+  for (const title of ["Emma", "Dune"]) {
+    const book = await createBook(page, { title, copy: {} });
+    await setStatus(page.request, book.id, "reading");
+    await setStatus(page.request, book.id, "abandoned");
+    ids[title] = book.id;
+  }
+  return ids;
+}
+
+const stoppedList = (page: Page) => page.getByRole("list", { name: "Stopped" });
+
+test("after going on the focus is on the next book, then on the heading", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await twoStopped(page);
+  await page.goto("/journal?list=stopped");
+  const buttons = stoppedList(page).getByRole("button");
+  await expect(buttons).toHaveCount(2);
+  await buttons.first().press("Enter");
+  await expect(buttons).toHaveCount(1);
+  await expect(buttons).toBeFocused();
+  await buttons.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("going on with a book that was finished meanwhile says so", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const ids = await twoStopped(page);
+  await page.goto("/journal?list=stopped");
+  await expect(stoppedList(page).getByRole("listitem")).toHaveCount(2);
+  await finishBook(page.request, ids.Dune as string, null);
+  await page.getByRole("button", { name: "Go on reading: Dune" }).click();
+  await expect(
+    page.getByText("of “Dune” changed in the meantime").first(),
+  ).toBeVisible();
+  await expect(stoppedList(page).getByRole("listitem")).toHaveCount(1);
+  const res = await page.request.get(`/api/v1/reading/books/${ids.Dune}`);
+  expect((await res.json()).current.status).toBe("read");
+});
+
+test("a stopped book that is being removed is not listed or counted", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await twoStopped(page);
+  await page.goto("/journal?list=stopped");
+  await stoppedList(page).getByRole("link", { name: "Dune" }).click();
+  await page
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await page.goBack();
+  await expect(stoppedList(page).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Stopped/ })).toHaveText(
+    /Stopped\s*1/,
+  );
+});
+
+for (const titles of [[], ["Dune"]]) {
+  test(`the strip keeps its height when ${titles.length} books arrive`, async ({
+    page,
+  }) => {
+    await setupAdmin(page);
+    for (const title of titles) {
+      const book = await createBook(page, { title, copy: {} });
+      await setStatus(page.request, book.id, "want");
+    }
+    const answer = Promise.withResolvers<void>();
+    await page.route("**/api/v1/reading/want?*", async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.goto("/journal");
+    await expect(strip(page)).toBeVisible();
+    const height = async () => (await strip(page).boundingBox())?.height ?? 0;
+    const before = await height();
+    answer.resolve();
+    await expect(
+      titles[0]
+        ? cover(page, titles[0])
+        : strip(page).getByText("What would you like"),
+    ).toBeVisible();
+    expect(Math.abs((await height()) - before)).toBeLessThanOrEqual(4);
+  });
+}
