@@ -627,6 +627,8 @@ async function applyDecisions(
   const coversToFetch: Array<{ bookId: string; coverUrl: string }> = [];
 
   const libraryByTitle = booksByTitleAndAuthor(db);
+  // Also those of a first try that stopped half way.
+  const madeSincePreview = booksByTitleAndAuthor(db, session.createdAt);
   const createdByIsbn = new Map<string, string>();
   const createdByTitle = new Map<string, string>();
   // Someone may have removed a book since the part of the import that found it.
@@ -672,9 +674,7 @@ async function applyDecisions(
           createdByTitle.get(key),
           allIsbns.length > 0
             ? findExistingBookByIsbns(db, allIsbns)
-            : decision.isNew
-              ? undefined
-              : libraryByTitle.get(key),
+            : (decision.isNew ? madeSincePreview : libraryByTitle).get(key),
         ].find(isInLibrary);
 
         if (known !== undefined) {

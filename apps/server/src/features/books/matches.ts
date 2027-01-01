@@ -7,7 +7,17 @@ import {
   withoutBrackets,
 } from "@hootshelf/core";
 import { copyDetails } from "@hootshelf/queries";
-import { and, asc, between, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  between,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  or,
+} from "drizzle-orm";
 import type { Db } from "../../db/client.ts";
 import {
   book,
@@ -153,14 +163,16 @@ export function createMatcher(db: Db, userId: string) {
 }
 
 /**
- * The library's books by their `titleAndAuthorKey`, the oldest of several. For
- * comparing many at once: `createMatcher` reads all books of an author each time.
+ * The library's books by their `titleAndAuthorKey`, the oldest of several, or
+ * only those made after `since`. For comparing many at once: `createMatcher`
+ * reads all books of an author each time.
  */
-export function booksByTitleAndAuthor(db: Db) {
+export function booksByTitleAndAuthor(db: Db, since = 0) {
   const ids = new Map<string, string>();
   const books = db
     .select({ id: book.id, title: book.title, authors: book.authors })
     .from(book)
+    .where(gt(book.createdAt, since))
     .orderBy(asc(book.createdAt), asc(book.id))
     .all();
   for (const { id, title, authors } of books) {
