@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookThickness } from "./spine.ts";
+import { bookThickness, spineSize } from "./spine.ts";
 
 const minute = 60_000;
 
@@ -49,5 +49,42 @@ describe("bookThickness", () => {
         180,
       );
     }
+  });
+});
+
+describe("spineSize", () => {
+  const sizeOf = (book: Partial<Parameters<typeof spineSize>[0]>) =>
+    spineSize({ id: "dune", pageCount: null, duration: null, ...book });
+
+  it("is as wide as the book is thick, between the narrowest and the widest", () => {
+    expect(sizeOf({ pageCount: 14 }).width).toBe(24);
+    expect(sizeOf({ pageCount: 420 }).width).toBe(30);
+    expect(sizeOf({ pageCount: 896 }).width).toBe(64);
+    expect(sizeOf({ pageCount: 2000 }).width).toBe(64);
+  });
+
+  it("is narrower for two hours of audio than for ten", () => {
+    const heard = (hours: number) =>
+      sizeOf({ format: "audiobook", duration: hours * 60 * minute }).width;
+    expect(heard(2)).toBeLessThan(heard(10));
+  });
+
+  it("goes by how the book was read where that is known", () => {
+    const book = { pageCount: 700, duration: 600 * minute };
+    expect(sizeOf(book).width).toBe(50);
+    expect(sizeOf({ ...book, format: "print" }).width).toBe(50);
+    expect(sizeOf({ ...book, format: "audiobook" }).width).toBe(27);
+  });
+
+  it("has one of seven heights, always the same for the same book", () => {
+    expect(sizeOf({ pageCount: 100 }).height).toBe(
+      sizeOf({ pageCount: 900 }).height,
+    );
+    const heights = Array.from({ length: 200 }, (_, n) =>
+      sizeOf({ id: `book ${n}` }),
+    ).map(({ height }) => height);
+    expect([...new Set(heights)].sort()).toEqual([
+      156, 165, 174, 183, 192, 201, 210,
+    ]);
   });
 });

@@ -260,7 +260,7 @@ export {
   sleepRange,
   typedSleepMinutes,
 } from "./sleep-timer.ts";
-export { bookThickness } from "./spine.ts";
+export { bookThickness, spineSize } from "./spine.ts";
 export {
   type Notice,
   type Software,
