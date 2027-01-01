@@ -11,7 +11,6 @@ import { DueDayField } from "../loans/due-day-field.tsx";
 import { useLatestPlaces } from "../pick/latest-places.ts";
 import { ChoicePill } from "../shell/choice-pill.tsx";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
-import { RefusalText } from "../shell/sheet.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 
 const placesShown = 3;
@@ -22,7 +21,8 @@ export const placeName = (node: { path: string[] } | undefined) =>
 
 /**
  * Whose the book is, and what that needs: where it goes, who it belongs to, or
- * nothing for a wish. `missing` says that somebody still has to be chosen.
+ * nothing for a wish. `missing` says that somebody still has to be chosen; the
+ * caller puts the words for it beside its button.
  */
 export function Whose({
   value,
@@ -80,7 +80,6 @@ export function Whose({
             onChange={(dueOn) => onChange({ ...value, dueOn })}
             minimumDate={today}
           />
-          <RefusalText message={missing ? t("books:add.choosePerson") : null} />
         </>
       )}
       {value.kind === "reading-list" && (

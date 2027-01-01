@@ -1,7 +1,12 @@
 import { fold } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import {
@@ -16,6 +21,8 @@ import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { AddCard } from "./add-card.tsx";
+import { bookKey, isAdding, subscribeAdding } from "./adding.ts";
+import { initialOwnership } from "./initial-ownership.ts";
 import { handedCandidate } from "./open-add-card.ts";
 
 type Params = {
@@ -40,11 +47,7 @@ export function AddScreen() {
   );
   if (handed) {
     return (
-      <AddCard
-        candidate={handed}
-        own={params.own}
-        locationId={params.locationId}
-      />
+      <Card found={handed} own={params.own} locationId={params.locationId} />
     );
   }
   if ((params.lookupIsbn || params.title) && !params.tab && !params.entry) {
@@ -53,8 +56,23 @@ export function AddScreen() {
   return <AddBookSheet />;
 }
 
+/** The card, once the same book is not on its way any more. */
+function Card(props: ComponentProps<typeof AddCard>) {
+  const key = bookKey(props.found);
+  const adding = useSyncExternalStore(subscribeAdding, () => isAdding(key));
+  // Not for what this card sends itself, which is under way only later.
+  const [waits] = useState(adding);
+  if (waits && adding) {
+    return (
+      <Waiting>
+        <ActivityIndicator accessibilityLabel={props.found.title} />
+      </Waiting>
+    );
+  }
+  return <AddCard {...props} />;
+}
+
 function LookedUp({ lookupIsbn: isbn, title = "", own, locationId }: Params) {
-  const { t } = useTranslation(["books", "common", "find"]);
   const found = useQuery({
     queryKey: ["add-card", isbn, title],
     queryFn: async () => {
@@ -67,10 +85,24 @@ function LookedUp({ lookupIsbn: isbn, title = "", own, locationId }: Params) {
     gcTime: 0,
   });
   if (found.data) {
-    return <AddCard candidate={found.data} own={own} locationId={locationId} />;
+    return <Card found={found.data} own={own} locationId={locationId} />;
   }
   const offline = isbn && found.error instanceof Unreachable;
   if (!found.isPending && !offline) return <AddBookSheet />;
+  return (
+    <Waiting>
+      {offline ? (
+        <Keep isbn13={isbn} own={own} locationId={locationId} />
+      ) : (
+        <ActivityIndicator />
+      )}
+    </Waiting>
+  );
+}
+
+/** The modal while there is no card yet. */
+function Waiting({ children }: { children: ReactNode }) {
+  const { t } = useTranslation(["books", "common"]);
   return (
     <>
       <Stack.Screen options={{ title: t("add.title") }} />
@@ -80,16 +112,27 @@ function LookedUp({ lookupIsbn: isbn, title = "", own, locationId }: Params) {
         </Toolbar.Button>
       </Toolbar>
       <ModalScroll contentContainerStyle={styles.content}>
-        {offline ? <Keep isbn13={isbn} /> : <ActivityIndicator />}
+        {children}
       </ModalScroll>
     </>
   );
 }
 
 /** An ISBN can wait for the server on the "To add" list. */
-function Keep({ isbn13 }: { isbn13: string }) {
+function Keep({
+  isbn13,
+  own,
+  locationId,
+}: {
+  isbn13: string;
+  own?: string;
+  locationId?: string;
+}) {
   const { t } = useTranslation("find");
-  const flow = useAddBook({ onAdded: () => {} });
+  const flow = useAddBook({
+    initial: initialOwnership(own, locationId),
+    onAdded: () => {},
+  });
   return (
     <KeepForLater
       isbn13={isbn13}

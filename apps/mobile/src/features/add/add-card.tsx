@@ -3,7 +3,6 @@ import {
   hasReadingUnchanged,
   isCertainMatch,
   matchesToChoose,
-  whereItStands,
 } from "@hootshelf/core";
 import { router, Stack, useNavigation } from "expo-router";
 import { useRef, useState } from "react";
@@ -18,8 +17,8 @@ import { useToday } from "../../use-today.ts";
 import {
   type Candidate,
   fromCandidate,
-  rememberedLocation,
   rememberLocation,
+  type Save,
   useAddBook,
   useBookErrorMessage,
 } from "../books/add-book-flow.ts";
@@ -32,20 +31,24 @@ import { useChosenName } from "../contacts/person-picker.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toDestination } from "../scan/destination.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
+import { useSession } from "../session/session.ts";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { feel } from "../shell/feel.ts";
 import { Field, PrimaryButton } from "../shell/form-controls.tsx";
+import { useKeyboardTop } from "../shell/keyboard-top.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
-import { RefusalText } from "../shell/sheet.tsx";
+import { RefusalText, useSheetBottom } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
 import { useAction } from "../shell/use-action.ts";
-import { useServerReachable } from "../sync/refresh.ts";
+import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
+import { addOnce, bookKey, cardStanding, withMade } from "./adding.ts";
 import { EditionChoice } from "./edition-choice.tsx";
+import { initialOwnership } from "./initial-ownership.ts";
 import { useStandingWords } from "./standing-words.ts";
 import { canTakeBack } from "./take-back.ts";
 import { tellAdded } from "./tell-added.ts";
@@ -55,11 +58,11 @@ const closingMs = 800;
 
 /** The one card that adds a book the catalogues know. */
 export function AddCard({
-  candidate,
+  found,
   own,
   locationId,
 }: {
-  candidate: Candidate;
+  found: Candidate;
   /** "borrowed" starts with a book somebody lent us. */
   own?: string;
   /** The place to start with instead of the last one used. */
@@ -74,6 +77,10 @@ export function AddCard({
   const reachable = useServerReachable();
   const close = useCloseWhileOpen();
   const navigation = useNavigation();
+  const keyboardTop = useKeyboardTop();
+  const bottom = useSheetBottom();
+  const userId = useSession().user?.id ?? "";
+  const [candidate] = useState(() => withMade(localDb, userId, found));
 
   const choices = matchesToChoose(candidate.matches);
   const certain = choices.filter((match) =>
@@ -86,7 +93,7 @@ export function AddCard({
   );
   const [unchosen, setUnchosen] = useState(false);
   const match = choices.find(({ book }) => book.id === chosen) ?? null;
-  const standing = whereItStands(match ? [match] : certain);
+  const standing = cardStanding(chosen, match, choices, certain);
 
   const [open, setOpen] = useState(false);
   const [genreId, setGenreId] = useState(candidate.genreId);
@@ -101,16 +108,15 @@ export function AddCard({
   const sent = useRef("");
 
   const flow = useAddBook({
-    initial: {
-      kind: own === "borrowed" ? "borrowed" : "library",
-      locationId: locationId ?? rememberedLocation(),
-      format: candidate.format,
-      person: null,
-    },
+    initial: { ...initialOwnership(own, locationId), format: candidate.format },
     onAdded: (added) => {
       // Not spoken here: the message with Undo says it.
       countAdded(added.message);
-      void tellAdded(added, canTakeBack(added) ? sent.current : added.message);
+      const message = canTakeBack(added) ? sent.current : added.message;
+      void tellAdded(
+        added,
+        added.statusNotSet ? t("added.noStatus", { message }) : message,
+      );
       setTimeout(() => {
         if (navigation.isFocused()) close();
       }, closingMs);
@@ -164,28 +170,23 @@ export function AddCard({
         note: ownership.kind === "library" ? note.trim() : "",
         startedOn: reading && canRead ? today : undefined,
       };
-      if (match) {
-        return flow.send({
-          kind: "match",
-          match,
-          isbn13: candidate.isbn13,
-          ...extras,
-        });
-      }
       const number = Number.parseFloat(position.replace(",", "."));
-      return flow.send({
-        kind: "create",
-        payload: {
-          ...fromCandidate(candidate),
-          genreId,
-          ...(series.trim() && {
-            seriesName: series.trim(),
-            seriesPosition: Number.isFinite(number) ? number : null,
-          }),
-        },
-        cover: coverChoice.pickedFor(candidate),
-        ...extras,
-      });
+      const request: Save = match
+        ? { kind: "match", match, isbn13: candidate.isbn13, ...extras }
+        : {
+            kind: "create",
+            payload: {
+              ...fromCandidate(candidate),
+              genreId,
+              ...(series.trim() && {
+                seriesName: series.trim(),
+                seriesPosition: Number.isFinite(number) ? number : null,
+              }),
+            },
+            cover: coverChoice.pickedFor(candidate),
+            ...extras,
+          };
+      return addOnce(bookKey(candidate), () => flow.send(request), refreshCopy);
     },
     errorMessage,
   });
@@ -251,29 +252,29 @@ export function AddCard({
           {t("common:form.cancel")}
         </Toolbar.Button>
       </Toolbar>
-      <ModalScroll contentContainerStyle={styles.content}>
-        <View style={styles.head}>
-          {isNew ? (
-            <CoverPencil
-              size="page"
-              onPress={() => coverChoice.choose(candidate)}
-            >
-              {cover}
-            </CoverPencil>
-          ) : (
-            cover
-          )}
-          <Text style={styles.title} accessibilityRole="header">
-            {candidate.title}
-          </Text>
-          <Text style={styles.authors}>{candidate.authors.join(", ")}</Text>
-          {edition !== "" && <Text style={styles.edition}>{edition}</Text>}
-          {standing && (
-            <Text style={styles.standing}>{standingWords(standing)}</Text>
-          )}
-        </View>
-        {asks && (
-          <>
+      <View style={styles.page}>
+        <ModalScroll contentContainerStyle={styles.content}>
+          <View style={styles.head}>
+            {isNew ? (
+              <CoverPencil
+                size="page"
+                onPress={() => coverChoice.choose(candidate)}
+              >
+                {cover}
+              </CoverPencil>
+            ) : (
+              cover
+            )}
+            <Text style={styles.title} accessibilityRole="header">
+              {candidate.title}
+            </Text>
+            <Text style={styles.authors}>{candidate.authors.join(", ")}</Text>
+            {edition !== "" && <Text style={styles.edition}>{edition}</Text>}
+            {standing && (
+              <Text style={styles.standing}>{standingWords(standing)}</Text>
+            )}
+          </View>
+          {asks && (
             <EditionChoice
               candidate={candidate}
               matches={choices}
@@ -283,102 +284,121 @@ export function AddCard({
                 setUnchosen(false);
               }}
             />
-            <RefusalText message={unchosen ? t("edition.choose") : null} />
-          </>
-        )}
-        <Whose
-          value={ownership}
-          onChange={flow.setOwnership}
-          missing={flow.personMissing}
-          oneMore={(match?.copies.length ?? 0) > 0}
-        />
-        <View style={styles.more}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(!open)}
-            style={styles.moreHeading}
-          >
-            <Text style={styles.moreTitle}>{t("more.title")}</Text>
-            <Chevron direction={open ? "down" : "right"} />
-          </Pressable>
-          {open && (
+          )}
+          <Whose
+            value={ownership}
+            onChange={flow.setOwnership}
+            missing={flow.personMissing}
+            oneMore={(match?.copies.length ?? 0) > 0}
+          />
+          <View style={styles.more}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen(!open)}
+              style={styles.moreHeading}
+            >
+              <Text style={styles.moreTitle}>{t("more.title")}</Text>
+              <Chevron direction={open ? "down" : "right"} />
+            </Pressable>
+            {open && (
+              <>
+                {ownership.kind === "library" && (
+                  <FormatRow
+                    value={ownership.format}
+                    onChange={(format) =>
+                      flow.setOwnership({ ...ownership, format })
+                    }
+                  />
+                )}
+                {isNew && (
+                  <>
+                    <GenreRow value={genreId} onChange={setGenreId} />
+                    <Field
+                      label={t("more.series")}
+                      value={series}
+                      onChangeText={setSeries}
+                      maxLength={200}
+                    />
+                    <Field
+                      label={t("more.position")}
+                      value={position}
+                      onChangeText={setPosition}
+                      keyboardType="decimal-pad"
+                    />
+                  </>
+                )}
+                {canRead && (
+                  <View style={styles.switchRow}>
+                    <Text style={styles.switchName}>{t("more.reading")}</Text>
+                    <Switch
+                      accessibilityLabel={t("more.reading")}
+                      value={reading}
+                      onValueChange={setReading}
+                      trackColor={{ true: colors.accent }}
+                    />
+                  </View>
+                )}
+                {ownership.kind === "library" && (
+                  <Field
+                    label={t("books:copies.note")}
+                    value={note}
+                    onChangeText={setNote}
+                    maxLength={500}
+                  />
+                )}
+              </>
+            )}
+          </View>
+          {hasReadingUnchanged(match, ownership, undefined) &&
+            match &&
+            extraIsbns(match, candidate.isbn13) === null && (
+              <Text style={styles.edition}>
+                {t("books:duplicate.readingUnchanged")}
+              </Text>
+            )}
+        </ModalScroll>
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: keyboardTop > 0 ? keyboardTop + 8 : bottom + 12 },
+          ]}
+        >
+          <RefusalText message={unchosen ? t("edition.choose") : null} />
+          <RefusalText
+            message={flow.personMissing ? t("books:add.choosePerson") : null}
+          />
+          {keeps ? (
+            <PrimaryButton label={t("find:keep")} onPress={keep} />
+          ) : (
             <>
-              {ownership.kind === "library" && (
-                <FormatRow
-                  value={ownership.format}
-                  onChange={(format) =>
-                    flow.setOwnership({ ...ownership, format })
-                  }
-                />
-              )}
-              {isNew && (
-                <>
-                  <GenreRow value={genreId} onChange={setGenreId} />
-                  <Field
-                    label={t("more.series")}
-                    value={series}
-                    onChangeText={setSeries}
-                    maxLength={200}
-                  />
-                  <Field
-                    label={t("more.position")}
-                    value={position}
-                    onChangeText={setPosition}
-                    keyboardType="decimal-pad"
-                  />
-                </>
-              )}
-              {canRead && (
-                <View style={styles.switchRow}>
-                  <Text style={styles.switchName}>{t("more.reading")}</Text>
-                  <Switch
-                    accessibilityLabel={t("more.reading")}
-                    value={reading}
-                    onValueChange={setReading}
-                    trackColor={{ true: colors.accent }}
-                  />
-                </View>
-              )}
-              {ownership.kind === "library" && (
-                <Field
-                  label={t("books:copies.note")}
-                  value={note}
-                  onChangeText={setNote}
-                  maxLength={500}
-                />
-              )}
+              <ActionButton
+                wide
+                action={{ ...add, press }}
+                words={{ idle: words.idle, done: words.done }}
+              />
+              <ActionReason action={add} />
+              {!reachable && <NeedsServerHint />}
             </>
           )}
         </View>
-        {hasReadingUnchanged(match, ownership, undefined) &&
-          match &&
-          extraIsbns(match, candidate.isbn13) === null && (
-            <Text style={styles.edition}>
-              {t("books:duplicate.readingUnchanged")}
-            </Text>
-          )}
-        {keeps ? (
-          <PrimaryButton label={t("find:keep")} onPress={keep} />
-        ) : (
-          <>
-            <ActionButton
-              wide
-              action={{ ...add, press }}
-              words={{ idle: words.idle, done: words.done }}
-            />
-            <ActionReason action={add} />
-            {!reachable && <NeedsServerHint />}
-          </>
-        )}
-      </ModalScroll>
+      </View>
     </>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    page: { flex: 1 },
     content: { padding: 16, gap: 16, ...readableColumn },
+    footer: {
+      ...readableColumn,
+      gap: 8,
+      paddingTop: 10,
+      paddingHorizontal: 16,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
     head: { alignItems: "center", gap: 4 },
     title: {
       ...titleFont,

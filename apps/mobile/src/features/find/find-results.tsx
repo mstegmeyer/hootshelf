@@ -1,16 +1,22 @@
 import { isCertainMatch, type Standing, whereItStands } from "@hootshelf/core";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { catalogueAsk, findBooks, offered, whereOf } from "../../data/find.ts";
-import { listLibrary } from "../../data/library.ts";
+import { getBook, listLibrary } from "../../data/library.ts";
 import { readOnce } from "../../data/read-once.ts";
 import { listCurrent } from "../../data/reading.ts";
 import type { LocalDb } from "../../data/schema.ts";
 import { bookIdForIsbn, listToAdd } from "../../data/to-add.ts";
 import { useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import {
+  addedCount,
+  madeSince,
+  subscribeAdding,
+  withMade,
+} from "../add/adding.ts";
 import { openAddCard } from "../add/open-add-card.ts";
 import { useStandingWords } from "../add/standing-words.ts";
 import { type Candidate, useAddBook } from "../books/add-book-flow.ts";
@@ -54,10 +60,24 @@ export function FindResults({ q }: { q: string }) {
   );
   const reads = useLocalData((db) => listCurrent(db, userId));
   const catalogues = useCatalogues(q);
-  const known = useLocalData((db) =>
-    catalogues.candidates ? inLibrary(db, userId) : null,
-  );
-  const toAdd = known ? offered(catalogues.candidates ?? [], known) : [];
+  // What is added while this search stands stays in its place.
+  const added = useSyncExternalStore(subscribeAdding, addedCount);
+  const [search, setSearch] = useState({ q, since: added });
+  if (search.q !== q) setSearch({ q, since: added });
+  const toAdd = useLocalData((db) => {
+    if (!catalogues.candidates) return [];
+    const known = inLibrary(db, userId);
+    for (const id of madeSince(search.since)) {
+      known.delete(id);
+      for (const isbn of getBook(db, id, userId)?.isbns ?? []) {
+        known.delete(isbn);
+      }
+    }
+    return offered(
+      catalogues.candidates.map((found) => withMade(db, userId, found)),
+      known,
+    );
+  });
   const nothing =
     catalogues.settled &&
     !catalogues.error &&
