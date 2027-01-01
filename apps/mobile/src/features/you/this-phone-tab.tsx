@@ -1,4 +1,3 @@
-import { router, useNavigation } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, type HostInstance, StyleSheet, Text, View } from "react-native";
@@ -27,6 +26,7 @@ import { useAction } from "../shell/use-action.ts";
 import { type HeldKey, heldDeletions, useHeld } from "../sync/held.ts";
 import { refresh, useSyncState } from "../sync/refresh.ts";
 import { useMarkedUntil } from "../sync/waiting-mark.tsx";
+import { openActivity } from "./open-you.ts";
 import { InfoRow, Lines, LinesTitle, SwitchRow } from "./rows.tsx";
 
 /** How this phone stands with the server, and what belongs to it alone. */
@@ -105,7 +105,6 @@ function ServerCheck({ onStale }: { onStale: () => void }) {
     wasOffline.current = offline;
     if (isBack && check.phase === "failed") onStale();
   }, [offline, check.phase, onStale]);
-  const openNotSent = useOpenNotSent();
 
   const isNotSent = !offline && !update && refused + stuck > 0;
   const [title, hint] = offline
@@ -133,7 +132,7 @@ function ServerCheck({ onStale }: { onStale: () => void }) {
       icon={offline ? "wifi.slash" : "arrow.clockwise"}
       title={title}
       hint={hint}
-      onPress={isNotSent ? openNotSent : undefined}
+      onPress={isNotSent ? openActivity : undefined}
     >
       <ActionButton
         action={check}
@@ -145,20 +144,6 @@ function ServerCheck({ onStale }: { onStale: () => void }) {
       />
     </InfoRow>
   );
-}
-
-/** Opens the list of the changes that did not go out. */
-function useOpenNotSent() {
-  const navigation = useNavigation();
-  return () => {
-    // Already under this page, it is gone back to; a second one would pile up.
-    const isUnder = navigation
-      .getParent()
-      ?.getState()
-      .routes.some(({ name }) => name === "not-sent");
-    if (isUnder) router.dismissTo("/not-sent");
-    else router.push("/not-sent");
-  };
 }
 
 const justNowMs = 60_000;

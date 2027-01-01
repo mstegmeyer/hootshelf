@@ -22,23 +22,27 @@ export default {
     updateServer: "Server aktualisieren",
     updateServerHint: "Diese App braucht zum Abgleichen einen neueren Server.",
   },
+  activity: {
+    title: "Aktivität",
+    count_one: "{{count}} Sache zum Ansehen",
+    count_other: "{{count}} Sachen zum Ansehen",
+    empty:
+      "Nichts anzusehen. Neue Scans, nicht angekommene Änderungen und Downloads erscheinen hier.",
+    scans: "Scans zum Hinzufügen",
+    downloads: "Downloads",
+    add: "Hinzufügen",
+    remove: "Entfernen",
+    removed: "{{name}} entfernt",
+  },
   notDeletedBoth:
     "{{first}} und {{second}}: Löschen fehlgeschlagen. {{reason}}",
   notDeletedMany: "{{number}} Löschungen sind fehlgeschlagen. {{reason}}",
   notSent: {
     title: "Nicht gesendet",
-    intro:
-      "Der Server hat diese Änderungen abgelehnt. Sie bleiben hier, bis du sie verwirfst.",
-    empty: "Nichts mehr übrig. Jede Änderung wurde gesendet oder verworfen.",
     stuck: {
-      title: "Kommt nicht durch",
-      intro:
-        "Der Server ist an diesen Änderungen mehrmals gescheitert. Die Änderungen danach warten, bis sie durchkommen oder du sie verwirfst.",
       reason:
         "Der Server ist {{count}}-mal hintereinander gescheitert ({{code}}).",
     },
-    refusedTitle: "Abgelehnt",
-    done: "Fertig",
     discard: "Verwerfen",
     discardTitle: "Diese Änderung verwerfen?",
     discardMessage:

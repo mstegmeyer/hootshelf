@@ -25,22 +25,26 @@ export default {
     updateServerHint:
       "Deze app heeft een nieuwere server nodig om te synchroniseren.",
   },
+  activity: {
+    title: "Activiteit",
+    count_one: "{{count}} ding om te bekijken",
+    count_other: "{{count}} dingen om te bekijken",
+    empty:
+      "Niets te bekijken. Nieuwe scans, niet aangekomen wijzigingen en downloads staan hier.",
+    scans: "Scans om toe te voegen",
+    downloads: "Downloads",
+    add: "Toevoegen",
+    remove: "Verwijderen",
+    removed: "{{name}} verwijderd",
+  },
   notDeletedBoth: "{{first}} en {{second}}: verwijderen is mislukt. {{reason}}",
   notDeletedMany: "{{number}} verwijderingen zijn mislukt. {{reason}}",
   notSent: {
     title: "Niet verzonden",
-    intro:
-      "De server heeft deze wijzigingen geweigerd. Ze blijven hier staan tot je ze weggooit.",
-    empty: "Niets meer over. Elke wijziging is verzonden of weggegooid.",
     stuck: {
-      title: "Blijft hangen",
-      intro:
-        "Bij deze wijzigingen ging het meerdere keren mis op de server. Latere wijzigingen wachten tot deze zijn verwerkt of tot je ze weggooit.",
       reason:
         "Het ging {{count}} keer achter elkaar mis op de server ({{code}}).",
     },
-    refusedTitle: "Geweigerd",
-    done: "Klaar",
     discard: "Weggooien",
     discardTitle: "Deze wijziging weggooien?",
     discardMessage:

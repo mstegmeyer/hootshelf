@@ -35,7 +35,7 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 - **Phone apps:** drag the books you want to read into your own order, also offline.
-- **Settings in the phone apps** are one page, "You", with six tabs. Your name saves by itself, and a removed download can be taken back.
+- **Settings in the phone apps** are one page, "You", with six tabs. Your name saves by itself, a removed download can be taken back, and one list shows everything that needs a look.
 - **Genres** in the phone apps are added, renamed and deleted in the list itself, also from the filters.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
 - **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.

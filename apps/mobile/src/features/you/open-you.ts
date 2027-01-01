@@ -11,3 +11,6 @@ export function editGenres() {
   router.back();
   openYou("genres");
 }
+
+/** Opens the list of what needs a look. */
+export const openActivity = () => router.navigate("/you/activity");

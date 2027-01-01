@@ -22,7 +22,7 @@ const questions = {
   "features/reading/book-reading.tsx": 1,
   "features/session/confirm-sign-out.ts": 1,
   "features/shelf-check/shelf-check-screen.tsx": 1,
-  "features/sync/not-sent-screen.tsx": 1,
+  "features/you/activity-screen.tsx": 1,
   // Somebody may have bought it already.
   "features/wishlist/household-wishlists.tsx": 1,
   // A new link, with which the one sent before stops working.

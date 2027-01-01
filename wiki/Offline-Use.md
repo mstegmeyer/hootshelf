@@ -14,7 +14,7 @@ wait on the device and are sent once the server can be reached again:
 - [checking a shelf](Checking-a-Shelf.md) and moving books to another place from
   there.
 
-The ISBN of a book you scan offline waits on a "To add" list if it is not in
+The ISBN of a book you scan offline waits under "Scans to add" if it is not in
 your library. Everything else needs the server.
 
 If somebody adds a copy or a file to a book, or replaces its file, before your
@@ -23,6 +23,9 @@ removal is sent, the book stays in the library, and the app tells you.
 A change the server refuses is listed under "Not sent" with what you entered,
 such as a rating or a note. You can copy it there before you discard the
 change.
+
+One list, **Activity**, holds these changes, the scans to add and the downloads
+that are running. While it has something, it stands at the top of **You**.
 
 ## Downloads
 

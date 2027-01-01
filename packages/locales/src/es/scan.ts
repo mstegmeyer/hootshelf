@@ -40,10 +40,6 @@ export default {
     waiting_other:
       "{{count}} libros escaneados sin conexión están pendientes de añadir.",
     show: "Mostrar",
-    intro:
-      "Estos libros se escanearon cuando no había conexión con el servidor. Confirma cada uno con lo que digan los catálogos o descártalo.",
-    empty: "No queda nada. Todos los libros se añadieron o se descartaron.",
-    confirm: "Confirmar",
     discard: "Descartar",
     scannedToday: "Escaneado hoy, {{time}}",
     scannedOn: "Escaneado el {{date}}",

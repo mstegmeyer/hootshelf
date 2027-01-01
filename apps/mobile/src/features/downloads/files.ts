@@ -68,7 +68,23 @@ let partCount = 0;
 const transfers = new Map<string, Transfer>();
 const listeners = new Set<() => void>();
 
+export type RunningTransfer = {
+  fileId: string;
+  title: string;
+  /** 0 to 1. */
+  progress: number;
+};
+
+let running: RunningTransfer[] = [];
+
 function notify() {
+  running = [...transfers.values()]
+    .filter(({ controller, again }) => again || !controller.signal.aborted)
+    .map(({ file, progress }) => ({
+      fileId: file.fileId,
+      title: bookTitle(localDb, file.bookId) ?? "",
+      progress,
+    }));
   for (const listener of listeners) listener();
 }
 
@@ -209,6 +225,11 @@ export function useDownloadProgress(fileId: string): number | null {
   );
 }
 
+/** The downloads that run, in the order they started. */
+export function useTransfers(): RunningTransfer[] {
+  return useSyncExternalStore(subscribe, () => running);
+}
+
 export function isTransferring(fileId: string) {
   return transfers.has(fileId);
 }
@@ -227,6 +248,7 @@ export function cancelDownload(fileId: string) {
   if (findDownload(localDb, fileId) === null) {
     declineDownload(localDb, transfer.file);
   }
+  notify();
 }
 
 const held = new Map<string, number>();

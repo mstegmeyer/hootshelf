@@ -52,7 +52,7 @@ export type Kept = {
 // A new kind also needs (not checked by the compiler): every synced table its
 // apply function writes to listed in `tables`, any `dependsOn` link from other
 // kinds' enqueuers, and its server error codes in `reason`
-// (`apps/mobile/src/features/sync/not-sent-screen.tsx`).
+// (`apps/mobile/src/features/you/activity-screen.tsx`).
 export type Intents = {
   status: {
     bookId: string;

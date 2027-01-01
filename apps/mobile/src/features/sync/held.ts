@@ -28,6 +28,8 @@ export type HeldKind =
   | "series"
   | "transcript"
   | "wishlistLink"
+  /** A book scanned offline. */
+  | "scan"
   /** A file kept on this phone; the server's own is `file`. */
   | "download";
 

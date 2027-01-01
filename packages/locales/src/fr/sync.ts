@@ -25,23 +25,26 @@ export default {
     updateServerHint:
       "Cette application nécessite un serveur plus récent pour synchroniser.",
   },
+  activity: {
+    title: "Activité",
+    count_one: "{{count}} élément à regarder",
+    count_other: "{{count}} éléments à regarder",
+    empty:
+      "Rien à regarder. Les nouveaux scans, les modifications qui ne sont pas arrivées et les téléchargements apparaissent ici.",
+    scans: "Scans à ajouter",
+    downloads: "Téléchargements",
+    add: "Ajouter",
+    remove: "Retirer",
+    removed: "{{name}} retiré",
+  },
   notDeletedBoth:
     "{{first}} et {{second}} : suppression impossible. {{reason}}",
   notDeletedMany: "{{number}} suppressions ont échoué. {{reason}}",
   notSent: {
     title: "Non envoyées",
-    intro:
-      "Le serveur a refusé ces modifications. Elles restent ici jusqu’à ce que vous les supprimiez.",
-    empty:
-      "La liste est vide. Toutes les modifications ont été envoyées ou supprimées.",
     stuck: {
-      title: "Envoi bloqué",
-      intro:
-        "Le serveur n’a pas pu traiter ces modifications, malgré plusieurs essais. Les suivantes attendent que celles-ci passent ou soient supprimées.",
       reason: "Le serveur a échoué {{count}} fois de suite ({{code}}).",
     },
-    refusedTitle: "Refusées",
-    done: "OK",
     discard: "Supprimer",
     discardTitle: "Supprimer cette modification ?",
     discardMessage:

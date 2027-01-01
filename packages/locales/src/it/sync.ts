@@ -23,22 +23,26 @@ export default {
     updateServerHint:
       "Per sincronizzare, questa app richiede un server più recente.",
   },
+  activity: {
+    title: "Attività",
+    count_one: "{{count}} cosa da controllare",
+    count_other: "{{count}} cose da controllare",
+    empty:
+      "Niente da controllare. Qui compaiono le nuove scansioni, le modifiche non arrivate e i download.",
+    scans: "Scansioni da aggiungere",
+    downloads: "Download",
+    add: "Aggiungi",
+    remove: "Rimuovi",
+    removed: "{{name}} rimosso",
+  },
   notDeletedBoth:
     "{{first}} e {{second}}: eliminazione non riuscita. {{reason}}",
   notDeletedMany: "{{number}} eliminazioni non riuscite. {{reason}}",
   notSent: {
     title: "Modifiche non inviate",
-    intro:
-      "Il server ha rifiutato queste modifiche. Restano qui finché non le scarti.",
-    empty: "Non resta nulla. Tutte le modifiche sono state inviate o scartate.",
     stuck: {
-      title: "Invio bloccato",
-      intro:
-        "Il server ha dato errore più volte su queste modifiche. Quelle successive aspettano finché queste non vengono accettate o non le scarti.",
       reason: "Il server ha dato errore {{count}} volte di fila ({{code}}).",
     },
-    refusedTitle: "Rifiutate",
-    done: "Fine",
     discard: "Scarta",
     discardTitle: "Scartare questa modifica?",
     discardMessage:

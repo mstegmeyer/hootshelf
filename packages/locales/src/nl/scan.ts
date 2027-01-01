@@ -39,10 +39,6 @@ export default {
     waiting_other:
       "{{count}} offline gescande boeken moeten nog worden toegevoegd.",
     show: "Tonen",
-    intro:
-      "Deze boeken zijn gescand toen de server niet bereikbaar was. Vergelijk elk boek met wat de catalogi weten en bevestig het, of haal het van de lijst.",
-    empty: "Niets meer over. Elk boek is toegevoegd of van de lijst gehaald.",
-    confirm: "Bevestigen",
     discard: "Weghalen",
     scannedToday: "Vandaag om {{time}} gescand",
     scannedOn: "Gescand op {{date}}",

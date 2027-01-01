@@ -36,10 +36,6 @@ const scan = {
     waiting_one: "{{count}} book scanned offline waits to be added.",
     waiting_other: "{{count}} books scanned offline wait to be added.",
     show: "Show",
-    intro:
-      "These books were scanned while the server could not be reached. Confirm each one against what the catalogues know, or discard it.",
-    empty: "Nothing left. Every book was added or discarded.",
-    confirm: "Confirm",
     discard: "Discard",
     scannedToday: "Scanned today at {{time}}",
     scannedOn: "Scanned {{date}}",

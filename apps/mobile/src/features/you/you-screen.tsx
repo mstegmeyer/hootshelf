@@ -18,11 +18,16 @@ import {
 } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { activityCount } from "../../data/activity.ts";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useLocalData } from "../../use-local-data.ts";
+import { useTransfers } from "../downloads/files.ts";
 import { GenreList } from "../genres/genre-list.tsx";
 import { useErrorMessage } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
+import { Chevron } from "../shell/chevron.tsx";
 import { feel } from "../shell/feel.ts";
 import {
   ordinaryTextScale,
@@ -38,6 +43,7 @@ import { Avatar } from "./avatar.tsx";
 import { HouseholdTab } from "./household-tab.tsx";
 import { ListeningTab } from "./listening-tab.tsx";
 import { nameSaver } from "./name-saver.ts";
+import { openActivity } from "./open-you.ts";
 import { TabGrid } from "./tab-grid.tsx";
 import { parseYouTab, type YouTab } from "./tabs.ts";
 import { ThisPhoneTab } from "./this-phone-tab.tsx";
@@ -77,6 +83,7 @@ export function YouScreen() {
   const head = (
     <View style={styles.head}>
       <Head />
+      <ActivityRow />
       <TabGrid tab={tab} onChoose={choose} />
     </View>
   );
@@ -139,6 +146,24 @@ function Head() {
   );
 }
 
+/** The way to what needs a look, while there is something. */
+function ActivityRow() {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("sync");
+  const count = useLocalData(activityCount) + useTransfers().length;
+  if (count === 0) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={openActivity}
+      style={({ pressed }) => [styles.activity, pressed && styles.pressed]}
+    >
+      <Text style={styles.activityText}>{t("activity.count", { count })}</Text>
+      <Chevron direction="right" />
+    </Pressable>
+  );
+}
+
 /**
  * Saves a typed name also when the page closes, however that happens, or when
  * the app is left. A refusal comes at the bottom then, where it is in sight.
@@ -194,5 +219,16 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.chip,
     },
     pressed: { opacity: 0.5 },
+    activity: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 48,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: corners.card,
+      backgroundColor: colors.lentTint,
+    },
+    activityText: { flex: 1, fontSize: 16, lineHeight: 22, color: colors.ink },
   }),
 );

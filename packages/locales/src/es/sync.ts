@@ -24,21 +24,25 @@ export default {
     updateServerHint:
       "Esta app necesita un servidor más reciente para sincronizar.",
   },
+  activity: {
+    title: "Actividad",
+    count_one: "{{count}} cosa que revisar",
+    count_other: "{{count}} cosas que revisar",
+    empty:
+      "Nada que revisar. Aquí aparecen los escaneos nuevos, los cambios que no han llegado y las descargas.",
+    scans: "Escaneos por añadir",
+    downloads: "Descargas",
+    add: "Añadir",
+    remove: "Quitar",
+    removed: "{{name}} quitado",
+  },
   notDeletedBoth: "{{first}}, {{second}}: no se pudieron eliminar. {{reason}}",
   notDeletedMany: "{{number}} eliminaciones han fallado. {{reason}}",
   notSent: {
     title: "Sin enviar",
-    intro:
-      "El servidor rechazó estos cambios. Se quedan aquí hasta que los descartes.",
-    empty: "No queda nada. Todos los cambios se enviaron o se descartaron.",
     stuck: {
-      title: "Envío atascado",
-      intro:
-        "El servidor falló varias veces con estos cambios. Los cambios posteriores esperan hasta que estos se envíen o los descartes.",
       reason: "El servidor falló {{count}} veces seguidas ({{code}}).",
     },
-    refusedTitle: "Rechazados",
-    done: "Listo",
     discard: "Descartar",
     discardTitle: "¿Descartar este cambio?",
     discardMessage: "{{change}}\n\nNo se enviará y no se podrá recuperar.",
