@@ -245,7 +245,7 @@ test("books chosen on the shelves move from the place that is filtered", async (
   await bar.getByRole("button", { name: "Move…" }).click();
   const window = page.getByRole("dialog", { name: "Move books" });
   await window.getByRole("button", { name: "Move to" }).click();
-  await page.getByRole("treeitem", { name: "No location" }).click();
+  await page.getByRole("treeitem", { name: "Without a place" }).click();
   await window.getByRole("button", { name: "Move", exact: true }).click();
 
   await expect(page.getByText("Moved 2 books.").first()).toBeVisible();
