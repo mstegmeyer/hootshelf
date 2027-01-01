@@ -93,6 +93,7 @@ export function WantShelf() {
             line: place,
             waiting,
           }))}
+          says="place"
           onOpen={(bookId) => openBook(rootPath.journal, bookId)}
         />
       )}

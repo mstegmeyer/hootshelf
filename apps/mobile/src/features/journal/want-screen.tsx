@@ -24,17 +24,16 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { usePullToRefresh, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
+import { wantedRow } from "./lists-layout.ts";
 import { useWantedBooks, type WantedBook } from "./want-shelf.tsx";
 
-/** At the ordinary text size: a cover, or three lines. */
-const rowHeight = 76;
 const keyOf = ({ book }: WantedBook) => book.id;
 
 /** Every book one wants to read, to be put into one's own order. */
 export function WantScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["journal", "reading"]);
-  const { fontScale } = useWindowDimensions();
+  const { height, placeBelow } = wantedRow(useWindowDimensions().fontScale);
   const { bottom } = useSafeAreaInsets();
   const sheetBottom = useSheetBottom();
   const { refreshing, onRefresh } = usePullToRefresh();
@@ -59,7 +58,7 @@ export function WantScreen() {
           <ReorderList
             items={wanted}
             keyOf={keyOf}
-            rowHeight={Math.ceil(rowHeight * Math.max(1, fontScale))}
+            rowHeight={height}
             movable={wantOrder}
             onMoved={({ book }, beside) =>
               saveChange((db, actor) =>
@@ -67,7 +66,12 @@ export function WantScreen() {
               )
             }
             renderRow={(item, handle, moves) => (
-              <WantedRow item={item} handle={handle} moves={moves} />
+              <WantedRow
+                item={item}
+                placeBelow={placeBelow}
+                handle={handle}
+                moves={moves}
+              />
             )}
           />
         )}
@@ -78,10 +82,13 @@ export function WantScreen() {
 
 function WantedRow({
   item,
+  placeBelow,
   handle,
   moves,
 }: {
   item: WantedBook;
+  /** Whether the place has lines of its own instead of the authors' rest. */
+  placeBelow: boolean;
   handle: ReactNode;
   moves: RowMoves;
 }) {
@@ -137,13 +144,16 @@ function WantedRow({
           <Text style={styles.title} numberOfLines={2}>
             {book.title}
           </Text>
-          <View style={styles.about}>
+          <View style={!placeBelow && styles.about}>
             {authors !== "" && (
               <Text style={[styles.text, styles.authors]} numberOfLines={1}>
                 {authors}
               </Text>
             )}
-            <Text style={[styles.text, styles.place]} numberOfLines={1}>
+            <Text
+              style={[styles.text, styles.place, !placeBelow && styles.beside]}
+              numberOfLines={placeBelow ? 2 : 1}
+            >
               {place}
             </Text>
           </View>
@@ -194,6 +204,7 @@ const themedStyles = themed((colors) =>
     text: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     // The place is what the list is read for, so the authors give way.
     authors: { flexShrink: 1 },
-    place: { flexShrink: 0, maxWidth: "70%", fontWeight: "600" },
+    place: { fontWeight: "600" },
+    beside: { flexShrink: 0, maxWidth: "80%" },
   }),
 );

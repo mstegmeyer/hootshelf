@@ -140,7 +140,7 @@ function FinishedShelf({
           })}
         </Text>
       </View>
-      <CoverRow books={books} onOpen={onOpen} />
+      <CoverRow books={books} says="day" onOpen={onOpen} />
     </View>
   );
 }

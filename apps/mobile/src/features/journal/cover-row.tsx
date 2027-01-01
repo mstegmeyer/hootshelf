@@ -12,7 +12,9 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
 import { pageMargin } from "../shell/layout.ts";
+import { usePaneWidth } from "../shell/pane-width.tsx";
 import { WaitingMark } from "../sync/waiting-mark.tsx";
+import { coverCell } from "./lists-layout.ts";
 
 export type RowBook = {
   key: string;
@@ -31,11 +33,8 @@ export type RowBook = {
   waiting: boolean;
 };
 
-const coverWidth = 92;
 const gap = 12;
-/** Larger text gets wider covers up to this, or its words would break. */
-const widest = 1.6;
-const titleLine = 18;
+const textLine = 18;
 /** What fills the widest column, so that the first drawing shows no hole. */
 const firstCovers = 7;
 
@@ -46,14 +45,18 @@ const firstCovers = 7;
  */
 export function CoverRow({
   books,
+  says,
   onOpen,
 }: {
   books: RowBook[];
+  /** What a book's `line` is: a place may need two, a day leaves room for the author. */
+  says: "place" | "day";
   onOpen: (bookId: string) => void;
 }) {
   const { fontScale } = useWindowDimensions();
-  const width = Math.round(
-    coverWidth * Math.min(widest, Math.max(1, fontScale)),
+  const { width, cover } = coverCell(
+    fontScale,
+    usePaneWidth() - 2 * pageMargin,
   );
   const hasStars = books.some(({ rating }) => rating != null);
   return (
@@ -76,7 +79,9 @@ export function CoverRow({
         <CoverCell
           item={item}
           width={width}
-          titleHeight={2 * titleLine * fontScale}
+          coverWidth={cover}
+          says={says}
+          placeHeight={2 * textLine * fontScale}
           hasStars={hasStars}
           onOpen={onOpen}
         />
@@ -88,13 +93,17 @@ export function CoverRow({
 function CoverCell({
   item,
   width,
-  titleHeight,
+  coverWidth,
+  says,
+  placeHeight,
   hasStars,
   onOpen,
 }: {
   item: RowBook;
   width: number;
-  titleHeight: number;
+  coverWidth: number;
+  says: "place" | "day";
+  placeHeight: number;
   /** Whether any book of the row has stars, and each keeps a line for them. */
   hasStars: boolean;
   onOpen: (bookId: string) => void;
@@ -103,11 +112,14 @@ function CoverCell({
   const colors = useColors();
   const { t } = useTranslation(["reading", "library", "sync"]);
   const { book, line, format, rating, waiting } = item;
+  const authors = book.authors.join(", ");
+  const isPlace = says === "place";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
         book.title,
+        authors,
         line,
         format && t(`library:format.${format}`),
         rating != null && t("review.stars", { rating }),
@@ -128,7 +140,7 @@ function CoverCell({
         authors={book.authors}
         thumbnailUrl={book.thumbnailUrl}
         size="grid"
-        width={width}
+        width={coverWidth}
       >
         {waiting && <WaitingMark iconOnly />}
         {(format === "ebook" || format === "audiobook") && (
@@ -137,14 +149,25 @@ function CoverCell({
           </View>
         )}
       </BookCover>
-      <Text
-        style={[styles.title, { minHeight: titleHeight }]}
-        numberOfLines={2}
-      >
-        {book.title}
-      </Text>
+      <View style={styles.heading}>
+        {/* Two lines for any title; a short one leaves the second to the author. */}
+        <Text style={styles.title}>{" \n "}</Text>
+        <View style={styles.over}>
+          <Text style={styles.title} numberOfLines={2}>
+            {book.title}
+          </Text>
+          {!isPlace && (
+            <Text style={styles.line} numberOfLines={1}>
+              {authors}
+            </Text>
+          )}
+        </View>
+      </View>
       {line !== null && (
-        <Text style={styles.line} numberOfLines={1}>
+        <Text
+          style={[styles.line, isPlace && { minHeight: placeHeight }]}
+          numberOfLines={isPlace ? 2 : 1}
+        >
           {line}
         </Text>
       )}
@@ -180,16 +203,17 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
       backgroundColor: colors.ink,
     },
+    heading: { marginTop: 8, overflow: "hidden" },
+    over: { position: "absolute", top: 0, left: 0, right: 0 },
     title: {
-      marginTop: 8,
       fontSize: 14,
-      lineHeight: titleLine,
+      lineHeight: textLine,
       fontWeight: "600",
       color: colors.ink,
     },
     line: {
       fontSize: 13,
-      lineHeight: 18,
+      lineHeight: textLine,
       fontVariant: ["tabular-nums"],
       color: colors.inkMuted,
     },
