@@ -1,5 +1,5 @@
 import { chapterAt, clock } from "@hootshelf/core";
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -27,7 +27,10 @@ export function ChaptersSheet() {
   const marks = useMarks(session?.bookId ?? "").filter(
     (mark) => mark.format === "audio",
   );
-  const [chosen, setChosen] = useState<"chapters" | "bookmarks">("chapters");
+  const { tab: asked } = useLocalSearchParams<{ tab?: "bookmarks" }>();
+  const [chosen, setChosen] = useState<"chapters" | "bookmarks">(
+    asked ?? "chapters",
+  );
   const { notice, show } = useNotice();
   const focused = useIsFocused();
   useEffect(() => {

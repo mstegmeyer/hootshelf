@@ -74,14 +74,14 @@ const themedOptions = themed(
         headerTintColor: colors.accent,
         contentStyle: { backgroundColor: colors.surface },
       },
-      // The full audiobook player: a sheet as high as its controls, swiped down to
-      // hide; the mini player's stop button is what ends listening.
+      // The full audiobook player: a sheet in the colour of the book's cover,
+      // which the screen sets; swiped down to hide.
       playerSheet: {
         presentation: "formSheet",
         headerShown: false,
-        sheetGrabberVisible: true,
-        sheetAllowedDetents: "fitToContents",
-        contentStyle: { backgroundColor: colors.surface },
+        sheetAllowedDetents: [1] as number[],
+        statusBarStyle: "light",
+        contentStyle: { backgroundColor: colors.pine },
       },
       // Management screens pushed over the tabs, with a large title as the tabs
       // have.

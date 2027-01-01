@@ -8,6 +8,7 @@ export default {
   added: "Marcador añadido",
   removed: "Marcador quitado",
   undo: "Deshacer",
+  savedAt: "Guardado en {{time}}",
   addNote: "Añadir nota",
   editNote: "Editar nota",
   note: "Nota",

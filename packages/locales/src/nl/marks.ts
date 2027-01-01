@@ -8,6 +8,7 @@ export default {
   added: "Bladwijzer toegevoegd",
   removed: "Bladwijzer verwijderd",
   undo: "Ongedaan maken",
+  savedAt: "Bewaard op {{time}}",
   addNote: "Notitie toevoegen",
   editNote: "Notitie bewerken",
   note: "Notitie",

@@ -27,8 +27,7 @@ export function SpeedTool() {
   if (!session) return null;
   return (
     <Tool
-      accessibilityLabel={t("player.speed")}
-      value={label(session.rate)}
+      accessibilityLabel={`${label(session.rate)}, ${t("player.speed")}`}
       label={t("player.speed")}
       onPress={() => router.push("/player-speed")}
     >
@@ -124,16 +123,18 @@ function Moon({ share }: { share: number }) {
   );
 }
 
-function Tool({
+/** One of the three buttons under the thumb. */
+export function Tool({
   label,
   accessibilityLabel,
-  value,
+  selected,
   onPress,
   children,
 }: {
   label: string;
   accessibilityLabel: string;
-  value?: string;
+  /** For one that switches something on and off. */
+  selected?: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -142,9 +143,12 @@ function Tool({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={value === undefined ? undefined : { text: value }}
+      accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.tool,
+        (pressed || selected) && styles.pressed,
+      ]}
     >
       <View style={styles.sign}>{children}</View>
       <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>
@@ -179,8 +183,8 @@ const themedStyles = themed((colors) =>
       fontVariant: ["tabular-nums"],
     },
     label: {
-      fontSize: 13,
-      lineHeight: 18,
+      fontSize: 14,
+      lineHeight: 19,
       fontWeight: "600",
       color: colors.ink,
       fontVariant: ["tabular-nums"],

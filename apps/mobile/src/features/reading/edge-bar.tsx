@@ -26,6 +26,8 @@ export function EdgeBar({
   place,
   onWidth,
   colors,
+  ticks,
+  marks,
 }: {
   /** How much of the book lies behind the reader, from 0 to 1. */
   share: number;
@@ -34,6 +36,10 @@ export function EdgeBar({
   onWidth: (width: number) => void;
   /** For a bar on a room, which has colours of its own. */
   colors?: Colors;
+  /** Where chapters begin, as shares: the bar is cut there instead of ruled into pages. */
+  ticks?: number[];
+  /** Places to point at under the bar, as shares. */
+  marks?: number[];
 }) {
   const themedSheet = useThemed(themedStyles);
   const styles = colors ? sheet(colors) : themedSheet;
@@ -88,8 +94,20 @@ export function EdgeBar({
     >
       <Animated.View style={[styles.bar, bar]}>
         <Animated.View style={[styles.read, read]} />
-        <View style={styles.pages} />
+        {ticks ? (
+          ticks.map((tick) => (
+            <View
+              key={tick}
+              style={[styles.tick, { left: `${100 * tick}%` }]}
+            />
+          ))
+        ) : (
+          <View style={styles.pages} />
+        )}
       </Animated.View>
+      {marks?.map((mark) => (
+        <View key={mark} style={[styles.mark, { left: `${100 * mark}%` }]} />
+      ))}
       <Animated.View style={[styles.grip, gripped]} />
       <Animated.View
         style={[styles.told, told]}
@@ -120,6 +138,23 @@ const sheet = (colors: Colors) =>
       experimental_backgroundImage:
         "linear-gradient(90deg, rgba(0, 0, 0, 0.13) 25%, transparent 25%)",
       experimental_backgroundSize: "4px 4px",
+    },
+    tick: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      width: 2.5,
+      marginLeft: -1.25,
+      backgroundColor: colors.surface,
+    },
+    mark: {
+      position: "absolute",
+      top: 16,
+      width: 4,
+      height: 4,
+      marginLeft: -2,
+      borderRadius: 2,
+      backgroundColor: colors.ink,
     },
     grip: {
       position: "absolute",

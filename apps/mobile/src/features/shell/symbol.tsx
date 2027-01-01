@@ -4,6 +4,7 @@ import { useColors } from "../../use-colors.ts";
 
 const androidSymbols = {
   "chevron.backward": "arrow_back",
+  "chevron.down": "keyboard_arrow_down",
   xmark: "close",
   "arrow.clockwise": "refresh",
   "list.bullet": "toc",
