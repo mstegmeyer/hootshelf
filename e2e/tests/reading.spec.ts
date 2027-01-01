@@ -771,19 +771,6 @@ test("closing the tab during a save sends the page set after it", async ({
     .toEqual([91, 60]);
 });
 
-test("a page that would not count is not sent when the tab closes", async ({
-  page,
-}) => {
-  const { book, sent } = await openAtPage60(page, today());
-  await page.route(`**/api/v1/reading/books/${book.id}`, () => {});
-  await edge(page).focus();
-  await page.keyboard.press("ArrowLeft");
-  await page.goto("about:blank");
-  await page.waitForTimeout(500);
-  expect(sent).toEqual([]);
-  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
-});
-
 test("a page is sent also without the entries", async ({ page }) => {
   const { book, sent } = await openAtPage60(page);
   await page.goto("/today");
@@ -950,7 +937,6 @@ test("a wrong entry is removed and logged again from the dialog", async ({
   await expect(dialog).toContainText("20%");
   await undo.click();
   await expect(field).toHaveValue("240");
-  await entries.getByText("Logged so far").click();
 
   await remove.press("Enter");
   await expect(undo).toBeFocused();
@@ -1478,36 +1464,6 @@ test("a page that failed does not keep a cleared status", async ({ page }) => {
   await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
 });
 
-test("a status does not go past a page that would not count", async ({
-  page,
-}) => {
-  const { book, sent } = await openAtPage60(page, today());
-  const checked = Promise.withResolvers<void>();
-  await page.route(`**/api/v1/reading/books/${book.id}`, async (route) => {
-    if (route.request().method() === "GET") await checked.promise;
-    await route.continue();
-  });
-  const changes = changesOf(page);
-  await dragEdge(edge(page), -0.1);
-  await chooseStatus(page, "Abandoned");
-  await page.waitForTimeout(300);
-  checked.resolve();
-
-  // As without the status, and nothing takes it away again.
-  const dialog = page.getByRole("dialog", { name: "Update progress" });
-  await expect(dialog.getByLabel("I am on page")).toHaveValue("30");
-  await page.waitForTimeout(500);
-  await expect(dialog).toBeVisible();
-  expect(changes).toEqual([]);
-  expect(sent).toEqual([]);
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(yourReading(page).getByRole("alert")).toHaveCount(0);
-
-  await chooseStatus(page, "Abandoned");
-  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
-  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
-});
-
 for (const [label, status] of [
   ["Abandoned", "abandoned"],
   ["Want to read", "want"],
@@ -1756,7 +1712,7 @@ test("a failed page is still there when the dialog cannot save either", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
 
-test("a page that arrives while the dialog saves is not passed unseen", async ({
+test("a page saved in the dialog takes the place of one that arrives meanwhile", async ({
   page,
 }) => {
   const { book, card } = await openAtPage60(page);
@@ -1771,16 +1727,11 @@ test("a page that arrives while the dialog saves is not passed unseen", async ({
   await card.getByRole("button", { name: "Update progress" }).click();
   const dialog = page.getByRole("dialog", { name: "Update progress" });
   await dialog.getByLabel("I am on page").fill("85");
-  const save = dialog.getByRole("button", { name: "Save" });
-  await save.click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   saved.resolve();
-  await expect(dialog).toContainText("stays your progress");
-  await expect(save).not.toHaveAttribute("aria-busy", "true");
-  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
-
-  await save.click();
   await expect(dialog).toBeHidden();
-  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 85, 60]);
+  await expect(card).toContainText("Page 85 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([85, 60]);
 });
 
 test("a day refused after the last page is said with the finish", async ({

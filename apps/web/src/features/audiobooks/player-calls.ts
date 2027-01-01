@@ -41,7 +41,14 @@ export function playerCalls(queryClient: QueryClient) {
     },
   });
 
+  const reading = (bookId: string) =>
+    queryClient.fetchQuery({ ...myReadingQuery(bookId), ...fresh });
+
+  // One after the other, so that the last place is the one that stays.
+  const progressScope = { id: "player-progress" };
+
   const progress = new MutationObserver(queryClient, {
+    scope: progressScope,
     mutationFn: async ({
       bookId,
       date,
@@ -71,21 +78,32 @@ export function playerCalls(queryClient: QueryClient) {
     },
   });
 
-  type Back = { bookId: string; date: string; time: number; duration: number };
-  /** The last one on its way, which the reading known here does not show yet. */
-  let goingBack: Back | null = null;
+  /** Takes the progress back along with a player moved from `from`, if it goes along. */
   const progressBack = new MutationObserver(queryClient, {
-    // One after the other, so that the last place is the one that stays.
-    scope: { id: "player-progress-back" },
-    mutationFn: async (back: Back) => {
-      const { bookId, date, time, duration } = back;
+    scope: progressScope,
+    mutationFn: async ({
+      bookId,
+      date,
+      from,
+      to,
+      duration,
+    }: {
+      bookId: string;
+      date: string;
+      from: number;
+      to: number;
+      duration: number;
+    }) => {
       try {
-        await logPlace(bookId, { date, time }, { pageCount: null, duration });
+        const { current } = await reading(bookId);
+        if (current?.status !== "reading" || current.time === null) return;
+        if (!goesBackWithPlayer(current.time, from, to)) return;
+        const totals = { pageCount: null, duration };
+        await logPlace(bookId, { date, time: to }, totals);
       } catch (error) {
         ignoreUnlessUnauthorized(error);
       }
       await refreshReading(queryClient);
-      if (goingBack === back) goingBack = null;
     },
   });
 
@@ -120,27 +138,14 @@ export function playerCalls(queryClient: QueryClient) {
         ...fresh,
         ...options,
       }),
-    reading: (bookId: string) =>
-      queryClient.fetchQuery({ ...myReadingQuery(bookId), ...fresh }),
+    reading,
     /** The status as the app knows it, without asking. */
     knownStatus: (bookId: string) =>
       queryClient.getQueryData(myReadingQuery(bookId).queryKey)?.current
         ?.status,
-    /** Takes the progress back along with a player moved from `from`, if it goes along. */
-    takeProgressBack: (from: number, back: Back) => {
-      const { bookId } = back;
-      const current = queryClient.getQueryData(
-        myReadingQuery(bookId).queryKey,
-      )?.current;
-      if (current?.status !== "reading" || current.time === null) return;
-      const reached =
-        goingBack?.bookId === bookId ? goingBack.time : current.time;
-      if (!goesBackWithPlayer(reached, from, back.time)) return;
-      goingBack = back;
-      void progressBack.mutate(back).catch(() => {});
-    },
     savePlace: place.mutate,
     logProgress: progress.mutate,
+    takeProgressBack: progressBack.mutate,
   };
 }
 

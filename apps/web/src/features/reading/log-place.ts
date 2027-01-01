@@ -23,7 +23,7 @@ export async function removeEntry(
 
 /**
  * Logs a place by hand. The entries of that day that are further on go, as one
- * of them would stay the place reached.
+ * of them would stay the place reached. A book just finished stays finished.
  */
 export async function logPlace(
   bookId: string,
@@ -36,8 +36,9 @@ export async function logPlace(
       outlivesPage,
     ),
   );
+  if (state.current?.status !== "reading") return state;
   const entry = { page: null, time: null, ...sent };
-  const further = replacedBy(state.current?.entries ?? [], entry, totals);
+  const further = replacedBy(state.current.entries, entry, totals);
   await Promise.all(further.map(({ id }) => removeEntry(bookId, id)));
   return state;
 }

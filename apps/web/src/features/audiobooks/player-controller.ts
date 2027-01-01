@@ -371,12 +371,16 @@ export function createPlayer({
     movedFrom = null;
     // Started over from its end, the book has been heard all the same.
     if (!loaded || from === null || from >= loaded.line.duration) return;
-    calls.takeProgressBack(from, {
-      bookId: loaded.book.id,
-      date: todayIso(new Date(now())),
-      time: time.get(),
-      duration: loaded.line.duration,
-    });
+    const to = time.get();
+    if (to >= from) return;
+    const { book, line } = loaded;
+    const date = todayIso(new Date(now()));
+    void calls
+      .takeProgressBack({
+        ...{ bookId: book.id, date, from, to },
+        duration: line.duration,
+      })
+      .catch(() => {});
   };
 
   /**

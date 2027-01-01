@@ -12,6 +12,8 @@ export function useHeard(bookId: string, reported: number) {
   const isHeard = isPlaying && playing?.bookId === bookId;
   if (isHeard && (last.time !== time || last.reported !== reported)) {
     setLast({ time, reported });
+  } else if (!isHeard && last.reported !== reported) {
+    setLast({ time: 0, reported });
   }
-  return last.reported === reported ? Math.max(last.time, reported) : reported;
+  return Math.max(last.time, reported);
 }

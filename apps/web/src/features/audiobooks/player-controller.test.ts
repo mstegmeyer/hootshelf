@@ -83,7 +83,7 @@ function fakeServer() {
       async (_: Parameters<PlayerCalls["logProgress"]>[0]) => {},
     ),
     takeProgressBack: vi.fn(
-      (..._: Parameters<PlayerCalls["takeProgressBack"]>) => {},
+      async (_: Parameters<PlayerCalls["takeProgressBack"]>[0]) => {},
     ),
   };
   return { calls, store };
@@ -832,8 +832,8 @@ describe("moving back", () => {
     player.save();
     const moved = { bookId: "b1", date: "2026-12-13", duration: 3 * minute };
     expect(calls.takeProgressBack.mock.calls).toEqual([
-      [50_000, { ...moved, time: 35_000 }],
-      [35_000, { ...moved, time: 20_000 }],
+      [{ ...moved, from: 50_000, to: 35_000 }],
+      [{ ...moved, from: 35_000, to: 20_000 }],
     ]);
   });
 
