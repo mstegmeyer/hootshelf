@@ -714,3 +714,17 @@ test("a title that is the words typed stands first, for Enter", async ({
   await expect(option(page, "Dune Messiah")).toBeVisible();
   await expect.poll(() => marked(page)).toBe("Dune");
 });
+
+test("a command that leads to this page adds no entry to the history", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await page.goto("/settings/genres");
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await option(page, "Edit genres").click();
+  await expect(dialog(page)).toBeHidden();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library$/);
+});

@@ -1,6 +1,7 @@
 import { normalizeIsbn, parseBookQuery, type Standing } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import {
+  type NavigateOptions,
   useBlocker,
   useNavigate,
   useRouter,
@@ -205,8 +206,8 @@ export function FindProvider({ children }: { children: ReactNode }) {
           onLeave={(to) => {
             went.current = to === "page";
             // Going on to a page replaces the entry.
-            if (to !== "lend") return;
-            setLending(true);
+            if (to === "page") return;
+            if (to === "lend") setLending(true);
             close();
           }}
         />
@@ -269,7 +270,7 @@ function useAboveKeyboard() {
   }, []);
 }
 
-type Leaving = "page" | "lend";
+type Leaving = "page" | "lend" | "here";
 
 type FindCard = { wish: boolean } & (
   | { start: CardStart }
@@ -532,9 +533,13 @@ function Results({
   });
   const { catalogues } = found;
 
-  const goTo = (go: () => Promise<void>) => {
+  const router = useRouter();
+  const goTo = (to: NavigateOptions) => {
+    // Going to the page one is on would put it into the history twice.
+    const { href } = router.buildLocation(to);
+    if (href === router.state.location.href) return onLeave("here");
     onLeave("page");
-    void go();
+    void navigate({ ...to, replace: true });
   };
   /** Takes a book's start, for the file whose book is being chosen. */
   const toCard = (start: CardStart, wish: boolean) =>
@@ -548,9 +553,7 @@ function Results({
       giveUploadTo(chosenFile.id, { id: bookId, title, undo: true });
       return onCard({ upload: chosenFile.id, wish: false });
     }
-    goTo(() =>
-      navigate({ to: "/books/$bookId", params: { bookId }, replace: true }),
-    );
+    goTo({ to: "/books/$bookId", params: { bookId } });
   };
 
   const run = (key: string) => {
@@ -563,10 +566,8 @@ function Results({
     }
     if (key === "upload") return files.current?.click();
     if (key === "folder") return folder.current?.click();
-    if (key === "goal") {
-      return goTo(() => navigate({ to: "/journal", replace: true }));
-    }
-    goTo(() => navigate({ to: "/settings/genres", replace: true }));
+    if (key === "goal") return goTo({ to: "/journal" });
+    goTo({ to: "/settings/genres" });
   };
 
   const cover = (book: {
@@ -661,27 +662,14 @@ function Results({
         return {
           label: t("find:all", { count: hit.total }),
           accent: true,
-          choose: () =>
-            goTo(() =>
-              navigate({
-                to: "/library",
-                search: { q: found.q },
-                replace: true,
-              }),
-            ),
+          choose: () => goTo({ to: "/library", search: { q: found.q } }),
         };
       case "person": {
         const { id, name, member } = hit.person;
         return {
           label: name,
           picture: <Avatar id={id} name={name} className="size-8 text-sm" />,
-          choose: () =>
-            goTo(() =>
-              navigate({
-                ...(member ? memberPage(id) : personPage(id)),
-                replace: true,
-              }),
-            ),
+          choose: () => goTo(member ? memberPage(id) : personPage(id)),
         };
       }
       case "offered": {
