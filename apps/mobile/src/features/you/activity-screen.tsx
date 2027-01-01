@@ -509,9 +509,7 @@ function Download({
           <Arc share={share} color={colors.accent} size={ringBox} line={3} />
         </View>
         <View style={styles.grow}>
-          <Text style={styles.title} numberOfLines={2}>
-            {title}
-          </Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.muted}>{percent}</Text>
         </View>
         <RowButton label={t("common:form.cancel")} onPress={cancel} />
