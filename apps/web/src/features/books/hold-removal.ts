@@ -25,7 +25,7 @@ import {
   lentTitle,
   type Removable,
   removalOutcome,
-  removalRequest,
+  removeInParts,
 } from "./removal";
 
 const isCopyLent = (error: Error): error is ApiError =>
@@ -83,11 +83,18 @@ export function useHoldBooks() {
         .filter(Boolean)
         .join(" "),
       send: async (init) => {
-        const answer = await unwrap(
-          api.books.remove.$post({ json: removalRequest(books) }, { init }),
+        const answer = await removeInParts(books, (json) =>
+          unwrap(api.books.remove.$post({ json }, { init })),
         );
-        const message = texts.staying(removalOutcome(books, answer).staying);
-        if (message) toast({ message });
+        const { staying } = removalOutcome(answer.sent, answer);
+        const message = [
+          texts.staying(staying),
+          answer.error && texts.refused(answer.error, books),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (!message) return;
+        toast({ message, tone: answer.error ? "error" : undefined });
       },
       refresh: () => {
         // On the way back, a page would show the book before it is fetched.

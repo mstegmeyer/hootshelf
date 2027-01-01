@@ -1,4 +1,5 @@
 import type { HeldKey } from "../../lib/held";
+import { inParts } from "../library/selection";
 
 /** A book about to be removed from the library, as far as the dialog tells. */
 export type Removable = {
@@ -100,6 +101,23 @@ export function removalOutcome(
     .filter((book) => inLibrary.includes(book.id))
     .map((book) => book.title);
   return { removed: books.length - staying.length, staying };
+}
+
+/**
+ * Removes the books, in parts where they are more than one request takes.
+ * `sent` are those that were asked for before a part failed with `error`.
+ */
+export async function removeInParts(
+  books: Removable[],
+  send: (
+    request: ReturnType<typeof removalRequest>,
+  ) => Promise<{ inLibrary: string[] }>,
+) {
+  const { sent, answers, error } = await inParts(books, (part) =>
+    send(removalRequest(part)),
+  );
+  const inLibrary = answers.flatMap((answer) => answer.inLibrary);
+  return { sent, inLibrary, error };
 }
 
 /** The title of the book a lent copy held back, when it is among `books`. */

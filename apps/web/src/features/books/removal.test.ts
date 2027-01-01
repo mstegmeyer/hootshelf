@@ -8,6 +8,7 @@ import {
   removalOf,
   removalOutcome,
   removalRequest,
+  removeInParts,
 } from "./removal";
 
 describe("removal", () => {
@@ -84,6 +85,21 @@ describe("removal", () => {
       removed: 1,
       staying: ["Emma"],
     });
+  });
+
+  it("removes more books than one request takes in parts", async () => {
+    const many = Array.from({ length: 501 }, (_, n) => ({
+      ...emma,
+      id: `${n}`,
+    }));
+    const asked: number[] = [];
+    const answer = await removeInParts(many, async ({ bookIds }) => {
+      asked.push(bookIds.length);
+      return { inLibrary: bookIds.slice(-1) };
+    });
+    expect(asked).toEqual([500, 1]);
+    expect(answer.inLibrary).toEqual(["499", "500"]);
+    expect(answer.sent).toHaveLength(501);
   });
 
   it("names the lent book when it is among them", () => {
