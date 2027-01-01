@@ -1,14 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { type Format, FormatSymbol } from "../books/format-symbol.tsx";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 
 /** One choice in a list, such as a genre or a filter's value. */
 export function ListRow({
   label,
   detail,
-  format,
   icon,
   selected = false,
   disabled = false,
@@ -24,7 +22,6 @@ export function ListRow({
   label: string;
   /** Its number of books; without one the chosen row has a check mark. */
   detail?: string;
-  format?: Format;
   icon?: SymbolName;
   selected?: boolean;
   disabled?: boolean;
@@ -61,13 +58,6 @@ export function ListRow({
           <View key={level} style={styles.guide} />
         ))}
         <View style={styles.content}>
-          {format && (
-            <FormatSymbol
-              format={format}
-              size={18}
-              color={selected ? colors.accent : colors.ink}
-            />
-          )}
           {icon && (
             <PlatformSymbol
               name={icon}
