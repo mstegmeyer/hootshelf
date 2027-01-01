@@ -104,6 +104,22 @@ export const matchesToChoose = <M extends Pick<PlanMatch, "reason">>(
   return exact ? [exact] : [...matches];
 };
 
+/**
+ * Which of the library's books a found one is: the id of the one match that is
+ * certainly it, null for a new book, and undefined while `unsure`, when only
+ * the person can tell among the `likely` ones.
+ */
+export function whichBook<
+  M extends NamedMatch & { book: { id: string; title: string } },
+>(title: string, matches: readonly M[]) {
+  const likely = matchesToChoose(matches);
+  const certain = likely.filter((match) => isCertainMatch(title, match));
+  const unsure =
+    likely.length > 0 && (certain.length !== 1 || likely.length > 1);
+  const chosen = unsure ? undefined : (certain[0]?.book.id ?? null);
+  return { likely, certain, unsure, chosen };
+}
+
 /** Whether attaching `file` to `match` will replace an existing file of the same format. */
 export const replacesExistingFile = (
   match: Pick<PlanMatch, "files">,

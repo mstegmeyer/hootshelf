@@ -196,6 +196,7 @@ export {
   type PlanOwnership,
   planAddToMatch,
   replacesExistingFile,
+  whichBook,
 } from "./match-plan.ts";
 export {
   type OpenPlayer,

@@ -10,6 +10,7 @@ import {
   type PlanOwnership,
   planAddToMatch,
   replacesExistingFile,
+  whichBook,
 } from "./match-plan.ts";
 
 const baseMatch = (overrides: Partial<PlanMatch> = {}): PlanMatch => ({
@@ -268,5 +269,50 @@ describe("a match by title and author", () => {
 
   it("is certain whatever the titles when the ISBN is the same", () => {
     expect(isCertain("One Piece (Band 2)", "One Piece", "isbn")).toBe(true);
+  });
+});
+
+describe("whichBook", () => {
+  const match = (id: string, title: string, reason = "title_author") => ({
+    book: { id, title },
+    reason,
+  });
+  const fox = match("1", "Fox");
+
+  it("takes a found book as new when the library has none like it", () => {
+    expect(whichBook("Fox", [])).toMatchObject({ unsure: false, chosen: null });
+  });
+
+  it("takes the one match that is certainly the book", () => {
+    expect(whichBook("Fox", [fox])).toMatchObject({
+      unsure: false,
+      chosen: "1",
+    });
+  });
+
+  it("asks when several may be the book", () => {
+    const other = match("2", "Fox");
+    expect(whichBook("Fox", [fox, other])).toEqual({
+      likely: [fox, other],
+      certain: [fox, other],
+      unsure: true,
+      chosen: undefined,
+    });
+  });
+
+  it("asks when the one match may be another volume", () => {
+    expect(whichBook("Fox", [match("1", "Fox (Band 2)")])).toMatchObject({
+      certain: [],
+      unsure: true,
+      chosen: undefined,
+    });
+  });
+
+  it("asks about no other once a book has the ISBN", () => {
+    const exact = match("2", "Fox", "isbn");
+    expect(whichBook("Fox", [fox, exact])).toMatchObject({
+      likely: [exact],
+      chosen: "2",
+    });
   });
 });

@@ -2,9 +2,8 @@ import {
   addWords,
   extraIsbns,
   hasReadingUnchanged,
-  isCertainMatch,
-  matchesToChoose,
   replacesExistingFile,
+  whichBook,
 } from "@hootshelf/core";
 import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -163,10 +162,8 @@ export function AddCard({
   const missing = useLocalData((db) =>
     shelf ? unscannedBooks(db, shelf.locationId) : [],
   );
-  const likely = candidate ? matchesToChoose(candidate.matches) : [];
-  const certain = likely.filter(
-    (match) => candidate && isCertainMatch(candidate.title, match),
-  );
+  const which = whichBook(candidate?.title ?? "", candidate?.matches ?? []);
+  const { likely, certain } = which;
   const { same, choices } = sameFirst(
     likely,
     candidate?.matches ?? [],
@@ -183,12 +180,10 @@ export function AddCard({
     const recorded = missing.find((each) => each.bookId === bookId);
     return recorded && placeOfCheck(recorded.locationId);
   };
-  const unsure =
-    same.length > 0 ||
-    (likely.length > 0 && (certain.length !== 1 || likely.length > 1));
+  const unsure = same.length > 0 || which.unsure;
   const [chosen, setChosen] = useState(() => {
     if (same.length === 1) return same[0]?.book.id;
-    return unsure ? undefined : (certain[0]?.book.id ?? null);
+    return unsure ? undefined : which.chosen;
   });
   /** "It is another book" was said of the one a file goes with. */
   const [refused, setRefused] = useState(false);
