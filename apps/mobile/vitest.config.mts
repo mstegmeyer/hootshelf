@@ -6,6 +6,7 @@ export default defineConfig({
       "src/data/**/*.test.ts",
       "modules/home-widget/plugin.test.ts",
       "plugins/**/*.test.ts",
+      "src/features/add/take-back.test.ts",
       "src/features/books/book-buttons.test.ts",
       "src/features/books/book-details.test.ts",
       "src/features/books/book-href.test.ts",

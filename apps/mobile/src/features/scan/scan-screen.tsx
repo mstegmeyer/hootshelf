@@ -72,8 +72,8 @@ export function ScanScreen() {
   const [offline, setOffline] = useState<OfflineScan>();
 
   const flow = useAddBook({
-    onAdded: (added) => {
-      reportAdded(added);
+    onAdded: ({ message }) => {
+      reportAdded(message);
       lookup.reset();
     },
   });

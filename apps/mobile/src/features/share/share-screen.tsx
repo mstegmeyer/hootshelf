@@ -131,7 +131,7 @@ function ShareContent({
   const close = useCloseWhileOpen(closeShare);
   const flow = useAddBook({
     initial: wantToRead,
-    onAdded: (message) => {
+    onAdded: ({ message }) => {
       reportAdded(message);
       close();
     },

@@ -157,7 +157,7 @@ export function AddBookSheet() {
             })
           : undefined,
     ebook,
-    onAdded: (message) => {
+    onAdded: ({ message }) => {
       reportAdded(message);
       setEbook(undefined);
       if (entry && !unlisted.current) {
