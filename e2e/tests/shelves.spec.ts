@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { expect, find, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
 import { choose, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
@@ -821,27 +821,32 @@ test("a place that is made late changes nothing else about a new book", async ({
 }) => {
   await setupAdmin(page);
   await createLocation(page, "Study");
-  await page.goto("/library?add=true");
+  await page.goto("/library");
   const release = await holdNewPlaces(page);
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  const text = dialog.getByRole("searchbox", { name: "Title, author or ISBN" });
-  await text.fill("9780140328721");
-  await text.press("Enter");
-  const place = dialog.getByLabel("Shelf");
-  await place.click();
+  await find(page, "9780140328721");
+  const dialog = page.getByRole("dialog", { name: "Find or add" });
+  await dialog
+    .getByRole("option", { name: /Fantastic Mr. Fox/ })
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: "Another place" }).click();
   const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.fill("Attic");
   await page.getByRole("treeitem", { name: "Add “Attic”" }).click();
   await search.press("Escape");
-  const wish = dialog.getByRole("radio", { name: /reading list/i });
+  const wish = dialog.getByRole("radio", { name: "Wishlist" });
   await wish.check();
   const made = page.waitForResponse(
     (res) => res.request().method() === "POST" && res.status() === 201,
   );
   release();
   await made;
-  await expect(place).toContainText("Attic");
   await expect(wish).toBeChecked();
+  // The list was closed before the place was there: it is made, not chosen.
+  await dialog.getByRole("radio", { name: "It is ours" }).check();
+  await expect(
+    dialog.getByRole("button", { name: "Without a place" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a room's name starts where its heading does", async ({ page }) => {
