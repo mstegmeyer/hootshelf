@@ -18,8 +18,11 @@ export const entryKeys = (
  * at the very end that comes later would take the finish back.
  */
 export function useSendRemoved() {
-  const { send } = useHeldDeletions();
-  return (bookId: string) => send(`entry:${bookId}`);
+  const { keys, send } = useHeldDeletions();
+  return async (bookId: string) => {
+    // Else it would wait for whatever else is being deleted.
+    if (keys().has(`entry:${bookId}`)) await send(`entry:${bookId}`);
+  };
 }
 
 /**

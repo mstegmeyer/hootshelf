@@ -1,12 +1,19 @@
-import { actionTimes, outrankedBy, todayIso } from "@hootshelf/core";
+import {
+  actionTimes,
+  finishesBook,
+  outrankedBy,
+  todayIso,
+} from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
+import { useHeldDeletions } from "../../lib/held";
 import { randomId } from "../../lib/random-id";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { listMoves } from "./open-moves";
 import { createPlaceSaver, type Entry, type Place } from "./place-saver";
 import {
   type CurrentReading,
@@ -17,6 +24,7 @@ import {
   refreshReading,
 } from "./queries";
 import { useConfirmFinished } from "./use-finish";
+import { entryKeys, useSendRemoved } from "./use-logged";
 
 /** How long the keys rest before the place they led to is saved. */
 const keysRest = 900;
@@ -60,18 +68,27 @@ export function useMoves({
   const router = useRouter();
   const toast = useToast();
   const errorMessage = useErrorMessage();
+  const sendRemoved = useSendRemoved();
+  const held = useHeldDeletions();
+  const isRemoved = (entryId: string) =>
+    held.keys().has(entryKeys(bookId, entryId)[0]);
 
   // Mutations, so that an expired session leads to the sign-in page. Offline
   // they fail at once instead of waiting, and the button offers to try again.
   const add = useMutation({
     networkMode: "always",
-    mutationFn: (entry: Entry) =>
-      unwrap(
+    mutationFn: async (sent: { entry: Entry; hurried: Promise<void> }) => {
+      const { entry, hurried } = sent;
+      if ("page" in entry && finishesBook(entry.page, book.pageCount)) {
+        await Promise.race([sendRemoved(book.id), hurried]);
+      }
+      return unwrap(
         api.reading.books[":bookId"].progress.$post(
           { param: { bookId: book.id }, json: entry },
           lasting,
         ),
-      ),
+      );
+    },
   });
   const remove = useMutation({
     networkMode: "always",
@@ -118,7 +135,8 @@ export function useMoves({
   };
 
   const given = {
-    add: add.mutateAsync,
+    add: (entry: Entry, hurried: Promise<void>) =>
+      add.mutateAsync({ entry, hurried }),
     remove: remove.mutateAsync,
     refresh: () => refreshReading(queryClient),
     saved: onSaved,
@@ -132,6 +150,16 @@ export function useMoves({
   const [saver] = useState(() => createPlaceSaver<MyReading>(given));
   saver.update(given);
   const saving = useSyncExternalStore(saver.subscribe, saver.view);
+  const { entryId } = saving;
+  const isTakenOut = useSyncExternalStore(
+    held.subscribe,
+    () => entryId !== null && isRemoved(entryId),
+  );
+  // The removal has an undo of its own, which brings the entry back. With two
+  // of them, and with a next move that replaces it, that one could be lost.
+  useEffect(() => {
+    if (isTakenOut) saver.keep();
+  }, [isTakenOut, saver]);
 
   const [moving, setMoving] = useState<number | null>(null);
   const [isMoving, setIsMoving] = useState(false);
@@ -199,7 +227,9 @@ export function useMoves({
         gone: t("action.about", { word: book.title, about: placeText(to) }),
         isOutranked: async (replaced, isHurried) => {
           const entries = isHurried ? known.current : await answer;
-          const others = entries.filter(({ id }) => !replaced.includes(id));
+          const others = entries.filter(
+            ({ id }) => !replaced.includes(id) && !isRemoved(id),
+          );
           const entry = { page: null, time: null, ...placeAt(to), date };
           return outrankedBy(others, entry, book) !== undefined;
         },
@@ -223,6 +253,14 @@ export function useMoves({
       saver.hurry();
     };
     window.addEventListener("pagehide", onHide);
+    const unlist = listMoves({
+      bookId,
+      keep: () => {
+        if (isHere.current) latest.current.settleAll();
+        saver.keep();
+        return saver.answered();
+      },
+    });
     return () => {
       isHere.current = false;
       if (isBeingRead(queryClient, bookId)) {
@@ -233,9 +271,10 @@ export function useMoves({
         saver.drop();
       }
       // What is still on its way may have to hurry yet.
-      void saver
-        .answered()
-        .then(() => window.removeEventListener("pagehide", onHide));
+      void saver.answered().then(() => {
+        window.removeEventListener("pagehide", onHide);
+        unlist();
+      });
     };
   }, [saver, queryClient, bookId]);
 

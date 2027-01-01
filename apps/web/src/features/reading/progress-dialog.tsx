@@ -25,6 +25,7 @@ import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { keepMoves } from "./open-moves";
 import type { Place } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import { refreshReading } from "./queries";
@@ -131,6 +132,7 @@ export function ProgressDialog({
     mutationFn: async (mode: "save" | "finish") => {
       const finished = mode === "finish";
       if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
+        await keepMoves(book.id);
         await sendRemoved(book.id);
       }
       const param = { bookId: book.id };

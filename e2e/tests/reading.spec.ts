@@ -50,6 +50,10 @@ async function clearStatus(page: Page) {
   await page.getByRole("menuitem", { name: "Clear status" }).press("Enter");
   await expect(undoClearing(page)).toBeFocused();
 }
+const clickFinished = (page: Page) =>
+  yourReading(page)
+    .getByRole("button", { name: "Finished", exact: true })
+    .click();
 /** Lets the time run out in which a deletion can be undone. */
 const sendDeletions = (page: Page) => page.clock.fastForward(10_000);
 /** The deletions that the page sends. */
@@ -1061,12 +1065,12 @@ test("Enter after the last entry has gone saves nothing", async ({ page }) => {
   expect(posted).toEqual([]);
 });
 
-for (const from of ["the dialog", "the card"]) {
+for (const from of ["the dialog", "the card", "the bar"]) {
   test(`finishing from ${from} outlives a removed entry at the end`, async ({
     page,
   }) => {
     await page.clock.install();
-    const book = await openBook(page, { duration: hours(10) });
+    const book = await openBook(page, { duration: hours(10), pageCount: 300 });
     await setStatus(page.request, book.id, "reading", "2026-01-01");
     await addTimeProgress(page.request, book.id, today(), hours(10));
     await page.reload();
@@ -1082,7 +1086,13 @@ for (const from of ["the dialog", "the card"]) {
       await dialog.getByRole("button", { name: "I finished the book" }).click();
     } else {
       await dialog.getByRole("button", { name: "Close" }).click();
-      await card.getByRole("button", { name: "Finished", exact: true }).click();
+      if (from === "the card") {
+        await clickFinished(page);
+      } else {
+        await numberButton(page).click();
+        await page.keyboard.type("300");
+        await page.keyboard.press("Enter");
+      }
     }
     await expect(statusButton(page, "Read")).toHaveAttribute(
       "aria-pressed",
@@ -1093,6 +1103,214 @@ for (const from of ["the dialog", "the card"]) {
     expect(await readThroughs(page, book.id)).toEqual(["read"]);
   });
 }
+
+/** Presses a button among the entries of the dialog, which closes again. */
+async function pressInEntries(page: Page, name: RegExp) {
+  await yourReading(page)
+    .getByRole("button", { name: "Update progress" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByText("Logged so far").click();
+  await dialog.getByRole("button", { name }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("a move counts beside a removed entry, which can still be undone", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await addProgress(page.request, book.id, today(), 240);
+  await page.reload();
+  await expect(card).toContainText("Page 240 of 300");
+  await pressInEntries(page, /^Remove Page 240/);
+  await expect(card).toContainText("Page 60 of 300");
+
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await expect(card).toContainText("Page 90 of 300");
+  await undoMove(page).click();
+  await expect(card).toContainText("Page 60 of 300");
+  await pressInEntries(page, /^Undo: Page 240/);
+  await expect(card).toContainText("Page 240 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([240, 60]);
+});
+
+test("a move can be undone beside an entry removed since", async ({ page }) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await pressInEntries(page, /^Remove Page 60/);
+  await expect(card).toContainText("Page 90 of 300");
+
+  await undoMove(page).click();
+  await expect(card).toContainText("Page 0 of 300");
+  await pressInEntries(page, /^Undo: Page 60/);
+  await expect(card).toContainText("Page 60 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
+test("a move that is removed has only the undo of its removal", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await pressInEntries(page, /^Remove Page 90/);
+  await expect(card).toContainText("Page 60 of 300");
+  await expect(undoMove(page)).toBeHidden({ timeout: 1000 });
+
+  // The next move does not take over an entry that is on its way out.
+  await dragEdge(edge(page), 0.2);
+  await expect(undoMove(page)).toBeVisible();
+  await expect(card).toContainText("Page 120 of 300");
+  await pressInEntries(page, /^Undo: Page 90/);
+  await undoMove(page).click();
+  await expect(card).toContainText("Page 90 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+for (const { name, change, after, places } of [
+  {
+    name: "finishing",
+    change: clickFinished,
+    after: ["read"],
+    places: [300, 90, 60],
+  },
+  {
+    name: "giving up",
+    change: (page: Page) => statusButton(page, "Abandoned").click(),
+    after: ["abandoned"],
+    places: [90, 60],
+  },
+  {
+    name: "clearing",
+    change: async (page: Page) => {
+      await clearStatus(page);
+      await sendDeletions(page);
+    },
+    after: [undefined],
+    places: null,
+  },
+  {
+    name: "correcting a cleared status",
+    change: async (page: Page) => {
+      await clearStatus(page);
+      await statusButton(page, "Abandoned").click();
+    },
+    after: ["abandoned"],
+    places: [90, 60],
+  },
+]) {
+  test(`${name} waits for a page still being saved`, async ({ page }) => {
+    await page.clock.install();
+    const { book } = await openAtPage60(page);
+    const saved = Promise.withResolvers<void>();
+    await page.route("**/api/v1/reading/books/*/progress", async (route) => {
+      await saved.promise;
+      await route.continue();
+    });
+    const changes: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (request.method() !== "GET" && !pathname.endsWith("/progress")) {
+        changes.push(request.method());
+      }
+    });
+
+    await dragEdge(edge(page), 0.1);
+    await change(page);
+    await page.waitForTimeout(300);
+    expect(changes).toEqual([]);
+    saved.resolve();
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(after);
+    expect(changes).toHaveLength(1);
+    if (places) {
+      expect(await loggedPlaces(page.request, book.id)).toEqual(places);
+    }
+  });
+}
+
+test("a page can no longer be undone while the book is being finished", async ({
+  page,
+}) => {
+  const { card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  const finished = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/books/*/finish", async (route) => {
+    await finished.promise;
+    await route.abort();
+  });
+  await clickFinished(page);
+  await expect(undoMove(page)).toBeHidden({ timeout: 1000 });
+  await expect(card).toContainText("Page 90 of 300");
+  finished.resolve();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(card).toContainText("Page 90 of 300");
+});
+
+test("a cleared status takes no drag, and its undo brings the page back", async ({
+  page,
+}) => {
+  const { book, card, sent } = await openAtPage60(page);
+  const { x, y, width, height } = (await edge(page).boundingBox()) ?? {
+    ...{ x: 0, y: 0, width: 0, height: 0 },
+  };
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await clearStatus(page);
+  // One undo is enough: that of the page would seem to be the clearing's.
+  await expect(toasts(page).getByRole("button")).toHaveCount(0, {
+    timeout: 1000,
+  });
+
+  await expect(edge(page)).toHaveCount(0);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(undoClearing(page)).toBeVisible();
+
+  await undoClearing(page).click();
+  await expect(card).toContainText("Page 90 of 300");
+  expect(sent).toEqual(["POST 90"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("closing the tab during a save sends the clearing too", async ({
+  page,
+}) => {
+  const { book, sent } = await openAtPage60(page);
+  await page.route("**/progress", () => {}, { times: 1 });
+  await dragEdge(edge(page), 0.1);
+  await expect.poll(() => sent).toEqual(["POST 90"]);
+  await clearStatus(page);
+  const deletions = deletionsOf(page);
+  await page.goto("about:blank");
+  // Chromium does not report a request that outlives its page, and WebKit
+  // loses it while Playwright holds back another one.
+  const isSent = async () =>
+    deletions.length > 0 || !(await readingOf(page, book.id)).current;
+  await expect.poll(isSent).toBe(true);
+});
+
+test("a page refused after the status was cleared says so", async ({
+  page,
+}) => {
+  const { card } = await openAtPage60(page);
+  const cleared = Promise.withResolvers<void>();
+  await page.route("**/api/v1/reading/books/*/progress", async (route) => {
+    await cleared.promise;
+    await route.abort();
+  });
+  await dragEdge(edge(page), 0.1);
+  await clearStatus(page);
+  cleared.resolve();
+  await expect(toasts(page).getByRole("listitem")).toBeVisible();
+  await undoClearing(page).click();
+  await expect(card).toContainText("Page 60 of 300");
+});
 
 test("a removed entry counts no more on the Reading page either", async ({
   page,
@@ -2186,11 +2404,6 @@ async function openBookInTwoForms(page: Page, pageCount?: number) {
   await page.goto(`/books/${book.id}`);
   return book;
 }
-
-const clickFinished = (page: Page) =>
-  yourReading(page)
-    .getByRole("button", { name: "Finished", exact: true })
-    .click();
 
 const undoButton = (page: Page) =>
   toasts(page).getByRole("button", { name: "Undo" });

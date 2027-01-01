@@ -57,6 +57,7 @@ import {
 import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
+import { keepMoves } from "./open-moves";
 import { ProgressBar } from "./progress-bar";
 import {
   type CurrentReading,
@@ -194,6 +195,7 @@ export function YourReading({ book }: { book: BookDetail }) {
       cleared: CurrentReading | null;
     }) => {
       const before = current;
+      await keepMoves(book.id);
       const state = await (cleared
         ? correctStatus(cleared, status)
         : putStatus(status));

@@ -7,7 +7,8 @@ export type Place = { page: number } | { time: number };
 export type Entry = Place & { id: string; date: string };
 
 type Given<State> = {
-  add(entry: Entry): Promise<State>;
+  /** Once `hurried` resolves, the request must not wait for anything. */
+  add(entry: Entry, hurried: Promise<void>): Promise<State>;
   /** Takes an entry that is gone already as done. */
   remove(id: string): Promise<unknown>;
   /** Brings what the screen shows up to date. */
@@ -42,12 +43,16 @@ type Move = Told & {
   restores: Entry | null;
   /** "over" once it can no longer be undone, or was. */
   state: "checking" | "saving" | "failed" | "saved" | "over";
+  /** It is for good: no undo is offered once it is saved. */
+  isKept: boolean;
   isRefreshed: boolean;
   isPressed: boolean;
   action: ReturnType<typeof createButtonAction>;
 };
 
 type View = ActionView & {
+  /** The id of the entry of the last move. */
+  entryId: string | null;
   /** The place moved to, until the refreshed data has it. */
   to: number | null;
   /** The button beside the place was pressed, to undo or to try again. */
@@ -58,6 +63,7 @@ type View = ActionView & {
 const nothing: View = {
   phase: "idle",
   error: null,
+  entryId: null,
   to: null,
   isPressed: false,
   isUndoing: false,
@@ -131,6 +137,7 @@ export function createPlaceSaver<
       const { action, entry, state, isRefreshed, isPressed } = last;
       view = {
         ...action.view(),
+        entryId: entry.id,
         to: isRefreshed ? null : amount(entry),
         isPressed,
         isUndoing: state === "over",
@@ -167,7 +174,7 @@ export function createPlaceSaver<
       requests.push(request);
       return Promise.race([request, hurried]);
     };
-    const state = entry && (await send(given.add(entry)));
+    const state = entry && (await send(given.add(entry, hurried)));
     if (state?.current?.status === "read") return state;
     for (const id of ids) await send(given.remove(id));
     await Promise.all(requests);
@@ -237,11 +244,15 @@ export function createPlaceSaver<
       entry,
       ...following(last),
       state: "checking",
+      isKept: false,
       isRefreshed: false,
       isPressed: false,
       action: createButtonAction({
         run: async () => {
-          if (move.state === "failed") move.state = "saving";
+          if (move.state === "failed") {
+            move.state = "saving";
+            move.isKept = false;
+          }
           await run(move, put, "failed");
           if (move.state !== "saving") return;
           move.state = "saved";
@@ -251,12 +262,14 @@ export function createPlaceSaver<
           move.state = "over";
           return run(move, takeBack, "saved");
         },
+        canUndo: () => !move.isKept,
         settled: () => {
           move.state = "over";
         },
         gone: told.gone,
         toast: (options) => {
-          if (move === last) given.toast(options);
+          const isOver = move.isKept && options.undo;
+          if (move === last && !isOver) given.toast(options);
         },
         errorMessage: (error) => given.errorMessage(error),
         retryLabel: given.retryLabel,
@@ -288,6 +301,13 @@ export function createPlaceSaver<
       void inTurn((hurried) => step(move, hurried))
         .catch(() => {})
         .then(() => given.refresh());
+    },
+    /** Ends the undo of what is saved, and of what will be by and by. */
+    keep() {
+      for (let move = last; move; move = move.before) {
+        move.isKept = true;
+        if (move.state === "saved") move.action.leave();
+      }
     },
     /** Resolves once everything sent so far is answered. */
     answered: () => turn,

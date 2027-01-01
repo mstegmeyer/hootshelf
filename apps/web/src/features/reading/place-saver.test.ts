@@ -299,6 +299,64 @@ describe("giving up a move that failed", () => {
   });
 });
 
+describe("a move that is kept", () => {
+  it("is not offered to be undone any more", async () => {
+    const { saver, move, pages, toasts, pass, untilUndo } = setup();
+    move("a", 90);
+    await untilUndo();
+    saver.keep();
+    expect(saver.view().phase).toBe("idle");
+    saver.press();
+    saver.leave();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("is saved first when it is still on its way", async () => {
+    const { saver, move, pages, toasts, pass } = setup();
+    move("a", 90);
+    saver.keep();
+    saver.leave();
+    await saver.answered();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+    await pass(10_000);
+    expect(saver.view().phase).toBe("idle");
+    expect(toasts).toEqual([]);
+  });
+
+  it("says that it failed, and can be undone once it is tried again", async () => {
+    const { saver, move, add, pages, toasts, pass, untilUndo } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    saver.keep();
+    await pass();
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+    saver.keep();
+    expect(saver.view().phase).toBe("failed");
+
+    saver.press();
+    await untilUndo();
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old"]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("keeps its entry when the next one is undone", async () => {
+    const { saver, move, sent, pages, pass, untilUndo } = setup();
+    move("a", 90);
+    await untilUndo();
+    saver.keep();
+    move("b", 120);
+    await untilUndo();
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+    expect(sent).toEqual(["add a", "add b", "remove b"]);
+  });
+});
+
 describe("a move that would not count", () => {
   it("is not sent, and the one before can still be undone", async () => {
     const setUp = setup();
@@ -390,7 +448,7 @@ describe("when the browser's page goes away", () => {
     saver.hurry();
     await pass();
     expect(isOutranked).toHaveBeenLastCalledWith(["a"], true);
-    expect(add).toHaveBeenLastCalledWith(at("b", 75));
+    expect(add.mock.lastCall?.[0]).toEqual(at("b", 75));
     expect(remove.mock.calls).toEqual([["a"]]);
   });
 

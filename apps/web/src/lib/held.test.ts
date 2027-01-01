@@ -21,7 +21,7 @@ const setup = () => {
   const deletions = createHeldDeletions(queryClient);
   const toasts: ToastOptions[] = [];
   const closeToast = vi.fn();
-  const send = vi.fn(async (_init: RequestInit): Promise<unknown> => null);
+  const send = vi.fn<HoldOptions["send"]>(async () => null);
   const refresh = vi.fn(async (): Promise<unknown> => null);
   const hold = (options: Partial<HoldOptions> = {}) =>
     deletions.hold(
@@ -62,7 +62,10 @@ describe("sending", () => {
     await pass(9_999);
     expect(send).not.toHaveBeenCalled();
     await pass(1);
-    expect(send).toHaveBeenCalledExactlyOnceWith({ keepalive: true });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      { keepalive: true },
+      { leaving: false },
+    );
     expect(refresh).toHaveBeenCalledOnce();
     expect(deletions.keys().has("genre:1")).toBe(true);
     refreshed.resolve();
@@ -132,7 +135,10 @@ describe("sending", () => {
     void deletions.flush({ leaving: true });
     // A page that is left still runs what is due at once, but no timer.
     for (let i = 0; i < 20; i++) await Promise.resolve();
-    expect(send).toHaveBeenCalledExactlyOnceWith({ keepalive: true });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      { keepalive: true },
+      { leaving: true },
+    );
   });
 
   it("does not call a deletion refused when only the lists fail", async () => {
