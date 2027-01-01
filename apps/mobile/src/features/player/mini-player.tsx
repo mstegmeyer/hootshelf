@@ -7,13 +7,14 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { coverPlace } from "../books/cover-place.ts";
+import { feel } from "../shell/feel.ts";
 import { type OnScroll, useMessageRoom } from "../shell/message-room.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
-import { IconButton } from "./controls.tsx";
 import { closePlayer, togglePlay, usePlayerSession } from "./player-session.ts";
 
-const miniHeight = 60;
-const cover = 40;
+const barHeight = 56;
+/** What the bar and the gap around it take from a page. */
+const miniHeight = barHeight + 8;
 
 /** Where the system has a tab bar accessory to hold the mini player (iOS 26 and later). */
 export const hasTabBarAccessory =
@@ -69,10 +70,10 @@ export function usePageEnd(onScroll?: OnScroll) {
 }
 
 /**
- * Cover, title, chapter (or that it waits for a connection), play/pause and
- * stop of the open audiobook; a tap opens the full player, which is swiped away
- * to come back here. Stop ends listening, keeps the place and removes the mini
- * player.
+ * Cover, title, chapter (or that it waits for a connection) and play/pause of
+ * the open audiobook, with its progress as a line; a tap opens the full player,
+ * which is swiped away to come back here. A long press ends listening, which
+ * keeps the place and removes the mini player.
  */
 export function MiniPlayerRow(): ReactNode {
   const colors = useColors();
@@ -87,13 +88,23 @@ export function MiniPlayerRow(): ReactNode {
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
   const secondLine = session.waiting ? t("player.waiting") : chapterTitle;
+  const share = Math.min(1, session.time / Math.max(1, session.line.duration));
+  const stop = () => {
+    feel("press");
+    closePlayer();
+  };
 
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t("player.expand")}: ${session.title}`}
+        accessibilityActions={[{ name: "stop", label: t("player.stop") }]}
+        onAccessibilityAction={({ nativeEvent }) => {
+          if (nativeEvent.actionName === "stop") stop();
+        }}
         onPress={() => router.push("/player")}
+        onLongPress={stop}
         style={styles.main}
       >
         {session.coverUri ? (
@@ -126,22 +137,23 @@ export function MiniPlayerRow(): ReactNode {
           )}
         </View>
       </Pressable>
-      <IconButton
-        symbol={session.playing ? "pause.fill" : "play.fill"}
-        label={session.playing ? t("player.pause") : t("player.play")}
-        onPress={togglePlay}
-      />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t("player.stop")}
-        // 48 dp to touch, Android's minimum: on the left only up to the play
-        // button, 8 dp away, and on the right into the row's padding.
-        hitSlop={{ top: 10, bottom: 10, left: 8, right: 12 }}
-        onPress={closePlayer}
-        style={({ pressed }) => [styles.stop, pressed && styles.pressed]}
+        accessibilityLabel={
+          session.playing ? t("player.pause") : t("player.play")
+        }
+        onPress={togglePlay}
+        style={({ pressed }) => [styles.play, pressed && styles.pressed]}
       >
-        <PlatformSymbol name="xmark" size={12} color={colors.inkMuted} />
+        <PlatformSymbol
+          name={session.playing ? "pause.fill" : "play.fill"}
+          size={20}
+          color={colors.accent}
+        />
       </Pressable>
+      <View style={styles.line} pointerEvents="none">
+        <View style={[styles.heard, { width: `${share * 100}%` }]} />
+      </View>
     </View>
   );
 }
@@ -155,7 +167,7 @@ export function MiniPlayerBar(): ReactNode {
   return (
     <View
       accessibilityViewIsModal={false}
-      style={[styles.bar, { bottom: tabBarHeight + bottom }]}
+      style={[styles.bar, { bottom: tabBarHeight + bottom + 4 }]}
     >
       <MiniPlayerRow />
     </View>
@@ -166,39 +178,58 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     bar: {
       position: "absolute",
-      left: 0,
-      right: 0,
-      height: miniHeight,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      backgroundColor: colors.surface,
+      left: 16,
+      right: 16,
+      height: barHeight,
+      borderRadius: barHeight / 2,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.raised,
+      boxShadow: "0 6px 16px -6px rgba(0, 0, 0, 0.35)",
     },
     row: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
-      paddingLeft: 14,
-      paddingRight: 12,
+      paddingLeft: 12,
+      paddingRight: 6,
       gap: 8,
     },
-    stop: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+    play: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: colors.chip,
+      backgroundColor: colors.accentTint,
     },
     pressed: { opacity: 0.6 },
-    main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-    cover: { width: cover, height: cover, borderRadius: 4 },
-    text: { flex: 1, gap: 1 },
+    main: {
+      flex: 1,
+      alignSelf: "stretch",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 11,
+    },
+    cover: { width: 27, height: 40, borderRadius: 3 },
+    text: { flex: 1 },
     title: {
       fontSize: 15,
-      lineHeight: 20,
+      lineHeight: 19,
       fontWeight: "600",
       color: colors.ink,
     },
-    chapter: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
+    chapter: { fontSize: 13, lineHeight: 17, color: colors.inkMuted },
+    line: {
+      position: "absolute",
+      left: 24,
+      right: 24,
+      bottom: 0,
+      height: 2.5,
+      borderRadius: 2,
+      overflow: "hidden",
+      backgroundColor: colors.accentTint,
+    },
+    heard: { height: "100%", backgroundColor: colors.accent },
   }),
 );
