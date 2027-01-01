@@ -333,7 +333,13 @@ export const queuedChange = sqliteTable("queued_change", {
  * scanned: a copy in the library, borrowed from a known or new person since
  * `borrowedOn`, or the scanner's reading list.
  */
-export type ToAddDestination =
+export type ToAddDestination = {
+  /**
+   * How often the household had the book when "One more copy" was said: only
+   * more than that says that this one is there.
+   */
+  had?: number;
+} & (
   | {
       kind: "library";
       locationId: string | null;
@@ -346,9 +352,10 @@ export type ToAddDestination =
       /** Missing in scans from before due days. */
       dueOn?: string | null;
     }
-  | { kind: "reading-list" };
+  | { kind: "reading-list" }
+);
 
-/** Books scanned while the server could not be reached, until added or discarded. */
+/** Books scanned and not yet added: the scanner's pile. */
 export const toAdd = sqliteTable("to_add", {
   seq: integer("seq").primaryKey(),
   isbn13: text("isbn13").notNull(),

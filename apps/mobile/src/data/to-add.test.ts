@@ -10,6 +10,7 @@ import {
   keepToAdd,
   listToAdd,
   removeToAdd,
+  setDestination,
   toAddCount,
 } from "./to-add.ts";
 import { getVersion } from "./version.ts";
@@ -100,4 +101,36 @@ test("finds the book an ISBN belongs to in the phone's copy, whether owned or no
   expect(bookIdForIsbn(db, fox)).toBe(owned.id);
   expect(bookIdForIsbn(db, hobbit)).toBe(wanted.id);
   expect(bookIdForIsbn(db, "9783257229530")).toBeNull();
+});
+
+test("a new destination reaches the named entries alone", () => {
+  const { db, first, second } = listWithTwo();
+  keepToAdd(db, {
+    isbn13: fox,
+    destination: { kind: "reading-list", had: 1 },
+    scannedAt: 3,
+  });
+  const third = listToAdd(db)[2]?.seq ?? 0;
+
+  setDestination(db, [second, third], {
+    kind: "library",
+    locationId: "attic",
+    format: null,
+  });
+
+  expect(getToAdd(db, first)?.destination).toMatchObject({
+    locationId: "shelf",
+  });
+  expect(getToAdd(db, second)?.destination).toEqual({
+    kind: "library",
+    locationId: "attic",
+    format: null,
+  });
+  // "One more copy" stays said wherever the book goes.
+  expect(getToAdd(db, third)?.destination).toEqual({
+    kind: "library",
+    locationId: "attic",
+    format: null,
+    had: 1,
+  });
 });

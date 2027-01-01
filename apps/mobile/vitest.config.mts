@@ -48,6 +48,8 @@ export default defineConfig({
       "src/features/player/player-engine.test.ts",
       "src/features/player/player-layout.test.ts",
       "src/features/player/player-session.test.ts",
+      "src/features/scan/pile-rules.test.ts",
+      "src/features/scan/shelve.test.ts",
       "src/features/shell/action-word.test.ts",
       "src/features/shell/alerts.test.ts",
       "src/features/shell/announce.test.ts",

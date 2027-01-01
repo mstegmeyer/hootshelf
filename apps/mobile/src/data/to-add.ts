@@ -1,6 +1,5 @@
-// The "To add" list: books scanned while the server could not be reached,
-// each with where it goes. Only this phone knows them; once the server
-// answers, each is looked up and confirmed or discarded.
+// The "To add" list: the scanner's pile, each book with where it goes. Only
+// this phone knows them, until each is added or discarded.
 
 import { asc, eq } from "drizzle-orm";
 import { lastingContact } from "./queue.ts";
@@ -14,6 +13,36 @@ import { dataChanged } from "./version.ts";
 
 export type ToAddEntry = typeof toAdd.$inferSelect;
 
+const lasting = (
+  db: LocalDb,
+  destination: ToAddDestination,
+): ToAddDestination =>
+  destination.kind === "borrowed"
+    ? { ...destination, contact: lastingContact(db, destination.contact) }
+    : destination;
+
+/** Puts these entries elsewhere. */
+export function setDestination(
+  db: LocalDb,
+  seqs: number[],
+  destination: ToAddDestination,
+) {
+  for (const entry of listToAdd(db)) {
+    if (!seqs.includes(entry.seq)) continue;
+    const { had } = entry.destination;
+    db.update(toAdd)
+      .set({
+        destination: {
+          ...lasting(db, destination),
+          ...(had !== undefined && { had }),
+        },
+      })
+      .where(eq(toAdd.seq, entry.seq))
+      .run();
+  }
+  dataChanged();
+}
+
 /**
  * Puts a scanned book on the list; returns the entry's id. A person a queued
  * lend made up is kept by name, since their id on the phone does not outlive
@@ -23,16 +52,9 @@ export function keepToAdd(
   db: LocalDb,
   entry: { isbn13: string; destination: ToAddDestination; scannedAt: number },
 ) {
-  const { destination } = entry;
   const { seq } = db
     .insert(toAdd)
-    .values({
-      ...entry,
-      destination:
-        destination.kind === "borrowed"
-          ? { ...destination, contact: lastingContact(db, destination.contact) }
-          : destination,
-    })
+    .values({ ...entry, destination: lasting(db, entry.destination) })
     .returning({ seq: toAdd.seq })
     .get();
   dataChanged();
