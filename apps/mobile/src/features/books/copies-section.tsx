@@ -13,10 +13,11 @@ import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
+import { useHeld } from "../sync/held.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { FormatSymbol } from "./format-symbol.tsx";
 import { useHoldCopy } from "./hold-removal.ts";
-import { heldCopy } from "./removal.ts";
+import { heldBook, heldCopy } from "./removal.ts";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { StatusLine } from "./status-line.tsx";
 
@@ -56,6 +57,7 @@ export function CopyRow({
     (loan) => loan && waiting.loans.has(loan.id),
   );
   const { heldLabel, removeCopy } = useHoldCopy(book, onLeave);
+  const isBookHeld = useHeld().has(heldBook(book.id));
   const title = useRef<HostInstance>(null);
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
@@ -144,6 +146,7 @@ export function CopyRow({
         ) : (
           <RowButton
             label={t("loans:lend.submit")}
+            disabled={isBookHeld}
             onPress={() =>
               router.push({
                 pathname: "/lend",
@@ -152,7 +155,11 @@ export function CopyRow({
             }
           />
         )}
-        <MoreButton label={t("contents.more", { name })} onPress={openMenu} />
+        <MoreButton
+          label={t("contents.more", { name })}
+          disabled={isBookHeld}
+          onPress={openMenu}
+        />
       </FileLine>
     </HeldRow>
   );

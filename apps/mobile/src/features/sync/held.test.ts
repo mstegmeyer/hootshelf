@@ -532,6 +532,30 @@ describe("removing books", () => {
     expect(await h.onServer()).toEqual({ letters: true, momo: true });
   });
 
+  it("brings back a copy that was removed after its book", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    await h.pass(4_000);
+    h.removeCopy(h.letters, h.copies.letters);
+    h.undoMessage();
+    expect(h.heldDeletions.keys().size).toBe(0);
+    await h.passAll();
+    expect(await h.onServer()).toEqual({ letters: true, momo: true });
+  });
+
+  it("brings back the copies of all books that joined", async () => {
+    const h = await setupRemoving();
+    h.removeBook(h.letters);
+    h.removeCopy(h.letters, h.copies.letters);
+    h.removeCopy(h.momo, h.copies.momo);
+    h.removeBook(h.momo);
+    h.removeCopy(h.momo, h.copies.momo);
+    h.heldDeletions.undo(`book:${h.letters}`);
+    expect(h.heldDeletions.keys().size).toBe(0);
+    await h.passAll();
+    expect(await h.onServer()).toEqual({ letters: true, momo: true });
+  });
+
   it("joins one that can still be undone, for another ten seconds", async () => {
     const h = await setupRemoving();
     h.removeBook(h.letters);

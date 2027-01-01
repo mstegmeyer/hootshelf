@@ -38,6 +38,7 @@ import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/cover-place.ts";
+import { heldBook } from "../books/removal.ts";
 import { Section, sectionTitleStyle } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
@@ -107,7 +108,9 @@ export function YourReading({
   const isCleared = useIsCleared();
   const shown = current && !isCleared(current) ? current : null;
   // The one that was cleared is another one by now, or was set again.
-  const isOutdated = useHeld().has(clearingKey(book.id)) && shown !== null;
+  const { has } = useHeld();
+  const isOutdated = has(clearingKey(book.id)) && shown !== null;
+  const isBookHeld = has(heldBook(book.id));
   useEffect(() => {
     if (isOutdated) dropClearing(book.id);
   }, [isOutdated, book.id]);
@@ -154,6 +157,7 @@ export function YourReading({
         <StatusRow
           ref={statusRow}
           status={shown?.status}
+          disabled={isBookHeld}
           onPress={openStatuses}
         />
         {current && (
@@ -165,7 +169,12 @@ export function YourReading({
             slimStyle={styles.body}
           >
             <View style={styles.body}>
-              <StatusBody book={book} current={current} reachable={reachable} />
+              <StatusBody
+                book={book}
+                current={current}
+                reachable={reachable}
+                fixed={isBookHeld}
+              />
               {data.onWishlist && <BuyLink book={book} />}
               {waiting.readings.has(current.id) && <WaitingMark />}
               <History earlier={data.earlier} />
@@ -186,10 +195,12 @@ export function YourReading({
 function StatusRow({
   ref,
   status,
+  disabled,
   onPress,
 }: {
   ref: RefObject<HostInstance | null>;
   status: ReadingStatus | undefined;
+  disabled: boolean;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -202,8 +213,13 @@ function StatusRow({
       accessibilityRole="button"
       accessibilityLabel={t("book.status")}
       accessibilityValue={{ text: name }}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.statusRow, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.statusRow,
+        (pressed || disabled) && styles.pressed,
+      ]}
     >
       <Text style={styles.statusLabel}>{t("book.statusRow")}</Text>
       <View style={styles.statusValue}>
@@ -227,10 +243,13 @@ function StatusBody({
   book,
   current,
   reachable,
+  fixed,
 }: {
   book: BookDetail;
   current: CurrentReading;
   reachable: boolean;
+  /** Nothing can be changed, because the book is about to go. */
+  fixed: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["reading", "library"]);
@@ -257,25 +276,29 @@ function StatusBody({
     case "reading":
       return (
         <>
-          {/* Keyed, as a pane shows one book after the other. */}
-          <PageEdge
-            key={book.id}
-            book={book}
-            page={current.page}
-            time={current.time}
-            timeOnly={audiobookOnly(book)}
-          />
+          {fixed ? (
+            <PageReached page={current.page} time={current.time} book={book} />
+          ) : (
+            // Keyed, as a pane shows one book after the other.
+            <PageEdge
+              key={book.id}
+              book={book}
+              page={current.page}
+              time={current.time}
+              timeOnly={audiobookOnly(book)}
+            />
+          )}
           <StartDate
             bookId={book.id}
             startedOn={current.startedOn}
-            reachable={reachable}
+            disabled={!reachable || fixed}
           />
         </>
       );
     case "read":
       return (
         <>
-          <Review book={book} current={current} />
+          <Review book={book} current={current} fixed={fixed} />
           <Text style={styles.info}>
             {readFormat &&
               current.format &&
@@ -305,9 +328,11 @@ function StatusBody({
 function Review({
   book,
   current,
+  fixed,
 }: {
   book: BookDetail;
   current: CurrentReading;
+  fixed: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
@@ -326,9 +351,10 @@ function Review({
   return (
     <View>
       <View style={styles.editLine}>
-        <StarPicker rating={current.rating} onChange={rate} />
+        <StarPicker rating={current.rating} disabled={fixed} onChange={rate} />
         <EditButton
           label={t("review.noteAndDates")}
+          disabled={fixed}
           onPress={() =>
             router.push({
               pathname: "/edit-reading",
@@ -394,11 +420,11 @@ function useNotFinished(
 function StartDate({
   bookId,
   startedOn,
-  reachable,
+  disabled,
 }: {
   bookId: string;
   startedOn: string | null;
-  reachable: boolean;
+  disabled: boolean;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("reading");
@@ -412,7 +438,7 @@ function StartDate({
       </Text>
       <EditButton
         label={t("book.changeStartDate")}
-        disabled={!reachable}
+        disabled={disabled}
         onPress={() =>
           router.push({ pathname: "/start-date", params: { bookId } })
         }

@@ -49,6 +49,11 @@ export type HoldOptions = {
    * a change in the queue, which the copy has at once.
    */
   refresh: (() => Promise<unknown>) | null;
+  /**
+   * After "Undo", to bring back as well what was held of the things meanwhile.
+   * `drop` does not call it.
+   */
+  undone?(): void;
   /** Said at the bottom with "Undo", for things without a `HeldRow`. */
   message?: string;
   /** Why it was refused, where `useErrorMessage` has no words of its own. */
@@ -76,6 +81,7 @@ const store = createHeldStore(clock);
 const listeners = new Set<() => void>();
 const endsAt = new Map<string, number>();
 const heights = new Map<string, number>();
+const undoneOf = new Map<string, HoldOptions["undone"]>();
 const deleted = new Set<string>();
 const underWay = new Set<Promise<void>>();
 
@@ -133,17 +139,20 @@ function whenActive(tell: () => void) {
 
 function undo(...keys: HeldKey[]) {
   const back = keys.filter((key) => store.undo(key));
-  if (back.length > 0) feel("press");
+  if (back.length === 0) return;
+  for (const key of back) undoneOf.get(key)?.();
+  feel("press");
 }
 
 function hold(
-  { keys, name, send, refresh, message, errorMessage }: HoldOptions,
+  { keys, name, send, refresh, undone, message, errorMessage }: HoldOptions,
   words: Words,
 ) {
   const end = performance.now() + actionTimes.held;
   for (const key of keys) {
     if (store.keys().has(key)) continue;
     endsAt.set(key, end);
+    undoneOf.set(key, undone);
     deleted.delete(key);
   }
   let closeMessage: (() => void) | undefined;

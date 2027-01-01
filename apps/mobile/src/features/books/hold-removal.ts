@@ -23,7 +23,7 @@ export const removalOf = (...books: BookDetail[]) => ({
   },
 });
 
-/** Takes back the held removals of copies that now go with their book. */
+/** Takes back the held removals of copies, which go and come with their book. */
 export function dropCopies(book: BookDetail) {
   for (const { id } of book.copies) heldDeletions.drop(heldCopy(id));
 }
@@ -75,6 +75,7 @@ export function holdBook(
       queueChange((db, actor) => removeBooks(db, actor, removalOf(...going)));
     },
     refresh: null,
+    undone: () => books.forEach(dropCopies),
     errorMessage: (error) => {
       if (!(error instanceof LocalRefusal) || error.code !== "copy_lent") {
         return errorMessage(error);
