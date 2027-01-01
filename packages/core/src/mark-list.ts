@@ -66,8 +66,11 @@ export function markList<Mine extends Own, Theirs extends Shared>(
   return [...list, ...earlier.map((mark) => own(mark, true))];
 }
 
-/** Whose marks a list starts with: everybody who has some. */
+/**
+ * Whose marks a list starts with: your own, so that nobody is told the plot by
+ * what others marked. Without any, it is for theirs that the list was opened.
+ */
 export const startingWho = (
   mine: number,
   sharers: readonly { id: string }[],
-) => [...(mine > 0 ? ["me"] : []), ...sharers.map(({ id }) => id)];
+) => (mine > 0 ? ["me"] : sharers.map(({ id }) => id));

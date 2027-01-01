@@ -81,8 +81,8 @@ describe("markList", () => {
   });
 });
 
-it("starts with everybody who has marks", () => {
+it("starts with your own marks, and with those of others without any", () => {
   const ben = [{ id: "ben" }];
+  expect(startingWho(2, ben)).toEqual(["me"]);
   expect(startingWho(0, ben)).toEqual(["ben"]);
-  expect(startingWho(2, ben)).toEqual(["me", "ben"]);
 });
