@@ -314,7 +314,12 @@ function Player({
           accessibilityLabel={t("player.region")}
           style={[styles.fill, beside && reads && styles.beside]}
         >
-          <View style={[styles.column, !(beside && reads) && readableColumn]}>
+          <View
+            style={[
+              styles.column,
+              beside && reads ? styles.half : readableColumn,
+            ]}
+          >
             <ListeningStartBar bookId={session.bookId} />
             {!inPlace && (
               <View style={[styles.stage, { minHeight: cover * 1.5 + 8 }]}>
@@ -531,8 +536,11 @@ const themedStyles = themed((colors) =>
     },
     topEnd: { flexDirection: "row", alignItems: "center", gap: 4 },
     // On the unfolded iPhone Duo each half takes its side of the fold.
-    beside: { flexDirection: "row", gap: 2 * sheetMargin },
+    beside: { flexDirection: "row", gap: 2 * sheetMargin, paddingTop: 12 },
     column: { flex: 1, gap: 12 },
+    // Says so itself: iOS keeps the whole width of a column that only loses it
+    // when the transcript arrives.
+    half: { width: "auto", maxWidth: "100%", alignSelf: "stretch" },
     stage: { flex: 1, alignItems: "center", justifyContent: "center" },
     heading: { flexDirection: "row", alignItems: "center", gap: 14 },
     titles: { flex: 1, gap: 2 },
