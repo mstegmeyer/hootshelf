@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { useFormat } from "../../format.ts";
 import { lightColors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import {
   showNarratorInLibrary,
@@ -48,6 +49,7 @@ export function BookHead({
   onShowHousehold: () => void;
   onShowCopies: () => void;
 }) {
+  const colors = useColors();
   const reachable = useServerReachable();
   const isLeaving = useIsLeaving(book);
   const { t } = useTranslation(["books", "series"]);
@@ -122,7 +124,7 @@ export function BookHead({
       </View>
       <StatusLine book={book} status={status} room={room} />
       {refusal && (
-        <View style={styles.refusal}>
+        <View style={[styles.refusal, { backgroundColor: colors.surface }]}>
           <RefusalText message={refusalMessage(refusal)} />
         </View>
       )}
@@ -262,7 +264,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   line: { fontSize: 15, lineHeight: 20, color: white, textAlign: "center" },
-  refusal: { padding: 8, borderRadius: 10, backgroundColor: white },
+  refusal: { padding: 8, borderRadius: 10 },
   edge: { alignSelf: "stretch" },
   pressed: { opacity: 0.5 },
 });
