@@ -657,7 +657,15 @@ export function AddCard({
           <p className="text-ink-muted text-sm">{t("add:whose.wishHint")}</p>
         )}
         {!(file && match) && (
-          <details className="group" open={startsReading || undefined}>
+          <details
+            className="group"
+            // A suggested series is only taken by somebody who sees it.
+            open={
+              startsReading ||
+              Boolean(candidate && fromCandidate(candidate).seriesSuggestion) ||
+              undefined
+            }
+          >
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-sm [&::-webkit-details-marker]:hidden">
               {t("add:more.title")}
               <ChevronDown
