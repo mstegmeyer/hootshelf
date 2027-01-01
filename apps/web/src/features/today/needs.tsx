@@ -3,6 +3,7 @@ import {
   fromIsoDate,
   type GoalTarget,
   isTooEarlyToBeBehind,
+  moreTimeWeeks,
 } from "@hootshelf/core";
 import {
   formatGoalPace,
@@ -41,7 +42,6 @@ import { heldLoan, useReminder } from "../loans/loan-dialogs";
 import {
   type Given,
   type MoreTimeWeeks,
-  moreTimeWeeks,
   useMoreTime,
 } from "../loans/more-time";
 import type { Loan } from "../loans/queries";

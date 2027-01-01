@@ -2,6 +2,8 @@ import {
   actionTimes,
   loanChanges,
   maxLoanNote,
+  moreTime,
+  moreTimeWeeks,
   sinceChange,
 } from "@hootshelf/core";
 import { useFocusEffect } from "expo-router";
@@ -22,7 +24,6 @@ import {
   reopenLoan,
   returnLoan,
 } from "../../data/queue.ts";
-import { moreTime, moreTimeWeeks } from "../../data/today.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
@@ -122,7 +123,7 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
         atStart
         days={moreTimeWeeks.map((weeks) => ({
           label: t("loans:lend.weeks", { count: weeks }),
-          day: moreTime(today, weeks),
+          day: moreTime(today, null, weeks),
         }))}
         min={loan.startedOn}
         unknown={loan.dueOn ? t("loans:lend.removeDueOn") : false}

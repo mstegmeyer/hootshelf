@@ -28,17 +28,6 @@ export function todayNeeds(
   return count > 0 ? [...loans, { kind: "activity", count }] : loans;
 }
 
-/** The new due day: so many weeks from today, not from the old day. */
-export const moreTimeWeeks = [1, 2, 4] as const;
-
-export const moreTime = (
-  today: string,
-  weeks: (typeof moreTimeWeeks)[number],
-) =>
-  new Date(Date.parse(today) + weeks * 7 * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-
 /** Whether the loan is still as "More time" left it: open, and due then. */
 export function stillGiven(db: LocalDb, loanId: string, dueOn: string | null) {
   const found = db

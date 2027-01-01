@@ -47,3 +47,20 @@ export function sinceChange(
     ...(loan.dueOn !== null && loan.dueOn < day && { dueOn: day }),
   };
 }
+
+export const moreTimeWeeks = [1, 2, 4] as const;
+
+/**
+ * The due day after "More time": so many weeks from today, or from the day the
+ * loan is due if that is later, which it must not move forward.
+ */
+export function moreTime(
+  today: string,
+  dueOn: string | null,
+  weeks: (typeof moreTimeWeeks)[number],
+): string {
+  const from = dueOn !== null && dueOn > today ? dueOn : today;
+  return new Date(Date.parse(from) + weeks * 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}

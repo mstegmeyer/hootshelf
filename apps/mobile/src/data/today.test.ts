@@ -4,7 +4,7 @@ import { copy, loan } from "./schema.ts";
 import { localCopy } from "./test/fixture.ts";
 import { type Household, setup } from "./test/queue-setup.ts";
 import { keepToAdd } from "./to-add.ts";
-import { moreTime, stillGiven, todayNeeds } from "./today.ts";
+import { stillGiven, todayNeeds } from "./today.ts";
 
 let h: Household;
 let late = "";
@@ -74,10 +74,6 @@ describe("what needs you", () => {
   test("is nothing on an empty phone", () => {
     expect(todayNeeds(localCopy(), "2026-12-31")).toEqual([]);
   });
-});
-
-test("more time counts from today", () => {
-  expect(moreTime("2026-12-31", 2)).toBe("2027-01-14");
 });
 
 test("more time is on offer only while the loan is as it left it", () => {

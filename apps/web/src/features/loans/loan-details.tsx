@@ -4,7 +4,10 @@ import {
   isOverdue,
   loanChanges,
   maxLoanNote,
+  moreTime,
+  moreTimeWeeks,
   sinceChange,
+  todayIso,
 } from "@hootshelf/core";
 import {
   type QueryClient,
@@ -34,7 +37,6 @@ import { useToday } from "../../lib/use-today";
 import { PersonPicker, useChosenName } from "../contacts/person-picker";
 import type { ContactChoice } from "../contacts/queries";
 import { useDeleteLoan, useReminder } from "./loan-dialogs";
-import { moreTimeWeeks, weeksFromToday } from "./more-time";
 import { type Loan, refreshLoans } from "./queries";
 import { useReturn } from "./return-button";
 import { useLoanErrorMessage } from "./use-loan-error-message";
@@ -125,7 +127,7 @@ export function LoanChips({
           about={name}
           days={moreTimeWeeks.map((weeks) => ({
             words: t("lend.weeks", { count: weeks }),
-            day: weeksFromToday(weeks),
+            day: moreTime(todayIso(), null, weeks),
           }))}
           min={loan.startedOn}
           max="9999-12-31"

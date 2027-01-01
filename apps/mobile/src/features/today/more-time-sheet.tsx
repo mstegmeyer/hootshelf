@@ -1,14 +1,18 @@
+import { actionTimes, moreTimeWeeks } from "@hootshelf/core";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listLoans } from "../../data/loans.ts";
 import type { RefusalCode } from "../../data/queue.ts";
-import { moreTimeWeeks } from "../../data/today.ts";
+import { useFormat } from "../../format.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
 import { useLoanRefusal } from "../loans/refusal.ts";
+import { feel } from "../shell/feel.ts";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
-import { giveMoreTime } from "./more-time.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
+import { giveMoreTime, giveMoreTimeOnPage } from "./more-time.ts";
 
 const names = {
   1: "needs.oneWeek",
@@ -16,11 +20,16 @@ const names = {
   4: "needs.fourWeeks",
 } as const;
 
-/** Puts a loan's due day off, counted from today. */
+/** Puts a loan's due day off. */
 export function MoreTimeSheet() {
-  const { t } = useTranslation("today");
+  const { t } = useTranslation(["today", "loans", "common"]);
+  const format = useFormat();
+  const today = useToday();
   const refusalMessage = useLoanRefusal("edit");
-  const { loanId } = useLocalSearchParams<{ loanId: string }>();
+  const { loanId, from } = useLocalSearchParams<{
+    loanId: string;
+    from?: "book";
+  }>();
   const loan = useLocalData((db) =>
     (["lent", "borrowed"] as const)
       .flatMap((list) => listLoans(db, list).items)
@@ -28,6 +37,24 @@ export function MoreTimeSheet() {
   );
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
   if (!loan) return null;
+  const tell = (dueOn: string, undo: () => boolean) => {
+    feel("done");
+    const date = format.shortDay(dueOn, today);
+    showSnackbar({
+      message:
+        loan.direction === "lent"
+          ? t("loans:lend.dueBack", { date })
+          : t("loans:card.goesBack", { date }),
+      undoMs: actionTimes.undo,
+      action: {
+        label: t("common:action.undo"),
+        onPress: () => {
+          if (undo()) return;
+          showSnackbar({ message: t("needs.changed"), tone: "error" });
+        },
+      },
+    });
+  };
   return (
     <SheetContent
       title={t("needs.moreTime")}
@@ -39,7 +66,10 @@ export function MoreTimeSheet() {
           key={weeks}
           label={t(names[weeks])}
           onPress={() => {
-            const refused = giveMoreTime(loan, weeks);
+            const refused =
+              from === "book"
+                ? giveMoreTimeOnPage(loan, weeks, tell)
+                : giveMoreTime(loan, weeks);
             if (refused) setRefusal(refused);
             else router.back();
           }}
