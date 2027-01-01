@@ -8,6 +8,9 @@ book's details change, and writes title, authors and cover into EPUBs that are
 not copy-protected. Copy-protected e-books are stored as they are. A file can
 have up to 300 MB.
 
+A file you add on a book's page goes on uploading while you look at other pages.
+Closing or reloading the tab stops it; choose the same file again to continue.
+
 ## Importing many e-books at once
 
 To bring in an existing collection, copy it into the server's

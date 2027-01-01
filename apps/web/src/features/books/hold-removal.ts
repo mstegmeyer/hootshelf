@@ -1,4 +1,4 @@
-import { useIsMutating, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,12 +8,12 @@ import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { lastLibraryFilters } from "../library/return-to-library";
+import { useUploadRuns } from "../uploads/upload-runs";
 import { joinWaiting } from "./hold-together";
 import {
   type BookDetail,
   bookQuery,
   type CopyDetail,
-  ebookUploadKey,
   type FileDetail,
   removeFile,
 } from "./queries";
@@ -109,9 +109,11 @@ export function useLastToGo(book: BookDetail | undefined) {
   return book && lastToGo(book, held);
 }
 
-/** Whether an e-book is on its way, which would be lost without the book. */
+/** Whether a file is on its way, which would be lost without the book. */
 export const useIsUploading = (bookId: string) =>
-  useIsMutating({ mutationKey: ebookUploadKey(bookId) }) > 0;
+  useUploadRuns().some(
+    (run) => run.bookId === bookId && run.state === "running",
+  );
 
 /** The same for what a book consists of, which can take the book along. */
 export function useHoldContents(book: BookDetail) {

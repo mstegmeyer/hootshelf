@@ -18,11 +18,8 @@ export function UploadError({
   onOpenBook?: () => void;
 }) {
   const { t } = useTranslation("uploads");
-  const errorMessage = useErrorMessage();
+  const reasonOf = useUploadReason();
   if (!error) return null;
-  if (error instanceof UploadStopped) {
-    return <FormError>{t(`${kind}.stopped`)}</FormError>;
-  }
   const code = error instanceof ApiError ? error.code : undefined;
   if (code === "duplicate_file" && error instanceof ApiError) {
     return (
@@ -38,19 +35,22 @@ export function UploadError({
       </FormError>
     );
   }
-  return (
-    <FormError>
-      {code === "unsupported_file"
-        ? t(`${kind}.unsupported`)
-        : code === "unreadable_file"
-          ? t(`${kind}.unreadable`)
-          : code === "file_too_large"
-            ? t(`${kind}.tooLarge`)
-            : code === "upload_incomplete"
-              ? t("incomplete")
-              : code === "beyond_end"
-                ? t("beyondEnd")
-                : errorMessage(error)}
-    </FormError>
-  );
+  return <FormError>{reasonOf(kind, error)}</FormError>;
+}
+
+/** The same in words alone, for where no link can stand. */
+export function useUploadReason() {
+  const { t } = useTranslation("uploads");
+  const errorMessage = useErrorMessage();
+  return (kind: UploadKind, error: Error) => {
+    if (error instanceof UploadStopped) return t(`${kind}.stopped`);
+    const code = error instanceof ApiError ? error.code : undefined;
+    if (code === "duplicate_file") return t(`${kind}.duplicate`);
+    if (code === "unsupported_file") return t(`${kind}.unsupported`);
+    if (code === "unreadable_file") return t(`${kind}.unreadable`);
+    if (code === "file_too_large") return t(`${kind}.tooLarge`);
+    if (code === "upload_incomplete") return t("incomplete");
+    if (code === "beyond_end") return t("beyondEnd");
+    return errorMessage(error);
+  };
 }

@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,26 +9,16 @@ import {
   DialogFooter,
 } from "../../components/ui/dialog";
 import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
-import { useToast } from "../../components/ui/toast";
 import { cn } from "../../lib/cn";
 import { fileName } from "../../lib/file-name";
 import { useFormat } from "../../lib/format";
 import { isReadableEpub } from "../reader/queries";
 import { ReadButton } from "../reader/read-button";
-import { ebookFingerprint, forgetUpload, uploadEbook } from "../uploads/upload";
-import { UploadError } from "../uploads/upload-error";
-import { UploadProgress } from "../uploads/upload-progress";
-import { useChunkedUpload } from "../uploads/use-chunked-upload";
+import { startUpload, useUploadRuns } from "../uploads/upload-runs";
 import { ebookTypes } from "./add-book-upload";
 import { useHoldContents } from "./hold-removal";
 import { dangerItem, ListRow, rowDetail } from "./list-row";
-import {
-  attachUpload,
-  type BookDetail,
-  ebookUploadKey,
-  type FileDetail,
-  refreshCatalogue,
-} from "./queries";
+import type { BookDetail, FileDetail } from "./queries";
 import { heldFile } from "./removal";
 import { RemoveFileDialog } from "./remove-file-dialog";
 
@@ -46,42 +35,34 @@ export type EbookUpload = ReturnType<typeof useEbookUpload>;
 
 /**
  * Uploading an e-book file to the book: `pick` opens the file chooser, and
- * `panel` holds the chooser, the progress, any error and the question
- * before a file replaces one of the same format.
+ * `panel` holds the chooser and the question before a file replaces one of the
+ * same format. The upload itself runs on in its own row.
  */
-export function useEbookUpload(book: BookDetail) {
-  const { t } = useTranslation(["books", "common"]);
-  const queryClient = useQueryClient();
-  const toast = useToast();
+export function useEbookUpload(
+  book: BookDetail,
+  closeFocus: () => HTMLElement | null,
+) {
+  const { t } = useTranslation(["books", "uploads", "audiobooks"]);
   const input = useRef<HTMLInputElement>(null);
   const [replacing, setReplacing] = useState<File>();
   const files = ebookFilesOf(book);
-  const upload = useChunkedUpload({
-    mutationKey: ebookUploadKey(book.id),
-    fingerprint: ({ file }: { file: File; replace: boolean }) =>
-      ebookFingerprint(file),
-    upload: ({ file }, options) => uploadEbook(file, options),
-    finish: async (id, { replace }) => {
-      await attachUpload(book.id, id, replace);
-      return id;
-    },
-    onSuccess: async (id, { file, replace }) => {
-      forgetUpload(id);
-      setReplacing(undefined);
-      toast({
-        message: t(replace ? "upload.replaced" : "upload.added", {
-          format: formatOf(file).toUpperCase(),
-        }),
-      });
-      await refreshCatalogue(queryClient);
-    },
-  });
+  const pending = useUploadRuns().some(
+    (run) =>
+      run.bookId === book.id && run.kind === "ebook" && run.state === "running",
+  );
+
+  const upload = (file: File, replace: boolean) =>
+    startUpload({
+      kind: "ebook",
+      files: [file],
+      book: { id: book.id, title: book.title, replace },
+    });
 
   const choose = (file: File) => {
     if (files.some((f) => f.format === formatOf(file))) {
       setReplacing(file);
     } else {
-      upload.mutate({ file, replace: false });
+      upload(file, false);
     }
   };
 
@@ -99,52 +80,29 @@ export function useEbookUpload(book: BookDetail) {
           if (file) choose(file);
         }}
       />
-      {!replacing && upload.progress && (
-        <UploadProgress
-          file={upload.progress.file}
-          count={upload.progress.count}
-          sent={upload.progress.sent}
-          total={upload.progress.total}
-          onCancel={upload.cancel}
-        />
-      )}
-      {!replacing && <UploadError kind="ebook" error={upload.error} />}
       <Dialog
         open={replacing !== undefined}
-        onOpenChange={(open) => {
-          if (!open) {
-            upload.cancel();
-            setReplacing(undefined);
-          }
-        }}
+        onOpenChange={(open) => !open && setReplacing(undefined)}
       >
         <DialogContent
-          title={t("upload.replaceTitle", {
+          title={t("uploads:replace.ebook", {
             format: replacing ? formatOf(replacing).toUpperCase() : "",
+            title: book.title,
           })}
+          closeFocus={closeFocus}
         >
           <p className="text-sm">{t("upload.replaceText")}</p>
-          {upload.progress && (
-            <UploadProgress
-              file={upload.progress.file}
-              count={upload.progress.count}
-              sent={upload.progress.sent}
-              total={upload.progress.total}
-              onCancel={upload.cancel}
-            />
-          )}
-          <UploadError kind="ebook" error={upload.error} />
           <DialogFooter>
             <Button
-              pending={upload.isPending}
-              onClick={() =>
-                replacing && upload.mutate({ file: replacing, replace: true })
-              }
+              onClick={() => {
+                if (replacing) upload(replacing, true);
+                setReplacing(undefined);
+              }}
             >
-              {t("upload.replace")}
+              {t("audiobooks:section.replace")}
             </Button>
             <DialogClose asChild>
-              <Button variant="secondary">{t("common:form.cancel")}</Button>
+              <Button variant="secondary">{t("uploads:replace.keep")}</Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>
@@ -152,11 +110,7 @@ export function useEbookUpload(book: BookDetail) {
     </>
   );
 
-  return {
-    pick: () => input.current?.click(),
-    pending: upload.isPending,
-    panel,
-  };
+  return { pick: () => input.current?.click(), pending, panel };
 }
 
 /**
