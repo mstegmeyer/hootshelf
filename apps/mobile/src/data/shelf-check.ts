@@ -301,10 +301,12 @@ export function undoMoves(
   );
 }
 
-/** The books a check has not found yet, by their ids. */
+/** The books a check has not found yet, and where each is recorded. */
 export const unscannedBooks = (db: LocalDb, locationId: string) =>
   (getCheck(db, locationId)?.rows ?? []).flatMap((row) =>
-    row.group === "missing" && isOpen(row) && row.book ? [row.book.id] : [],
+    row.group === "missing" && isOpen(row) && row.book
+      ? [{ bookId: row.book.id, locationId: row.copy?.locationId ?? null }]
+      : [],
   );
 
 /** Takes an unknown ISBN for another edition of a book in the library. */

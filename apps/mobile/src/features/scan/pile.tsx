@@ -130,6 +130,7 @@ export function Pile({
   const state = usePileState();
   const { syncedAt } = useSyncState();
   const flow = useAddBook({ onAdded: () => {} });
+  const [footHeight, setFootHeight] = useState(0);
   /** The number of books the run under way started with. */
   const [sending, setSending] = useState<number | null>(null);
 
@@ -494,7 +495,14 @@ export function Pile({
     >
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, sides]}
+        contentContainerStyle={[
+          styles.content,
+          sides,
+          // iOS stretches a sheet's list to all of the sheet, below the foot
+          // too.
+          !hasCamera &&
+            process.env.EXPO_OS === "ios" && { paddingBottom: footHeight },
+        ]}
         nestedScrollEnabled
       >
         {children}
@@ -599,6 +607,7 @@ export function Pile({
         </View>
       </ScrollView>
       <View
+        onLayout={({ nativeEvent }) => setFootHeight(nativeEvent.layout.height)}
         style={[
           styles.foot,
           sides,

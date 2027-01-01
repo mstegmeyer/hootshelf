@@ -14,10 +14,15 @@ import {
   StyleSheet,
   Switch,
   Text,
+  type TextInputInstance,
   View,
 } from "react-native";
 import { listLocations } from "../../data/locations.ts";
-import { takeAsSame, unscannedBooks } from "../../data/shelf-check.ts";
+import {
+  getCheck,
+  takeAsSame,
+  unscannedBooks,
+} from "../../data/shelf-check.ts";
 import {
   isStillListed,
   keepToAdd,
@@ -50,9 +55,10 @@ import { useChosenName } from "../contacts/person-picker.tsx";
 import { GenreRow } from "../genres/genre-row.tsx";
 import { toDestination } from "../scan/destination.ts";
 import { isYours } from "../scan/pile-rules.ts";
-import { ownershipOf } from "../scan/pile-store.ts";
+import { isShelving, ownershipOf } from "../scan/pile-store.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession, useSession } from "../session/session.ts";
+import { usePlaceName } from "../shelf-check/row-place.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { feel } from "../shell/feel.ts";
@@ -77,6 +83,7 @@ import {
   withMade,
 } from "./adding.ts";
 import { ByHandHead, ByHandRest } from "./by-hand.tsx";
+import { wrongFields } from "./by-hand-rules.ts";
 import { EditionChoice } from "./edition-choice.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { useStandingWords } from "./standing-words.ts";
@@ -162,8 +169,19 @@ export function AddCard({
   const { same, choices } = sameFirst(
     likely,
     candidate?.matches ?? [],
-    missing,
+    missing.map(({ bookId }) => bookId),
   );
+  const check = useLocalData((db) =>
+    shelf ? getCheck(db, shelf.locationId) : null,
+  );
+  const placeOfCheck = usePlaceName({
+    places: check?.places ?? [],
+    scope: check?.scope ?? [],
+  });
+  const recordedAt = (bookId: string) => {
+    const recorded = missing.find((each) => each.bookId === bookId);
+    return recorded && placeOfCheck(recorded.locationId);
+  };
   const unsure =
     same.length > 0 ||
     (likely.length > 0 && (certain.length !== 1 || likely.length > 1));
@@ -384,11 +402,14 @@ export function AddCard({
 
   /** An ISBN can wait for the server on the "To add" list. */
   const keeps = !reachable && !file && !!candidate?.isbn13;
+  const titleField = useRef<TextInputInstance>(null);
   const ready = () => {
     if (!candidate && !form.complete) {
-      setUntitled(form.values.title.trim() === "");
-      // What else may be wrong is said under the field, which may be folded.
-      setOpen(true);
+      const wrong = wrongFields(form.values);
+      setUntitled(wrong.title);
+      // Its words stand under the field, which may be folded.
+      if (wrong.folded) setOpen(true);
+      if (wrong.title) titleField.current?.focus();
       feel("failed");
       return false;
     }
@@ -522,7 +543,7 @@ export function AddCard({
                   />
                 </View>
               )}
-              <ByHandHead form={form} />
+              <ByHandHead form={form} titleRef={titleField} />
             </>
           )}
           {file && (
@@ -568,6 +589,7 @@ export function AddCard({
               candidate={candidate}
               matches={choices}
               value={chosen}
+              recordedAt={recordedAt}
               onChoose={(id) => {
                 setChosen(id);
                 setUnchosen(false);
@@ -695,7 +717,8 @@ export function AddCard({
               label={t("scan:toAdd.discard")}
               danger
               onPress={() => {
-                if (!isGone()) {
+                // One that the pile is sending stays, as in its own menu.
+                if (!isShelving() && !isGone()) {
                   removeToAdd(localDb, entry.seq);
                   close();
                 }

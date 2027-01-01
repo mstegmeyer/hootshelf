@@ -9,14 +9,21 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator } from "react-native";
-import { getToAdd, removeToAdd, type ToAddEntry } from "../../data/to-add.ts";
+import {
+  getToAdd,
+  isStillListed,
+  removeToAdd,
+  type ToAddEntry,
+} from "../../data/to-add.ts";
 import { localDb } from "../../local-db.ts";
+import { useLocalData } from "../../use-local-data.ts";
 import {
   lookupIsbn,
   searchCatalogues,
   useAddBook,
 } from "../books/add-book-flow.ts";
 import { KeepForLater } from "../scan/offline-isbn.tsx";
+import { isShelving } from "../scan/pile-store.ts";
 import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { Problem } from "../shell/problem.tsx";
@@ -26,7 +33,7 @@ import { FileScreen } from "./file-screen.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { handedCandidate } from "./open-add-card.ts";
 import { type AddParams, findParams, opens } from "./opens.ts";
-import { Waiting } from "./waiting.tsx";
+import { Searching, Waiting } from "./waiting.tsx";
 
 /**
  * `/add-book`: the card of a book handed over by `openAddCard` or looked up by
@@ -75,7 +82,17 @@ export function Card({
   const adding = useSyncExternalStore(subscribeAdding, () => isAdding(key));
   // Not for what this card sends itself, which is under way only later.
   const [waits] = useState(adding);
-  if (waits && adding) {
+  const { entry, onClose } = props;
+  const listed = useLocalData((db) => !entry || isStillListed(db, entry));
+  // Settled once, when the wait ends: the card's own add takes the entry too.
+  const [gone, setGone] = useState<boolean>();
+  if (waits && !adding && gone === undefined) setGone(!listed);
+  useEffect(() => {
+    if (!gone) return;
+    if (onClose) onClose();
+    else router.back();
+  }, [gone, onClose]);
+  if ((waits && adding) || gone) {
     return (
       <Waiting>
         <ActivityIndicator accessibilityLabel={found.title} />
@@ -116,10 +133,14 @@ function LookedUp({
       />
     );
   }
-  if (entry && found.error) {
+  const isShelf = !!isbn && !!locationId;
+  const isAway = errorCode(found.error) === "metadata_unavailable";
+  if (found.error && (entry || (isShelf && isAway))) {
     return (
       <Unfound
         entry={entry}
+        isbn={isbn}
+        locationId={locationId}
         error={found.error}
         onRetry={() => void found.refetch()}
       />
@@ -132,7 +153,7 @@ function LookedUp({
         {offline ? (
           <Keep isbn13={isbn} own={own} locationId={locationId} />
         ) : (
-          <ActivityIndicator />
+          <Searching text={t("lookup.searching")} />
         )}
       </Waiting>
     );
@@ -154,13 +175,20 @@ function LookedUp({
   );
 }
 
-/** A scan the card cannot be filled for, which stays until added or discarded. */
+/**
+ * A scan the card cannot be filled for: one of the "To add" list stays there
+ * until added or discarded, one of a shelf check can be typed by hand.
+ */
 function Unfound({
   entry,
+  isbn,
+  locationId,
   error,
   onRetry,
 }: {
-  entry: ToAddEntry;
+  entry?: ToAddEntry;
+  isbn?: string;
+  locationId?: string;
   error: Error;
   onRetry: () => void;
 }) {
@@ -179,34 +207,41 @@ function Unfound({
               : errorMessage(error)
         }
       >
-        {unknown ? (
+        {!unknown && (
+          <SecondaryButton label={t("lookup.tryAgain")} onPress={onRetry} />
+        )}
+        {(unknown || !entry) && (
           <SecondaryButton
             label={t("scan:enterByHand")}
             onPress={() =>
               router.replace({
                 pathname: "/add-book",
-                params: { entry: entry.seq, tab: "manual" },
+                params: entry
+                  ? { entry: entry.seq, tab: "manual" }
+                  : { isbn, locationId },
               })
             }
           />
-        ) : (
-          <SecondaryButton label={t("lookup.tryAgain")} onPress={onRetry} />
         )}
-        <TextButton
-          label={t("scan:toAdd.discard")}
-          danger
-          onPress={() => {
-            removeToAdd(localDb, entry.seq);
-            router.back();
-          }}
-        />
+        {entry && (
+          <TextButton
+            label={t("scan:toAdd.discard")}
+            danger
+            onPress={() => {
+              // One that the pile is sending stays, as in its own menu.
+              if (isShelving()) return;
+              removeToAdd(localDb, entry.seq);
+              router.back();
+            }}
+          />
+        )}
       </Problem>
     </Waiting>
   );
 }
 
 /** Closes the modal for Find, which finds a book and adds a new one. */
-function ToFind({ own, q }: { own?: string; q?: string }) {
+export function ToFind({ own, q }: { own?: string; q?: string }) {
   useEffect(() => {
     if (router.canDismiss()) router.dismissAll();
     router.navigate({ pathname: "/find", params: findParams(own, q) });

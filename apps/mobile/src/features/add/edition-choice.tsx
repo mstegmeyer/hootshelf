@@ -17,11 +17,14 @@ export function EditionChoice({
   candidate,
   matches,
   value,
+  recordedAt,
   onChoose,
 }: {
   candidate: Candidate;
   matches: BookMatch[];
   value: string | null | undefined;
+  /** Where a shelf check has a book of these that it misses. */
+  recordedAt?: (bookId: string) => string | undefined;
   onChoose: (bookId: string | null) => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -36,6 +39,7 @@ export function EditionChoice({
           <Mine
             key={book.id}
             book={book}
+            recorded={recordedAt?.(book.id)}
             selected={value === book.id}
             onPress={() => onChoose(book.id)}
           />
@@ -83,7 +87,7 @@ export function EditionHits({
             previewUrl={candidate.coverPreviewUrl}
             facts={[candidate.publisher, candidate.publishedYear]}
             pages={candidate.pageCount}
-            note={candidate.title}
+            note={candidate.authors.join(", ")}
             onPress={() => onChoose(candidate)}
           />
         ))}
@@ -94,10 +98,12 @@ export function EditionHits({
 
 function Mine({
   book,
+  recorded,
   selected,
   onPress,
 }: {
   book: BookMatch["book"];
+  recorded?: string;
   selected: boolean;
   onPress: () => void;
 }) {
@@ -112,6 +118,7 @@ function Mine({
       facts={[known?.publishedYear]}
       pages={known?.pageCount}
       note={t("edition.mine")}
+      recorded={recorded}
       selected={selected}
       onPress={onPress}
     />
@@ -122,6 +129,7 @@ function Edition({
   facts,
   pages,
   note,
+  recorded,
   selected,
   onPress,
   ...cover
@@ -134,6 +142,7 @@ function Edition({
   facts: (string | number | null | undefined)[];
   pages: number | null | undefined;
   note: string;
+  recorded?: string;
   /** Left out where pressing one goes on at once. */
   selected?: boolean;
   onPress: () => void;
@@ -147,7 +156,7 @@ function Edition({
     <Pressable
       accessibilityRole={selected === undefined ? "button" : "radio"}
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={[...new Set([cover.title, line, note])]
+      accessibilityLabel={[...new Set([cover.title, line, note, recorded])]
         .filter(Boolean)
         .join(", ")}
       onPress={onPress}
@@ -160,7 +169,8 @@ function Edition({
         width={coverWidth}
       />
       {line !== "" && <Text style={styles.line}>{line}</Text>}
-      <Text style={styles.note}>{note}</Text>
+      {note !== "" && <Text style={styles.note}>{note}</Text>}
+      {recorded && <Text style={styles.line}>{recorded}</Text>}
     </Pressable>
   );
 }
