@@ -29,7 +29,7 @@ Older versions are described on the
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
-- **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
+- **A book's details** are changed right where you read them, one by one, and can be compared with the catalogues.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** have a search field on top, and on the web one button makes one.
 - **The player** in the web app is a small bar that grows into a large player with the transcript.

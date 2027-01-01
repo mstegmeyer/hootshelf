@@ -19,19 +19,18 @@ are under "In this house".
 
 ## Changing the details
 
-In the web app, "Edit details" in the "…" menu is where you correct a book's title, authors,
-genre, series, ISBN and the rest. When the book has an ISBN, **Load details from
-the catalogue** there looks it up again and replaces title, authors, cover,
-genre, the copies' format and the other details with what the
-[catalogues](Book-Catalogues-and-Covers.md) say. It asks first, because your own
-corrections are lost.
+You change a detail where you read it, under "Details" on the book's page, in
+the web app and in the phone apps: press the value and type. Each one is saved on
+its own, and "Undo" brings the value from before back for a few seconds. In the
+web app, Enter or leaving the field saves and Escape brings the old value back;
+"Edit details" in the "…" menu leads there. In the phone apps, press the check
+mark. This needs the server.
 
-In the phone apps, you change a detail where you read it, under "Details" on the
-book's page: tap it, type, and press the check mark. Each one is saved on its
-own, and "Undo" brings the value from before back for a few seconds. This needs
-the server. For a book with an ISBN, **Compare with the catalogue** at the end
-shows where the catalogues say something else, and you take or keep each value.
-With an older server, the button loads everything from the catalogue as above.
+For a book with an ISBN, **Compare with the catalogue** at the end shows where
+the [catalogues](Book-Catalogues-and-Covers.md) say something else, and you take
+or keep each value. Nothing is replaced by itself. With an older server, the
+button in the phone apps loads everything from the catalogue instead, and asks
+first.
 
 The pencil on the cover changes only the cover; see
 [Adding books](Adding-Books.md).
