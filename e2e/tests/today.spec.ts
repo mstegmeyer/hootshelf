@@ -213,6 +213,13 @@ test("an overdue loan is given more time, and that is undone", async ({
   );
 });
 
+/** A change that the page hears of by itself ends its offer of an Undo. */
+const loansRefreshed = (page: Page) =>
+  page.waitForResponse(
+    (res) =>
+      res.url().includes("/loans/lent") && res.request().method() === "GET",
+  );
+
 test("Undo leaves a due day alone that was changed meanwhile", async ({
   page,
 }) => {
@@ -223,8 +230,10 @@ test("Undo leaves a due day alone that was changed meanwhile", async ({
   await needs(page)
     .getByRole("button", { name: /More time/ })
     .click();
+  const refreshed = loansRefreshed(page);
   await page.getByRole("menuitem", { name: "One more week" }).click();
   await expect(needs(page)).toContainText("Lena has more time");
+  await refreshed;
   await page.request.patch(`/api/v1/loans/${loan.id}`, {
     data: { dueOn: "2027-03-01" },
   });
@@ -242,11 +251,13 @@ test("Undo of a return leaves a return of another day alone", async ({
   await setupAdmin(page);
   const loan = await lendOverdue(page, "Der Schwarm");
   await page.goto("/today");
+  const refreshed = loansRefreshed(page);
   await needs(page)
     .getByRole("button", { name: /It's back/ })
     .click();
   const undo = needs(page).getByRole("button", { name: /Undo/ });
   await expect(undo).toBeVisible();
+  await refreshed;
   await page.request.patch(`/api/v1/loans/${loan.id}`, {
     data: { endedOn: "2026-12-01" },
   });
