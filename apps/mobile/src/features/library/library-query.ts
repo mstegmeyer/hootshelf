@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { LibraryQuery } from "../../data/library.ts";
 import { onSessionReset } from "../session/session.ts";
-import { setLibraryView } from "./library-view.ts";
+import { showCovers } from "./library-view.ts";
 
 // The Library's search, filters and sort, shared with its sort-and-filter
 // sheet, which is a screen of its own. They last until the app is closed.
@@ -41,7 +41,7 @@ export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
 function showOnly(filter: Partial<LibraryQuery>) {
   query = {};
   changeLibraryQuery(filter);
-  setLibraryView("covers");
+  showCovers();
 }
 
 /**

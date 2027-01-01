@@ -76,6 +76,8 @@ test("what shows only some books shows their covers, which the filters are for",
     setLibraryView("shelves");
     show("id");
     expect(libraryView()).toBe("covers");
+    // For the next start the person's own choice counts.
+    expect([...stored.values()]).toEqual(["shelves"]);
   }
 });
 

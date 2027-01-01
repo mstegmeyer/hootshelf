@@ -35,12 +35,20 @@ export const libraryView = () => view;
 export const useLibraryView = () =>
   useSyncExternalStore(subscribeLibraryView, libraryView);
 
-export function setLibraryView(next: LibraryView) {
+function show(next: LibraryView) {
   if (next === view) return;
   view = next;
-  Storage.setItemSync(viewKey, next);
   tell();
 }
+
+/** The person's own choice, which the phone remembers. */
+export function setLibraryView(next: LibraryView) {
+  Storage.setItemSync(viewKey, next);
+  show(next);
+}
+
+/** For what leads to the covers of some books: the choice stays as it was. */
+export const showCovers = () => show("covers");
 
 /** The ids of the rooms on Shelves that show only their heading. */
 export const foldedRooms = () => folded;

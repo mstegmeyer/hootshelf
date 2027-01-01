@@ -33,6 +33,17 @@ test("the library shows covers until somebody chooses shelves", async () => {
   expect((await start()).libraryView()).toBe("shelves");
 });
 
+test("covers that a link led to are not remembered, unless they are chosen", async () => {
+  const view = await start();
+  view.setLibraryView("shelves");
+  view.showCovers();
+  expect(view.libraryView()).toBe("covers");
+  expect((await start()).libraryView()).toBe("shelves");
+
+  view.setLibraryView("covers");
+  expect((await start()).libraryView()).toBe("covers");
+});
+
 test("a folded room stays folded until it is pressed again", async () => {
   const view = await start();
   view.toggleRoom("living");
