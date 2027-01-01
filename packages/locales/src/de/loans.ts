@@ -88,6 +88,7 @@ export default {
     deleteEntry: "Diesen Eintrag löschen",
     returnedOn: "Zurück am {{date}}",
     dueMoved: "Das Rückgabedatum ist jetzt auch der {{date}}",
+    note: "Notiz: {{note}}",
   },
   menu: {
     label: "Mehr zu {{title}}",

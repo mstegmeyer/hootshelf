@@ -88,6 +88,7 @@ const loans = {
     deleteEntry: "Delete this entry",
     returnedOn: "Returned {{date}}",
     dueMoved: "The due date moved to {{date}} too",
+    note: "Note: {{note}}",
   },
   menu: {
     label: "More for {{title}}",

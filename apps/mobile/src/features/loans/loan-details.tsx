@@ -1,13 +1,19 @@
 import {
   actionTimes,
+  fromIsoDate,
   loanChanges,
   maxLoanNote,
   moreTime,
   moreTimeWeeks,
   sinceChange,
+  toIsoDate,
 } from "@hootshelf/core";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
 import { useFocusEffect } from "expo-router";
 import {
+  type ComponentProps,
   useCallback,
   useEffect,
   useRef,
@@ -26,11 +32,13 @@ import {
 } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { calendarTint } from "../../theme.ts";
+import { themed, useColors, useIsDark, useThemed } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import type { CardBox } from "../people/open-loans.ts";
 import { DateChip } from "../shell/date-chip.tsx";
+import { FactLine } from "../shell/fact-line.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
@@ -120,7 +128,7 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
             : t("loans:lend.noDueOn")
         }
         about={loan.book.title}
-        atStart
+        asLine
         days={moreTimeWeeks.map((weeks) => ({
           label: t("loans:lend.weeks", { count: weeks }),
           day: moreTime(today, null, weeks),
@@ -173,24 +181,22 @@ function useSaveOnLeave(save: () => void) {
   return latest;
 }
 
-/** The note of a loan: text that becomes a field. */
+/** The note of a loan: a line that becomes a field. */
 export function LoanNote({ loan, box }: { loan: LoanItem; box: CardBox }) {
-  const themedStyle = useThemed(themedStyles);
   const { t } = useTranslation("loans");
   const open = useOpenLoanField(box, loan.id) === "note";
   if (open) return <NoteField loan={loan} box={box} />;
+  const words = loan.note
+    ? t("card.note", { note: loan.note })
+    : t("lend.addNote");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${
-        loan.note ? `${t("edit.note")}, ${loan.note}` : t("lend.addNote")
-      }, ${loan.book.title}`}
+      accessibilityLabel={`${words}, ${loan.book.title}`}
       onPress={() => openLoanField(box, loan.id, "note")}
-      style={({ pressed }) => [styles.note, pressed && styles.pressed]}
+      style={({ pressed }) => pressed && styles.pressed}
     >
-      <Text style={loan.note ? themedStyle.noteText : themedStyle.addNote}>
-        {loan.note ?? t("lend.addNote")}
-      </Text>
+      <FactLine symbol="note.text" text={words} isMissing={!loan.note} />
     </Pressable>
   );
 }
@@ -218,23 +224,25 @@ function NoteField({ loan, box }: { loan: LoanItem; box: CardBox }) {
   const [takesFocus] = useState(() => fields.takeFocus(card));
   useCloseOnLeave(card, "note");
   return (
-    <TextInput
-      accessibilityLabel={t("edit.note")}
-      placeholder={t("edit.note")}
-      placeholderTextColor={colors.inkMuted}
-      value={note}
-      onChangeText={setNote}
-      onBlur={() => {
-        latestSave.current();
-        fields.close(card, "note");
-      }}
-      maxLength={maxLoanNote}
-      multiline
-      submitBehavior="blurAndSubmit"
-      returnKeyType="done"
-      autoFocus={takesFocus}
-      style={themedStyle.field}
-    />
+    <FactLine symbol="note.text">
+      <TextInput
+        accessibilityLabel={t("edit.note")}
+        placeholder={t("edit.note")}
+        placeholderTextColor={colors.inkMuted}
+        value={note}
+        onChangeText={setNote}
+        onBlur={() => {
+          latestSave.current();
+          fields.close(card, "note");
+        }}
+        maxLength={maxLoanNote}
+        multiline
+        submitBehavior="blurAndSubmit"
+        returnKeyType="done"
+        autoFocus={takesFocus}
+        style={themedStyle.field}
+      />
+    </FactLine>
   );
 }
 
@@ -243,29 +251,33 @@ export function LoanDetails({
   loan,
   box,
   open,
+  onLayout,
 }: {
   loan: LoanItem;
   box: CardBox;
   open: Exclude<LoanField, "note"> | null;
+  onLayout?: ComponentProps<typeof View>["onLayout"];
 }) {
-  const { t } = useTranslation("common");
-  useCloseOnLeave(cardKey(box, loan.id), open);
+  const card = cardKey(box, loan.id);
+  useCloseOnLeave(card, open);
+  const close = () => open && fields.close(card, open);
   if (!open) return null;
+  const isDay = open === "since" || open === "returned";
+  if (isDay && process.env.EXPO_OS === "android") {
+    return <DayDialog key={open} loan={loan} field={open} onClose={close} />;
+  }
   return (
     <Animated.View
-      // A field of another kind starts afresh, without the last one's refusal.
+      // A field of another kind starts afresh.
       key={open}
       entering={FadeIn.duration(200)}
+      onLayout={onLayout}
       style={styles.details}
     >
-      {open === "since" && <SinceField loan={loan} />}
-      {open === "person" && <PersonField loan={loan} box={box} />}
-      {open === "returned" && <ReturnedField loan={loan} box={box} />}
-      {open !== "person" && (
-        <TextButton
-          label={t("form.done")}
-          onPress={() => closeLoanField(box, loan.id)}
-        />
+      {isDay ? (
+        <DayCalendar loan={loan} field={open} onClose={close} />
+      ) : (
+        <PersonField loan={loan} box={box} />
       )}
     </Animated.View>
   );
@@ -285,12 +297,14 @@ const stillHas = (
         item.dueOn === days.dueOn,
     );
 
-function SinceField({ loan }: { loan: LoanItem }) {
-  const { t } = useTranslation(["phone-people", "loans"]);
+/** Saves another first day, and offers back what it did to the due day. */
+function useSaveSince(loan: LoanItem) {
+  const { t } = useTranslation("loans");
   const format = useFormat();
   const today = useToday();
   const refusalMessage = useLoanRefusal("edit");
-  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
+  const refuse = (code: RefusalCode) =>
+    showSnackbar({ message: refusalMessage(code), tone: "error" });
 
   // The due day moved without being asked for: said, with a way back.
   const offerBack = (
@@ -299,43 +313,25 @@ function SinceField({ loan }: { loan: LoanItem }) {
   ) => {
     const { id, startedOn, dueOn } = loan;
     showSnackbar({
-      message: t("loans:card.dueMoved", {
-        date: format.shortDay(moved, today),
-      }),
+      message: t("card.dueMoved", { date: format.shortDay(moved, today) }),
       action: {
-        label: t("loans:return.undo"),
+        label: t("return.undo"),
         onPress: () => {
           if (!stillHas(id, change)) return;
           const refused = saveLoan(id, { startedOn, dueOn });
-          if (refused) {
-            showSnackbar({ message: refusalMessage(refused), tone: "error" });
-          }
+          if (refused) refuse(refused);
         },
       },
       undoMs: actionTimes.undo,
     });
   };
 
-  return (
-    <>
-      <DateChip
-        value={loan.startedOn}
-        label={t("loans:card.since", {
-          date: format.shortDay(loan.startedOn, today),
-        })}
-        max={loan.endedOn ?? today}
-        save={(day) => {
-          if (day === null || day === loan.startedOn) return null;
-          const change = sinceChange(loan, day);
-          const refused = saveLoan(loan.id, change);
-          setRefusal(refused);
-          if (!refused && change.dueOn) offerBack(change.dueOn, change);
-          return null;
-        }}
-      />
-      <RefusalText message={refusal && refusalMessage(refusal)} />
-    </>
-  );
+  return (day: string) => {
+    const change = sinceChange(loan, day);
+    const refused = saveLoan(loan.id, change);
+    if (refused) refuse(refused);
+    else if (change.dueOn) offerBack(change.dueOn, change);
+  };
 }
 
 function PersonField({ loan, box }: { loan: LoanItem; box: CardBox }) {
@@ -376,22 +372,19 @@ function PersonField({ loan, box }: { loan: LoanItem; box: CardBox }) {
   );
 }
 
-function ReturnedField({ loan, box }: { loan: LoanItem; box: CardBox }) {
-  const { t } = useTranslation(["loans", "phone-people"]);
-  const format = useFormat();
-  const today = useToday();
+/** Gives a book back on another day, or corrects the day it came back. */
+function useSaveReturned(loan: LoanItem) {
+  const { t } = useTranslation("loans");
   const refusalMessage = useLoanRefusal("return");
-  const [refusal, setRefusal] = useState<RefusalCode | null>(null);
-  const { endedOn } = loan;
+  const refuse = (code: RefusalCode) =>
+    showSnackbar({ message: refusalMessage(code), tone: "error" });
+  const loanId = loan.id;
 
   const giveBack = (day: string) => {
-    const loanId = loan.id;
     const refused = saveChange((db, actor) =>
       returnLoan(db, actor, { loanId, endedOn: day }),
     );
-    setRefusal(refused);
-    if (refused) return;
-    closeLoanField(box, loanId);
+    if (refused) return refuse(refused);
     showSnackbar({
       message: t("return.done"),
       action: {
@@ -400,61 +393,103 @@ function ReturnedField({ loan, box }: { loan: LoanItem; box: CardBox }) {
           const undone = saveChange((db, actor) =>
             reopenLoan(db, actor, { loanId, endedOn: day }),
           );
-          if (undone) {
-            showSnackbar({ message: refusalMessage(undone), tone: "error" });
-          }
+          if (undone) refuse(undone);
         },
       },
       undoMs: actionTimes.undo,
     });
   };
 
+  return (day: string) => {
+    if (loan.endedOn === null) return giveBack(day);
+    const refused = saveLoan(loanId, { endedOn: day });
+    if (refused) refuse(refused);
+  };
+}
+
+type DayFieldProps = {
+  loan: LoanItem;
+  field: "since" | "returned";
+  onClose: () => void;
+};
+
+/** The system's picker for the day a loan began or ended. */
+function useLoanDay({ loan, field, onClose }: DayFieldProps) {
+  const today = useToday();
+  const saveSince = useSaveSince(loan);
+  const saveReturned = useSaveReturned(loan);
+  const isSince = field === "since";
+  const value = isSince ? loan.startedOn : loan.endedOn;
+  return {
+    mode: "date" as const,
+    value: fromIsoDate(value ?? today),
+    minimumDate: isSince ? undefined : fromIsoDate(loan.startedOn),
+    maximumDate: fromIsoDate((isSince && loan.endedOn) || today),
+    onValueChange: (_: unknown, date: Date) => {
+      const day = toIsoDate(date);
+      onClose();
+      if (day !== value) (isSince ? saveSince : saveReturned)(day);
+    },
+  };
+}
+
+/** Unfolded already: whoever chose the day in the menu wants to pick one. */
+function DayCalendar(props: DayFieldProps) {
+  const themedStyle = useThemed(themedStyles);
+  const { t, i18n } = useTranslation(["loans", "common"]);
+  const isDark = useIsDark();
+  const picker = useLoanDay(props);
   return (
     <>
-      <DateChip
-        value={endedOn}
-        label={
-          endedOn
-            ? t("loans:card.returnedOn", {
-                date: format.shortDay(endedOn, today),
-              })
-            : t("return.returnedOn")
-        }
-        min={loan.startedOn}
-        max={today}
-        save={(day) => {
-          if (day === null) return null;
-          if (endedOn === null) giveBack(day);
-          else if (day !== endedOn) {
-            setRefusal(saveLoan(loan.id, { endedOn: day }));
-          }
-          return null;
-        }}
+      <Text style={themedStyle.question}>
+        {t(props.field === "since" ? "edit.startedOn" : "edit.endedOn")}
+      </Text>
+      <DateTimePicker
+        {...picker}
+        display="inline"
+        locale={i18n.resolvedLanguage}
+        accentColor={calendarTint(isDark)}
+        style={styles.calendar}
       />
-      <RefusalText message={refusal && refusalMessage(refusal)} />
+      <TextButton label={t("common:form.cancel")} onPress={props.onClose} />
     </>
   );
 }
 
+/** Android asks in a dialog of its own, so nothing unfolds in the card. */
+function DayDialog(props: DayFieldProps) {
+  const picker = useLoanDay(props);
+  const latest = useRef({ ...picker, onDismiss: props.onClose });
+  latest.current = { ...picker, onDismiss: props.onClose };
+  useEffect(() => {
+    void DateTimePickerAndroid.open({
+      ...latest.current,
+      onValueChange: (event, date) => latest.current.onValueChange(event, date),
+      onDismiss: () => latest.current.onDismiss(),
+    });
+  }, []);
+  return null;
+}
+
 const styles = StyleSheet.create({
   wide: { width: "100%" },
-  note: { minHeight: 44, flexShrink: 1, justifyContent: "center" },
   pressed: { opacity: 0.5 },
-  details: { alignSelf: "stretch", alignItems: "center", gap: 8 },
+  details: { alignSelf: "stretch", gap: 8 },
+  // Only as wide as it is, and so in the middle.
+  calendar: { alignSelf: "center" },
   stretch: { alignSelf: "stretch", gap: 8 },
 });
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    noteText: { fontSize: 15, lineHeight: 20, color: colors.ink },
-    addNote: {
+    question: {
       fontSize: 15,
       lineHeight: 20,
       fontWeight: "600",
-      color: colors.accent,
+      color: colors.ink,
     },
     field: {
-      width: "100%",
+      flex: 1,
       minHeight: 44,
       paddingHorizontal: 12,
       paddingVertical: 10,

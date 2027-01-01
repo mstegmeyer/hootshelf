@@ -87,6 +87,7 @@ export default {
     deleteEntry: "Supprimer cette entrée",
     returnedOn: "Rendu le {{date}}",
     dueMoved: "La date de retour passe aussi au {{date}}",
+    note: "Commentaire : {{note}}",
   },
   menu: {
     label: "Options pour {{title}}",

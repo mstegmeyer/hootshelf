@@ -87,6 +87,7 @@ export default {
     deleteEntry: "Elimina questa voce",
     returnedOn: "Restituito il {{date}}",
     dueMoved: "Anche la data di restituzione passa al {{date}}",
+    note: "Nota: {{note}}",
   },
   menu: {
     label: "Altre azioni per {{title}}",

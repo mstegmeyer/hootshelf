@@ -32,6 +32,7 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useCoveredHeight } from "../shell/above-keyboard.ts";
 import { useCard } from "../shell/card.ts";
+import { FactColumn } from "../shell/fact-line.tsx";
 import {
   Field,
   PrimaryButton,
@@ -298,7 +299,7 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
                 authors={loan.book.authors}
                 thumbnailUrl={loan.book.thumbnailUrl}
                 size="spine"
-                width={36}
+                width={besideCover.width}
               />
               <View style={styles.text}>
                 <Text style={styles.title} numberOfLines={2}>
@@ -319,9 +320,11 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
           </View>
           {(loan.note !== null || open !== null) && (
             <View style={styles.unfolded}>
-              {(loan.note !== null || open === "note") && (
-                <LoanNote loan={loan} box="person" />
-              )}
+              <FactColumn.Provider value={besideCover}>
+                {(loan.note !== null || open === "note") && (
+                  <LoanNote loan={loan} box="person" />
+                )}
+              </FactColumn.Provider>
               {open !== "note" && (
                 <LoanDetails loan={loan} box="person" open={open} />
               )}
@@ -332,6 +335,8 @@ function Returned({ loan, waiting }: { loan: LoanItem; waiting: boolean }) {
     </View>
   );
 }
+
+const besideCover = { width: 36, gap: 12 };
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
@@ -357,7 +362,12 @@ const themedStyles = themed((colors) =>
       paddingVertical: 8,
     },
     unfolded: { paddingHorizontal: 14, paddingBottom: 8, gap: 8 },
-    book: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+    book: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: besideCover.gap,
+    },
     pressed: { opacity: 0.7 },
     text: { flex: 1, gap: 2 },
     title: {

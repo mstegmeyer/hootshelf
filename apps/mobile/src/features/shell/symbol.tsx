@@ -61,6 +61,8 @@ const androidSymbols = {
   "person.badge.key": "manage_accounts",
   "server.rack": "dns",
   bell: "notifications",
+  calendar: "calendar_today",
+  "note.text": "sticky_note_2",
   "mappin.and.ellipse": "location_on",
   tag: "sell",
   pencil: "edit",

@@ -87,6 +87,7 @@ export default {
     deleteEntry: "Dit item verwijderen",
     returnedOn: "Teruggekomen op {{date}}",
     dueMoved: "De inleverdatum is nu ook {{date}}",
+    note: "Notitie: {{note}}",
   },
   menu: {
     label: "Meer voor {{title}}",

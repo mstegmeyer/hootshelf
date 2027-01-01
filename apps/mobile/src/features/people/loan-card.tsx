@@ -28,6 +28,7 @@ import { useReturnLoan } from "../loans/return-button.tsx";
 import { ActionButton, ActionReason } from "../shell/action-button.tsx";
 import { useCard } from "../shell/card.ts";
 import { CoverLink } from "../shell/cover-link.tsx";
+import { FactColumn } from "../shell/fact-line.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { largeTextScale, ordinaryTextScale } from "../shell/layout.ts";
@@ -41,6 +42,8 @@ import { type CardBox, keptLoans, useKeptLoans } from "./open-loans.ts";
 
 const avatarSize = 62;
 const coverWidth = 56;
+const besideAvatar = { width: avatarSize, gap: 14 };
+const besideSmall = { width: 20, gap: 10 };
 
 /** What a card says under "Lena has Dune", and after the book is back. */
 function useWords(
@@ -241,20 +244,13 @@ export function LoanCard({
             style={[card, styles.card, isBack && { minHeight: closedHeight }]}
           >
             <View style={styles.pictures}>
-              <View style={styles.person}>
-                <Pressable
-                  accessible={false}
-                  disabled={!openPerson}
-                  onPress={openPerson}
-                >
-                  <Avatar person={loan.contact} size={avatarSize} />
-                </Pressable>
-                <MoreButton
-                  label={t("menu.label", { title: loan.book.title })}
-                  disabled={isBack}
-                  onPress={() => openMenu(loan, box, daysLate)}
-                />
-              </View>
+              <Pressable
+                accessible={false}
+                disabled={!openPerson}
+                onPress={openPerson}
+              >
+                <Avatar person={loan.contact} size={avatarSize} />
+              </Pressable>
               <View style={styles.beside}>{!textBelow && text}</View>
               <CoverLink
                 tab={box === "today" ? "today" : "people"}
@@ -288,88 +284,94 @@ export function LoanCard({
                 isBack ? "no-hide-descendants" : "auto"
               }
               pointerEvents={isBack ? "none" : takesPresses}
-              style={[
-                styles.fields,
-                isStacked && styles.fieldsStacked,
-                isBack && styles.unseen,
-              ]}
+              style={isBack && styles.unseen}
             >
-              {/* With "Undo" on offer the card says the day itself. */}
-              {given === undefined && <DueChip loan={loan} box={box} />}
-              <LoanNote loan={loan} box={box} />
+              <FactColumn.Provider
+                value={textBelow ? besideSmall : besideAvatar}
+              >
+                {/* With "Undo" on offer the card says the day itself. */}
+                {given === undefined && <DueChip loan={loan} box={box} />}
+                <LoanNote loan={loan} box={box} />
+              </FactColumn.Provider>
             </View>
-            <View
-              pointerEvents={takesPresses}
-              style={[styles.buttons, isStacked && styles.stacked]}
-            >
-              {given === undefined ? (
-                button
-              ) : (
-                <RowButton
-                  label={t("common:action.undo")}
-                  accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
-                  onPress={() => {
-                    const refused = takeBackMoreTime(loan);
-                    if (refused) {
-                      const message = refusalMessage(refused);
-                      showSnackbar({ message, tone: "error" });
+            <View pointerEvents={takesPresses} style={styles.foot}>
+              <View style={[styles.buttons, isStacked && styles.stacked]}>
+                {given === undefined ? (
+                  button
+                ) : (
+                  <RowButton
+                    label={t("common:action.undo")}
+                    accessibilityLabel={`${t("common:action.undo")}, ${loan.book.title}`}
+                    onPress={() => {
+                      const refused = takeBackMoreTime(loan);
+                      if (refused) {
+                        const message = refusalMessage(refused);
+                        showSnackbar({ message, tone: "error" });
+                      }
+                    }}
+                  />
+                )}
+                {isToday && given === undefined && (
+                  <View
+                    accessibilityElementsHidden={isBack}
+                    importantForAccessibility={
+                      isBack ? "no-hide-descendants" : "auto"
                     }
-                  }}
+                    pointerEvents={isBack ? "none" : "auto"}
+                    style={isBack && styles.unseen}
+                  >
+                    <RowButton
+                      label={t("today:needs.moreTime")}
+                      accessibilityLabel={`${t("today:needs.moreTime")}, ${loan.book.title}`}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/more-time",
+                          params: { loanId: loan.id },
+                        })
+                      }
+                    />
+                  </View>
+                )}
+                {!isToday && isLate && isLent && (
+                  // Unseen it keeps its room, so that the button beside it stays
+                  // as wide.
+                  <View
+                    accessibilityElementsHidden={isBack}
+                    importantForAccessibility={
+                      isBack ? "no-hide-descendants" : "auto"
+                    }
+                    pointerEvents={isBack ? "none" : "auto"}
+                    style={[half, isBack && styles.unseen]}
+                  >
+                    <RowButton
+                      label={t("loans:card.remind", {
+                        name: loan.contact.name,
+                      })}
+                      accessibilityLabel={`${t("loans:card.remind", {
+                        name: loan.contact.name,
+                      })}, ${loan.book.title}`}
+                      onPress={() => remind(loan)}
+                    />
+                  </View>
+                )}
+              </View>
+              <View style={styles.more}>
+                <MoreButton
+                  label={t("menu.label", { title: loan.book.title })}
+                  disabled={isBack}
+                  onPress={() => openMenu(loan, box, daysLate)}
                 />
-              )}
-              {isToday && given === undefined && (
-                <View
-                  accessibilityElementsHidden={isBack}
-                  importantForAccessibility={
-                    isBack ? "no-hide-descendants" : "auto"
-                  }
-                  pointerEvents={isBack ? "none" : "auto"}
-                  style={isBack && styles.unseen}
-                >
-                  <RowButton
-                    label={t("today:needs.moreTime")}
-                    accessibilityLabel={`${t("today:needs.moreTime")}, ${loan.book.title}`}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/more-time",
-                        params: { loanId: loan.id },
-                      })
-                    }
-                  />
-                </View>
-              )}
-              {!isToday && isLate && isLent && (
-                // Unseen it keeps its room, so that the button beside it stays
-                // as wide.
-                <View
-                  accessibilityElementsHidden={isBack}
-                  importantForAccessibility={
-                    isBack ? "no-hide-descendants" : "auto"
-                  }
-                  pointerEvents={isBack ? "none" : "auto"}
-                  style={[half, isBack && styles.unseen]}
-                >
-                  <RowButton
-                    label={t("loans:card.remind", {
-                      name: loan.contact.name,
-                    })}
-                    accessibilityLabel={`${t("loans:card.remind", {
-                      name: loan.contact.name,
-                    })}, ${loan.book.title}`}
-                    onPress={() => remind(loan)}
-                  />
-                </View>
-              )}
+              </View>
             </View>
             {!isBack && open !== null && open !== "note" && (
-              <View
-                pointerEvents={takesPresses}
+              <LoanDetails
+                loan={loan}
+                box={box}
+                open={open}
                 onLayout={({ nativeEvent }) =>
                   setFieldHeight(nativeEvent.layout.height)
                 }
-              >
-                <LoanDetails loan={loan} box={box} open={open} />
-              </View>
+              />
             )}
             <ActionReason action={action} />
           </View>
@@ -393,8 +395,6 @@ const themedStyles = themed((colors) =>
       justifyContent: "space-between",
       gap: 14,
     },
-    // The dots stand in the middle of their button, which needs no more room.
-    person: { alignItems: "center", marginBottom: -10 },
     beside: { flex: 1, gap: 8 },
     text: { gap: 1 },
     pressed: { opacity: 0.7 },
@@ -406,17 +406,12 @@ const themedStyles = themed((colors) =>
     },
     line: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
     late: { fontWeight: "600", color: colors.danger },
-    buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    foot: { flexDirection: "row", alignItems: "center", gap: 4 },
+    buttons: { flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    // The dots end where the cover does: they stand in the middle of a button.
+    more: { marginRight: -12 },
     half: { flexGrow: 1, flexBasis: 130, minWidth: 130 },
     stacked: { flexDirection: "column", flexWrap: "nowrap" },
-    fields: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      columnGap: 14,
-      rowGap: 8,
-    },
-    fieldsStacked: { flexDirection: "column", alignItems: "flex-start" },
     unseen: { opacity: 0 },
   }),
 );
