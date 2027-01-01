@@ -3546,6 +3546,28 @@ describe("undoing a loan", () => {
     expect(h.net.reached.join()).not.toContain("/lent");
   });
 
+  // SQLite gives the number of the deleted last change to the next one.
+  test("sends a loan made in place of one undone while the server is asked", async () => {
+    const h = await returnFirst();
+    const loanId = lendToNina(h);
+    let next: string | undefined;
+    h.net.fault = (request) => {
+      if (request.url.endsWith("/instance") && !next) {
+        forgetLend(h.db, loanId);
+        next = lendCopy(h.db, h.actor, {
+          copyId: h.copies.hobbit,
+          contact: { name: "Ben" },
+          startedOn: "2026-11-17",
+        });
+      }
+      return undefined;
+    };
+    expect(await sync(h.db, h.server)).toEqual({ status: "synced" });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(await onServer(h)).toContain(next);
+    expect(await onServer(h)).not.toContain(loanId);
+  });
+
   test("deletes on the server what was sent", async () => {
     const h = await returnFirst();
     const loanId = lendToNina(h);
