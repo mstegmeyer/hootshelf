@@ -9,6 +9,15 @@ vi.mock("../session/session.ts", () => ({
   },
 }));
 
+const stored = vi.hoisted(() => new Map<string, string>());
+vi.mock("expo-sqlite/kv-store", () => ({
+  default: {
+    getItemSync: (key: string) => stored.get(key) ?? null,
+    setItemSync: (key: string, value: string) => stored.set(key, value),
+    removeItemSync: (key: string) => stored.delete(key),
+  },
+}));
+
 const {
   changeLibraryQuery,
   chooseSort,
@@ -18,11 +27,14 @@ const {
   getLibraryQuery,
   isQuickChip,
   showGenreInLibrary,
+  showNarratorInLibrary,
   showPlaceInLibrary,
+  showSeriesInLibrary,
   sortChoices,
   subscribeLibraryQuery,
   toggleFilter,
 } = await import("./library-query.ts");
+const { libraryView, setLibraryView } = await import("./library-view.ts");
 
 beforeEach(() => {
   for (const reset of resets) reset();
@@ -52,6 +64,19 @@ test("showing a genre drops the search, filters and sort", () => {
   changeLibraryQuery({ availability: "lent" });
   showGenreInLibrary("fantasy");
   expect(getLibraryQuery()).toEqual({ genre: "fantasy" });
+});
+
+test("what shows only some books shows their covers, which the filters are for", () => {
+  for (const show of [
+    showSeriesInLibrary,
+    showGenreInLibrary,
+    showNarratorInLibrary,
+    showPlaceInLibrary,
+  ]) {
+    setLibraryView("shelves");
+    show("id");
+    expect(libraryView()).toBe("covers");
+  }
 });
 
 test("a chip sets its filter and takes it back", () => {

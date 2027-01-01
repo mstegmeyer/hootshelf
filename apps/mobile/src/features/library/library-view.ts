@@ -1,0 +1,66 @@
+import Storage from "expo-sqlite/kv-store";
+import { useSyncExternalStore } from "react";
+import { onSessionReset } from "../session/session.ts";
+
+// How the Library is shown, kept on this phone from one start to the next.
+
+export type LibraryView = "covers" | "shelves";
+
+const viewKey = "library.view";
+const foldedKey = "library.foldedRooms";
+
+const storedView = (): LibraryView =>
+  Storage.getItemSync(viewKey) === "shelves" ? "shelves" : "covers";
+
+const storedFolded = (): ReadonlySet<string> =>
+  new Set(JSON.parse(Storage.getItemSync(foldedKey) ?? "[]") as string[]);
+
+let view = storedView();
+let folded = storedFolded();
+const listeners = new Set<() => void>();
+
+const tell = () => {
+  for (const listener of listeners) listener();
+};
+
+export function subscribeLibraryView(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export const libraryView = () => view;
+
+export const useLibraryView = () =>
+  useSyncExternalStore(subscribeLibraryView, libraryView);
+
+export function setLibraryView(next: LibraryView) {
+  if (next === view) return;
+  view = next;
+  Storage.setItemSync(viewKey, next);
+  tell();
+}
+
+/** The ids of the rooms on Shelves that show only their heading. */
+export const foldedRooms = () => folded;
+
+export const useFoldedRooms = () =>
+  useSyncExternalStore(subscribeLibraryView, foldedRooms);
+
+export function toggleRoom(locationId: string) {
+  const next = new Set(folded);
+  if (!next.delete(locationId)) next.add(locationId);
+  folded = next;
+  Storage.setItemSync(foldedKey, JSON.stringify([...next]));
+  tell();
+}
+
+// The rooms are those of the household that is about to be emptied.
+onSessionReset(() => {
+  view = "covers";
+  folded = new Set();
+  Storage.removeItemSync(viewKey);
+  Storage.removeItemSync(foldedKey);
+  tell();
+});

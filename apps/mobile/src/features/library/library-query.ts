@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { LibraryQuery } from "../../data/library.ts";
 import { onSessionReset } from "../session/session.ts";
+import { setLibraryView } from "./library-view.ts";
 
 // The Library's search, filters and sort, shared with its sort-and-filter
 // sheet, which is a screen of its own. They last until the app is closed.
@@ -36,25 +37,29 @@ export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
   for (const listener of listeners) listener();
 }
 
+/** On Covers, because Shelves shows everything whatever the filters say. */
+function showOnly(filter: Partial<LibraryQuery>) {
+  query = {};
+  changeLibraryQuery(filter);
+  setLibraryView("covers");
+}
+
 /**
  * Only the series's books, by number, as a book's series line on the web
  * opens the Library: without the search, filters and sort set before.
  */
 export function showSeriesInLibrary(seriesId: string) {
-  query = {};
-  changeLibraryQuery({ series: seriesId });
+  showOnly({ series: seriesId });
 }
 
 /** Only the books of a genre, as `showSeriesInLibrary` does a series. */
 export function showGenreInLibrary(genreId: string) {
-  query = {};
-  changeLibraryQuery({ genre: genreId });
+  showOnly({ genre: genreId });
 }
 
 /** Only the books a narrator reads, as `showSeriesInLibrary` does a series. */
 export function showNarratorInLibrary(narrator: string) {
-  query = {};
-  changeLibraryQuery({ narrator });
+  showOnly({ narrator });
 }
 
 /**
@@ -62,8 +67,7 @@ export function showNarratorInLibrary(narrator: string) {
  * Locations opens the Library: without the search, filters and sort set before.
  */
 export function showPlaceInLibrary(locationId: string) {
-  query = {};
-  changeLibraryQuery({ locationId });
+  showOnly({ locationId });
 }
 
 export const filterKeys = [
