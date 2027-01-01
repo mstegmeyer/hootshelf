@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, Library, List, Users } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
@@ -29,6 +29,7 @@ import { type Bar, membersQuery } from "../statistics/queries";
 import { deedsText } from "./lede";
 import { type FinishedRead, type Journal, journalQuery } from "./queries";
 import { household, type JournalSearch } from "./search";
+import { StoppedList, useStopped } from "./stopped-list";
 import { useCounted } from "./use-counted";
 import { WantShelf } from "./want-shelf";
 import { type Kind, kindOf, kinds, yearFigures, yearsToChoose } from "./year";
@@ -161,7 +162,11 @@ export function JournalPage() {
             who={whoReads()}
             isSelf={isSelf}
             kind={search.kind}
-            onChooseKind={(kind) => choose({ kind })}
+            onChooseKind={(kind) => choose({ kind, list: undefined })}
+            isStopped={search.list === "stopped"}
+            onChooseStopped={(on) =>
+              choose({ list: on ? "stopped" : undefined, kind: undefined })
+            }
           />
         )}
       </section>
@@ -304,6 +309,8 @@ function TheYear({
   isSelf,
   kind: wantedKind,
   onChooseKind,
+  isStopped,
+  onChooseStopped,
 }: {
   journal: Journal | undefined;
   year: number;
@@ -315,8 +322,12 @@ function TheYear({
   isSelf: boolean;
   kind: Kind | undefined;
   onChooseKind: (kind: Kind | undefined) => void;
+  isStopped: boolean;
+  onChooseStopped: (on: boolean) => void;
 }) {
   const { t } = useTranslation("journal");
+  const stopped = useStopped(isSelf);
+  const showsStopped = isSelf && isStopped;
   const isCleared = useIsCleared();
   const isThere = ({ readingId }: { readingId?: string }) =>
     !readingId || !isCleared({ id: readingId, status: "read" });
@@ -355,10 +366,27 @@ function TheYear({
         <FiguresLoading />
       )}
       {isSelf && thisMonth !== undefined && <WantShelf />}
-      {reads.length > 0 && (
-        <KindChoice reads={reads} kind={kind} onChoose={onChooseKind} />
+      {(reads.length > 0 || stopped.count > 0 || showsStopped) && (
+        <KindChoice
+          reads={reads}
+          kind={kind}
+          onChoose={onChooseKind}
+          isStopped={showsStopped}
+        >
+          {(stopped.count > 0 || showsStopped) && (
+            <Pill
+              pressed={showsStopped}
+              onClick={() => onChooseStopped(!showsStopped)}
+            >
+              {t("lists.stopped")}
+              <Count value={stopped.count} />
+            </Pill>
+          )}
+        </KindChoice>
       )}
-      {asList && reads.length > 0 ? (
+      {showsStopped ? (
+        <StoppedList stopped={stopped} />
+      ) : asList && reads.length > 0 ? (
         <YearList reads={reads} journal={journal} kind={kind} year={year} />
       ) : (
         <YearShelf
@@ -370,7 +398,10 @@ function TheYear({
           onOpenMonth={(month) => setBar({ kind: "finished", year, month })}
         />
       )}
-      <div className="mt-4 flex min-h-9 flex-wrap items-center gap-2 touch:min-h-11">
+      <div
+        className="mt-4 flex min-h-9 flex-wrap items-center gap-2 touch:min-h-11"
+        hidden={showsStopped}
+      >
         {reads.length > 0 && (
           <Button
             variant="secondary"
@@ -410,31 +441,32 @@ function KindChoice({
   reads,
   kind: chosen,
   onChoose,
+  isStopped,
+  children,
 }: {
   reads: FinishedRead[];
   kind: Kind | undefined;
   onChoose: (kind: Kind | undefined) => void;
+  isStopped: boolean;
+  children: ReactNode;
 }) {
   const { t } = useTranslation(["journal", "library", "statistics"]);
-  const format = useFormat();
   const { byKind } = yearFigures(reads, nothingRead);
   const [all = 0, ...counted] = useCounted([
     reads.length,
     ...kinds.map((kind) => byKind[kind]),
   ]);
-  const count = (value: number) => (
-    <span className="font-medium text-[13px] tabular-nums opacity-72">
-      {format.number(value)}
-    </span>
-  );
   return (
     <fieldset
       aria-label={t("library:format.label")}
       className="mt-6 flex flex-wrap gap-2"
     >
-      <Pill pressed={chosen === undefined} onClick={() => onChoose(undefined)}>
+      <Pill
+        pressed={!isStopped && chosen === undefined}
+        onClick={() => onChoose(undefined)}
+      >
         {t("kinds.all")}
-        {count(all)}
+        <Count value={all} />
       </Pill>
       {kinds.map(
         (kind, at) =>
@@ -452,11 +484,21 @@ function KindChoice({
                   {t(`kinds.${kind}`)}
                 </>
               )}
-              {count(counted[at] ?? 0)}
+              <Count value={counted[at] ?? 0} />
             </Pill>
           ),
       )}
+      {children}
     </fieldset>
+  );
+}
+
+function Count({ value }: { value: number }) {
+  const format = useFormat();
+  return (
+    <span className="font-medium text-[13px] tabular-nums opacity-72">
+      {format.number(value)}
+    </span>
   );
 }
 

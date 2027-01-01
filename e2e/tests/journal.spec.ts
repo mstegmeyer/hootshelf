@@ -1189,3 +1189,24 @@ test("the first book to read is started, which can be undone", async ({
   await page.getByRole("button", { name: "Undo" }).click();
   await wantedTitles(page).toEqual(["Dune", "Emma", "Kindred"]);
 });
+
+test("stopped books have their own list and can be picked up again", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/journal");
+  await expect(strip(page)).toContainText("What would you like to read next?");
+  const stopped = page.getByRole("button", { name: /^Stopped/ });
+  await expect(stopped).toHaveCount(0);
+
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, dune.id, "reading");
+  await setStatus(page.request, dune.id, "abandoned");
+  await page.reload();
+  await stopped.click();
+  await expect(page).toHaveURL(/list=stopped/);
+  const list = page.getByRole("list", { name: "Stopped" });
+  await expect(list.getByRole("link", { name: "Dune" })).toBeVisible();
+  await page.getByRole("button", { name: "Go on reading: Dune" }).click();
+  await expect(page.getByText("No book stopped.")).toBeVisible();
+});
