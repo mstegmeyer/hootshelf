@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listLocations } from "../../data/locations.ts";
+import { homeOf } from "../../data/shelves.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useLocationError } from "../locations/location-error.ts";
 import { addPlace } from "../locations/place-changes.ts";
@@ -86,6 +87,7 @@ export function PlacePicker({
         <NewPlace
           name={search.trim()}
           places={places}
+          homeId={homeOf(all)?.id ?? null}
           openId={unfolded}
           onAdded={choose}
         />
@@ -95,27 +97,29 @@ export function PlacePicker({
 }
 
 /**
- * Adds what was searched for: inside the place unfolded last, else in the home
- * where there is one place on top, else on top. Not offered where that already
- * holds a place of the name.
+ * Adds what was searched for: inside the place unfolded last, else in the home,
+ * else on top as a room of its own. Not offered where that already holds a
+ * place of the name.
  */
 function NewPlace({
   name,
   places,
+  homeId,
   openId,
   onAdded,
 }: {
   name: string;
   places: readonly { id: string; parentId: string | null; name: string }[];
+  homeId: string | null;
   openId: string | null;
   onAdded: (id: string) => void;
 }) {
   const { t } = useTranslation("places");
   const locationError = useLocationError();
   const reachable = useServerReachable();
-  const top = places.filter(({ parentId }) => parentId === null);
-  const home = top.length === 1 ? top[0] : undefined;
-  const parent = places.find(({ id }) => id === openId) ?? home;
+  const parent =
+    places.find(({ id }) => id === openId) ??
+    places.find(({ id }) => id === homeId);
   const parentId = parent?.id ?? null;
   const add = useMutation({
     mutationFn: () => addPlace(name, parentId),
@@ -129,7 +133,7 @@ function NewPlace({
         role="button"
         icon="plus"
         label={t("addNamed", { name })}
-        detail={parent?.name}
+        detail={parent?.name ?? t("ownRoom")}
         disabled={!reachable || add.isPending}
         // Given here and not above: this one is not called once the picker is
         // gone, where choosing would close the page below it.
