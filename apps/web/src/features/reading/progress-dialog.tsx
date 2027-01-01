@@ -29,7 +29,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { awaitMoves, giveUpFailed } from "./open-moves";
 import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
-import { refreshReading } from "./queries";
+import { type CurrentReading, fetchMyReading, refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
 import { entryKeys, useLogged, useSendRemoved } from "./use-logged";
@@ -97,8 +97,9 @@ export function ProgressDialog({
   const [entriesOpen, setEntriesOpen] = useState(false);
   const [noted, setNoted] = useState(false);
 
-  const { hold } = useHeld();
+  const { hold, has } = useHeld();
   const sendRemoved = useSendRemoved();
+  const isRemoved = (id: string) => has(entryKeys(book.id, id)[0]);
   const summary = useRef<HTMLElement>(null);
   const newPage = typedPage ?? String(last.page ?? "");
   const newTime = typedTime === undefined ? last.time : typedTime;
@@ -139,6 +140,18 @@ export function ProgressDialog({
         // One that would not count leads to this dialog, so it is no hindrance.
         if (!(error instanceof PlaceNotSaved) || error.reason) throw error;
       });
+      // One that has only just arrived may stay the latest, which the note
+      // says first. Without an answer this place is saved all the same.
+      if (mode === "save" && start && !last && !outranked) {
+        const fresh = await whileHere(
+          fetchMyReading(book.id, AbortSignal.timeout(4000)).catch(() => null),
+        );
+        const entries = fresh?.current?.entries ?? [];
+        if (outrankedIn(entries.filter(({ id }) => !isRemoved(id)))) {
+          await refreshReading(queryClient);
+          return null;
+        }
+      }
       const isLastPage = !inTime && finishesBook(Number(newPage), pageCount);
       // The one on its way has finished the book, so this is about the day.
       const finished = mode === "finish" || (last && isLastPage);
@@ -171,6 +184,7 @@ export function ProgressDialog({
     },
     onSuccess: async (state, mode) => {
       await refreshReading(queryClient);
+      if (!state) return;
       if (mode === "save") giveUpFailed(book.id);
       onClose();
       // "I finished the book", or the last page, which finishes it too.
@@ -203,6 +217,16 @@ export function ProgressDialog({
   const since = reached - (last.page ?? 0);
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
+  const outrankedIn = (others: CurrentReading["entries"]) =>
+    outrankedBy(
+      others,
+      {
+        date,
+        page: inTime ? null : reached,
+        time: inTime ? newTime : null,
+      },
+      { pageCount: pageCount ?? null, duration },
+    );
   const timeReached = newTime ?? 0;
   // A lower page than one already logged that day saves, but does not count.
   const outranked =
@@ -210,15 +234,7 @@ export function ProgressDialog({
     !beyondLastPage &&
     date &&
     (inTime ? newTime !== null : newPage !== "")
-      ? outrankedBy(
-          logged,
-          {
-            date,
-            page: inTime ? null : reached,
-            time: inTime ? newTime : null,
-          },
-          { pageCount: pageCount ?? null, duration },
-        )
+      ? outrankedIn(logged)
       : undefined;
   // The note points at the list, so it opens it. It stays open when the note
   // goes, as that happens by removing an entry from it.

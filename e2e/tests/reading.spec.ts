@@ -1820,6 +1820,33 @@ test("a failed page is still there when the dialog cannot save either", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
 
+test("a page that arrives while the dialog saves is not passed unseen", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("90");
+  await page.keyboard.press("Enter");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByLabel("I am on page").fill("85");
+  const save = dialog.getByRole("button", { name: "Save" });
+  await save.click();
+  saved.resolve();
+  await expect(dialog).toContainText("stays your progress");
+  await expect(save).not.toHaveAttribute("aria-busy", "true");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 85, 60]);
+});
+
 test("clearing wins over the last page still under way", async ({ page }) => {
   await page.clock.install();
   const { book } = await openAtPage60(page);
