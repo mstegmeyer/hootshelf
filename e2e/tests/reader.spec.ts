@@ -339,8 +339,9 @@ test("the last page offers to finish the book, once", async ({ page }) => {
       await expect(progress).toHaveText(last, { timeout: 1000 });
     }).toPass();
 
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close" }).press("Enter");
   await expect(offer).toBeHidden();
+  await expect(page.getByRole("button", { name: "Contents" })).toBeFocused();
   const back = page.getByRole("button", { name: "Previous page" });
   await expect(async () => {
     await back.click();
@@ -362,9 +363,12 @@ test("the last page offers to finish the book, once", async ({ page }) => {
   await page.reload();
   await toLast();
   await expect(offer).toBeVisible();
-  await page.getByRole("button", { name: "Finish the book" }).click();
+  await page.getByRole("button", { name: "Finish the book" }).press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/read/${fileId}`));
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Contents" })).toBeFocused();
   await page.goto(`/books/${bookId}`);
   await expect(page.getByText("Read once before")).toBeVisible();
 });

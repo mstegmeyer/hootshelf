@@ -61,6 +61,7 @@ test("bookmarking a page in the browser and finding it again", async ({
   await page.keyboard.type("Look this up");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(note).toBeHidden();
+  await expect(remove).toBeFocused();
 
   // It stays after a reload, and only on its page.
   await page.reload();
@@ -121,36 +122,98 @@ test("a note that cannot be saved stays with its reason", async ({ page }) => {
   const added = await addFile(page, book.id, epub);
   await page.goto(`/read/${added.files[0]?.id}`);
   await page.getByRole("button", { name: "Just looking" }).click();
-  await page.getByRole("button", { name: "Bookmark this page" }).click();
-  await expect(
-    page.getByRole("button", { name: "Remove bookmark" }),
-  ).toBeVisible();
-  await page.goto(`/books/${book.id}`);
+  const mark = page.getByRole("button", { name: "Bookmark this page" });
+  const marked = page.getByRole("button", { name: "Remove bookmark" });
+  await mark.click();
+  await expect(marked).toBeVisible();
+  await expect(async () => {
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(mark).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await mark.click();
+  await expect(marked).toBeVisible();
+  await page.goto("/library");
+  await page.getByRole("link", { name: /Emma/ }).first().click();
   const list = page.getByRole("region", { name: "Highlights and bookmarks" });
   await page.route("**/api/v1/marks/*", (route) =>
     route.request().method() === "PUT"
       ? route.fulfill({ status: 500, json: { error: { code: "internal" } } })
       : route.fallback(),
   );
-  await list.getByRole("button", { name: "Add a note" }).click();
+  await list.getByRole("button", { name: "Add a note" }).first().click();
   const note = list.getByLabel("Your note");
   await page.keyboard.type("Keep me");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(list.getByRole("alert")).toBeVisible();
   await expect(note).toHaveValue("Keep me");
+  // Typed on after the refusal, and the card goes without the field being left.
+  await page.keyboard.type(" too");
+  await page.goBack();
+  await expect(list).toBeHidden();
+  await page.goForward();
+  await expect(note).toHaveValue("Keep me too");
+  await note.focus();
 
   await page.unroute("**/api/v1/marks/*");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(note).toBeHidden();
   await page.reload();
-  await expect(list.getByRole("button", { name: "Keep me" })).toBeVisible();
+  const kept = list.getByRole("button", { name: "Keep me too" });
+  await expect(kept).toBeVisible();
 
-  // Removing asks nothing and can be undone.
-  await list.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Remove" }).click();
-  await expect(list).toBeHidden();
+  // Removing asks nothing and can be undone; the focus goes to the next row.
+  const rows = list.getByRole("listitem");
+  const more = rows.first().getByRole("button", { name: "More" });
+  await expect(more).toHaveAccessibleDescription(/\S/);
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole("button").first()).toBeFocused();
   await toasts(page).getByRole("button", { name: "Undo" }).click();
-  await expect(list.getByRole("button", { name: "Keep me" })).toBeVisible();
+  await expect(kept).toBeVisible();
+});
+
+test("a note field that was not touched writes nothing", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Emma", copy: {} });
+  const added = await addFile(page, book.id, epub);
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove bookmark" }),
+  ).toBeVisible();
+  await page.goto(`/books/${book.id}`);
+  const list = page.getByRole("region", { name: "Highlights and bookmarks" });
+  const open = list.getByRole("button", { name: "Add a note" });
+  await open.click();
+  await expect(list.getByLabel("Your note")).toBeFocused();
+
+  // Written elsewhere meanwhile, and fetched here.
+  const url = `/api/v1/books/${book.id}/marks`;
+  const answer = await page.request.get(url);
+  const [mark] = ((await answer.json()) as { items: Record<string, unknown>[] })
+    .items;
+  if (!mark) throw new Error("no bookmark");
+  const { id, bookId, format, locator, time, duration } = mark;
+  await page.request.put(`/api/v1/marks/${id}`, {
+    data: { bookId, format, locator, time, duration, note: "From elsewhere" },
+  });
+  const fetched = page.waitForResponse((response) =>
+    response.url().includes(url),
+  );
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await fetched;
+
+  await page.getByRole("heading", { name: "Highlights and bookmarks" }).click();
+  await list.getByRole("button", { name: "From elsewhere" }).click();
+
+  // The press on a button below lands, although closing the field moves it.
+  const download = page.waitForEvent("download");
+  await list.getByRole("button", { name: /Export as text/ }).click();
+  await download;
 });
 
 /** Selects words of the shown chapter, as a drag across them would. */
@@ -214,12 +277,31 @@ test("highlighting a passage and sharing it with the household", async ({
       .click({ timeout: 2000 });
   }).toPass();
 
+  await expect(async () => {
+    await select(page, "brown");
+    await popover
+      .getByRole("button", { name: "Add note" })
+      .click({ timeout: 2000 });
+  }).toPass();
+  const typed = page.getByLabel("Your note");
+  await expect(typed).toBeFocused();
+  await page.keyboard.type(" indeed");
+  await popover.getByRole("button", { name: "Green" }).click();
+  await expect(popover.getByRole("button", { name: "Green" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.reload();
+
   await page.getByRole("button", { name: "Contents" }).click();
   const contents = page.getByRole("dialog", { name: "Contents" });
   await contents.getByRole("button", { name: "Saved" }).click();
   await contents.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Share with household" }).click();
-  const meta = contents.getByText(/^Blue.*Shared with household$/);
+  await expect(
+    contents.getByRole("button", { name: "Poor dog indeed" }),
+  ).toBeVisible();
+  const meta = contents.getByText(/^Green.*Shared with household$/);
   await expect(meta).toBeVisible();
   // Wraps where it does not fit, never cut off.
   expect(
@@ -245,6 +327,16 @@ test("highlighting a passage and sharing it with the household", async ({
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
+  // Without a mark of one's own, what others marked waits for a press.
+  await page.goto(`/books/${book.id}`);
+  await expect(list.getByRole("button", { name: /shared 1$/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(
+    list.getByText("Your bookmarks and highlights show up here."),
+  ).toBeVisible();
+  await expect(page.getByText("Poor dog")).toHaveCount(0);
   // With a mark of one's own, what others marked waits for a press.
   await page.goto(`/read/${added.files[0]?.id}`);
   await page.getByRole("button", { name: "Just looking" }).click();
@@ -260,6 +352,30 @@ test("highlighting a passage and sharing it with the household", async ({
   await face.click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await expect(list.getByText("Poor dog")).toBeVisible();
+});
+
+test("removing a highlight from over the page keeps the focus", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Emma", copy: {} });
+  const added = await addFile(page, book.id, epub);
+  await page.goto(`/read/${added.files[0]?.id}`);
+  await page.getByRole("button", { name: "Just looking" }).click();
+  await expect(progress(page)).toBeVisible();
+  const popover = page.getByRole("dialog", { name: "Highlight" });
+  await expect(async () => {
+    await select(page, "quick brown fox");
+    await popover
+      .getByRole("button", { name: "Add note" })
+      .click({ timeout: 2000 });
+  }).toPass();
+  await expect(page.getByLabel("Your note")).toBeFocused();
+  await popover
+    .getByRole("button", { name: "Remove highlight" })
+    .press("Enter");
+  await expect(popover).toBeHidden();
+  await expect(page.getByRole("button", { name: "Contents" })).toBeFocused();
 });
 
 test("bookmarking a moment of an audiobook and jumping to it", async ({

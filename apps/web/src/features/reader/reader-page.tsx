@@ -59,6 +59,7 @@ import {
 } from "../reading/tracking";
 import { useFinish } from "../reading/use-finish";
 import type { BookHit } from "./book-search";
+import { readerContentsId } from "./contents-id";
 import {
   type Box,
   FoliateEngine,
@@ -478,6 +479,8 @@ export function ReaderPage() {
   const startsAgain = readingStatus === "read" || readingStatus === "abandoned";
   const pressedStart = useRef(false);
   const contentsButton = useRef<HTMLButtonElement>(null);
+  const bookmarkButton = useRef<HTMLButtonElement>(null);
+  const bookmarkCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (startsAgain || !pressedStart.current) return;
     pressedStart.current = false;
@@ -726,7 +729,7 @@ export function ReaderPage() {
     if (plan.kind === "same") {
       if (withNote) writeNote(plan.mark.id);
       else if (plan.mark.colour !== colour) {
-        void markActions.edit({ ...plan.mark, colour });
+        void markActions.recolour({ ...plan.mark, colour });
       }
       return;
     }
@@ -761,7 +764,7 @@ export function ReaderPage() {
     if (popover?.kind === "selection") {
       highlightSelection(popover.selected, colour, false);
     } else if (tapped) {
-      void markActions.edit({ ...tapped, colour });
+      void markActions.recolour({ ...tapped, colour });
     }
   };
 
@@ -813,6 +816,7 @@ export function ReaderPage() {
 
         <div className="flex shrink-0 items-center gap-1">
           <button
+            ref={bookmarkButton}
             type="button"
             onClick={toggleBookmark}
             disabled={!place || !marks.data}
@@ -833,6 +837,7 @@ export function ReaderPage() {
           </button>
           <button
             ref={contentsButton}
+            id={readerContentsId}
             type="button"
             onClick={() => {
               setPopover(null);
@@ -962,6 +967,7 @@ export function ReaderPage() {
             )}
             {bookmarkNoted && (
               <div
+                ref={bookmarkCard}
                 role="dialog"
                 aria-label={t("marks:note")}
                 className="pointer-events-auto w-full max-w-[26rem] rounded-2xl border p-3 shadow-lg"
@@ -976,8 +982,17 @@ export function ReaderPage() {
                   key={bookmarkNoted.id}
                   mark={bookmarkNoted}
                   onSave={markActions.saveNote}
+                  palette={palette}
                   startOpen
-                  onClose={() => setPopover(null)}
+                  onClose={() => {
+                    // Not when the field was left for something else.
+                    if (
+                      bookmarkCard.current?.contains(document.activeElement)
+                    ) {
+                      bookmarkButton.current?.focus();
+                    }
+                    setPopover(null);
+                  }}
                 />
               </div>
             )}
@@ -1008,7 +1023,8 @@ export function ReaderPage() {
 
       {/* Footer */}
       <footer
-        className="flex h-10 shrink-0 items-center justify-between gap-4 border-t px-4 text-xs md:px-6"
+        // As high with the offer as without, so the page is not laid out anew.
+        className="flex h-10 shrink-0 items-center justify-between gap-4 border-t px-4 text-xs md:px-6 touch:h-12"
         style={{
           backgroundColor: palette.surface,
           borderColor: palette.border,
@@ -1016,37 +1032,54 @@ export function ReaderPage() {
         }}
       >
         {/* In the slider's place, so that no text of the last page is covered. */}
-        {offer.shown && (
-          <div
-            className="flex min-w-0 flex-1 items-center gap-2"
-            style={{ color: palette.ink }}
+        {/* Always there: a live region is announced only when its text changes. */}
+        <div
+          className={
+            offer.shown
+              ? "@container flex min-w-0 flex-1 items-center gap-2"
+              : "contents"
+          }
+          style={{ color: palette.ink }}
+        >
+          <p
+            role="status"
+            className={
+              offer.shown
+                ? "min-w-0 font-semibold leading-tight @max-[20rem]:sr-only"
+                : "sr-only"
+            }
           >
-            <p role="status" className="min-w-0 font-semibold leading-tight">
-              {t("lastPage")}
-            </p>
-            <Button
-              size="small"
-              className="h-8 min-h-0 shrink-0 text-xs"
-              style={{
-                backgroundColor: palette.accent,
-                color: palette.page,
-              }}
-              pending={finish.isPending}
-              onClick={() => finishBook(info?.title ?? "")}
-            >
-              {t("finishBook")}
-            </Button>
-            <button
-              type="button"
-              onClick={offer.dismiss}
-              aria-label={t("close")}
-              title={t("close")}
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:opacity-75"
-            >
-              <X aria-hidden size={18} />
-            </button>
-          </div>
-        )}
+            {offer.shown && t("lastPage")}
+          </p>
+          {offer.shown && (
+            <>
+              <Button
+                size="small"
+                className="h-8 min-h-0 shrink-0 text-xs touch:min-h-[44px] touch:text-xs"
+                style={{
+                  backgroundColor: palette.accent,
+                  color: palette.page,
+                }}
+                pending={finish.isPending}
+                onClick={() => finishBook(info?.title ?? "")}
+              >
+                {t("finishBook")}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  offer.dismiss();
+                  contentsButton.current?.focus();
+                }}
+                aria-label={t("close")}
+                title={t("close")}
+                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:opacity-75 touch:min-h-[44px] touch:min-w-[44px]"
+              >
+                <X aria-hidden size={18} />
+              </button>
+            </>
+          )}
+        </div>
         <span
           className={cn(
             "min-w-0 max-w-1/3 shrink-0 truncate",
@@ -1108,6 +1141,7 @@ export function ReaderPage() {
               key={tapped.id}
               mark={tapped}
               onSave={markActions.saveNote}
+              palette={palette}
               startOpen={popover.noting}
             />
           }
@@ -1115,6 +1149,7 @@ export function ReaderPage() {
           onRemove={() => {
             setPopover(null);
             markActions.remove(tapped);
+            contentsButton.current?.focus();
           }}
           onClose={() => setPopover(null)}
         />
@@ -1164,7 +1199,7 @@ export function ReaderPage() {
                     setPanel(null);
                   }}
                   onSaveNote={markActions.saveNote}
-                  onColour={(mark) => void markActions.edit(mark)}
+                  onColour={(mark) => void markActions.recolour(mark)}
                   onShare={(mark, shared) =>
                     void markActions.share(mark, shared)
                   }

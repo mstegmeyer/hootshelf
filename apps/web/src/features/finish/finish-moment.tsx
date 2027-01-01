@@ -32,6 +32,7 @@ import { useErrorMessage } from "../../lib/use-error-message";
 import { useToday } from "../../lib/use-today";
 import { BookCover } from "../books/book-cover";
 import { bookQuery } from "../books/queries";
+import { readerContentsId } from "../reader/contents-id";
 import { useDropClearing } from "../reading/clear-status";
 import { awaitMoves } from "../reading/open-moves";
 import {
@@ -439,6 +440,7 @@ function Choices({
         layout="sheet"
         returnFocus={() =>
           document.getElementById("your-reading-title") ??
+          document.getElementById(readerContentsId) ??
           document.getElementById("main")
         }
         className="on-room max-w-[540px] scroll-pb-28 gap-3 pb-0 text-center text-ink max-md:bottom-(--keyboard,0px) max-md:max-h-[calc(var(--above-keyboard,100dvh)-max(48px,env(safe-area-inset-top)+16px))] max-md:pb-0"
