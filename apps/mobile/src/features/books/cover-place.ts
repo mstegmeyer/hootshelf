@@ -21,12 +21,16 @@ const fadeIn = { duration: 160, skipOnCacheHit: "all" } as const;
 /**
  * How a cover's picture appears: it fades in only over the place's colour. A
  * thumbnail stored on the phone shows at once, and so does whatever follows a
- * stand-in, as Android would let the place show through between the two.
+ * stand-in. Android never fades: expo-image goes on fading out the view into
+ * which a picture that arrives during the fade is put, which stays unseen.
  */
 export const coverTransition = (
   storedThumbnail: string | null,
   standIn: object | null | undefined,
-) => (storedThumbnail || standIn ? null : fadeIn);
+) =>
+  storedThumbnail || standIn || process.env.EXPO_OS === "android"
+    ? null
+    : fadeIn;
 
 /** The same for a cover's thumbnail and its full picture, which share a shape. */
 export const coverKey = (coverAddress: string) =>

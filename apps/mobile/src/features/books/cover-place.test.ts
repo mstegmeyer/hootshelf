@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from "vitest";
+import { describe, expect, it, test, vi } from "vitest";
 import { coverUrls } from "../../data/library.ts";
 import { coverCloths } from "../../theme.ts";
 import {
@@ -42,6 +42,12 @@ describe("the change to a cover's picture", () => {
       duration: 160,
       skipOnCacheHit: "all",
     });
+  });
+
+  it("never fades on Android, where a picture that follows would stay unseen", () => {
+    vi.stubEnv("EXPO_OS", "android");
+    expect(coverTransition(null, undefined)).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("shows a thumbnail stored on the phone at once", () => {
