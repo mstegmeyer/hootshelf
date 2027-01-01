@@ -172,7 +172,7 @@ export function BookGrid({
                     </span>
                   )}
                   {(item.ebook || item.audiobook) && (
-                    <span className="ml-auto flex h-[18px] items-center gap-1 rounded-full bg-white px-1.5 text-accent shadow-sm md:h-[22px] md:gap-1.5 md:px-2">
+                    <span className="ml-auto flex h-[18px] items-center gap-1 rounded-full bg-white px-1.5 text-pine shadow-sm md:h-[22px] md:gap-1.5 md:px-2">
                       {item.ebook && (
                         <FormatIcon
                           format="ebook"

@@ -59,9 +59,10 @@ describe.each(["light", "dark"] as const)("the %s set", (name) => {
     ["danger", "ground", 4.5],
     ["danger", "surface", 4.5],
     ["danger", "danger-tint", 4.5],
+    ["danger", "danger-tint-hover", 4.5],
     ["control", "surface", 3],
     ["control", "ground", 3],
-    ["control", "segment", 2.95],
+    ["control", "segment", 3],
     ["read", "surface", 3],
     ["heard", "surface", 3],
   ] as const)("lets one see %s on %s", (text, ground, least) => {

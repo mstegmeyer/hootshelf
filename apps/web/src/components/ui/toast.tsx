@@ -68,6 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [close],
   );
 
+  const actionLook = cn(actionClass, shown?.tone === "error" && "text-on-ink");
   return (
     <ToastContext.Provider value={toast}>
       <Primitive.Provider
@@ -105,7 +106,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={action.label}
                   altText={action.label}
                   onClick={action.onClick}
-                  className={actionClass}
+                  className={actionLook}
                 >
                   {action.label}
                 </Primitive.Action>
@@ -114,7 +115,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <Primitive.Action
                   altText={t("action.undo")}
                   onClick={shown.undo.onClick}
-                  className={cn(actionClass, "flex items-center gap-2")}
+                  className={cn(actionLook, "flex items-center gap-2")}
                 >
                   <Ring phase="undo" ms={shown.undo.ms} />
                   {t("action.undo")}

@@ -88,6 +88,7 @@
   --color-lent-tint: #fdebcb;
   --color-danger: #ae352c;
   --color-danger-tint: #fbe3df;
+  --color-danger-tint-hover: #f8d5cf;
   --color-segment: #e6ece4;
   /* The chosen one among segments. */
   --color-thumb: #ffffff;
@@ -363,6 +364,7 @@
     --color-lent-tint: #3d2c0d;
     --color-danger: #ff9d90;
     --color-danger-tint: #431c18;
+    --color-danger-tint-hover: #57251f;
     --color-segment: #22312b;
     --color-chip: #22312b;
     --color-chip-hover: #2d3f37;
@@ -396,6 +398,7 @@
   --color-lent-tint: #3d2c0d;
   --color-danger: #ff9d90;
   --color-danger-tint: #431c18;
+  --color-danger-tint-hover: #57251f;
   --color-segment: #22312b;
   --color-chip: #22312b;
   --color-chip-hover: #2d3f37;
@@ -505,6 +508,10 @@
 
   a {
     @apply text-accent hover:text-accent-hover;
+  }
+
+  ::placeholder {
+    color: var(--color-ink-muted);
   }
 
   /* On a fill of its own an element sets `--focus` to what shows there. */

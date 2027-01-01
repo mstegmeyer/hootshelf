@@ -230,7 +230,7 @@ export function PickList({
             // Searching is not entering something into the form around it.
             onInput={(event) => event.stopPropagation()}
             onKeyDown={onKeyDown}
-            className="h-11 w-full rounded-control bg-segment pr-3 pl-9 text-base text-ink placeholder:text-ink-muted md:h-[42px] md:text-sm"
+            className="h-11 w-full rounded-control bg-segment pr-3 pl-9 text-base text-ink md:h-[42px] md:text-sm"
           />
         </div>
       )}

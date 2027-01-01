@@ -26,7 +26,7 @@ export const buttonVariants = cva(
           "bg-chip text-ink hover:bg-chip-hover hover:text-ink active:bg-chip-hover",
         ghost: "text-ink hover:bg-chip hover:text-ink active:bg-chip-hover",
         danger:
-          "bg-danger-tint text-danger hover:text-danger hover:bg-danger/20 active:bg-danger/20",
+          "bg-danger-tint text-danger hover:bg-danger-tint-hover hover:text-danger active:bg-danger-tint-hover",
         /** On the room's colour. */
         glass:
           "bg-white/14 text-white hover:bg-white/22 hover:text-white active:bg-white/22",

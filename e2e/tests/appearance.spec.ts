@@ -114,6 +114,22 @@ test("Windows contrast mode shows what is chosen", async ({
     .toBe(false);
 });
 
+test("a field's example is as readable as other quiet text", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  const colours = await page.getByRole("searchbox").evaluate((field) => {
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "var(--color-ink-muted)";
+    return [
+      getComputedStyle(field, "::placeholder"),
+      getComputedStyle(probe),
+    ].map(({ color }) => color);
+  });
+  expect(colours[0]).toBe(colours[1]);
+});
+
 /** The colour around the page, as it is at this moment. */
 const room = (page: Page) =>
   page.evaluate(() =>

@@ -144,7 +144,7 @@ function SleepMinutes({
               if (next !== null) onChange(next);
             }}
             // Important, as small screens set every field to 16 px.
-            className="w-16 bg-transparent text-right font-semibold text-3xl! tabular-nums placeholder:text-control"
+            className="w-16 bg-transparent text-right font-semibold text-3xl! tabular-nums"
           />
           <span className="font-semibold">{t("player.sleepUnit")}</span>
         </span>
