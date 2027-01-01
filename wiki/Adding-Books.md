@@ -32,10 +32,11 @@ from Google Books if you set an API key (see
   a search by title finds; you can also upload an image, or take a photo in the
   phone app. Nothing else of the book changes.
 - On a phone, share a page or link from a browser or a shop's app to Hootshelf.
-  It looks for the book's ISBN or title there and offers to add the book, to
-  "Want to read" unless you choose otherwise.
+  It looks for the book's ISBN or title there and shows the book's card, to put
+  it on your wishlist unless you choose otherwise. Where a title could mean
+  several books, you pick yours first.
 - Books scanned while the server is out of reach wait on the phone's pile and
-  under "Scans to add" until you add them.
+  under "Scans to add" until you add them, one by one or all at once.
 - To add an e-book or audiobook (the latter on the web), choose its file first.
   If the file does not say which book it is, search for it or enter it; it is
   added with the file. See
