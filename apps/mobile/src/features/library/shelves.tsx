@@ -207,6 +207,7 @@ export function Shelves({
                     keep: lift.keep(item.shelf.locationId),
                     take: (copy, finger) =>
                       lift.take({ copy, from: item.shelf.locationId }, finger),
+                    rowGone: lift.rowGone,
                   }}
                 />
               );

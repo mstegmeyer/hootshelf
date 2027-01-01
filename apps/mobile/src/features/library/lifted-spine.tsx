@@ -29,7 +29,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Room, ShelfCopy } from "../../data/shelves.ts";
 import { feel } from "../shell/feel.ts";
 import { edgeSpeed } from "../shell/reorder.ts";
-import { lettingGo, scrolledTo, stillStands, targetAt } from "./lift.ts";
+import {
+  type Heard,
+  heldAfter,
+  scrolledTo,
+  stillStands,
+  targetAt,
+} from "./lift.ts";
 import { SpineFace } from "./spine.tsx";
 
 /** How far the finger goes before a lifted spine follows it. */
@@ -100,6 +106,8 @@ export function useLift({
     origin: Point;
     width: number;
     moving: boolean;
+    /** Its finger has gone while another still rests on the page. */
+    letGo: boolean;
     target: string | null;
     offset: number;
     time: number;
@@ -185,16 +193,22 @@ export function useLift({
     }
   }, []);
 
-  const letGo = useCallback(
-    ({ nativeEvent }: GestureResponderEvent, by: "touch" | "responder") => {
+  const hear = useCallback(
+    (heard: Heard, event?: GestureResponderEvent) => {
       const row = drag.current;
       if (!row) return;
-      const then = lettingGo(
-        { ...row, from: row.lifted.from },
-        nativeEvent.changedTouches.map(({ identifier }) => identifier),
-        by,
-      );
-      if (then) end(then);
+      const ids = (touches: readonly NativeTouchEvent[] = []) =>
+        touches.map(({ identifier }) => identifier);
+      const next = heldAfter({ ...row, from: row.lifted.from }, heard, {
+        changed: ids(event?.nativeEvent.changedTouches),
+        touches: ids(event?.nativeEvent.touches),
+      });
+      if (next === "letGo") {
+        row.letGo = true;
+        cancelAnimationFrame(row.frame);
+      } else if (next) {
+        end(next);
+      }
     },
     [end],
   );
@@ -232,6 +246,7 @@ export function useLift({
         finger,
         origin,
         moving: false,
+        letGo: false,
         target: null,
         offset: page.current.offset ?? restingOffset(),
         time: performance.now(),
@@ -268,16 +283,15 @@ export function useLift({
       onPanResponderMove: (event) => {
         const row = drag.current;
         const touch = lifting(event);
-        if (!row || !touch) return;
+        // A new finger may get the number of the one that has gone.
+        if (!row || row.letGo || !touch) return;
         row.finger = { x: touch.pageX, y: touch.pageY };
         place(row.finger, row.origin);
         aim();
       },
-      // Heard for each finger, unlike the release.
-      onPanResponderEnd: (event) => letGo(event, "responder"),
-      onPanResponderRelease: () => end(),
-      // The system took the touch: the spine goes back.
-      onPanResponderTerminate: () => end(),
+      onPanResponderEnd: (event) => hear("responderEnd", event),
+      onPanResponderRelease: (event) => hear("responderRelease", event),
+      onPanResponderTerminate: (event) => hear("responderTerminate", event),
     }),
   ).current;
 
@@ -289,13 +303,20 @@ export function useLift({
     lifted,
     target,
     take,
+    /** For a spine whose row goes away while it is lifted. */
+    rowGone: (copyId: string) => {
+      if (drag.current?.lifted.copy.copyId === copyId) hear("rowGone");
+    },
     /** For the view around the page. */
     page: {
       ref: root,
       ...pan.panHandlers,
       // Not `onPressOut`, which a call or the app switcher sets off too.
-      onTouchEnd: (event: GestureResponderEvent) => letGo(event, "touch"),
-      onTouchCancel: () => end(),
+      onTouchEnd: (event: GestureResponderEvent) => hear("touchEnd", event),
+      onTouchCancel: (event: GestureResponderEvent) =>
+        hear("touchCancel", event),
+      onTouchStartCapture: (event: GestureResponderEvent) =>
+        hear("touchStart", event),
     },
     onScroll: ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
       page.current.offset = nativeEvent.contentOffset.y;

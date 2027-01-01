@@ -58,6 +58,7 @@ export function ShelfRow({
     target: boolean;
     keep: Ref<ViewInstance>;
     take: (copy: ShelfCopy, finger: Finger) => void;
+    rowGone: (copyId: string) => void;
   };
 }) {
   const styles = useThemed(themedStyles);
@@ -139,6 +140,7 @@ export function ShelfRow({
                 onMove={() => onMove(item)}
                 lifted={lift.lifted === item.copyId}
                 onLift={(finger) => lift.take(item, finger)}
+                onGone={() => lift.rowGone(item.copyId)}
               />
             </View>
           )}

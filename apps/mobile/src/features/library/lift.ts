@@ -44,18 +44,52 @@ export const stillStands = (
     ),
   );
 
+/** What is heard of the touches on the page, and of the lifted spine's row. */
+export type Heard =
+  | "touchStart"
+  | "touchEnd"
+  | "touchCancel"
+  | "responderEnd"
+  | "responderRelease"
+  | "responderTerminate"
+  | "rowGone";
+
 /**
- * What a finger that ends does to the spine in the air, null for nothing. The
- * touched spine's events tell of a touch that never moved only: they stop once
- * the list has dropped its row, while the page's responder hears on.
+ * What an event does to the spine in the air, null for nothing. Once it moves,
+ * the page is the responder and hears of every finger, also after the spine's
+ * row has gone. `responderEnd` comes for a cancelled touch too, so it only
+ * notes that the finger has gone ("letGo"). The release that drops comes once
+ * no finger is left, and never after a cancel.
  */
-export function lettingGo<Id>(
-  held: { id: Id; moving: boolean; from: string; target: string | null },
-  ended: readonly Id[],
-  by: "touch" | "responder",
-): "ask" | "drop" | "back" | null {
-  if (!ended.includes(held.id)) return null;
-  if (!held.moving) return "ask";
-  if (by === "touch") return null;
-  return held.target !== null && held.target !== held.from ? "drop" : "back";
+export function heldAfter<Id>(
+  held: {
+    id: Id;
+    moving: boolean;
+    letGo: boolean;
+    from: string;
+    target: string | null;
+  },
+  heard: Heard,
+  /** The fingers the event is about, and those on the glass after it. */
+  { changed, touches }: { changed: readonly Id[]; touches: readonly Id[] },
+): "ask" | "drop" | "back" | "letGo" | null {
+  switch (heard) {
+    case "touchStart":
+      // Only new fingers: the end of the one that held it was never heard.
+      return changed.length === touches.length ? "back" : null;
+    case "touchEnd":
+      return !held.moving && changed.includes(held.id) ? "ask" : null;
+    case "responderEnd":
+      return changed.includes(held.id) ? "letGo" : null;
+    case "responderRelease":
+      return held.letGo && held.target !== null && held.target !== held.from
+        ? "drop"
+        : "back";
+    case "rowGone":
+      // Nobody hears the end of a touch whose view is gone.
+      return held.moving ? null : "back";
+    case "touchCancel":
+    case "responderTerminate":
+      return "back";
+  }
 }

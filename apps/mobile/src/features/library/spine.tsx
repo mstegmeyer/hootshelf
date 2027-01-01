@@ -1,5 +1,5 @@
 import { spineSize } from "@hootshelf/core";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -46,6 +46,7 @@ export function Spine({
   shown,
   onLift,
   lifted: taken = false,
+  onGone,
   onMove,
 }: {
   copy: ShelfCopy;
@@ -55,6 +56,8 @@ export function Spine({
   onLift: (finger: Finger) => void;
   /** Whether it is being carried, which leaves its place faint. */
   lifted?: boolean;
+  /** Gone from the page while it was being carried. */
+  onGone: () => void;
   onMove: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -68,6 +71,9 @@ export function Spine({
   const lifting = useAnimatedStyle(() => ({
     transform: [{ translateY: lift.get() }],
   }));
+
+  const gone = useEffectEvent(onGone);
+  useEffect(() => (taken ? () => gone() : undefined), [taken]);
 
   const size = spineSize(book);
   const open = () => {
