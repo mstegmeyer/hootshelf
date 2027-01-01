@@ -68,6 +68,8 @@ export function CheckedBookRow({
     !large &&
     copy !== null &&
     (group === "missing" || (group === "here" && !isHere));
+  // Higher once the reason for a failure stands below it.
+  const [buttonHeight, setButtonHeight] = useState(44);
 
   const settledText =
     group === "unknown"
@@ -104,7 +106,7 @@ export function CheckedBookRow({
         style={[
           styles.text,
           large && styles.textLarge,
-          hasButtonBelow && styles.textOverButton,
+          hasButtonBelow && { paddingBottom: buttonHeight + 4 },
         ]}
       >
         <Text
@@ -188,6 +190,9 @@ export function CheckedBookRow({
         <View
           pointerEvents="box-none"
           style={hasButtonBelow && styles.buttonBelow}
+          onLayout={({ nativeEvent }) =>
+            setButtonHeight(nativeEvent.layout.height)
+          }
         >
           {button}
         </View>
@@ -243,7 +248,6 @@ const themedStyles = themed((colors) =>
     // Keeps the cover where it was before the book was moved.
     noCircle: { width: 26 },
     text: { flex: 1, gap: 2 },
-    textOverButton: { paddingBottom: 48 },
     // Under the title, past the circle and the cover.
     buttonBelow: {
       position: "absolute",
