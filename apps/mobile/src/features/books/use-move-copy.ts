@@ -22,8 +22,10 @@ export function useMoveCopy(book: BookDetail) {
       saveChange((db, actor) =>
         moveCopies(db, actor, [{ copyId: copy.id, locationId }]),
       );
-    const tellGone = () =>
-      showSnackbar({ message: t("head.placeGone"), tone: "error" });
+    // Read now: a place that is deleted later has no name to say.
+    const fromName = copy.location?.path.at(-1) ?? t("copies.noLocation");
+    const tell = (key: "head.placeGone" | "head.oldPlaceGone") =>
+      showSnackbar({ message: t(key, { place: fromName }), tone: "error" });
     pick({
       kind: "place",
       title: t("head.moveTitle"),
@@ -33,7 +35,7 @@ export function useMoveCopy(book: BookDetail) {
       allowNew: true,
       onPick: (to) => {
         if (to === from) return;
-        if (move(to)) return tellGone();
+        if (move(to)) return tell("head.placeGone");
         feel("done");
         const name = listLocations(localDb).find(({ id }) => id === to)?.name;
         showSnackbar({
@@ -45,7 +47,7 @@ export function useMoveCopy(book: BookDetail) {
           action: {
             label: t("common:action.undo"),
             onPress: () => {
-              if (move(from)) tellGone();
+              if (move(from)) tell("head.oldPlaceGone");
             },
           },
         });

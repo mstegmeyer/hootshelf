@@ -321,7 +321,8 @@ const books = {
     moveTitle: "Where does it stand?",
     moved: "Moved to {{place}}",
     movedNone: "Now without a place",
-    placeGone: "This place is gone",
+    placeGone: "This place is gone. The book stays put: {{place}}.",
+    oldPlaceGone: "{{place}} is gone, so the book stays where it is.",
   },
   house: {
     title: "In this house",

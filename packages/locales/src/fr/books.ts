@@ -326,7 +326,8 @@ export default {
     moveTitle: "Où est-il rangé ?",
     moved: "Déplacé vers {{place}}",
     movedNone: "Désormais sans emplacement",
-    placeGone: "Cet emplacement n’existe plus",
+    placeGone: "Cet emplacement n’existe plus. Le livre reste ici : {{place}}.",
+    oldPlaceGone: "{{place}} n’existe plus, le livre reste où il est.",
   },
   house: {
     title: "Dans cette maison",
