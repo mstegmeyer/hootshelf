@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  AppState,
   StyleSheet,
   TextInput,
   type TextInputInstance,
@@ -36,6 +37,19 @@ export function PlaceName({
   const locationError = useLocationError();
   const [value, setValue] = useState(name);
   const input = useRef<TextInputInstance>(null);
+  // Android's menu is a window of its own, and a field that takes the focus
+  // while that window is still there gets no keyboard: it waits for the app's
+  // window to be back, and does not wait for that forever.
+  useEffect(() => {
+    if (process.env.EXPO_OS !== "android") return;
+    const focus = () => input.current?.focus();
+    const back = AppState.addEventListener("focus", focus);
+    const late = setTimeout(focus, 500);
+    return () => {
+      back.remove();
+      clearTimeout(late);
+    };
+  }, []);
   const save = useMutation({
     mutationFn: (next: string) => changePlace(locationId, { name: next }),
     onSuccess: onDone,
@@ -62,7 +76,7 @@ export function PlaceName({
         value={value}
         onChangeText={setValue}
         onBlur={leave}
-        autoFocus
+        autoFocus={process.env.EXPO_OS !== "android"}
         selectTextOnFocus
         maxLength={100}
         autoComplete="off"
