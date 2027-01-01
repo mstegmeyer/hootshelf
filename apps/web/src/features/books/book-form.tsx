@@ -26,9 +26,6 @@ export type BookFormValues = {
   subtitle: string | null;
   authors: string[];
   narrators: string[];
-  /** Only when editing; empty means the server's guess. */
-  /** Not asked for here: the server guesses it. */
-  sortAs?: string;
   description: string | null;
   pageCount: number | null;
   /** The audiobook's length in milliseconds. */

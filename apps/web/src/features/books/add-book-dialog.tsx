@@ -467,7 +467,7 @@ function AddBook({
           coverUrl={manual.coverPreview ?? manual.values.coverUrl}
           withCover
           seriesSuggestion={manual.values.seriesSuggestion}
-          onSubmit={({ sortAs: _, ...values }, chosenFile, nextIntent) => {
+          onSubmit={(values, chosenFile, nextIntent) => {
             const cover = chosenFile ?? manual.cover ?? null;
             // Empty only counts when there was something to clear.
             const narrators =
