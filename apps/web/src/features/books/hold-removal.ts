@@ -65,7 +65,8 @@ export function useHoldBooks() {
   const { hold } = useHeld();
   const deletions = useHeldDeletions();
   const texts = useRemovalTexts();
-  return (removed: Removable[]) => {
+  /** `note` follows what the message says. */
+  return (removed: Removable[], note?: string) => {
     const books = joinWaiting(deletions, removed);
     if (books.length === 0) return;
     const only = books.length === 1 ? books[0] : undefined;
@@ -73,9 +74,14 @@ export function useHoldBooks() {
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),
-      message: only
-        ? t("copies.removedBook", { title: only.title })
-        : t("remove.done", { count }),
+      message: [
+        only
+          ? t("copies.removedBook", { title: only.title })
+          : t("remove.done", { count }),
+        note,
+      ]
+        .filter(Boolean)
+        .join(" "),
       send: async (init) => {
         const answer = await unwrap(
           api.books.remove.$post({ json: removalRequest(books) }, { init }),

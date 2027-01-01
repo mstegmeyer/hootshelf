@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
 import { lendCopy } from "../loans.ts";
+import { pick } from "../pick.ts";
 
 const shelf = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });
@@ -236,19 +237,18 @@ test("books chosen on the shelves move from the place that is filtered", async (
 
   await page.getByRole("button", { name: "Select", exact: true }).click();
   const bar = page.getByRole("region", { name: "Selected books" });
-  await bar.getByRole("button", { name: "Select all shown" }).click();
+  await bar.getByRole("button", { name: "All 2 shown" }).click();
   await expect(bar).toContainText("2 selected");
   // The choice stays when the view changes.
   await page.getByRole("button", { name: "Covers" }).click();
   await expect(bar).toContainText("2 selected");
   await page.getByRole("button", { name: "Shelves" }).click();
-  await bar.getByRole("button", { name: "Move…" }).click();
-  const window = page.getByRole("dialog", { name: "Move books" });
-  await window.getByRole("button", { name: "Move to" }).click();
-  await page.getByRole("treeitem", { name: "Without a place" }).click();
-  await window.getByRole("button", { name: "Move", exact: true }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await pick(page, "Without a place");
 
-  await expect(page.getByText("Moved 2 books.").first()).toBeVisible();
+  await expect(
+    page.getByText("2 books have no place now.").first(),
+  ).toBeVisible();
   const places = await placesOf(page, dune.id);
   expect(places[first ?? ""]).toBeNull();
   expect(Object.values(places)).toContain(bedroom.id);

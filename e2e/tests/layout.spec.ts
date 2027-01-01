@@ -312,7 +312,7 @@ for (const { width, text } of [
       expect(bottom).toBeLessThan(above);
 
       // The player gives its room back.
-      await bar.getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
       if (width < 768)
         await player
           .getByRole("button", { name: "Show the player controls" })

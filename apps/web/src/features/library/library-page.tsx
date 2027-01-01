@@ -2,6 +2,7 @@ import { formatPath } from "@hootshelf/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
+  Check,
   LayoutGrid,
   Library,
   List,
@@ -140,14 +141,29 @@ export function LibraryPage() {
   );
   const selectedSeries = allSeries.find((s) => s.id === shownFilters.series);
   const shelved = useShelves(filters, onShelves);
+  const spines = (shelved.shelves ?? []).flatMap((shelf) => shelf.spines);
   const selecting = useLibrarySelection<{ id: string }>(
-    onShelves ? shelved.books : items.filter((item) => !out.has(item.id)),
+    onShelves
+      ? // In the order they stand in, which is what a range follows.
+        [...new Set(spines.map((spine) => spine.book.id))].map((id) => ({ id }))
+      : items.filter((item) => !out.has(item.id)),
   );
   const selectedIds = new Set(selecting.bookIds);
   const selectedBooks = onShelves
     ? shelved.books.filter(({ id }) => selectedIds.has(id))
     : items.filter(({ id }) => selectedIds.has(id)).map(removableItem);
+  const lent = new Set(
+    onShelves
+      ? spines.filter((spine) => spine.lent).map((spine) => spine.book.id)
+      : items
+          .filter((item) => item.availability === "lent")
+          .map((item) => item.id),
+  );
   const isBlocked = onShelves ? shelved.isWaiting : isWaiting;
+  const selectLabel = t(
+    selecting.active ? "selection.done" : "selection.start",
+  );
+  const SelectIcon = selecting.active ? Check : SquareCheckBig;
   const seriesEntries = showSeriesGaps(shownFilters, hasMore)
     ? withSeriesGaps(items)
     : undefined;
@@ -261,13 +277,16 @@ export function LibraryPage() {
             <Button
               ref={selecting.start}
               variant="ghost"
-              aria-label={t("selection.start")}
-              aria-pressed={selecting.active}
+              aria-label={selectLabel}
               onClick={selecting.toggleActive}
-              className="aria-pressed:bg-ink aria-pressed:text-on-ink max-lg:w-(--h-usual) max-lg:px-0"
+              className={cn(
+                "max-lg:w-(--h-usual) max-lg:px-0",
+                selecting.active &&
+                  "bg-ink text-on-ink hover:bg-ink hover:text-on-ink",
+              )}
             >
-              <SquareCheckBig aria-hidden size={18} />
-              <span className="max-lg:hidden">{t("selection.start")}</span>
+              <SelectIcon aria-hidden size={18} />
+              <span className="max-lg:hidden">{selectLabel}</span>
             </Button>
           </div>
         </div>
@@ -346,6 +365,25 @@ export function LibraryPage() {
         </SettlingBooks>
       )}
 
+      {/* Here, so that Tab reaches it right after the books. */}
+      {selecting.active && (
+        <SelectionBar
+          bookIds={selecting.bookIds}
+          books={selectedBooks}
+          lent={lent}
+          shown={selecting.shown}
+          from={
+            selectedLocation && {
+              id: selectedLocation.id,
+              name: formatPath(selectedLocation.path),
+            }
+          }
+          blocked={isBlocked}
+          onSelectAll={selecting.selectAll}
+          onDone={selecting.end}
+        />
+      )}
+
       {!onShelves && (
         <>
           <div ref={sentinel} />
@@ -374,25 +412,8 @@ export function LibraryPage() {
       {list.isSuccess && (onShelves || !hasMore) && (
         <LibraryLines filters={shownFilters} />
       )}
-      {selecting.active && (
-        <>
-          {/* Room to scroll the last books out from under the bar. */}
-          <div aria-hidden className="h-32 md:h-20" />
-          <SelectionBar
-            bookIds={selecting.bookIds}
-            books={selectedBooks}
-            from={
-              selectedLocation && {
-                id: selectedLocation.id,
-                name: formatPath(selectedLocation.path),
-              }
-            }
-            blocked={isBlocked}
-            onSelectAll={selecting.selectAll}
-            onDone={selecting.end}
-          />
-        </>
-      )}
+      {/* Room to scroll the last books out from under the bar. */}
+      {selecting.active && <div aria-hidden className="h-32 md:h-20" />}
     </>
   );
 }

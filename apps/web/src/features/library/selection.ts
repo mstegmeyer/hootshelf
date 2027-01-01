@@ -8,6 +8,31 @@ export function toggled(selection: Selection, id: string): Selection {
   return next;
 }
 
+/**
+ * `toggled`, and with it every book shown between `anchor`, the one pressed
+ * before, and `id`.
+ */
+export function ranged(
+  selection: Selection,
+  shownIds: string[],
+  anchor: string,
+  id: string,
+): Selection {
+  const from = shownIds.indexOf(anchor);
+  const to = shownIds.indexOf(id);
+  if (from < 0 || to < 0) return toggled(selection, id);
+  const next = new Set(selection);
+  const on = !selection.has(id);
+  for (const between of shownIds.slice(
+    Math.min(from, to),
+    Math.max(from, to) + 1,
+  )) {
+    if (on) next.add(between);
+    else next.delete(between);
+  }
+  return next;
+}
+
 /** The selection with every one of `ids` in it. */
 export function withAll(selection: Selection, ids: string[]): Selection {
   return new Set([...selection, ...ids]);

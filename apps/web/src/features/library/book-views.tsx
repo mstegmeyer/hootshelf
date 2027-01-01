@@ -38,10 +38,14 @@ export function BookLink({
   );
 }
 
+export const shiftHeld = (event: React.ChangeEvent) =>
+  (event.nativeEvent as MouseEvent).shiftKey;
+
 /** In selection mode: which books are chosen, and how to choose one. */
 export type BookSelection = {
   selected: ReadonlySet<string>;
-  onToggle: (id: string) => void;
+  /** `range`: Shift was held. */
+  onToggle: (id: string, range?: boolean) => void;
 };
 
 /**
@@ -77,7 +81,7 @@ function BookTarget({
         type="checkbox"
         aria-label={item.title}
         checked={checked}
-        onChange={() => selection.onToggle(item.id)}
+        onChange={(event) => selection.onToggle(item.id, shiftHeld(event))}
         className={cn(
           "size-5 shrink-0 cursor-pointer accent-accent",
           checkboxClass,
@@ -342,14 +346,10 @@ export function BookList({
                   `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-raised hover:text-ink`,
                   selection?.selected.has(item.id) && "bg-accent-tint",
                 )}
-                checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"
+                // On the picture, so that the row stays as it is.
+                checkboxClass="absolute top-1/2 left-[22px] -translate-y-1/2"
               >
-                <span
-                  className={cn(
-                    "flex min-w-0 items-center gap-3",
-                    selection && "pl-6",
-                  )}
-                >
+                <span className="flex min-w-0 items-center gap-3">
                   <BookCover
                     id={item.id}
                     title={item.title}
