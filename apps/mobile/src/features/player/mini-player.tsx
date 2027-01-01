@@ -9,6 +9,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { coverPlace } from "../books/cover-place.ts";
 import { feel } from "../shell/feel.ts";
 import { type OnScroll, useMessageRoom } from "../shell/message-room.ts";
+import { isPad } from "../shell/side-space.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { closePlayer, togglePlay, usePlayerSession } from "./player-session.ts";
 
@@ -20,8 +21,6 @@ const miniHeight = barHeight + 8;
 export const hasTabBarAccessory =
   process.env.EXPO_OS === "ios" &&
   Number.parseInt(String(Platform.Version), 10) >= 26;
-
-const isPad = Platform.OS === "ios" && Platform.isPad;
 
 // The native tab bars' own heights, above the bottom safe area.
 const tabBarHeight = process.env.EXPO_OS === "android" ? 80 : 49;

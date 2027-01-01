@@ -29,7 +29,7 @@ import {
 } from "./layout.ts";
 import { PaneWidthProvider, usePaneWidth } from "./pane-width.tsx";
 
-const isPad = Platform.OS === "ios" && Platform.isPad;
+export const isPad = Platform.OS === "ios" && Platform.isPad;
 
 type Sides = { left: number; right: number };
 
