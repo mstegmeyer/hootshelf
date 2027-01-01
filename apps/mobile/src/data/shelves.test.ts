@@ -11,6 +11,7 @@ import {
   type ShelfCopy,
   type Shelves,
   standsAt,
+  takenBack,
 } from "./shelves.ts";
 import {
   buildLibrary,
@@ -344,4 +345,34 @@ test("the shelves of a large library take a fixed number of statements", () => {
     ),
   );
   expect(fullest).toBeGreaterThanOrEqual(600);
+});
+
+test("a move is taken back for the books whose place is still there", () => {
+  const db = localCopy();
+  applyPull(db, largeLibrary(6));
+  const [one, two, three] = db.select().from(copy).all();
+  const ids = [one?.id ?? "", two?.id ?? "", three?.id ?? ""] as const;
+  db.delete(location).run();
+  db.insert(location)
+    .values(
+      ["kept", "new"].map((id, position) => ({
+        id,
+        parentId: null,
+        name: id,
+        position,
+      })),
+    )
+    .run();
+  db.update(copy).set({ locationId: "new" }).run();
+  db.update(copy).set({ locationId: "kept" }).where(eq(copy.id, ids[2])).run();
+  const moved = [
+    { copyId: ids[0], from: "kept", to: "new" },
+    { copyId: ids[1], from: "deleted", to: "new" },
+    // Put elsewhere in the meantime.
+    { copyId: ids[2], from: null, to: "new" },
+  ];
+  expect(takenBack(db, moved)).toEqual({
+    back: [{ copyId: ids[0], from: "new", to: "kept" }],
+    gone: true,
+  });
 });

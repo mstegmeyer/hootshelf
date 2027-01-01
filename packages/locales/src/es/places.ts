@@ -23,5 +23,6 @@ export default {
   deleteBooks_one: "¿Adónde va su {{count}} libro?",
   deleteBooks_other: "¿Adónde van sus {{count}} libros?",
   ownRoom: "Como habitación aparte",
+  placeGone: "El lugar de origen se ha eliminado.",
   notEmpty: "Mientras tanto se guardó algo ahí, así que se queda.",
 } satisfies Translation<"places">;

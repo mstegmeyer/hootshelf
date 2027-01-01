@@ -217,3 +217,18 @@ export const copiesAt = (db: LocalDb, locationId: string) =>
     .where(eq(copy.locationId, locationId))
     .all()
     .map(({ id }) => id);
+
+type Moved = { copyId: string; from: string | null; to: string | null };
+
+/**
+ * The moves that undo `moved`. Not what somebody has put elsewhere in the
+ * meantime, and not to a place that is gone, which `gone` says.
+ */
+export function takenBack(db: LocalDb, moved: Moved[]) {
+  const places = new Set(loadLocations(db).map(({ id }) => id));
+  const there = moved.filter(({ copyId, to }) => standsAt(db, copyId, to));
+  const back = there
+    .filter(({ from }) => from === null || places.has(from))
+    .map(({ copyId, from, to }) => ({ copyId, from: to, to: from }));
+  return { back, gone: back.length < there.length };
+}

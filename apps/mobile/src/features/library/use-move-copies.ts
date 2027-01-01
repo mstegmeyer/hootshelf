@@ -2,7 +2,7 @@ import { actionTimes } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { loadLocations } from "../../data/locations.ts";
 import { moveCopies } from "../../data/queue.ts";
-import { standsAt } from "../../data/shelves.ts";
+import { takenBack } from "../../data/shelves.ts";
 import { localDb } from "../../local-db.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { saveChange } from "../sync/save-change.ts";
@@ -49,13 +49,10 @@ export function useMoveCopies() {
       undoMs: actionTimes.undo,
       action: {
         label: t("common:action.undo"),
-        // Not what somebody has put elsewhere in the meantime.
         onPress: () => {
-          const back = moved.filter(({ copyId }) =>
-            standsAt(localDb, copyId, to),
-          );
-          if (back.length === 0) return;
-          move(back.map((each) => ({ ...each, from: to, to: each.from })));
+          const { back, gone } = takenBack(localDb, moved);
+          if (back.length > 0 && !move(back)) return;
+          if (gone) showSnackbar({ message: t("placeGone"), tone: "error" });
         },
       },
     });
