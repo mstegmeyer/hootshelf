@@ -20,6 +20,8 @@ export const hasTabBarAccessory =
   process.env.EXPO_OS === "ios" &&
   Number.parseInt(String(Platform.Version), 10) >= 26;
 
+const isPad = Platform.OS === "ios" && Platform.isPad;
+
 // The native tab bars' own heights, above the bottom safe area.
 const tabBarHeight = process.env.EXPO_OS === "android" ? 80 : 49;
 
@@ -51,7 +53,11 @@ export function useTabBarsHeight() {
  */
 export function usePageEnd(onScroll?: OnScroll) {
   const { bottom } = useSafeAreaInsets();
-  const miniInset = useMiniPlayerInset();
+  const miniPlayer = useMiniPlayerInset();
+  // It leaves the height of a tab bar below it, also where an iPad has that at
+  // the top.
+  const miniInset =
+    miniPlayer && isPad ? miniPlayer + tabBarHeight : miniPlayer;
   const barsHeight = useTabBarsHeight();
   // On iOS each tab has a safe area of its own, which holds the tab bar and
   // its accessory already, and no bar where the iPad has it at the top.
