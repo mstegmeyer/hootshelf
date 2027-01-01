@@ -6,6 +6,9 @@ export default {
     intro:
       "Créez le compte administrateur. Vous pourrez ensuite ajouter les membres du foyer.",
     submit: "Créer le compte",
+    firstBook: "Bienvenue, {{name}}. Quel est votre premier livre ?",
+    later: "Plus tard",
+    openLibrary: "Ouvrir la bibliothèque",
   },
   login: {
     title: "Connexion",

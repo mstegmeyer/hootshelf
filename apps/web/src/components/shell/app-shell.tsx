@@ -43,6 +43,15 @@ export function AppShell() {
     [],
   );
   return (
+    <AppProviders>
+      <Shell />
+    </AppProviders>
+  );
+}
+
+/** What "Find or add" and a signed-in page need around them. */
+export function AppProviders({ children }: { children: ReactNode }) {
+  return (
     <PlayerProvider>
       <ToastProvider>
         <HeldProvider>
@@ -51,7 +60,7 @@ export function AppShell() {
             <FinishProvider>
               <FindProvider>
                 <UploadEffects />
-                <Shell />
+                {children}
               </FindProvider>
             </FinishProvider>
           </TranscriberProvider>

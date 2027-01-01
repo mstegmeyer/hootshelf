@@ -4,6 +4,9 @@ const auth = {
     intro:
       "Create the administrator account. You can add household members afterwards.",
     submit: "Create account",
+    firstBook: "Welcome, {{name}}. What is your first book?",
+    later: "Later",
+    openLibrary: "Open the library",
   },
   login: {
     title: "Sign in",

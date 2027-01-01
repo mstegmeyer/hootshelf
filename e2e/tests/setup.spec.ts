@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
-import { createMember, expect, setupAdmin, test } from "../fixtures.ts";
+import { admin, createMember, expect, setupAdmin, test } from "../fixtures.ts";
 
 const way = (page: Page, name: RegExp) =>
   page
@@ -14,6 +14,70 @@ const waiting = (page: Page) =>
   page.getByRole("heading", { name: "Your shelves are waiting" });
 const findWindow = (page: Page) =>
   page.getByRole("dialog", { name: "Find or add" });
+
+async function createAccount(page: Page) {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/setup$/);
+  await expect(
+    page.getByRole("heading", { name: "Set up your library" }),
+  ).toBeVisible();
+  await expect(page.getByText(/Forgot your password/)).toHaveCount(0);
+
+  await page.getByLabel("Name").fill(admin.name);
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password").fill(admin.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: `Welcome, ${admin.name.split(" ")[0]}. What is your first book?`,
+    }),
+  ).toBeVisible();
+}
+
+test("a fresh instance asks for setup and ends with the first book", async ({
+  page,
+}) => {
+  await createAccount(page);
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await expect(search(page)).toBeVisible();
+  await expect(scan(page)).toBeVisible();
+  await expect(ebooks(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Find or add" }).click();
+  const dialog = findWindow(page);
+  await dialog
+    .getByRole("combobox", { name: "Find or add" })
+    .fill("9780140328721");
+  await dialog
+    .getByRole("option", { name: /Fantastic Mr. Fox/ })
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: "Add to your library" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: /is in your library/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("link", { name: "Open the library" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(
+    page.getByRole("link", { name: /Fantastic Mr. Fox/ }),
+  ).toHaveCount(1);
+  await expect(waiting(page)).toHaveCount(0);
+});
+
+test("the first book can wait for later", async ({ page }) => {
+  await createAccount(page);
+  await page.getByRole("link", { name: "Later" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(waiting(page)).toBeVisible();
+});
+
+test("reloading after the account exists leads to Today", async ({ page }) => {
+  await createAccount(page);
+  await page.reload();
+  await expect(page).toHaveURL(/\/today$/);
+});
 
 for (const path of ["/library", "/today", "/journal"]) {
   test(`${path} without a book offers three ways to begin`, async ({
