@@ -1,0 +1,201 @@
+import { spineSize } from "@hootshelf/core";
+import { type ReactNode, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  Pressable,
+  type StyleProp,
+  StyleSheet,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+} from "react-native-reanimated";
+import type { ShelfCopy } from "../../data/shelves.ts";
+import { lightColors } from "../../theme.ts";
+import { themed, useThemed } from "../../use-colors.ts";
+import { coverPlace } from "../books/cover-place.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
+import { buttonSpring } from "../shell/form-controls.tsx";
+import { useIsBeside } from "../shell/pane-width.tsx";
+import { titleFont } from "../shell/title-font.ts";
+import { gridBookLabel } from "./grid-book-text.ts";
+
+/** How far a spine is pulled out when its book opens. */
+const pulled = 16;
+/** Until the book's page covers the shelf, where the spine is then put back. */
+const coveredMs = 500;
+/** What a row of spines takes: the highest one, and room to pull it out. */
+export const spineRowHeight = 210 + pulled + 6;
+/** What the title leaves free at both ends of the spine. */
+const titleInset = 13;
+
+/**
+ * A copy in its place, seen from the back: always as a book of paper, which
+ * is what can stand on a shelf. A lent one leaves a gap that says who has it.
+ */
+export function Spine({
+  copy: { book, lent },
+  shown,
+}: {
+  copy: ShelfCopy;
+  /** Whether its page shows beside the shelves. */
+  shown: boolean;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("library");
+  const isBeside = useIsBeside();
+  const still = useReducedMotion();
+  const lift = useSharedValue(shown ? -pulled : 0);
+  useEffect(() => {
+    lift.set(withSpring(shown ? -pulled : 0, buttonSpring));
+  }, [lift, shown]);
+  const lifted = useAnimatedStyle(() => ({
+    transform: [{ translateY: lift.get() }],
+  }));
+
+  const size = spineSize(book);
+  const open = () => {
+    if (!isBeside && !still) {
+      lift.set(
+        withSequence(
+          withSpring(-pulled, buttonSpring),
+          withDelay(coveredMs, withSpring(0, buttonSpring)),
+        ),
+      );
+    }
+    openBook(rootPath.library, book.id);
+  };
+  const { backgroundColor, color } = coverPlace(book.id, book.thumbnailUrl);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gridBookLabel(
+        { ...book, reading: null, ebook: false, audiobook: false },
+        lent && { kind: "lent", name: lent.to, late: lent.late },
+        t,
+      )}
+      accessibilityState={{ selected: shown }}
+      onPress={open}
+      style={[styles.place, { width: size.width }]}
+    >
+      {lent ? (
+        <View style={[styles.gap, size]}>
+          <View style={[styles.outline, lent.late && styles.lateOutline]} />
+          <Turned
+            {...size}
+            style={[styles.borrower, lent.late && styles.lateBorrower]}
+          >
+            {t("shelves.hasIt", { name: lent.to })}
+          </Turned>
+        </View>
+      ) : (
+        <Animated.View
+          style={[styles.spine, size, { backgroundColor }, lifted]}
+        >
+          <View style={[styles.bands, { borderColor: color }]} />
+          <Turned {...size} style={[styles.title, { color }]}>
+            {book.title}
+          </Turned>
+        </Animated.View>
+      )}
+    </Pressable>
+  );
+}
+
+/** A line that runs down the spine. */
+function Turned({
+  width,
+  height,
+  style,
+  children,
+}: {
+  width: number;
+  height: number;
+  style: StyleProp<TextStyle>;
+  children: ReactNode;
+}) {
+  const length = height - 2 * titleInset;
+  return (
+    <View
+      style={[
+        shapes.turned,
+        {
+          width: length,
+          height: width,
+          left: (width - length) / 2,
+          top: (height - width) / 2,
+        },
+      ]}
+    >
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={style}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+const shapes = StyleSheet.create({
+  turned: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "90deg" }],
+  },
+});
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    place: { height: spineRowHeight, justifyContent: "flex-end" },
+    spine: {
+      borderTopLeftRadius: 2,
+      borderTopRightRadius: 2,
+      borderBottomLeftRadius: 1,
+      borderBottomRightRadius: 1,
+      // The dark page is nearly as dark as most cloths.
+      borderWidth: colors === lightColors ? 0 : StyleSheet.hairlineWidth,
+      borderColor: colors.control,
+      // Round at both edges only: the title was chosen to be read on the
+      // tone itself.
+      experimental_backgroundImage:
+        "linear-gradient(to right, rgba(0,0,0,0.26) 0%, rgba(255,255,255,0.14) 12%, rgba(255,255,255,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.18) 100%)",
+    },
+    bands: {
+      position: "absolute",
+      top: 8,
+      bottom: 8,
+      left: 0,
+      right: 0,
+      borderTopWidth: 2,
+      borderBottomWidth: 2,
+      opacity: 0.35,
+    },
+    title: { ...titleFont, fontSize: 12, lineHeight: 16 },
+    gap: { overflow: "hidden" },
+    // Open towards the plank. iOS draws dashes only on a border that is the
+    // same on every side, so the lowest one is cut off instead.
+    outline: {
+      ...StyleSheet.absoluteFill,
+      bottom: -3,
+      borderWidth: 1.5,
+      borderStyle: "dashed",
+      borderRadius: 3,
+      borderColor: colors.control,
+    },
+    lateOutline: { borderColor: colors.danger },
+    borrower: {
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: "600",
+      color: colors.inkMuted,
+    },
+    lateBorrower: { color: colors.danger },
+  }),
+);

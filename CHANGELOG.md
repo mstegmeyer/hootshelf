@@ -36,7 +36,7 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 - **Phone apps:** drag the books you want to read into your own order, also offline.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with what you read and listened to.
-- **Library in the phone apps:** a cover says who has the book or how far you are in it, and all filters are in one place.
+- **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
 
 ### Fixed
 
@@ -48,6 +48,8 @@ The app asks you less: for ten seconds, "Undo" brings back what you deleted, and
 
 The new Journal shows your year as a shelf of the books you finished, with what you read and listened to. Drag the books you want to read into your own order, also offline.
 
+The library also shows your shelves, with every book where it stands.
+
 New colours in light and dark, and calmer cards with rounder corners.
 
 ### App stores: Deutsch
@@ -55,6 +57,8 @@ New colours in light and dark, and calmer cards with rounder corners.
 Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rückgängig“ zurück, und ein Tipp genügt, um ein Buch als zurückgegeben zu markieren. Knöpfe zeigen, wenn das Speichern etwas dauert.
 
 Das neue Journal zeigt dein Jahr als Regal mit den Büchern, die du beendet hast. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+
+Die Bibliothek zeigt auch deine Regale, mit jedem Buch an seinem Platz.
 
 Neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
 

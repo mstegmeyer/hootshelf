@@ -1,0 +1,159 @@
+import { formatPath, spineSize } from "@hootshelf/core";
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { FlatList, StyleSheet, Text, View } from "react-native";
+import type { listChecks } from "../../data/shelf-check.ts";
+import type { Room, Shelf } from "../../data/shelves.ts";
+import { themed, useThemed } from "../../use-colors.ts";
+import { RowButton } from "../shell/form-controls.tsx";
+import { pageMargin } from "../shell/layout.ts";
+import { PlatformSymbol } from "../shell/symbol.tsx";
+import { Plank } from "./plank.tsx";
+import { Spine, spineRowHeight } from "./spine.tsx";
+import { spineGap, spineLayouts } from "./spine-layout.ts";
+
+type Check = ReturnType<typeof listChecks>[number];
+
+/** A shelf: its name, the way to check it, and its books side by side. */
+export function ShelfRow({
+  room,
+  shelf,
+  check,
+  shownBook,
+}: {
+  room: Room;
+  shelf: Shelf;
+  /** Its open check. */
+  check: Check | undefined;
+  /** The book whose page shows beside the shelves. */
+  shownBook: string | null;
+}) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation(["library", "shelf-check"]);
+  const { copies, locationId, loose } = shelf;
+  const layouts = spineLayouts(
+    copies.map(({ book }) => spineSize(book).width),
+    pageMargin,
+  );
+  const name = loose
+    ? t(room.hasPlaces ? "shelves.lyingAbout" : "shelves.allOfIt")
+    : formatPath(shelf.path);
+  const spokenName = loose ? `${room.name}, ${name}` : name;
+  const count = t("books", { count: copies.length });
+
+  return (
+    <View style={styles.shelf}>
+      <View style={styles.cap}>
+        <Text
+          accessibilityRole="header"
+          accessibilityLabel={`${spokenName}, ${count}`}
+          style={styles.name}
+        >
+          {name}
+          <Text style={styles.count}>{`  ${count}`}</Text>
+        </Text>
+        <CheckButton locationId={locationId} name={spokenName} check={check} />
+      </View>
+      {copies.length === 0 ? (
+        <Text style={styles.empty}>{t("shelves.nothingHere")}</Text>
+      ) : (
+        <FlatList
+          horizontal
+          data={copies}
+          extraData={shownBook}
+          keyExtractor={(copy) => copy.copyId}
+          renderItem={({ item }) => (
+            <View style={styles.spine}>
+              <Spine copy={item} shown={item.book.id === shownBook} />
+            </View>
+          )}
+          getItemLayout={(_copies, index) =>
+            layouts[index] ?? { length: 0, offset: 0, index }
+          }
+          initialNumToRender={14}
+          // One screen on either side. The default keeps ten, and that for
+          // every shelf of the page.
+          windowSize={3}
+          showsHorizontalScrollIndicator={false}
+          style={styles.row}
+          contentContainerStyle={styles.spines}
+        />
+      )}
+      <Plank />
+    </View>
+  );
+}
+
+/** Starts the check of a shelf, or goes on with the one that is open. */
+function CheckButton({
+  locationId,
+  name,
+  check,
+}: {
+  locationId: string;
+  name: string;
+  check: Check | undefined;
+}) {
+  const { t } = useTranslation(["library", "shelf-check"]);
+  if (!check) {
+    return (
+      <RowButton
+        label={t("shelves.check")}
+        accessibilityLabel={t("shelves.checkNamed", { name })}
+        icon={<PlatformSymbol name="barcode.viewfinder" size={18} />}
+        onPress={() =>
+          router.push({
+            pathname: "/start-check",
+            // Only this shelf, as its number of books says.
+            params: { id: locationId, inside: "no" },
+          })
+        }
+      />
+    );
+  }
+  const progress = t("shelf-check:progress", check);
+  return (
+    <RowButton
+      label={check.total > 0 ? progress : t("shelf-check:continue")}
+      accessibilityLabel={`${t("shelf-check:continue")}: ${name}, ${progress}`}
+      onPress={() =>
+        router.push({ pathname: "/shelf-check", params: { id: locationId } })
+      }
+    />
+  );
+}
+
+const themedStyles = themed((colors) =>
+  StyleSheet.create({
+    shelf: { paddingBottom: 24 },
+    cap: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      minHeight: 44,
+      paddingHorizontal: pageMargin,
+      columnGap: 12,
+    },
+    // With large text the button goes below the name instead of squeezing it.
+    name: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: "55%",
+      fontSize: 16,
+      lineHeight: 22,
+      fontWeight: "700",
+      color: colors.ink,
+    },
+    count: { fontSize: 15, fontWeight: "400", color: colors.inkMuted },
+    empty: {
+      paddingVertical: 20,
+      paddingHorizontal: pageMargin,
+      fontSize: 15,
+      lineHeight: 22,
+      color: colors.inkMuted,
+    },
+    row: { height: spineRowHeight },
+    spines: { paddingHorizontal: pageMargin },
+    spine: { paddingRight: spineGap },
+  }),
+);

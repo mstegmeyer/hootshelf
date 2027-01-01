@@ -56,6 +56,8 @@ them to another place, set their genre or remove them from the library.
   <img src="images/app-android-library.webp" width="32%" alt="The library in the Android app">
 </p>
 
+Below the title you choose between **Covers** and **Shelves**.
+
 A cover says who has a lent book, in red once it should be back, or how far you
 are in a book you are reading.
 
@@ -63,6 +65,12 @@ The chips above the covers show only unread books, those on paper, e-books,
 audiobooks or lent ones; tap a chip again to see the others too. **Filter** has
 the rest: reading status, genre, narrator, series and place, and what the books
 are sorted by. The button at its foot says how many books are left.
+
+**Shelves** shows every room with its shelves and the books on them, by author.
+Tap a book to open it, or the name of a room to fold it. A lent book leaves a gap
+that says who has it. Books without a place wait below the rooms, where **Put
+away** asks where they stand; e-books and audiobooks are at the end, under **On
+your devices**. The search works here too, the filters belong to the covers.
 
 On an iPad, an Android tablet or an unfolded foldable, the app shows the chosen
 book beside the list.

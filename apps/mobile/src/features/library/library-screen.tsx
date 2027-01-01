@@ -50,6 +50,9 @@ import {
   filterCount,
   useLibraryQuery,
 } from "./library-query.ts";
+import { useLibraryView } from "./library-view.ts";
+import { LibraryViewSwitch } from "./library-view-switch.tsx";
+import { Shelves } from "./shelves.tsx";
 import { useShownBooks } from "./use-shown-books.ts";
 
 /** The space between the covers' columns. */
@@ -61,7 +64,7 @@ export function LibraryScreen() {
   return (
     <TwoPane tab="library">
       {state === "loaded" ? (
-        <LibraryGrid />
+        <Library />
       ) : (
         <NotLoaded state={state} title={t("nav.library")} />
       )}
@@ -69,25 +72,15 @@ export function LibraryScreen() {
   );
 }
 
-function LibraryGrid() {
+/** The library as covers or as shelves, with the search that both share. */
+function Library() {
   const styles = useThemed(themedStyles);
   const colors = useColors();
   const { t } = useTranslation(["library", "common", "books"]);
   const query = useLibraryQuery();
-  const items = useShownBooks();
-  const today = useToday();
-  const late = useLocalData((db) => lateBookIds(db, today));
-  const width = usePaneWidth();
-  const { fontScale, height } = useWindowDimensions();
-  const columns = coverColumns(width, pageMargin, gap, fontScale);
-  const coverWidth = (width - 2 * pageMargin + gap) / columns - gap;
-  const isFiltering = usePathname() === "/sort-and-filter";
-  const list = useRef<FlashListRef<LibraryItem>>(null);
+  const view = useLibraryView();
   const searchBar = useRef<SearchBarCommands>(null);
-  const { refreshing, onRefresh } = usePullToRefresh();
-  const { inset, scroll } = usePageEnd();
   const reachable = useServerReachable();
-  const isNarrowed = Boolean(query.q?.trim()) || filterCount(query) > 0;
 
   // A book's series line ends the search from outside this screen. Typing
   // the field empty leaves "", which must not reach back into the field.
@@ -113,10 +106,9 @@ function LibraryGrid() {
     }, [searching]),
   );
 
-  const clearSearchAndFilters = () => {
+  const clearSearch = () => {
     searchBar.current?.clearText();
-    changeLibraryQuery({ q: undefined, sort: undefined });
-    clearFilters();
+    changeLibraryQuery({ q: undefined });
   };
 
   return (
@@ -188,6 +180,55 @@ function LibraryGrid() {
           </Toolbar.MenuAction>
         </Toolbar.Menu>
       </Toolbar>
+      {view === "covers" ? (
+        <Covers
+          onClearAll={() => {
+            clearSearch();
+            changeLibraryQuery({ sort: undefined });
+            clearFilters();
+          }}
+        />
+      ) : (
+        <Shelves
+          nothingFound={
+            <View style={styles.grid}>
+              <NothingFound
+                message={t("shelves.noMatches")}
+                clearLabel={t("shelves.clearSearch")}
+                onClear={clearSearch}
+              />
+            </View>
+          }
+          emptyLibrary={
+            <View style={styles.grid}>
+              <EmptyShelf />
+            </View>
+          }
+        />
+      )}
+    </>
+  );
+}
+
+function Covers({ onClearAll }: { onClearAll: () => void }) {
+  const styles = useThemed(themedStyles);
+  const { t } = useTranslation("library");
+  const query = useLibraryQuery();
+  const items = useShownBooks();
+  const today = useToday();
+  const late = useLocalData((db) => lateBookIds(db, today));
+  const width = usePaneWidth();
+  const { fontScale, height } = useWindowDimensions();
+  const columns = coverColumns(width, pageMargin, gap, fontScale);
+  const coverWidth = (width - 2 * pageMargin + gap) / columns - gap;
+  const isFiltering = usePathname() === "/sort-and-filter";
+  const list = useRef<FlashListRef<LibraryItem>>(null);
+  const { refreshing, onRefresh } = usePullToRefresh();
+  const { inset, scroll } = usePageEnd();
+  const isNarrowed = Boolean(query.q?.trim()) || filterCount(query) > 0;
+
+  return (
+    <>
       {isFiltering && <BooksAboveSheet list={list} />}
       <FlashList
         {...scroll}
@@ -202,18 +243,13 @@ function LibraryGrid() {
           </View>
         )}
         ListHeaderComponent={
-          items.length > 0 || isNarrowed ? (
-            <View style={styles.head}>
-              <LibraryHead />
-            </View>
-          ) : null
+          <View style={styles.head}>
+            <LibraryViewSwitch />
+            {(items.length > 0 || isNarrowed) && <LibraryHead />}
+          </View>
         }
         ListEmptyComponent={
-          isNarrowed ? (
-            <NothingFits onClear={clearSearchAndFilters} />
-          ) : (
-            <EmptyShelf />
-          )
+          isNarrowed ? <NothingFits onClear={onClearAll} /> : <EmptyShelf />
         }
         ListFooterComponent={
           <>
@@ -249,10 +285,7 @@ function NothingFits({ onClear }: { onClear: () => void }) {
   const styles = useThemed(themedStyles);
   const card = useCard();
   const { t } = useTranslation("library");
-  const userId = useSession().user?.id ?? "";
-  const q = useLibraryQuery().q?.trim() ?? "";
-  const reachable = useServerReachable();
-  if (q === "") {
+  if (!useLibraryQuery().q?.trim()) {
     return (
       <View style={[styles.empty, card]}>
         <Text style={styles.emptyText}>{t("chips.noneFitAll")}</Text>
@@ -261,14 +294,39 @@ function NothingFits({ onClear }: { onClear: () => void }) {
     );
   }
   return (
+    <NothingFound
+      message={t("noMatches")}
+      clearLabel={t("clearFilters")}
+      onClear={onClear}
+    />
+  );
+}
+
+/** What to do when a search finds no book. */
+function NothingFound({
+  message,
+  clearLabel,
+  onClear,
+}: {
+  message: string;
+  clearLabel: string;
+  onClear: () => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const card = useCard();
+  const { t } = useTranslation("library");
+  const userId = useSession().user?.id ?? "";
+  const q = useLibraryQuery().q?.trim() ?? "";
+  const reachable = useServerReachable();
+  return (
     <View style={[styles.empty, card]}>
-      <Text style={styles.emptyText}>{t("noMatches")}</Text>
+      <Text style={styles.emptyText}>{message}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={onClear}
         style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}
       >
-        <Text style={styles.emptyActionText}>{t("clearFilters")}</Text>
+        <Text style={styles.emptyActionText}>{clearLabel}</Text>
       </Pressable>
       <Suggestions q={q} userId={userId} />
       <Pressable
@@ -364,6 +422,7 @@ const themedStyles = themed((colors) =>
       marginHorizontal: gap / 2 - pageMargin,
       paddingTop: 8,
       paddingBottom: 16,
+      gap: 12,
     },
     count: {
       paddingTop: 6,
