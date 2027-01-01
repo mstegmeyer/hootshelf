@@ -13,7 +13,7 @@ test("each signed-in page names itself in the document title", async ({
     ["/household", "Household · Hootshelf"],
     ["/statistics", "Statistics · Hootshelf"],
     ["/loans", "Loans · Hootshelf"],
-    ["/locations", "Locations · Hootshelf"],
+    ["/locations", "Places · Hootshelf"],
   ] as const) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);
