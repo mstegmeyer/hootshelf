@@ -273,17 +273,15 @@ const holdAt = (page: Page, name: string, at: number) =>
 
 /** Stops whatever leaves halfway from now on, so that it can be looked at. */
 async function holdLeaving(page: Page) {
+  // A rule and not a look at each frame, which on a busy computer comes only
+  // once the element has left.
   await page.evaluate(() => {
-    const look = () => {
-      for (const animation of document.getAnimations()) {
-        const { target } = animation.effect as KeyframeEffect;
-        if (!target?.hasAttribute("data-leaving")) continue;
-        animation.pause();
-        animation.currentTime = 80;
-      }
-      requestAnimationFrame(look);
-    };
-    look();
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`[data-leaving] {
+      animation-play-state: paused !important;
+      animation-delay: -80ms !important;
+    }`);
+    document.adoptedStyleSheets.push(sheet);
   });
   return page.locator("[data-leaving]");
 }
