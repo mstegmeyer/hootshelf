@@ -263,3 +263,10 @@ describe("translation integrity", () => {
     ]);
   });
 });
+
+it("the phone's own texts say place, not location", () => {
+  const english = resources.en;
+  for (const ns of mobileOnlyNamespaces) {
+    expect(JSON.stringify(Object.values(english[ns]))).not.toContain("ocation");
+  }
+});

@@ -45,7 +45,7 @@ export default {
   borrowedFromName: "Geleend van {{name}}",
   fromName: "Van {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Geen locatie",
+  noLocation: "Zonder plek",
   loadMore: "Meer laden",
   markReturned: "Markeren als teruggebracht",
   returned: "Teruggebracht",

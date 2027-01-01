@@ -45,7 +45,7 @@ export default {
   borrowedFromName: "Preso in prestito da {{name}}",
   fromName: "Da {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Nessun luogo",
+  noLocation: "Senza luogo",
   loadMore: "Carica altri",
   markReturned: "Segna come restituito",
   returned: "Restituito",

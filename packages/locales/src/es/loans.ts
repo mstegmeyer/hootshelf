@@ -45,7 +45,7 @@ export default {
   borrowedFromName: "Tomado prestado de {{name}}",
   fromName: "De {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Sin ubicación",
+  noLocation: "Sin lugar",
   loadMore: "Cargar más",
   markReturned: "Marcar como devuelto",
   returned: "Devuelto",

@@ -43,7 +43,7 @@ const loans = {
   borrowedFromName: "Borrowed from {{name}}",
   fromName: "From {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "No location",
+  noLocation: "Without a place",
   loadMore: "Load more",
   markReturned: "Mark returned",
   returned: "Returned",

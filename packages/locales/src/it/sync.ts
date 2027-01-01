@@ -70,7 +70,7 @@ export default {
       removeGoal: "Obiettivo di lettura per il {{year}} rimosso",
       removeProgress: "Voce rimossa: {{place}}, {{date}}",
       moveCopy: "Spostato in {{place}}",
-      clearPlace: "Impostato su “Nessun luogo”",
+      clearPlace: "Luogo rimosso",
       wantPlace: "Spostato nella lista “Da leggere”",
     },
     reasons: {

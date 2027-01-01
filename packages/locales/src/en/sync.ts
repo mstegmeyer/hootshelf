@@ -66,7 +66,7 @@ const sync = {
       removeGoal: "Removed the {{year}} reading goal",
       removeProgress: "Removed the entry of {{date}}: {{place}}",
       moveCopy: "Moved to {{place}}",
-      clearPlace: "Set to “No location”",
+      clearPlace: "Took away its place",
       wantPlace: "Moved on the “Want to read” list",
     },
     reasons: {

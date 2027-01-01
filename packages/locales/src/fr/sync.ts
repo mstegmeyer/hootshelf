@@ -73,7 +73,7 @@ export default {
       removeGoal: "Objectif de lecture {{year}} supprimé",
       removeProgress: "Entrée du {{date}} supprimée : {{place}}",
       moveCopy: "Déplacé vers {{place}}",
-      clearPlace: "Passé en « Sans emplacement »",
+      clearPlace: "Lieu retiré",
       wantPlace: "Déplacé dans la liste « À lire »",
     },
     reasons: {

@@ -74,7 +74,7 @@ export default {
       removeGoal: "Leesdoel voor {{year}} verwijderd",
       removeProgress: "Vermelding van {{date}} verwijderd: {{place}}",
       moveCopy: "Verplaatst naar {{place}}",
-      clearPlace: "Op “Geen locatie” gezet",
+      clearPlace: "Plek weggehaald",
       wantPlace: "Verplaatst op de lijst “Wil ik lezen”",
     },
     reasons: {

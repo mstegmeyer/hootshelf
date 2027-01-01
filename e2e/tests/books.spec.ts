@@ -148,7 +148,7 @@ test("moving a copy to another location", async ({ page }) => {
 
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await choose(dialog.getByLabel("Location"), "Lake house");
+  await choose(dialog.getByLabel("Place"), "Lake house");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(copies.getByText("Lake house")).toBeVisible();
@@ -170,13 +170,13 @@ test("a cancelled move starts again from the copy's location", async ({
   const copies = bookContents(page);
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
-  await choose(dialog.getByLabel("Location"), "Lake house");
+  await choose(dialog.getByLabel("Place"), "Lake house");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
 
   await rowAction(page, copies, "Move to another place");
   await expect(
-    page.getByRole("dialog", { name: "Move this copy" }).getByLabel("Location"),
+    page.getByRole("dialog", { name: "Move this copy" }).getByLabel("Place"),
   ).toHaveText(/^Shelf A\s*Home$/);
 });
 
@@ -189,15 +189,15 @@ test("moving a copy to a new place inside a room", async ({ page }) => {
   await rowAction(page, copies, "Move to another place");
   const dialog = page.getByRole("dialog", { name: "Move this copy" });
 
-  await choose(dialog.getByLabel("Location"), "Room");
-  await dialog.getByLabel("Location").click();
+  await choose(dialog.getByLabel("Place"), "Room");
+  await dialog.getByLabel("Place").click();
   // The places chosen before are offered on top, but not the one chosen now.
   await expect(page.getByRole("group", { name: "Used lately" })).toBeHidden();
   await page
     .getByRole("combobox", { name: "Find or add a place" })
     .fill("New shelf");
   await page.getByRole("treeitem", { name: "Add “New shelf” in Room" }).click();
-  await expect(dialog.getByLabel("Location")).toHaveText(/^New shelf\s*Room$/);
+  await expect(dialog.getByLabel("Place")).toHaveText(/^New shelf\s*Room$/);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(copies.getByText("Room › New shelf")).toBeVisible();

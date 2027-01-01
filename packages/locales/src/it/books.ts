@@ -236,7 +236,7 @@ export default {
       other: "Altro",
     },
     format: "Formato",
-    noLocation: "Nessun luogo",
+    noLocation: "Senza luogo",
     onShelf: "Sullo scaffale",
     lentTo: "Prestato a {{name}} ({{date}})",
     since: "{{name}} · prestito: {{date}}",

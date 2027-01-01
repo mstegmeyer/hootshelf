@@ -72,7 +72,7 @@ export default {
       removeGoal: "Leseziel für {{year}} entfernt",
       removeProgress: "Eintrag vom {{date}} entfernt: {{place}}",
       moveCopy: "Verschoben nach {{place}}",
-      clearPlace: "Auf „Kein Ort“ gesetzt",
+      clearPlace: "Ort entfernt",
       wantPlace: "Auf der Liste „Will ich lesen“ verschoben",
     },
     reasons: {

@@ -233,7 +233,7 @@ export default {
       other: "Andere",
     },
     format: "Ausgabe",
-    noLocation: "Kein Ort",
+    noLocation: "Ohne Ort",
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
     since: "{{name}} · seit {{date}}",
