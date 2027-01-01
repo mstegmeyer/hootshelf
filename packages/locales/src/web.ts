@@ -21,6 +21,7 @@ import deLocations from "./de/locations.ts";
 import deMarks from "./de/marks.ts";
 import deOnboarding from "./de/onboarding.ts";
 import dePeople from "./de/people.ts";
+import dePlaces from "./de/places.ts";
 import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
@@ -56,6 +57,7 @@ import locations from "./en/locations.ts";
 import marks from "./en/marks.ts";
 import onboarding from "./en/onboarding.ts";
 import people from "./en/people.ts";
+import places from "./en/places.ts";
 import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
 import series from "./en/series.ts";
@@ -91,6 +93,7 @@ import esLocations from "./es/locations.ts";
 import esMarks from "./es/marks.ts";
 import esOnboarding from "./es/onboarding.ts";
 import esPeople from "./es/people.ts";
+import esPlaces from "./es/places.ts";
 import esReader from "./es/reader.ts";
 import esReading from "./es/reading.ts";
 import esSeries from "./es/series.ts";
@@ -126,6 +129,7 @@ import frLocations from "./fr/locations.ts";
 import frMarks from "./fr/marks.ts";
 import frOnboarding from "./fr/onboarding.ts";
 import frPeople from "./fr/people.ts";
+import frPlaces from "./fr/places.ts";
 import frReader from "./fr/reader.ts";
 import frReading from "./fr/reading.ts";
 import frSeries from "./fr/series.ts";
@@ -161,6 +165,7 @@ import itLocations from "./it/locations.ts";
 import itMarks from "./it/marks.ts";
 import itOnboarding from "./it/onboarding.ts";
 import itPeople from "./it/people.ts";
+import itPlaces from "./it/places.ts";
 import itReader from "./it/reader.ts";
 import itReading from "./it/reading.ts";
 import itSeries from "./it/series.ts";
@@ -196,6 +201,7 @@ import nlLocations from "./nl/locations.ts";
 import nlMarks from "./nl/marks.ts";
 import nlOnboarding from "./nl/onboarding.ts";
 import nlPeople from "./nl/people.ts";
+import nlPlaces from "./nl/places.ts";
 import nlReader from "./nl/reader.ts";
 import nlReading from "./nl/reading.ts";
 import nlSeries from "./nl/series.ts";
@@ -249,6 +255,7 @@ export const resources = {
     marks,
     onboarding,
     people,
+    places,
     reader,
     reading,
     series,
@@ -286,6 +293,7 @@ export const resources = {
     marks: deMarks,
     onboarding: deOnboarding,
     people: dePeople,
+    places: dePlaces,
     reader: deReader,
     reading: deReading,
     series: deSeries,
@@ -323,6 +331,7 @@ export const resources = {
     marks: frMarks,
     onboarding: frOnboarding,
     people: frPeople,
+    places: frPlaces,
     reader: frReader,
     reading: frReading,
     series: frSeries,
@@ -360,6 +369,7 @@ export const resources = {
     marks: esMarks,
     onboarding: esOnboarding,
     people: esPeople,
+    places: esPlaces,
     reader: esReader,
     reading: esReading,
     series: esSeries,
@@ -397,6 +407,7 @@ export const resources = {
     marks: itMarks,
     onboarding: itOnboarding,
     people: itPeople,
+    places: itPlaces,
     reader: itReader,
     reading: itReading,
     series: itSeries,
@@ -434,6 +445,7 @@ export const resources = {
     marks: nlMarks,
     onboarding: nlOnboarding,
     people: nlPeople,
+    places: nlPlaces,
     reader: nlReader,
     reading: nlReading,
     series: nlSeries,

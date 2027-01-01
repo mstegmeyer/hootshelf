@@ -49,7 +49,7 @@ export default {
     lend: "Prêter un livre à {{name}}",
     delete: "Supprimer {{name}}",
     exists: "Il y a déjà quelqu’un qui s’appelle {{name}}",
-    renamePress: "{{name}}, renommer",
+    renamePress: "Renommer {{name}}",
     nameEmpty: "Un nom ne peut pas être vide.",
   },
   member: {

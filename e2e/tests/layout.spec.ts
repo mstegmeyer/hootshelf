@@ -44,7 +44,7 @@ test("the bottom bar replaces the rail at phone size", async ({
     await expect(account).toHaveCount(0);
   } else {
     expect(bar).toMatchObject({ x: 0, y: 0, width: 244, height });
-    expect((await entry("Locations").boundingBox())?.height).toBe(44);
+    expect((await entry("Places").boundingBox())?.height).toBe(44);
     await expect(nav.getByText("Add book")).toBeVisible();
     await expect(account).toContainText(admin.name);
     const main = await page.getByRole("main").boundingBox();
@@ -445,7 +445,7 @@ test("the rail's foot stays in sight in a low window", async ({
   for (const control of [pill, account]) {
     await expect(control).toBeInViewport({ ratio: 1 });
   }
-  const locations = rail.getByRole("link", { name: "Locations" });
+  const locations = rail.getByRole("link", { name: "Places" });
   await locations.focus();
   expect((await edgesOf(locations)).bottom).toBeLessThan(
     (await edgesOf(pill)).top,

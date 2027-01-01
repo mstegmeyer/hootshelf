@@ -52,7 +52,7 @@ const people = {
     lend: "Lend {{name}} a book",
     delete: "Delete {{name}}",
     exists: "There is already someone called {{name}}",
-    renamePress: "{{name}}, rename",
+    renamePress: "Rename {{name}}",
     nameEmpty: "A name cannot be empty.",
   },
   member: {

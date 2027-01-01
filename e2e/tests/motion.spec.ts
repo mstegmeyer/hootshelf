@@ -132,8 +132,8 @@ async function useTheApp(page: Page, isMobile: boolean) {
   }
 
   await page.goto("/locations");
-  await page.getByRole("button", { name: "Add location" }).click();
-  const place = page.getByRole("dialog", { name: "Add a location" });
+  await page.getByRole("button", { name: "Add place" }).click();
+  const place = page.getByRole("dialog", { name: "Add a place" });
   await place.getByLabel("Name").fill("Attic");
   await place.getByRole("button", { name: "Add" }).click();
   await expect(
@@ -187,8 +187,8 @@ test.describe("with reduced motion", () => {
       if (route.request().method() === "POST") await answer.promise;
       await route.continue();
     });
-    await page.getByRole("button", { name: "Add location" }).click();
-    const place = page.getByRole("dialog", { name: "Add a location" });
+    await page.getByRole("button", { name: "Add place" }).click();
+    const place = page.getByRole("dialog", { name: "Add a place" });
     await place.getByLabel("Name").fill("Attic");
     await place.getByRole("button", { name: "Add" }).click();
     await expect

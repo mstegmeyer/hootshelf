@@ -161,10 +161,10 @@ test("the account menu leads to the locations", async ({ page }) => {
   await page.goto("/library");
 
   await openAccountMenu(page);
-  await page.getByRole("menuitem", { name: "Locations" }).click();
+  await page.getByRole("menuitem", { name: "Places" }).click();
 
   await expect(page).toHaveURL(/\/locations$/);
-  await expect(page.getByRole("heading", { name: "Locations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Places" })).toBeVisible();
 });
 
 test("the account menu on a book page leads to the household", async ({

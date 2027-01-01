@@ -10,7 +10,6 @@ const mobileOnlyNamespaces = [
   "connect",
   "downloads",
   "phone-people",
-  "places",
   "scan",
   "server",
   "share",
@@ -263,11 +262,23 @@ describe("translation integrity", () => {
   });
 });
 
-it("the phone's own texts say place, not location", () => {
-  const english = resources.en;
-  for (const ns of mobileOnlyNamespaces) {
-    expect(JSON.stringify(Object.values(english[ns]))).not.toContain("ocation");
-  }
+it.each([
+  ["en", /\blocations?\b/i],
+  ["es", /ubicaci/i],
+  ["nl", /locatie/i],
+] as const)("says place, not location, in %s", (language, word) => {
+  const found: string[] = [];
+  const walk = (tree: TranslationTree, path: string) => {
+    for (const [key, value] of Object.entries(tree)) {
+      if (typeof value !== "string") walk(value, `${path}.${key}`);
+      // A placeholder's name is not read by anyone.
+      else if (word.test(value.replace(/\{\{.*?\}\}/g, ""))) {
+        found.push(`${path}.${key}`);
+      }
+    }
+  };
+  walk(resources[language] as TranslationTree, language);
+  expect(found).toEqual([]);
 });
 
 it.each(Object.keys(resources) as (keyof typeof resources)[])(

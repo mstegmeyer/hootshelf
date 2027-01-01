@@ -49,7 +49,7 @@ export default {
     lend: "{{name}} een boek lenen",
     delete: "{{name}} verwijderen",
     exists: "Er is al iemand die {{name}} heet",
-    renamePress: "{{name}}, naam wijzigen",
+    renamePress: "Naam van {{name}} wijzigen",
     nameEmpty: "Een naam mag niet leeg zijn.",
   },
   member: {

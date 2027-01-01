@@ -90,7 +90,7 @@ export default {
           "Alguien registró una página posterior a este número de páginas.",
         person: "Mientras tanto se eliminó a esta persona.",
         returnDate: "Ahora el préstamo empieza después de esta fecha.",
-        place: "Mientras tanto se eliminó esta ubicación.",
+        place: "Mientras tanto se eliminó este lugar.",
         other: "El servidor no aceptó los datos.",
       },
       other: "El servidor no lo aceptó ({{code}}).",
