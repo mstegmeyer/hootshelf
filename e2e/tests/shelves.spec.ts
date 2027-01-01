@@ -860,3 +860,27 @@ test("a room's name starts where its heading does", async ({ page }) => {
 
   expect(text).toBeCloseTo(heading ?? 0, 0);
 });
+
+test("a place that can still be brought back is no place to move to", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const study = await createLocation(page, "Study");
+  await createLocation(page, "Attic");
+  await createBook(page, { title: "Dune", copy: { locationId: study.id } });
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library?view=shelves");
+  await placeMenu(page, "Attic", "Delete");
+  const option = (name: string) =>
+    page
+      .getByRole("treeitem", { name, exact: true })
+      .or(page.getByRole("option", { name, exact: true }));
+  await page.getByRole("button", { name: "Covers" }).click();
+
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const bar = page.getByRole("region", { name: "Selected books" });
+  await bar.getByRole("button", { name: "All 2 shown" }).click();
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(option("Study")).toBeVisible();
+  await expect(option("Attic")).toHaveCount(0);
+});

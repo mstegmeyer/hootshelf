@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { PickerPopup } from "../../components/ui/picker";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
+import { useHeld } from "../../lib/held";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useHoldBooks } from "../books/hold-removal";
@@ -246,6 +247,7 @@ function Places({
 }) {
   const { t } = useTranslation("library");
   const { data: locations = [] } = useQuery(locationsQuery);
+  const held = useHeld();
   const createPlace = useCreatePlace();
   /** A place made after the list closed or another was chosen is left alone. */
   const wanted = useRef<symbol>(undefined);
@@ -262,7 +264,7 @@ function Places({
   return (
     <PlaceList
       label={t("selection.moveTo")}
-      places={locations}
+      places={locations.filter(({ id }) => !held.has(`place:${id}`))}
       chosen={from ?? "-"}
       none={{ label: t("selection.noLocation") }}
       latest={readLatest()}
