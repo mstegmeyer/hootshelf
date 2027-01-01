@@ -44,7 +44,7 @@ export function DateChip({
   /** Whether "I do not remember" is offered, or the words for it. */
   unknown?: boolean | string;
   /** Why a day up to today but outside `min` and `max` is not taken. */
-  outOfRange?: string;
+  outOfRange?: string | ((day: string) => string);
   save: (day: string | null) => void;
   /** What the day belongs to, which the chip's name adds. */
   about?: string;
@@ -53,6 +53,7 @@ export function DateChip({
   /**
    * The date field at once, empty where there is no day yet. `onClose` says
    * whether a day was saved, and leaves it to the caller to take the field away.
+   * Until then the field keeps what was typed.
    */
   field?: { onClose: (saved: boolean) => void };
 }) {
@@ -80,7 +81,7 @@ export function DateChip({
   const close = (saved = false) => {
     // The field may go with this, before it has rendered without the day.
     latest.current = () => {};
-    setTyped(null);
+    if (!asField) setTyped(null);
     setIsRefused(false);
     asField?.onClose(saved);
   };
@@ -128,7 +129,9 @@ export function DateChip({
           {isRefused && typed && !isAllowed(typed)
             ? typed > todayIso()
               ? t("errors.dayInFuture")
-              : outOfRange
+              : typeof outOfRange === "function"
+                ? outOfRange(typed)
+                : outOfRange
             : undefined}
         </FormError>
       </span>

@@ -1,10 +1,16 @@
 import {
+  actionTimes,
   fromIsoDate,
   isOverdue,
   loanChanges,
   maxLoanNote,
+  sinceChange,
 } from "@hootshelf/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -259,6 +265,7 @@ export function LoanMenu({
       <DropdownMenu>
         <DropdownMenuTrigger
           ref={details.trigger}
+          data-loan-menu={details.loan.id}
           aria-label={menu.label}
           disabled={disabled}
           className={dots}
@@ -283,39 +290,99 @@ export function LoanField({ details }: { details: LoanDetails }) {
   return null;
 }
 
+/** The loan as the server has it now, if it is still in its list. */
+async function fetchLoan({ id, book, direction, endedOn }: Loan) {
+  const list = endedOn === null ? direction : "returned";
+  const query = { bookId: book.id, limit: "100" };
+  const { items } = await unwrap(api.loans[list].$get({ query }));
+  return items.find((loan) => loan.id === id);
+}
+
+/** Puts the first day and the due day back, unless they have changed since. */
+async function moveBack(
+  queryClient: QueryClient,
+  loan: Loan,
+  moved: ReturnType<typeof sinceChange>,
+) {
+  const now = await fetchLoan(loan);
+  if (now?.startedOn !== moved.startedOn || now.dueOn !== moved.dueOn) return;
+  const { startedOn, dueOn } = loan;
+  await unwrap(
+    api.loans[":id"].$patch({
+      param: { id: loan.id },
+      json: { startedOn, dueOn },
+    }),
+  );
+  await refreshLoans(queryClient);
+}
+
+/** No loan of a library is older, and a half-typed year is not one. */
+const firstStartDay = "1900-01-01";
+
 function SinceField({ details }: { details: LoanDetails }) {
   const { t } = useTranslation("loans");
   const { loan, name, close } = details;
+  const queryClient = useQueryClient();
   const save = useSaveLoan(loan);
   const errorMessage = useLoanErrorMessage();
   const toast = useToast();
   const today = useToday();
-  const { startedOn, dueOn } = loan;
-  const lastDay = loan.endedOn ?? today;
-  const max = dueOn && dueOn < lastDay ? dueOn : lastDay;
+  const shortDay = useShortDay();
+  const refuse = (error: Error) =>
+    toast({ message: errorMessage(error), tone: "error" });
+  const moveSince = async (day: string) => {
+    const change = sinceChange(loan, day);
+    await save.mutateAsync(change);
+    // The due day moved without being asked for: said, with a way back.
+    if (!change.dueOn) return;
+    toast({
+      message: t("card.dueMoved", { date: shortDay(change.dueOn) }),
+      undo: {
+        ms: actionTimes.undo,
+        onClick: () => void moveBack(queryClient, loan, change).catch(refuse),
+      },
+    });
+  };
   return (
     <DateChip
-      value={startedOn}
+      value={loan.startedOn}
       label={t("edit.startedOn")}
       about={name}
-      max={max}
-      outOfRange={t(max === dueOn ? "dueBeforeStart" : "endBeforeStart")}
+      min={firstStartDay}
+      max={loan.endedOn ?? today}
+      outOfRange={(day) =>
+        t(day < firstStartDay ? "startTooOld" : "endBeforeStart")
+      }
       field={{ onClose: () => close("since") }}
       save={(day) => {
-        if (day === null) return;
-        void save
-          .mutateAsync({ startedOn: day })
-          .catch((error: Error) =>
-            toast({ message: errorMessage(error), tone: "error" }),
-          );
+        if (day !== null) void moveSince(day).catch(refuse);
       }}
     />
   );
 }
 
+/**
+ * Where the focus goes once a loan has moved to another person: to its "…" in
+ * the new place, else to what stood `beside` it, else to the heading. Only a
+ * focus that went with the old row is taken.
+ */
+function followLoan(id: string, beside: HTMLElement | undefined) {
+  // Gone with the old row, it is on the page, or for a click in Safari, which
+  // focuses no button, on the sheet around it.
+  if (!document.activeElement?.contains(document.querySelector("main"))) return;
+  const moved = [
+    ...document.querySelectorAll<HTMLElement>(`[data-loan-menu="${id}"]`),
+  ].find((menu) => menu.checkVisibility());
+  const next = moved ?? (beside?.isConnected ? beside : undefined);
+  if (next) return next.focus();
+  const heading = document.querySelector<HTMLElement>("main h1");
+  if (heading) heading.tabIndex = -1;
+  heading?.focus();
+}
+
 function PersonField({ details }: { details: LoanDetails }) {
   const { t } = useTranslation(["contacts", "common"]);
-  const { loan, close } = details;
+  const { loan, close, trigger } = details;
   const save = useSaveLoan(loan);
   const errorMessage = useLoanErrorMessage();
   const [person, setPerson] = useState<ContactChoice>({ id: loan.contact.id });
@@ -333,9 +400,26 @@ function PersonField({ details }: { details: LoanDetails }) {
   const choose = (chosen: ContactChoice) => {
     if (save.isPending) return;
     const { contact } = loanChanges(loan, { ...loan, contact: chosen });
-    if (!contact) close("person");
-    // Not for a field that has gone meanwhile: mutate then calls nothing.
-    else save.mutate({ contact }, { onSuccess: () => close("person") });
+    if (!contact) {
+      close("person");
+      return;
+    }
+    const row = picker.current?.closest("li, tr");
+    const beside = row ? controlBeside(row) : undefined;
+    // Not `mutate`, whose callbacks a row that has moved no longer hears.
+    save.mutateAsync({ contact }).then(
+      () => {
+        close("person");
+        // After the lists, which reach the page a moment later.
+        setTimeout(() =>
+          requestAnimationFrame(() => {
+            if (!trigger.current?.isConnected) followLoan(loan.id, beside);
+          }),
+        );
+      },
+      // The field says why.
+      () => {},
+    );
   };
   const finish = () => {
     if (name) choose(person);
@@ -388,22 +472,34 @@ function ReturnedField({ details }: { details: LoanDetails }) {
 function GiveBackField({ details }: { details: LoanDetails }) {
   const { t } = useTranslation("loans");
   const { loan, name, close, cameBack } = details;
-  const [picked, setPicked] = useState<{ day: string }>();
+  const picked = useRef<string>(undefined);
   const action = useReturn({
     loanId: async () => loan.id,
     book: name,
     direction: loan.direction,
-    endedOn: picked?.day,
+    endedOn: () => picked.current,
     // Gone, the field leaves its "Undo" to the message at the bottom.
     onReturned: () => {
       cameBack.current = true;
       close("returned");
     },
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each pick
-  useEffect(() => {
-    if (picked) action.press();
-  }, [picked]);
+  // Known before the field hands over what was typed as the page is left.
+  const isLeft = useRef(false);
+  useLayoutEffect(() => {
+    isLeft.current = false;
+    cameBack.current = false;
+    return () => {
+      isLeft.current = true;
+    };
+  }, [cameBack]);
+  const giveBack = (day: string) => {
+    if (cameBack.current) return;
+    picked.current = day;
+    action.press();
+    // This press has come after the button's own leaving.
+    if (isLeft.current) action.leave();
+  };
   return (
     <>
       <DateChip
@@ -413,7 +509,7 @@ function GiveBackField({ details }: { details: LoanDetails }) {
         min={loan.startedOn}
         outOfRange={t("endBeforeStart")}
         field={{ onClose: (saved) => !saved && close("returned") }}
-        save={(day) => day && setPicked({ day })}
+        save={(day) => day && giveBack(day)}
       />
       <ActionReason action={action} />
     </>
@@ -447,7 +543,13 @@ function ReturnedDayField({ details }: { details: LoanDetails }) {
 }
 
 /** The button for a late book, which until then is in "…". */
-export function RemindButton({ details }: { details: LoanDetails }) {
+export function RemindButton({
+  details,
+  className,
+}: {
+  details: LoanDetails;
+  className?: string;
+}) {
   const { t } = useTranslation("loans");
   const { loan, name } = details;
   const reminder = useReminder(loan);
@@ -456,7 +558,7 @@ export function RemindButton({ details }: { details: LoanDetails }) {
     <>
       <Button
         variant="secondary"
-        className="max-w-full wrap-anywhere"
+        className={cn("max-w-full wrap-anywhere", className)}
         aria-label={`${words}, ${name}`}
         onClick={reminder.copy}
       >

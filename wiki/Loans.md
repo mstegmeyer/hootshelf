@@ -51,7 +51,8 @@ A loan is changed where it stands. Its row, or its card in the phone apps, has
 the due day and the note: press one to change it. The "…" menu has "Since …",
 "It was someone else" and "It came back another day" ("Returned on another
 day…" for a book you borrowed). In the web app, press the line of a lent copy on
-the book's page for the same. "Delete this entry" is for a loan entered by
+the book's page for the same. A first day after the due day takes the due day
+along, and "Undo" takes that back. "Delete this entry" is for a loan entered by
 mistake: it disappears from the history too. For ten seconds, "Undo" brings it
 back.
 
