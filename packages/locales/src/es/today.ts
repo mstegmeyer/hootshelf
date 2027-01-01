@@ -36,8 +36,6 @@ export default {
     title: "Te espera",
     stillHas: "{{name}} todavía tiene {{title}}",
     youStillHave: "Todavía tienes {{title}} de {{name}}",
-    lentOn: "Prestado el {{since}}, vence el {{due}}",
-    borrowedOn: "Tomado prestado el {{since}}, vence el {{due}}",
     moreTime: "Más tiempo",
     hasMore: "{{name}} tiene más tiempo",
     youHaveMore: "Tienes más tiempo",

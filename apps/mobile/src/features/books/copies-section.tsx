@@ -17,6 +17,7 @@ import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { showShelfAt } from "../library/library-view.ts";
+import { openLoanField } from "../loans/loan-details.tsx";
 import { ReturnButton } from "../loans/return-button.tsx";
 import { callServer, useErrorMessage } from "../server/call.ts";
 import { showActionMenu } from "../shell/action-menu";
@@ -118,11 +119,13 @@ export function CopyRow({
         ? [
             {
               label: t("loans:menu.returnedOn"),
-              onPress: () =>
+              onPress: () => {
+                openLoanField("person", lentLoan.id, "returned");
                 router.push({
-                  pathname: "/return",
-                  params: { loanId: lentLoan.id },
-                }),
+                  pathname: "/people/contacts/[id]",
+                  params: { id: lentLoan.contact.id },
+                });
+              },
             },
           ]
         : [

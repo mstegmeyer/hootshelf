@@ -13,7 +13,8 @@ import { showActionMenu } from "./action-menu";
 
 /**
  * A pill that says a day (`label`). A press offers today, yesterday, another
- * day from the system's picker and, with `unknown`, that nobody remembers it.
+ * day from the system's picker and, with `unknown`, that nobody remembers it
+ * or, as text, what else leaves the day out.
  */
 export function DateChip({
   value,
@@ -29,7 +30,7 @@ export function DateChip({
   label: string;
   min?: string;
   max?: string;
-  unknown?: boolean;
+  unknown?: boolean | string;
   /** What is saved on the server only, dimmed while that is out of reach. */
   disabled?: boolean;
   save: (day: string | null) => RefusalCode | null | Promise<void>;
@@ -79,14 +80,21 @@ export function DateChip({
           .map(({ label, day }) => ({ label, onPress: () => choose(day) })),
         { label: t("dayMenu.other"), onPress: chooseAnother },
         ...(unknown
-          ? [{ label: t("dayMenu.unknown"), onPress: () => choose(null) }]
+          ? [
+              {
+                label:
+                  typeof unknown === "string" ? unknown : t("dayMenu.unknown"),
+                onPress: () => choose(null),
+              },
+            ]
           : []),
       ],
     });
   };
 
   return (
-    <View style={styles.box}>
+    // The calendar needs a whole line, also where the chip stands beside others.
+    <View style={[styles.box, isOpen && styles.open]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: isOpen, disabled }}
@@ -116,6 +124,7 @@ export function DateChip({
 
 const styles = StyleSheet.create({
   box: { alignSelf: "stretch", alignItems: "center", gap: 8 },
+  open: { width: "100%" },
   chip: {
     minHeight: 44,
     justifyContent: "center",

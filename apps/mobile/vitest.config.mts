@@ -30,6 +30,7 @@ export default defineConfig({
       "src/features/library/lift.test.ts",
       "src/features/library/shelf-items.test.ts",
       "src/features/library/spine-layout.test.ts",
+      "src/features/loans/loan-actions.test.ts",
       "src/features/locations/targets.test.ts",
       "src/features/marks/export-marks.test.ts",
       "src/features/people/initial.test.ts",

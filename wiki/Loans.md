@@ -42,11 +42,14 @@ send.
 then moves to "Returned loans" (in the phone apps, to the person's page and the
 book's "Earlier loans"), with the days it lasted. One press is enough: the book is back today, and for a few seconds "Undo"
 takes that back. For another day, choose "Returned on another day…" in the "…"
-menu.
+menu ("It came back another day" in the phone apps).
 
-"Edit loan" in the "…" menu changes the person, the dates and the note. "Delete
-loan" there is for one entered by mistake: it disappears from the history too. For
-ten seconds, "Undo" brings it back.
+"Edit loan" in the "…" menu changes the person, the dates and the note. In the
+phone apps, the due date and the note are changed on the loan's card, and the
+"…" menu has "Since …", "It was someone else" and "It came back another day".
+"Delete loan" ("Delete this entry" in the phone apps) is for one entered by
+mistake: it disappears from the history too. For ten seconds, "Undo" brings it
+back.
 
 ## People
 

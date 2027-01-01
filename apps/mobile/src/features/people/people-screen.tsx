@@ -20,6 +20,7 @@ import { DeletableRows, Section } from "../books/section.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
@@ -67,7 +68,11 @@ function People() {
   const [showAll, setShowAll] = useState(false);
   const reachable = useServerReachable();
   const { refreshing, onRefresh } = usePullToRefresh();
-  const { inset, scroll } = usePageEnd();
+  // For the note of a loan card.
+  const aboveKeyboard = useAboveKeyboard();
+  const { inset, scroll } = usePageEnd((event) =>
+    aboveKeyboard.onScroll?.(event),
+  );
 
   return (
     <>
@@ -100,6 +105,7 @@ function People() {
         </Toolbar.Menu>
       </Toolbar>
       <ScrollView
+        {...aboveKeyboard}
         {...scroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}

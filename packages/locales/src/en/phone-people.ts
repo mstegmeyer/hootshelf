@@ -16,6 +16,11 @@ const phonePeople = {
     itsPlace: "Its place is {{place}}",
     noPlace: "It has no place yet",
     hasItAgain: "{{name}} has it again",
+    since: "Since {{date}}",
+    someoneElse: "It was someone else",
+    cameBack: "It came back another day",
+    deleteEntry: "Delete this entry",
+    returnedOn: "Returned {{date}}",
   },
   before: {
     title: "People you lent to before",

@@ -817,6 +817,22 @@ describe("chains made offline", () => {
     );
   });
 
+  test("a changed due day is sent alone, so another's note stays, and the last one wins", async () => {
+    const h = await setup();
+    await ok(
+      h.admin.api.loans[":id"].$patch({
+        param: { id: h.hobbitLoan },
+        json: { note: "Ben's" },
+      }),
+    );
+    editLoan(h.db, h.actor, { loanId: h.hobbitLoan, dueOn: "2026-12-01" });
+    editLoan(h.db, h.actor, { loanId: h.hobbitLoan, dueOn: "2026-12-08" });
+    await expectSynced(h);
+    expect(
+      listLoans(h.db, "lent").items.find((l) => l.id === h.hobbitLoan),
+    ).toEqual(expect.objectContaining({ dueOn: "2026-12-08", note: "Ben's" }));
+  });
+
   test("a due day before the start is refused on the phone", async () => {
     const h = await setup();
     expect(() =>

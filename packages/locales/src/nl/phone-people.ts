@@ -18,6 +18,11 @@ export default {
     itsPlace: "Hoort hier: {{place}}",
     noPlace: "Heeft nog geen plek",
     hasItAgain: "{{name}} heeft het weer",
+    since: "Sinds {{date}}",
+    someoneElse: "Het was iemand anders",
+    cameBack: "Het kwam op een andere dag terug",
+    deleteEntry: "Dit item verwijderen",
+    returnedOn: "Teruggekomen op {{date}}",
   },
   before: {
     title: "Mensen aan wie je al iets uitleende",

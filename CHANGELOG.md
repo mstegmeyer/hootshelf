@@ -35,6 +35,7 @@ Older versions are described on the
 - **Web app:** revoking an app password or an API key asks first, because it stops working at once.
 - **Web app:** on your own page, drag your wishes into order and see your wishlist as others do.
 - **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
+- **A loan** in the phone apps is changed on its card: due date and note right there, the rest from the "…" menu.
 - "Not finished yet" keeps your rating and your note: both show again once you finish the book.
 - **Web app:** windows and menus open out of the button you pressed and go back into it.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.

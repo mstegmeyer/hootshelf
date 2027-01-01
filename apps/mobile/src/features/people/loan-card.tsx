@@ -15,6 +15,13 @@ import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import {
+  closeLoanField,
+  DueChip,
+  LoanDetails,
+  LoanNote,
+  useOpenLoanField,
+} from "../loans/loan-details.tsx";
 import { heldLoan, useLoanMenu, useShareReminder } from "../loans/loan-menu.ts";
 import { useLoanRefusal } from "../loans/refusal.ts";
 import { useReturnLoan } from "../loans/return-button.tsx";
@@ -76,31 +83,20 @@ function useWords(
     };
   }
   if (box === "today") {
-    const since = format.shortDay(loan.startedOn, today);
     return {
       heading: t(isLent ? "today:needs.stillHas" : "today:needs.youStillHave", {
         name,
         title,
       }),
       line: t("card.late", { count: daysLate }),
-      more: date
-        ? t(isLent ? "today:needs.lentOn" : "today:needs.borrowedOn", {
-            since,
-            due: date,
-          })
-        : undefined,
     };
   }
   return {
     heading: isLent
       ? t("card.has", { name, title })
       : t("card.youHave", { name, title }),
-    line:
-      daysLate > 0
-        ? t("card.late", { count: daysLate })
-        : date
-          ? t(isLent ? "card.dueBack" : "card.goesBack", { date })
-          : t("loans:lend.noDueOn"),
+    // In time, the chip below says when it is due.
+    line: daysLate > 0 ? t("card.late", { count: daysLate }) : undefined,
   };
 }
 
@@ -144,11 +140,15 @@ export function LoanCard({
   const folds = folding.has(loan.id);
   const action = useReturnLoan({
     loan,
-    onReturned: () => kept.keep(loan.id),
+    onReturned: () => {
+      closeLoanField(box, loan.id);
+      kept.keep(loan.id);
+    },
     onTakenBack: () => kept.release(loan.id),
     onOver: () => kept.fold(loan.id),
   });
   const [height, setHeight] = useState(0);
+  const open = useOpenLoanField(box, loan.id);
   const card = useCard();
 
   const isBack = loan.endedOn !== null;
@@ -183,22 +183,17 @@ export function LoanCard({
       style={isLate && isLent && half}
     />
   );
-  const more = "more" in words ? words.more : undefined;
-  const label = [
-    words.heading,
-    words.line,
-    more,
-    isMarked && t("sync:waitingMark"),
-  ]
+  const label = [words.heading, words.line, isMarked && t("sync:waitingMark")]
     .filter(Boolean)
     .join(", ");
   const said = (
     <>
       <Text style={styles.heading}>{words.heading}</Text>
-      <Text style={[styles.line, isLate && !isBack && styles.late]}>
-        {words.line}
-      </Text>
-      {more !== undefined && <Text style={styles.line}>{more}</Text>}
+      {words.line !== undefined && (
+        <Text style={[styles.line, isLate && !isBack && styles.late]}>
+          {words.line}
+        </Text>
+      )}
       {isMarked && <WaitingMark />}
     </>
   );
@@ -238,7 +233,8 @@ export function LoanCard({
         <View style={styles.place}>
           <View
             onLayout={({ nativeEvent }) => {
-              if (!isBack) setHeight(nativeEvent.layout.height);
+              if (!isBack && open === null)
+                setHeight(nativeEvent.layout.height);
             }}
             style={[card, styles.card, isBack && { minHeight: height }]}
           >
@@ -254,7 +250,7 @@ export function LoanCard({
                 <MoreButton
                   label={t("menu.label", { title: loan.book.title })}
                   disabled={isBack}
-                  onPress={() => openMenu(loan)}
+                  onPress={() => openMenu(loan, box, daysLate)}
                 />
               </View>
               <View style={styles.beside}>
@@ -282,6 +278,15 @@ export function LoanCard({
               </Pressable>
             </View>
             {textBelow && text}
+            {!isBack && (
+              <View
+                pointerEvents={takesPresses}
+                style={[styles.fields, isStacked && styles.fieldsStacked]}
+              >
+                <DueChip loan={loan} />
+                <LoanNote loan={loan} box={box} />
+              </View>
+            )}
             {(isLate || textBelow || isToday) && (
               <View
                 pointerEvents={takesPresses}
@@ -347,6 +352,11 @@ export function LoanCard({
                 )}
               </View>
             )}
+            {!isBack && open !== null && open !== "note" && (
+              <View pointerEvents={takesPresses}>
+                <LoanDetails loan={loan} box={box} open={open} />
+              </View>
+            )}
             <ActionReason action={action} />
           </View>
         </View>
@@ -386,6 +396,14 @@ const themedStyles = themed((colors) =>
     buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     half: { flexGrow: 1, flexBasis: 130, minWidth: 130 },
     stacked: { flexDirection: "column", flexWrap: "nowrap" },
+    fields: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 14,
+      rowGap: 8,
+    },
+    fieldsStacked: { flexDirection: "column", alignItems: "flex-start" },
     unseen: { opacity: 0 },
   }),
 );
