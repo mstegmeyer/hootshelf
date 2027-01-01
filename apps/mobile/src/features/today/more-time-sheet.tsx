@@ -6,21 +6,17 @@ import {
   moreTimeSteps,
   toIsoDate,
 } from "@hootshelf/core";
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native";
 import { listLoans } from "../../data/loans.ts";
 import type { RefusalCode } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
-import { calendarTint } from "../../theme.ts";
-import { useIsDark } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { useLoanRefusal } from "../loans/refusal.ts";
+import { Calendar } from "../shell/calendar.tsx";
 import { feel } from "../shell/feel.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { RefusalText, SheetContent } from "../shell/sheet.tsx";
@@ -34,8 +30,7 @@ const names = {
 
 /** Puts a loan's due day off. */
 export function MoreTimeSheet() {
-  const { t, i18n } = useTranslation(["today", "loans", "common"]);
-  const isDark = useIsDark();
+  const { t } = useTranslation(["today", "loans", "common"]);
   const format = useFormat();
   const today = useToday();
   const refusalMessage = useLoanRefusal("edit");
@@ -99,13 +94,7 @@ export function MoreTimeSheet() {
       }
     >
       {picksDay ? (
-        <DateTimePicker
-          {...picker}
-          display="inline"
-          locale={i18n.resolvedLanguage}
-          accentColor={calendarTint(isDark)}
-          style={styles.calendar}
-        />
+        <Calendar {...picker} />
       ) : (
         <>
           {moreTimeSteps.map((step) => (
@@ -131,8 +120,3 @@ export function MoreTimeSheet() {
     </SheetContent>
   );
 }
-
-const styles = StyleSheet.create({
-  // Only as wide as it is, and so in the middle.
-  calendar: { alignSelf: "center" },
-});

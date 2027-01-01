@@ -8,9 +8,7 @@ import {
   sinceChange,
   toIsoDate,
 } from "@hootshelf/core";
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useFocusEffect } from "expo-router";
 import {
   type ComponentProps,
@@ -32,11 +30,11 @@ import {
 } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
-import { calendarTint } from "../../theme.ts";
-import { themed, useColors, useIsDark, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { type PersonChoice, PersonPicker } from "../contacts/person-picker.tsx";
 import type { CardBox } from "../people/open-loans.ts";
+import { Calendar } from "../shell/calendar.tsx";
 import { DateChip } from "../shell/date-chip.tsx";
 import { FactLine } from "../shell/fact-line.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
@@ -436,21 +434,14 @@ function useLoanDay({ loan, field, onClose }: DayFieldProps) {
 /** Unfolded already: whoever chose the day in the menu wants to pick one. */
 function DayCalendar(props: DayFieldProps) {
   const themedStyle = useThemed(themedStyles);
-  const { t, i18n } = useTranslation(["loans", "common"]);
-  const isDark = useIsDark();
+  const { t } = useTranslation(["loans", "common"]);
   const picker = useLoanDay(props);
   return (
     <>
       <Text style={themedStyle.question}>
         {t(props.field === "since" ? "edit.startedOn" : "edit.endedOn")}
       </Text>
-      <DateTimePicker
-        {...picker}
-        display="inline"
-        locale={i18n.resolvedLanguage}
-        accentColor={calendarTint(isDark)}
-        style={styles.calendar}
-      />
+      <Calendar {...picker} />
       <TextButton label={t("common:form.cancel")} onPress={props.onClose} />
     </>
   );
@@ -475,8 +466,6 @@ const styles = StyleSheet.create({
   wide: { width: "100%" },
   pressed: { opacity: 0.5 },
   details: { alignSelf: "stretch", gap: 8 },
-  // Only as wide as it is, and so in the middle.
-  calendar: { alignSelf: "center" },
   stretch: { alignSelf: "stretch", gap: 8 },
 });
 

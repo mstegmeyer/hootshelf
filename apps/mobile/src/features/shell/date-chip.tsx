@@ -1,15 +1,14 @@
 import { fromIsoDate, toIsoDate } from "@hootshelf/core";
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RefusalCode } from "../../data/queue.ts";
-import { type Colors, calendarTint } from "../../theme.ts";
-import { useColors, useIsDark } from "../../use-colors.ts";
+import type { Colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
 import { showActionMenu } from "./action-menu";
+import { Calendar } from "./calendar.tsx";
 import { FactLine } from "./fact-line.tsx";
 
 /**
@@ -51,9 +50,8 @@ export function DateChip({
   colors?: Colors;
 }) {
   const appColors = useColors();
-  const isDark = useIsDark();
   const colors = given ?? appColors;
-  const { t, i18n } = useTranslation("common");
+  const { t } = useTranslation("common");
   const today = useToday();
   const [isOpen, setOpen] = useState(false);
 
@@ -132,16 +130,7 @@ export function DateChip({
           <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
         )}
       </Pressable>
-      {isOpen && (
-        <DateTimePicker
-          {...picker}
-          display="inline"
-          locale={i18n.resolvedLanguage}
-          themeVariant={given ? "dark" : undefined}
-          accentColor={calendarTint(given !== undefined || isDark)}
-          style={styles.calendar}
-        />
-      )}
+      {isOpen && <Calendar {...picker} isOnRoom={given !== undefined} />}
     </View>
   );
 }
@@ -160,6 +149,4 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.5 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  // Only as wide as the calendar is, and so in the middle.
-  calendar: { alignSelf: "center" },
 });
