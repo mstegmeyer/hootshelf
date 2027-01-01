@@ -6,6 +6,7 @@ export default {
   documentTitle: "{{page}} · {{appName}}",
   nav: {
     today: "Vandaag",
+    find: "Zoeken",
     main: "Hoofdnavigatie",
     library: "Bibliotheek",
     reading: "Lezen",

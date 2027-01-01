@@ -258,7 +258,7 @@ function Covers({ onClearAll }: { onClearAll: () => void }) {
                 {t("books", { count: items.length })}
               </Text>
             )}
-            <LibraryLines />
+            <LibraryLines q={query.q ?? ""} />
           </>
         }
         contentInsetAdjustmentBehavior="automatic"

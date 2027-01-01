@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "today" | "library" | "people" | "journal";
+export type BookTab = "today" | "library" | "people" | "journal" | "find";
 
 /** Where each tab begins; its books open below it, see `bookHref`. */
 export const rootPath: Record<BookTab, string> = {
@@ -11,6 +11,7 @@ export const rootPath: Record<BookTab, string> = {
   library: "/library",
   people: "/people",
   journal: "/journal",
+  find: "/find",
 };
 const tabs = Object.keys(rootPath) as BookTab[];
 
@@ -19,6 +20,7 @@ const chosen: Record<BookTab, string | null> = {
   library: null,
   people: null,
   journal: null,
+  find: null,
 };
 const listeners = new Set<() => void>();
 let paneShown = false;
@@ -40,10 +42,7 @@ let under: BookTab = "library";
 
 /** Told by the tabs where the app is, to know which of them lies under a sheet. */
 export function noteTab(pathname: string) {
-  // More has no books of its own.
-  under = isBelow(pathname, "/more")
-    ? "library"
-    : (tabOwning(pathname) ?? under);
+  under = tabOwning(pathname) ?? under;
 }
 
 /** The tab that the books of a pathname open in. */
@@ -91,7 +90,8 @@ export function openLibrary() {
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
   const tab = tabOfPath(from);
-  if (paneShown) {
+  // Find has no pane: its results open over the full width.
+  if (paneShown && tab !== "find") {
     chooseBook(tab, id);
   } else {
     router.push(bookHref(rootPath[tab], id));

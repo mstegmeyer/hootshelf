@@ -4,6 +4,7 @@ const common = {
   documentTitle: "{{page}} · {{appName}}",
   nav: {
     today: "Today",
+    find: "Find",
     main: "Main",
     library: "Library",
     reading: "Reading",

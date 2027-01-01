@@ -47,6 +47,7 @@ const androidSymbols = {
   "exclamationmark.triangle.fill": "warning",
   target: "track_changes",
   "square.and.arrow.up": "share",
+  "square.and.pencil": "edit",
   "barcode.viewfinder": "barcode_scanner",
   trash: "delete",
   "wifi.slash": "wifi_off",

@@ -4,7 +4,7 @@ import {
   useNavigation,
   usePathname,
 } from "expo-router";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
   Alert,
@@ -17,8 +17,10 @@ import {
   View,
 } from "react-native";
 import { type BookDetail, getBook } from "../../data/library.ts";
+import { noteLookedAt } from "../../data/looked-at.ts";
 import { removeBooks } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
+import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useGenreName } from "../genres/genre-name.ts";
@@ -112,6 +114,7 @@ export function BookPage({
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
+  useEffect(() => noteLookedAt(localDb, id), [id]);
   const ebookUpload = useEbookUpload(id, book?.files ?? []);
   const aboveKeyboard = useAboveKeyboard();
   const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
