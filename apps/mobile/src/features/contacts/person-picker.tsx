@@ -1,14 +1,40 @@
-import { fold, recentPeople } from "@hootshelf/core";
+import {
+  findOptions,
+  fold,
+  maxContactName,
+  recentPeople,
+} from "@hootshelf/core";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextInputInstance,
+  useWindowDimensions,
+  View,
+  type ViewInstance,
+} from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { type ContactItem, listContacts } from "../../data/contacts.ts";
 import { namesakes } from "../../data/people.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { Avatar } from "../people/avatar.tsx";
 import { ChoicePill } from "../shell/choice-pill.tsx";
+import { buttonSpring, Field } from "../shell/form-controls.tsx";
+import { largeTextScale } from "../shell/layout.ts";
 import type { PersonChoice } from "../shell/picker-handover.ts";
-import { usePickSheet } from "../shell/use-pick-sheet.ts";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { useHeld } from "../sync/held.ts";
 
 export type { PersonChoice };
@@ -44,24 +70,37 @@ export function useChosenName(value: PersonChoice | null) {
   return contacts.find((c) => c.id === value.id)?.name;
 }
 
+const facesShown = 7;
+const suggestionsShown = 5;
+const faceSize = 58;
+
 /**
- * Those with the latest loans as pills, and a sheet to find anyone else or
- * add a new name.
+ * Those with the latest loans as faces, then "Someone else", which turns into
+ * a field that suggests names while one types. An empty name is nobody.
  */
 export function PersonPicker({
   label,
   value,
   onChange,
+  hop = 0,
+  chosenRef,
 }: {
   label: string;
   value: PersonChoice | null;
   onChange: (value: PersonChoice) => void;
+  /** Raised to make the faces hop, where one of them has yet to be chosen. */
+  hop?: number;
+  /** Set to where the chosen person stands. */
+  chosenRef?: Ref<ViewInstance>;
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("contacts");
   const contacts = usePeople();
   const labelOf = useChoiceLabel(contacts);
-  const pick = usePickSheet();
+  const isLargeText = useWindowDimensions().fontScale > largeTextScale;
+  const [opened, setOpened] = useState(false);
+  const first = useRef<ViewInstance>(null);
+  const field = useRef<TextInputInstance>(null);
   // A new name that someone already has means that person, as on the server.
   const chosen =
     value &&
@@ -70,58 +109,216 @@ export function PersonPicker({
         ? contact.id === value.id
         : fold(contact.name) === fold(value.name.trim()),
     );
-  const newName = !chosen && value && "name" in value ? value.name : undefined;
+  const faces = recentPeople(contacts, chosen?.id, facesShown).slice(
+    0,
+    facesShown,
+  );
+  const typed = value && "name" in value ? value.name : "";
+  const typing =
+    opened || contacts.length === 0 || (value !== null && "name" in value);
+  const suggested =
+    typed.trim() === ""
+      ? []
+      : findOptions(
+          contacts.map((contact) => ({ ...contact, label: contact.name })),
+          typed,
+        )
+          .filter(({ id }) => id !== chosen?.id)
+          .slice(0, suggestionsShown);
+
+  const choose = (id: string) => {
+    setOpened(false);
+    onChange({ id });
+  };
+
+  useEffect(() => {
+    if (hop === 0) return;
+    const target = first.current ?? field.current;
+    if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+  }, [hop]);
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={styles.picker}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.pills}>
-        {newName !== undefined && (
-          <ChoicePill
-            role="radio"
-            label={newName}
-            selected
-            onPress={() => {}}
-          />
-        )}
-        {recentPeople(contacts, chosen?.id).map((contact) => (
-          <ChoicePill
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={styles.faces}
+      >
+        {faces.map((contact, index) => (
+          <Face
             key={contact.id}
-            role="radio"
+            ref={index === 0 ? first : undefined}
+            pictureRef={contact.id === chosen?.id ? chosenRef : undefined}
+            person={contact}
             label={labelOf(contact)}
             selected={contact.id === chosen?.id}
-            onPress={() => onChange({ id: contact.id })}
+            hop={hop}
+            index={index}
+            wide={isLargeText}
+            onPress={() => choose(contact.id)}
           />
         ))}
-        <ChoicePill
-          label={t(
-            contacts.length > 0 ? "picker.someoneElse" : "picker.newPerson",
-          )}
-          selected={false}
-          adds
-          onPress={() =>
-            pick({
-              kind: "person",
-              title: label,
-              chosenId: chosen?.id,
-              onPick: onChange,
-            })
-          }
-        />
+        {!typing && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("picker.someoneElse")}
+            onPress={() => setOpened(true)}
+            style={[styles.face, isLargeText && styles.wideFace]}
+          >
+            <View style={styles.ring}>
+              <View style={styles.plus}>
+                <PlatformSymbol
+                  name="plus"
+                  size={24}
+                  color={styles.ink.color}
+                />
+              </View>
+            </View>
+            <Text style={styles.name} numberOfLines={2}>
+              {t("picker.someoneElse")}
+            </Text>
+          </Pressable>
+        )}
       </View>
+      {typing && (
+        <View
+          ref={chosen ? undefined : chosenRef}
+          collapsable={false}
+          style={styles.typing}
+        >
+          <Field
+            ref={field}
+            label={t("picker.find")}
+            value={typed}
+            onChangeText={(name) => {
+              setOpened(true);
+              onChange({ name });
+            }}
+            autoFocus={opened}
+            autoCapitalize="words"
+            autoComplete="off"
+            autoCorrect={false}
+            maxLength={maxContactName}
+          />
+          {suggested.length > 0 && (
+            <View style={styles.suggestions}>
+              {suggested.map((contact) => (
+                <ChoicePill
+                  key={contact.id}
+                  label={labelOf(contact)}
+                  selected={false}
+                  onPress={() => choose(contact.id)}
+                />
+              ))}
+            </View>
+          )}
+        </View>
+      )}
     </View>
+  );
+}
+
+function Face({
+  ref,
+  pictureRef,
+  person,
+  label,
+  selected,
+  hop,
+  index,
+  wide,
+  onPress,
+}: {
+  ref?: Ref<ViewInstance>;
+  pictureRef?: Ref<ViewInstance>;
+  person: { id: string; name: string };
+  label: string;
+  selected: boolean;
+  hop: number;
+  index: number;
+  wide: boolean;
+  onPress: () => void;
+}) {
+  const styles = useThemed(themedStyles);
+  const jump = useSharedValue(0);
+  useEffect(() => {
+    if (hop === 0) return;
+    jump.set(
+      withDelay(
+        index * 60,
+        withSequence(
+          withTiming(-9, { duration: 210 }),
+          withTiming(0, { duration: 210 }),
+        ),
+      ),
+    );
+  }, [hop, index, jump]);
+  const motion = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: jump.get() },
+      { scale: withSpring(selected ? 1.08 : 1, buttonSpring) },
+    ],
+  }));
+
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.face, wide && styles.wideFace]}
+    >
+      <Animated.View style={[styles.ring, selected && styles.chosen, motion]}>
+        <View ref={pictureRef} collapsable={false}>
+          <Avatar person={person} size={faceSize} />
+        </View>
+      </Animated.View>
+      <Text style={styles.name} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    picker: { gap: 8 },
     label: {
-      marginBottom: 8,
       fontSize: 13,
       lineHeight: 18,
       fontWeight: "600",
       color: colors.ink,
     },
-    pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    faces: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
+    face: { width: 80, alignItems: "center", gap: 4, paddingVertical: 4 },
+    wideFace: { width: "33.3%" },
+    // 3 thick and 3 away, and there without a colour so that nothing moves.
+    ring: {
+      padding: 3,
+      borderWidth: 3,
+      borderRadius: faceSize,
+      borderColor: "transparent",
+    },
+    chosen: { borderColor: colors.accent },
+    plus: {
+      width: faceSize,
+      height: faceSize,
+      borderRadius: faceSize / 2,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.raised,
+    },
+    ink: { color: colors.ink },
+    name: {
+      fontSize: 15,
+      lineHeight: 20,
+      fontWeight: "500",
+      textAlign: "center",
+      color: colors.ink,
+    },
+    typing: { gap: 8 },
+    suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   }),
 );

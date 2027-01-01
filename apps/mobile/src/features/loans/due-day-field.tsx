@@ -37,7 +37,7 @@ export function DueDayField({
  * Says nothing for a day whose reminder time has passed, nor while nobody has
  * decided on reminders: saving the loan asks about them then.
  */
-function ReminderNote({ dueOn }: { dueOn: string }) {
+export function ReminderNote({ dueOn }: { dueOn: string }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["loans", "scan"]);
   const state = useRemindersState();

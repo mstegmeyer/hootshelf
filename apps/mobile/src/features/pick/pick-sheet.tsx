@@ -17,11 +17,10 @@ import {
 import { useHeld } from "../sync/held.ts";
 import { editGenres } from "../you/open-you.ts";
 import { NamePicker } from "./name-picker.tsx";
-import { PersonList } from "./person-list.tsx";
 import { PlacePicker } from "./place-picker.tsx";
 import { StatusList } from "./status-list.tsx";
 
-/** The `/pick` routes: a place, genre, language, person or status for the opener. */
+/** The `/pick` routes: a place, genre, language or status for the opener. */
 export function PickSheet() {
   const { request: token } = useLocalSearchParams<{ request: string }>();
   const [request] = useState(() => pickRequest(token));
@@ -37,8 +36,6 @@ export function PickSheet() {
       return <GenrePicker request={request} answer={answer} />;
     case "language":
       return <LanguagePicker request={request} answer={answer} />;
-    case "person":
-      return <PersonList request={request} answer={answer} />;
     case "status":
       return <StatusList request={request} answer={answer} />;
     default:

@@ -175,7 +175,6 @@ export default function RootLayout() {
             <Stack.Screen name="edit-loan" options={changeSheet} />
             <Stack.Screen name="more-time" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
-            <Stack.Screen name="lend-book" options={modal} />
             <Stack.Screen
               name="scan"
               // The scanner is dark, with or without the camera.

@@ -44,6 +44,7 @@ export function SheetContent({
   children,
   footer,
   ink,
+  lead,
 }: {
   title: string;
   subtitle?: string;
@@ -51,6 +52,8 @@ export function SheetContent({
   footer: ReactNode;
   /** The title's colour over a ground that is not the app's, as the reader's. */
   ink?: string;
+  /** What stands before the title, such as the book's cover. */
+  lead?: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
   const bottom = useSheetBottom();
@@ -92,14 +95,17 @@ export function SheetContent({
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      <View style={styles.heading}>
-        <Text
-          style={[styles.title, ink !== undefined && { color: ink }]}
-          accessibilityRole="header"
-        >
-          {title}
-        </Text>
-        {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      <View style={lead !== undefined && styles.led}>
+        {lead}
+        <View style={[styles.heading, lead !== undefined && styles.besideLead]}>
+          <Text
+            style={[styles.title, ink !== undefined && { color: ink }]}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+          {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        </View>
       </View>
       {children}
       <View style={styles.footer}>{footer}</View>
@@ -265,6 +271,9 @@ const themedStyles = themed((colors) =>
     },
     footer: { gap: 8 },
     heading: { gap: 4 },
+    // What leaves the lead, as a cover that flies off, passes over what follows.
+    led: { flexDirection: "row", alignItems: "center", gap: 14, zIndex: 1 },
+    besideLead: { flex: 1 },
     title: {
       ...titleFont,
       fontSize: 24,

@@ -36,11 +36,15 @@ export const mostUsed = <T extends { count: number }>(
  */
 export function recentPeople<
   T extends { id: string; lastLoanOn: string | null },
->(people: readonly T[], chosenId: string | undefined): T[] {
-  if (people.length <= recentCount) return [...people];
+>(
+  people: readonly T[],
+  chosenId: string | undefined,
+  count = recentCount,
+): T[] {
+  if (people.length <= count) return [...people];
   const recent = [...people]
     .sort((a, b) => (b.lastLoanOn ?? "").localeCompare(a.lastLoanOn ?? ""))
-    .slice(0, recentCount);
+    .slice(0, count);
   const chosen = people.find((person) => person.id === chosenId);
   return chosen && !recent.includes(chosen) ? [chosen, ...recent] : recent;
 }
