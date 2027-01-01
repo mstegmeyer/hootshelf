@@ -647,97 +647,99 @@ export function AddCard({
         {ownership.kind === "reading-list" && (
           <p className="text-ink-muted text-sm">{t("add:whose.wishHint")}</p>
         )}
-        <details className="group">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-sm [&::-webkit-details-marker]:hidden">
-            {t("add:more.title")}
-            <ChevronDown
-              aria-hidden
-              size={16}
-              className="group-open:rotate-180"
-            />
-          </summary>
-          <div className="flex flex-col gap-4 pt-1">
-            {!file && ownership.kind === "library" && (
-              <CopyFormatPills
-                value={ownership.format}
-                onChange={(format) =>
-                  flow.setOwnership({ ...ownership, format })
-                }
+        {!(file && match) && (
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-sm [&::-webkit-details-marker]:hidden">
+              {t("add:more.title")}
+              <ChevronDown
+                aria-hidden
+                size={16}
+                className="group-open:rotate-180"
               />
-            )}
-            {isNew && candidate && (
-              <>
-                <GenreSelect value={genreId} onChange={setGenreId} />
-                <SeriesField
-                  value={series}
-                  position={position}
-                  suggestion={fromCandidate(candidate).seriesSuggestion}
-                  onChange={(next) => {
-                    setSeries(next);
-                    onTyped(true);
-                  }}
-                  onPositionChange={setPosition}
+            </summary>
+            <div className="flex flex-col gap-4 pt-1">
+              {!file && ownership.kind === "library" && (
+                <CopyFormatPills
+                  value={ownership.format}
+                  onChange={(format) =>
+                    flow.setOwnership({ ...ownership, format })
+                  }
                 />
-              </>
-            )}
-            {canRead && (
-              <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <span id="add-reading">{t("add:more.reading")}</span>
-                <Switch
-                  aria-labelledby="add-reading"
-                  checked={reading}
-                  onCheckedChange={setReading}
-                />
-              </div>
-            )}
-            {!file && ownership.kind === "library" && (
-              <Field
-                label={t("books:copies.note")}
-                value={note}
-                maxLength={500}
-                onChange={(event) => {
-                  setNote(event.target.value);
-                  onTyped(event.target.value !== "");
-                }}
-              />
-            )}
-            {fields && (
-              <>
-                {fields.subtitle}
-                {fields.rest}
-                <div className="flex items-center gap-4">
-                  <CoverButton
-                    badgeClassName="-right-1.5 -bottom-1.5 size-7"
-                    onClick={() => setPicking(true)}
-                  >
-                    <BookCover
-                      id={formId}
-                      title={title}
-                      authors={typed?.authors ?? []}
-                      imageUrl={preview ?? null}
-                      size="small"
-                    />
-                  </CoverButton>
-                  <span className="text-sm">{t("books:form.cover")}</span>
+              )}
+              {isNew && candidate && (
+                <>
+                  <GenreSelect value={genreId} onChange={setGenreId} />
+                  <SeriesField
+                    value={series}
+                    position={position}
+                    suggestion={fromCandidate(candidate).seriesSuggestion}
+                    onChange={(next) => {
+                      setSeries(next);
+                      onTyped(true);
+                    }}
+                    onPositionChange={setPosition}
+                  />
+                </>
+              )}
+              {canRead && (
+                <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                  <span id="add-reading">{t("add:more.reading")}</span>
+                  <Switch
+                    aria-labelledby="add-reading"
+                    checked={reading}
+                    onCheckedChange={setReading}
+                  />
                 </div>
-                <CoverPicker
-                  open={picking}
-                  onOpenChange={setPicking}
-                  isbns={typed?.isbns ?? []}
-                  language={typed?.language ?? null}
-                  title={typed?.title ?? ""}
-                  authors={typed?.authors ?? []}
-                  currentCover={null}
-                  picked={picked}
-                  onUse={(cover) => {
-                    setPicked(cover);
-                    setPicking(false);
+              )}
+              {!file && ownership.kind === "library" && (
+                <Field
+                  label={t("books:copies.note")}
+                  value={note}
+                  maxLength={500}
+                  onChange={(event) => {
+                    setNote(event.target.value);
+                    onTyped(event.target.value !== "");
                   }}
                 />
-              </>
-            )}
-          </div>
-        </details>
+              )}
+              {fields && (
+                <>
+                  {fields.subtitle}
+                  {fields.rest}
+                  <div className="flex items-center gap-4">
+                    <CoverButton
+                      badgeClassName="-right-1.5 -bottom-1.5 size-7"
+                      onClick={() => setPicking(true)}
+                    >
+                      <BookCover
+                        id={formId}
+                        title={title}
+                        authors={typed?.authors ?? []}
+                        imageUrl={preview ?? null}
+                        size="small"
+                      />
+                    </CoverButton>
+                    <span className="text-sm">{t("books:form.cover")}</span>
+                  </div>
+                  <CoverPicker
+                    open={picking}
+                    onOpenChange={setPicking}
+                    isbns={typed?.isbns ?? []}
+                    language={typed?.language ?? null}
+                    title={typed?.title ?? ""}
+                    authors={typed?.authors ?? []}
+                    currentCover={null}
+                    picked={picked}
+                    onUse={(cover) => {
+                      setPicked(cover);
+                      setPicking(false);
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </details>
+        )}
       </div>
       <div
         className="flex flex-col gap-2 border-border border-t p-4"
