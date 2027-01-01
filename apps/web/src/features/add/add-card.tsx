@@ -8,6 +8,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ActionButton, ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -18,12 +19,7 @@ import { useToast } from "../../components/ui/toast";
 import { useAction } from "../../components/ui/use-action";
 import { ApiError } from "../../lib/api";
 import { invalidate } from "../../lib/query-keys";
-import {
-  fromCandidate,
-  keepsStatus,
-  type Made,
-  useAddBook,
-} from "../books/add-book-flow";
+import { fromCandidate, keepsStatus, useAddBook } from "../books/add-book-flow";
 import { BookCover } from "../books/book-cover";
 import { useBookErrorMessage } from "../books/book-form";
 import { CopyFormatPills } from "../books/copy-format";
@@ -37,10 +33,10 @@ import { SeriesField } from "../series/series-picker";
 import { EditionChoice } from "./edition-choice";
 import { PlaceChips } from "./place-chips";
 import { canTakeBack, takeBack } from "./take-back";
+import type { KeepAdding, Result } from "./use-keep-adding";
 
 // A card that was closed and opened again must not send its book twice.
 const sending = new Map<string, Promise<Result>>();
-type Result = { bookId: string; title: string; made: Made; message: string };
 
 /** The one card that adds a found book. */
 export function AddCard({
@@ -49,7 +45,12 @@ export function AddCard({
   onBack,
   onOpenBook,
   onTyped,
+  keep,
+  onKept,
 }: {
+  keep: KeepAdding;
+  /** Sent with "Keep adding": the card has done its work. */
+  onKept: () => void;
   candidate: Candidate;
   /** A wish starts on the wishlist. */
   own?: OwnershipKind;
@@ -107,6 +108,7 @@ export function AddCard({
     own,
     // The switch goes away with a book that is read already.
     start: reading && !keepsStatus(match?.reading ?? null),
+    initial: keep.carried,
     onAdded: () => {},
   });
   const { ownership } = flow;
@@ -125,73 +127,77 @@ export function AddCard({
     added: t(`add:${keys.added}`, values),
   };
 
-  const undo = async ({ bookId, title, made }: Result) => {
+  const remove = async ({ bookId, made }: Result) => {
     const outcome = await takeBack(bookId, made);
     await invalidate(queryClient, "bookAdded");
+    return outcome;
+  };
+  const undo = async (done: Result) => {
+    const outcome = await remove(done);
     if (outcome === "kept") {
-      toast({ message: t("books:remove.stays", { title }) });
+      toast({ message: t("books:remove.stays", { title: done.title }) });
     }
     return outcome;
+  };
+  // The card is gone, so the message at the bottom says it.
+  const tell = (done: Result) =>
+    toast({
+      message: done.message,
+      actions: canTakeBack(done.made)
+        ? [{ label: t("common:action.undo"), onClick: () => void undo(done) }]
+        : undefined,
+    });
+  const refuse = (error: Error) =>
+    toast({ message: errorMessage(error), tone: "error" });
+
+  const key =
+    candidate.isbn13 ??
+    fold([candidate.title, ...candidate.authors].join("\n"));
+  const send = () => {
+    message.current = words.added;
+    const underWay = sending.get(key);
+    const extra = ownership.kind === "library" ? note.trim() : "";
+    const sent =
+      underWay ??
+      flow
+        .send(
+          match
+            ? {
+                kind: "match",
+                match,
+                isbn13: candidate.isbn13,
+                note: extra,
+              }
+            : {
+                kind: "create",
+                note: extra,
+                payload: {
+                  ...fromCandidate(candidate),
+                  seriesSuggestion: undefined,
+                  genreId: genreId || null,
+                  series,
+                  seriesPosition: series ? position : null,
+                },
+                cover: null,
+              },
+        )
+        .then((done) => ({ ...done, message: message.current }));
+    sending.set(key, sent);
+    const free = () => sending.delete(key);
+    sent.then(free, free);
+    return sent;
   };
 
   const add = useAction({
     run: () => {
-      message.current = words.added;
-      const key =
-        candidate.isbn13 ??
-        fold([candidate.title, ...candidate.authors].join("\n"));
-      const underWay = sending.get(key);
-      const extra = ownership.kind === "library" ? note.trim() : "";
-      const sent =
-        underWay ??
-        flow
-          .send(
-            match
-              ? {
-                  kind: "match",
-                  match,
-                  isbn13: candidate.isbn13,
-                  note: extra,
-                }
-              : {
-                  kind: "create",
-                  note: extra,
-                  payload: {
-                    ...fromCandidate(candidate),
-                    seriesSuggestion: undefined,
-                    genreId: genreId || null,
-                    series,
-                    seriesPosition: series ? position : null,
-                  },
-                  cover: null,
-                },
-          )
-          .then((done) => ({ ...done, message: message.current }));
-      sending.set(key, sent);
-      const free = () => sending.delete(key);
+      const sent = send();
       sent.then(
-        async (done) => {
+        (done) => {
           result.current = done;
-          free();
-          if (isShown.current) return;
-          // The card is gone, so the message at the bottom says it.
-          toast({
-            message: done.message,
-            actions: canTakeBack(done.made)
-              ? [
-                  {
-                    label: t("common:action.undo"),
-                    onClick: () => void undo(done),
-                  },
-                ]
-              : undefined,
-          });
+          if (!isShown.current) tell(done);
         },
         (error: Error) => {
-          free();
-          if (!isShown.current) {
-            toast({ message: errorMessage(error), tone: "error" });
-          }
+          if (!isShown.current) refuse(error);
         },
       );
       return sent;
@@ -209,6 +215,36 @@ export function AddCard({
     add.error instanceof ApiError && add.error.code === "isbn_taken"
       ? add.error.details.bookId
       : undefined;
+
+  /** A second click must not go back twice. */
+  const left = useRef(false);
+  const addAndGoOn = () => {
+    if (left.current) return;
+    left.current = true;
+    keep.add(
+      {
+        key,
+        title,
+        authors: candidate.authors,
+        coverId: match?.book.id ?? candidate.isbn13 ?? candidate.title,
+        imageUrl: match?.book.thumbnailUrl ?? candidate.coverPreviewUrl,
+        where: words.done,
+        send,
+        tell,
+        refuse,
+        takeBack: remove,
+        errorMessage,
+      },
+      {
+        kind: ownership.kind,
+        locationId: ownership.locationId,
+        person: ownership.person,
+      },
+    );
+    // Nothing typed is lost, so going back must not ask.
+    flushSync(() => onTyped(false));
+    onKept();
+  };
 
   const takeItBack = useAction({
     run: async () => {
@@ -448,19 +484,36 @@ export function AddCard({
         <FormError>
           {flow.personMissing ? t("books:add.choosePerson") : null}
         </FormError>
-        <ActionButton
-          action={{
-            ...add,
-            press: () => {
-              if (chosen === undefined) {
-                setUnchosen(true);
-                choice.current?.querySelector("input")?.focus();
-              } else if (flow.ready()) add.press();
-            },
-          }}
-          words={{ idle: words.idle, done: words.done }}
-          className="w-full"
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="add-keep"
+            className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+          >
+            <Switch
+              id="add-keep"
+              checked={keep.on}
+              onCheckedChange={keep.setOn}
+            />
+            {t("add:keep.switch")}
+          </label>
+          <ActionButton
+            action={{
+              ...add,
+              press: () => {
+                if (chosen === undefined) {
+                  setUnchosen(true);
+                  choice.current?.querySelector("input")?.focus();
+                  return;
+                }
+                if (!flow.ready()) return;
+                if (keep.on) addAndGoOn();
+                else add.press();
+              },
+            }}
+            words={{ idle: words.idle, done: words.done }}
+            className="flex-1"
+          />
+        </div>
         <ActionReason action={add} />
         {typeof takenBy === "string" && (
           <Button variant="ghost" onClick={() => onOpenBook(takenBy)}>

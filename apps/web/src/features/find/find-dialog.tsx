@@ -36,6 +36,8 @@ import {
 } from "../../components/ui/pick-list";
 import { Ring } from "../../components/ui/ring";
 import { AddCard } from "../add/add-card";
+import { AddedTray } from "../add/added-tray";
+import { type KeepAdding, useKeepAdding } from "../add/use-keep-adding";
 import { BookCover } from "../books/book-cover";
 import type { Candidate } from "../books/queries";
 import type { LibraryItem } from "../library/queries";
@@ -85,6 +87,8 @@ const findButton = () =>
 /** The window "Find or add", above the pages. */
 export function FindProvider({ children }: { children: ReactNode }) {
   const { isOpen, show, close } = useFindEntry();
+  const keep = useKeepAdding(isOpen);
+  const emptyTray = keep.reset;
   const [text, setText] = useState("");
   const [wish, setWish] = useState(false);
   const [lending, setLending] = useState(false);
@@ -108,13 +112,14 @@ export function FindProvider({ children }: { children: ReactNode }) {
         resume.current = null;
         setCard(undefined);
         setTyped(false);
+        emptyTray();
         setText(options.text ?? "");
         setWish(options.wish ?? false);
         openedOn.current = window.location.pathname;
         show();
       },
     }),
-    [show],
+    [show, emptyTray],
   );
 
   const adding = useSearch({ from: "/_app" }).add;
@@ -171,6 +176,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
       {children}
       <Dialog open={isOpen} onOpenChange={(next) => !next && close()}>
         <FindWindow
+          keep={keep}
           dirty={shownCard !== undefined && typed}
           card={shownCard}
           onCard={showCard}
@@ -253,6 +259,7 @@ type Leaving = "page" | "add" | "lend";
 type FindCard = { candidate: Candidate; wish: boolean };
 
 type WindowProps = {
+  keep: KeepAdding;
   dirty: boolean;
   card: FindCard | undefined;
   onCard: (card: FindCard) => void;
@@ -271,6 +278,7 @@ function FindWindow({
   card,
   onCardBack,
   onTyped,
+  keep,
   ...props
 }: WindowProps) {
   const { t } = useTranslation("find");
@@ -298,14 +306,24 @@ function FindWindow({
       dirty={dirty}
     >
       <div className={card ? "hidden" : "contents"}>
-        <Results {...props} field={field} />
+        <Results
+          {...props}
+          field={field}
+          next={keep.on && keep.entries.length > 0}
+        />
       </div>
       {card && (
         <AddCard
           key={card.candidate.isbn13 ?? card.candidate.title}
           candidate={card.candidate}
           own={card.wish ? "reading-list" : undefined}
+          keep={keep}
           onBack={onCardBack}
+          // The results are for the next book.
+          onKept={() => {
+            props.onText("");
+            onCardBack();
+          }}
           onTyped={onTyped}
           onOpenBook={(bookId) => {
             props.onLeave("page");
@@ -317,6 +335,7 @@ function FindWindow({
           }}
         />
       )}
+      <AddedTray tray={keep} field={field} />
       <DiscardQuestion
         open={leaving.status === "blocked"}
         onKeep={() => leaving.reset?.()}
@@ -333,8 +352,10 @@ function Results({
   onLeave,
   onCard,
   field,
+  next,
 }: Pick<WindowProps, "text" | "onText" | "wish" | "onLeave" | "onCard"> & {
   field: React.RefObject<HTMLInputElement | null>;
+  next: boolean;
 }) {
   const { t } = useTranslation([
     "find",
@@ -625,7 +646,7 @@ function Results({
         label={t("find:title")}
         search={{
           label: t("find:title"),
-          placeholder: t("find:field"),
+          placeholder: next ? t("add:keep.next") : t("find:field"),
           value: text,
           onChange: onText,
           inputRef: field,

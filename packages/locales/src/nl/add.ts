@@ -3,6 +3,12 @@ import type { Translation } from "../types.ts";
 const add = {
   back: "Terug naar de resultaten",
   another: "Nog een toevoegen",
+  keep: {
+    switch: "Blijven toevoegen",
+    next: "De volgende: titel of ISBN",
+    tray: "Zojuist toegevoegd",
+    adding: "Toevoegen…",
+  },
   where: {
     here: "Van jou, op {{place}}",
     noPlace: "Van jou, zonder plek",

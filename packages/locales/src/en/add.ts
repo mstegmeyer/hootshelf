@@ -1,6 +1,12 @@
 const add = {
   back: "Back to the results",
   another: "Add another",
+  keep: {
+    switch: "Keep adding",
+    next: "Next one: title or ISBN",
+    tray: "Added just now",
+    adding: "Adding…",
+  },
   where: {
     here: "Yours, on {{place}}",
     noPlace: "Yours, without a place",

@@ -3,6 +3,12 @@ import type { Translation } from "../types.ts";
 const add = {
   back: "Zurück zu den Ergebnissen",
   another: "Weiteres hinzufügen",
+  keep: {
+    switch: "Weiter hinzufügen",
+    next: "Das nächste: Titel oder ISBN",
+    tray: "Gerade hinzugefügt",
+    adding: "Wird hinzugefügt…",
+  },
   where: {
     here: "Deins, in {{place}}",
     noPlace: "Deins, ohne Ort",
