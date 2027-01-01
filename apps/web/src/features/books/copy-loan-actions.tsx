@@ -7,12 +7,14 @@ import { fetchCopyLoanId } from "../loans/queries";
 import { ReturnButton, useReturn } from "../loans/return-button";
 import type { BookDetail, CopyDetail } from "./queries";
 
-/** The return of a lent copy, for its `CopyLoanActions`. */
-export function useCopyReturn(copy: CopyDetail) {
+/** The return of a lent copy of `book`, its title, for its `CopyLoanActions`. */
+export function useCopyReturn(book: string, copy: CopyDetail) {
   const place = useRef<HTMLDivElement>(null);
   const [canUndo, setCanUndo] = useState(false);
   const action = useReturn({
     loanId: () => fetchCopyLoanId(copy.id),
+    book,
+    direction: "lent",
     onReturned: () => setCanUndo(true),
     onOver: () => {
       if (!place.current?.contains(document.activeElement)) {

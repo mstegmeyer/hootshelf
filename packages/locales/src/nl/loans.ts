@@ -56,6 +56,10 @@ export default {
     title: "Markeren als teruggebracht",
     returnedOn: "Teruggebracht op",
     done: "Gemarkeerd als teruggebracht",
+    back: "“{{title}}” is terug",
+    givenBack: "“{{title}}” teruggegeven",
+    allBack: "{{count}} boeken zijn terug",
+    allReturned: "{{count}} boeken teruggegeven",
     undo: "Ongedaan maken",
   },
   lend: {

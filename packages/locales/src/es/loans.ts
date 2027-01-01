@@ -56,6 +56,10 @@ export default {
     title: "Marcar como devuelto",
     returnedOn: "Devuelto el",
     done: "Marcado como devuelto",
+    back: "“{{title}}” ya está de vuelta",
+    givenBack: "“{{title}}” devuelto",
+    allBack: "{{count}} libros ya están de vuelta",
+    allReturned: "{{count}} libros devueltos",
     undo: "Deshacer",
   },
   lend: {

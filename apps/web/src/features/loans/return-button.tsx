@@ -6,7 +6,8 @@ import { ActionButton } from "../../components/ui/action-button";
 import { type Action, useAction } from "../../components/ui/use-action";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { isNotFoundError } from "../../lib/query-client";
-import { refreshLoans } from "./queries";
+import { type Loan, refreshLoans } from "./queries";
+import { offerTogether } from "./returned-together";
 import { useLoanErrorMessage } from "./use-loan-error-message";
 
 /** The loan or its copy is gone, or the copy is lent to somebody else. */
@@ -22,6 +23,8 @@ const isFinal = (error: Error) =>
  */
 export function useReturn({
   loanId,
+  book,
+  direction,
   endedOn,
   onReturned,
   onOver,
@@ -31,6 +34,9 @@ export function useReturn({
    * somebody else has marked it returned meanwhile.
    */
   loanId: () => Promise<string | undefined>;
+  /** The book's title. */
+  book: string;
+  direction: Loan["direction"];
   /** Today, if left out. */
   endedOn?: string;
   onReturned: () => void;
@@ -83,7 +89,23 @@ export function useReturn({
       await refreshLoans(queryClient);
     },
     settled: onOver,
-    gone: t("return.done"),
+    gone: (undo) => {
+      const isLent = direction === "lent";
+      const { all, undo: undoAll } = offerTogether({
+        title: book,
+        isLent,
+        undo,
+      });
+      const count = all.length;
+      const areLent = all.every(({ isLent }) => isLent);
+      return {
+        message:
+          count > 1
+            ? t(areLent ? "return.allBack" : "return.allReturned", { count })
+            : t(isLent ? "return.back" : "return.givenBack", { title: book }),
+        undo: undoAll,
+      };
+    },
     isFinal,
     errorMessage: (error) =>
       isNotFoundError(error) ? t("loanGone") : loanErrorMessage(error),

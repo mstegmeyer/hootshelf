@@ -52,6 +52,10 @@ export default {
     title: "Marquer comme rendu",
     returnedOn: "Rendu le",
     done: "Marqué comme rendu",
+    back: "« {{title}} » est de retour",
+    givenBack: "« {{title}} » rendu",
+    allBack: "{{count}} livres sont de retour",
+    allReturned: "{{count}} livres rendus",
     undo: "Annuler",
   },
   lend: {

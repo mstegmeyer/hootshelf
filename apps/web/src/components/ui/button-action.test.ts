@@ -64,6 +64,25 @@ describe("when the button is gone", () => {
     expect(toasts).toHaveLength(2);
   });
 
+  it("can say it together with others, and takes all of them back", async () => {
+    const undoAll = vi
+      .fn(async (): Promise<unknown> => null)
+      .mockRejectedValueOnce(new Error("offline"));
+    const { action, toasts, pass, clickToast } = setup({
+      gone: () => ({ message: "2 books are back", undo: undoAll }),
+    });
+    action.press();
+    await pass(0);
+    action.leave();
+    expect(toasts).toMatchObject([
+      { message: "2 books are back", undo: { ms: 6000 } },
+    ]);
+    await clickToast();
+    expect(toasts[1]).toMatchObject({ message: "Refused: offline" });
+    await clickToast();
+    expect(undoAll).toHaveBeenCalledTimes(2);
+  });
+
   it("does not offer to try again what was refused for good", async () => {
     const { action, toasts, pass, clickToast } = setup({
       undo: () => Promise.reject(new Error("gone")),

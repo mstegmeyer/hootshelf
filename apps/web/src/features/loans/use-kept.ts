@@ -53,6 +53,8 @@ export function useReturnFromRow(loan: Loan, kept: Kept) {
   const place = useRef<HTMLDivElement>(null);
   const action = useReturn({
     loanId: async () => loan.id,
+    book: loan.book.title,
+    direction: loan.direction,
     onReturned: () => kept.keep(loan),
     onOver: () => {
       const row = place.current?.closest("li, tr");

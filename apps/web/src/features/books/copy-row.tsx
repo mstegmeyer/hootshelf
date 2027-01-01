@@ -27,7 +27,7 @@ export function CopyRow({
   const format = useFormat();
   const [dialog, setDialog] = useState<"returnedOn" | "move">();
   const close = () => setDialog(undefined);
-  const giveBack = useCopyReturn(copy);
+  const giveBack = useCopyReturn(book.title, copy);
   const { heldLabel, mustStay, removeCopy } = useHoldContents(book);
   const held = heldCopy(copy.id);
   const place = copy.location ? (
@@ -106,6 +106,7 @@ export function CopyRow({
           loanId={() => fetchCopyLoanId(copy.id)}
           startedOn={copy.loan.startedOn}
           book={book.title}
+          direction="lent"
           who={t("loans:lentToName", { name: copy.loan.contactName })}
           open={dialog === "returnedOn"}
           onOpenChange={(open) => !open && close()}

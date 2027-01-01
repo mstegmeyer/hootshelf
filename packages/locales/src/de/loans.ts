@@ -56,6 +56,10 @@ export default {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
     done: "Als zurückgegeben markiert",
+    back: "„{{title}}“ ist zurück",
+    givenBack: "„{{title}}“ zurückgegeben",
+    allBack: "{{count}} Bücher sind zurück",
+    allReturned: "{{count}} Bücher zurückgegeben",
     undo: "Rückgängig",
   },
   lend: {
