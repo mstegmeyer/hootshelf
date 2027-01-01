@@ -10,8 +10,9 @@ import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 
 /**
- * The minutes of a sleep timer that is not running, to type or to change in steps. A typed number counts at once, as the iPhone's
- * number pad has no key to finish with.
+ * The minutes of a sleep timer that is not running, to type or to change in
+ * steps. A typed number counts at once, as the iPhone's number pad has no key
+ * to finish with.
  */
 export function SleepMinutes({
   label,
