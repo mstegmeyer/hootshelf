@@ -28,3 +28,12 @@ export function drawnRows<T>(
 ) {
   return known ? rows.filter((row) => known.has(keyOf(row))) : rows;
 }
+
+/** The nearest key after `gone` that `stays`, else the nearest before it. */
+export function rowAfter(keys: string[], gone: string, stays: Set<string>) {
+  const index = keys.indexOf(gone);
+  return (
+    keys.slice(index + 1).find((key) => stays.has(key)) ??
+    keys.slice(0, index).findLast((key) => stays.has(key))
+  );
+}

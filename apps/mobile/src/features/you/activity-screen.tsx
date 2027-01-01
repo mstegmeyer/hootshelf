@@ -47,7 +47,7 @@ import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { lingerMs, useLingering } from "../shell/lingering.ts";
-import { drawnRows } from "../shell/lingering-places.ts";
+import { drawnRows, rowAfter } from "../shell/lingering-places.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
 import { Arc } from "../shell/ring.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -106,25 +106,58 @@ export function ActivityScreen() {
   const [countBefore] = useState(() => getAdded().count);
   const added = useAdded();
   // Opened by itself, such as over the scanner, there is no page to go back to.
-  const isFirst = useNavigation().getState()?.index === 0;
+  const navigation = useNavigation();
+  const isFirst = navigation.getState()?.index === 0;
 
   const elements = useRef(new Map<string, HostInstance>());
   const rowRef: RowRef = (key) => (element) => {
     if (element) elements.current.set(key, element);
     else elements.current.delete(key);
   };
+  const emptyText = useRef<HostInstance>(null);
   // What was pressed goes, and with it the screen reader's place.
-  const focusAfter = (key: string) => {
-    const index = rows.findIndex((row) => keyOf(row) === key);
-    const next = rows[index + 1] ?? rows[index - 1];
-    if (!next) return;
+  const focusAfter = (before: Row[], key: string) => {
+    const keys = before.map(keyOf);
+    const next = rowAfter(
+      keys,
+      key,
+      new Set(keys.filter((other) => other !== key)),
+    );
     setTimeout(() => {
-      const element = elements.current.get(keyOf(next));
+      const element = next ? elements.current.get(next) : emptyText.current;
       if (element) {
         AccessibilityInfo.sendAccessibilityEvent(element, "focus");
       }
     }, lingerMs + 50);
   };
+
+  // A scan goes when its time to undo has run out, or on the sheet that adds
+  // it, which covers this page: then the place moves once this is in front.
+  const rowsBefore = useRef(rows);
+  const whenInFront = useRef<() => void>(null);
+  useEffect(() => {
+    const before = rowsBefore.current;
+    rowsBefore.current = rows;
+    const now = new Set(rows.map(keyOf));
+    const finished = before.findLast(
+      (row) => row.kind === "toAdd" && !now.has(keyOf(row)),
+    );
+    if (!finished) return;
+    const stayed = before.filter(
+      (row) => row === finished || now.has(keyOf(row)),
+    );
+    const move = () => focusAfter(stayed, keyOf(finished));
+    if (navigation.isFocused()) move();
+    else whenInFront.current = move;
+  });
+  useEffect(
+    () =>
+      navigation.addListener("focus", () => {
+        whenInFront.current?.();
+        whenInFront.current = null;
+      }),
+    [navigation],
+  );
 
   return (
     <>
@@ -147,7 +180,11 @@ export function ActivityScreen() {
         {added.count > countBefore && added.message && (
           <Text style={styles.added}>{added.message}</Text>
         )}
-        {shown.length === 0 && <NoneBox text={t("activity.empty")} />}
+        {shown.length === 0 && (
+          <View ref={emptyText} accessible>
+            <NoneBox text={t("activity.empty")} />
+          </View>
+        )}
         {shown.map(({ item, gone }, index) => {
           const key = keyOf(item);
           const heading = sections[item.kind];
@@ -175,7 +212,7 @@ export function ActivityScreen() {
                   row={item}
                   reachable={reachable}
                   nameRef={rowRef(key)}
-                  onDone={() => focusAfter(key)}
+                  onDone={() => focusAfter(rows, key)}
                 />
               </View>
             </View>
@@ -444,6 +481,7 @@ function Scan({
       held={scanKey(entry.seq)}
       label={t("activity.removed", { name })}
       nameRef={undoFocus}
+      undoRef={nameRef}
       slimStyle={styles.slim}
     >
       <Card
