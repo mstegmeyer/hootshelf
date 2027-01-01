@@ -276,8 +276,13 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.accentTint,
     },
     pressed: { opacity: 0.6 },
-    lineText: { fontSize: 16, lineHeight: 25, color: colors.inkNav },
-    currentText: { color: colors.ink },
+    lineText: {
+      fontFamily: fonts.passage,
+      fontSize: 22,
+      lineHeight: 30,
+      color: colors.inkNav,
+    },
+    currentText: { fontFamily: fonts.title, color: colors.ink },
     end: {
       marginHorizontal: 12,
       marginTop: 12,
