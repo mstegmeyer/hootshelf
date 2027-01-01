@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { type AddressInfo, createServer, type Server } from "node:net";
-import type { Frame, Page } from "@playwright/test";
+import type { Frame, Locator, Page } from "@playwright/test";
 import { buildEpub, image } from "../../apps/server/src/test/epub.ts";
 import { addFile, createBook } from "../catalogue.ts";
 import { expect, setupAdmin, test } from "../fixtures.ts";
@@ -256,10 +256,11 @@ test("a finished book is read again from the reader", async ({ page }) => {
   await finishBook(page.request, bookId, null);
   await page.goto(`/read/${fileId}`);
 
-  const more = page.getByRole("button", { name: "More" });
-  await more.click();
-  await page.getByRole("menuitem", { name: "Read again" }).click();
-  await expect(more).toBeHidden();
+  const again = page.getByRole("button", { name: "Read again" });
+  await againSlowly(page, again);
+  await expect(again).toBeHidden();
+  // Not left on the page's body.
+  await expect(page.getByRole("button", { name: "Contents" })).toBeFocused();
 
   await page.goto(`/books/${bookId}`);
   await expect(page.getByText("Read once before")).toBeVisible();
@@ -275,8 +276,7 @@ test("reading a finished book again starts at its beginning", async ({
   const progress = page.getByTestId("reader-progress");
   await expect(progress).toHaveText(/^Page [6-9]\d of 100$/);
 
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Read again" }).click();
+  await page.getByRole("button", { name: "Read again" }).click();
 
   await expect(progress).toHaveText("Page 1 of 100");
   await expect(
@@ -291,10 +291,82 @@ test("an abandoned book is picked up again from the reader", async ({
   await setStatus(page.request, bookId, "abandoned");
   await page.goto(`/read/${fileId}`);
 
-  const more = page.getByRole("button", { name: "More" });
-  await more.click();
-  await page.getByRole("menuitem", { name: "Pick up again" }).click();
-  await expect(more).toBeHidden();
+  const pickUp = page.getByRole("button", { name: "Pick up again" });
+  await againSlowly(page, pickUp);
+  await expect(pickUp).toBeHidden();
+  await expect(page.getByRole("button", { name: "Contents" })).toBeFocused();
+});
+
+/** Presses `button` while the server takes its time, which shows the ring. */
+async function againSlowly(page: Page, button: Locator) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/v1/reading/books/*", async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.fallback();
+  });
+  // By key, since a click in Safari gives a button no focus to keep.
+  await button.press("Enter");
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await expect(button.locator("svg.animate-ring-turn")).toBeVisible();
+  await expect(button).toBeFocused();
+  answer();
+}
+
+test("the last page offers to finish the book, once", async ({ page }) => {
+  const { bookId, fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.97);
+  await page.goto(`/read/${fileId}`);
+  const offer = page.getByText("You reached the last page.");
+  const next = page.getByRole("button", { name: "Next page" });
+  await expect(page.getByTestId("reader-progress")).toBeVisible();
+  await expect(async () => {
+    await next.click();
+    await expect(offer).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+  // The last screen's number is that of its first page.
+  const last = (await page.getByTestId("reader-progress").textContent()) ?? "";
+
+  // The reader ignores a turn while it is still turning, and a reload may
+  // open a screen before the last one.
+  const toLast = () =>
+    expect(async () => {
+      const progress = page.getByTestId("reader-progress");
+      if ((await progress.textContent()) !== last) await next.click();
+      await expect(progress).toHaveText(last, { timeout: 1000 });
+    }).toPass();
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(offer).toBeHidden();
+  const back = page.getByRole("button", { name: "Previous page" });
+  await expect(async () => {
+    await back.click();
+    await expect(page.getByTestId("reader-progress")).not.toHaveText(last, {
+      timeout: 1000,
+    });
+  }).toPass();
+  await toLast();
+  await expect(offer).toBeHidden();
+
+  // Also not after a reload.
+  await page.reload();
+  await toLast();
+  await expect(offer).toBeHidden();
+
+  // A new read-through gets its own.
+  await finishBook(page.request, bookId, null);
+  await setStatus(page.request, bookId, "reading");
+  await page.reload();
+  await toLast();
+  await expect(offer).toBeVisible();
+  await page.getByRole("button", { name: "Finish the book" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/read/${fileId}`));
+  await page.goto(`/books/${bookId}`);
+  await expect(page.getByText("Read once before")).toBeVisible();
 });
 
 test("a place that cannot be loaded is not replaced by page 1", async ({

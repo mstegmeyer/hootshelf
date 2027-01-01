@@ -5,6 +5,7 @@ import {
   type HighlightColour,
   highlightColours,
   highlightTints,
+  isAtEnd,
   isOnPage,
   markPlace,
   type PositionMark,
@@ -25,22 +26,17 @@ import {
   ChevronRight,
   List,
   Minus,
-  MoreHorizontal,
   Plus,
+  RotateCcw,
   Search,
   Type,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { Segmented } from "../../components/ui/segmented";
 import { useToast } from "../../components/ui/toast";
 import { ApiError, api, unwrap } from "../../lib/api";
@@ -48,6 +44,7 @@ import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
 import { EdgeColor } from "../../lib/room";
+import { useErrorMessage } from "../../lib/use-error-message";
 import { MarkList } from "../marks/mark-list";
 import type { Mark } from "../marks/marks";
 import { NoteField } from "../marks/note-field";
@@ -60,6 +57,7 @@ import {
   ignoreUnlessUnauthorized,
   shouldLogProgress,
 } from "../reading/tracking";
+import { useFinish } from "../reading/use-finish";
 import type { BookHit } from "./book-search";
 import {
   type Box,
@@ -88,6 +86,7 @@ import {
 } from "./settings";
 import { sliderScale } from "./slider-scale";
 import { useBookSearch } from "./use-book-search";
+import { useFinishOffer } from "./use-finish-offer";
 
 const saveDebounceMs = 600;
 const progressDebounceMs = 1200;
@@ -137,7 +136,7 @@ const sameScreen = (
 ) => a?.href === b.href && a.progression === b.progression;
 
 export function ReaderPage() {
-  const { t } = useTranslation(["reader", "common", "marks"]);
+  const { t } = useTranslation(["reader", "common", "marks", "reading"]);
   const { fileId } = useParams({ from: "/_app/read/$fileId" });
   const { mark: openMark } = useSearch({ from: "/_app/read/$fileId" });
   const navigate = useNavigate();
@@ -474,15 +473,50 @@ export function ReaderPage() {
     }
   };
 
-  // Held here and not in the menu, which is gone before the start has succeeded.
+  // Held here and not in the button, which is gone before the start has succeeded.
   const start = useStartReading(bookId ?? "");
-  const startFromMenu = () => {
+  const startsAgain = readingStatus === "read" || readingStatus === "abandoned";
+  const pressedStart = useRef(false);
+  const contentsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (startsAgain || !pressedStart.current) return;
+    pressedStart.current = false;
+    // The pressed button has gone with the focus.
+    if (document.activeElement === document.body) {
+      contentsButton.current?.focus();
+    }
+  }, [startsAgain]);
+  const startAgain = () => {
+    pressedStart.current = true;
     const finished = readingStatus === "read";
     start.mutate(undefined, {
       onSuccess: () => {
         if (finished) void jump((engine) => engine.goToFraction(0));
       },
     });
+  };
+
+  const current = readingQuery.data?.current;
+  const offer = useFinishOffer(
+    bookId,
+    current ?? null,
+    place !== null && isAtEnd(place),
+  );
+  const finish = useFinish();
+  const errorMessage = useErrorMessage();
+  const finishBook = (title: string) => {
+    if (!bookId || !current) return;
+    // Finishing logs the last page itself.
+    clearTimeout(progressTimer.current);
+    pendingPage.current = null;
+    flushPosition();
+    finish.mutate(
+      { book: { id: bookId, title }, before: current },
+      {
+        onError: (error) =>
+          toast({ message: errorMessage(error), tone: "error" }),
+      },
+    );
   };
 
   const chooseHit = (hit: BookHit) => {
@@ -798,6 +832,7 @@ export function ReaderPage() {
             />
           </button>
           <button
+            ref={contentsButton}
             type="button"
             onClick={() => {
               setPopover(null);
@@ -830,14 +865,28 @@ export function ReaderPage() {
           >
             <Type aria-hidden size={20} />
           </button>
-          {bookId &&
-            (readingStatus === "read" || readingStatus === "abandoned") && (
-              <StartMenu
-                status={readingStatus}
-                pending={start.isPending}
-                onStart={startFromMenu}
-              />
-            )}
+          {bookId && startsAgain && (
+            <Button
+              variant="ghost"
+              size="small"
+              pending={start.isPending}
+              onClick={startAgain}
+              title={
+                readingStatus === "read"
+                  ? t("readAgain")
+                  : t("reading:abandoned.pickUp")
+              }
+              className="max-sm:px-2"
+              style={{ color: palette.ink }}
+            >
+              <RotateCcw aria-hidden size={18} />
+              <span className="max-sm:sr-only">
+                {readingStatus === "read"
+                  ? t("readAgain")
+                  : t("reading:abandoned.pickUp")}
+              </span>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -966,10 +1015,47 @@ export function ReaderPage() {
           color: palette.muted,
         }}
       >
-        <span className="min-w-0 max-w-1/3 shrink-0 truncate">
+        {/* In the slider's place, so that no text of the last page is covered. */}
+        {offer.shown && (
+          <div
+            className="flex min-w-0 flex-1 items-center gap-2"
+            style={{ color: palette.ink }}
+          >
+            <p role="status" className="min-w-0 font-semibold leading-tight">
+              {t("lastPage")}
+            </p>
+            <Button
+              size="small"
+              className="h-8 min-h-0 shrink-0 text-xs"
+              style={{
+                backgroundColor: palette.accent,
+                color: palette.page,
+              }}
+              pending={finish.isPending}
+              onClick={() => finishBook(info?.title ?? "")}
+            >
+              {t("finishBook")}
+            </Button>
+            <button
+              type="button"
+              onClick={offer.dismiss}
+              aria-label={t("close")}
+              title={t("close")}
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:opacity-75"
+            >
+              <X aria-hidden size={18} />
+            </button>
+          </div>
+        )}
+        <span
+          className={cn(
+            "min-w-0 max-w-1/3 shrink-0 truncate",
+            offer.shown && "hidden",
+          )}
+        >
           {activeChapter?.title ?? ""}
         </span>
-        {place && (
+        {place && !offer.shown && (
           <PageSlider
             value={aim ?? sliderScale(pageCount).valueAt(place.start)}
             pageCount={pageCount}
@@ -981,7 +1067,10 @@ export function ReaderPage() {
           />
         )}
         <span
-          className="ml-auto shrink-0 tabular-nums"
+          className={cn(
+            "ml-auto shrink-0 tabular-nums",
+            offer.shown && "max-sm:sr-only",
+          )}
           data-testid="reader-progress"
         >
           {progressLabel}
@@ -1229,33 +1318,5 @@ export function ReaderPage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function StartMenu({
-  status,
-  pending,
-  onStart,
-}: {
-  status: "read" | "abandoned";
-  pending: boolean;
-  onStart: () => void;
-}) {
-  const { t } = useTranslation(["reader", "reading"]);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t("more")}
-        title={t("more")}
-        className="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-opacity hover:opacity-75"
-      >
-        <MoreHorizontal aria-hidden size={20} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={pending} onSelect={onStart}>
-          {status === "read" ? t("readAgain") : t("reading:abandoned.pickUp")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
