@@ -114,7 +114,7 @@ export function LoanRow({
           buttons have the whole width below, and the cover goes up. */}
       <div
         {...place}
-        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-start gap-x-2.5"
+        className="grid @min-[38rem]:grid-cols-[minmax(0,1fr)_auto_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-2.5"
       >
         <div className="@max-[38rem]:col-start-2 @max-[38rem]:row-start-1 @min-[38rem]:col-start-1 @min-[38rem]:row-start-1 @min-[38rem]:pr-2.5">
           <p className="text-ink-muted [overflow-wrap:anywhere]">
@@ -151,7 +151,7 @@ export function LoanRow({
         <div className="@max-[38rem]:-ml-(--beside-avatar,0px) @min-[38rem]:contents col-span-full row-start-3 flex flex-wrap items-start gap-2 pt-3">
           <div
             className={cn(
-              "@min-[38rem]:col-start-3 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1 flex min-w-0 flex-col items-start @min-[38rem]:self-center",
+              "@min-[38rem]:col-start-3 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1 flex @min-[38rem]:min-h-[75px] min-w-0 flex-col items-start @min-[38rem]:justify-center @min-[38rem]:self-center",
               besideName,
             )}
           >

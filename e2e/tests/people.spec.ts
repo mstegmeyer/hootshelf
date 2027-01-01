@@ -579,6 +579,24 @@ test("a short sentence stands right under the name", async ({ page }) => {
   expect(gap).toBeLessThanOrEqual(8);
 });
 
+test("the buttons of each row stand in one line", async ({ page }) => {
+  await setupAdmin(page);
+  await lend(page, "Dune", { name: "Lena" });
+  await lend(page, "Momo", { name: "Lena" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/people");
+  const lenas = block(page, "Lena");
+  const middle = async (name: string) => {
+    const box = await button(lenas, name).boundingBox();
+    return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  };
+  for (const book of ["Dune", "Momo"])
+    expect(await middle(`It's back: ${book}`)).toBeCloseTo(
+      await middle(`More for ${book}, lent to Lena`),
+      0,
+    );
+});
+
 test("the page's head leads to lending a book and to adding one that is borrowed", async ({
   page,
 }) => {
