@@ -2,12 +2,13 @@ import { formatPath } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type HostInstance, StyleSheet, Text } from "react-native";
+import { type HostInstance, Pressable, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { showShelfAt } from "../library/library-view.ts";
 import { ReturnButton } from "../loans/return-button.tsx";
 import { showActionMenu } from "../shell/action-menu";
 import { RowButton } from "../shell/form-controls.tsx";
@@ -132,9 +133,10 @@ export function CopyRow({
                 })}
               </StatusLine>
             ) : copy.location ? (
-              <StatusLine icon="location" style={rowStyles.rowDetail}>
-                {formatPath(copy.location.path)}
-              </StatusLine>
+              <PlaceLine
+                locationId={copy.location.id}
+                path={formatPath(copy.location.path)}
+              />
             ) : (
               <Text style={rowStyles.rowDetail}>{t("copies.noLocation")}</Text>
             )}
@@ -181,3 +183,23 @@ const themedStyles = themed((colors) =>
     },
   }),
 );
+
+/** Where a copy stands, which opens the shelves there. */
+function PlaceLine({ locationId, path }: { locationId: string; path: string }) {
+  const rowStyles = useThemed(rowStylesThemed);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      hitSlop={{ top: 12, bottom: 12 }}
+      onPress={() => {
+        showShelfAt(locationId);
+        router.dismissTo("/");
+      }}
+      style={({ pressed }) => pressed && { opacity: 0.5 }}
+    >
+      <StatusLine icon="location" style={rowStyles.rowDetail}>
+        {path}
+      </StatusLine>
+    </Pressable>
+  );
+}

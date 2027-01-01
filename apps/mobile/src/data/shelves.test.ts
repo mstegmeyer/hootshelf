@@ -6,6 +6,7 @@ import { applyPull } from "./pull.ts";
 import { copy, type LocalDb, location } from "./schema.ts";
 import { finishCheck, startCheck } from "./shelf-check.ts";
 import {
+  copiesAt,
   listShelves,
   type ShelfCopy,
   type Shelves,
@@ -171,6 +172,17 @@ describe("the shelves of a household", () => {
   });
 });
 
+test("leave out a place that is about to go", () => {
+  const db = localCopy();
+  applyPull(db, largeLibrary(6));
+  const [first] = listShelves(db, "user-1", today).rooms;
+  const going = new Set([first?.locationId ?? ""]);
+  const left = listShelves(db, "user-1", today, { going }).rooms;
+  expect(left.map(({ locationId }) => locationId)).not.toContain(
+    first?.locationId,
+  );
+});
+
 describe("rooms", () => {
   const withPlaces = (places: [id: string, parentId: string | null][]) => {
     const db = localCopy();
@@ -199,6 +211,7 @@ describe("rooms", () => {
       ["Study", "Home"],
     ]);
     expect(rooms(db)).toEqual(["Living room", "Study"]);
+    expect(listShelves(db, "user-1", today).homeId).toBe("Home");
   });
 
   test("end with the home itself when a book is only somewhere in it", () => {
@@ -251,11 +264,23 @@ test("a copy stands at a place until it is moved or goes", () => {
   expect(standsAt(db, id, "study")).toBe(false);
 });
 
+test("a copy stands at no place, and the copies at one are listed", () => {
+  const db = localCopy();
+  applyPull(db, largeLibrary(6));
+  const id = db.select().from(copy).all()[0]?.id ?? "";
+  db.update(copy).set({ locationId: null }).run();
+  expect(standsAt(db, id, null)).toBe(true);
+  db.update(copy).set({ locationId: "x" }).where(eq(copy.id, id)).run();
+  expect(standsAt(db, id, null)).toBe(false);
+  expect(copiesAt(db, "x")).toEqual([id]);
+});
+
 test("a copy without books and places has nothing to show", () => {
   expect(listShelves(localCopy(), "x", today)).toEqual({
     rooms: [],
     withoutPlace: [],
     onDevices: [],
+    homeId: null,
   });
 });
 

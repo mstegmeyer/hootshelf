@@ -15,6 +15,7 @@ export function PlaceTree({
   search,
   unfolded = false,
   onChoose,
+  onUnfold,
 }: {
   places: readonly (TreePlace & { detail?: string })[];
   value: string | null | undefined;
@@ -22,6 +23,8 @@ export function PlaceTree({
   /** Whether everything is open at first, not only the way to the chosen one. */
   unfolded?: boolean;
   onChoose: (id: string) => void;
+  /** Told the place whose contents were shown last, or null once it is shut. */
+  onUnfold?: (id: string | null) => void;
 }) {
   const { t } = useTranslation("locations");
   const [open, setOpen] = useState(() =>
@@ -29,8 +32,10 @@ export function PlaceTree({
   );
   const toggle = (id: string) => {
     const next = new Set(open);
-    if (!next.delete(id)) next.add(id);
+    const opens = !next.delete(id);
+    if (opens) next.add(id);
     setOpen(next);
+    onUnfold?.(opens ? id : null);
   };
 
   const rows = placeRows(places, open, search);

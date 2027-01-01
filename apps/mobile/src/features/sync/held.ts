@@ -26,6 +26,7 @@ export type HeldKind =
   | "entry"
   | "genre"
   | "series"
+  | "place"
   | "transcript"
   | "wishlistLink"
   /** A book scanned offline. */

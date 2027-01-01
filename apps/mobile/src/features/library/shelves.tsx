@@ -1,19 +1,20 @@
-import { actionTimes, formatPath } from "@hootshelf/core";
-import { FlashList } from "@shopify/flash-list";
-import { router } from "expo-router";
-import { type ReactElement, useSyncExternalStore } from "react";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { loadLocations, pathsOf } from "../../data/locations.ts";
-import { moveCopies } from "../../data/queue.ts";
 import { listChecks } from "../../data/shelf-check.ts";
 import {
   listShelves,
   type ShelfCopy,
   type SpineBook,
-  standsAt,
 } from "../../data/shelves.ts";
-import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
@@ -24,23 +25,29 @@ import { useSession } from "../session/session.ts";
 import { useCard } from "../shell/card.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { useChosenBook } from "../shell/chosen-book.ts";
-import { PrimaryButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
+import { MoreButton } from "../shell/more-button.tsx";
 import { useIsBeside } from "../shell/pane-width.tsx";
-import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { heldDeletions } from "../sync/held.ts";
 import { usePullToRefresh, useServerReachable } from "../sync/refresh.ts";
-import { saveChange } from "../sync/save-change.ts";
 import { CoverStand, StandingCover } from "./cover-stand.tsx";
 import { useLibraryQuery } from "./library-query.ts";
-import { toggleRoom, useFoldedRooms } from "./library-view.ts";
+import {
+  shelfShown,
+  toggleRoom,
+  useAskedShelf,
+  useFoldedRooms,
+} from "./library-view.ts";
 import { LibraryViewSwitch } from "./library-view-switch.tsx";
+import { AddPlace, PlaceName } from "./place-name.tsx";
 import { type ShelfItem, shelfItems } from "./shelf-items.ts";
+import { useShelfMenus } from "./shelf-menu.ts";
 import { ShelfRow } from "./shelf-row.tsx";
+import { useMoveCopies } from "./use-move-copies.ts";
 
-const shelfKinds = ["book:", "copy:", "file:"];
+const shelfKinds = ["book:", "copy:", "file:", "place:"];
 
 /** The ids of what is about to go, as a text that changes only with them. */
 const goingFromShelves = () =>
@@ -79,7 +86,11 @@ export function Shelves({
   const checks = useLocalData(listChecks);
   const chosen = useChosenBook("library");
   const shownBook = useIsBeside() ? chosen : null;
-  const putAway = usePutAway();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const menus = useShelfMenus(setRenaming);
+  const move = useMoveShelved();
+  const { t } = useTranslation(["library", "places"]);
+  const list = useRef<FlashListRef<ShelfItem>>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
   const { inset, scroll } = usePageEnd();
 
@@ -90,16 +101,35 @@ export function Shelves({
         shelves,
         folded,
         checks.map(({ locationId }) => locationId),
+        true,
       );
   const withoutPlaces = !searching && shelves.rooms.length === 0;
+
+  const asked = useAskedShelf();
+  useEffect(() => {
+    if (asked === null) return;
+    const room = shelves.rooms.find((each) =>
+      each.shelves.some(({ locationId }) => locationId === asked),
+    );
+    if (room && folded.has(room.locationId)) {
+      toggleRoom(room.locationId);
+      return;
+    }
+    const index = items.findIndex(
+      (item) => item.type === "shelf" && item.shelf.locationId === asked,
+    );
+    if (index >= 0) list.current?.scrollToIndex({ index, animated: false });
+    shelfShown();
+  });
 
   return (
     <FlashList
       {...scroll}
+      ref={list}
       data={items}
       keyExtractor={(item) => item.key}
       getItemType={(item) => item.type}
-      extraData={{ checks, shownBook, search }}
+      extraData={{ checks, shownBook, search, renaming }}
       renderItem={({ item }) => {
         switch (item.type) {
           case "room":
@@ -110,6 +140,16 @@ export function Shelves({
                 onFold={
                   searching ? undefined : () => toggleRoom(item.room.locationId)
                 }
+                field={
+                  renaming === item.room.locationId && (
+                    <PlaceName
+                      locationId={item.room.locationId}
+                      name={item.room.name}
+                      onDone={() => setRenaming(null)}
+                    />
+                  )
+                }
+                onMenu={() => menus.room(item.room)}
               />
             );
           case "shelf":
@@ -125,7 +165,32 @@ export function Shelves({
                 )}
                 search={search}
                 shownBook={shownBook}
+                renaming={
+                  !item.shelf.loose && renaming === item.shelf.locationId
+                }
+                onRenamed={() => setRenaming(null)}
+                onMenu={(title) => menus.shelf(item.shelf, title)}
+                onMove={(copy) => move(copy, item.shelf.locationId)}
               />
+            );
+          case "addShelf":
+            return (
+              <AddPlace
+                // A row that is used again would keep what was typed.
+                key={item.key}
+                label={t("places:addShelf")}
+                parentId={item.room.locationId}
+              />
+            );
+          case "addRoom":
+            return (
+              <View style={styles.addRoom}>
+                <AddPlace
+                  label={t("places:addRoom")}
+                  parentId={shelves.homeId}
+                />
+                <NeedsServer />
+              </View>
             );
           case "stand":
             return <StandHeading item={item} searching={searching} />;
@@ -137,7 +202,7 @@ export function Shelves({
                 keyOf={(copy) => copy.copyId}
                 renderItem={(copy) => (
                   <StandingCover book={copy.book} lent={copy.lent}>
-                    <PutAway copy={copy} onPress={() => putAway(copy)} />
+                    <PutAway copy={copy} onPress={() => move(copy, null)} />
                   </StandingCover>
                 )}
               />
@@ -160,7 +225,7 @@ export function Shelves({
       ListHeaderComponent={
         <View style={styles.head}>
           <LibraryViewSwitch />
-          {withoutPlaces && items.length > 0 && <NoPlaces />}
+          {withoutPlaces && <NoPlaces />}
         </View>
       }
       ListEmptyComponent={searching ? nothingFound : emptyLibrary}
@@ -169,6 +234,9 @@ export function Shelves({
       maintainVisibleContentPosition={{ disabled: true }}
       contentContainerStyle={{ paddingBottom: 24 + inset }}
       keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      // Or the keyboard would cover a field near the end of the page.
+      automaticallyAdjustKeyboardInsets
       refreshing={refreshing}
       onRefresh={onRefresh}
     />
@@ -180,24 +248,35 @@ function RoomHeading({
   name,
   open,
   onFold,
+  field,
+  onMenu,
 }: {
   name: string;
   open: boolean;
   /** Not while searching, when every room with a match is open. */
   onFold: (() => void) | undefined;
+  /** Its name as a field, while it is renamed. */
+  field?: ReactNode;
+  /** Not for the headings that are no room. */
+  onMenu?: () => void;
 }) {
   const styles = useThemed(themedStyles);
+  const { t } = useTranslation("locations");
+  if (field) return <View style={styles.room}>{field}</View>;
   return (
-    <Pressable
-      accessibilityRole={onFold ? "button" : "header"}
-      accessibilityState={onFold && { expanded: open }}
-      disabled={!onFold}
-      onPress={onFold}
-      style={({ pressed }) => [styles.room, pressed && styles.pressed]}
-    >
-      <Text style={styles.roomName}>{name}</Text>
-      {onFold && <Chevron direction={open ? "down" : "right"} />}
-    </Pressable>
+    <View style={styles.room}>
+      <Pressable
+        accessibilityRole={onFold ? "button" : "header"}
+        accessibilityState={onFold && { expanded: open }}
+        disabled={!onFold}
+        onPress={onFold}
+        style={({ pressed }) => [styles.fold, pressed && styles.pressed]}
+      >
+        <Text style={styles.roomName}>{name}</Text>
+        {onFold && <Chevron direction={open ? "down" : "right"} />}
+      </Pressable>
+      {onMenu && <MoreButton label={t("menu", { name })} onPress={onMenu} />}
+    </View>
   );
 }
 
@@ -218,42 +297,21 @@ function StandHeading({
   );
 }
 
-/** Asks where a copy stands and puts it there. */
-function usePutAway() {
-  const { t } = useTranslation(["shelf-check", "common"]);
+/** Asks where a copy goes and puts it there. */
+function useMoveShelved() {
+  const { t } = useTranslation(["places", "library", "shelf-check"]);
   const pick = usePickSheet();
-  const move = (copyId: string, locationId: string | null) => {
-    const refused = saveChange((db, actor) =>
-      moveCopies(db, actor, [{ copyId, locationId }]),
-    );
-    if (refused) {
-      showSnackbar({ message: t("common:errors.generic"), tone: "error" });
-    }
-    return !refused;
-  };
+  const moveCopies = useMoveCopies();
 
-  return ({ copyId, book }: ShelfCopy) =>
+  return ({ copyId, book }: ShelfCopy, from: string | null) =>
     pick({
       kind: "place",
-      title: t("where"),
+      title: from === null ? t("shelf-check:where") : t("moveTo"),
       subtitle: book.title,
-      value: null,
+      value: from,
+      noneLabel: from === null ? undefined : t("library:shelves.withoutPlace"),
       allowNew: true,
-      onPick: (locationId) => {
-        if (!locationId || !move(copyId, locationId)) return;
-        const path = pathsOf(loadLocations(localDb)).get(locationId) ?? [];
-        showSnackbar({
-          message: t("moved", { place: formatPath(path) }),
-          undoMs: actionTimes.undo,
-          action: {
-            label: t("common:action.undo"),
-            onPress: () => {
-              // Not when somebody has put it elsewhere in the meantime.
-              if (standsAt(localDb, copyId, locationId)) move(copyId, null);
-            },
-          },
-        });
-      },
+      onPick: (to) => moveCopies([{ copyId, from, to }], book.title),
     });
 }
 
@@ -310,19 +368,24 @@ function Formats({ book }: { book: SpineBook }) {
 function NoPlaces() {
   const styles = useThemed(themedStyles);
   const card = useCard();
-  const { t } = useTranslation("library");
-  const reachable = useServerReachable();
+  const { t } = useTranslation(["library", "places"]);
   return (
     <View style={[styles.noPlaces, card]}>
       <Text style={styles.noPlacesTitle} accessibilityRole="header">
         {t("shelves.tellWhere")}
       </Text>
-      <PrimaryButton
-        label={t("shelves.addPlace")}
-        disabled={!reachable}
-        onPress={() => router.push("/location")}
-      />
-      {!reachable && <NeedsServerHint />}
+      <AddPlace label={t("places:addRoom")} parentId={null} />
+      <NeedsServer />
+    </View>
+  );
+}
+
+/** Why the fields and menus that change places are dimmed. */
+function NeedsServer() {
+  const styles = useThemed(themedStyles);
+  return useServerReachable() ? null : (
+    <View style={styles.needsServer}>
+      <NeedsServerHint />
     </View>
   );
 }
@@ -337,6 +400,15 @@ const themedStyles = themed((colors) =>
       minHeight: 48,
       paddingHorizontal: pageMargin,
     },
+    fold: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      minHeight: 48,
+    },
+    addRoom: { paddingTop: 16 },
+    needsServer: { paddingHorizontal: pageMargin },
     pressed: { opacity: 0.7 },
     roomName: {
       ...titleFont,

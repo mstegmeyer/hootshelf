@@ -125,3 +125,32 @@ test("a row without a book of its own stands for what a check counts inside it",
   const empty = { ...shelf("study", true), copies: [] };
   expect(standsForAllInside(empty, { inside: true })).toBe(false);
 });
+
+test("a field to add a shelf ends each open room, and one for a room the rooms", () => {
+  const room = (locationId: string) => ({
+    locationId,
+    name: locationId,
+    hasPlaces: false,
+    shelves: [],
+  });
+  const keys = shelfItems(
+    {
+      rooms: [room("study"), room("attic"), room("home")],
+      withoutPlace: [],
+      onDevices: [],
+      homeId: "home",
+    },
+    new Set(["attic"]),
+    [],
+    true,
+  ).map(({ key }) => key);
+  expect(keys).toEqual([
+    "room study",
+    "shelf study",
+    "add study",
+    "room attic",
+    "room home",
+    "shelf home",
+    "add",
+  ]);
+});

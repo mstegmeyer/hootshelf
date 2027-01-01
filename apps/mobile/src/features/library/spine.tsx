@@ -43,13 +43,15 @@ const titleInset = 13;
 export function Spine({
   copy: { book, lent },
   shown,
+  onMove,
 }: {
   copy: ShelfCopy;
   /** Whether its page shows beside the shelves. */
   shown: boolean;
+  onMove: () => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation("library");
+  const { t } = useTranslation(["library", "places"]);
   const isBeside = useIsBeside();
   const still = useReducedMotion();
   const lift = useSharedValue(shown ? -pulled : 0);
@@ -72,6 +74,8 @@ export function Spine({
     }
     openBook(rootPath.library, book.id);
   };
+  // A lent one is not here to be moved.
+  const move = lent ? undefined : onMove;
   const { backgroundColor, color } = coverPlace(book.id, book.thumbnailUrl);
 
   return (
@@ -84,6 +88,12 @@ export function Spine({
       )}
       accessibilityState={{ selected: shown }}
       onPress={open}
+      onLongPress={move}
+      delayLongPress={350}
+      accessibilityActions={
+        move && [{ name: "move", label: t("places:moveTo") }]
+      }
+      onAccessibilityAction={move}
       style={[styles.place, { width: size.width }]}
     >
       {lent ? (

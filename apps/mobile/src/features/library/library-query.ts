@@ -62,14 +62,6 @@ export function showNarratorInLibrary(narrator: string) {
   showOnly({ narrator });
 }
 
-/**
- * Only the books of a place and of the places inside it, as its row on
- * Locations opens the Library: without the search, filters and sort set before.
- */
-export function showPlaceInLibrary(locationId: string) {
-  showOnly({ locationId });
-}
-
 /** A filter for a genre that is deleted would leave no book and have no name. */
 export function forgetGenre(genreId: string) {
   if (query.genre === genreId) changeLibraryQuery({ genre: undefined });

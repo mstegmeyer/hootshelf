@@ -7,7 +7,9 @@ import type { Room, Shelf, ShelfCopy } from "../../data/shelves.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { pageMargin } from "../shell/layout.ts";
+import { MoreButton } from "../shell/more-button.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
+import { PlaceName } from "./place-name.tsx";
 import { Plank } from "./plank.tsx";
 import { standsForAllInside } from "./shelf-items.ts";
 import { Spine, spineRowHeight } from "./spine.tsx";
@@ -23,6 +25,10 @@ export function ShelfRow({
   check,
   search,
   shownBook,
+  renaming,
+  onRenamed,
+  onMenu,
+  onMove,
 }: {
   room: Room;
   shelf: Shelf;
@@ -31,9 +37,14 @@ export function ShelfRow({
   search: string;
   /** The book whose page shows beside the shelves. */
   shownBook: string | null;
+  /** Whether its name is a field. */
+  renaming: boolean;
+  onRenamed: () => void;
+  onMenu: (title: string) => void;
+  onMove: (copy: ShelfCopy) => void;
 }) {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["library", "shelf-check"]);
+  const { t } = useTranslation(["library", "shelf-check", "locations"]);
   const row = useSearchStart<ShelfCopy>(search);
   const { copies, locationId, loose } = shelf;
   const layouts = spineLayouts(
@@ -55,22 +66,37 @@ export function ShelfRow({
       <View style={styles.cap}>
         {/* As high as the button, also with large text: a screen reader reads
           first what begins higher up. */}
-        <View
-          accessible
-          accessibilityRole="header"
-          accessibilityLabel={count ? `${spokenName}, ${count}` : spokenName}
-          style={styles.title}
-        >
-          <Text style={styles.name}>
-            {name}
-            {count && <Text style={styles.count}>{`  ${count}`}</Text>}
-          </Text>
-        </View>
+        {renaming ? (
+          <PlaceName
+            locationId={locationId}
+            name={shelf.name}
+            onDone={onRenamed}
+          />
+        ) : (
+          <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={count ? `${spokenName}, ${count}` : spokenName}
+            style={styles.title}
+          >
+            <Text style={styles.name}>
+              {name}
+              {count && <Text style={styles.count}>{`  ${count}`}</Text>}
+            </Text>
+          </View>
+        )}
         <CheckButton
           locationId={locationId}
           name={checksRoom ? room.name : spokenName}
           check={check}
         />
+        {/* The row of what lies about offers only to move it all. */}
+        {(!loose || copies.length > 0) && (
+          <MoreButton
+            label={t("locations:menu", { name: spokenName })}
+            onPress={() => onMenu(spokenName)}
+          />
+        )}
       </View>
       {copies.length === 0 ? (
         !forAllInside && (
@@ -81,11 +107,15 @@ export function ShelfRow({
           ref={row}
           horizontal
           data={copies}
-          extraData={shownBook}
+          extraData={{ shownBook, onMove }}
           keyExtractor={(copy) => copy.copyId}
           renderItem={({ item }) => (
             <View style={styles.spine}>
-              <Spine copy={item} shown={item.book.id === shownBook} />
+              <Spine
+                copy={item}
+                shown={item.book.id === shownBook}
+                onMove={() => onMove(item)}
+              />
             </View>
           )}
           getItemLayout={(_copies, index) =>

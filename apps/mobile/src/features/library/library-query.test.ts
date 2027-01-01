@@ -29,7 +29,6 @@ const {
   isQuickChip,
   showGenreInLibrary,
   showNarratorInLibrary,
-  showPlaceInLibrary,
   showSeriesInLibrary,
   sortChoices,
   subscribeLibraryQuery,
@@ -56,11 +55,6 @@ test("a session reset tells the listeners", () => {
   expect(heard).toBe(1);
 });
 
-test("showing a place drops the search, filters and sort", () => {
-  showPlaceInLibrary("shelf");
-  expect(getLibraryQuery()).toEqual({ locationId: "shelf" });
-});
-
 test("showing a genre drops the search, filters and sort", () => {
   changeLibraryQuery({ availability: "lent" });
   showGenreInLibrary("fantasy");
@@ -72,7 +66,6 @@ test("what shows only some books shows their covers, which the filters are for",
     showSeriesInLibrary,
     showGenreInLibrary,
     showNarratorInLibrary,
-    showPlaceInLibrary,
   ]) {
     setLibraryView("shelves");
     show("id");

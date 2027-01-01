@@ -2,7 +2,7 @@
 
 import { isOverdue } from "@hootshelf/core";
 import { groupBy } from "@hootshelf/queries";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { libraryShelves } from "./library.ts";
 import { loadLocations } from "./locations.ts";
 import { copy, type LocalDb, shelfCheck } from "./schema.ts";
@@ -50,6 +50,8 @@ export type Shelves = {
   withoutPlace: ShelfCopy[];
   /** The books that are only files. */
   onDevices: SpineBook[];
+  /** The place that holds the rooms, null while the top places are the rooms. */
+  homeId: string | null;
 };
 
 /**
@@ -70,7 +72,7 @@ export function listShelves(
     going = new Set(),
   }: {
     q?: string;
-    /** The ids of the books, copies and files that are about to go. */
+    /** The ids of the books, copies, files and places that are about to go. */
     going?: ReadonlySet<string>;
   } = {},
 ): Shelves {
@@ -81,7 +83,7 @@ export function listShelves(
   const copiesOf = groupBy(staying(answer.copies), ({ bookId }) => bookId);
   const filesOf = groupBy(staying(answer.files), ({ bookId }) => bookId);
 
-  const places = loadLocations(db);
+  const places = staying(loadLocations(db));
   const standing = new Map(places.map(({ id }) => [id, [] as ShelfCopy[]]));
   const withoutPlace: ShelfCopy[] = [];
   const onDevices: SpineBook[] = [];
@@ -160,6 +162,7 @@ export function listShelves(
       : rooms,
     withoutPlace,
     onDevices,
+    homeId: home && roomsAtHome ? home.id : null,
   };
 }
 
@@ -170,10 +173,30 @@ const isBeingChecked = (db: LocalDb, locationId: string) =>
     .where(eq(shelfCheck.locationId, locationId))
     .get() !== undefined;
 
-/** Whether a copy is at this very place, and not moved on or gone. */
-export const standsAt = (db: LocalDb, copyId: string, locationId: string) =>
+/** Whether a copy is at this very place (none for null), and not moved on or gone. */
+export const standsAt = (
+  db: LocalDb,
+  copyId: string,
+  locationId: string | null,
+) =>
   db
     .select({ id: copy.id })
     .from(copy)
-    .where(and(eq(copy.id, copyId), eq(copy.locationId, locationId)))
+    .where(
+      and(
+        eq(copy.id, copyId),
+        locationId === null
+          ? isNull(copy.locationId)
+          : eq(copy.locationId, locationId),
+      ),
+    )
     .get() !== undefined;
+
+/** The copies standing at this very place, lent ones too. */
+export const copiesAt = (db: LocalDb, locationId: string) =>
+  db
+    .select({ id: copy.id })
+    .from(copy)
+    .where(eq(copy.locationId, locationId))
+    .all()
+    .map(({ id }) => id);

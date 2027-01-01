@@ -50,6 +50,23 @@ export function setLibraryView(next: LibraryView) {
 /** For what leads to the covers of some books: the choice stays as it was. */
 export const showCovers = () => show("covers");
 
+let askedShelf: string | null = null;
+
+/** For what leads to one shelf: Shelves shows and scrolls there. */
+export function showShelfAt(locationId: string) {
+  askedShelf = locationId;
+  show("shelves");
+  tell();
+}
+
+export const useAskedShelf = () =>
+  useSyncExternalStore(subscribeLibraryView, () => askedShelf);
+
+export function shelfShown() {
+  askedShelf = null;
+  tell();
+}
+
 /** The ids of the rooms on Shelves that show only their heading. */
 export const foldedRooms = () => folded;
 
@@ -68,6 +85,7 @@ export function toggleRoom(locationId: string) {
 onSessionReset(() => {
   view = "covers";
   folded = new Set();
+  askedShelf = null;
   Storage.removeItemSync(viewKey);
   Storage.removeItemSync(foldedKey);
   tell();

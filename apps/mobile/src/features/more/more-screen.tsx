@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
+import { Rows, rowStylesThemed } from "../books/section.tsx";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
@@ -32,8 +32,8 @@ type Entry = {
 const iconSize = 20;
 
 /**
- * What has no tab of its own: how the phone stands with the server, the
- * household, the places and the way to your settings.
+ * What has no tab of its own: how the phone stands with the server and the way
+ * to your settings.
  */
 export function MoreScreen() {
   const styles = useThemed(themedStyles);
@@ -43,20 +43,8 @@ export function MoreScreen() {
   const { inset, scroll } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
 
-  const groups: { key: string; title?: string; entries: Entry[] }[] = [
+  const groups: { key: string; entries: Entry[] }[] = [
     { key: "status", entries: lines },
-    {
-      key: "library",
-      title: t("common:nav.library"),
-      entries: [
-        {
-          key: "locations",
-          icon: "mappin.and.ellipse",
-          title: t("common:nav.locations"),
-          href: "/locations",
-        },
-      ],
-    },
     {
       key: "you",
       entries: [
@@ -84,22 +72,13 @@ export function MoreScreen() {
       >
         {groups
           .filter((group) => group.entries.length > 0)
-          .map((group) => {
-            const rows = (
-              <Rows key={group.key}>
-                {group.entries.map(({ key, ...entry }, index) => (
-                  <EntryRow key={key} {...entry} first={index === 0} />
-                ))}
-              </Rows>
-            );
-            return group.title ? (
-              <Section key={group.key} title={group.title}>
-                {rows}
-              </Section>
-            ) : (
-              rows
-            );
-          })}
+          .map((group) => (
+            <Rows key={group.key}>
+              {group.entries.map(({ key, ...entry }, index) => (
+                <EntryRow key={key} {...entry} first={index === 0} />
+              ))}
+            </Rows>
+          ))}
       </ScrollView>
     </>
   );

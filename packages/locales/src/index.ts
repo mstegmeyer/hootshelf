@@ -2,6 +2,7 @@ import deConnect from "./de/connect.ts";
 import deDownloads from "./de/downloads.ts";
 import deJournal from "./de/journal.ts";
 import dePhonePeople from "./de/phone-people.ts";
+import dePlaces from "./de/places.ts";
 import deReader from "./de/reader.ts";
 import deScan from "./de/scan.ts";
 import deServer from "./de/server.ts";
@@ -15,6 +16,7 @@ import connect from "./en/connect.ts";
 import downloads from "./en/downloads.ts";
 import journal from "./en/journal.ts";
 import phonePeople from "./en/phone-people.ts";
+import places from "./en/places.ts";
 import reader from "./en/reader.ts";
 import scan from "./en/scan.ts";
 import server from "./en/server.ts";
@@ -28,6 +30,7 @@ import esConnect from "./es/connect.ts";
 import esDownloads from "./es/downloads.ts";
 import esJournal from "./es/journal.ts";
 import esPhonePeople from "./es/phone-people.ts";
+import esPlaces from "./es/places.ts";
 import esReader from "./es/reader.ts";
 import esScan from "./es/scan.ts";
 import esServer from "./es/server.ts";
@@ -41,6 +44,7 @@ import frConnect from "./fr/connect.ts";
 import frDownloads from "./fr/downloads.ts";
 import frJournal from "./fr/journal.ts";
 import frPhonePeople from "./fr/phone-people.ts";
+import frPlaces from "./fr/places.ts";
 import frReader from "./fr/reader.ts";
 import frScan from "./fr/scan.ts";
 import frServer from "./fr/server.ts";
@@ -54,6 +58,7 @@ import itConnect from "./it/connect.ts";
 import itDownloads from "./it/downloads.ts";
 import itJournal from "./it/journal.ts";
 import itPhonePeople from "./it/phone-people.ts";
+import itPlaces from "./it/places.ts";
 import itReader from "./it/reader.ts";
 import itScan from "./it/scan.ts";
 import itServer from "./it/server.ts";
@@ -67,6 +72,7 @@ import nlConnect from "./nl/connect.ts";
 import nlDownloads from "./nl/downloads.ts";
 import nlJournal from "./nl/journal.ts";
 import nlPhonePeople from "./nl/phone-people.ts";
+import nlPlaces from "./nl/places.ts";
 import nlReader from "./nl/reader.ts";
 import nlScan from "./nl/scan.ts";
 import nlServer from "./nl/server.ts";
@@ -88,6 +94,7 @@ export const resources = {
     downloads,
     journal,
     "phone-people": phonePeople,
+    places,
     reader,
     scan,
     server,
@@ -104,6 +111,7 @@ export const resources = {
     downloads: deDownloads,
     journal: deJournal,
     "phone-people": dePhonePeople,
+    places: dePlaces,
     reader: deReader,
     scan: deScan,
     server: deServer,
@@ -120,6 +128,7 @@ export const resources = {
     downloads: frDownloads,
     journal: frJournal,
     "phone-people": frPhonePeople,
+    places: frPlaces,
     reader: frReader,
     scan: frScan,
     server: frServer,
@@ -136,6 +145,7 @@ export const resources = {
     downloads: esDownloads,
     journal: esJournal,
     "phone-people": esPhonePeople,
+    places: esPlaces,
     reader: esReader,
     scan: esScan,
     server: esServer,
@@ -152,6 +162,7 @@ export const resources = {
     downloads: itDownloads,
     journal: itJournal,
     "phone-people": itPhonePeople,
+    places: itPlaces,
     reader: itReader,
     scan: itScan,
     server: itServer,
@@ -168,6 +179,7 @@ export const resources = {
     downloads: nlDownloads,
     journal: nlJournal,
     "phone-people": nlPhonePeople,
+    places: nlPlaces,
     reader: nlReader,
     scan: nlScan,
     server: nlServer,

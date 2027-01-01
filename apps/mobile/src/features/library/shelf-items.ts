@@ -12,6 +12,8 @@ export type StandKey = "withoutPlace" | "onDevices";
 export type ShelfItem =
   | { type: "room"; key: string; room: Room; open: boolean }
   | { type: "shelf"; key: string; room: Room; shelf: Shelf }
+  | { type: "addShelf"; key: string; room: Room }
+  | { type: "addRoom"; key: string }
   | { type: "stand"; key: string; stand: StandKey; open: boolean }
   | { type: "withoutPlace"; key: string; copies: ShelfCopy[] }
   | { type: "onDevices"; key: string; books: SpineBook[] };
@@ -23,10 +25,17 @@ export type ShelfItem =
  * to go on with its check.
  */
 export function shelfItems(
-  { rooms, withoutPlace, onDevices }: Shelves,
+  {
+    rooms,
+    withoutPlace,
+    onDevices,
+    homeId,
+  }: Omit<Shelves, "homeId"> & { homeId?: Shelves["homeId"] },
   folded: ReadonlySet<string>,
   /** The places with an open check. */
   checked: readonly string[],
+  /** With the fields that add places, not while searching. */
+  adding = false,
 ): ShelfItem[] {
   const items: ShelfItem[] = rooms.flatMap((room): ShelfItem[] => {
     const { locationId, name, hasPlaces, shelves } = room;
@@ -55,8 +64,13 @@ export function shelfItems(
         room,
         shelf,
       })),
+      // What is added in the home is a room, which the last field does.
+      ...(adding && locationId !== homeId
+        ? [{ type: "addShelf" as const, key: `add ${locationId}`, room }]
+        : []),
     ];
   });
+  if (adding && rooms.length > 0) items.push({ type: "addRoom", key: "add" });
 
   const addStand = (stand: StandKey, content: ShelfItem) => {
     const open = !folded.has(stand);

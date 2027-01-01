@@ -17,13 +17,13 @@ import { LocationRow } from "./location-row.tsx";
 import { directChildCount } from "./targets.ts";
 
 /**
- * Deletes a location that still holds books or other locations, moving its
- * contents to the chosen target (defaulting to its parent, or "No location").
+ * Deletes a place that still holds books or other places, moving its contents
+ * to the chosen target (defaulting to its parent, or none).
  */
 export function DeleteLocationSheet() {
   const styles = useThemed(themedStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(["locations", "common"]);
+  const { t } = useTranslation(["locations", "places", "common"]);
   const locationError = useLocationError();
   const reachable = useServerReachable();
   const locations = useLocalData(listLocations);
@@ -81,7 +81,11 @@ export function DeleteLocationSheet() {
     >
       {holds ? (
         <LocationRow
-          label={t("deleteMoveTo", { contents })}
+          label={
+            childCount > 0
+              ? t("deleteMoveTo", { contents })
+              : t("places:deleteBooks", { count: bookCount })
+          }
           noneLabel={t("noLocation")}
           value={target}
           onChange={setTarget}
@@ -90,69 +94,6 @@ export function DeleteLocationSheet() {
       ) : (
         <Text style={styles.body}>{t("deleteText")}</Text>
       )}
-    </SheetContent>
-  );
-}
-
-/**
- * Moves every book standing directly in a location to another location (or
- * "No location"), leaving any locations inside it untouched.
- */
-export function MoveLocationBooksSheet() {
-  const styles = useThemed(themedStyles);
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation(["locations", "common"]);
-  const locationError = useLocationError();
-  const reachable = useServerReachable();
-  const locations = useLocalData(listLocations);
-  const node = locations.find((other) => other.id === id);
-  const hasChildren = directChildCount(locations, id) > 0;
-  const [target, setTarget] = useState<string | null>(node?.parentId ?? null);
-
-  const close = useCloseWhileOpen();
-  const move = useMutation({
-    mutationFn: async () => {
-      await callServer((api) =>
-        api.locations[":id"]["move-books"].$post({
-          param: { id },
-          json: { to: target },
-        }),
-      );
-      await refresh();
-    },
-    onSuccess: close,
-  });
-
-  return (
-    <SheetContent
-      title={t("moveBooksTitle", { name: node?.name ?? "" })}
-      footer={
-        <>
-          {!reachable && <NeedsServerHint />}
-          <RefusalText
-            message={move.error ? locationError(move.error) : null}
-          />
-          <PrimaryButton
-            label={t("moveBooksSubmit")}
-            busy={move.isPending}
-            disabled={!reachable || !node}
-            onPress={() => move.mutate()}
-          />
-          <TextButton
-            label={t("common:form.cancel")}
-            onPress={() => router.back()}
-          />
-        </>
-      }
-    >
-      <LocationRow
-        label={t("moveBooksTo")}
-        noneLabel={t("noLocation")}
-        value={target}
-        onChange={setTarget}
-        exclude={id}
-      />
-      {hasChildren && <Text style={styles.hint}>{t("moveBooksChildren")}</Text>}
     </SheetContent>
   );
 }

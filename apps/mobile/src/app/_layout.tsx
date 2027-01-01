@@ -250,7 +250,6 @@ export default function RootLayout() {
             <Stack.Screen name="start-check" options={changeSheet} />
             <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
-            <Stack.Screen name="move-location-books" options={changeSheet} />
             <Stack.Screen
               name="you"
               // Its pages have headers of their own.
