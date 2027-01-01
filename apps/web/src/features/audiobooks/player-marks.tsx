@@ -1,18 +1,12 @@
-import {
-  chapterAt,
-  clock,
-  justMarkedMs,
-  markAtMoment,
-  maxMarkNote,
-} from "@hootshelf/core";
+import { chapterAt, clock, justMarkedMs, markAtMoment } from "@hootshelf/core";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark } from "lucide-react";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { EditInPlace } from "../../components/ui/edit-in-place";
 import type { Mark } from "../marks/marks";
+import { NoteField } from "../marks/note-field";
 import { marksQuery } from "../marks/queries";
 import { useMarkActions } from "../marks/use-mark-actions";
 import { usePlayer, usePlayerTime } from "./player";
@@ -61,6 +55,8 @@ function MarkButton({
   const time = usePlayerTime();
   const { justSet } = marks;
   const label = justSet ? t("removeBookmark") : t("bookmarkMoment");
+  const saved =
+    justSet?.time != null && t("savedAt", { time: clock(justSet.time) });
 
   const toggle = () => {
     if (justSet) {
@@ -93,25 +89,31 @@ function MarkButton({
   };
 
   return (
-    <Button
-      ref={ref}
-      variant="glass"
-      aria-pressed={Boolean(justSet)}
-      title={label}
-      // Never `disabled`: it keeps the focus.
-      blocked={!marks.query.data}
-      onClick={toggle}
-      className="rounded-full tabular-nums"
-    >
-      <Bookmark
-        aria-hidden
-        size={18}
-        fill={justSet ? "currentColor" : "none"}
-      />
-      {justSet?.time != null
-        ? t("savedAt", { time: clock(justSet.time) })
-        : label}
-    </Button>
+    <>
+      {/* There before it says something, so that a screen reader hears it. */}
+      <span role="status" className="sr-only">
+        {saved}
+      </span>
+      <Button
+        ref={ref}
+        variant="glass"
+        aria-pressed={Boolean(justSet)}
+        title={label}
+        // The words on it, and what pressing it again does.
+        aria-label={saved ? `${saved}. ${label}` : undefined}
+        // Never `disabled`: it keeps the focus.
+        blocked={!marks.query.data}
+        onClick={toggle}
+        className="rounded-full tabular-nums"
+      >
+        <Bookmark
+          aria-hidden
+          size={18}
+          fill={justSet ? "currentColor" : "none"}
+        />
+        {saved || label}
+      </Button>
+    </>
   );
 }
 
@@ -125,6 +127,8 @@ export function BookmarkControls({ marks }: { marks: PlayerMarks }) {
   const mark = noted && (marks.marks.find((m) => m.id === noted.id) ?? noted);
   const button = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLDivElement>(null);
+  // The field saves as it goes, and is closed when the player is there again.
+  useEffect(() => () => setNoted(null), [setNoted]);
   /** The focus goes back to the button only from the field, not from elsewhere. */
   const close = () => {
     const hadFocus = field.current?.contains(document.activeElement);
@@ -136,15 +140,11 @@ export function BookmarkControls({ marks }: { marks: PlayerMarks }) {
       <MarkButton marks={marks} ref={button} />
       {mark ? (
         <div ref={field} className="basis-full text-left">
-          <EditInPlace
+          <NoteField
             key={mark.id}
+            mark={mark}
             startOpen
-            multiline
-            value={mark.note ?? ""}
-            label={t("noteField")}
-            pressLabel={t("noteField")}
-            maxLength={maxMarkNote}
-            save={(note) => marks.actions.edit({ ...mark, note: note || null })}
+            onSave={marks.actions.saveNote}
             onClose={close}
           />
         </div>
