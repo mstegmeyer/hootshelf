@@ -23,7 +23,7 @@ import {
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { heldBook } from "../books/removal.ts";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useCard } from "../shell/card.ts";
@@ -89,7 +89,7 @@ function LibraryGrid() {
   const coverWidth = (width - 2 * margin + gap) / columns - gap;
   const searchBar = useRef<SearchBarCommands>(null);
   const { refreshing, onRefresh } = usePullToRefresh();
-  const miniInset = useMiniPlayerInset();
+  const { inset, scroll } = usePageEnd();
   const reachable = useServerReachable();
   const trimmedQuery = query.q?.trim() ?? "";
 
@@ -201,6 +201,7 @@ function LibraryGrid() {
         </Toolbar.Menu>
       </Toolbar>
       <FlashList
+        {...scroll}
         data={items}
         key={columns}
         numColumns={columns}
@@ -297,7 +298,7 @@ function LibraryGrid() {
         maintainVisibleContentPosition={{ disabled: true }}
         contentContainerStyle={{
           ...styles.grid,
-          paddingBottom: 24 + miniInset,
+          paddingBottom: 24 + inset,
         }}
         keyboardDismissMode="on-drag"
         refreshing={refreshing}

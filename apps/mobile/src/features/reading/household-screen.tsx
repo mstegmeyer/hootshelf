@@ -22,7 +22,7 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
@@ -87,14 +87,15 @@ function HouseholdFeed() {
   const params = useLocalSearchParams<{ view?: string }>();
   const view =
     wishlistSharing && params.view === "wishlists" ? "wishlists" : "activity";
-  const miniInset = useMiniPlayerInset();
+  const { inset, scroll } = usePageEnd();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.household") }} />
       <ScrollView
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { marginBottom: inset }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

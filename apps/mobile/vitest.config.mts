@@ -30,6 +30,7 @@ export default defineConfig({
       "src/features/shell/announce.test.ts",
       "src/features/shell/feel.test.ts",
       "src/features/shell/layout.test.ts",
+      "src/features/shell/message-room.test.ts",
       "src/features/shell/picker-handover.test.ts",
       "src/features/shell/press-guard.test.ts",
       "src/features/shell/room.test.ts",

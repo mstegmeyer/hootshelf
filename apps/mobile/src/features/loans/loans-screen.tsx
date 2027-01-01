@@ -25,7 +25,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { DeletableRows, NoneBox, Section } from "../books/section.tsx";
 import { StatusLine } from "../books/status-line.tsx";
 import { PeopleCard } from "../contacts/people-card.tsx";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { Chevron } from "../shell/chevron.tsx";
 import { openBook } from "../shell/chosen-book.ts";
@@ -94,14 +94,15 @@ function LoanLists() {
   const waiting = useWaitingIds().loans;
   const [showReturned, setShowReturned] = useState(false);
   const { refreshing, onRefresh } = usePullToRefresh();
-  const miniInset = useMiniPlayerInset();
+  const { inset, scroll } = usePageEnd();
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.loans") }} />
       <ScrollView
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { marginBottom: inset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

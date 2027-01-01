@@ -13,10 +13,7 @@ import { statistics } from "../../data/statistics.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import {
-  useMiniPlayerInset,
-  useTabBarsHeight,
-} from "../player/mini-player.tsx";
+import { usePageEnd, useTabBarsHeight } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { ReorderScroll } from "../shell/reorder-scroll.tsx";
@@ -78,17 +75,18 @@ function ReadingLists() {
     });
   const [segment, setSegment] = useState<Segment>("reading");
   const { refreshing, onRefresh } = usePullToRefresh();
-  const miniInset = useMiniPlayerInset();
   const tabBarsHeight = useTabBarsHeight();
   const aboveKeyboard = useAboveKeyboard();
+  const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
 
   return (
     <>
       <Stack.Screen options={{ title: t("common:nav.reading") }} />
       <ReorderScroll
         {...aboveKeyboard}
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshing={refreshing}
         onRefresh={onRefresh}
         coveredBelow={tabBarsHeight}

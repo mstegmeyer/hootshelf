@@ -15,7 +15,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { Rows, rowStylesThemed, Section } from "../books/section.tsx";
 import { useRemindersState } from "../loans/reminders.ts";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { unsent, useConfirmSignOut } from "../session/confirm-sign-out.ts";
 import { signOut, useSession } from "../session/session.ts";
 import { Chevron } from "../shell/chevron.tsx";
@@ -66,7 +66,7 @@ export function MoreScreen() {
   const household = useLocalData(hasHousehold);
   const remindersOn = useRemindersState() === "on";
   const confirmSignOut = useConfirmSignOut();
-  const miniInset = useMiniPlayerInset();
+  const { inset, scroll } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
 
   // Until the answers to held deletions are there.
@@ -205,8 +205,9 @@ export function MoreScreen() {
     <>
       <Stack.Screen options={{ title: t("common:nav.more") }} />
       <ScrollView
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { marginBottom: inset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

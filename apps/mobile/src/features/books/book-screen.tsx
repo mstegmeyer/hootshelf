@@ -28,7 +28,7 @@ import {
 } from "../library/library-query.ts";
 import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
@@ -110,9 +110,9 @@ export function BookPage({
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
-  const miniInset = useMiniPlayerInset();
   const ebookUpload = useEbookUpload(id, book?.files ?? []);
   const aboveKeyboard = useAboveKeyboard();
+  const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
 
   if (!book) {
     return (
@@ -157,8 +157,9 @@ export function BookPage({
       {!inPane && <BookToolbar book={book} />}
       <ScrollView
         {...aboveKeyboard}
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { marginBottom: inset }]}
       >
         {inPane && <PaneButtons book={book} />}
         {twoColumns ? (

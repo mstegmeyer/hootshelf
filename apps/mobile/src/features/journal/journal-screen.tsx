@@ -23,7 +23,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { useGenreName } from "../genres/genre-name.ts";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
 import { announce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
@@ -118,7 +118,7 @@ function Journal() {
     : null;
   const years = statisticsYears(thisYear, [year, ...(stats?.years ?? [])]);
   const { refreshing, onRefresh } = usePullToRefresh();
-  const miniInset = useMiniPlayerInset();
+  const { inset, scroll } = usePageEnd();
 
   const title = isSelf
     ? t("title", { year })
@@ -165,8 +165,9 @@ function Journal() {
         </Toolbar>
       )}
       <ScrollView
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

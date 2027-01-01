@@ -7,6 +7,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { coverPlace } from "../books/cover-place.ts";
+import { type OnScroll, useMessageRoom } from "../shell/message-room.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { IconButton } from "./controls.tsx";
 import { closePlayer, togglePlay, usePlayerSession } from "./player-session.ts";
@@ -22,8 +23,8 @@ export const hasTabBarAccessory =
 // The native tab bars' own heights, above the bottom safe area.
 const tabBarHeight = process.env.EXPO_OS === "android" ? 80 : 49;
 
-/** How much room the lists of the tabs leave below their last row for the mini player: none where the system's accessory makes it. */
-export function useMiniPlayerInset() {
+/** What the mini player takes from the tabs' pages: nothing where the system's accessory makes room for it. */
+function useMiniPlayerInset() {
   const session = usePlayerSession();
   return session && !hasTabBarAccessory ? miniHeight : 0;
 }
@@ -40,6 +41,17 @@ export function useTabBarsHeight() {
   const miniInset = useMiniPlayerInset();
   const accessory = usePlayerSession() !== null && hasTabBarAccessory;
   return bottom + tabBarHeight + miniInset + (accessory ? accessoryHeight : 0);
+}
+
+/**
+ * How much room a tab's page leaves below its last row for the mini player and
+ * for a message, as long as they are there. `scroll` goes to its scroll view,
+ * `onScroll` is another listener for that.
+ */
+export function usePageEnd(onScroll?: OnScroll) {
+  const miniInset = useMiniPlayerInset();
+  const { room, scroll } = useMessageRoom(useTabBarsHeight(), onScroll);
+  return { inset: miniInset + room, scroll };
 }
 
 /**

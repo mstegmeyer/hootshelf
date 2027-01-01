@@ -30,9 +30,10 @@ import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useKeyboardTop } from "./keyboard-top.ts";
 import { largeTextScale, readableWidth } from "./layout.ts";
+import { takeRoom } from "./message-room.ts";
 import { Ring } from "./ring.tsx";
 import { useScreenReader } from "./screen-reader.ts";
-import { snackBottom } from "./snack-place.ts";
+import { snackBottom, snackGap } from "./snack-place.ts";
 import { snackMs } from "./snack-time.ts";
 import { PlatformSymbol } from "./symbol.tsx";
 import { afterActive, whenActive } from "./while-active.ts";
@@ -217,6 +218,10 @@ function Message({
   const close = () => setMessages(closing(id));
   const [height, setHeight] = useState(0);
   const place = usePlace(bars, height);
+  // As if no keyboard were up, for which the pages make room themselves.
+  useEffect(() => {
+    if (!leaves && height > 0) return takeRoom(bars + snackGap + height);
+  }, [leaves, bars, height]);
   // Large words need the whole width, so the buttons may go under them.
   const wrapped =
     useWindowDimensions().fontScale > largeTextScale && styles.wrapped;
