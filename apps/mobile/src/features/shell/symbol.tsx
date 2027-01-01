@@ -35,6 +35,7 @@ const androidSymbols = {
   icloud: "cloud",
   "checkmark.circle.fill": "check_circle",
   "book.closed": "book",
+  "books.vertical": "library_books",
   ipad: "tablet",
   "arrow.up.right": "arrow_outward",
   mappin: "location_on",

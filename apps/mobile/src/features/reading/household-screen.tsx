@@ -24,7 +24,7 @@ import { BookCover } from "../books/book-cover.tsx";
 import { Section } from "../books/section.tsx";
 import { useMiniPlayerInset } from "../player/mini-player.tsx";
 import { useSession } from "../session/session.ts";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { SegmentedControl } from "../shell/segmented-control.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { TwoPane } from "../shell/two-pane.tsx";
@@ -154,7 +154,7 @@ function Activity() {
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
-                onPress={() => openBook("/more/household", item.book.id)}
+                onPress={() => openBook(rootPath.household, item.book.id)}
                 style={({ pressed }) => [
                   styles.nowCard,
                   pressed && styles.pressed,
@@ -325,7 +325,7 @@ function FeedCard({
               key={book.id}
               accessibilityRole="button"
               accessibilityLabel={book.title}
-              onPress={() => openBook("/more/household", book.id)}
+              onPress={() => openBook(rootPath.household, book.id)}
               style={({ pressed }) => pressed && styles.pressed}
             >
               <BookCover
@@ -354,7 +354,7 @@ function FeedCard({
       ) : (
         <Pressable
           accessibilityRole="button"
-          onPress={() => openBook("/more/household", event.book.id)}
+          onPress={() => openBook(rootPath.household, event.book.id)}
           style={({ pressed }) => [styles.bookRow, pressed && styles.pressed]}
         >
           <BookCover

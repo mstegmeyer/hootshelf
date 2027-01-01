@@ -9,6 +9,7 @@ const languageCodes = Object.keys(languages) as Language[];
 const mobileOnlyNamespaces = [
   "connect",
   "downloads",
+  "journal",
   "more",
   "notifications",
   "scan",

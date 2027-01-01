@@ -4,10 +4,11 @@ import {
   chooseBook,
   isPaneShown,
   openBook as openBookIn,
+  rootPath,
 } from "../shell/chosen-book.ts";
 
 /** Opens the book in the Reading tab: in its pane, or its own stack. */
-export const openBook = (id: string) => openBookIn("/reading", id);
+export const openBook = (id: string) => openBookIn(rootPath.reading, id);
 
 /** The same from a message, which may be pressed in any tab. */
 export function goToBook(id: string) {
@@ -16,6 +17,6 @@ export function goToBook(id: string) {
     router.navigate("/reading");
   } else {
     // Not a second time if the page is still open there.
-    router.navigate(bookHref("/reading", id));
+    router.navigate(bookHref(rootPath.reading, id));
   }
 }

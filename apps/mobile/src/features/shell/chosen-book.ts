@@ -3,24 +3,32 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "library" | "reading" | "household" | "loans";
+export type BookTab = "library" | "reading" | "household" | "loans" | "journal";
+
+/** Where each tab begins; its books open below it, see `bookHref`. */
+export const rootPath: Record<BookTab, string> = {
+  library: "/",
+  reading: "/reading",
+  household: "/more/household",
+  loans: "/loans",
+  journal: "/journal",
+};
+const tabs = Object.keys(rootPath) as BookTab[];
 
 const chosen: Record<BookTab, string | null> = {
   library: null,
   reading: null,
   household: null,
   loans: null,
+  journal: null,
 };
 const listeners = new Set<() => void>();
 let paneShown = false;
 
 /** The tab that a pathname is in, as `bookHref` decides it. */
-export function tabOfPath(pathname: string): BookTab {
-  if (pathname.startsWith("/reading")) return "reading";
-  if (pathname.startsWith("/more/household")) return "household";
-  if (pathname.startsWith("/loans")) return "loans";
-  return "library";
-}
+export const tabOfPath = (pathname: string): BookTab =>
+  tabs.find((tab) => tab !== "library" && pathname.startsWith(rootPath[tab])) ??
+  "library";
 
 /** The book each tab shows in its pane, kept while the app runs. */
 export function useChosenBook(tab: BookTab) {
@@ -41,9 +49,7 @@ export function chooseBook(tab: BookTab, id: string | null) {
 
 // The books chosen belong to the copy that is about to be emptied.
 onSessionReset(() => {
-  for (const tab of ["library", "reading", "household", "loans"] as const) {
-    chooseBook(tab, null);
-  }
+  for (const tab of tabs) chooseBook(tab, null);
 });
 
 /** Set by the tabs while they show a pane, so that taps know what to do. */
@@ -55,7 +61,7 @@ export const isPaneShown = () => paneShown;
 
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
-  if (paneShown && !from.startsWith("/statistics")) {
+  if (paneShown) {
     chooseBook(tabOfPath(from), id);
   } else {
     router.push(bookHref(from, id));

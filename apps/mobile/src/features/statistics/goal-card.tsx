@@ -6,12 +6,13 @@ import {
   goalActualPercent,
   goalPercent,
 } from "@hootshelf/locales/goal-text";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { useCard } from "../shell/card.ts";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
-import { Card } from "./card.tsx";
 
 export type GoalProgressData = {
   books: GoalTarget | null;
@@ -36,6 +37,29 @@ export function paceSymbol(status: GoalPace["status"]): SymbolName | null {
     case "upcoming":
       return null;
   }
+}
+
+function Card({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const styles = useThemed(themedStyles);
+  return (
+    <View style={[styles.card, useCard()]}>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {action}
+      </View>
+      {children}
+    </View>
+  );
 }
 
 function TargetRow({
@@ -188,6 +212,19 @@ export function GoalSection({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
+    card: { gap: 14, padding: 14 },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    title: {
+      fontSize: 14,
+      lineHeight: 20,
+      fontWeight: "600",
+      color: colors.ink,
+    },
     emptyCard: {
       flexDirection: "row",
       alignItems: "center",

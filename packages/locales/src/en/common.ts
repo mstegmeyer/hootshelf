@@ -8,6 +8,7 @@ const common = {
     reading: "Reading",
     household: "Household",
     statistics: "Statistics",
+    journal: "Journal",
     loans: "Loans",
     locations: "Locations",
     addBook: "Add book",

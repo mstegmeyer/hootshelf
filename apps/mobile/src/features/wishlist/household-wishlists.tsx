@@ -23,7 +23,7 @@ import {
 } from "../server/call.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText, announce } from "../shell/announce.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   RowButton,
   SecondaryButton,
@@ -178,7 +178,7 @@ function WishCard({
   const { t: tReading } = useTranslation("reading");
   const change = useMarkChange(id);
   const showsRing = useTakesLong(change.isPending);
-  const open = () => openBook("/more/household", book.id);
+  const open = () => openBook(rootPath.household, book.id);
   const askToFree = () =>
     Alert.alert(
       t("freeConfirm.title"),

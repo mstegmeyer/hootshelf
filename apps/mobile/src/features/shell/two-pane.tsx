@@ -9,6 +9,7 @@ import { BookPage } from "../books/book-screen.tsx";
 import {
   type BookTab,
   chooseBook,
+  rootPath,
   setPaneShown,
   useChosenBook,
 } from "./chosen-book.ts";
@@ -24,18 +25,8 @@ import {
   usePaneWidth,
 } from "./pane-width.tsx";
 
-const rootPath: Record<BookTab, string> = {
-  library: "/",
-  reading: "/reading",
-  household: "/more/household",
-  loans: "/loans",
-};
-const bookRoute: Record<BookTab, RegExp> = {
-  library: /^\/books\/([^/]+)$/,
-  reading: /^\/reading\/books\/([^/]+)$/,
-  household: /^\/more\/household\/books\/([^/]+)$/,
-  loans: /^\/loans\/books\/([^/]+)$/,
-};
+const bookRoute = (tab: BookTab) =>
+  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
 
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
@@ -121,7 +112,7 @@ function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
   }, [wide, chosenId, pathname, tab]);
 
   useEffect(() => {
-    const id = bookRoute[tab].exec(pathname)?.[1];
+    const id = bookRoute(tab).exec(pathname)?.[1];
     // Only a page directly above the list: further ones stay a stack.
     if (wide && id && navigation.getState()?.routes.at(-2)?.key === route.key) {
       chooseBook(tab, id);

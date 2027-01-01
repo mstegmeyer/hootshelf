@@ -1,5 +1,6 @@
 import deConnect from "./de/connect.ts";
 import deDownloads from "./de/downloads.ts";
+import deJournal from "./de/journal.ts";
 import deMore from "./de/more.ts";
 import deNotifications from "./de/notifications.ts";
 import deReader from "./de/reader.ts";
@@ -12,6 +13,7 @@ import deSync from "./de/sync.ts";
 import deWidget from "./de/widget.ts";
 import connect from "./en/connect.ts";
 import downloads from "./en/downloads.ts";
+import journal from "./en/journal.ts";
 import more from "./en/more.ts";
 import notifications from "./en/notifications.ts";
 import reader from "./en/reader.ts";
@@ -24,6 +26,7 @@ import sync from "./en/sync.ts";
 import widget from "./en/widget.ts";
 import esConnect from "./es/connect.ts";
 import esDownloads from "./es/downloads.ts";
+import esJournal from "./es/journal.ts";
 import esMore from "./es/more.ts";
 import esNotifications from "./es/notifications.ts";
 import esReader from "./es/reader.ts";
@@ -36,6 +39,7 @@ import esSync from "./es/sync.ts";
 import esWidget from "./es/widget.ts";
 import frConnect from "./fr/connect.ts";
 import frDownloads from "./fr/downloads.ts";
+import frJournal from "./fr/journal.ts";
 import frMore from "./fr/more.ts";
 import frNotifications from "./fr/notifications.ts";
 import frReader from "./fr/reader.ts";
@@ -48,6 +52,7 @@ import frSync from "./fr/sync.ts";
 import frWidget from "./fr/widget.ts";
 import itConnect from "./it/connect.ts";
 import itDownloads from "./it/downloads.ts";
+import itJournal from "./it/journal.ts";
 import itMore from "./it/more.ts";
 import itNotifications from "./it/notifications.ts";
 import itReader from "./it/reader.ts";
@@ -60,6 +65,7 @@ import itSync from "./it/sync.ts";
 import itWidget from "./it/widget.ts";
 import nlConnect from "./nl/connect.ts";
 import nlDownloads from "./nl/downloads.ts";
+import nlJournal from "./nl/journal.ts";
 import nlMore from "./nl/more.ts";
 import nlNotifications from "./nl/notifications.ts";
 import nlReader from "./nl/reader.ts";
@@ -80,6 +86,7 @@ export const resources = {
     ...webResources.en,
     connect,
     downloads,
+    journal,
     more,
     notifications,
     reader,
@@ -95,6 +102,7 @@ export const resources = {
     ...webResources.de,
     connect: deConnect,
     downloads: deDownloads,
+    journal: deJournal,
     more: deMore,
     notifications: deNotifications,
     reader: deReader,
@@ -110,6 +118,7 @@ export const resources = {
     ...webResources.fr,
     connect: frConnect,
     downloads: frDownloads,
+    journal: frJournal,
     more: frMore,
     notifications: frNotifications,
     reader: frReader,
@@ -125,6 +134,7 @@ export const resources = {
     ...webResources.es,
     connect: esConnect,
     downloads: esDownloads,
+    journal: esJournal,
     more: esMore,
     notifications: esNotifications,
     reader: esReader,
@@ -140,6 +150,7 @@ export const resources = {
     ...webResources.it,
     connect: itConnect,
     downloads: itDownloads,
+    journal: itJournal,
     more: itMore,
     notifications: itNotifications,
     reader: itReader,
@@ -155,6 +166,7 @@ export const resources = {
     ...webResources.nl,
     connect: nlConnect,
     downloads: nlDownloads,
+    journal: nlJournal,
     more: nlMore,
     notifications: nlNotifications,
     reader: nlReader,

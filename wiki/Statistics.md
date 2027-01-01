@@ -25,4 +25,12 @@ everyone who has set one.
 
 ## In the phone apps
 
+The phone apps have all this on the **Journal** tab. It shows the books you
+finished in a year as a shelf, one stack per month: the thicker the spine, the
+longer the book. An e-book looks like a tablet, and an audiobook has headphones.
+Tap a month to see its books, and the buttons above the shelf to pick out the
+printed books, e-books or audiobooks. Below are the pages you read, the time you
+listened and the audiobooks of the year. The calendar at the top opens another
+year.
+
 <img src="images/app-ios-statistics.webp" width="32%" alt="Statistics in the iPhone app">

@@ -80,13 +80,13 @@ export default function TabsLayout() {
           />
           <NativeTabs.Trigger.Label>{t("nav.loans")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="statistics">
+        <NativeTabs.Trigger name="journal">
           <NativeTabs.Trigger.Icon
-            sf={{ default: "chart.bar", selected: "chart.bar.fill" }}
-            md="bar_chart"
+            sf={{ default: "book.closed", selected: "book.closed.fill" }}
+            md="auto_stories"
           />
           <NativeTabs.Trigger.Label>
-            {t("nav.statistics")}
+            {t("nav.journal")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger

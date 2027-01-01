@@ -10,6 +10,7 @@ export default {
     reading: "Lectura",
     household: "Hogar",
     statistics: "Estadísticas",
+    journal: "Diario",
     loans: "Préstamos",
     locations: "Ubicaciones",
     addBook: "Añadir libro",

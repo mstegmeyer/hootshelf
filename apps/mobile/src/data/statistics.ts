@@ -87,19 +87,35 @@ export const statistics = (
 ): Statistics | null => queries.statistics(db, source, userId, year, today);
 
 /**
- * The years the Statistics year stepper offers, sorted and without repeats:
- * this year and next, and every earlier year of data. Data dated after next
- * year adds no step, so a progress entry logged ahead cannot reach it.
+ * The years the Journal's menu offers, the latest first: this year, and every
+ * year of data up to the next. Data dated later adds none, so a progress entry
+ * logged ahead cannot reach it.
  */
-export function statisticsYears(
+export const statisticsYears = (
   thisYear: number,
   dataYears: readonly number[],
-): number[] {
-  const nextYear = thisYear + 1;
-  const years = new Set([
-    thisYear,
-    nextYear,
-    ...dataYears.filter((year) => year <= nextYear),
-  ]);
-  return [...years].sort((a, b) => a - b);
-}
+): number[] =>
+  [
+    ...new Set([thisYear, ...dataYears.filter((year) => year <= thisYear + 1)]),
+  ].sort((a, b) => b - a);
+
+/**
+ * What is being listened to, the last begun first, then what came to an end,
+ * the latest first, and last what has no date.
+ */
+export const latestListened = <
+  T extends Pick<
+    Statistics["listened"][number],
+    "status" | "startedOn" | "endedOn"
+  >,
+>(
+  listened: readonly T[],
+): T[] => {
+  const rank = (read: T) =>
+    read.status === "reading" ? 0 : read.endedOn ? 1 : 2;
+  const day = (read: T) =>
+    (read.status === "reading" ? read.startedOn : read.endedOn) ?? "";
+  return [...listened].sort(
+    (a, b) => rank(a) - rank(b) || day(b).localeCompare(day(a)),
+  );
+};

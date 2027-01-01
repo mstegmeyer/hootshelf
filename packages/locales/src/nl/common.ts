@@ -10,6 +10,7 @@ export default {
     reading: "Lezen",
     household: "Huishouden",
     statistics: "Statistieken",
+    journal: "Dagboek",
     loans: "Uitleen",
     locations: "Locaties",
     addBook: "Boek toevoegen",

@@ -37,6 +37,7 @@ describe("outsideLinkHref", () => {
     "hootshelf://%72eset-password?id=1",
     "hootshelf://reading/books/%2e%2e%2f%2e%2e%2freset-password",
     "hootshelf://reading",
+    "hootshelf://statistics",
     "hootshelf://users",
     "hootshelf://constructor",
     "https://example.com/scan",

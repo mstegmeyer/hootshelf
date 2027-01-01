@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { TabStack } from "../../../features/shell/tab-stack.tsx";
 
-export default function StatisticsLayout() {
+export default function JournalLayout() {
   return (
     <TabStack>
       <Stack.Screen

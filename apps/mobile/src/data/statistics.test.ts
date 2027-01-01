@@ -6,6 +6,7 @@ import type { LocalDb } from "./schema.ts";
 import {
   finishedIn,
   finishedUndated,
+  latestListened,
   listMembers,
   readInMonth,
   statistics,
@@ -562,6 +563,7 @@ describe("statistics parity with listening time", () => {
       ["Late Audio", "read", null, "2026-05-10", 18_000_000],
       ["Both Totals", "reading", "2026-03-01", null, 14_200_000],
     ]);
+    expect(statistics(db, admin.id, 2025, "2026-12-31")?.listened).toEqual([]);
   });
 });
 
@@ -638,25 +640,48 @@ describe("queued reading goal changes", () => {
 });
 
 describe("statistics years", () => {
-  test("ignores data years beyond next year", () => {
-    expect(statisticsYears(2026, [2024, 2026, 2027, 2028, 2031])).toEqual([
-      2024, 2026, 2027,
+  test("offers this year and the years with data, the latest first", () => {
+    expect(statisticsYears(2026, [2023, 2025, 2019])).toEqual([
+      2026, 2025, 2023, 2019,
     ]);
   });
 
-  test("keeps past years, without repeats", () => {
-    expect(statisticsYears(2026, [2019, 2025, 2025, 2026])).toEqual([
-      2019, 2025, 2026, 2027,
+  test("offers next year once it has data, and none beyond it", () => {
+    expect(statisticsYears(2026, [2026, 2027, 2028, 2031])).toEqual([
+      2027, 2026,
     ]);
   });
 
-  test("sorts the years", () => {
-    expect(statisticsYears(2026, [2027, 2023, 2025])).toEqual([
-      2023, 2025, 2026, 2027,
-    ]);
+  test("offers this year without data", () => {
+    expect(statisticsYears(2026, [])).toEqual([2026]);
   });
+});
 
-  test("offers this year and next without data", () => {
-    expect(statisticsYears(2026, [])).toEqual([2026, 2027]);
+describe("the latest listened", () => {
+  const read = (
+    title: string,
+    startedOn: string | null,
+    endedOn: string | null,
+    status: "read" | "reading" | "abandoned" = "read",
+  ) => ({ title, startedOn, endedOn, status });
+
+  test("begins with what is being listened to, then the last finished", () => {
+    const reads = [
+      read("No dates", null, null),
+      read("Finished in May", "2026-01-02", "2026-05-10"),
+      read("Started in March", "2026-03-01", null, "reading"),
+      read("Stopped in June", "2026-06-01", "2026-06-03", "abandoned"),
+      read("Started in April", "2026-04-01", null, "reading"),
+      read("Finished in July", null, "2026-07-01"),
+    ];
+    expect(latestListened(reads).map(({ title }) => title)).toEqual([
+      "Started in April",
+      "Started in March",
+      "Finished in July",
+      "Stopped in June",
+      "Finished in May",
+      "No dates",
+    ]);
+    expect(reads[0]?.title).toBe("No dates");
   });
 });

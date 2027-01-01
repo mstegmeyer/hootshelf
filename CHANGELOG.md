@@ -35,6 +35,7 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 - **Phone apps:** drag the books you want to read into your own order, also offline.
+- **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with what you read and listened to.
 
 ### Fixed
 
@@ -42,19 +43,19 @@ Older versions are described on the
 
 ### App stores: English
 
-The app asks you less. For ten seconds, "Undo" brings back what you deleted. One press marks a lent book as returned. Buttons show when saving takes a moment, and when something fails, a short message says why. "Not finished yet" keeps your rating and your note.
+The app asks you less: for ten seconds, "Undo" brings back what you deleted, and one press marks a lent book as returned. Buttons show when saving takes a moment.
 
-The app has new colours in light and dark, and calmer cards with rounder corners.
+The new Journal shows your year as a shelf of the books you finished, with what you read and listened to. Drag the books you want to read into your own order, also offline.
 
-Drag the books you want to read into your own order, also offline.
+New colours in light and dark, and calmer cards with rounder corners.
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach. Was du löschst, holst du zehn Sekunden lang mit „Rückgängig“ zurück. Ein verliehenes Buch ist mit einem Tipp als zurückgegeben markiert. Knöpfe zeigen, wenn das Speichern etwas dauert, und wenn etwas nicht klappt, sagt dir eine kurze Nachricht, warum. „Doch noch nicht beendet“ behält Bewertung und Notiz.
+Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes mit „Rückgängig“ zurück, und ein Tipp genügt, um ein Buch als zurückgegeben zu markieren. Knöpfe zeigen, wenn das Speichern etwas dauert.
 
-Die App hat neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
+Das neue Journal zeigt dein Jahr als Regal mit den Büchern, die du beendet hast. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
-Zieh die Bücher, die du lesen willst, in deine Reihenfolge, auch offline.
+Neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
 
 ## 1.2.1
 
