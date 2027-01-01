@@ -17,7 +17,7 @@ If the app and the server share no sync format, the app stays readable and
 says which of the two to update.
 
 If your server moves to another address, the app says "Offline". Open **More →
-Server** and enter the new address; you stay signed in and keep what is on the
+You → About → Change the address** and enter the new address; you stay signed in and keep what is on the
 phone.
 
 ## With a QR code

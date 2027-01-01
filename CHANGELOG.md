@@ -35,6 +35,7 @@ Older versions are described on the
 - **Phone apps:** new colours in light and dark, and calmer cards with rounder corners.
 - **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
 - **Phone apps:** drag the books you want to read into your own order, also offline.
+- **Settings in the phone apps** are one page, "You", with six tabs. Your name saves by itself, and a removed download can be taken back.
 - **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
 - **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
 
@@ -50,7 +51,7 @@ The new Journal shows your year as a shelf of the books you finished, with your 
 
 The library also shows your shelves, with every book where it stands.
 
-New colours in light and dark, and calmer cards with rounder corners.
+New colours, calmer cards, and all settings on one page, "You".
 
 ### App stores: Deutsch
 
@@ -60,7 +61,7 @@ Das neue Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen
 
 Die Bibliothek zeigt auch deine Regale, mit jedem Buch an seinem Platz.
 
-Neue Farben, hell und dunkel, und ruhigere Karten mit runderen Ecken.
+Neue Farben, ruhigere Karten, alle Einstellungen auf Seite „Du“.
 
 ## 1.2.1
 
