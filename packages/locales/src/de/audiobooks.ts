@@ -52,7 +52,6 @@ export default {
     faster: "Schneller",
     chapters: "Kapitel",
     chapter: "Kapitel {{number}}",
-    position: "Stelle im Kapitel",
     bookPosition: "Stelle im Buch",
     close: "Den Player schließen",
     stop: "Das Hörbuch beenden",

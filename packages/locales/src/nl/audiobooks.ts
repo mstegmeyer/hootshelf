@@ -52,7 +52,6 @@ export default {
     faster: "Sneller",
     chapters: "Hoofdstukken",
     chapter: "Hoofdstuk {{number}}",
-    position: "Positie in het hoofdstuk",
     bookPosition: "Positie in het boek",
     close: "Speler sluiten",
     stop: "Luisterboek stoppen",

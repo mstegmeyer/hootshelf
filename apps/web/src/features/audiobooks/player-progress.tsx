@@ -86,62 +86,69 @@ export function Transport({ skipClassName }: { skipClassName?: string }) {
   );
 }
 
-/** The scrubber over the current chapter, with the time into it and what is left. */
+/** The scrubber over the whole book with its chapters, the time into it and what is left. */
 function Scrubber({ marks }: { marks: PlayerMarks }) {
   const { t } = useTranslation("audiobooks");
-  const { seek, save } = usePlayer();
+  const { line, seek, save } = usePlayer();
   const time = usePlayerTime();
-  const now = useNow();
-  if (!now) return null;
-  const { start, end } = now.chapter;
-  const max = Math.max(end, start + 1);
-  const value = Math.min(Math.max(time, start), max);
-  // Steps of about a second that end exactly at the chapter's end.
-  const step = (max - start) / Math.max(1, Math.round((max - start) / 1000));
+  if (!line) return null;
+  const max = Math.max(1, line.duration);
+  const value = Math.min(Math.max(time, 0), max);
+  // Steps of about a second that end exactly at the book's end.
+  const step = max / Math.max(1, Math.round(max / 1000));
+  const placeOf = (moment: number) => `${(moment / max) * 100}%`;
 
   return (
     <div className="flex min-w-0 items-center gap-2 md:gap-3">
       <span className="min-w-10 text-right text-ink-muted text-xs tabular-nums md:w-14">
-        {clock(value - start)}
+        {clock(value)}
       </span>
       <Slider.Root
-        min={start}
+        min={0}
         max={max}
         step={step}
         value={[value]}
         onKeyDown={(event) => {
-          const target = seekKeyTarget(event.key, value, { start, end: max });
+          const target = seekKeyTarget(event.key, value, {
+            start: 0,
+            end: max,
+          });
           if (target === null) return;
           event.preventDefault();
           seek(target);
         }}
-        onValueChange={([next]) => seek(next ?? start, { save: false })}
+        onValueChange={([next]) => seek(next ?? 0, { save: false })}
         onValueCommit={save}
         className="relative flex h-6 min-w-[min(6rem,25vw)] flex-1 touch-none select-none items-center"
       >
         <Slider.Track className="relative h-1 grow rounded-full bg-(--track,var(--color-border))">
           <Slider.Range className="absolute h-full rounded-full bg-accent" />
+          {line.chapters.slice(1).map(({ start }) => (
+            <span
+              key={start}
+              aria-hidden
+              className="-translate-x-1/2 absolute h-full w-0.5 bg-surface"
+              style={{ left: placeOf(start) }}
+            />
+          ))}
           {marks.marks.map(
             (mark) =>
               mark.found &&
               mark.time !== null &&
-              mark.time >= start &&
               mark.time < max && (
                 <span
                   key={mark.id}
                   aria-hidden
                   data-testid="bookmark-tick"
                   className="-translate-x-1/2 -top-1 absolute h-3 w-0.5 rounded-full bg-ink"
-                  style={{
-                    left: `${((mark.time - start) / (max - start)) * 100}%`,
-                  }}
+                  style={{ left: placeOf(mark.time) }}
                 />
               ),
           )}
         </Slider.Track>
         <Slider.Thumb
-          aria-label={t("player.position")}
-          aria-valuetext={clock(value - start)}
+          aria-label={t("player.bookPosition")}
+          aria-valuetext={clock(value)}
           className="block size-4 cursor-pointer rounded-full bg-accent shadow focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
         />
       </Slider.Root>

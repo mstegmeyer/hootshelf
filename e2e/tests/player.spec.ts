@@ -157,11 +157,9 @@ test("Play works again after a track failed to load", async ({
   await expect(message).toBeVisible();
   await rename(`${folder}.away`, folder);
 
+  const seek = player.getByRole("slider", { name: "Position in the book" });
+  const start = Number(await seek.getAttribute("aria-valuenow"));
   await player.getByRole("button", { name: "Play", exact: true }).click();
-
-  const seek = player.getByRole("slider", { name: "Position in the chapter" });
-  // The slider counts in the book's time: the chapter starts at its minimum.
-  const start = Number(await seek.getAttribute("aria-valuemin"));
   await expect
     .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
     .toBeGreaterThan(start + 500);
@@ -179,7 +177,7 @@ test("the seek slider moves ten seconds per arrow key", async ({
   const player = await controls(page);
   await player.getByRole("button", { name: "Pause" }).click();
 
-  const seek = player.getByRole("slider", { name: "Position in the chapter" });
+  const seek = player.getByRole("slider", { name: "Position in the book" });
   await expect(seek).toBeVisible();
   const before = Number(await seek.getAttribute("aria-valuenow"));
   await seek.press("ArrowRight");
@@ -510,7 +508,7 @@ test("the bar comes back paused after a reload", async ({
   await listen(page);
   let player = await pauseAndJumpToTwo(page);
   const slider = (where: Locator) =>
-    where.getByRole("slider", { name: "Position in the chapter" });
+    where.getByRole("slider", { name: "Position in the book" });
   const at = await slider(player).getAttribute("aria-valuenow");
   await placeSavedAt(page, Number(at));
 
@@ -539,7 +537,7 @@ async function listenElsewhere(page: Page, bookId: string, at: number) {
 }
 
 const seekSlider = (player: Locator) =>
-  player.getByRole("slider", { name: "Position in the chapter" });
+  player.getByRole("slider", { name: "Position in the book" });
 
 const timeShown = async (player: Locator) =>
   Number(await seekSlider(player).getAttribute("aria-valuenow"));
@@ -739,7 +737,7 @@ test("the end offers to finish", async ({ page, audiobookDir }) => {
   await listen(page);
   const player = await pauseAndJumpToTwo(page);
   await player
-    .getByRole("slider", { name: "Position in the chapter" })
+    .getByRole("slider", { name: "Position in the book" })
     .press("End");
   await expect(shown(player, "You reached the end.")).toBeVisible();
   await player.getByRole("button", { name: `Finish ${title}` }).click();
