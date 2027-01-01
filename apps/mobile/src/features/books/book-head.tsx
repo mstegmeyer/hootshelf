@@ -1,4 +1,4 @@
-import { audiobookOnly, isSameDay, todayIso } from "@hootshelf/core";
+import { audiobookOnly, isSameDay } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,6 +7,8 @@ import { useFormat } from "../../format.ts";
 import { lightColors } from "../../theme.ts";
 import { useColors } from "../../use-colors.ts";
 import { useToday } from "../../use-today.ts";
+import { SavedLine } from "../finish/choices.tsx";
+import { useStartDay } from "../finish/start-day.tsx";
 import {
   showNarratorInLibrary,
   showSeriesInLibrary,
@@ -14,15 +16,13 @@ import {
 import type { BookStatus } from "../reading/book-reading.tsx";
 import { PageEdge } from "../reading/page-edge.tsx";
 import { useReadingRefusal } from "../reading/refusal.ts";
-import { callServer, useErrorMessage } from "../server/call.ts";
 import { openLibrary } from "../shell/chosen-book.ts";
 import { DateChip } from "../shell/date-chip.tsx";
 import { pageMargin } from "../shell/layout.ts";
 import { roomColors } from "../shell/room.ts";
 import { RefusalText } from "../shell/sheet.tsx";
-import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { useServerReachable } from "../sync/refresh.ts";
 import { BookCover } from "./book-cover.tsx";
 import { CoverPencil } from "./cover-pencil.tsx";
 import { HeadButtons } from "./head-buttons.tsx";
@@ -172,8 +172,6 @@ function StatusLine({
   const { t } = useTranslation("reading");
   const format = useFormat();
   const today = useToday();
-  const reachable = useServerReachable();
-  const errorMessage = useErrorMessage();
 
   if (shown?.status === "want") {
     return (
@@ -193,35 +191,58 @@ function StatusLine({
   }
   if (shown?.status !== "reading") return null;
 
-  const { startedOn } = shown;
-  const label = !startedOn
-    ? t("book.startedUndated")
-    : isSameDay(startedOn, today)
-      ? t("book.sinceToday")
-      : t("book.sinceDay", { date: format.day(startedOn) });
-  const save = async (date: string | null) => {
-    try {
-      await callServer((api) =>
-        api.reading.books[":bookId"]["start-date"].$put({
-          param: { bookId: book.id },
-          json: { date },
-        }),
-      );
-      await refresh();
-    } catch (error) {
-      showSnackbar({ message: errorMessage(error as Error), tone: "error" });
-    }
-  };
   return (
-    <DateChip
-      value={startedOn}
-      label={label}
-      max={todayIso()}
-      unknown
-      disabled={!reachable || isBookHeld}
-      save={save}
-      colors={roomColors(room)}
+    <StartedOn
+      // A pane shows one book after the other.
+      key={book.id}
+      bookId={book.id}
+      startedOn={shown.startedOn}
+      disabled={isBookHeld}
+      room={room}
     />
+  );
+}
+
+function StartedOn({
+  bookId,
+  startedOn,
+  disabled,
+  room,
+}: {
+  bookId: string;
+  startedOn: string | null;
+  disabled: boolean;
+  room: string;
+}) {
+  const { t } = useTranslation("reading");
+  const format = useFormat();
+  const today = useToday();
+  const reachable = useServerReachable();
+  const colors = useColors();
+  const { day, save, saved, problem } = useStartDay(bookId, startedOn);
+  const label = !day
+    ? t("book.startedUndated")
+    : isSameDay(day, today)
+      ? t("book.sinceToday")
+      : t("book.sinceDay", { date: format.day(day) });
+  return (
+    <View style={styles.started}>
+      <DateChip
+        value={day}
+        label={label}
+        max={today}
+        unknown
+        disabled={!reachable || disabled}
+        save={save}
+        colors={roomColors(room)}
+      />
+      <SavedLine shown={saved} color={white} />
+      {problem && (
+        <View style={[styles.refusal, { backgroundColor: colors.surface }]}>
+          <RefusalText message={problem} />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -264,6 +285,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   line: { fontSize: 15, lineHeight: 20, color: white, textAlign: "center" },
+  started: { alignItems: "center", gap: 4 },
   refusal: { padding: 8, borderRadius: 10 },
   edge: { alignSelf: "stretch" },
   pressed: { opacity: 0.5 },

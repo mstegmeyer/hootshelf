@@ -14,26 +14,9 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
 import { SavedLine } from "./choices.tsx";
 
-/**
- * "Started 3 November" of the current read-through. Changing it needs the
- * server; without one it is plain text.
- */
-export function StartDay({
-  bookId,
-  startedOn,
-  max,
-  disabled = false,
-}: {
-  bookId: string;
-  startedOn: string | null;
-  max: string;
-  disabled?: boolean;
-}) {
-  const styles = useThemed(themedStyles);
-  const colors = useColors();
-  const { t } = useTranslation(["reading", "finish"]);
-  const format = useFormat();
-  const reachable = useServerReachable();
+/** The start day of the current read-through, and how its changes are sent. */
+export function useStartDay(bookId: string, startedOn: string | null) {
+  const { t } = useTranslation("finish");
   const errorMessage = useErrorMessage();
   const refusalMessage = useReadingRefusal();
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,9 +34,6 @@ export function StartDay({
     };
   }, []);
   const day = chosen ? chosen.day : startedOn;
-  const label = day
-    ? t("book.started", { date: format.day(day) })
-    : t("book.startedUndated");
 
   const settled = (error: unknown) => {
     const message =
@@ -70,7 +50,7 @@ export function StartDay({
     setProblem(message);
     if (message) return;
     setSaved(true);
-    announce(t("finish:saved"));
+    announce(t("saved"));
     clearTimeout(savedTimer.current);
     savedTimer.current = setTimeout(() => setSaved(false), actionTimes.done);
   };
@@ -104,6 +84,33 @@ export function StartDay({
     return null;
   };
 
+  return { day, save, saved, problem };
+}
+
+/**
+ * "Started 3 November" of the current read-through. Changing it needs the
+ * server; without one it is plain text.
+ */
+export function StartDay({
+  bookId,
+  startedOn,
+  max,
+  disabled = false,
+}: {
+  bookId: string;
+  startedOn: string | null;
+  max: string;
+  disabled?: boolean;
+}) {
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const { t } = useTranslation("reading");
+  const format = useFormat();
+  const reachable = useServerReachable();
+  const { day, save, saved, problem } = useStartDay(bookId, startedOn);
+  const label = day
+    ? t("book.started", { date: format.day(day) })
+    : t("book.startedUndated");
   return (
     <View style={styles.box}>
       {reachable && !disabled ? (
