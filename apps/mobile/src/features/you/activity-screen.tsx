@@ -110,9 +110,7 @@ export function ActivityScreen() {
   // Only what was added from here, not what the scanner added before.
   const [countBefore] = useState(() => getAdded().count);
   const added = useAdded();
-  // Opened by itself, such as over the scanner, there is no page to go back to.
   const navigation = useNavigation();
-  const isFirst = navigation.getState()?.index === 0;
 
   const elements = useRef(new Map<string, HostInstance>());
   const rowRef: RowRef = (key) => (element) => {
@@ -167,13 +165,15 @@ export function ActivityScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t("activity.title") }} />
-      {isFirst && (
-        <Toolbar placement="right">
-          <Toolbar.Button variant="done" onPress={() => router.back()}>
-            {t("scan:done")}
-          </Toolbar.Button>
-        </Toolbar>
-      )}
+      <Toolbar placement="right">
+        {/* All of the sheet: the way back is the one to "You". */}
+        <Toolbar.Button
+          variant="done"
+          onPress={() => navigation.getParent()?.goBack()}
+        >
+          {t("scan:done")}
+        </Toolbar.Button>
+      </Toolbar>
       <PageScroll
         contentContainerStyle={styles.content}
         onTouchStart={() =>
