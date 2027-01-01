@@ -543,9 +543,17 @@
     @apply bg-ground font-sans text-[0.9375rem] text-ink leading-normal antialiased;
   }
 
-  /* Behind the whole window, since it shows where a browser scrolls past the end. */
+  /*
+   * Shows where a browser scrolls past the end, so it is what stands at the
+   * edge of the window. `lib/theme.ts` says the same to the browser's own bars.
+   */
   body:has(#main) {
     @apply bg-surface;
+  }
+  @media screen and (width >= 48rem) {
+    body:has(#main) {
+      @apply bg-room;
+    }
   }
 
   a {

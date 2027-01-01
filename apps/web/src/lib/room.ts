@@ -1,14 +1,12 @@
 import { coverTones } from "@hootshelf/core";
 import { useLayoutEffect } from "react";
-import { setBookColor } from "./theme";
-
-const pine = "#0f3529";
+import { pageColors, pine, setEdges } from "./theme";
 
 /** The colour of the menu and the head of a page; pine without a book. */
 export const roomColor = (tone: string | null): string =>
   tone ? coverTones(tone).deep : pine;
 
-type RoomDocument = NonNullable<Parameters<typeof setBookColor>[1]> & {
+type RoomDocument = NonNullable<Parameters<typeof setEdges>[1]> & {
   documentElement: {
     style: {
       setProperty(name: string, value: string): void;
@@ -22,7 +20,7 @@ export function colourRoom(tone: string | null, doc: RoomDocument = document) {
   const { style } = doc.documentElement;
   if (tone) style.setProperty("--room", roomColor(tone));
   else style.removeProperty("--room");
-  setBookColor(tone && roomColor(tone), doc);
+  setEdges({ room: roomColor(tone) }, doc);
 }
 
 /**
@@ -35,4 +33,28 @@ export function useRoom(tone: string | null | undefined) {
     if (tone !== undefined) colourRoom(tone);
   }, [tone]);
   useLayoutEffect(() => () => colourRoom(null), []);
+}
+
+const unframed = { page: pageColors.ground, isFramed: false };
+
+/** Says that the menu and its frame stand around the page, for as long as they do. */
+export function useFrame(isShown: boolean) {
+  useLayoutEffect(() => {
+    if (!isShown) return;
+    setEdges({ page: pageColors.surface, isFramed: true });
+    return () => setEdges(unframed);
+  }, [isShown]);
+}
+
+/** Goes on beyond the window in the colour that the page around it has at its edges. */
+export function EdgeColor({ color }: { color: string }) {
+  useLayoutEffect(() => {
+    document.body.style.backgroundColor = color;
+    setEdges({ page: { light: color, dark: color } });
+    return () => {
+      document.body.style.backgroundColor = "";
+      setEdges(unframed);
+    };
+  }, [color]);
+  return null;
 }

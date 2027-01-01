@@ -17,6 +17,7 @@ import { FormatQuestionProvider } from "../../features/reading/format-question";
 import { ReviewProvider } from "../../features/reading/review";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
+import { useFrame } from "../../lib/room";
 import { ToastProvider, ToastViewport } from "../ui/toast";
 import { BottomBar } from "./bottom-bar";
 import { useDock } from "./dock";
@@ -136,6 +137,7 @@ function Shell() {
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
   useShortcuts(!isReader);
+  useFrame(!isReader);
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
   const dock = useDock("dock");
@@ -161,7 +163,7 @@ function Shell() {
       {/* Where the page scrolls under the status bar, keep it readable. */}
       <div
         aria-hidden
-        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground md:hidden"
+        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-surface md:hidden"
       />
       <Rail />
       {/* The window scrolls, not the sheet: only the edges stand still over it.
@@ -175,7 +177,7 @@ function Shell() {
       <main
         id="main"
         tabIndex={-1}
-        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--page-end)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
+        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh bg-surface px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--page-end)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
       >
         <InShellContext value={true}>
           <Outlet />

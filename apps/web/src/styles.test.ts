@@ -4,7 +4,7 @@ import page from "../index.html?raw";
 import manifest from "../public/manifest.webmanifest?raw";
 import startScript from "../public/theme.js?raw";
 import { roomColor } from "./lib/room";
-import { themeColors } from "./lib/theme";
+import { pageColors, pine } from "./lib/theme";
 import styles from "./styles.css?raw";
 
 type Colours = Record<string, string>;
@@ -73,7 +73,8 @@ describe.each(["light", "dark"] as const)("the %s set", (name) => {
 
   it("is behind the browser's own bars too", () => {
     const ground = colour("ground");
-    expect(themeColors[name]).toBe(ground);
+    expect(pageColors.ground[name]).toBe(ground);
+    expect(pageColors.surface[name]).toBe(colour("surface"));
     expect(page).toContain(`content="${ground}"`);
     expect(startScript).toContain(`"${ground}"`);
   });
@@ -88,8 +89,8 @@ it("starts the installed app on the light ground", () => {
 
 describe("the room", () => {
   it("is pine without a book, in both sets", () => {
-    expect(roomColor(null)).toBe("#0f3529");
-    expect(light.pine).toBe(roomColor(null));
+    expect(roomColor(null)).toBe(pine);
+    expect(light.pine).toBe(pine);
     expect(chosenDark).not.toHaveProperty("pine");
     expect(styles).toContain(`initial-value: ${light.pine};`);
   });

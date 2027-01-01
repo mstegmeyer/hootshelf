@@ -32,8 +32,8 @@ it("keeps the browser bar colours in step with the choice", () => {
 function fakeDocument() {
   const attributes = new Map<string, string>();
   const metas = new Map<string, Map<string, string>>([
-    ['meta[name="theme-color"][data-scheme="light"]', new Map()],
-    ['meta[name="theme-color"][data-scheme="dark"]', new Map()],
+    ['meta[data-scheme="light"]', new Map()],
+    ['meta[data-scheme="dark"]', new Map()],
   ]);
   return {
     attributes,

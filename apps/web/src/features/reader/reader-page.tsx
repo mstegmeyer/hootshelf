@@ -47,6 +47,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
+import { EdgeColor } from "../../lib/room";
 import { MarkList } from "../marks/mark-list";
 import type { Mark } from "../marks/marks";
 import { NoteDialog } from "../marks/note-dialog";
@@ -571,6 +572,7 @@ export function ReaderPage() {
         className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
         style={{ backgroundColor: palette.page, color: palette.ink }}
       >
+        <EdgeColor color={palette.page} />
         <p className="max-w-md text-base">{t("protected")}</p>
         <Button variant="secondary" onClick={goBack}>
           {t("back")}
@@ -588,6 +590,7 @@ export function ReaderPage() {
         className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
         style={{ backgroundColor: palette.page, color: palette.ink }}
       >
+        <EdgeColor color={palette.page} />
         <p className="max-w-md text-base">{t("cannotOpen")}</p>
         <Button variant="secondary" onClick={goBack}>
           {t("back")}
@@ -742,6 +745,7 @@ export function ReaderPage() {
       className="flex h-dvh flex-col overflow-hidden select-none"
       style={{ backgroundColor: palette.page, color: palette.ink }}
     >
+      <EdgeColor color={palette.surface} />
       {/* Top bar */}
       <header
         className="flex h-13 shrink-0 items-center justify-between gap-2 border-b px-3 md:px-5"

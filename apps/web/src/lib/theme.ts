@@ -3,8 +3,26 @@ export type ThemeChoice = (typeof themeChoices)[number];
 
 export const themeStorageKey = "appearance";
 
-/** The page colours behind the browser's own bars: ground in each set. */
-export const themeColors = { light: "#eef2ec", dark: "#0b1310" } as const;
+/** The colours of `styles.css` that a page can have at its edges, in each set. */
+export const pageColors = {
+  ground: { light: "#eef2ec", dark: "#0b1310" },
+  surface: { light: "#ffffff", dark: "#121c18" },
+} as const;
+
+/** The colour of the room without a book. */
+export const pine = "#0f3529";
+
+/**
+ * What stands at the edges of the window. The browser's own bars go on in that
+ * colour by the `theme-color` tags, and by that of <body> in `styles.css` what
+ * shows where somebody scrolls past the end of the page.
+ */
+const edges = {
+  page: pageColors.ground as { light: string; dark: string },
+  /** In a wide window the frame stands before the page, in the room's colour. */
+  isFramed: false,
+  room: pine as string,
+};
 
 /** What was stored, or Automatic for anything that is not a choice. */
 export function parseTheme(value: string | null | undefined): ThemeChoice {
@@ -16,17 +34,10 @@ export function themeAttribute(choice: ThemeChoice): "light" | "dark" | null {
   return choice === "auto" ? null : choice;
 }
 
-/**
- * The colour of the light and of the dark `theme-color` tag for a choice, both
- * that of the open book while it has one.
- */
-export function themeColorTags(
-  choice: ThemeChoice,
-  book: string | null = null,
-) {
-  if (book) return { light: book, dark: book };
-  const light = choice === "dark" ? themeColors.dark : themeColors.light;
-  const dark = choice === "light" ? themeColors.light : themeColors.dark;
+/** The colour of the light and of the dark `theme-color` tag for a choice. */
+export function themeColorTags(choice: ThemeChoice, page = edges.page) {
+  const light = choice === "dark" ? page.dark : page.light;
+  const dark = choice === "light" ? page.light : page.dark;
   return { light, dark };
 }
 
@@ -40,25 +51,25 @@ type ThemeDocument = {
   ): { setAttribute(n: string, v: string): void } | null;
 };
 
-/** The colour of the open book, which stays while the choice changes. */
-let bookColor: string | null = null;
-
 function colourBars(doc: ThemeDocument) {
   const choice = parseTheme(doc.documentElement.getAttribute("data-theme"));
-  const colors = themeColorTags(choice, bookColor);
+  const colors = themeColorTags(choice);
   for (const scheme of ["light", "dark"] as const) {
     doc
-      .querySelector(`meta[name="theme-color"][data-scheme="${scheme}"]`)
+      .querySelector(`meta[data-scheme="${scheme}"]`)
       ?.setAttribute("content", colors[scheme]);
   }
+  doc
+    .querySelector("meta[data-frame]")
+    ?.setAttribute("content", edges.isFramed ? edges.room : "");
 }
 
-/** Puts a book's colour behind the browser's bars, or with null the page's. */
-export function setBookColor(
-  color: string | null,
+/** Says what stands at the edges of the window now; the rest stays as it was. */
+export function setEdges(
+  change: Partial<typeof edges>,
   doc: ThemeDocument = document,
 ) {
-  bookColor = color;
+  Object.assign(edges, change);
   colourBars(doc);
 }
 

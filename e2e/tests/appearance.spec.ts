@@ -1,20 +1,21 @@
 import type { Locator, Page } from "@playwright/test";
+import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { coverTones, toneOf } from "../../packages/core/src/cover-tone.ts";
-import { createBook, saveCover } from "../catalogue.ts";
+import { addFile, createBook, saveCover } from "../catalogue.ts";
+import { expectEdges } from "../edges.ts";
 import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
 
-const light = { ground: "rgb(238, 242, 236)", bars: "#eef2ec" };
-const dark = { ground: "rgb(11, 19, 16)", bars: "#0b1310" };
+const light = { ground: "rgb(238, 242, 236)", surface: "rgb(255, 255, 255)" };
+const dark = { ground: "rgb(11, 19, 16)", surface: "rgb(18, 28, 24)" };
 const pine = "rgb(15, 53, 41)";
 
+/** The colour of the page beside the menu. */
 const background = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-
-/** The colours behind the browser's own bars, on a light and on a dark device. */
-const bars = (page: Page) =>
   page
-    .locator('meta[name="theme-color"]')
-    .evaluateAll((tags) => tags.map((tag) => tag.getAttribute("content")));
+    .getByRole("main")
+    .evaluate((main) => getComputedStyle(main).backgroundColor);
+
+const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
 
 test("the device's dark appearance is followed and Light overrides it", async ({
   page,
@@ -22,22 +23,19 @@ test("the device's dark appearance is followed and Light overrides it", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await setupAdmin(page);
   await page.goto("/library");
-  await expect.poll(() => background(page)).toBe(dark.ground);
-  expect(await bars(page)).toEqual([light.bars, dark.bars]);
+  await expect.poll(() => background(page)).toBe(dark.surface);
 
   await openAccountMenu(page);
   await page.getByRole("menuitemradio", { name: "Light" }).click();
-  await expect.poll(() => background(page)).toBe(light.ground);
-  expect(await bars(page)).toEqual([light.bars, light.bars]);
+  await expect.poll(() => background(page)).toBe(light.surface);
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect.poll(() => background(page)).toBe(light.ground);
-  expect(await bars(page)).toEqual([light.bars, light.bars]);
+  await expect.poll(() => background(page)).toBe(light.surface);
 
   await openAccountMenu(page);
   await page.getByRole("menuitemradio", { name: "Automatic" }).click();
-  await expect.poll(() => background(page)).toBe(dark.ground);
+  await expect.poll(() => background(page)).toBe(dark.surface);
 });
 
 test("a dialog's backdrop darkens the page in dark appearance", async ({
@@ -74,7 +72,7 @@ test("Dark applies on a light device", async ({ page }) => {
   await page.goto("/library");
   await openAccountMenu(page);
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  await expect.poll(() => background(page)).toBe(dark.ground);
+  await expect.poll(() => background(page)).toBe(dark.surface);
 });
 
 /** How it looks with the pointer elsewhere. */
@@ -147,7 +145,7 @@ async function bookIn(page: Page, title: string, cover: string) {
   const channels = [1, 3, 5].map((at) =>
     Number.parseInt(deep.slice(at, at + 2), 16),
   );
-  return { ...book, deep, room: `rgb(${channels.join(", ")})` };
+  return { ...book, room: `rgb(${channels.join(", ")})` };
 }
 
 /** Goes to another address without loading the page anew. */
@@ -163,13 +161,12 @@ test("the room takes the colour of the open book", async ({ page }) => {
 
   await page.getByRole("link", { name: /Dune/ }).click();
   await expect.poll(() => room(page)).toBe(red.room);
-  expect(await bars(page)).toEqual([red.deep, red.deep]);
 
-  // The bars stay with the book whatever the appearance.
+  // It stays with the book whatever the appearance.
   await openAccountMenu(page);
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  await expect.poll(() => background(page)).toBe(dark.ground);
-  expect(await bars(page)).toEqual([red.deep, red.deep]);
+  await expect.poll(() => background(page)).toBe(dark.surface);
+  expect(await room(page)).toBe(red.room);
 
   await move(page, `/books/${plain.id}`);
   await expect.poll(() => room(page)).toBe(pine);
@@ -178,7 +175,6 @@ test("the room takes the colour of the open book", async ({ page }) => {
 
   await move(page, "/loans");
   await expect.poll(() => room(page)).toBe(pine);
-  expect(await bars(page)).toEqual([dark.bars, dark.bars]);
 });
 
 test("on the way from book to book the room does not turn green", async ({
@@ -242,5 +238,115 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const colours = await seen;
     expect(colours[0]).toBe(pine);
     expect(colours.length).toBeGreaterThan(5);
+  });
+}
+
+// The browser's own bars, and what shows where one scrolls past the end of a
+// page, go on in the colour that stands at the edge of the window.
+for (const width of [600, 1100]) {
+  test.describe(`beyond a window of ${width} px`, () => {
+    test.use({ viewport: { width, height: 700 } });
+
+    const choose = async (page: Page, choice: string) => {
+      await openAccountMenu(page);
+      await page.getByRole("menuitemradio", { name: choice }).click();
+      await expect(page.getByRole("menu")).toBeHidden();
+    };
+
+    for (const device of ["light", "dark"] as const) {
+      test(`the page or its frame goes on, on a ${device} device`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: device });
+        await setupAdmin(page);
+        const red = await bookIn(page, "Dune", "#c81e1e");
+        for (const [choice, { surface }] of [
+          ["Light", light],
+          ["Dark", dark],
+          ["Automatic", device === "dark" ? dark : light],
+        ] as const) {
+          await page.goto("/loans");
+          await choose(page, choice);
+          expect(await background(page)).toBe(surface);
+          await expectEdges(page, isWide(page) ? pine : surface);
+
+          await move(page, `/books/${red.id}`);
+          await expect.poll(() => room(page)).toBe(red.room);
+          await expectEdges(page, isWide(page) ? red.room : surface);
+          await page.reload();
+          await expect.poll(() => room(page)).toBe(red.room);
+          await expectEdges(page, isWide(page) ? red.room : surface);
+        }
+      });
+    }
+
+    test("the ground goes on where there is no menu", async ({ page }) => {
+      await setupAdmin(page);
+      const shared = await page.request.post("/api/v1/reading/wishlist-link", {
+        data: {},
+      });
+      const { token } = await shared.json();
+      await page.goto("/loans");
+      await choose(page, "Dark");
+      await move(page, `/wish/${token}`);
+      await expect(page.getByRole("heading", { name: /Mara/ })).toBeVisible();
+      await expectEdges(page, dark.ground);
+
+      await page.context().clearCookies();
+      await page.goto("/login");
+      await expect(page.getByLabel("Email")).toBeVisible();
+      await expectEdges(page, dark.ground);
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await expect(page.getByLabel("Email")).toBeVisible();
+      await expectEdges(page, light.ground);
+    });
+
+    test("the ground goes on until the app is there", async ({ page }) => {
+      await setupAdmin(page);
+      await page.goto("/loans");
+      await choose(page, "Dark");
+      await page.route("**/assets/*.js", (route) => route.abort());
+      await page.reload();
+      await expect(page.locator("#root")).toBeEmpty();
+      await expectEdges(page, dark.ground);
+    });
+
+    test("the reader's bars go on in their colour", async ({ page }) => {
+      await setupAdmin(page);
+      const book = await createBook(page, { title: "Emma", copy: {} });
+      const { files } = await addFile(page, book.id, {
+        name: "emma.epub",
+        mimeType: "application/epub+zip",
+        buffer: Buffer.from(
+          buildEpub({
+            title: "Emma",
+            authors: ["Jane Austen"],
+            chapters: [
+              { href: "one.xhtml", title: "One", body: "<h1>One</h1>" },
+            ],
+          }),
+        ),
+      });
+      await page.goto("/loans");
+      await move(page, `/read/${files[0]?.id}`);
+      const seen = new Set<string>();
+      for (const theme of ["Sepia", "Dark", "Light"]) {
+        await page.getByRole("button", { name: "Text and theme" }).click();
+        const sheet = page.getByRole("dialog", { name: "Text and theme" });
+        await sheet.getByRole("button", { name: theme, exact: true }).click();
+        await sheet.getByRole("button", { name: "Close" }).click();
+        await expect(sheet).toBeHidden();
+        const colour = await page
+          .getByRole("banner")
+          .evaluate((bar) => getComputedStyle(bar).backgroundColor);
+        await expectEdges(page, colour);
+        seen.add(colour);
+      }
+      expect(seen.size).toBe(3);
+
+      await move(page, "/loans");
+      await expectEdges(page, isWide(page) ? pine : light.surface);
+    });
   });
 }

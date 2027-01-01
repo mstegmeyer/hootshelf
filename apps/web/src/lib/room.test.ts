@@ -1,7 +1,7 @@
 import { coverTones } from "@hootshelf/core";
 import { beforeEach, expect, it } from "vitest";
 import { colourRoom, roomColor } from "./room";
-import { applyTheme } from "./theme";
+import { applyTheme, pageColors, setEdges } from "./theme";
 
 const tone = "#8dbb55";
 
@@ -24,10 +24,10 @@ function fakeDocument() {
       },
     },
     querySelector: (selector: string) => {
-      const scheme = /data-scheme="(\w+)"/.exec(selector)?.[1] ?? "";
+      const tag = /data-scheme="(\w+)"/.exec(selector)?.[1] ?? "frame";
       return {
         setAttribute: (_: string, value: string) => {
-          bars[scheme] = value;
+          bars[tag] = value;
         },
       };
     },
@@ -37,6 +37,7 @@ function fakeDocument() {
 let doc = fakeDocument();
 beforeEach(() => {
   doc = fakeDocument();
+  setEdges({ page: pageColors.ground, isFramed: false }, doc);
   colourRoom(null, doc);
 });
 
@@ -45,23 +46,31 @@ it("is the deep tone of the cover, and pine without one", () => {
   expect(roomColor(null)).toBe("#0f3529");
 });
 
-it("takes the page and the browser's bars along, and gives both back", () => {
+it("takes the page along, and gives its colour back", () => {
   colourRoom(tone, doc);
-  const { deep } = coverTones(tone);
-  expect(doc.properties.get("--room")).toBe(deep);
-  expect(doc.bars).toEqual({ light: deep, dark: deep });
-
+  expect(doc.properties.get("--room")).toBe(coverTones(tone).deep);
   colourRoom(null, doc);
   expect(doc.properties.has("--room")).toBe(false);
-  expect(doc.bars).toEqual({ light: "#eef2ec", dark: "#0b1310" });
+});
+
+it("is behind the browser's bars while the frame stands there", () => {
+  const { deep } = coverTones(tone);
+  const { surface, ground } = pageColors;
+  expect(doc.bars).toEqual({ ...ground, frame: "" });
+
+  setEdges({ page: surface, isFramed: true }, doc);
+  expect(doc.bars).toEqual({ ...surface, frame: "#0f3529" });
+  colourRoom(tone, doc);
+  expect(doc.bars).toEqual({ ...surface, frame: deep });
+
+  setEdges({ page: ground, isFramed: false }, doc);
+  expect(doc.bars).toEqual({ ...ground, frame: "" });
 });
 
 it("keeps the book's colour when the appearance is changed meanwhile", () => {
+  setEdges({ page: pageColors.surface, isFramed: true }, doc);
   colourRoom(tone, doc);
   applyTheme("dark", doc);
-  const { deep } = coverTones(tone);
-  expect(doc.bars).toEqual({ light: deep, dark: deep });
-
-  colourRoom(null, doc);
-  expect(doc.bars).toEqual({ light: "#0b1310", dark: "#0b1310" });
+  const { dark } = pageColors.surface;
+  expect(doc.bars).toEqual({ light: dark, dark, frame: coverTones(tone).deep });
 });

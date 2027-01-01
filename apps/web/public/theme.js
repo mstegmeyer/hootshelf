@@ -6,7 +6,7 @@ try {
   if (choice === "light" || choice === "dark") {
     document.documentElement.setAttribute("data-theme", choice);
     const color = choice === "dark" ? "#0b1310" : "#eef2ec";
-    for (const tag of document.querySelectorAll('meta[name="theme-color"]')) {
+    for (const tag of document.querySelectorAll("meta[data-scheme]")) {
       tag.setAttribute("content", color);
     }
   }
