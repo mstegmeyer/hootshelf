@@ -145,6 +145,7 @@ const openToWriteKeys = [
   "POST /api/v1/books/:id/cover/lookup",
   "POST /api/v1/books/:id/cover/choose",
   "POST /api/v1/books/:id/lookup",
+  "POST /api/v1/books/:id/compare",
   "POST /api/v1/books/:id/copies",
   "PATCH /api/v1/books/:id/copies/:copyId",
   "POST /api/v1/books/:id/files",

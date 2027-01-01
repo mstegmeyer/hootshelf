@@ -1540,6 +1540,56 @@
         "required": ["items", "incomplete", "byTitle"],
         "type": "object"
       },
+      "Differing": {
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 10000,
+            "nullable": true,
+            "type": "string"
+          },
+          "genreId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 50,
+            "nullable": true,
+            "type": "string"
+          },
+          "pageCount": {
+            "maximum": 100000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "publishedYear": {
+            "maximum": 9999,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "subtitle": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "EbookContents": {
         "properties": {
           "candidate": {
@@ -7611,6 +7661,118 @@
         "tags": ["Books"]
       }
     },
+    "/api/v1/books/{id}/compare": {
+      "post": {
+        "description": "Looks up the book's ISBNs as `POST /books/{id}/lookup` does and says in which details the book differs, changing nothing. `mine` and `theirs` hold the same fields, only those that differ, in the shapes `PATCH /books/{id}` takes; `mine` is null where the book has no value. Left out is what a lookup would not replace, and spacing, line breaks, kinds of dashes and apostrophes and the case of the language code are no difference. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "mine": {
+                      "$ref": "#/components/schemas/Differing"
+                    },
+                    "sources": {
+                      "items": {
+                        "enum": [
+                          "openlibrary",
+                          "googlebooks",
+                          "dnb",
+                          "bnf",
+                          "bne",
+                          "epub"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "theirs": {
+                      "$ref": "#/components/schemas/Differing"
+                    }
+                  },
+                  "required": ["mine", "theirs", "sources"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The differences"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No metadata source could be reached"
+          }
+        },
+        "summary": "Compare a book with the catalogues",
+        "tags": ["Books"]
+      }
+    },
     "/api/v1/books/{id}/copies": {
       "post": {
         "parameters": [
@@ -11576,6 +11738,10 @@
                           "description": "Whether the apps show a buy link on wishlist books; `BUY_LINK=off` turns it off",
                           "type": "boolean"
                         },
+                        "compareDetails": {
+                          "description": "Whether `POST /books/{id}/compare` says how a book differs from the catalogues; absent on older servers",
+                          "type": "boolean"
+                        },
                         "coversByTitle": {
                           "description": "Whether `/metadata/covers` takes a title without ISBNs; absent on older servers",
                           "type": "boolean"
@@ -11633,7 +11799,8 @@
                         "revokeKeys",
                         "coversByTitle",
                         "reopenKeepsReview",
-                        "wantOrder"
+                        "wantOrder",
+                        "compareDetails"
                       ],
                       "type": "object"
                     },
