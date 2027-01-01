@@ -57,7 +57,7 @@ export function TranscriptBody({
   /** Whether what can be done with a stored transcript shows at once. */
   actionsOpen?: boolean;
 }) {
-  const { t } = useTranslation(["transcripts", "common"]);
+  const { t } = useTranslation(["transcripts", "reader", "common"]);
   const format = useFormat();
   const errorMessage = useErrorMessage();
   const { fileId } = book;
@@ -312,7 +312,7 @@ export function TranscriptBody({
               className="gap-1.5 self-start"
             >
               <Ellipsis aria-hidden size={18} />
-              {t("common:nav.more")}
+              {t("reader:more")}
             </Button>
             <ul
               id={more}

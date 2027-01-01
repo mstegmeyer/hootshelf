@@ -220,7 +220,7 @@ export function TranscriptView({
         <Button
           ref={more}
           variant="ghost"
-          aria-label={t("common:nav.more")}
+          aria-label={t("reader:more")}
           onClick={() => manage(true)}
           className="px-2.5"
         >

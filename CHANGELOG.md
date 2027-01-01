@@ -26,9 +26,8 @@ Older versions are described on the
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
 - **A book's details** are changed in the phone apps right where you read them, one by one, and can be compared with the catalogues.
-- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. It counts down on its button, and the speed says how long the rest takes.
-- **Transcripts** in the phone apps have a search field on top.
+- **Transcripts** have a search field on top, and on the web one button makes one.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
@@ -57,7 +56,6 @@ Older versions are described on the
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
 - **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
-- **Transcripts** have a search field on top, and on the web one button makes one.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next. Later you change your entry with the same controls.
@@ -78,8 +76,6 @@ Older versions are described on the
 For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
 Today, Library, Journal and People, and one field to find and add books, stacks too. The Journal shows your year as a shelf of finished books, with lists and goals. Drag what you want to read into your own order, also offline.
-The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of finished books, with your lists and goals. Drag the books you want to read into your own order, also offline.
-The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
 
 People: lend with a face and a day. The library shows your shelves: move books and add places there.
 
@@ -88,20 +84,12 @@ New colours and player, one settings page. Finished? Add stars and a note.
 ### App stores: Deutsch
 
 Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
-New colours, one settings page, wishlist preview, 45-minute sleep timer.
-Weniger Rückfragen: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
-New colours, one settings page. See your wishlist as others do.
-Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
 Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen, auch stapelweise. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
-„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt deine Regale: Dort stellst du um.
-Neue Farben, Seite „Du“, Wunschliste als Vorschau, Sleeptimer 45 Min.
-„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
-Neue Farben, Seite „Du“. Wunschliste als Vorschau.
 
 ## 1.2.1
 
