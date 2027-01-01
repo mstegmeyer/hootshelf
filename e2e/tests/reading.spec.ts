@@ -1562,14 +1562,17 @@ test("a status does not go past a page that would not count", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
 });
 
-for (const { name, press } of [
+for (const { name, press, savingMs } of [
   {
     // As long as a finger or a mouse button is down: the server is faster.
     name: "clicked at once",
+    savingMs: 100,
     press: (button: Locator) => button.click({ delay: 300 }),
   },
   {
     name: "pressed while that is being saved",
+    // Long enough for a busy computer to press in that time.
+    savingMs: 1500,
     press: async (button: Locator) => {
       await button.page().keyboard.press("Enter");
       await button.click();
@@ -1585,7 +1588,7 @@ for (const { name, press } of [
     }) => {
       const { book, card } = await openAtPage60(page);
       await page.route(progressOf, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, savingMs));
         await route.continue();
       });
       const seen = await watchFor(page, "as read");
