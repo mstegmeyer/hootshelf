@@ -24,11 +24,18 @@ test("the library and a book page in German", async ({ page }) => {
   await page.getByRole("link", { name: /Momo/ }).click();
   const copies = page.getByRole("region", { name: "Exemplare und Dateien" });
   await expect(copies.getByText("Gebunden")).toBeVisible();
+  await expect(
+    copies.getByRole("button", {
+      name: "Steht in Wohnung. Verschiebt das Buch.",
+    }),
+  ).toBeVisible();
   await copies.getByRole("button", { name: "Mehr zu Gebunden" }).click();
   await expect(
-    page.getByRole("menuitem", { name: "An einen anderen Ort verschieben" }),
+    page.getByRole("menuitem", { name: "Dieses Exemplar entfernen" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("304 Seiten", { exact: true })).toBeVisible();
-  await expect(page.getByText("Deutsch", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Deutsch", { exact: true }).first(),
+  ).toBeVisible();
 });
