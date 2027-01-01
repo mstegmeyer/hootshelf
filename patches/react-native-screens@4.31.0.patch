@@ -1,3 +1,19 @@
+diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
+index 088fb6882a217ea903f75dfa8347c0e929cbe53d..2a55036b806782c98f4c2e62d0c5e481703048e7 100644
+--- a/ios/RNSScreen.mm
++++ b/ios/RNSScreen.mm
+@@ -534,6 +534,11 @@ RNS_IGNORE_SUPER_CALL_END
+ 
+     if (_sheetAllowedDetents.count > 0 && _sheetAllowedDetents[0].intValue == SHEET_FIT_TO_CONTENTS) {
+       _sheetContentHeight = reactFrame.size.height;
++      // Hootshelf: on the iPad a form sheet is a card of a fixed size, which cuts a taller detent off.
++      if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
++        _controller.preferredContentSize =
++            CGSizeMake(0, reactFrame.size.height + _contentWrapperBox.contentHeightErrata);
++      }
+       auto detents = [self detentsFromMaxHeights:@[ [NSNumber numberWithFloat:reactFrame.size.height +
+                                                               _contentWrapperBox.contentHeightErrata] ]];
+       [self setAllowedDetentsForSheet:sheetController to:detents animate:YES];
 diff --git a/ios/RNSScreenWindowTraits.mm b/ios/RNSScreenWindowTraits.mm
 index 6e96bd338c64e69afaa1a1f8fe00ef8c395cb1f7..98b9019d8a0513f6bd5e8bf1eeb37a6faf55938f 100644
 --- a/ios/RNSScreenWindowTraits.mm
