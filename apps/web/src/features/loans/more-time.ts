@@ -1,9 +1,4 @@
-import {
-  actionTimes,
-  moreTime,
-  type moreTimeWeeks,
-  todayIso,
-} from "@hootshelf/core";
+import { actionTimes } from "@hootshelf/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -14,8 +9,6 @@ import { api, unwrap } from "../../lib/api";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { type Loan, refreshLoans } from "./queries";
 import { Overtaken } from "./return-button";
-
-export type MoreTimeWeeks = (typeof moreTimeWeeks)[number];
 
 /** A loan that was just given more time, as it was and with its new day. */
 export type Given = { loan: Loan; dueOn: string };
@@ -90,9 +83,8 @@ export function useMoreTime(open: Loan[] | undefined) {
       tone: "error",
     });
 
-  const give = (loan: Loan, weeks: MoreTimeWeeks) =>
+  const give = (loan: Loan, dueOn: string) =>
     oneAtATime(loan.id, async () => {
-      const dueOn = moreTime(todayIso(), loan.dueOn, weeks);
       try {
         await patchDue(loan.id, dueOn);
       } catch (error) {

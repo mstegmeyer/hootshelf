@@ -1,10 +1,10 @@
 import {
   actionTimes,
+  dueWeeks,
   fromIsoDate,
   loanChanges,
   maxLoanNote,
   moreTime,
-  moreTimeWeeks,
   sinceChange,
   toIsoDate,
 } from "@hootshelf/core";
@@ -129,7 +129,7 @@ export function DueChip({ loan, box }: { loan: LoanItem; box: CardBox }) {
         }
         about={loan.book.title}
         asLine
-        days={moreTimeWeeks.map((weeks) => ({
+        days={dueWeeks.map((weeks) => ({
           label: t("loans:lend.weeks", { count: weeks }),
           day: moreTime(today, null, weeks),
         }))}

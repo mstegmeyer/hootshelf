@@ -150,10 +150,12 @@ export {
 export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export {
+  dueWeeks,
   isOverdue,
   loanChanges,
   moreTime,
-  moreTimeWeeks,
+  moreTimeFrom,
+  moreTimeSteps,
   sinceChange,
 } from "./loans.ts";
 export { type MainAction, mainAction } from "./main-action.ts";

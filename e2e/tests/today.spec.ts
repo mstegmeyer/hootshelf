@@ -629,6 +629,44 @@ test("one change of a loan at a time, and the focus stays in its row", async ({
   await expect(toasts(page)).not.toContainText("changed this loan");
 });
 
+test("a late loan gets a month more, or a day of one's own", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  await lendOverdue(page, "Der Schwarm");
+  await page.goto("/today");
+  const section = needs(page);
+  const moreTime = section.getByRole("button", { name: /More time/ });
+  const undo = section.getByRole("button", { name: /Undo/ });
+  await moreTime.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "One more week",
+    "One more month",
+    "Pick a day",
+  ]);
+  await page.getByRole("menuitem", { name: "One more month" }).click();
+  await expect(section).toContainText("is due back on January");
+  await undo.click();
+
+  await moreTime.click();
+  await page.getByRole("menuitem", { name: "Pick a day" }).click();
+  const day = section.getByLabel("Back by");
+  await expect(day).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(moreTime).toBeFocused();
+
+  await moreTime.click();
+  await page.getByRole("menuitem", { name: "Pick a day" }).click();
+  await day.fill("2026-11-01");
+  await page.keyboard.press("Enter");
+  await expect(section).toContainText("Choose a day from");
+  await day.fill("2027-03-05");
+  await page.keyboard.press("Enter");
+  await expect(section).toContainText("is due back on March 5");
+  await expect(undo).toBeFocused();
+});
+
 test("the focus goes beside a row whose offer ends", async ({ page }) => {
   await setupAdmin(page);
   await lendOverdue(page, "Der Schwarm");

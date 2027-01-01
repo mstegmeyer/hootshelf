@@ -3,7 +3,9 @@ import {
   fromIsoDate,
   type GoalTarget,
   isTooEarlyToBeBehind,
-  moreTimeWeeks,
+  moreTime as later,
+  moreTimeFrom,
+  moreTimeSteps,
 } from "@hootshelf/core";
 import {
   formatGoalPace,
@@ -12,11 +14,12 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check, ChevronDown, Undo2 } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
+import { DateChip } from "../../components/ui/date-chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,11 +42,7 @@ import {
   useLoanDetails,
 } from "../loans/loan-details";
 import { heldLoan, useReminder } from "../loans/loan-dialogs";
-import {
-  type Given,
-  type MoreTimeWeeks,
-  useMoreTime,
-} from "../loans/more-time";
+import { type Given, useMoreTime } from "../loans/more-time";
 import type { Loan } from "../loans/queries";
 import { ReturnButton } from "../loans/return-button";
 import { type Kept, useKept, useReturnFromRow } from "../loans/use-kept";
@@ -108,7 +107,7 @@ export function Needs() {
               among={rows}
               kept={kept}
               busy={moreTime.isBusy(loan.id)}
-              onMoreTime={(weeks) => void moreTime.give(loan, weeks)}
+              onMoreTime={(dueOn) => void moreTime.give(loan, dueOn)}
             />
           );
         })}
@@ -208,7 +207,7 @@ function LoanRow({
   kept: Kept;
   /** Its new due day is being sent. */
   busy: boolean;
-  onMoreTime: (weeks: MoreTimeWeeks) => void;
+  onMoreTime: (dueOn: string) => void;
 }) {
   const { t } = useTranslation(["today", "loans", "books", "common"]);
   const { action, place } = useReturnFromRow(loan, kept);
@@ -229,11 +228,11 @@ function LoanRow({
   const details = useLoanDetails(loan, title);
   const Icon = isLent ? Undo2 : Check;
   const due = loan.dueOn ?? today;
-  const weekWords = {
-    1: t("needs.oneWeek"),
-    2: t("needs.twoWeeks"),
-    4: t("needs.fourWeeks"),
-  };
+  const stepWords = { 1: t("needs.oneWeek"), month: t("needs.oneMonth") };
+  const moreTime = useRef<HTMLButtonElement>(null);
+  const [picksDay, setPicksDay] = useState(false);
+  const earliest = moreTimeFrom(today, loan.dueOn);
+  const opensField = useRef(false);
   return (
     <HeldRow
       held={heldLoan(loan)}
@@ -265,6 +264,23 @@ function LoanRow({
             className={cn("pt-1", kept.has(loan) && "invisible")}
           />
           {!kept.has(loan) && <LoanField details={details} />}
+          {picksDay && !kept.has(loan) && (
+            <DateChip
+              value={null}
+              label={t("loans:edit.dueOn")}
+              about={title}
+              min={earliest}
+              max="9999-12-31"
+              outOfRange={t("needs.notLater", { date: day(earliest) })}
+              save={(dueOn) => dueOn && onMoreTime(dueOn)}
+              field={{
+                onClose: () => {
+                  setPicksDay(false);
+                  requestAnimationFrame(() => takeLostFocus(moreTime.current));
+                },
+              }}
+            />
+          )}
           <ActionReason action={action} />
         </div>
         <div {...place} className={actions}>
@@ -292,6 +308,7 @@ function LoanRow({
               >
                 <DropdownMenuTrigger asChild>
                   <Button
+                    ref={moreTime}
                     variant="ghost"
                     pending={busy}
                     aria-label={`${t("needs.moreTime")}: ${title}`}
@@ -300,15 +317,32 @@ function LoanRow({
                     <ChevronDown aria-hidden size={16} />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {moreTimeWeeks.map((weeks) => (
+                <DropdownMenuContent
+                  align="end"
+                  // The field takes the focus, not the button.
+                  onCloseAutoFocus={(event) => {
+                    if (opensField.current) event.preventDefault();
+                    opensField.current = false;
+                  }}
+                >
+                  {moreTimeSteps.map((step) => (
                     <DropdownMenuItem
-                      key={weeks}
-                      onSelect={() => onMoreTime(weeks)}
+                      key={step}
+                      onSelect={() =>
+                        onMoreTime(later(today, loan.dueOn, step))
+                      }
                     >
-                      {weekWords[weeks]}
+                      {stepWords[step]}
                     </DropdownMenuItem>
                   ))}
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      opensField.current = true;
+                      setPicksDay(true);
+                    }}
+                  >
+                    {t("loans:lend.pickDay")}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <LoanMenu details={details} remindInRow />

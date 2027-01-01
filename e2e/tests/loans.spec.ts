@@ -477,12 +477,12 @@ test("editing a loan keeps what someone else corrected meanwhile", async ({
   await page.getByRole("menuitem", { name: "2 weeks" }).click();
   await expect(button(page, "Due back December 29, Dune")).toBeVisible();
   expect(sent).toEqual([{ dueOn: "2026-12-29" }]);
-  await expect(button(page, "Signed, Note, Dune")).toBeVisible();
+  await expect(button(page, "Note: Signed, Dune")).toBeVisible();
 
-  await button(page, "Signed, Note, Dune").click();
+  await button(page, "Note: Signed, Dune").click();
   await page.getByRole("textbox", { name: "Note" }).fill("Lost");
   await page.keyboard.press("Escape");
-  await expect(button(page, "Signed, Note, Dune")).toBeFocused();
+  await expect(button(page, "Note: Signed, Dune")).toBeFocused();
   expect(sent).toHaveLength(1);
 });
 
@@ -616,7 +616,7 @@ test("a lent copy's row opens its loan on the book page", async ({ page }) => {
   await button(page, "Add a note, Dune").click();
   await page.getByRole("textbox", { name: "Note" }).fill("Signed");
   await page.keyboard.press("Enter");
-  await expect(button(page, "Signed, Note, Dune")).toBeFocused();
+  await expect(button(page, "Note: Signed, Dune")).toBeFocused();
 });
 
 test("somebody who is being deleted is not offered", async ({ page }) => {

@@ -1,9 +1,4 @@
-import {
-  actionTimes,
-  moreTime,
-  type moreTimeWeeks,
-  todayIso,
-} from "@hootshelf/core";
+import { actionTimes } from "@hootshelf/core";
 import { useSyncExternalStore } from "react";
 import type { LoanItem } from "../../data/loans.ts";
 import { editLoan, type RefusalCode } from "../../data/queue.ts";
@@ -90,9 +85,8 @@ const putOff = (loanId: string, dueOn: string | null) =>
 /** Returns why the phone refused it, or null. */
 export function giveMoreTime(
   loan: LoanItem,
-  weeks: (typeof moreTimeWeeks)[number],
+  dueOn: string,
 ): RefusalCode | null {
-  const dueOn = moreTime(todayIso(), loan.dueOn, weeks);
   // Kept first, or the card would be gone between the change and the offer.
   keptLoans.today.keep(loan.id);
   const refused = putOff(loan.id, dueOn);
@@ -105,19 +99,17 @@ export function giveMoreTime(
 }
 
 /**
- * The same on a book's page, which has no card to keep: `tell` says the new day
- * and offers `undo`, which says false once the loan was changed elsewhere.
+ * The same on a book's page, which has no card to keep: `tell` says so and
+ * offers `undo`, which says false once the loan was changed elsewhere.
  */
 export function giveMoreTimeOnPage(
   loan: LoanItem,
-  weeks: (typeof moreTimeWeeks)[number],
-  tell: (dueOn: string, undo: () => boolean) => void,
+  dueOn: string,
+  tell: (undo: () => boolean) => void,
 ): RefusalCode | null {
-  const dueOn = moreTime(todayIso(), loan.dueOn, weeks);
   const refused = putOff(loan.id, dueOn);
   if (refused) return refused;
   tell(
-    dueOn,
     () => stillGiven(localDb, loan.id, dueOn) && !putOff(loan.id, loan.dueOn),
   );
   return null;

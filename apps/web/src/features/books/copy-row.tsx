@@ -106,6 +106,9 @@ export function CopyRow({
   const deleted = loan && has(heldLoan(loan)) ? heldLoan(loan) : undefined;
   const isLent = copy.loan !== null && !deleted;
   const path = shown ? formatPath(shown.path) : "";
+  const noteWords = copy.note
+    ? t("house.note", { note: copy.note })
+    : undefined;
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
     : t("copies.copy");
@@ -292,9 +295,8 @@ export function CopyRow({
         <EditInPlace
           value={copy.note ?? ""}
           label={t("copies.note")}
-          pressLabel={
-            copy.note ? `${copy.note}. ${t("copies.note")}` : t("house.addNote")
-          }
+          shown={noteWords}
+          pressLabel={noteWords ?? t("house.addNote")}
           empty={t("house.addNote")}
           maxLength={500}
           save={(note) => change.mutateAsync({ note })}

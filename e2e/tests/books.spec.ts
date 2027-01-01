@@ -1938,12 +1938,16 @@ test("another copy gets its place, then its format and note, and can be undone",
   await made.getByRole("button", { name: "Add a note" }).click();
   await made.getByRole("textbox", { name: "Note (optional)" }).fill("Signed");
   await page.keyboard.press("Enter");
-  await expect(made.getByRole("button", { name: /^Signed/ })).toBeFocused();
+  await expect(
+    made.getByRole("button", { name: "Note: Signed" }),
+  ).toBeFocused();
   await page.reload();
   await expect(
     made.getByRole("button", { name: "Format: Hardcover" }),
   ).toBeVisible();
-  await expect(made.getByRole("button", { name: /^Signed/ })).toBeVisible();
+  await expect(
+    made.getByRole("button", { name: "Note: Signed" }),
+  ).toBeVisible();
 
   await addToBook(page, "Another copy");
   await page.getByRole("treeitem", { name: "Without a place" }).click();

@@ -1,11 +1,11 @@
 import {
   actionTimes,
+  dueWeeks,
   fromIsoDate,
   isOverdue,
   loanChanges,
   maxLoanNote,
   moreTime,
-  moreTimeWeeks,
   sinceChange,
   todayIso,
 } from "@hootshelf/core";
@@ -110,7 +110,9 @@ export function LoanChips({
   const toast = useToast();
   const shortDay = useShortDay();
   const isOpen = loan.endedOn === null;
-  const words = loan.note ?? t("lend.addNote");
+  const words = loan.note
+    ? t("card.note", { note: loan.note })
+    : t("lend.addNote");
   // A returned row shows a note only once it has one; "…" adds the first.
   const showsNote = isOpen || loan.note !== null || field === "note";
   if (!showsNote && !(due && isOpen)) return null;
@@ -131,7 +133,7 @@ export function LoanChips({
           }
           fieldLabel={t("edit.dueOn")}
           about={name}
-          days={moreTimeWeeks.map((weeks) => ({
+          days={dueWeeks.map((weeks) => ({
             words: t("lend.weeks", { count: weeks }),
             day: moreTime(todayIso(), null, weeks),
           }))}
@@ -157,9 +159,8 @@ export function LoanChips({
           value={loan.note ?? ""}
           empty={t("lend.addNote")}
           label={t("edit.note")}
-          pressLabel={[words, loan.note && t("edit.note"), name]
-            .filter(Boolean)
-            .join(", ")}
+          shown={loan.note ? words : undefined}
+          pressLabel={`${words}, ${name}`}
           maxLength={maxLoanNote}
           save={(note) => save.mutateAsync({ note: note || null })}
           reason={(error) => errorMessage(error as Error)}
