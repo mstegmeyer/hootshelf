@@ -1,0 +1,126 @@
+import { fromIsoDate, toIsoDate } from "@hootshelf/core";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+} from "@react-native-community/datetimepicker";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { RefusalCode } from "../../data/queue.ts";
+import type { Colors } from "../../theme.ts";
+import { useColors } from "../../use-colors.ts";
+import { useToday } from "../../use-today.ts";
+import { showActionMenu } from "./action-menu";
+
+/**
+ * A pill that says a day (`label`). A press offers today, yesterday, another
+ * day from the system's picker and, with `unknown`, that nobody remembers it.
+ */
+export function DateChip({
+  value,
+  label,
+  min,
+  max,
+  unknown = false,
+  save,
+  colors: given,
+}: {
+  value: string | null;
+  label: string;
+  min?: string;
+  max?: string;
+  unknown?: boolean;
+  save: (day: string | null) => RefusalCode | null | Promise<void>;
+  /** For a chip on a ground that is not the app's, such as a book's room. */
+  colors?: Colors;
+}) {
+  const appColors = useColors();
+  const colors = given ?? appColors;
+  const { t, i18n } = useTranslation("common");
+  const today = useToday();
+  const [isOpen, setOpen] = useState(false);
+
+  const isAllowed = (day: string) =>
+    (min === undefined || day >= min) && (max === undefined || day <= max);
+  const dayBefore = fromIsoDate(today);
+  dayBefore.setDate(dayBefore.getDate() - 1);
+  const picker = {
+    mode: "date" as const,
+    value: fromIsoDate(value ?? today),
+    minimumDate: min ? fromIsoDate(min) : undefined,
+    maximumDate: max ? fromIsoDate(max) : undefined,
+    onValueChange: (_: unknown, date: Date) => {
+      save(toIsoDate(date));
+    },
+  };
+  const chooseAnother = () => {
+    if (process.env.EXPO_OS === "android") DateTimePickerAndroid.open(picker);
+    else setOpen(true);
+  };
+  const choose = (day: string | null) => {
+    setOpen(false);
+    save(day);
+  };
+
+  const press = () => {
+    if (isOpen) return setOpen(false);
+    const days = [
+      { label: t("dayMenu.today"), day: today },
+      { label: t("dayMenu.yesterday"), day: toIsoDate(dayBefore) },
+    ];
+    showActionMenu({
+      title: label,
+      cancel: t("form.cancel"),
+      actions: [
+        ...days
+          .filter(({ day }) => isAllowed(day))
+          .map(({ label, day }) => ({ label, onPress: () => choose(day) })),
+        { label: t("dayMenu.other"), onPress: chooseAnother },
+        ...(unknown
+          ? [{ label: t("dayMenu.unknown"), onPress: () => choose(null) }]
+          : []),
+      ],
+    });
+  };
+
+  return (
+    <View style={styles.box}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isOpen }}
+        onPress={press}
+        style={({ pressed }) => [
+          styles.chip,
+          { borderColor: colors.control },
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.label, { color: colors.ink }]}>{label}</Text>
+      </Pressable>
+      {isOpen && (
+        <DateTimePicker
+          {...picker}
+          display="inline"
+          locale={i18n.resolvedLanguage}
+          themeVariant={given ? "dark" : undefined}
+          accentColor={given ? "#ffc766" : colors.accent}
+          style={styles.calendar}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { alignSelf: "stretch", alignItems: "center", gap: 8 },
+  chip: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
+  pressed: { opacity: 0.5 },
+  label: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
+  calendar: { alignSelf: "stretch" },
+});

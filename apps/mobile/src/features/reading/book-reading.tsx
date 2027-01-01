@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
-  finishBook,
+  finishAgain,
   type RefusalCode,
   reopenBook,
   setReview,
@@ -98,7 +98,7 @@ export function YourReading({
   const waiting = useWaitingIds();
   const pick = usePickSheet();
   const [refusal, setRefusal] = useState<RefusalCode | null>(null);
-  const finish = useFinish({ from: "page", onLeave });
+  const finish = useFinish();
   const holdClearing = useHoldClearing(book, onLeave);
   const notFinished = useNotFinished(book, setRefusal);
   const statusRow = useRef<HostInstance>(null);
@@ -396,7 +396,11 @@ function useNotFinished(
           onPress: () => {
             dropClearing(book.id);
             const again = saveChange((db, actor) =>
-              finishBook(db, actor, { bookId: book.id, date: current.endedOn }),
+              finishAgain(db, actor, {
+                bookId: book.id,
+                endedOn: current.endedOn,
+                time: current.time,
+              }),
             );
             if (again) {
               showSnackbar({ message: refusalMessage(again), tone: "error" });

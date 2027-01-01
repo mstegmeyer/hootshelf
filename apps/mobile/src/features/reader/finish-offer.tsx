@@ -1,16 +1,17 @@
-import { router, useFocusEffect } from "expo-router";
-import { type ReactNode, useCallback, useRef } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getMyReading } from "../../data/reading.ts";
-import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useIsCleared } from "../reading/clear-status.ts";
+import { useReadingRefusal } from "../reading/refusal.ts";
+import { useFinish } from "../reading/use-finish.ts";
 import { useSession } from "../session/session.ts";
 import type { Palette } from "../shell/palette.ts";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { Capsule } from "./controls.tsx";
 import { useReaderSession } from "./reader-session.ts";
 
-/** "Finish book" on the last page of a book being read; closes the reader once the book is finished. */
+/** "Finish book" on the last page of a book being read. */
 export function FinishOffer({ palette }: { palette: Palette }): ReactNode {
   const { t } = useTranslation("reader");
   const session = useReaderSession();
@@ -21,16 +22,8 @@ export function FinishOffer({ palette }: { palette: Palette }): ReactNode {
   )?.current;
   const isCleared = useIsCleared();
   const isReading = current?.status === "reading" && !isCleared(current);
-  const finishing = useRef(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!finishing.current) return;
-      finishing.current = false;
-      if (getMyReading(localDb, userId, bookId)?.current?.status !== "reading")
-        router.back();
-    }, [bookId, userId]),
-  );
+  const finish = useFinish();
+  const refusalMessage = useReadingRefusal();
 
   if (!session?.atEnd || !isReading) return null;
   return (
@@ -38,8 +31,10 @@ export function FinishOffer({ palette }: { palette: Palette }): ReactNode {
       label={t("finishBook")}
       palette={palette}
       onPress={() => {
-        finishing.current = true;
-        router.push({ pathname: "/finish-date", params: { bookId } });
+        const { refused } = finish({ id: bookId }, { status: "reading" });
+        if (refused) {
+          showSnackbar({ message: refusalMessage(refused), tone: "error" });
+        }
       }}
     />
   );

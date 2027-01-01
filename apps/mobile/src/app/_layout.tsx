@@ -161,8 +161,6 @@ export default function RootLayout() {
               name="sort-and-filter"
               options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
-            <Stack.Screen name="finish-date" options={changeSheet} />
-            <Stack.Screen name="read-format" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
@@ -185,6 +183,14 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="shelf-scan"
+              options={{
+                presentation: "fullScreenModal",
+                statusBarStyle: "light",
+              }}
+            />
+            <Stack.Screen
+              name="finish"
+              // White on the book's room, whatever the appearance.
               options={{
                 presentation: "fullScreenModal",
                 statusBarStyle: "light",

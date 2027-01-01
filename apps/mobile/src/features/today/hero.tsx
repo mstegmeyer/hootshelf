@@ -169,7 +169,7 @@ function OpenedBook({
   const { t: tAudio } = useTranslation("audiobooks");
   const { fontScale } = useWindowDimensions();
   const refusalMessage = useReadingRefusal();
-  const finish = useFinish({ from: "page" });
+  const finish = useFinish();
   const waiting = useWaitingIds().readings.has(item.id);
   const reachable = useServerReachable();
   const openFile = useOpenFile();

@@ -42,6 +42,11 @@ the current read-through are under "Logged so far". To correct a wrong one,
 remove it there and log the right one. Removing the last page of a finished book
 makes it a book you are reading again.
 
+In the phone apps, a finished book opens a screen of its own. There you can give
+it stars, write a note, change the day, choose what to read next or take the
+finish back with **Not finished yet**. Each choice is saved at once, also
+offline.
+
 When you finish a book that you have in more than one form, for example on paper
 and as an EPUB file, Hootshelf asks **How did you read it?** Your answer counts in
 the [statistics](Statistics.md). You can skip the question. If there is only one

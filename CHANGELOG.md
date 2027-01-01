@@ -44,6 +44,7 @@ Older versions are described on the
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
+- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
 
@@ -60,6 +61,7 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
 New colours, one settings page.
+New colours, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
@@ -70,6 +72,7 @@ Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Da
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
 Neue Farben, Seite „Du“.
+Neue Farben, Seite „Du“. Beendet: Sterne, Notiz.
 
 ## 1.2.1
 

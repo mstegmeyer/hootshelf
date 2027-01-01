@@ -18,11 +18,13 @@ import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { usePlayerMarks } from "../marks/player-marks.ts";
+import { useReadingRefusal } from "../reading/refusal.ts";
 import {
   StartBar,
   useStartOffer,
   useStartReadThrough,
 } from "../reading/start-bar.tsx";
+import { useFinish } from "../reading/use-finish.ts";
 import { useSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { RowButton } from "../shell/form-controls.tsx";
@@ -36,6 +38,7 @@ import { usePaneWidth } from "../shell/pane-width.tsx";
 import { useScreenReader } from "../shell/screen-reader.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { TranscriptView } from "../transcripts/transcript-view.tsx";
 import { useTranscriptLines } from "../transcripts/use-transcript-lines.ts";
@@ -69,6 +72,8 @@ export function PlayerScreen() {
   const insets = useSafeAreaInsets();
   const sides = useSheetSides(sheetMargin);
   const userId = useSession().user?.id ?? "";
+  const markRead = useFinish();
+  const refusalMessage = useReadingRefusal();
   const status = useLocalData(
     (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
   );
@@ -143,11 +148,12 @@ export function PlayerScreen() {
     setReadId(readFileId);
     setToSearch(false);
   };
-  const finish = () =>
-    router.push({
-      pathname: "/finish-date",
-      params: { bookId: session.bookId },
-    });
+  const finish = () => {
+    const { refused } = markRead({ id: session.bookId }, { status: "reading" });
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
+  };
 
   return (
     <ScrollView
