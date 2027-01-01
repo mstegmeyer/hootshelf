@@ -5,7 +5,8 @@ import {
   type Places,
   placeGenres,
 } from "@hootshelf/core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { builtInGenreNamesOf } from "@hootshelf/locales/built-in-genres";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -51,11 +52,10 @@ export function GenreList({
 /** Genre changes show on books, in the Library and in the statistics. */
 function useCreateGenre() {
   const queryClient = useQueryClient();
-  return async (name: string) => {
-    const created = await unwrap(api.genres.$post({ json: { name } }));
-    await invalidate(queryClient, "genres");
-    return created;
-  };
+  return useMutation({
+    mutationFn: (name: string) => unwrap(api.genres.$post({ json: { name } })),
+    onSuccess: () => invalidate(queryClient, "genres"),
+  }).mutateAsync;
 }
 
 function useGenreErrorMessage() {
@@ -80,7 +80,9 @@ function ChooseList({
   const toast = useToast();
   const errorMessage = useGenreErrorMessage();
   const [search, setSearch] = useState("");
-  const [making, setMaking] = useState(false);
+  /** The names being made, by how they are compared. */
+  const [making, setMaking] = useState<ReadonlySet<string>>(new Set());
+  const requests = useRef(new Map<string, ReturnType<typeof create>>());
   /**
    * What is being made belongs to this list: a later choice or the list being
    * closed drops it.
@@ -97,21 +99,31 @@ function ChooseList({
     wanted.current = undefined;
     onChoose(id || null);
   };
+  const request = (name: string) => {
+    const key = fold(name);
+    const already = requests.current.get(key);
+    if (already) return already;
+    const made = create(name);
+    requests.current.set(key, made);
+    setMaking(new Set(requests.current.keys()));
+    made
+      .catch((error: unknown) =>
+        toast({
+          message: t("notAdded", { name, reason: errorMessage(error) }),
+          tone: "error",
+        }),
+      )
+      .finally(() => {
+        requests.current.delete(key);
+        setMaking(new Set(requests.current.keys()));
+      });
+    return made;
+  };
   const add = async (name: string) => {
-    if (making) return;
     const mine = Symbol();
     wanted.current = mine;
-    setMaking(true);
-    try {
-      const { id } = await create(name);
-      if (wanted.current === mine) choose(id);
-    } catch (error) {
-      toast({
-        message: t("notAdded", { name, reason: errorMessage(error) }),
-        tone: "error",
-      });
-    }
-    setMaking(false);
+    const made = await request(name).catch(() => undefined);
+    if (made && wanted.current === mine) choose(made.id);
   };
 
   const typed = search.trim();
@@ -125,14 +137,20 @@ function ChooseList({
   const used = mostUsed(
     genres.map((genre) => ({ ...genre, count: genre.bookCount })),
   );
-  const found = findOptions(genres, search);
-  const isNew =
-    searching && !genres.some((genre) => fold(genre.label) === fold(typed));
+  // The server refuses a built-in genre's name in any language.
+  const holder = genres.find((genre) =>
+    (genre.name === null
+      ? [genre.label, ...builtInGenreNamesOf(genre.key ?? "")]
+      : [genre.label]
+    ).some((name) => fold(name) === fold(typed)),
+  );
+  const hits = findOptions(genres, search);
+  const found = holder && !hits.includes(holder) ? [holder, ...hits] : hits;
   const addItem = {
     key: "add",
     label: t("addNamed", { name: typed }),
     accent: true,
-    busy: making,
+    busy: making.has(fold(typed)),
     icon: <Plus aria-hidden size={16} />,
     choose: () => void add(typed),
   };
@@ -152,7 +170,7 @@ function ChooseList({
               {
                 items: [
                   ...found.map((g) => item(g.id, g.label)),
-                  ...(isNew ? [addItem] : []),
+                  ...(holder ? [] : [addItem]),
                 ],
               },
             ]
@@ -194,7 +212,12 @@ function EditList() {
         () => document.activeElement instanceof HTMLInputElement,
       )
     : null;
-  if (places && JSON.stringify(places) !== JSON.stringify(shown)) {
+  // What was kept from an earlier visit may be old: nothing stays by it.
+  if (
+    places &&
+    query.isFetchedAfterMount &&
+    JSON.stringify(places) !== JSON.stringify(shown)
+  ) {
     setShown(places);
   }
   const byId = new Map(genres.map((genre) => [genre.id, genre]));
@@ -258,6 +281,7 @@ function NewGenre() {
   const field = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [waiting, setWaiting] = useState(0);
+  const [added, setAdded] = useState("");
   const [refused, setRefused] = useState<{ name: string; error: unknown }[]>(
     [],
   );
@@ -282,6 +306,7 @@ function NewGenre() {
     queue.current = queue.current.then(async () => {
       try {
         await create(typed);
+        setAdded(t("added", { name: typed }));
       } catch (error) {
         if (isOpen.current) {
           setRefused((before) => [...before, { name: typed, error }]);
@@ -315,6 +340,9 @@ function NewGenre() {
           {t("addSubmit")}
         </Button>
       </div>
+      <p aria-live="polite" className="sr-only">
+        {added}
+      </p>
       {refused.map((entry) => (
         <FormError key={entry.name}>
           {entry.name === name.trim()
@@ -356,12 +384,13 @@ function GenreRow({ genre }: { genre: ListedGenre }) {
     t("common:action.about", { word, about: genre.label });
   const books = t("books", { count: genre.bookCount });
 
-  const rename = async (name: string) => {
-    await unwrap(
-      api.genres[":id"].$patch({ param: { id: genre.id }, json: { name } }),
-    );
-    await invalidate(queryClient, "genres");
-  };
+  const rename = useMutation({
+    mutationFn: (name: string) =>
+      unwrap(
+        api.genres[":id"].$patch({ param: { id: genre.id }, json: { name } }),
+      ),
+    onSuccess: () => invalidate(queryClient, "genres"),
+  });
 
   const remove = () => {
     hold({
@@ -392,7 +421,7 @@ function GenreRow({ genre }: { genre: ListedGenre }) {
             pressLabel={t("renamePress", { name: genre.label })}
             maxLength={100}
             emptyMessage={t("nameEmpty")}
-            save={rename}
+            save={rename.mutateAsync}
             reason={errorMessage}
             className="min-h-11 w-full px-1 font-semibold"
           />

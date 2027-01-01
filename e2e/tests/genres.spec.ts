@@ -76,6 +76,9 @@ test("adding, renaming and deleting genres", async ({ page }) => {
   await expect(list.getByRole("listitem")).toHaveCount(26);
   await page.unroute("**/api/v1/genres");
   expect(sent).toEqual(["Cozy mystery", "Sea stories"]);
+  await expect(
+    page.locator("[aria-live]").filter({ hasText: "Sea stories added" }),
+  ).toBeAttached();
 
   await field.fill("cozy MYSTERY");
   await field.press("Enter");
@@ -168,6 +171,81 @@ test("a genre is made where a book needs it", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Details" })).toContainText(
     "Space opera",
   );
+});
+
+test("a genre that got a book elsewhere meanwhile moves up", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const crime = await genreId(page, "crime");
+  await page.goto("/settings/genres");
+  const rows = group(page).getByRole("listitem");
+  await expect(rows.first()).toContainText("Art & photography");
+  const tabs = page.getByRole("navigation", { name: "Settings" });
+  await tabs.getByRole("link", { name: "You" }).click();
+  await expect(group(page)).toHaveCount(0);
+  const book = await createBook(page, { title: "Verblendung", copy: {} });
+  await page.request.patch(`/api/v1/books/${book.id}`, {
+    data: { genreId: crime },
+  });
+  await tabs.getByRole("link", { name: "Genres" }).click();
+  await expect(rows.first()).toContainText("Crime");
+});
+
+test("of two names made in a row for a book, the later one is chosen", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await editDetails(page);
+  const genre = page
+    .getByRole("dialog", { name: "Edit details" })
+    .getByLabel("Genre");
+  const search = page.getByRole("combobox", { name: "Find a genre" });
+  const first = Promise.withResolvers<void>();
+  let posts = 0;
+  await page.route("**/api/v1/genres", async (route) => {
+    if (route.request().method() === "POST" && ++posts === 1) {
+      await first.promise;
+    }
+    await route.continue();
+  });
+  await genre.click();
+  await search.fill("Westerns");
+  await search.press("Enter");
+  await search.fill("Sagas");
+  await search.press("Enter");
+  await expect(genre).toHaveText("Sagas");
+  first.resolve();
+});
+
+test("a built-in genre is found by its name in another language", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  await editDetails(page);
+  await page
+    .getByRole("dialog", { name: "Edit details" })
+    .getByLabel("Genre")
+    .click();
+  await page.getByRole("combobox", { name: "Find a genre" }).fill("krimi");
+  await expect(page.getByRole("option")).toHaveText(["Crime"]);
+});
+
+test("adding or renaming after the session ended leads to signing in", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/genres");
+  await group(page).getByRole("button", { name: "Crime, rename" }).click();
+  const name = group(page).getByRole("textbox", { name: "Rename Crime" });
+  await page.context().clearCookies();
+  await name.fill("Krimis");
+  await name.press("Enter");
+  await expect(page).toHaveURL(/\/login/);
 });
 
 test("choosing a genre when adding by hand, and changing it", async ({

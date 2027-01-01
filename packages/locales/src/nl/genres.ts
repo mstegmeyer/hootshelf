@@ -35,6 +35,7 @@ export default {
   nameEmpty: "Een naam mag niet leeg zijn.",
   renamePress: "{{name}}, naam wijzigen",
   addNamed: "“{{name}}” toevoegen",
+  added: "{{name}} toegevoegd",
   builtIn: {
     novel: "Roman",
     crime: "Detective",

@@ -33,6 +33,7 @@ const genres = {
   nameEmpty: "A name cannot be empty.",
   renamePress: "{{name}}, rename",
   addNamed: "Add “{{name}}”",
+  added: "{{name}} added",
   builtIn: {
     novel: "Novel",
     crime: "Crime",

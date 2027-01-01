@@ -35,6 +35,7 @@ export default {
   nameEmpty: "Un nom ne peut pas être vide.",
   renamePress: "{{name}}, renommer",
   addNamed: "Ajouter « {{name}} »",
+  added: "{{name}} ajouté",
   builtIn: {
     novel: "Roman",
     crime: "Policier",
