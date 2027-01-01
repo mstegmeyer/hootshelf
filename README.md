@@ -91,8 +91,8 @@ docker compose up -d
 ```
 
 Open <http://localhost:3000>. The first visitor creates the admin account;
-after that there is no public sign-up, and the admin adds household members on
-the Users page.
+after that there is no public sign-up, and the admin adds household members
+under **Settings → Household**.
 
 Before you put your library into it, read
 [Installation](https://github.com/mstegmeyer/hootshelf/wiki/Installation) for
