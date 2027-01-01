@@ -23,6 +23,7 @@ Older versions are described on the
 - **Genres** are changed in their list in the phone apps.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
+- **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
 - **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
@@ -61,19 +62,17 @@ Today, Library, Journal and People, and one field to find and add books. The Jou
 
 People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
-New colours, one settings page.
-New colours, one settings page. Finished? Add stars and a note.
+New colours and player, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
+Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
 Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
 Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben, Seite „Du“.
-Neue Farben, Seite „Du“. Beendet: Sterne, Notiz.
+Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
 
 ## 1.2.1
 
