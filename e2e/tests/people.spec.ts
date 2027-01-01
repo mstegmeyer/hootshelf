@@ -518,6 +518,11 @@ test("by keyboard, a return in the sheet leaves the focus near its row", async (
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
 
+  // The list takes its time to hear of the return.
+  await page.route("**/api/v1/loans/lent?*", async (route) => {
+    await page.waitForTimeout(500);
+    await route.continue();
+  });
   await more.press("Enter");
   await button(sheet, "It's back").press("Enter");
   await expect(button(sheet, "Undo")).toBeVisible();

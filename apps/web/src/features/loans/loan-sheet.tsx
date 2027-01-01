@@ -178,9 +178,11 @@ function LoanFacts({
   const [offersUndo] = useState(endedOn === null || endedOn === today);
 
   const param = { id: loan.id };
-  const onSuccess = (answer: Loan) => {
+  // The lists first: closing the sheet puts the focus back into one of them,
+  // and a row that only then leaves would take it along.
+  const onSuccess = async (answer: Loan) => {
+    await refreshLoans(queryClient);
     setLoan(answer);
-    void refreshLoans(queryClient);
   };
   const save = useMutation({
     networkMode: "always",
