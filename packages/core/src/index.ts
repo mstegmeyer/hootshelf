@@ -25,6 +25,7 @@ export {
   latestPublishedYear,
 } from "./book-numbers.ts";
 export { type BookQuery, parseBookQuery } from "./book-query.ts";
+export { wrongFields } from "./by-hand.ts";
 export { catalogueAsk } from "./catalogue-ask.ts";
 export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";

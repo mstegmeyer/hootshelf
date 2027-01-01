@@ -4,6 +4,7 @@ import {
   hasReadingUnchanged,
   replacesExistingFile,
   whichBook,
+  wrongFields,
 } from "@hootshelf/core";
 import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -83,7 +84,6 @@ import {
   withMade,
 } from "./adding.ts";
 import { ByHandHead, ByHandRest } from "./by-hand.tsx";
-import { wrongFields } from "./by-hand-rules.ts";
 import { EditionChoice } from "./edition-choice.tsx";
 import { initialOwnership } from "./initial-ownership.ts";
 import { useStandingWords } from "./standing-words.ts";
