@@ -6,12 +6,15 @@ import {
   type RefusalCode,
   undoFinishBook,
 } from "../../data/queue.ts";
+import { getMyReading } from "../../data/reading.ts";
+import { localDb } from "../../local-db.ts";
 import { useErrorMessage } from "../server/call.ts";
+import { getSession } from "../session/session.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { refresh } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { askFormat } from "./ask-format.ts";
-import { clearStatus, dropClearing } from "./clear-status.ts";
+import { clearStatus, dropClearing, replaceClearing } from "./clear-status.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
 type Before = Parameters<typeof undoFinish>[0];
@@ -23,8 +26,9 @@ type Undo = NonNullable<ReturnType<typeof undoFinish>>;
  * undo it where that can bring back the status from before (`undoFinish`).
  * A read the phone cannot give a format is asked about first, `from` the page
  * or the sheet that finishes. Returns why the phone refused the finish, or
- * null, and whether it asked. `onLeave` is called when undoing cleared the
- * book's only status and so took it out of the library.
+ * null, and whether it asked; while a clearing of the status is being sent the
+ * finish waits for that, and says itself what comes of it. `onLeave` is called
+ * when undoing cleared the book's only status and so took it out of the library.
  */
 export function useFinish({
   from,
@@ -71,12 +75,12 @@ export function useFinish({
     }
   };
 
-  return (
+  const finish = (
     book: { id: string; title: string },
     before: Before,
-    chosen: { date?: string; pageCount?: number } = {},
+    chosen: { date?: string; pageCount?: number },
+    from: "page" | "sheet",
   ): { refused: RefusalCode | null; asked: boolean } => {
-    dropClearing(book.id);
     let readingId = undefined as string | undefined;
     const refused = saveChange((db, actor) => {
       readingId = finishBook(db, actor, {
@@ -110,5 +114,29 @@ export function useFinish({
       });
     if (!asked) confirm();
     return { refused: null, asked };
+  };
+
+  return (
+    book: { id: string; title: string },
+    before: Before,
+    chosen: { date?: string; pageCount?: number } = {},
+  ) => {
+    let answer: ReturnType<typeof finish> = { refused: null, asked: false };
+    let isLate = false;
+    replaceClearing(book.id, () => {
+      if (!isLate) {
+        answer = finish(book, before, chosen, from);
+        return;
+      }
+      // Whoever finished the book has its answer, and a sheet is closed.
+      const userId = getSession().user?.id ?? "";
+      const current = getMyReading(localDb, userId, book.id)?.current ?? null;
+      const { refused } = finish(book, current, chosen, "page");
+      if (refused) {
+        showSnackbar({ message: refusalMessage(refused), tone: "error" });
+      }
+    });
+    isLate = true;
+    return answer;
   };
 }

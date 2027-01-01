@@ -41,6 +41,10 @@ export function waitingCount(
   );
 }
 
+/** Whether a change of the book waits to be sent. */
+export const isBookWaiting = (db: LocalDb, bookId: string) =>
+  waiting(db).some(({ refs }) => "bookId" in refs && refs.bookId === bookId);
+
 /** When the first change after the moment `since` was made, up to `now`. */
 export function queuedNext(
   db: LocalDb,

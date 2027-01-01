@@ -1,7 +1,6 @@
-import { clock, toIsoDate } from "@hootshelf/core";
+import { clock } from "@hootshelf/core";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text } from "react-native";
-import { setReadingStatus } from "../../data/queue.ts";
 import { listAbandoned, type ReadingItem } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
@@ -9,10 +8,11 @@ import { useLocalData } from "../../use-local-data.ts";
 import { Rows, Section } from "../books/section.tsx";
 import { useSession } from "../session/session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
 import { useWaitingIds } from "../sync/waiting-mark.tsx";
-import { dropClearing, useIsCleared } from "./clear-status.ts";
+import { chooseStatus, useIsCleared } from "./clear-status.ts";
 import { ReadRow } from "./read-row.tsx";
-import { useSaveFromList } from "./refusal.ts";
+import { useReadingRefusal } from "./refusal.ts";
 
 export function AbandonedReads() {
   const styles = useThemed(themedStyles);
@@ -24,16 +24,12 @@ export function AbandonedReads() {
     ({ id }) => !isCleared({ id, status: "abandoned" }),
   );
   const waiting = useWaitingIds().readings;
-  const save = useSaveFromList();
+  const refusalMessage = useReadingRefusal();
   const pickUp = (bookId: string) => {
-    dropClearing(bookId);
-    save((db, actor) =>
-      setReadingStatus(db, actor, {
-        bookId,
-        status: "reading",
-        date: toIsoDate(new Date()),
-      }),
-    );
+    chooseStatus(bookId, "reading", (refused) => {
+      if (!refused) return;
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    });
   };
 
   const gotTo = ({ page, time, book }: ReadingItem) => {

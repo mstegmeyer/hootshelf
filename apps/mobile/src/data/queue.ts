@@ -41,6 +41,7 @@ import {
   findBook,
   isBeyondEnd,
   isReviewable,
+  isSeen,
   lentAmong,
   noReview,
   ownEntry,
@@ -1055,6 +1056,30 @@ export function undoFinishBook(
   });
   if (done !== "needs-server") dataChanged();
   return done;
+}
+
+/**
+ * Takes a read-through out of the copy that the server has just cleared, so
+ * that the next status does not build on it, as long as it is the one that was
+ * `seen`. The next pull brings both tables as the server has them.
+ */
+export function forgetReading(
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+  seen: NonNullable<Seen>,
+) {
+  db.transaction((tx) => {
+    if (!isSeen(currentReading(tx, userId, bookId), seen)) return;
+    tx.delete(readingProgress)
+      .where(eq(readingProgress.readingId, seen.id))
+      .run();
+    tx.delete(reading).where(eq(reading.id, seen.id)).run();
+    tx.delete(syncHash)
+      .where(inArray(syncHash.tableName, ["reading", "readingProgress"]))
+      .run();
+  });
+  dataChanged();
 }
 
 /**
