@@ -35,6 +35,17 @@ type Sides = { left: number; right: number };
 
 const WindowSides = createContext<Sides>({ left: 0, right: 0 });
 
+const PageSides = createContext<Sides>({ left: 0, right: 0 });
+
+/**
+ * For what a page shows from edge to edge, as the colour around a book: how far
+ * the page's own padding keeps it from the window's sides. What reaches there
+ * lies under the system's bar.
+ */
+export const PageSidesProvider = PageSides.Provider;
+
+export const usePageSides = () => useContext(PageSides);
+
 const SheetSides = createContext<Sides>({ left: 0, right: 0 });
 const CardHeight = createContext(0);
 
@@ -133,11 +144,13 @@ function Page({ children }: { children: ReactNode }) {
   const paddingLeft = besideMargin(left, pageMargin);
   const paddingRight = besideMargin(right, pageMargin);
   return (
-    <PaneWidthProvider value={windowWidth - paddingLeft - paddingRight}>
-      <View style={[styles.fill, { paddingLeft, paddingRight }]}>
-        {children}
-      </View>
-    </PaneWidthProvider>
+    <PageSidesProvider value={{ left: paddingLeft, right: paddingRight }}>
+      <PaneWidthProvider value={windowWidth - paddingLeft - paddingRight}>
+        <View style={[styles.fill, { paddingLeft, paddingRight }]}>
+          {children}
+        </View>
+      </PaneWidthProvider>
+    </PageSidesProvider>
   );
 }
 

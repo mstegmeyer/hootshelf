@@ -1,9 +1,15 @@
-import { router, useNavigation, usePathname, useRoute } from "expo-router";
-import { type ReactNode, useEffect } from "react";
+import {
+  router,
+  useIsFocused,
+  useNavigation,
+  usePathname,
+  useRoute,
+} from "expo-router";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
 import {
@@ -20,11 +26,18 @@ import {
   pageMargin,
   twoPaneMinWidth,
 } from "./layout.ts";
+import { PaneRoomProvider } from "./pane-room.ts";
 import {
   BesideProvider,
   PaneWidthProvider,
   usePaneWidth,
 } from "./pane-width.tsx";
+import {
+  PageSidesProvider,
+  useHasSideBar,
+  usePageSides,
+} from "./side-space.tsx";
+import { useLightStatusBar } from "./status-bar.ts";
 
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
@@ -38,13 +51,10 @@ export function TwoPane({
   children: ReactNode;
 }) {
   const styles = useThemed(themedStyles);
+  const colors = useColors();
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
   const { left, top } = useSafeAreaInsets();
-  // Today hides the navigation bar, which on Android keeps a pane's page clear
-  // of the status bar.
-  const paneTop =
-    tab === "today" && process.env.EXPO_OS === "android" ? top : 0;
   const listWidth = listPaneWidth(
     useWindowDimensions().width,
     besideMargin(left, pageMargin),
@@ -52,6 +62,19 @@ export function TwoPane({
   const ownWidth = wide ? listWidth : width;
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
+  const sides = usePageSides();
+  const [listRoom, setListRoom] = useState<string | null>(null);
+  const [bookRoom, setBookRoom] = useState<string | null>(null);
+  const hasSideBar = useHasSideBar();
+  const isIos = process.env.EXPO_OS === "ios";
+  // Android's navigation bar, which only Today hides, is above both panes.
+  const reachesTop = isIos || tab === "today";
+  const isCapped = wide && reachesTop && !hasSideBar;
+  // A side bar holds the clock, and lies over the book alone.
+  const underClock = hasSideBar ? bookRoom : (listRoom ?? bookRoom);
+  useLightStatusBar(
+    useIsFocused() && wide && reachesTop && underClock !== null,
+  );
 
   return (
     <BesideProvider value={wide}>
@@ -60,30 +83,59 @@ export function TwoPane({
           keeps its scroll position and search. Its width is always set: on a
           folded iPhone Duo it kept the one of before when it was to fill the
           space instead. */}
-        <PaneWidthProvider value={ownWidth}>
-          <View style={{ width: ownWidth }}>{children}</View>
-        </PaneWidthProvider>
-        {wide && (
-          <>
-            <View style={styles.divider} />
-            <PaneWidthProvider value={width - listWidth - 1}>
-              <View style={[styles.fill, { paddingTop: paneTop }]}>
-                {bookId ? (
-                  <BookPage
-                    key={bookId}
-                    id={bookId}
-                    inPane
-                    onLeave={() => chooseBook(tab, null)}
-                  />
-                ) : (
-                  <Placeholder />
+        <PaneRoomProvider value={setListRoom}>
+          <PageSidesProvider value={wide ? { ...sides, right: 0 } : sides}>
+            <PaneWidthProvider value={ownWidth}>
+              <View style={{ width: ownWidth }}>
+                {children}
+                {isCapped && !listRoom && bookRoom && (
+                  <Cap room={bookRoom} height={top} />
                 )}
               </View>
             </PaneWidthProvider>
+          </PageSidesProvider>
+        </PaneRoomProvider>
+        {wide && (
+          <>
+            <View style={styles.divider} />
+            <PaneRoomProvider value={setBookRoom}>
+              <PageSidesProvider value={{ ...sides, left: 0 }}>
+                <PaneWidthProvider value={width - listWidth - 1}>
+                  <View style={styles.fill}>
+                    {bookId ? (
+                      <BookPage
+                        key={bookId}
+                        id={bookId}
+                        inPane
+                        paneTop={!isIos && reachesTop ? top : 0}
+                        onLeave={() => chooseBook(tab, null)}
+                      />
+                    ) : (
+                      <Placeholder />
+                    )}
+                    {/* Or a scrolled book would run under the clock. */}
+                    {isCapped && !bookRoom && (listRoom || bookId) && (
+                      <Cap room={listRoom ?? colors.surface} height={top} />
+                    )}
+                  </View>
+                </PaneWidthProvider>
+              </PageSidesProvider>
+            </PaneRoomProvider>
           </>
         )}
       </View>
     </BesideProvider>
+  );
+}
+
+/** The strip under the clock in the colour that the pane beside it has there. */
+function Cap({ room, height }: { room: string; height: number }) {
+  const styles = useThemed(themedStyles);
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.cap, { height, backgroundColor: room }]}
+    />
   );
 }
 
@@ -129,6 +181,7 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     row: { flex: 1, flexDirection: "row" },
     fill: { flex: 1 },
+    cap: { position: "absolute", top: 0, left: 0, right: 0 },
     divider: {
       width: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,

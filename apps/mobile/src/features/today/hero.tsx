@@ -38,7 +38,9 @@ import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { feel } from "../shell/feel.ts";
 import { mainButtonHeight } from "../shell/form-controls.tsx";
 import { largeTextScale, pageMargin } from "../shell/layout.ts";
+import { usePaneRoom } from "../shell/pane-room.ts";
 import { roomOf } from "../shell/room.ts";
+import { usePageSides } from "../shell/side-space.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -66,14 +68,14 @@ export function Hero({
   items,
   width,
   top,
-  isBeside,
+  isPast,
 }: {
   items: ReadingItem[];
   width: number;
   /** The status bar the colour reaches under. */
   top: number;
-  /** Beside an open book, where the colour stays below the status bar. */
-  isBeside: boolean;
+  /** Once the page is scrolled past it. */
+  isPast: boolean;
 }) {
   const ids = items.map((each) => each.book.id);
   const [kept, setMiddle] = useState(() =>
@@ -106,6 +108,8 @@ export function Hero({
   // Only the server's address of a cover has its tone.
   const rooms = items.map((each) => roomOf(each.book.thumbnailUrl));
   const still = rooms[index] ?? lightColors.pine;
+  usePaneRoom(isPast ? null : still);
+  const sides = usePageSides();
   // Not in the style: the compiler lifts a callback without a closure out of
   // the worklet, and the UI thread cannot call it there.
   const stops = rooms.map((_, place) => place * pagerStep);
@@ -127,9 +131,19 @@ export function Hero({
   );
 
   return (
-    <Animated.View style={[styles.hero, { paddingTop: top }, colored]}>
+    <Animated.View
+      style={[
+        styles.hero,
+        {
+          paddingTop: top,
+          paddingLeft: sides.left,
+          paddingRight: sides.right,
+        },
+        colored,
+      ]}
+    >
       {/* What shows when the page is pulled down past its start. */}
-      {!isBeside && <Animated.View style={[styles.above, colored]} />}
+      <Animated.View style={[styles.above, colored]} />
       <Head />
       {item ? (
         <>

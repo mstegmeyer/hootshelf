@@ -13,6 +13,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { ReadingItem } from "../../data/reading.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { CoverLink } from "../shell/cover-link.tsx";
+import { usePageSides } from "../shell/side-space.tsx";
 import { pagerPlace } from "./pager-math.ts";
 
 const coverWidth = 134;
@@ -43,6 +44,9 @@ export function CoverPager({
 }) {
   const { t } = useTranslation("today");
   const scroll = useRef<Animated.ScrollView>(null);
+  // The covers come from the edge of the screen, as the room behind them does.
+  const sides = usePageSides();
+  const beside = (width - coverWidth) / 2;
   const count = items.length;
   // Where it starts; later only the finger and the screen reader move it.
   const [start] = useState(index * pagerStep);
@@ -122,6 +126,8 @@ export function CoverPager({
           snapToInterval={pagerStep}
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
+          style={{ marginLeft: -sides.left, marginRight: -sides.right }}
           onScroll={onScroll}
           // A row that grew is only now wide enough to be scrolled there.
           onContentSizeChange={() => {
@@ -130,7 +136,10 @@ export function CoverPager({
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.covers,
-            { paddingHorizontal: (width - coverWidth) / 2 },
+            {
+              paddingLeft: beside + sides.left,
+              paddingRight: beside + sides.right,
+            },
           ]}
         >
           {items.map((item, at) => (
