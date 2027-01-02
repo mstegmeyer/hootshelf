@@ -54,7 +54,6 @@ export default {
   },
   book: {
     title: "Lecture",
-    statusRow: "Statut",
     notSet: "Non défini",
     status: "Statut de lecture",
     clear: "Effacer le statut",
@@ -76,6 +75,10 @@ export default {
       "Votre note, votre commentaire et la date de fin seront supprimés.",
     notFinishedDone: "De nouveau « En cours »",
     stoppedOn: "Abandonné le {{date}}",
+    sinceDay: "Depuis le {{date}}",
+    sinceToday: "En cours depuis aujourd’hui",
+    stoppedToday:
+      "Arrêté aujourd’hui. Il reste dans votre journal et vous pouvez le reprendre.",
     noProgress: "Aucune progression enregistrée",
     history_one: "Déjà lu une fois",
     history_other: "Déjà lu {{count}} fois",

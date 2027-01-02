@@ -8,6 +8,7 @@ export default {
   added: "Lesezeichen gesetzt",
   removed: "Lesezeichen entfernt",
   undo: "Rückgängig",
+  savedAt: "Gemerkt bei {{time}}",
   addNote: "Notiz hinzufügen",
   editNote: "Notiz ändern",
   done: "Fertig",

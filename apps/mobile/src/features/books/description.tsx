@@ -1,52 +1,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 
 const teaserLines = 3;
-/** Beyond this text size, the column beside the cover is too narrow to read. */
-const largeText = 1.3;
 
-/**
- * A book's description, cut to three lines beside its cover, with "See more"
- * opening it at the page's full width. The header places it: `beside` goes
- * under the book's facts, `below` under cover and text.
- */
-export function useDescription(text: string | null) {
-  const { fontScale } = useWindowDimensions();
-  const [expanded, setExpanded] = useState(false);
-  if (!text) return { beside: null, below: null };
-
-  const view = (
-    <Description
-      text={text}
-      expanded={expanded}
-      onToggle={() => setExpanded(!expanded)}
-    />
-  );
-  return expanded || fontScale > largeText
-    ? { beside: null, below: view }
-    : { beside: view, below: null };
-}
-
-function Description({
-  text,
-  expanded,
-  onToggle,
-}: {
-  text: string;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
+/** A book's description, cut to three lines until "See more" opens it. */
+export function Description({ text }: { text: string }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("books");
   const [cut, setCut] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   // Paragraph breaks would use up the teaser's few lines.
   const teaser = text.replace(/\s*\n\s*/g, " ");
 
@@ -77,7 +41,7 @@ function Description({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           hitSlop={{ top: 12, bottom: 12, right: 24 }}
-          onPress={onToggle}
+          onPress={() => setExpanded(!expanded)}
           style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
         >
           <Text style={styles.toggleLabel}>

@@ -4,6 +4,7 @@ import { useColors } from "../../use-colors.ts";
 
 const androidSymbols = {
   "chevron.backward": "arrow_back",
+  "chevron.down": "keyboard_arrow_down",
   xmark: "close",
   "arrow.clockwise": "refresh",
   "list.bullet": "toc",
@@ -47,6 +48,7 @@ const androidSymbols = {
   "exclamationmark.triangle.fill": "warning",
   target: "track_changes",
   "square.and.arrow.up": "share",
+  "square.and.pencil": "edit",
   "barcode.viewfinder": "barcode_scanner",
   trash: "delete",
   "wifi.slash": "wifi_off",

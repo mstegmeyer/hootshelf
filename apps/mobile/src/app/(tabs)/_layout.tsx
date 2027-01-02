@@ -19,7 +19,6 @@ import { isPageOfTab, noteTab } from "../../features/shell/chosen-book.ts";
 import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
 import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
-import { useStatus } from "../../features/sync/status.ts";
 import { useColors, useIsDark } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
@@ -62,7 +61,6 @@ export default function TabsLayout() {
     void restorePlayer();
   }, []);
   const playing = usePlayerSession() !== null;
-  const { lines, badgeColor } = useStatus();
   const today = useToday();
   const { has } = useHeld();
   const needs = useLocalData((db) => todayNeeds(db, today, has).length);
@@ -74,9 +72,7 @@ export default function TabsLayout() {
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
-        // One colour for every badge: while something needs you, More's dot
-        // takes it too.
-        badgeBackgroundColor={needs > 0 ? colors.amber : badgeColor}
+        badgeBackgroundColor={colors.amber}
         badgeTextColor={colors.onAmber}
         backgroundColor={
           process.env.EXPO_OS === "android" ? colors.raised : undefined
@@ -114,15 +110,6 @@ export default function TabsLayout() {
             {t("nav.library")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="people">
-          <NativeTabs.Trigger.Icon
-            sf={{ default: "person.2", selected: "person.2.fill" }}
-            md="group"
-          />
-          <NativeTabs.Trigger.Label>
-            {t("people:title")}
-          </NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
         <NativeTabs.Trigger name="journal">
           <NativeTabs.Trigger.Icon
             sf={{ default: "book.closed", selected: "book.closed.fill" }}
@@ -132,26 +119,24 @@ export default function TabsLayout() {
             {t("nav.journal")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger
-          name="more"
-          // The badge alone says nothing to a screen reader.
-          accessibilityLabel={[
-            t("nav.more"),
-            ...lines.filter((line) => !line.action).map((line) => line.title),
-          ].join(", ")}
-        >
+        <NativeTabs.Trigger name="people">
           <NativeTabs.Trigger.Icon
-            // The bare ellipsis is so low that the badge would lie on its dots.
-            sf={{
-              default: "ellipsis.circle",
-              selected: "ellipsis.circle.fill",
-            }}
-            md="more_horiz"
+            sf={{ default: "person.2", selected: "person.2.fill" }}
+            md="group"
           />
-          <NativeTabs.Trigger.Label>{t("nav.more")}</NativeTabs.Trigger.Label>
-          {badgeColor && (
-            <NativeTabs.Trigger.Badge selectedBackgroundColor={badgeColor} />
+          <NativeTabs.Trigger.Label>
+            {t("people:title")}
+          </NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger
+          name="find"
+          role={process.env.EXPO_OS === "ios" ? "search" : undefined}
+        >
+          {/* A search tab has the system's magnifier. */}
+          {process.env.EXPO_OS !== "ios" && (
+            <NativeTabs.Trigger.Icon md="search" />
           )}
+          <NativeTabs.Trigger.Label>{t("nav.find")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
       {!hasTabBarAccessory && <MiniPlayerBar />}

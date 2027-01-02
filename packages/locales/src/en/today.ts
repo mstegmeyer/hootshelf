@@ -1,4 +1,5 @@
 const today = {
+  title: "Today",
   badge_one: "Today, {{count}} thing needs you",
   badge_other: "Today, {{count}} things need you",
   offline: "Your server is out of reach. What you do is saved on this phone.",
@@ -23,6 +24,12 @@ const today = {
     add: "Add a book",
   },
   needs: {
+    late_one: "{{count}} day late",
+    late_other: "{{count}} days late",
+    remind: "Remind {{name}}",
+    nothing: "Nothing. Everything lent out is still in time.",
+    changed:
+      "Somebody else has changed this loan meanwhile, so nothing was undone.",
     title: "Needs you",
     stillHas: "{{name}} still has {{title}}",
     youStillHave: "You still have {{name}}’s {{title}}",
@@ -37,6 +44,22 @@ const today = {
     fourWeeks: "Four more weeks",
     activity_one: "{{count}} thing to look at",
     activity_other: "{{count}} things to look at",
+  },
+  pace: {
+    pages_one: "At your {{value}} page a day you finish around {{date}}.",
+    pages_other: "At your {{value}} pages a day you finish around {{date}}.",
+    time: "At your {{time}} a day you finish around {{date}}.",
+  },
+  addReading: "Add a book you are reading",
+  show: "Show {{title}}",
+  more_one: "{{count}} more book you are reading",
+  more_other: "{{count}} more books you are reading",
+  start: "Start",
+  newBooks: "New on the shelves",
+  lately: "Lately",
+  home: {
+    title: "Reading at home",
+    everyone: "Everyone",
   },
   goal: {
     pagesLeft_one: "{{value}} page to your goal",

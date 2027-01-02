@@ -35,12 +35,11 @@ import { useSelectedOnFocus } from "../shell/selected-on-focus.ts";
 import { DateField, RefusalText, SheetContent } from "../shell/sheet.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { saveChange } from "../sync/save-change.ts";
-import { askFormat } from "./ask-format.ts";
 import { ProgressBar } from "./book-reading.tsx";
 import { canSaveProgress, beyondEnd as pastEnd } from "./progress-form.ts";
 import { useReadingRefusal } from "./refusal.ts";
 import { TimeFields } from "./time-fields.tsx";
-import { useFinish } from "./use-finish.ts";
+import { openMoment, useFinish } from "./use-finish.ts";
 
 /**
  * Follows the web's progress dialog: the last page finishes the book too,
@@ -62,7 +61,7 @@ export function ProgressSheet() {
   const { t } = useTranslation(["reading", "common"]);
   const format = useFormat();
   const refusalMessage = useReadingRefusal();
-  const finish = useFinish({ from: "sheet" });
+  const finish = useFinish();
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, bookId));
   const current = useLocalData((db) =>
@@ -114,10 +113,10 @@ export function ProgressSheet() {
     : canSaveProgress({ inTime, page: newPage });
 
   const save = (mode: "save" | "finish") => {
-    let asked = false;
+    let opened = false;
     let refused: RefusalCode | null;
     if (mode === "finish") {
-      ({ refused, asked } = finish(
+      ({ refused, opened } = finish(
         book,
         current ? { status: current.status } : null,
         { date, pageCount: added },
@@ -135,14 +134,19 @@ export function ProgressSheet() {
       );
       // The last page finishes the book too.
       const saved = getMyReading(localDb, userId, bookId)?.current;
-      asked =
-        !refused &&
-        current?.status !== "read" &&
-        !!saved &&
-        askFormat({ bookId, readingId: saved.id, from: "sheet" });
+      opened =
+        !refused && current?.status === "reading" && saved?.status === "read";
+      if (opened && saved) {
+        openMoment({
+          bookId,
+          readingId: saved.id,
+          before: { status: "reading" },
+          replace: true,
+        });
+      }
     }
     if (refused) setRefusal(refusalMessage(refused, pageCount, duration));
-    else if (!asked) router.back();
+    else if (!opened) router.back();
   };
 
   const remove = (progressId: string) => {

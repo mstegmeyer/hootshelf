@@ -13,6 +13,11 @@ Loans page, or from the button at the top of **People** in the phone apps. Enter
 one, the day it should be back by. The form tells you when somebody in the
 household is reading the book or wants to.
 
+In the phone apps you tap a face (or "Someone else…" and type a name), then a
+day: none, two or four weeks, or another. For a few seconds the message at the
+bottom offers "Undo". A loan that has already reached the server can only be
+undone with the server in reach.
+
 ## Borrowing a book
 
 "Add a borrowed book" on the Loans page ("Add a book you borrowed" under
@@ -23,7 +28,7 @@ stays in your reading history after you give it back.
 
 A loan can have a day it should be back by. Loans past that day are marked
 overdue and listed first. In the phone apps, "Remind me of loans" under
-**More → You → This phone** brings a notification at 9:00 on the day a book
+**This phone** behind your picture on **Today** brings a notification at 9:00 on the day a book
 should be back, for every loan of the household; the first time you set a due
 date on a phone, the app asks whether it may notify you.
 

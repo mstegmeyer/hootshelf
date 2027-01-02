@@ -110,7 +110,14 @@ export function AddBookSheet() {
   const [manual, setManual] = useState<{
     key: number;
     values: Partial<BookPayload>;
-  }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
+  }>(() => ({
+    key: 0,
+    values: isbn
+      ? { isbns: [isbn] }
+      : params.tab === "manual"
+        ? { title: params.title }
+        : {},
+  }));
   /** An e-book file the book is added with, instead of an ownership. */
   const [ebook, setEbook] = useState<Staged>();
   const [intent, setIntent] = useState<Intent>("add");

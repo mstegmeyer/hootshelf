@@ -11,6 +11,7 @@ Older versions are described on the
 ### Highlights
 
 - **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
+- A book's page in the phone apps starts with its cover, its place and the next thing to do.
 - **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
 - **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
 - **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
@@ -23,8 +24,30 @@ Older versions are described on the
 - **Genres** are changed in their list in the phone apps.
 - **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
 - **Transcripts** in the phone apps have a search field on top.
+- **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
+- **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
+- **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
+- **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
+- **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
+- The web app has a new page, Today: your open book, what waits for you and what happens at home.
+- "Not finished yet" keeps your rating and your note: both show again once you finish the book.
+- **Web app:** windows and menus open out of the button you pressed and go back into it.
+- **Phone apps:** new colours in light and dark, round buttons, and calmer cards with rounder corners.
+- **Phone apps:** drag the books you want to read into your own order, also offline.
+- **Settings in the phone apps** are one page, "You", with six tabs. Your name saves by itself, a removed download can be taken back, and one list shows everything that needs a look.
+- **Genres** in the phone apps are added, renamed and deleted in the list itself, also from the filters.
+- **Journal** in the phone apps, in place of Statistics: your year as a shelf of the books you finished, with your lists, goals and figures in one place.
+- **Library in the phone apps:** see your books as covers, or on their shelves where they stand at home. A cover says who has the book or how far you are in it, and all filters are in one place.
+- **Today** in the phone apps is the new start page, in place of Reading: the book you are reading with one button to go on, what needs you, your goal and the household.
+- **People** in the phone apps, in place of Loans: who has which book, one button to say it is back, and a page for everyone in the house and everyone you lend to.
+- **Lending** in the phone apps starts with a face and a day, and "Undo" takes it back.
+- **Places** in the phone apps are kept on the shelves: add, name, move and delete them there, and drag a book by its spine to another shelf.
+- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest of the book takes.
+- **Transcripts** in the phone apps have a search field on top: the lines found show as you type, also offline for a downloaded audiobook.
+- **Adding a person** in the phone apps needs only a name and an e-mail address.
 - **Wishlist in the phone apps:** before you share it, you see what others will see.
 - **Adding a person** in the phone apps needs only a name and an e-mail address.
+- **Finishing a book** in the phone apps is a moment of its own: stars, a note, the day and what comes next.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
 - "Not finished yet" keeps your rating and your note.
 
@@ -34,23 +57,23 @@ Older versions are described on the
 
 ### App stores: English
 
-The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
+For ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
 
-The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
+Today, Library, Journal and People, and one field to find and add books. The Journal shows your year as a shelf of finished books, with lists and goals. Drag the books you want to read into your own order, also offline.
 
-People shows who has which book. The library shows your shelves: move books and set up places there.
+People: lend with a face and a day. The library shows your shelves: move books and set up places there.
 
-New colours, one settings page. See your wishlist as others do.
+New colours and player, one settings page. Finished? Add stars and a note.
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
+Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
 
-Die neue Startseite „Heute“ zeigt dein Buch und was ansteht. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+Heute, Bibliothek, Journal, Personen und ein Feld zum Finden und Hinzufügen. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
 
-„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
+Verleihen mit Gesicht und Tag. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
 
-Neue Farben, Seite „Du“. Wunschliste als Vorschau.
+Neue Farben und Player, Seite „Du“. Beendet: Sterne, Notiz.
 
 ## 1.2.1
 

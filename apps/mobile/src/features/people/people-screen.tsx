@@ -77,7 +77,7 @@ function People() {
           icon="person.badge.plus"
           accessibilityLabel={t("phone-people:add")}
         >
-          <Toolbar.MenuAction onPress={() => router.push("/lend-book")}>
+          <Toolbar.MenuAction onPress={() => router.push("/lend")}>
             {t("loans:lendBook")}
           </Toolbar.MenuAction>
           <Toolbar.MenuAction

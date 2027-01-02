@@ -3,14 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   status: {
     offline: "Offline",
-    refreshedToday: "Ultimo aggiornamento: oggi, {{time}}",
-    refreshedOn: "Ultimo aggiornamento: {{date}}",
     tryAgain: "Riprova",
-    trying: "Nuovo tentativo…",
-    changeServer: "Modifica l’indirizzo del server",
-    changeServerHint: "Se il tuo server ha un nuovo indirizzo",
-    waiting_one: "{{count}} modifica in attesa di invio",
-    waiting_other: "{{count}} modifiche in attesa di invio",
     notSent: "Modifiche non inviate",
     notSentCount_one: "{{count}} modifica rifiutata dal server",
     notSentCount_other: "{{count}} modifiche rifiutate dal server",
@@ -30,6 +23,7 @@ export default {
     empty:
       "Niente da controllare. Qui compaiono le nuove scansioni, le modifiche non arrivate e i download.",
     scans: "Scansioni da aggiungere",
+    checks: "Controlli degli scaffali",
     downloads: "Download",
     add: "Aggiungi",
     remove: "Rimuovi",

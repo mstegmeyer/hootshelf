@@ -60,6 +60,8 @@ export {
   usesSeries,
   wordsOf,
 } from "./file-patterns.ts";
+export { finishEstimate } from "./finish-estimate.ts";
+export { type GoalLine, momentTexts } from "./finish-moment.ts";
 export { fold } from "./fold.ts";
 export {
   daysInYear,
@@ -71,6 +73,7 @@ export {
   goalRate,
   goalTarget,
   isLeapYear,
+  isTooEarlyToBeBehind,
   plannedCount,
   steppedGoal,
   suggestedGoal,
@@ -99,6 +102,7 @@ export {
 } from "./languages.ts";
 export { finishesBook, isFinalEntry } from "./last-page.ts";
 export { latestPlaces } from "./latest-places.ts";
+export { lendDays } from "./lend-days.ts";
 export { type LendNote, lendNote } from "./lend-note.ts";
 export {
   maxBookBatch,
@@ -119,6 +123,7 @@ export {
 export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
+export { type MainAction, mainAction } from "./main-action.ts";
 export {
   type AudioPlace,
   type EpubPlace,

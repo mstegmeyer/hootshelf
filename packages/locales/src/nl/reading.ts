@@ -55,7 +55,6 @@ export default {
   },
   book: {
     title: "Lezen",
-    statusRow: "Status",
     notSet: "Niet ingesteld",
     status: "Leesstatus",
     clear: "Status wissen",
@@ -77,6 +76,10 @@ export default {
       "Hiermee verwijder je je beoordeling, je notitie en de einddatum.",
     notFinishedDone: "Staat weer op “Aan het lezen”",
     stoppedOn: "Gestopt op {{date}}",
+    sinceDay: "Sinds {{date}}",
+    sinceToday: "Vandaag begonnen",
+    stoppedToday:
+      "Vandaag gestopt. Het blijft in je dagboek en je kunt het weer oppakken.",
     noProgress: "Nog geen voortgang ingevoerd",
     history_one: "Al één keer eerder gelezen",
     history_other: "Al {{count}} keer eerder gelezen",

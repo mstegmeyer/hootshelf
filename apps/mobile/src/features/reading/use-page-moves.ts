@@ -52,7 +52,7 @@ export function usePageMoves({
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const refusalMessage = useReadingRefusal();
-  const finish = useFinish({ from: "page" });
+  const finish = useFinish();
   const userId = useSession().user?.id ?? "";
   const [barWidth, setBarWidth] = useState(0);
 

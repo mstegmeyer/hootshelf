@@ -6,6 +6,7 @@ export default {
   documentTitle: "{{page}} · {{appName}}",
   nav: {
     today: "Oggi",
+    find: "Trova",
     main: "Navigazione principale",
     library: "Biblioteca",
     reading: "Lettura",
@@ -15,7 +16,6 @@ export default {
     loans: "Prestiti",
     locations: "Luoghi",
     addBook: "Aggiungi libro",
-    more: "Altro",
     skipToContent: "Vai al contenuto",
   },
   account: {
@@ -66,6 +66,12 @@ export default {
     text: "Se chiudi questa finestra, perdi i dati inseriti.",
     keep: "Continua a modificare",
     confirm: "Scarta",
+  },
+  dayMenu: {
+    today: "Oggi",
+    yesterday: "Ieri",
+    other: "Un altro giorno",
+    unknown: "Non ricordo",
   },
   duration: {
     hoursMinutes: "{{hours}} h {{minutes}} min",

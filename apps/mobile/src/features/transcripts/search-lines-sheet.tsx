@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFormat } from "../../format.ts";
 import { fonts } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { useLibraryQuery } from "../library/library-query.ts";
 import { useErrorMessage } from "../server/call.ts";
 import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
@@ -21,7 +20,7 @@ import { linesQuery } from "./queries.ts";
 const limit = 100;
 const typingPauseMs = 300;
 
-/** Searches the transcripts of the Library's books, with its filters. */
+/** Searches the transcripts of the household's audiobooks. */
 export function SearchLinesSheet() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["transcripts", "reader", "common"]);
@@ -30,13 +29,12 @@ export function SearchLinesSheet() {
   const { bottom } = useSafeAreaInsets();
   const sides = useSheetSides();
   const { q = "" } = useLocalSearchParams<{ q?: string }>();
-  const { q: _q, sort: _sort, ...filters } = useLibraryQuery();
   const [asked, setAsked] = useState(q);
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(typing.current), []);
 
   const { data, error, isPlaceholderData, refetch } = useQuery(
-    linesQuery(asked, limit, filters),
+    linesQuery(asked, limit, {}),
   );
   const answer = data && { count: data.items.length, stale: isPlaceholderData };
   const status = error ? null : searchStatus(asked, answer, limit);
@@ -70,7 +68,7 @@ export function SearchLinesSheet() {
         </Text>
         <SearchField
           label={t("searchField")}
-          // With words from the Library, the hits come first, not the keyboard.
+          // With words from Find, the hits come first, not the keyboard.
           autoFocus={!q}
           defaultValue={q}
           onChangeText={(text) => {

@@ -17,7 +17,6 @@ const mobileOnlyNamespaces = [
   "shelf-check",
   "shortcuts",
   "sync",
-  "today",
   "widget",
   "you",
 ] as const;

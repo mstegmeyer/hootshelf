@@ -4,6 +4,7 @@ const common = {
   documentTitle: "{{page}} · {{appName}}",
   nav: {
     today: "Today",
+    find: "Find",
     main: "Main",
     library: "Library",
     reading: "Reading",
@@ -13,7 +14,6 @@ const common = {
     loans: "Loans",
     locations: "Locations",
     addBook: "Add book",
-    more: "More",
     skipToContent: "Skip to content",
   },
   account: {
@@ -64,6 +64,12 @@ const common = {
     text: "Closing this window throws away what you entered.",
     keep: "Keep editing",
     confirm: "Discard",
+  },
+  dayMenu: {
+    today: "Today",
+    yesterday: "Yesterday",
+    other: "Another day",
+    unknown: "I do not remember",
   },
   duration: {
     hoursMinutes: "{{hours}} h {{minutes}} min",

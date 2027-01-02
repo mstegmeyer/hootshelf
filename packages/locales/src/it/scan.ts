@@ -32,9 +32,6 @@ export default {
     kept: "L’ISBN {{isbn}} è nella lista “Da aggiungere”.",
   },
   toAdd: {
-    title: "Da aggiungere",
-    count_one: "{{count}} libro scansionato offline",
-    count_other: "{{count}} libri scansionati offline",
     waiting_one: "{{count}} libro scansionato offline è da aggiungere.",
     waiting_other: "{{count}} libri scansionati offline sono da aggiungere.",
     show: "Mostra",

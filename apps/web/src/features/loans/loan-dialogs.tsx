@@ -132,9 +132,9 @@ export function LoanMenu({
 }) {
   const { t } = useTranslation("loans");
   const queryClient = useQueryClient();
-  const toast = useToast();
   const { hold } = useHeld();
-  const [dialog, setDialog] = useState<"returnedOn" | "edit" | "reminder">();
+  const [dialog, setDialog] = useState<"returnedOn" | "edit">();
+  const reminder = useReminder(loan);
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
   };
@@ -158,11 +158,6 @@ export function LoanMenu({
     [],
   );
   const asksBack = loan.direction === "lent" && !loan.endedOn;
-  const reminder = t("reminder.text", {
-    name: loan.contact.name,
-    title: loan.book.title,
-  });
-
   const remove = () =>
     hold({
       keys: [heldLoan(loan)],
@@ -176,17 +171,6 @@ export function LoanMenu({
           queryKeys.loans.list(loan.endedOn ? "returned" : loan.direction),
         ),
     });
-
-  const copyReminder = async () => {
-    try {
-      await navigator.clipboard.writeText(reminder);
-      toast({ message: t("reminder.copied") });
-    } catch {
-      // No clipboard outside a secure context, such as plain http on the LAN.
-      setDialog("reminder");
-      toast({ message: t("reminder.copyFailed") });
-    }
-  };
 
   return (
     <>
@@ -206,7 +190,7 @@ export function LoanMenu({
             </DropdownMenuItem>
           )}
           {asksBack && (
-            <DropdownMenuItem onSelect={() => void copyReminder()}>
+            <DropdownMenuItem onSelect={reminder.copy}>
               {t("menu.copyReminder")}
             </DropdownMenuItem>
           )}
@@ -241,16 +225,44 @@ export function LoanMenu({
         open={dialog === "edit"}
         onOpenChange={onOpenChange}
       />
-      {asksBack && (
-        <ReminderDialog
-          name={loan.contact.name}
-          text={reminder}
-          open={dialog === "reminder"}
-          onOpenChange={onOpenChange}
-        />
-      )}
+      {reminder.dialog}
     </>
   );
+}
+
+/**
+ * A reminder to send to who has a book lent out: `copy` puts it in the
+ * clipboard, and `dialog` shows it where that fails.
+ */
+export function useReminder(loan: Loan) {
+  const { t } = useTranslation("loans");
+  const toast = useToast();
+  const [isShown, setShown] = useState(false);
+  const name = loan.contact.name;
+  const text = t("reminder.text", { name, title: loan.book.title });
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ message: t("reminder.copied") });
+    } catch {
+      // No clipboard outside a secure context, such as plain http on the LAN.
+      setShown(true);
+      toast({ message: t("reminder.copyFailed") });
+    }
+  };
+
+  return {
+    copy: () => void copy(),
+    dialog: (
+      <ReminderDialog
+        name={name}
+        text={text}
+        open={isShown}
+        onOpenChange={setShown}
+      />
+    ),
+  };
 }
 
 /** Shows the reminder selected, to copy by hand where copying failed. */

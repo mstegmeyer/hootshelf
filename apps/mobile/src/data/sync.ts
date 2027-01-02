@@ -575,6 +575,19 @@ async function sendAndPull(
       held = true;
       break;
     }
+    // A change once tried can no longer be taken back, and an undo is offered
+    // for a lend: ask first whether the server is there, whatever is cached.
+    if (change.kind === "lend") {
+      const problem = await checkInstance(db, server, wiped);
+      if (problem) return problem;
+      // Undone while the server was asked.
+      const isQueued = db
+        .select({ seq: queuedChange.seq })
+        .from(queuedChange)
+        .where(eq(queuedChange.seq, change.seq))
+        .get();
+      if (!isQueued) continue;
+    }
     takeForSending(db, change, now);
     const sent = await reach(server, async (fetchLimited) => {
       const res = await send(db, apiOver(fetchLimited), change);

@@ -6,6 +6,7 @@ import {
   goalProgress,
   goalRate,
   isLeapYear,
+  isTooEarlyToBeBehind,
   plannedCount,
   steppedGoal,
   suggestedGoal,
@@ -196,5 +197,22 @@ describe("steppedGoal", () => {
   it("starts at the first step without a number", () => {
     expect(steppedGoal(0, -1, pages)).toBe(500);
     expect(steppedGoal(0, 1, pages)).toBe(500);
+  });
+});
+
+describe("isTooEarlyToBeBehind", () => {
+  const behind = { status: "behind", by: 1 } as const;
+
+  it("holds from 1 to 7 January of the goal's year", () => {
+    expect(isTooEarlyToBeBehind(behind, 2027, "2027-01-01")).toBe(true);
+    expect(isTooEarlyToBeBehind(behind, 2027, "2027-01-07")).toBe(true);
+    expect(isTooEarlyToBeBehind(behind, 2027, "2027-01-08")).toBe(false);
+  });
+
+  it("is only about being behind in the running year", () => {
+    expect(
+      isTooEarlyToBeBehind({ status: "ahead", by: 1 }, 2027, "2027-01-02"),
+    ).toBe(false);
+    expect(isTooEarlyToBeBehind(behind, 2026, "2027-01-02")).toBe(false);
   });
 });

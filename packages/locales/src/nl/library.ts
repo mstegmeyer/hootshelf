@@ -6,8 +6,6 @@ export default {
   books_other: "{{count}} boeken",
   booksOf_one: "{{shown}} van {{count}} boek",
   booksOf_other: "{{shown}} van {{count}} boeken",
-  inPlaces_one: "op {{count}} plek",
-  inPlaces_other: "op {{count}} plekken",
   lentOut: "{{count}} uitgeleend",
   search: "Zoeken in de bibliotheek",
   searchPlaceholder: "Titel, auteur of ISBN",

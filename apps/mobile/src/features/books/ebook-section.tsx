@@ -257,7 +257,11 @@ export function EbookRow({
       title={t("ebook.name", { format: file.format.toUpperCase() })}
       details={
         <>
-          <Text style={rowStyles.rowDetail}>{format.fileSize(file.size)}</Text>
+          <Text style={rowStyles.rowDetail}>
+            {downloaded
+              ? `${t("house.onPhone")} · ${t("house.offline")}`
+              : format.fileSize(file.size)}
+          </Text>
           {file.isProtected && (
             <Text style={rowStyles.rowDetail}>{t("reader:protected")}</Text>
           )}

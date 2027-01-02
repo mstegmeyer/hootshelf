@@ -11,6 +11,7 @@ import {
   toggleFilter,
   useLibraryQuery,
 } from "./library-query.ts";
+import { TextChip } from "./text-chip.tsx";
 import { useFilters } from "./use-filters.ts";
 
 /**
@@ -39,6 +40,7 @@ export function LibraryHead() {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.chips}
     >
+      <TextChip />
       <FilterChip
         icon="slider.horizontal.3"
         label={t("chips.filter")}

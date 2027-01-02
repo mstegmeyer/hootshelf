@@ -44,11 +44,11 @@ const singleKeys = {
 const inlineBookLink =
   "font-semibold text-ink [overflow-wrap:anywhere] no-underline hover:text-ink hover:underline";
 
-function eventDate(event: HouseholdActivityEvent) {
+export function eventDate(event: HouseholdActivityEvent) {
   return event.at !== null ? new Date(event.at) : fromIsoDate(event.day);
 }
 
-function ActivityHeadline({ event }: { event: HouseholdActivityEvent }) {
+export function ActivityHeadline({ event }: { event: HouseholdActivityEvent }) {
   if (
     event.kind === "added" &&
     event.bookCount > 1 &&
@@ -267,13 +267,10 @@ export function HouseholdPage({
 
 function Activity() {
   const { t } = useTranslation("reading");
-  const format = useFormat();
   const current = useQuery(householdCurrentQuery);
-  const activity = useInfiniteQuery(householdActivityQuery);
+  const activity = useActivity();
 
   const readingNow = current.data?.items ?? [];
-  const items = activity.data?.pages.flatMap((page) => page.items) ?? [];
-  const thisYear = new Date().getFullYear();
 
   return (
     <>
@@ -332,49 +329,74 @@ function Activity() {
         <h2 id="household-activity-title" className={sectionTitle}>
           {t("household.recentActivity")}
         </h2>
-        {activity.isError ? (
-          <QueryError
-            error={activity.error}
-            onRetry={() => void activity.refetch()}
-          />
-        ) : activity.data && items.length === 0 ? (
-          <p className={muted}>{t("household.empty")}</p>
-        ) : (
-          items.length > 0 && (
-            <>
-              <ul
-                aria-labelledby="household-activity-title"
-                className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-3 md:gap-4"
-              >
-                {items.map((event) => {
-                  const date = eventDate(event);
-                  const formattedDate =
-                    date.getFullYear() === thisYear
-                      ? format.dayMonth(date)
-                      : format.date(date);
-                  return (
-                    <FeedCard
-                      key={`${event.kind}:${event.id}`}
-                      event={event}
-                      formattedDate={formattedDate}
-                    />
-                  );
-                })}
-              </ul>
-              {activity.hasNextPage && (
-                <Button
-                  variant="secondary"
-                  pending={activity.isFetchingNextPage}
-                  onClick={() => void activity.fetchNextPage()}
-                  className="self-center"
-                >
-                  {t("household.showMore")}
-                </Button>
-              )}
-            </>
-          )
-        )}
+        <ActivityFeed
+          activity={activity}
+          labelledBy="household-activity-title"
+        />
       </section>
+    </>
+  );
+}
+
+export const useActivity = () => useInfiniteQuery(householdActivityQuery);
+
+/** What has happened in the household, the newest first, page by page. */
+export function ActivityFeed({
+  activity,
+  labelledBy,
+}: {
+  activity: ReturnType<typeof useActivity>;
+  labelledBy: string;
+}) {
+  const { t } = useTranslation("reading");
+  const format = useFormat();
+  const items = activity.data?.pages.flatMap((page) => page.items) ?? [];
+  const thisYear = new Date().getFullYear();
+
+  return (
+    <>
+      {activity.isError ? (
+        <QueryError
+          error={activity.error}
+          onRetry={() => void activity.refetch()}
+        />
+      ) : activity.data && items.length === 0 ? (
+        <p className={muted}>{t("household.empty")}</p>
+      ) : (
+        items.length > 0 && (
+          <>
+            <ul
+              aria-labelledby={labelledBy}
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-3 md:gap-4"
+            >
+              {items.map((event) => {
+                const date = eventDate(event);
+                const formattedDate =
+                  date.getFullYear() === thisYear
+                    ? format.dayMonth(date)
+                    : format.date(date);
+                return (
+                  <FeedCard
+                    key={`${event.kind}:${event.id}`}
+                    event={event}
+                    formattedDate={formattedDate}
+                  />
+                );
+              })}
+            </ul>
+            {activity.hasNextPage && (
+              <Button
+                variant="secondary"
+                pending={activity.isFetchingNextPage}
+                onClick={() => void activity.fetchNextPage()}
+                className="self-center"
+              >
+                {t("household.showMore")}
+              </Button>
+            )}
+          </>
+        )
+      )}
     </>
   );
 }

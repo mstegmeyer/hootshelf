@@ -10,9 +10,15 @@ import { type Loan, refreshLoans } from "./queries";
 import { offerTogether } from "./returned-together";
 import { useLoanErrorMessage } from "./use-loan-error-message";
 
+type Returned = { id: string; day: string };
+
+/** Somebody else has changed the loan since, so there is nothing to undo. */
+export class Overtaken extends Error {}
+
 /** The loan or its copy is gone, or the copy is lent to somebody else. */
 const isFinal = (error: Error) =>
   isNotFoundError(error) ||
+  error instanceof Overtaken ||
   (error instanceof ApiError &&
     (error.code === "copy_lent" || error.code === "conflict"));
 
@@ -43,6 +49,7 @@ export function useReturn({
   onOver?: () => void;
 }) {
   const { t } = useTranslation("loans");
+  const { t: tToday } = useTranslation("today");
   const queryClient = useQueryClient();
   const loanErrorMessage = useLoanErrorMessage();
   // The lists show what has become of the loan before the button goes.
@@ -53,8 +60,8 @@ export function useReturn({
   const giveBack = useMutation({
     networkMode: "always",
     onError,
-    /** The `id` of the loan if this has returned it, and not somebody else. */
-    mutationFn: async () => {
+    /** The loan if this has returned it, and not somebody else. */
+    mutationFn: async (): Promise<Returned | undefined> => {
       const id = await loanId();
       if (!id) return undefined;
       const day = endedOn ?? todayIso();
@@ -65,16 +72,26 @@ export function useReturn({
         }),
       );
       // The server keeps the day of a loan that is returned already.
-      return loan.endedOn === day ? id : undefined;
+      return loan.endedOn === day ? { id, day } : undefined;
     },
   });
   const reopen = useMutation({
     networkMode: "always",
     onError,
-    mutationFn: (id: string) =>
-      unwrap(
+    mutationFn: async ({ id, day }: Returned) => {
+      // Returning what is returned already changes nothing and says on which
+      // day it came back: another one is somebody else's return.
+      const loan = await unwrap(
+        api.loans[":id"].return.$post({
+          param: { id },
+          json: { endedOn: day },
+        }),
+      );
+      if (loan.endedOn !== day) throw new Overtaken();
+      return unwrap(
         api.loans[":id"].$patch({ param: { id }, json: { endedOn: null } }),
-      ),
+      );
+    },
   });
   return useAction({
     run: async () => {
@@ -108,7 +125,11 @@ export function useReturn({
     },
     isFinal,
     errorMessage: (error) =>
-      isNotFoundError(error) ? t("loanGone") : loanErrorMessage(error),
+      error instanceof Overtaken
+        ? tToday("needs.changed")
+        : isNotFoundError(error)
+          ? t("loanGone")
+          : loanErrorMessage(error),
   });
 }
 

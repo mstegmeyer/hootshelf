@@ -6,6 +6,7 @@ const marks = {
   added: "Bookmark added",
   removed: "Bookmark removed",
   undo: "Undo",
+  savedAt: "Saved at {{time}}",
   addNote: "Add note",
   editNote: "Edit note",
   note: "Note",

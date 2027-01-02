@@ -1,9 +1,16 @@
-import { chapterAt, clock } from "@hootshelf/core";
-import { router, useIsFocused, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { chapterAt } from "@hootshelf/core";
+import {
+  router,
+  Stack,
+  useIsFocused,
+  useLocalSearchParams,
+  usePathname,
+} from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -14,51 +21,57 @@ import { stillPlayable } from "../../data/open-player.ts";
 import { playerSettings } from "../../data/player-settings.ts";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import type { Colors } from "../../theme.ts";
+import { OwnColors, themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
-import { BookCover } from "../books/book-cover.tsx";
 import { usePlayerMarks } from "../marks/player-marks.ts";
+import { useReadingRefusal } from "../reading/refusal.ts";
 import {
   StartBar,
   useStartOffer,
   useStartReadThrough,
 } from "../reading/start-bar.tsx";
+import { useFinish } from "../reading/use-finish.ts";
 import { useSession } from "../session/session.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { AlertText } from "../shell/announce.tsx";
-import { RowButton } from "../shell/form-controls.tsx";
-import {
-  readableColumn,
-  sheetMargin,
-  twoPaneMinWidth,
-} from "../shell/layout.ts";
-import { appPalettes } from "../shell/palette.ts";
+import { openBook } from "../shell/chosen-book.ts";
+import { PrimaryButton, RowButton } from "../shell/form-controls.tsx";
+import { useKeyboardTop } from "../shell/keyboard-top.ts";
+import { readableColumn, sheetMargin } from "../shell/layout.ts";
+import type { Palette } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { playerColors, roomOf } from "../shell/room.ts";
 import { useScreenReader } from "../shell/screen-reader.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
-import { ReaderSlider } from "../shell/slider.tsx";
+import { showSnackbar } from "../shell/snackbar.tsx";
+import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { TranscriptView } from "../transcripts/transcript-view.tsx";
 import { useTranscriptLines } from "../transcripts/use-transcript-lines.ts";
-import { IconButton, PillButton, SkipButton } from "./controls.tsx";
+import { ChapterEdge } from "./chapter-edge.tsx";
+import { IconButton, PillButton, PlayButton, SkipButton } from "./controls.tsx";
+import { NoteField } from "./note-field.tsx";
+import { PlayerCover } from "./player-cover.tsx";
+import { playerLayout, toolsInTwoRows } from "./player-layout.ts";
 import {
+  closePlayer,
   openPlayer,
   type PlayerSession,
   pausePlayer,
+  playPlayer,
   seekTo,
   skipBack,
   skipForward,
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
-import { SleepTool, SpeedTool } from "./player-tools.tsx";
-import { useSmoothTime } from "./smooth-time.ts";
+import { SleepTool, SpeedTool, Tool } from "./player-tools.tsx";
 
-/** The audiobook whose text is open, also when the player is shown again. */
-let readFileId: string | null = null;
+/** Whether the transcript was asked for, which is kept while the app runs. */
+let readsTranscript = false;
 
 export function PlayerScreen() {
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["audiobooks", "marks", "transcripts"]);
   const { bookId, fileId, search } = useLocalSearchParams<{
     bookId?: string;
     fileId?: string;
@@ -66,14 +79,6 @@ export function PlayerScreen() {
   }>();
   const session = usePlayerSession();
   const focused = useIsFocused();
-  const insets = useSafeAreaInsets();
-  const sides = useSheetSides(sheetMargin);
-  const userId = useSession().user?.id ?? "";
-  const status = useLocalData(
-    (db) => getMyReading(db, userId, session?.bookId ?? "")?.current?.status,
-  );
-  const settings = useLocalData(playerSettings);
-  const [scrub, setScrub] = useState<number | null>(null);
   const [launching, setLaunching] = useState(() =>
     Boolean(bookId && fileId && session?.fileId !== fileId),
   );
@@ -103,215 +108,384 @@ export function PlayerScreen() {
     };
   }, [bookId, fileId, search]);
 
-  const transcript = useTranscriptLines(session?.fileId, session?.time ?? 0);
-  const [readId, setReadId] = useState(() => {
-    if (search && fileId) readFileId = fileId;
-    return readFileId;
-  });
-  const [toSearch, setToSearch] = useState(Boolean(search));
-  const reads = transcript !== null && readId === session?.fileId;
-  const width = usePaneWidth();
-  const { height } = useWindowDimensions();
-  // From this width, iOS shows the sheet as a card that is lower than the window.
-  const isCard = process.env.EXPO_OS === "ios" && width >= twoPaneMinWidth;
-  const textHeight = isCard
-    ? textInCard
-    : Math.min(Math.max(height - besideText, leastText), mostText);
-
-  const bookmarks = usePlayerMarks(session);
-  const screenReader = useScreenReader();
-
   useEffect(() => {
     if (!session && !launching && focused) router.back();
   }, [session, launching, focused]);
   if (!session) return null;
 
+  const room = roomOf(session.thumbnailUrl);
+  return (
+    <OwnColors.Provider value={playerColors(room)}>
+      <Stack.Screen options={{ contentStyle: { backgroundColor: room } }} />
+      <Player session={session} search={Boolean(search)} />
+    </OwnColors.Provider>
+  );
+}
+
+function Player({
+  session,
+  search,
+}: {
+  session: PlayerSession;
+  /** Opened to look for a line. */
+  search: boolean;
+}) {
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const { t } = useTranslation([
+    "audiobooks",
+    "marks",
+    "transcripts",
+    "common",
+  ]);
+  const insets = useSafeAreaInsets();
+  const sides = useSheetSides(sheetMargin);
+  const pathname = usePathname();
+  const userId = useSession().user?.id ?? "";
+  const markRead = useFinish();
+  const refusalMessage = useReadingRefusal();
+  const status = useLocalData(
+    (db) => getMyReading(db, userId, session.bookId)?.current?.status,
+  );
+  const settings = useLocalData(playerSettings);
+  const bookmarks = usePlayerMarks(session);
+  const screenReader = useScreenReader();
+  const keyboard = useKeyboardTop();
+  const window = useWindowDimensions();
+  // The sheet's own size: on an iPad it is a card much smaller than the window.
+  const paneWidth = usePaneWidth();
+  const [size, setSize] = useState({
+    height: window.height,
+    width: paneWidth,
+  });
+  const scroll = useRef<ScrollViewInstance>(null);
+  // The cover grows while the sheet rises, not when it comes back later.
+  const [rising, setRising] = useState(true);
+  useEffect(() => setRising(false), []);
+  const [textHeight, setTextHeight] = useState(leastText);
+
+  const transcript = useTranscriptLines(session.fileId, session.time);
+  const [chosen, setChosen] = useState(() => {
+    if (search) readsTranscript = true;
+    return readsTranscript;
+  });
+  const [toSearch, setToSearch] = useState(search);
+  const note = bookmarks.writing !== null;
+  const { cover, beside, inPlace } = playerLayout({
+    ...size,
+    fontScale: window.fontScale,
+    transcript: transcript !== null && chosen,
+    note,
+  });
+  const reads = transcript !== null && (chosen || beside);
+  // A note is typed above the keyboard, for which the controls make way.
+  const writing = note && keyboard > 0;
+  // The field is the last thing on the page then: what is still too tall scrolls to it.
+  const showField = () => {
+    if (writing) scroll.current?.scrollToEnd({ animated: false });
+  };
+
   const chapter = chapterAt(session.line, session.time);
-  const length = Math.max(1, chapter.end - chapter.start);
   const chapterTitle =
     chapter.title ||
     (session.line.chapters.length > 0
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
-
+  const trouble = session.waiting
+    ? t("player.waiting")
+    : session.failed
+      ? t("player.failed")
+      : session.atEnd
+        ? t("player.ended")
+        : null;
+  const heading = trouble ?? (chapterTitle || session.title);
   const chaptersLabel =
     session.line.chapters.length > 0
       ? t("player.chapters")
       : t("marks:bookmarks");
+  const finishing = session.atEnd && status === "reading";
+
   const toggleText = () => {
-    readFileId = reads ? null : session.fileId;
-    setReadId(readFileId);
+    readsTranscript = !reads;
+    setChosen(readsTranscript);
     setToSearch(false);
   };
-  const finish = () =>
-    router.push({
-      pathname: "/finish-date",
-      params: { bookId: session.bookId },
+  const finish = () => {
+    const { refused } = markRead({ id: session.bookId }, { status: "reading" });
+    if (refused) {
+      showSnackbar({ message: refusalMessage(refused), tone: "error" });
+    }
+  };
+  const showMore = () =>
+    showActionMenu({
+      title: session.title,
+      cancel: t("common:form.cancel"),
+      actions: [
+        ...(bookmarks.offered
+          ? [
+              {
+                label: t("marks:bookmarks"),
+                onPress: () =>
+                  router.push({
+                    pathname: "/player-chapters",
+                    params: { tab: "bookmarks" },
+                  }),
+              },
+            ]
+          : []),
+        {
+          label: t("player.openBook"),
+          onPress: () => {
+            router.back();
+            openBook(pathname, session.bookId);
+          },
+        },
+        { label: t("player.stop"), onPress: closePlayer },
+      ],
     });
 
-  return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.content,
-        sides,
-        { paddingBottom: insets.bottom + 16 },
-      ]}
-      // While the text still glides on iOS, this one would take every tap on the controls.
-      disableScrollViewPanResponder={reads}
-      // A found line plays with the first tap, also while something is typed.
-      keyboardShouldPersistTaps="handled"
+  const text = reads && (
+    <View
+      style={[styles.text, writing && styles.textWhileWriting]}
+      onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}
     >
-      {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
-      {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
-      <View
-        accessibilityLabel={t("player.region")}
-        style={[styles.column, readableColumn]}
-      >
-        {/* On top: the sheet hangs from the bottom, so the controls stay put when it goes. */}
-        <ListeningStartBar bookId={session.bookId} />
-        <View style={styles.heading}>
-          {!reads && (
-            <BookCover
-              id={session.bookId}
-              title={session.title}
-              authors={session.authors}
-              thumbnailUrl={session.thumbnailUrl}
-              size="small"
-              width={coverWidth}
-            />
-          )}
-          <View style={styles.titles}>
-            <Text style={styles.title} numberOfLines={reads ? 1 : 3}>
-              {session.title}
-            </Text>
-            {!reads && session.authors.length > 0 && (
-              <Text style={styles.author} numberOfLines={2}>
-                {session.authors.join(", ")}
-              </Text>
-            )}
-            {/* In the chapter's place, so that the controls stay where they are. */}
-            {session.waiting ? (
-              <AlertText style={styles.chapter}>
-                {t("player.waiting")}
-              </AlertText>
-            ) : (
-              chapterTitle !== "" && (
-                <Text style={styles.chapter} numberOfLines={reads ? 1 : 2}>
-                  {chapterTitle}
-                </Text>
-              )
-            )}
-          </View>
-          {bookmarks.offered && (
-            <IconButton
-              symbol={bookmarks.justSet ? "bookmark.fill" : "bookmark"}
-              label={
-                bookmarks.justSet
-                  ? t("marks:removeBookmark")
-                  : t("marks:bookmarkMoment")
-              }
-              size={24}
-              onPress={bookmarks.toggle}
-            />
-          )}
-        </View>
-
-        {reads && (
-          <TranscriptView
-            key={session.fileId}
-            session={session}
-            transcript={transcript}
-            height={textHeight}
-            search={toSearch}
-          />
-        )}
-
-        {session.failed && (
-          <AlertText style={styles.message}>{t("player.failed")}</AlertText>
-        )}
-        {session.atEnd && (
-          <View style={styles.end}>
-            <AlertText style={styles.message}>{t("player.ended")}</AlertText>
-            {status === "reading" && (
-              <RowButton primary label={t("player.finish")} onPress={finish} />
-            )}
-          </View>
-        )}
-
-        <Scrubber
+      <View style={StyleSheet.absoluteFill}>
+        <TranscriptView
+          key={session.fileId}
           session={session}
-          chapter={chapter}
-          length={length}
-          scrub={scrub}
-          setScrub={setScrub}
-          ticks={bookmarks.marks
-            .filter((mark) => mark.found)
-            .map((mark) => (mark.time ?? 0) - chapter.start)
-            .filter((tick) => tick >= 0 && tick <= length)}
+          transcript={transcript}
+          height={textHeight}
+          search={toSearch}
         />
-        {/* Room for one is kept free: the sheet is as high as its content, so a
-          line that came would move the bookmark button under the finger. With
-          a screen reader the notice stays, so both are there. */}
-        {bookmarks.offered && (
-          <View style={styles.offers}>
-            {session.backTo !== null && (!bookmarks.notice || screenReader) && (
-              <RowButton
-                label={t("marks:backToPlace")}
-                onPress={() => seekTo(session.backTo ?? 0)}
+      </View>
+    </View>
+  );
+
+  return (
+    <View
+      // Flattened, it lies beside the page, and iOS takes it for a header that
+      // leaves the page no height.
+      collapsable={false}
+      style={[styles.sheet, { paddingBottom: writing ? keyboard : 0 }]}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setSize({ height: layout.height, width: layout.width })
+      }
+    >
+      <ScrollView
+        ref={scroll}
+        onLayout={showField}
+        onContentSizeChange={showField}
+        style={styles.fill}
+        contentContainerStyle={[
+          styles.content,
+          sides,
+          { paddingBottom: writing ? 8 : insets.bottom + 12 },
+        ]}
+        // While the text still glides on iOS, this one would take every tap on the controls.
+        disableScrollViewPanResponder={reads}
+        // A found line plays with the first tap, also while something is typed.
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.top}>
+          <IconButton
+            symbol="chevron.down"
+            label={t("player.close")}
+            size={24}
+            onPress={() => router.back()}
+          />
+          <View style={styles.topEnd}>
+            {(session.line.chapters.length > 0 || bookmarks.offered) && (
+              <PillButton
+                symbol="list.bullet"
+                label={chaptersLabel}
+                onPress={() => router.push("/player-chapters")}
               />
             )}
-            {bookmarks.notice && <RowButton {...bookmarks.notice} />}
+            <IconButton
+              symbol="ellipsis"
+              label={t("player.more")}
+              size={24}
+              onPress={showMore}
+            />
           </View>
-        )}
-
-        <View style={styles.transport}>
-          <SkipButton
-            direction="back"
-            seconds={settings.skipBack}
-            onPress={skipBack}
-          />
-          <IconButton
-            symbol={session.playing ? "pause.fill" : "play.fill"}
-            label={session.playing ? t("player.pause") : t("player.play")}
-            size={52}
-            onPress={togglePlay}
-          />
-          <SkipButton
-            direction="forward"
-            seconds={settings.skipForward}
-            onPress={skipForward}
-          />
         </View>
 
-        <View style={styles.pills}>
-          <SpeedTool />
-          <SleepTool />
-          {(session.line.chapters.length > 0 || bookmarks.offered) && (
-            <PillButton
-              symbol="list.bullet"
-              label={chaptersLabel}
-              accessibilityLabel={chaptersLabel}
-              onPress={() => router.push("/player-chapters")}
-            />
-          )}
-          {transcript && (
-            <PillButton
-              symbol="text.alignleft"
-              label={t("transcripts:readAlong.action")}
-              selected={reads}
-              onPress={toggleText}
-            />
-          )}
+        <View
+          accessibilityLabel={t("player.region")}
+          style={[styles.fill, beside && reads && styles.beside]}
+        >
+          <View style={[styles.column, !(beside && reads) && readableColumn]}>
+            <ListeningStartBar bookId={session.bookId} />
+            {!inPlace && (
+              <View style={[styles.stage, { minHeight: cover * 1.5 + 8 }]}>
+                <PlayerCover session={session} width={cover} grows={rising} />
+              </View>
+            )}
+            <View style={styles.heading}>
+              {inPlace && <PlayerCover session={session} width={cover} />}
+              <View style={styles.titles}>
+                {trouble ? (
+                  <AlertText style={styles.trouble}>{trouble}</AlertText>
+                ) : (
+                  <Text style={styles.chapter} numberOfLines={inPlace ? 1 : 2}>
+                    {heading}
+                  </Text>
+                )}
+                {heading !== session.title && (
+                  <Text style={styles.title} numberOfLines={inPlace ? 1 : 2}>
+                    {session.title}
+                  </Text>
+                )}
+              </View>
+              {bookmarks.offered && (
+                <IconButton
+                  // While a note is typed, it only closes the field.
+                  symbol={
+                    note
+                      ? "checkmark"
+                      : bookmarks.justSet
+                        ? "bookmark.fill"
+                        : "bookmark"
+                  }
+                  label={
+                    note
+                      ? t("marks:done")
+                      : bookmarks.justSet
+                        ? t("marks:removeBookmark")
+                        : t("marks:bookmarkMoment")
+                  }
+                  size={24}
+                  onPress={bookmarks.toggle}
+                />
+              )}
+            </View>
+
+            {inPlace && text}
+
+            {bookmarks.offered && (
+              <View style={styles.offers}>
+                {bookmarks.writing ? (
+                  <NoteField
+                    key={bookmarks.writing.id}
+                    mark={bookmarks.writing}
+                    onLeave={bookmarks.leaveNote}
+                  />
+                ) : (
+                  <>
+                    {session.backTo !== null &&
+                      (!bookmarks.notice || screenReader) && (
+                        <RowButton
+                          label={t("marks:backToPlace")}
+                          onPress={() => seekTo(session.backTo ?? 0)}
+                        />
+                      )}
+                    {bookmarks.notice?.text && (
+                      <Text style={styles.saved}>{bookmarks.notice.text}</Text>
+                    )}
+                    {bookmarks.notice && (
+                      <RowButton
+                        label={bookmarks.notice.label}
+                        onPress={bookmarks.notice.onPress}
+                      />
+                    )}
+                  </>
+                )}
+              </View>
+            )}
+
+            {!writing && (
+              <>
+                <ChapterEdge
+                  session={session}
+                  marks={bookmarks.marks
+                    .filter((mark) => mark.found)
+                    .map((mark) => mark.time ?? 0)}
+                />
+                {finishing ? (
+                  <View style={styles.transport}>
+                    <View style={styles.finish}>
+                      <PrimaryButton
+                        label={t("player.finishTitle", {
+                          title: session.title,
+                        })}
+                        onPress={finish}
+                      />
+                    </View>
+                    <RowButton
+                      label={t("player.startAgain")}
+                      onPress={() => {
+                        seekTo(0);
+                        playPlayer();
+                      }}
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.transport}>
+                    <SkipButton
+                      direction="back"
+                      seconds={settings.skipBack}
+                      onPress={skipBack}
+                    />
+                    <PlayButton
+                      playing={session.playing}
+                      label={
+                        session.playing ? t("player.pause") : t("player.play")
+                      }
+                      onPress={togglePlay}
+                    />
+                    <SkipButton
+                      direction="forward"
+                      seconds={settings.skipForward}
+                      onPress={skipForward}
+                    />
+                  </View>
+                )}
+                <View style={styles.tools}>
+                  {[
+                    <SpeedTool key="speed" />,
+                    <SleepTool key="sleep" />,
+                    transcript && !beside && (
+                      <Tool
+                        key="transcript"
+                        label={t("transcripts:readAlong.action")}
+                        accessibilityLabel={t("transcripts:readAlong.action")}
+                        selected={reads}
+                        onPress={toggleText}
+                      >
+                        <PlatformSymbol
+                          name="text.alignleft"
+                          size={22}
+                          color={colors.ink}
+                        />
+                      </Tool>
+                    ),
+                  ].map(
+                    (tool) =>
+                      tool && (
+                        <View
+                          key={tool.key}
+                          style={
+                            toolsInTwoRows(window.fontScale) && styles.halfRow
+                          }
+                        >
+                          {tool}
+                        </View>
+                      ),
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+          {beside && reads && <View style={styles.column}>{text}</View>}
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 function ListeningStartBar({ bookId }: { bookId: string }) {
   const { t } = useTranslation("audiobooks");
-  const palette = useThemed(appPalettes);
+  const palette = roomPalette(useColors());
   const offer = useStartOffer(bookId);
   const start = useStartReadThrough();
   if (!offer.shown) return null;
@@ -327,128 +501,82 @@ function ListeningStartBar({ bookId }: { bookId: string }) {
   );
 }
 
-const coverWidth = 88;
+/** For the controls that take a reader's palette. */
+const roomPalette = (colors: Colors): Palette => ({
+  page: colors.surface,
+  ink: colors.ink,
+  muted: colors.inkMuted,
+  accent: colors.accent,
+  tint: colors.accentTint,
+  sheet: colors.raised,
+  glass: colors.raised,
+  line: colors.border,
+  track: colors.border,
+  statusBar: "light",
+});
 
-/** The height of the text: what the window has left beside the controls, within limits. */
-const besideText = 520;
+/** Below this the text scrolls with the page instead of getting smaller. */
 const leastText = 200;
-const mostText = 480;
-/** What the controls leave of a card's 660 points. */
-const textInCard = 205;
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    // The sheet is as high as its content (`fitToContents`) and keeps clear of
-    // the home indicator itself, as the other sheets do (`SheetContent`).
-    scroll: { flexGrow: 0 },
-    content: { paddingTop: 36, paddingHorizontal: 20, paddingBottom: 16 },
-    handle: {
-      position: "absolute",
-      top: 10,
-      alignSelf: "center",
-      width: 32,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.control,
-      opacity: 0.4,
-    },
-    column: { alignItems: "center", gap: 16 },
-    heading: {
+    sheet: { flex: 1, backgroundColor: colors.surface },
+    fill: { flexGrow: 1 },
+    content: { flexGrow: 1, paddingTop: 12 },
+    top: {
       flexDirection: "row",
       alignItems: "center",
-      alignSelf: "stretch",
-      gap: 14,
+      justifyContent: "space-between",
+      marginHorizontal: -8,
     },
+    topEnd: { flexDirection: "row", alignItems: "center", gap: 4 },
+    // On the unfolded iPhone Duo each half takes its side of the fold.
+    beside: { flexDirection: "row", gap: 2 * sheetMargin },
+    column: { flex: 1, gap: 12 },
+    stage: { flex: 1, alignItems: "center", justifyContent: "center" },
+    heading: { flexDirection: "row", alignItems: "center", gap: 14 },
     titles: { flex: 1, gap: 2 },
-    title: {
+    chapter: {
       ...titleFont,
-      fontSize: 20,
-      lineHeight: 25,
+      fontSize: 23,
+      lineHeight: 29,
       color: colors.ink,
     },
-    author: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
-    chapter: {
-      fontSize: 15,
-      lineHeight: 20,
+    trouble: {
+      fontSize: 17,
+      lineHeight: 23,
       fontWeight: "600",
-      color: colors.accent,
+      color: colors.ink,
     },
-    scrubber: { width: "100%", gap: 2 },
-    times: { flexDirection: "row", justifyContent: "space-between" },
-    time: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: colors.inkMuted,
-      fontVariant: ["tabular-nums"],
-    },
+    title: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+    text: { flex: 1, minHeight: leastText },
+    textWhileWriting: { minHeight: 0 },
     offers: {
       flexDirection: "row",
       flexWrap: "wrap",
+      alignItems: "center",
       justifyContent: "center",
       gap: 8,
+      // Kept free, so that a line that comes does not move the bookmark button.
       minHeight: 44,
-      // The room stands in for part of the gap on both sides.
-      marginVertical: -8,
+      marginVertical: -6,
     },
-    transport: { flexDirection: "row", alignItems: "center", gap: 28 },
-    pills: {
+    saved: { fontSize: 14, lineHeight: 19, color: colors.inkMuted },
+    transport: {
       flexDirection: "row",
       flexWrap: "wrap",
-      justifyContent: "center",
       alignItems: "center",
-      gap: 10,
+      justifyContent: "center",
+      gap: 30,
+      minHeight: 78,
     },
-    end: { alignItems: "center", gap: 10 },
-    message: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
+    finish: { flexGrow: 1 },
+    tools: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-around",
+      rowGap: 8,
+    },
+    halfRow: { width: "50%", alignItems: "center" },
   }),
 );
-
-function Scrubber({
-  session,
-  chapter,
-  length,
-  scrub,
-  setScrub,
-  ticks,
-}: {
-  session: PlayerSession;
-  chapter: ReturnType<typeof chapterAt>;
-  length: number;
-  scrub: number | null;
-  setScrub(value: number | null): void;
-  /** Bookmarks in the chapter. */
-  ticks: number[];
-}) {
-  const palette = useThemed(appPalettes);
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation("audiobooks");
-  const time = useSmoothTime(
-    session.time,
-    session.playing,
-    session.rate,
-    chapter.end,
-  );
-  const elapsed = scrub ?? Math.min(length, Math.max(0, time - chapter.start));
-  return (
-    <View style={styles.scrubber}>
-      <ReaderSlider
-        value={elapsed}
-        min={0}
-        max={length}
-        label={t("player.position")}
-        valueText={clock(elapsed)}
-        palette={palette}
-        ticks={ticks}
-        onChange={setScrub}
-        onRelease={(value) => {
-          setScrub(null);
-          seekTo(chapter.start + value);
-        }}
-      />
-      <View style={styles.times}>
-        <Text style={styles.time}>{clock(elapsed)}</Text>
-        <Text style={styles.time}>{`−${clock(length - elapsed)}`}</Text>
-      </View>
-    </View>
-  );
-}

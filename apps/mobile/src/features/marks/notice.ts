@@ -5,7 +5,12 @@ import { useScreenReader } from "../shell/screen-reader.ts";
 const shownMs = 6_000;
 
 /** What was just done, and the one thing to do about it. */
-export type Notice = { label: string; onPress: () => void };
+export type Notice = {
+  label: string;
+  onPress: () => void;
+  /** Said beside the button, where it is more than its label. */
+  text?: string;
+};
 
 /** A notice that leaves by itself, unless a screen reader is on. */
 export function useNotice() {
@@ -20,7 +25,7 @@ export function useNotice() {
   const show = (announcement: string, next: Notice) => {
     AccessibilityInfo.announceForAccessibility(announcement);
     setNotice({
-      label: next.label,
+      ...next,
       onPress: () => {
         setNotice(null);
         next.onPress();

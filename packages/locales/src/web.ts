@@ -8,6 +8,8 @@ import deCommon from "./de/common.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
 import deFilePatterns from "./de/file-patterns.ts";
+import deFind from "./de/find.ts";
+import deFinish from "./de/finish.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
 import deJournal from "./de/journal.ts";
@@ -24,6 +26,7 @@ import deSettings from "./de/settings.ts";
 import deStatistics from "./de/statistics.ts";
 import deSupport from "./de/support.ts";
 import deThirdParty from "./de/third-party.ts";
+import deToday from "./de/today.ts";
 import deTranscripts from "./de/transcripts.ts";
 import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
@@ -38,6 +41,8 @@ import common from "./en/common.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
 import filePatterns from "./en/file-patterns.ts";
+import find from "./en/find.ts";
+import finish from "./en/finish.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
 import journal from "./en/journal.ts";
@@ -54,6 +59,7 @@ import settings from "./en/settings.ts";
 import statistics from "./en/statistics.ts";
 import support from "./en/support.ts";
 import thirdParty from "./en/third-party.ts";
+import today from "./en/today.ts";
 import transcripts from "./en/transcripts.ts";
 import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
@@ -68,6 +74,8 @@ import esCommon from "./es/common.ts";
 import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
 import esFilePatterns from "./es/file-patterns.ts";
+import esFind from "./es/find.ts";
+import esFinish from "./es/finish.ts";
 import esGenres from "./es/genres.ts";
 import esImports from "./es/imports.ts";
 import esJournal from "./es/journal.ts";
@@ -84,6 +92,7 @@ import esSettings from "./es/settings.ts";
 import esStatistics from "./es/statistics.ts";
 import esSupport from "./es/support.ts";
 import esThirdParty from "./es/third-party.ts";
+import esToday from "./es/today.ts";
 import esTranscripts from "./es/transcripts.ts";
 import esUploads from "./es/uploads.ts";
 import esUsers from "./es/users.ts";
@@ -98,6 +107,8 @@ import frCommon from "./fr/common.ts";
 import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
+import frFind from "./fr/find.ts";
+import frFinish from "./fr/finish.ts";
 import frGenres from "./fr/genres.ts";
 import frImports from "./fr/imports.ts";
 import frJournal from "./fr/journal.ts";
@@ -114,6 +125,7 @@ import frSettings from "./fr/settings.ts";
 import frStatistics from "./fr/statistics.ts";
 import frSupport from "./fr/support.ts";
 import frThirdParty from "./fr/third-party.ts";
+import frToday from "./fr/today.ts";
 import frTranscripts from "./fr/transcripts.ts";
 import frUploads from "./fr/uploads.ts";
 import frUsers from "./fr/users.ts";
@@ -128,6 +140,8 @@ import itCommon from "./it/common.ts";
 import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
 import itFilePatterns from "./it/file-patterns.ts";
+import itFind from "./it/find.ts";
+import itFinish from "./it/finish.ts";
 import itGenres from "./it/genres.ts";
 import itImports from "./it/imports.ts";
 import itJournal from "./it/journal.ts";
@@ -144,6 +158,7 @@ import itSettings from "./it/settings.ts";
 import itStatistics from "./it/statistics.ts";
 import itSupport from "./it/support.ts";
 import itThirdParty from "./it/third-party.ts";
+import itToday from "./it/today.ts";
 import itTranscripts from "./it/transcripts.ts";
 import itUploads from "./it/uploads.ts";
 import itUsers from "./it/users.ts";
@@ -158,6 +173,8 @@ import nlCommon from "./nl/common.ts";
 import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
+import nlFind from "./nl/find.ts";
+import nlFinish from "./nl/finish.ts";
 import nlGenres from "./nl/genres.ts";
 import nlImports from "./nl/imports.ts";
 import nlJournal from "./nl/journal.ts";
@@ -174,6 +191,7 @@ import nlSettings from "./nl/settings.ts";
 import nlStatistics from "./nl/statistics.ts";
 import nlSupport from "./nl/support.ts";
 import nlThirdParty from "./nl/third-party.ts";
+import nlToday from "./nl/today.ts";
 import nlTranscripts from "./nl/transcripts.ts";
 import nlUploads from "./nl/uploads.ts";
 import nlUsers from "./nl/users.ts";
@@ -203,8 +221,10 @@ export const resources = {
     books,
     catalogues,
     common,
+    finish,
     contacts,
     demo,
+    find,
     "file-patterns": filePatterns,
     genres,
     imports,
@@ -221,6 +241,7 @@ export const resources = {
     settings,
     statistics,
     support,
+    today,
     "third-party": thirdParty,
     transcripts,
     uploads,
@@ -235,8 +256,10 @@ export const resources = {
     books: deBooks,
     catalogues: deCatalogues,
     common: deCommon,
+    finish: deFinish,
     contacts: deContacts,
     demo: deDemo,
+    find: deFind,
     "file-patterns": deFilePatterns,
     genres: deGenres,
     imports: deImports,
@@ -253,6 +276,7 @@ export const resources = {
     settings: deSettings,
     statistics: deStatistics,
     support: deSupport,
+    today: deToday,
     "third-party": deThirdParty,
     transcripts: deTranscripts,
     uploads: deUploads,
@@ -267,8 +291,10 @@ export const resources = {
     books: frBooks,
     catalogues: frCatalogues,
     common: frCommon,
+    finish: frFinish,
     contacts: frContacts,
     demo: frDemo,
+    find: frFind,
     "file-patterns": frFilePatterns,
     genres: frGenres,
     imports: frImports,
@@ -285,6 +311,7 @@ export const resources = {
     settings: frSettings,
     statistics: frStatistics,
     support: frSupport,
+    today: frToday,
     "third-party": frThirdParty,
     transcripts: frTranscripts,
     uploads: frUploads,
@@ -299,8 +326,10 @@ export const resources = {
     books: esBooks,
     catalogues: esCatalogues,
     common: esCommon,
+    finish: esFinish,
     contacts: esContacts,
     demo: esDemo,
+    find: esFind,
     "file-patterns": esFilePatterns,
     genres: esGenres,
     imports: esImports,
@@ -317,6 +346,7 @@ export const resources = {
     settings: esSettings,
     statistics: esStatistics,
     support: esSupport,
+    today: esToday,
     "third-party": esThirdParty,
     transcripts: esTranscripts,
     uploads: esUploads,
@@ -331,8 +361,10 @@ export const resources = {
     books: itBooks,
     catalogues: itCatalogues,
     common: itCommon,
+    finish: itFinish,
     contacts: itContacts,
     demo: itDemo,
+    find: itFind,
     "file-patterns": itFilePatterns,
     genres: itGenres,
     imports: itImports,
@@ -349,6 +381,7 @@ export const resources = {
     settings: itSettings,
     statistics: itStatistics,
     support: itSupport,
+    today: itToday,
     "third-party": itThirdParty,
     transcripts: itTranscripts,
     uploads: itUploads,
@@ -363,8 +396,10 @@ export const resources = {
     books: nlBooks,
     catalogues: nlCatalogues,
     common: nlCommon,
+    finish: nlFinish,
     contacts: nlContacts,
     demo: nlDemo,
+    find: nlFind,
     "file-patterns": nlFilePatterns,
     genres: nlGenres,
     imports: nlImports,
@@ -381,6 +416,7 @@ export const resources = {
     settings: nlSettings,
     statistics: nlStatistics,
     support: nlSupport,
+    today: nlToday,
     "third-party": nlThirdParty,
     transcripts: nlTranscripts,
     uploads: nlUploads,

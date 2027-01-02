@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { waitingCount } from "../../data/queue-list.ts";
 import { listCurrent } from "../../data/reading.ts";
 import { corners, lightColors } from "../../theme.ts";
-import { themed, useThemed } from "../../use-colors.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useIsCleared } from "../reading/clear-status.ts";
@@ -30,25 +30,37 @@ import {
   useSyncState,
 } from "../sync/refresh.ts";
 import { GoalCard } from "./goal-card.tsx";
-import { Hero } from "./hero.tsx";
+import { Head, Hero } from "./hero.tsx";
 import { InTheHouse } from "./in-the-house.tsx";
 import { NeedsYou } from "./needs-you.tsx";
 
 /** The app's start page: what one reads, what needs one, and the household. */
 export function TodayScreen() {
-  const { t } = useTranslation("common");
   const state = useLoadState();
   return (
     <TwoPane tab="today">
-      {state === "loaded" ? (
-        <Today />
-      ) : (
-        <>
-          <Stack.Screen options={{ headerShown: true }} />
-          <NotLoaded state={state} title={t("nav.today")} />
-        </>
-      )}
+      {state === "loaded" ? <Today /> : <NotLoadedToday state={state} />}
     </TwoPane>
+  );
+}
+
+/**
+ * With your picture, the only way to "You": without it nobody could sign out or
+ * change the address while the library does not load.
+ */
+function NotLoadedToday({ state }: { state: "loading" | "failed" }) {
+  const styles = useThemed(themedStyles);
+  const colors = useColors();
+  const { t } = useTranslation("common");
+  const { top } = useSafeAreaInsets();
+  return (
+    <View style={[styles.notLoaded, { paddingTop: top }]}>
+      <Head color={colors.ink} />
+      <View style={styles.notices}>
+        <OutOfReach />
+      </View>
+      <NotLoaded state={state} title={t("nav.today")} />
+    </View>
   );
 }
 
@@ -146,6 +158,8 @@ const themedStyles = themed((colors) =>
       borderTopRightRadius: corners.sheet,
       backgroundColor: colors.surface,
     },
+    notLoaded: { flex: 1 },
+    notices: { gap: 12, paddingHorizontal: pageMargin },
     away: {
       padding: 14,
       borderRadius: 18,

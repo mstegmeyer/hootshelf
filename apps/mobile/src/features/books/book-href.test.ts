@@ -24,6 +24,7 @@ test("a book opens in the stack it was opened from", () => {
   expect(bookHref("/journal", "b1").pathname).toBe("/journal/books/[id]");
   expect(bookHref("/journal/want", "b1").pathname).toBe("/journal/books/[id]");
   expect(bookHref("/library", "b1").pathname).toBe("/library/books/[id]");
+  expect(bookHref("/find", "b1").pathname).toBe("/find/books/[id]");
   expect(bookHref("/", "b1").pathname).toBe("/books/[id]");
   expect(bookHref("/books/b2", "b1").pathname).toBe("/books/[id]");
 });
@@ -59,6 +60,6 @@ test("a book opened from a sheet opens in the tab under it", () => {
   expect(tabOfPath("/edit-book")).toBe("journal");
   noteTab("/");
   expect(tabOfPath("/reading-goal")).toBe("today");
-  noteTab("/more/server");
-  expect(tabOfPath("/add-book")).toBe("library");
+  noteTab("/find");
+  expect(tabOfPath("/add-book")).toBe("find");
 });

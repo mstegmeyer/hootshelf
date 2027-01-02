@@ -296,6 +296,8 @@ function applyFinish(
       .from(reading)
       .where(eq(reading.id, readingId))
       .get() ?? null;
+  // The unit the book was finished in outlives the final entry that holds it.
+  let marked: LatestEntry | null = null;
   if (!current) {
     db.insert(reading)
       .values({
@@ -312,6 +314,7 @@ function applyFinish(
   } else {
     // The final entry follows the finish date when that changes.
     if (current.status === "read") {
+      marked = latestSoFar();
       deleteFinalEntry(db, current, { pageCount, duration });
     }
     db.update(reading)
@@ -328,10 +331,14 @@ function applyFinish(
   }
   if (!intent.date) return;
   const latest = latestSoFar();
+  const last = marked?.page != null || marked?.time != null ? marked : latest;
   const unit =
-    latest?.time != null ||
-    (latest?.page == null &&
-      (!pageCount || audiobookOnly(formsOf(db, refs.bookId))))
+    last?.time != null ||
+    (last?.page == null &&
+      (!pageCount ||
+        audiobookOnly(formsOf(db, refs.bookId)) ||
+        // No entry is left to say it, but the read-through was heard.
+        (current?.format === "audiobook" && !!duration)))
       ? "time"
       : "page";
   const total = unit === "time" ? duration : pageCount;

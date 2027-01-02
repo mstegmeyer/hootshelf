@@ -49,6 +49,7 @@ function Button({
   variant,
   hidden,
   disabled,
+  tintColor,
   onPress,
   children,
 }: ButtonProps) {
@@ -70,7 +71,7 @@ function Button({
         <SymbolView
           name={{ android: symbol }}
           size={24}
-          tintColor={colors.accent}
+          tintColor={tintColor ?? colors.accent}
         />
       ) : (
         <Text style={[styles.label, variant === "done" && styles.done]}>

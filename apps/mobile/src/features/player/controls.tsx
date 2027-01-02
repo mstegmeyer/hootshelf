@@ -68,13 +68,41 @@ export function SkipButton({
       symbol={`${arrow}.${seconds}` as SymbolName}
       label={t(`player.${direction}`, { count: seconds })}
       badge={process.env.EXPO_OS === "android" ? String(seconds) : undefined}
-      size={36}
+      size={38}
       onPress={onPress}
     />
   );
 }
 
-/** A pill with a label, for the speed, the sleep timer, the chapters and the transcript. */
+/** The large round play and pause button, filled with the text's colour. */
+export function PlayButton({
+  playing,
+  label,
+  onPress,
+}: {
+  playing: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  const styles = useThemed(themedStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+    >
+      <PlatformSymbol
+        name={playing ? "pause.fill" : "play.fill"}
+        size={32}
+        color={colors.onAccent}
+      />
+    </Pressable>
+  );
+}
+
+/** A pill with a label, as for the chapters. */
 export function PillButton({
   label,
   symbol,
@@ -126,6 +154,14 @@ const themedStyles = themed((colors) =>
   StyleSheet.create({
     button: { alignItems: "center", justifyContent: "center" },
     pressed: { opacity: 0.6 },
+    play: {
+      width: 78,
+      height: 78,
+      borderRadius: 39,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.accent,
+    },
     disabled: { opacity: 0.4 },
     badge: {
       ...StyleSheet.absoluteFill,
@@ -144,13 +180,13 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      minHeight: 40,
+      minHeight: 44,
       paddingHorizontal: 14,
-      borderRadius: 20,
+      borderRadius: 22,
       backgroundColor: colors.accentTint,
     },
     pillSelected: { backgroundColor: colors.accent },
-    pillLabel: { fontSize: 14, fontWeight: "600", color: colors.accent },
+    pillLabel: { fontSize: 15, fontWeight: "600", color: colors.accent },
     pillLabelSelected: { color: colors.onAccent },
   }),
 );

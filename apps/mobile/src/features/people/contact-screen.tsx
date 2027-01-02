@@ -159,7 +159,7 @@ function Person({ person }: { person: ContactItem }) {
               label={t("contact.lend", { name })}
               onPress={() =>
                 router.push({
-                  pathname: "/lend-book",
+                  pathname: "/lend",
                   params: { contactId: id },
                 })
               }

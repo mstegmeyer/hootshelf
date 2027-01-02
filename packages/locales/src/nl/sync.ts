@@ -3,14 +3,7 @@ import type { Translation } from "../types.ts";
 export default {
   status: {
     offline: "Offline",
-    refreshedToday: "Laatst bijgewerkt: vandaag om {{time}}",
-    refreshedOn: "Laatst bijgewerkt: {{date}}",
     tryAgain: "Opnieuw proberen",
-    trying: "Nieuwe poging…",
-    changeServer: "Serveradres wijzigen",
-    changeServerHint: "Als je server een nieuw adres heeft",
-    waiting_one: "{{count}} wijziging wacht op verzending",
-    waiting_other: "{{count}} wijzigingen wachten op verzending",
     notSent: "Niet verzonden",
     notSentCount_one: "{{count}} wijziging geweigerd door de server",
     notSentCount_other: "{{count}} wijzigingen geweigerd door de server",
@@ -32,6 +25,7 @@ export default {
     empty:
       "Niets te bekijken. Nieuwe scans, niet aangekomen wijzigingen en downloads staan hier.",
     scans: "Scans om toe te voegen",
+    checks: "Plankcontroles",
     downloads: "Downloads",
     add: "Toevoegen",
     remove: "Verwijderen",

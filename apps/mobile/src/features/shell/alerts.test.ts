@@ -13,10 +13,12 @@ const questions = {
   // Replacing a file, and deleting one.
   "features/books/ebook-section.tsx": 2,
   // Of a book with files, which leave the disk.
-  "features/books/book-screen.tsx": 1,
   // The catalogue's details in place of what was typed.
   "features/books/edit-book-sheet.tsx": 1,
+  "features/books/remove-book.tsx": 1,
   "features/connect/connect-screen.tsx": 1,
+  // The same rating, before a finish is taken back.
+  "features/finish/finish-moment.tsx": 1,
   // A rating that a server before 1.3 would remove.
   "features/reading/book-reading.tsx": 1,
   "features/session/confirm-sign-out.ts": 1,

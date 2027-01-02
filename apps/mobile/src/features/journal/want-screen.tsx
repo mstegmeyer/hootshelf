@@ -11,9 +11,11 @@ import {
 import { moveWanted } from "../../data/queue.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
+import { openFind } from "../find/open-find.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useStartReadThrough } from "../reading/start-bar.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { TextButton } from "../shell/form-controls.tsx";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
 import { MoreButton } from "../shell/more-button.tsx";
 import { openFromPage } from "../shell/open-from-page.ts";
@@ -31,7 +33,7 @@ const keyOf = ({ book }: WantedBook) => book.id;
 /** Every book one wants to read, to be put into one's own order. */
 export function WantScreen() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["journal", "reading"]);
+  const { t } = useTranslation(["journal", "reading", "common"]);
   const { height, placeBelow } = wantedRow(useWindowDimensions().fontScale);
   const { inset, scroll, covered } = usePageEnd();
   const { refreshing, onRefresh } = usePullToRefresh();
@@ -49,7 +51,13 @@ export function WantScreen() {
         coveredBelow={covered}
       >
         {wanted.length === 0 ? (
-          <Text style={styles.empty}>{t("want.empty")}</Text>
+          <View style={styles.none}>
+            <Text style={styles.empty}>{t("want.empty")}</Text>
+            <TextButton
+              label={t("common:nav.addBook")}
+              onPress={() => openFind()}
+            />
+          </View>
         ) : (
           <ReorderList
             items={wanted}
@@ -170,6 +178,7 @@ function WantedRow({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     content: { ...readableColumn, padding: pageMargin },
+    none: { alignItems: "flex-start", gap: 8 },
     empty: { fontSize: 15, lineHeight: 22, color: colors.inkMuted },
     row: {
       flex: 1,

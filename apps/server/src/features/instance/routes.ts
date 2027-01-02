@@ -112,6 +112,10 @@ export function createInstanceRoutes() {
                     description:
                       "Whether a wanted book can be given a place (`/reading/books/{bookId}/want-place`); absent on older servers",
                   }),
+                  compareDetails: z.boolean().openapi({
+                    description:
+                      "Whether `POST /books/{id}/compare` says how a book differs from the catalogues; absent on older servers",
+                  }),
                 })
                 .openapi({
                   description: "Features this server supports and has enabled",
@@ -158,6 +162,7 @@ export function createInstanceRoutes() {
               coversByTitle: true,
               reopenKeepsReview: true,
               wantOrder: true,
+              compareDetails: true,
             },
             ...(c.var.config.demo && {
               demo: {

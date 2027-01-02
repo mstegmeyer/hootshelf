@@ -20,6 +20,7 @@ import { lightColors } from "../../theme.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useToday } from "../../use-today.ts";
 import { cancelDownload, useDownloadProgress } from "../downloads/files.ts";
+import { openFind } from "../find/open-find.ts";
 import { useIsListening, useOpenAudiobook } from "../player/open-audiobook.ts";
 import { useOpenFile } from "../reader/open-file.ts";
 import { PageEdge } from "../reading/page-edge.tsx";
@@ -131,7 +132,8 @@ export function Hero({
   );
 }
 
-function Head() {
+/** The date and your picture; `color` is for a page without a book's colour. */
+export function Head({ color }: { color?: string }) {
   const { i18n } = useTranslation();
   const today = useToday();
   const date = new Intl.DateTimeFormat(i18n.language, {
@@ -142,7 +144,10 @@ function Head() {
   }).format(new Date(today));
   return (
     <View style={styles.head}>
-      <Text accessibilityRole="header" style={styles.date}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.date, color !== undefined && { color }]}
+      >
         {date}
       </Text>
       <AvatarButton />
@@ -164,7 +169,7 @@ function OpenedBook({
   const { t: tAudio } = useTranslation("audiobooks");
   const { fontScale } = useWindowDimensions();
   const refusalMessage = useReadingRefusal();
-  const finish = useFinish({ from: "page" });
+  const finish = useFinish();
   const waiting = useWaitingIds().readings.has(item.id);
   const reachable = useServerReachable();
   const openFile = useOpenFile();
@@ -289,9 +294,7 @@ function NoBook() {
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          hasWanted
-            ? router.navigate(rootPath.journal)
-            : router.push("/add-book")
+          hasWanted ? router.navigate(rootPath.journal) : openFind()
         }
         style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
       >

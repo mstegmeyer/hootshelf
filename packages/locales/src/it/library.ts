@@ -6,8 +6,6 @@ export default {
   books_other: "{{count}} libri",
   booksOf_one: "{{shown}} di {{count}} libro",
   booksOf_other: "{{shown}} di {{count}} libri",
-  inPlaces_one: "in {{count}} luogo",
-  inPlaces_other: "in {{count}} luoghi",
   lentOut: "prestati: {{count}}",
   search: "Cerca nella biblioteca",
   searchPlaceholder: "Titolo, autore o ISBN",

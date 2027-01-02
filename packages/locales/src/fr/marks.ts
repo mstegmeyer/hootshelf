@@ -8,6 +8,7 @@ export default {
   added: "Marque-page ajouté",
   removed: "Marque-page supprimé",
   undo: "Annuler",
+  savedAt: "Enregistré à {{time}}",
   addNote: "Ajouter une annotation",
   editNote: "Modifier l’annotation",
   note: "Annotation",

@@ -1,6 +1,7 @@
 import type { Translation } from "../types.ts";
 
 export default {
+  title: "Hoy",
   badge_one: "Hoy, {{count}} cosa te espera",
   badge_other: "Hoy, {{count}} cosas te esperan",
   offline:
@@ -26,6 +27,12 @@ export default {
     add: "Añadir un libro",
   },
   needs: {
+    late_one: "{{count}} día de retraso",
+    late_other: "{{count}} días de retraso",
+    remind: "Recordárselo a {{name}}",
+    nothing: "Nada. Todo lo prestado sigue dentro de plazo.",
+    changed:
+      "Otra persona ha cambiado este préstamo entretanto, así que no se ha deshecho nada.",
     title: "Te espera",
     stillHas: "{{name}} todavía tiene {{title}}",
     youStillHave: "Todavía tienes {{title}} de {{name}}",
@@ -40,6 +47,24 @@ export default {
     fourWeeks: "Cuatro semanas más",
     activity_one: "{{count}} cosa que revisar",
     activity_other: "{{count}} cosas que revisar",
+  },
+  pace: {
+    pages_one:
+      "A tu ritmo de {{value}} página al día, terminarás hacia el {{date}}.",
+    pages_other:
+      "A tu ritmo de {{value}} páginas al día, terminarás hacia el {{date}}.",
+    time: "A tu ritmo de {{time}} al día, terminarás hacia el {{date}}.",
+  },
+  addReading: "Añadir un libro que estás leyendo",
+  show: "Mostrar {{title}}",
+  more_one: "{{count}} libro más que estás leyendo",
+  more_other: "{{count}} libros más que estás leyendo",
+  start: "Empezar",
+  newBooks: "Novedades en las estanterías",
+  lately: "Últimamente",
+  home: {
+    title: "Se lee en casa",
+    everyone: "Todos",
   },
   goal: {
     pagesLeft_one: "{{value}} página para tu objetivo",

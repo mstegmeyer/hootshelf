@@ -28,6 +28,7 @@ const {
   getLibraryQuery,
   isQuickChip,
   showGenreInLibrary,
+  setLibraryText,
   showNarratorInLibrary,
   showSeriesInLibrary,
   sortChoices,
@@ -125,4 +126,14 @@ test("a deleted genre takes the filter for it along", () => {
   forgetGenre("g1");
   expect(getLibraryQuery().genre).toBeUndefined();
   expect(getLibraryQuery().format).toBe("ebook");
+});
+
+test("Find's words replace the filters, which can then be added to", () => {
+  setLibraryView("shelves");
+  setLibraryText("dun");
+  toggleFilter("format", "print");
+  expect(getLibraryQuery()).toEqual({ q: "dun", format: "print" });
+  expect(libraryView()).toBe("covers");
+  setLibraryText(null);
+  expect(getLibraryQuery()).toEqual({ format: "print" });
 });

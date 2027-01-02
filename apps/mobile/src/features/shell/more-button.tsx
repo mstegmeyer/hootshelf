@@ -7,10 +7,13 @@ import { useColors } from "../../use-colors.ts";
 export function MoreButton({
   label,
   disabled = false,
+  color,
   onPress,
 }: {
   label: string;
   disabled?: boolean;
+  /** For a ground that is not the app's. */
+  color?: string;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -30,12 +33,12 @@ export function MoreButton({
         <SymbolView
           name={{ android: "more_horiz" }}
           size={24}
-          tintColor={colors.inkMuted}
+          tintColor={color ?? colors.inkMuted}
         />
       ) : (
         <Image
           source="sf:ellipsis"
-          tintColor={colors.inkMuted}
+          tintColor={color ?? colors.inkMuted}
           style={styles.icon}
         />
       )}

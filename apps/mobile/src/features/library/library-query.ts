@@ -45,6 +45,15 @@ function showOnly(filter: Partial<LibraryQuery>) {
 }
 
 /**
+ * What Find hands over: these words alone, so that filters can then be added.
+ * Null takes only the words away.
+ */
+export function setLibraryText(q: string | null) {
+  if (q === null) changeLibraryQuery({ q: undefined });
+  else showOnly({ q });
+}
+
+/**
  * Only the series's books, by number, as a book's series line on the web
  * opens the Library: without the search, filters and sort set before.
  */

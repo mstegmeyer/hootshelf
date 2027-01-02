@@ -13,7 +13,7 @@ const ownershipKinds = ["library", "borrowed", "reading-list"] as const;
 type OwnershipKind = (typeof ownershipKinds)[number];
 
 export type CopyFormat = NonNullable<(typeof copy.$inferSelect)["format"]>;
-const copyFormats: CopyFormat[] = ["paperback", "hardcover", "other"];
+export const copyFormats: CopyFormat[] = ["paperback", "hardcover", "other"];
 
 /** Where a book goes when it is added, as the web's ownership. */
 export type Ownership = {

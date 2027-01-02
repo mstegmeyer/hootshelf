@@ -63,6 +63,16 @@ export function goalPace(
   return { status: "on_track" };
 }
 
+/** A few days into January the plan is ahead of anybody: that is not "behind". */
+export const isTooEarlyToBeBehind = (
+  pace: GoalPace,
+  year: number,
+  today: string,
+) =>
+  pace.status === "behind" &&
+  year === yearOf(today) &&
+  today.slice(5) <= "01-07";
+
 /**
  * What the plan expects by today, in the target's own unit (books or pages):
  * the count on the linear pace through the year. Null when no plan applies

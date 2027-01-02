@@ -6,6 +6,7 @@ export default {
   documentTitle: "{{page}} · {{appName}}",
   nav: {
     today: "Vandaag",
+    find: "Zoeken",
     main: "Hoofdnavigatie",
     library: "Bibliotheek",
     reading: "Lezen",
@@ -15,7 +16,6 @@ export default {
     loans: "Uitleen",
     locations: "Locaties",
     addBook: "Boek toevoegen",
-    more: "Meer",
     skipToContent: "Naar de inhoud",
   },
   account: {
@@ -66,6 +66,12 @@ export default {
     text: "Als je dit venster sluit, raak je kwijt wat je hebt ingevuld.",
     keep: "Verder bewerken",
     confirm: "Weggooien",
+  },
+  dayMenu: {
+    today: "Vandaag",
+    yesterday: "Gisteren",
+    other: "Een andere dag",
+    unknown: "Weet ik niet meer",
   },
   duration: {
     hoursMinutes: "{{hours}} u {{minutes}} min",

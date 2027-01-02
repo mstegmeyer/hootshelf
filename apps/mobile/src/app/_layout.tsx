@@ -7,6 +7,7 @@ import {
   Stack,
   type Theme,
   ThemeProvider,
+  usePathname,
 } from "expo-router";
 import { StatusBar } from "react-native";
 import { filterHeights } from "../features/library/filter-heights.ts";
@@ -18,6 +19,7 @@ import {
   useSession,
 } from "../features/session/session.ts";
 import { ActionMenuHost } from "../features/shell/action-menu-host";
+import { showPath } from "../features/shell/path-trail.ts";
 import { sideSpace, useHeaderEdge } from "../features/shell/side-space.tsx";
 import { SnackbarHost } from "../features/shell/snackbar.tsx";
 import { syncWidget } from "../features/widget/widget.ts";
@@ -72,14 +74,14 @@ const themedOptions = themed(
         headerTintColor: colors.accent,
         contentStyle: { backgroundColor: colors.surface },
       },
-      // The full audiobook player: a sheet as high as its controls, swiped down to
-      // hide; the mini player's stop button is what ends listening.
+      // The full audiobook player: a sheet in the colour of the book's cover,
+      // which the screen sets; swiped down to hide.
       playerSheet: {
         presentation: "formSheet",
         headerShown: false,
-        sheetGrabberVisible: true,
-        sheetAllowedDetents: "fitToContents",
-        contentStyle: { backgroundColor: colors.surface },
+        sheetAllowedDetents: [1] as number[],
+        statusBarStyle: "light",
+        contentStyle: { backgroundColor: colors.pine },
       },
       // Management screens pushed over the tabs, with a large title as the tabs
       // have.
@@ -116,6 +118,8 @@ export const unstable_settings = {
 export default function RootLayout() {
   const signedIn = isSignedIn(useSession());
   useQuickActionsSync(signedIn);
+  const pathname = usePathname();
+  useEffect(() => showPath(pathname), [pathname]);
   // On launch, so that the widget follows an update of the app or its
   // language and is empty while signed out; signing in and out reach it
   // through the session.
@@ -161,8 +165,6 @@ export default function RootLayout() {
               name="sort-and-filter"
               options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
-            <Stack.Screen name="finish-date" options={changeSheet} />
-            <Stack.Screen name="read-format" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
@@ -175,7 +177,6 @@ export default function RootLayout() {
             <Stack.Screen name="edit-loan" options={changeSheet} />
             <Stack.Screen name="more-time" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
-            <Stack.Screen name="lend-book" options={modal} />
             <Stack.Screen
               name="scan"
               // The scanner is dark, with or without the camera.
@@ -186,6 +187,14 @@ export default function RootLayout() {
             />
             <Stack.Screen
               name="shelf-scan"
+              options={{
+                presentation: "fullScreenModal",
+                statusBarStyle: "light",
+              }}
+            />
+            <Stack.Screen
+              name="finish"
+              // White on the book's room, whatever the appearance.
               options={{
                 presentation: "fullScreenModal",
                 statusBarStyle: "light",
@@ -227,9 +236,6 @@ export default function RootLayout() {
             <Stack.Screen name="confirm-to-add" options={modal} />
             <Stack.Screen name="edit-book" options={modal} />
             <Stack.Screen name="choose-cover" options={modal} />
-            <Stack.Screen name="add-copy" options={changeSheet} />
-            <Stack.Screen name="move-copy" options={changeSheet} />
-            <Stack.Screen name="start-date" options={changeSheet} />
             <Stack.Screen
               name="statistics-books"
               options={{

@@ -1,8 +1,9 @@
 # Adding books
 
-"Add book" has one field for a title, author or ISBN, and two more ways: enter
-the book by hand, or upload a file. In the phone app, "+" in the Library offers
-"Scan barcodes", "Search", "Enter by hand" and "Upload an e-book". Search
+In the browser, "Add book" has one field for a title, author or ISBN, and two more ways: enter
+the book by hand, or upload a file. In the phone app, the tab
+**Find** offers **Scan a stack**, **Add an e-book or audiobook file** and **Enter
+a book by hand**, and what you type there is also looked up in the catalogues. Search
 results show publisher, binding and language, on the web also the ISBN, and mark
 books you already have. Title, authors, cover, genre, binding and series come
 from Open Library, the national catalogues of Germany, France and Spain, and

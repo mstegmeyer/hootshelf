@@ -8,6 +8,7 @@ export default {
   added: "Segnalibro aggiunto",
   removed: "Segnalibro rimosso",
   undo: "Annulla",
+  savedAt: "Salvato a {{time}}",
   addNote: "Aggiungi nota",
   editNote: "Modifica nota",
   note: "Nota",

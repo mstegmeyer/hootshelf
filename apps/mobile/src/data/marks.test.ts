@@ -6,6 +6,7 @@ import {
   listMarks,
   listSharedHighlights,
   type Mark,
+  noteChanged,
 } from "./marks.ts";
 import { LocalRefusal, putMark, removeBooks, removeMark } from "./queue.ts";
 import { listRefused, waitingCount } from "./queue-list.ts";
@@ -292,5 +293,18 @@ describe("highlights", () => {
     expect(old.asked.filter((a) => a.includes("/marks/"))).toHaveLength(1);
     expect(old.asked.some((a) => a.endsWith("/marks/shared"))).toBe(false);
     expect(waitingCount(h.db)).toBe(3);
+  });
+});
+
+describe("a note typed into the player", () => {
+  test.each([
+    ["is new", null, "", "Here.", true],
+    ["is emptied", "Here.", "Here.", " ", true],
+    ["stays as it was", "Here.", "Here.", " Here. ", false],
+    ["was never written", null, "", "", false],
+    ["was left alone over a newer one", "Newer.", "Old.", "Old.", false],
+    ["was left alone over one since removed", null, "Old.", "Old.", false],
+  ])("counts as a change when it %s", (_, note, opened, typed, changed) => {
+    expect(noteChanged({ note }, opened, typed)).toBe(changed);
   });
 });

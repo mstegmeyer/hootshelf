@@ -27,6 +27,7 @@ import { sourceNames } from "../metadata/source.ts";
 import { SeriesRef } from "../series/routes.ts";
 import { attachUpload } from "../uploads/service.ts";
 import { addBook } from "./add.ts";
+import { compareWithCatalogue } from "./compare.ts";
 import { addCopy, moveCopies, removeCopy, updateCopy } from "./copies.ts";
 import { readCover, removeCover } from "./covers.ts";
 import { getBook } from "./detail.ts";
@@ -492,6 +493,19 @@ const LibraryShelves = z
 const BookIds = z.array(z.string()).min(1).max(maxBookBatch);
 
 const BookParams = z.object({ id: z.string() });
+
+const Differing = BookFields.pick({
+  title: true,
+  subtitle: true,
+  authors: true,
+  description: true,
+  pageCount: true,
+  publishedYear: true,
+  language: true,
+  genreId: true,
+})
+  .partial()
+  .openapi("Differing");
 const CopyParams = z.object({ id: z.string(), copyId: z.string() });
 
 export const booksRoutes = createRouter()
@@ -1084,6 +1098,40 @@ An ISBN that is not valid gives 400 \`invalid_isbn\`. An ISBN that belongs to a 
         id,
       );
       return c.json(getBook(c.var.db, c.var.paths, id, c.var.user.id), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "post",
+      path: "/{id}/compare",
+      tags: ["Books"],
+      summary: "Compare a book with the catalogues",
+      description:
+        "Looks up the book's ISBNs as `POST /books/{id}/lookup` does and says in which details the book differs, changing nothing. `mine` and `theirs` hold the same fields, only those that differ, in the shapes `PATCH /books/{id}` takes; `mine` is null where the book has no value. Left out is what a lookup would not replace, and spacing, line breaks, kinds of dashes and apostrophes and the case of the language code are no difference. 404 `metadata_not_found` when no catalogue knows the book (or it has no ISBN), 502 `metadata_unavailable` when they could not be reached.",
+      request: { params: BookParams },
+      responses: {
+        200: json(
+          z.object({
+            mine: Differing,
+            theirs: Differing,
+            sources: z.array(z.enum(sourceNames)),
+          }),
+          "The differences",
+        ),
+        ...errors,
+        ...catalogueErrors,
+      },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      return c.json(
+        await compareWithCatalogue(
+          c.var.db,
+          resolveCatalogues(c.var.db, c.var.config.catalogues),
+          id,
+        ),
+        200,
+      );
     },
   )
   .openapi(

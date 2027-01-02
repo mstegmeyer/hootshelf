@@ -1,5 +1,6 @@
 import deConnect from "./de/connect.ts";
 import deDownloads from "./de/downloads.ts";
+import deFind from "./de/find.ts";
 import deJournal from "./de/journal.ts";
 import dePhonePeople from "./de/phone-people.ts";
 import dePlaces from "./de/places.ts";
@@ -15,6 +16,7 @@ import deWidget from "./de/widget.ts";
 import deYou from "./de/you.ts";
 import connect from "./en/connect.ts";
 import downloads from "./en/downloads.ts";
+import find from "./en/find.ts";
 import journal from "./en/journal.ts";
 import phonePeople from "./en/phone-people.ts";
 import places from "./en/places.ts";
@@ -30,6 +32,7 @@ import widget from "./en/widget.ts";
 import you from "./en/you.ts";
 import esConnect from "./es/connect.ts";
 import esDownloads from "./es/downloads.ts";
+import esFind from "./es/find.ts";
 import esJournal from "./es/journal.ts";
 import esPhonePeople from "./es/phone-people.ts";
 import esPlaces from "./es/places.ts";
@@ -45,6 +48,7 @@ import esWidget from "./es/widget.ts";
 import esYou from "./es/you.ts";
 import frConnect from "./fr/connect.ts";
 import frDownloads from "./fr/downloads.ts";
+import frFind from "./fr/find.ts";
 import frJournal from "./fr/journal.ts";
 import frPhonePeople from "./fr/phone-people.ts";
 import frPlaces from "./fr/places.ts";
@@ -60,6 +64,7 @@ import frWidget from "./fr/widget.ts";
 import frYou from "./fr/you.ts";
 import itConnect from "./it/connect.ts";
 import itDownloads from "./it/downloads.ts";
+import itFind from "./it/find.ts";
 import itJournal from "./it/journal.ts";
 import itPhonePeople from "./it/phone-people.ts";
 import itPlaces from "./it/places.ts";
@@ -75,6 +80,7 @@ import itWidget from "./it/widget.ts";
 import itYou from "./it/you.ts";
 import nlConnect from "./nl/connect.ts";
 import nlDownloads from "./nl/downloads.ts";
+import nlFind from "./nl/find.ts";
 import nlJournal from "./nl/journal.ts";
 import nlPhonePeople from "./nl/phone-people.ts";
 import nlPlaces from "./nl/places.ts";
@@ -98,6 +104,7 @@ export const resources = {
     ...webResources.en,
     connect,
     downloads,
+    find,
     journal,
     "phone-people": phonePeople,
     places,
@@ -116,6 +123,7 @@ export const resources = {
     ...webResources.de,
     connect: deConnect,
     downloads: deDownloads,
+    find: deFind,
     journal: deJournal,
     "phone-people": dePhonePeople,
     places: dePlaces,
@@ -134,6 +142,7 @@ export const resources = {
     ...webResources.fr,
     connect: frConnect,
     downloads: frDownloads,
+    find: frFind,
     journal: frJournal,
     "phone-people": frPhonePeople,
     places: frPlaces,
@@ -152,6 +161,7 @@ export const resources = {
     ...webResources.es,
     connect: esConnect,
     downloads: esDownloads,
+    find: esFind,
     journal: esJournal,
     "phone-people": esPhonePeople,
     places: esPlaces,
@@ -170,6 +180,7 @@ export const resources = {
     ...webResources.it,
     connect: itConnect,
     downloads: itDownloads,
+    find: itFind,
     journal: itJournal,
     "phone-people": itPhonePeople,
     places: itPlaces,
@@ -188,6 +199,7 @@ export const resources = {
     ...webResources.nl,
     connect: nlConnect,
     downloads: nlDownloads,
+    find: nlFind,
     journal: nlJournal,
     "phone-people": nlPhonePeople,
     places: nlPlaces,
