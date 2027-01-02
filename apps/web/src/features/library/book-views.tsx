@@ -91,17 +91,27 @@ function BookTarget({
 const lentBadge =
   "rounded-full bg-lent-tint px-2 font-medium text-lent text-xs leading-[18px]";
 
+/** The cover shrinks inside, as the place in the grid is measured. */
+const fading = (isOut: boolean) =>
+  cn(
+    "min-w-0 transition-opacity *:[transition:scale_var(--d-snap)_var(--ease-snap),filter_var(--d-snap)_var(--ease-snap)]",
+    isOut && "opacity-20 *:scale-93 *:saturate-40",
+  );
+
 export function BookGrid({
   items,
   entries,
   showSeriesPosition = false,
   selection,
+  out,
   busy,
 }: {
   items: LibraryItem[];
   entries?: SeriesEntry[];
   showSeriesPosition?: boolean;
   selection?: BookSelection;
+  /** Books that do not fit the filters being chosen: they fade in place. */
+  out: ReadonlySet<string>;
   /** Whether others are on their way. */
   busy: boolean;
 }) {
@@ -120,7 +130,7 @@ export function BookGrid({
             <li
               key={`gap-${entry.position}`}
               data-settles={`gap-${entry.position}`}
-              className="min-w-0"
+              className={fading(out.size > 0)}
             >
               <div className="flex flex-col">
                 <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-control border-dashed bg-raised p-3 text-center text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">
@@ -132,7 +142,11 @@ export function BookGrid({
         }
         const { item } = entry;
         return (
-          <li key={item.id} data-settles={item.id} className="min-w-0">
+          <li
+            key={item.id}
+            data-settles={item.id}
+            className={fading(out.has(item.id))}
+          >
             <BookTarget
               item={item}
               selection={selection}
@@ -254,20 +268,24 @@ export function BookGrid({
   );
 }
 
+/** In a narrow page the book and what stands beside it, otherwise a table. */
 const columns =
-  "grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.6fr)_130px_170px_64px] gap-x-4";
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 @3xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.6fr)_130px_170px_64px]";
 
 export function BookList({
   items,
   entries,
   showSeriesPosition = false,
   selection,
+  out,
   busy,
 }: {
   items: LibraryItem[];
   entries?: SeriesEntry[];
   showSeriesPosition?: boolean;
   selection?: BookSelection;
+  /** As in the grid. */
+  out: ReadonlySet<string>;
   /** Whether others are on their way. */
   busy: boolean;
 }) {
@@ -278,80 +296,93 @@ export function BookList({
   return (
     <div
       data-settles-frame
-      className="overflow-x-auto overflow-y-hidden rounded-xl border border-border bg-surface"
+      className="overflow-hidden rounded-xl border border-border bg-surface"
     >
-      <div className="min-w-[760px]">
-        <div
-          className={`${columns} px-4 py-2.5 font-semibold text-ink-muted text-xs leading-[18px]`}
-        >
-          <span>{t("columns.book")}</span>
-          <span>{t("columns.location")}</span>
-          <span>{t("columns.format")}</span>
-          <span>{t("columns.reading")}</span>
-          <span className="text-right">{t("columns.pages")}</span>
-        </div>
-        <ul aria-label={t("bookList")} aria-busy={busy || undefined}>
-          {rows.map((entry) => {
-            if (entry.kind === "gap") {
-              return (
-                <li
-                  key={`gap-${entry.position}`}
-                  data-settles={`gap-${entry.position}`}
-                  className="border-border border-t px-4 py-3 text-ink-muted text-sm italic"
-                >
-                  {t("series:missingVolume", { position: entry.position })}
-                </li>
-              );
-            }
-            const { item } = entry;
+      <div
+        className={cn(
+          columns,
+          "px-4 py-2.5 font-semibold text-ink-muted text-xs leading-[18px] @max-3xl:hidden",
+        )}
+      >
+        <span>{t("columns.book")}</span>
+        <span>{t("columns.location")}</span>
+        <span>{t("columns.format")}</span>
+        <span>{t("columns.reading")}</span>
+        <span className="text-right">{t("columns.pages")}</span>
+      </div>
+      <ul aria-label={t("bookList")} aria-busy={busy || undefined}>
+        {rows.map((entry) => {
+          if (entry.kind === "gap") {
             return (
               <li
-                key={item.id}
-                data-settles={item.id}
-                className="border-border border-t bg-surface"
+                key={`gap-${entry.position}`}
+                data-settles={`gap-${entry.position}`}
+                className={cn(
+                  "border-border border-t px-4 py-3 text-ink-muted text-sm italic transition-opacity @max-3xl:first:border-t-0",
+                  out.size > 0 && "opacity-20",
+                )}
               >
-                <BookTarget
-                  item={item}
-                  selection={selection}
+                {t("series:missingVolume", { position: entry.position })}
+              </li>
+            );
+          }
+          const { item } = entry;
+          return (
+            <li
+              key={item.id}
+              data-settles={item.id}
+              className={cn(
+                "border-border border-t bg-surface transition-opacity @max-3xl:first:border-t-0",
+                out.has(item.id) && "opacity-20",
+              )}
+            >
+              <BookTarget
+                item={item}
+                selection={selection}
+                className={cn(
+                  `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-raised hover:text-ink`,
+                  selection?.selected.has(item.id) && "bg-accent-tint",
+                )}
+                checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"
+              >
+                <span
                   className={cn(
-                    `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-raised hover:text-ink`,
-                    selection?.selected.has(item.id) && "bg-accent-tint",
+                    "flex min-w-0 items-center gap-3",
+                    selection && "pl-6",
                   )}
-                  checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"
                 >
-                  <span
-                    className={cn(
-                      "flex min-w-0 items-center gap-3",
-                      selection && "pl-6",
-                    )}
-                  >
-                    <BookCover
-                      id={item.id}
-                      title={item.title}
-                      authors={item.authors}
-                      imageUrl={item.thumbnailUrl}
-                      size="spine"
-                      travels
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-semibold">
-                        {showSeriesPosition &&
-                          item.series?.position != null && (
-                            <span className="mr-1.5 font-normal text-ink-muted">
-                              {t("series:bookNumber", {
-                                position: item.series.position,
-                              })}
-                              {" ·"}
-                            </span>
-                          )}
-                        {item.title}
-                      </span>
-                      <span className="truncate text-[13px] text-ink-muted leading-[18px]">
-                        {item.authors.join(", ")}
-                      </span>
+                  <BookCover
+                    id={item.id}
+                    title={item.title}
+                    authors={item.authors}
+                    imageUrl={item.thumbnailUrl}
+                    size="spine"
+                    travels
+                  />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold">
+                      {showSeriesPosition && item.series?.position != null && (
+                        <span className="mr-1.5 font-normal text-ink-muted">
+                          {t("series:bookNumber", {
+                            position: item.series.position,
+                          })}
+                          {" ·"}
+                        </span>
+                      )}
+                      {item.title}
+                    </span>
+                    <span className="truncate text-[13px] text-ink-muted leading-[18px]">
+                      {item.authors.join(", ")}
                     </span>
                   </span>
-                  <span className="flex min-w-0 flex-col items-start">
+                </span>
+                <span className="flex flex-col items-end gap-1 @3xl:contents">
+                  <span
+                    className={cn(
+                      "flex min-w-0 flex-col items-start",
+                      item.availability !== "lent" && "@max-3xl:hidden",
+                    )}
+                  >
                     {item.availability === "lent" ? (
                       <span className={lentBadge}>
                         <StatusLine
@@ -372,7 +403,7 @@ export function BookList({
                       <span className="text-ink-muted">{t("noLocation")}</span>
                     )}
                   </span>
-                  <span className="flex items-center gap-2.5 text-ink-nav">
+                  <span className="flex items-center gap-2.5 text-ink-nav @max-3xl:hidden">
                     {item.copyCount > 0 && (
                       <FormatIcon format="print" label={t("format.print")} />
                     )}
@@ -388,18 +419,18 @@ export function BookList({
                   </span>
                   <ReadingCell reading={item.reading} />
                   {/* A long length reaches into the gap instead of breaking. */}
-                  <span className="flex justify-end whitespace-nowrap tabular-nums">
+                  <span className="flex justify-end whitespace-nowrap tabular-nums @max-3xl:hidden">
                     {item.pageCount ??
                       (item.duration === null
                         ? ""
                         : format.length(item.duration))}
                   </span>
-                </BookTarget>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                </span>
+              </BookTarget>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -407,7 +438,11 @@ export function BookList({
 function ReadingCell({ reading }: { reading: LibraryItem["reading"] }) {
   const { t } = useTranslation("library");
   if (!reading)
-    return <span className="text-ink-muted">{t("reading.none")}</span>;
+    return (
+      <span className="text-ink-muted @max-3xl:hidden">
+        {t("reading.none")}
+      </span>
+    );
   if (reading.status === "reading" && reading.progress !== null) {
     return (
       <span className="flex items-center gap-2">

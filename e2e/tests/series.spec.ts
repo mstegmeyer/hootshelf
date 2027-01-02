@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { createBook } from "../catalogue.ts";
 import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
-import { pick } from "../pick.ts";
+import { closeFilters, openFilters, pick } from "../pick.ts";
 import { toasts } from "../toast.ts";
 
 test("creating a series from Edit details and viewing it in order with gaps", async ({
@@ -150,9 +150,7 @@ test("searching for a series's name finds its books", async ({ page }) => {
 
 test("the sort menu names the series order and Recently added can be chosen", async ({
   page,
-  isMobile,
 }) => {
-  test.skip(isMobile, "the menu is the desktop's, the phone has the sheet");
   const id = await seedMiddleEarth(page);
   await page.goto(`/library?series=${id}`);
   const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
@@ -174,29 +172,6 @@ test("the sort menu names the series order and Recently added can be chosen", as
     .click();
   await expect(page).not.toHaveURL(/sort=/);
   await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
-});
-
-test("the sheet names the series order and Recently added can be chosen", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "the sheet is the phone's");
-  const id = await seedMiddleEarth(page);
-  await page.goto(`/library?series=${id}`);
-  const books = page.getByRole("list", { name: "Books" }).getByRole("listitem");
-  await expect(books).toContainText(["The Hobbit", "The Fellowship"]);
-
-  await page.getByRole("button", { name: "Sort and filter" }).click();
-  const sortRow = page.getByRole("button", { name: /^Sort by/ });
-  await expect(sortRow).toContainText("Number in the series");
-  await sortRow.click();
-  await page.getByRole("radio", { name: "Recently added" }).click();
-  await expect(page).toHaveURL(/sort=added/);
-  await page
-    .getByRole("dialog", { name: "Sort and filter" })
-    .getByRole("button", { name: "Done" })
-    .click();
-  await expect(books).toContainText(["The Fellowship", "The Hobbit"]);
 });
 
 test("a series is renamed from the library and the book page shows the new name", async ({
@@ -254,7 +229,7 @@ test("a series with books cannot be deleted from the menu", async ({
 });
 
 /** Opens the Library with the empty series "Hobbits" chosen in its filter. */
-async function openEmptySeries(page: Page, isMobile: boolean) {
+async function openEmptySeries(page: Page) {
   await seedMiddleEarth(page);
   const created = await page.request.post("/api/v1/series", {
     data: { name: "Hobbits" },
@@ -262,21 +237,17 @@ async function openEmptySeries(page: Page, isMobile: boolean) {
   expect(created.status()).toBe(201);
   const { id } = (await created.json()) as { id: string };
   await page.goto("/library");
-  await openSeriesFilter(page, isMobile);
+  await openSeriesFilter(page);
   await pick(page, "Hobbits (no books)");
-  if (isMobile) await page.getByRole("button", { name: "Done" }).click();
+  await closeFilters(page);
   await expect(page.getByRole("heading", { name: "Hobbits" })).toBeVisible();
   await expect(page.getByText("No books match your search")).toBeVisible();
   return id;
 }
 
-async function openSeriesFilter(page: Page, isMobile: boolean) {
-  if (isMobile) {
-    await page.getByRole("button", { name: "Sort and filter" }).click();
-    await page.getByRole("button", { name: /^Series/ }).click();
-  } else {
-    await page.getByRole("button", { name: "Series" }).click();
-  }
+async function openSeriesFilter(page: Page) {
+  const panel = await openFilters(page);
+  await panel.getByRole("button", { name: /^Series/ }).click();
 }
 
 async function deleteHobbits(page: Page) {
@@ -297,12 +268,11 @@ const seriesNames = async (page: Page) => {
 
 test("an empty series is deleted without a question and leaves every list", async ({
   page,
-  isMobile,
 }) => {
-  await openEmptySeries(page, isMobile);
+  await openEmptySeries(page);
   await deleteHobbits(page);
 
-  await openSeriesFilter(page, isMobile);
+  await openSeriesFilter(page);
   await expect(page.getByText("Middle-earth", { exact: true })).toBeVisible();
   await expect(page.getByText("Hobbits (no books)")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -324,15 +294,14 @@ test("an empty series is deleted without a question and leaves every list", asyn
 
 test("an empty series comes back with Undo, and goes once its time is up", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
-  await openEmptySeries(page, isMobile);
+  await openEmptySeries(page);
   await deleteHobbits(page);
   await toasts(page).getByRole("button", { name: "Undo" }).click();
-  await openSeriesFilter(page, isMobile);
+  await openSeriesFilter(page);
   await pick(page, "Hobbits (no books)");
-  if (isMobile) await page.getByRole("button", { name: "Done" }).click();
+  await closeFilters(page);
 
   await deleteHobbits(page);
   await page.clock.fastForward(9_000);
@@ -346,10 +315,9 @@ test("an empty series comes back with Undo, and goes once its time is up", async
 
 test("a series that got a book meanwhile comes back and says why", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
-  const seriesId = await openEmptySeries(page, isMobile);
+  const seriesId = await openEmptySeries(page);
   await deleteHobbits(page);
   const res = await page.request.post("/api/v1/books", {
     data: { title: "There and Back Again", seriesId, copy: {} },
@@ -359,7 +327,7 @@ test("a series that got a book meanwhile comes back and says why", async ({
   await expect(toasts(page)).toContainText(
     "Hobbits could not be deleted. Remove all books from this series first.",
   );
-  await openSeriesFilter(page, isMobile);
+  await openSeriesFilter(page);
   await pick(page, "Hobbits");
   await expect(page.getByRole("heading", { name: "Hobbits" })).toBeVisible();
 });

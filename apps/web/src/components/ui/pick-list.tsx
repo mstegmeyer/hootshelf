@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn";
+import { Ring } from "./ring";
 
 export type PickItem = {
   key: string;
@@ -16,6 +17,8 @@ export type PickItem = {
   /** Stands at the end, such as the number of books. */
   count?: string;
   icon?: ReactNode;
+  /** What it does is under way. */
+  busy?: boolean;
   muted?: boolean;
   /** Stands out as an action, not a value. */
   accent?: boolean;
@@ -43,14 +46,20 @@ export type PickSearch = {
 export function PickList({
   label,
   search,
+  above,
   tree = false,
+  inline = false,
   groups,
   empty,
 }: {
   /** What the list is of. */
   label: string;
   search?: PickSearch;
+  /** Stands between the search field and the rows. */
+  above?: ReactNode;
   tree?: boolean;
+  /** It stands between other things, and what is around them scrolls. */
+  inline?: boolean;
   groups: PickGroup[];
   /** Says that nothing was found. */
   empty?: string;
@@ -71,11 +80,13 @@ export function PickList({
   // Until a key or a search moves it, the chosen row's own mark is enough.
   const showActive = searching || found >= 0;
 
+  const inSight = inline && !showActive ? undefined : activeId;
+
   useEffect(() => {
-    if (activeId) {
-      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+    if (inSight) {
+      document.getElementById(inSight)?.scrollIntoView({ block: "nearest" });
     }
-  }, [activeId]);
+  }, [inSight]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const item = items[active];
@@ -129,6 +140,7 @@ export function PickList({
             : { role: "option", "aria-selected": item.selected ?? false })}
           aria-labelledby={`${rowId}-label`}
           aria-describedby={item.count ? `${rowId}-count` : undefined}
+          aria-busy={item.busy || undefined}
           // Keeps the cursor where the keys are heard.
           onMouseDown={(event) => event.preventDefault()}
           onClick={item.choose}
@@ -148,7 +160,7 @@ export function PickList({
             />
           ))}
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
-            {item.icon}
+            {item.busy ? <Ring phase="working" /> : item.icon}
             <span
               id={`${rowId}-label`}
               className={cn(
@@ -234,7 +246,8 @@ export function PickList({
           />
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {above}
+      <div className={cn(!inline && "min-h-0 flex-1 overflow-y-auto")}>
         <div {...list}>
           {groups.map((group) =>
             group.heading ? (

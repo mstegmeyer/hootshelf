@@ -1,14 +1,17 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "../../lib/cn";
 import { AccountMenu } from "./account-menu";
 
 export function PageHeader({
   title,
+  titleRef,
   subtitle,
   subtitlePending = false,
   actions,
 }: {
   title: ReactNode;
+  /** For a page that gives its heading the focus. */
+  titleRef?: Ref<HTMLHeadingElement>;
   subtitle?: ReactNode;
   /**
    * `subtitle` is a stand-in, about as long as the real one, and stays unseen.
@@ -21,7 +24,13 @@ export function PageHeader({
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex min-w-[min(14rem,100%)] flex-1 items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="break-words font-serif text-page">{title}</h1>
+          <h1
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+            className="break-words font-serif text-page"
+          >
+            {title}
+          </h1>
           {subtitle && (
             <p
               className={cn(

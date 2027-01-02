@@ -23,6 +23,8 @@ const genres = {
   noSelection: "Select a genre to rename or delete it.",
   genre: "Genre",
   none: "No genre",
+  gone: "a genre that is gone",
+  edit: "Edit genres",
   find: "Find a genre",
   noneFound: "No genre has this name.",
   all: "All genres",

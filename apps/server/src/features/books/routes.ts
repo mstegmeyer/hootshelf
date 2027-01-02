@@ -523,7 +523,20 @@ export const booksRoutes = createRouter()
       summary: "Count the library's filter values",
       description:
         "Takes the search and filters of `GET /books`. Each filter's counts apply the search and every other filter, but not the filter itself.",
-      request: { query: z.object(libraryFilters) },
+      request: {
+        query: z.object({
+          ...libraryFilters,
+          without: z
+            .string()
+            .transform((ids) => ids.split(","))
+            .optional()
+            .openapi({
+              type: "string",
+              description:
+                "Ids of books to leave out, separated by commas, such as those a client is about to remove",
+            }),
+        }),
+      },
       responses: {
         200: json(LibraryFacets, "Books per filter value"),
         ...errors,

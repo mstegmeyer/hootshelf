@@ -25,6 +25,8 @@ export default {
   noSelection: "Seleziona un genere per rinominarlo o eliminarlo.",
   genre: "Genere",
   none: "Nessun genere",
+  gone: "un genere che non c’è più",
+  edit: "Modifica i generi",
   find: "Trova un genere",
   noneFound: "Nessun genere ha questo nome.",
   all: "Tutti i generi",

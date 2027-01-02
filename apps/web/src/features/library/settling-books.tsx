@@ -152,7 +152,8 @@ export class SettlingBooks extends Component<{
         ref={this.box}
         style={dimAfter}
         className={cn(
-          "relative",
+          // Both the list and the books that leave it count on its width.
+          "@container relative",
           outdated
             ? "opacity-60 [transition:opacity_var(--d-quick)_var(--dim-after)]"
             : "transition-opacity",

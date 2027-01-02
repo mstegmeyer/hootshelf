@@ -165,22 +165,14 @@ describe("summaryText", () => {
   });
   const t = () => i18n.getFixedT("en", "library");
 
-  it("formats book count alone when there are no places or loans", () => {
-    expect(summaryText(t(), { books: 0, locations: 0 })).toBe("0 books");
-    expect(summaryText(t(), { books: 1, locations: 0 })).toBe("1 book");
-  });
-
-  it("includes places when there are some", () => {
-    expect(summaryText(t(), { books: 1, locations: 1 })).toBe(
-      "1 book in 1 place",
-    );
+  it("counts the books", () => {
+    expect(summaryText(t(), 0)).toBe("0 books");
+    expect(summaryText(t(), 1)).toBe("1 book");
   });
 
   it("counts the shown books of the whole while narrowed", () => {
-    expect(summaryText(t(), { books: 31, locations: 3 }, 1)).toBe(
-      "1 of 31 books",
-    );
-    expect(summaryText(t(), { books: 1, locations: 1 }, 0)).toBe("0 of 1 book");
+    expect(summaryText(t(), 31, 1)).toBe("1 of 31 books");
+    expect(summaryText(t(), 1, 0)).toBe("0 of 1 book");
   });
 });
 

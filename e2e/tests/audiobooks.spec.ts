@@ -22,6 +22,7 @@ import {
   setupAdmin,
   test,
 } from "../fixtures.ts";
+import { closeFilters, openFilters } from "../pick.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -101,17 +102,11 @@ test("the library filters by audiobook", async ({ page, audiobookDir }) => {
   await setupAdmin(page);
   await createBook(page, { title: "Only Paper", copy: {} });
   await importAudiobook(page, audiobookDir, "Two Files", twoFiles);
-  if (test.info().project.name === "desktop") {
-    await page.goto("/library");
-    await page.getByRole("button", { name: "Format" }).click();
-    await page.getByRole("menuitemradio", { name: "Audiobook" }).click();
-    await expect(page).toHaveURL(/format=audiobook/);
-  } else {
-    await page.goto("/library");
-    await page.getByRole("button", { name: "Format", exact: true }).click();
-    await page.getByRole("radio", { name: "Audiobook" }).click();
-    await expect(page).toHaveURL(/format=audiobook/);
-  }
+  await page.goto("/library");
+  const panel = await openFilters(page);
+  await panel.getByRole("button", { name: "Audiobook", exact: true }).click();
+  await closeFilters(page);
+  await expect(page).toHaveURL(/format=audiobook/);
   await expect(page.getByRole("link", { name: /Two Files/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Only Paper/ })).toBeHidden();
 });
@@ -145,7 +140,7 @@ test("the library says which books have an audiobook", async ({
   await expect(format(bothCard, "Audiobook")).toBeVisible();
 
   if (isMobile) return; // The phone layout only has the grid.
-  await page.getByRole("button", { name: "List view" }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
   const row = page
     .getByRole("list", { name: "Books" })
     .getByRole("link", { name: /Two Files/ });

@@ -25,6 +25,8 @@ export default {
   noSelection: "Wähle ein Genre, um es umzubenennen oder zu löschen.",
   genre: "Genre",
   none: "Kein Genre",
+  gone: "ein Genre, das es nicht mehr gibt",
+  edit: "Genres bearbeiten",
   find: "Genre suchen",
   noneFound: "Kein Genre heißt so.",
   all: "Alle Genres",

@@ -96,20 +96,19 @@ test("a new place made while adding a book holds its copy", async ({
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Field Notes");
 
-  await dialog.getByRole("button", { name: "New place…" }).click();
-  const place = page.getByRole("dialog", { name: "Add a location" });
-  await expect(place.getByLabel("Name")).toBeFocused();
-  // Escape closes only the place's dialog, keeping what was entered.
+  await dialog.getByLabel("Shelf").click();
+  const find = page.getByRole("combobox", { name: "Find or add a place" });
+  await expect(find).toBeVisible();
+  // Escape closes only the picker, keeping what was entered.
   await page.keyboard.press("Escape");
-  await expect(place).toBeHidden();
+  await expect(find).toBeHidden();
   await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
     "Field Notes",
   );
 
-  await dialog.getByRole("button", { name: "New place…" }).click();
-  await place.getByLabel("Name").fill("Study");
-  await place.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(place).toBeHidden();
+  await dialog.getByLabel("Shelf").click();
+  await find.fill("Study");
+  await page.getByRole("treeitem", { name: "Add “Study”" }).dblclick();
   await expect(dialog.getByLabel("Shelf")).toHaveText("Study");
   await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
     "Field Notes",

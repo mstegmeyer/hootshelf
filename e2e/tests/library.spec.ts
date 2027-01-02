@@ -16,7 +16,14 @@ import {
   test,
 } from "../fixtures.ts";
 import { lendCopy, returnLoan } from "../loans.ts";
-import { choose, pick } from "../pick.ts";
+import {
+  choose,
+  closeFilters,
+  filterByGenre,
+  filterByPlace,
+  openFilters,
+  pick,
+} from "../pick.ts";
 import { setStatus } from "../reading.ts";
 import { toasts } from "../toast.ts";
 
@@ -235,7 +242,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   const card = page.getByRole("link", { name: /Dune/ });
   await expect(card).toBeVisible();
   await expect(card).toContainText("Frank Herbert");
-  await expect(page.getByText("1 book in 1 place")).toBeVisible();
+  await expect(page.getByText("1 book", { exact: true })).toBeVisible();
 
   // The location is remembered for the next book.
   await page
@@ -251,25 +258,19 @@ test("switching to the list view is remembered", async ({ page, isMobile }) => {
   await createBook(page, { title: "Dune", pageCount: 612, copy: {} });
   await page.goto("/library");
 
-  if (isMobile) {
-    // The phone layout only has the grid.
-    await expect(page.getByRole("button", { name: "List view" })).toHaveCount(
-      0,
-    );
-    return;
+  const list = page.getByRole("button", { name: "List", exact: true });
+  await list.click();
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  if (!isMobile) {
+    await expect(
+      page.getByText("My reading", { exact: true }).last(),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Dune/ })).toContainText("612");
   }
-  await page.getByRole("button", { name: "List view" }).click();
-  await expect(
-    page.getByText("My reading", { exact: true }).last(),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: /Dune/ })).toContainText("612");
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "List view" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(page.getByRole("link", { name: /Dune/ })).toContainText("612");
+  await expect(list).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
 });
 
 test("searching by title, author and ISBN", async ({ page }) => {
@@ -431,7 +432,7 @@ test("a search for an ISBN that finds nothing looks the ISBN up", async ({
   ).toBeVisible();
 });
 
-test("filtering by location", async ({ page, isMobile }) => {
+test("filtering by location", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
   const shelf = await createLocation(page, "Shelf", home.id);
@@ -440,21 +441,9 @@ test("filtering by location", async ({ page, isMobile }) => {
   await createBook(page, { title: "Momo", copy: { locationId: lake.id } });
   await page.goto("/library");
 
-  const filterBy = async (...path: string[]) => {
-    const trigger = isMobile
-      ? page.getByRole("button", { name: "Place", exact: true })
-      : page.getByRole("button", { name: /^Place/ });
-    await choose(trigger, ...path);
-  };
-  // At phone width a chosen place's chip clears it; the desktop's menu has
-  // "All places".
-  const clear = async (place: string) => {
-    if (isMobile)
-      await page
-        .getByRole("button", { name: `Remove filter Place: ${place}` })
-        .click();
-    else await filterBy("All places");
-  };
+  const filterBy = (...path: string[]) => filterByPlace(page, ...path);
+  const clear = (place: string) =>
+    page.getByRole("button", { name: `Remove filter Place: ${place}` }).click();
 
   await filterBy("Lake house");
   await expect(page.getByRole("link", { name: /Momo/ })).toBeVisible();
@@ -491,9 +480,6 @@ async function bookInEachPlace(page: Page) {
   }
 }
 
-const placeFilter = (page: Page) =>
-  page.getByRole("button", { name: /^Place/ });
-
 test("the books stay in sight until a filter's answer is there", async ({
   page,
 }) => {
@@ -512,12 +498,12 @@ test("the books stay in sight until a filter's answer is there", async ({
   });
 
   const answer = await holdLists(page);
-  await choose(placeFilter(page), "Lake house");
+  await filterByPlace(page, "Lake house");
   await expect(page).toHaveURL(/location=/);
   await expect(list).toHaveAttribute("aria-busy", "true");
   await expect(list.locator("..")).toHaveCSS("opacity", "0.6");
   await expect(listed(page)).toHaveText([/Momo/, /Dune/]);
-  await expect(page.getByText("2 books in 2 places")).toBeVisible();
+  await expect(page.getByText("2 books", { exact: true })).toBeVisible();
 
   answer();
   await expect(listed(page)).toHaveText([/Momo/]);
@@ -536,7 +522,7 @@ test("the books in sight can be selected and opened while others are on their wa
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Dune" }).check();
   const answer = await holdLists(page);
-  await choose(placeFilter(page), "Lake house");
+  await filterByPlace(page, "Lake house");
   await expect(page).toHaveURL(/location=/);
   await page.getByRole("checkbox", { name: "Momo" }).check();
   await expect(bar).toContainText("2 selected");
@@ -563,7 +549,7 @@ test("nothing is done to the selected books of the filter before", async ({
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Dune" }).check();
   const answer = await holdLists(page);
-  await choose(placeFilter(page), "Lake house");
+  await filterByPlace(page, "Lake house");
   await expect(page).toHaveURL(/location=/);
 
   for (const name of ["Select all shown", "Move…", "Genre…", "Remove"]) {
@@ -592,7 +578,7 @@ async function tickDuneAfterMomo(page: Page) {
     .first()
     .click();
   await expect(listed(page)).toHaveCount(2);
-  await choose(placeFilter(page), "Home");
+  await filterByPlace(page, "Home");
   await expect(listed(page)).toHaveText([/Dune/]);
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Dune" }).check();
@@ -801,12 +787,7 @@ test("several books move to another place and take a genre in one go", async ({
   await expect(toasts(page)).toContainText("Moved 2 books.");
   await expect(bar).toHaveCount(0);
 
-  if (isMobile) {
-    await page.getByRole("button", { name: "Place", exact: true }).click();
-    await pick(page, "Study");
-  } else {
-    await choose(page.getByRole("button", { name: /^Place/ }), "Study");
-  }
+  await filterByPlace(page, "Study");
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
 
@@ -822,17 +803,7 @@ test("several books move to another place and take a genre in one go", async ({
   await page.goto("/library?genre=none");
   await expect(books).toHaveCount(1);
   await expect(books).toContainText(["Ulysses"]);
-  // Without a genre chosen at phone width, its chip opens the list; with one,
-  // the sheet changes it.
-  if (isMobile) {
-    await page.getByRole("button", { name: "Sort and filter" }).click();
-    const sheet = page.getByRole("dialog", { name: "Sort and filter" });
-    await sheet.getByRole("button", { name: /^Genre/ }).click();
-    await pick(page, "Crime");
-    await page.getByRole("button", { name: "Done" }).click();
-  } else {
-    await choose(page.getByRole("button", { name: /^Genre/ }), "Crime");
-  }
+  await filterByGenre(page, "Crime");
   await expect(books).toHaveCount(2);
   await expect(books).toContainText(["Emma", "Dune"]);
 });
@@ -1189,7 +1160,7 @@ test("a removed book is not suggested, lent or wanted any more", async ({
   await expect(dialog.getByText("No book on the shelf matches.")).toBeVisible();
 });
 
-test("searching the place filter", async ({ page, isMobile }) => {
+test("searching the place filter", async ({ page }) => {
   await setupAdmin(page);
   const home = await createLocation(page, "Home");
   for (let number = 1; number <= 7; number++) {
@@ -1201,18 +1172,17 @@ test("searching the place filter", async ({ page, isMobile }) => {
   }
   await page.goto("/library");
 
-  await page.getByRole("button", { name: "Place", exact: true }).click();
+  await openFilters(page);
   const search = page.getByRole("combobox", { name: "Find a place" });
   await search.fill("lf 3");
   await expect(page.getByRole("treeitem")).toHaveText(["Home7", "Shelf 31"]);
   await pick(page, "Shelf 3");
+  await closeFilters(page);
 
   await expect(
     page.getByRole("list", { name: "Books" }).getByRole("listitem"),
   ).toContainText(["Book 3"]);
-  if (!isMobile) {
-    await expect(
-      page.getByRole("button", { name: "Place: Shelf 3" }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole("button", { name: "Remove filter Place: Shelf 3" }),
+  ).toBeVisible();
 });

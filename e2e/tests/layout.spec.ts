@@ -127,7 +127,7 @@ for (const { path, late, role, name, subtitle } of [
     late: "**/api/v1/books/summary",
     role: "searchbox",
     name: "Bibliothek durchsuchen",
-    subtitle: "1 Buch · 1 verliehen",
+    subtitle: "1 Buch, 1 davon verliehen",
   },
   {
     path: "/loans",

@@ -55,10 +55,30 @@ export const suggestionsQuery = (q: string) =>
     queryFn: () => unwrap(api.books.suggestions.$get({ query: { q } })),
   });
 
-/** The counts of the filters' values; the sort does not change them. */
-export const facetsQuery = ({ sort: _sort, ...filters }: LibraryFilters) =>
-  queryOptions({
-    queryKey: queryKeys.library.facets(filters),
+/** Proxies refuse an address of more than about 8 kB. */
+const maxWithout = 150;
+
+/**
+ * The counts of the filters' values, without the books about to go; the sort
+ * does not change them.
+ */
+export const facetsQuery = (
+  { sort: _sort, ...filters }: LibraryFilters,
+  going: string[],
+) => {
+  const without = going.slice(0, maxWithout);
+  return queryOptions({
+    queryKey: queryKeys.library.facets(filters, without),
     queryFn: () =>
-      unwrap(api.books.facets.$get({ query: apiFilters(filters) })),
+      unwrap(
+        api.books.facets.$get({
+          query: {
+            ...apiFilters(filters),
+            without: without.join(",") || undefined,
+          },
+        }),
+      ),
+    // Once books have gone, the counts from before would show for a moment.
+    gcTime: 0,
   });
+};

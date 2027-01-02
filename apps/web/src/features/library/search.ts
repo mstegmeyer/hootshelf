@@ -1,4 +1,4 @@
-import { normalizeIsbn } from "@hootshelf/core";
+import { type Facet, normalizeIsbn } from "@hootshelf/core";
 import type { TFunction } from "i18next";
 
 export const formats = ["print", "ebook", "audiobook"] as const;
@@ -92,6 +92,33 @@ export const filtersOf = ({
   ...filters
 }: LibrarySearch): LibraryFilters => filters;
 
+/** What the filter panel offers, in its order. */
+export const filterKeys = [
+  "location",
+  "reading",
+  "format",
+  "genre",
+  "series",
+  "narrator",
+] as const;
+export type FilterKey = (typeof filterKeys)[number];
+
+/** The counts of every filter's values. */
+export type Facets = Record<FilterKey, Facet>;
+
+export const filterCount = (filters: LibraryFilters) =>
+  filterKeys.filter((key) => filters[key] !== undefined).length;
+
+/** Clears the panel's filters; the search and the sort stay. */
+export const noFilters: Pick<LibrarySearch, FilterKey> = {
+  location: undefined,
+  reading: undefined,
+  format: undefined,
+  genre: undefined,
+  series: undefined,
+  narrator: undefined,
+};
+
 /** The filters under the names the API's book queries take them. */
 export const apiFilters = ({ location, ...filters }: LibraryFilters) => ({
   ...filters,
@@ -134,19 +161,16 @@ export const isNarrowed = ({ sort: _sort, ...filters }: LibraryFilters) =>
 
 /**
  * The Library header's count: "N of M books" while `shown` is given (a search
- * or filter is active), otherwise the books and, when there are some, places.
+ * or filter is active), otherwise the books.
  */
-export function summaryText(
+export const summaryText = (
   t: TFunction<"library">,
-  summary: { books: number; locations: number },
+  books: number,
   shown?: number,
-) {
-  if (shown !== undefined) return t("booksOf", { shown, count: summary.books });
-  let text = t("books", { count: summary.books });
-  if (summary.locations > 0)
-    text += ` ${t("inPlaces", { count: summary.locations })}`;
-  return text;
-}
+) =>
+  shown === undefined
+    ? t("books", { count: books })
+    : t("booksOf", { shown, count: books });
 
 /**
  * Opens the "Add a book" dialog on a catalogue lookup of a library search:

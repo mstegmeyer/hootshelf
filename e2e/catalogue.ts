@@ -46,6 +46,7 @@ export async function createBook(
       format?: "paperback" | "hardcover" | "other";
     };
     wantToRead?: boolean;
+    seriesName?: string;
     borrowedFrom?: { name: string } | { id: string };
     borrowedOn?: string;
     borrowedDueOn?: string;

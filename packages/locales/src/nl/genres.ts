@@ -26,6 +26,8 @@ export default {
     "Selecteer een genre om de naam te wijzigen of het te verwijderen.",
   genre: "Genre",
   none: "Geen genre",
+  gone: "een genre dat niet meer bestaat",
+  edit: "Genres bewerken",
   find: "Genre zoeken",
   noneFound: "Geen genre heet zo.",
   all: "Alle genres",

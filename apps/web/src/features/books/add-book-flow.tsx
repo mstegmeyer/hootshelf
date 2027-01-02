@@ -9,12 +9,14 @@ import {
 } from "@hootshelf/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useChosenName } from "../contacts/person-picker";
+import { readLatest, rememberPlace } from "../locations/latest";
+import type { NewPlace } from "../locations/new-place";
 import { locationsQuery } from "../locations/queries";
 import { resolveSeriesPayload } from "../series/queries";
 import type { SeriesSuggestion } from "../series/series-picker";
@@ -37,8 +39,6 @@ export const planFileOf = (file: Staged): PlanFile => ({
   id: file.id,
   format: file.kind === "audiobook" ? "audio" : (file.format ?? "epub"),
 });
-
-const lastLocationKey = "books.lastLocation";
 
 /** The book as it is sent; `coverUrl` and `sources` come from a lookup. */
 export type BookPayload = Omit<BookFormValues, "sortAs" | "narrators"> & {
@@ -141,11 +141,12 @@ export function useAddBook({
   const { data: locations } = useQuery(locationsQuery);
   const [ownership, setOwnership] = useState<Ownership>(() => ({
     kind: own ?? "library",
-    locationId: localStorage.getItem(lastLocationKey) ?? "",
+    locationId: readLatest()[0] ?? "",
     format: "",
     person: null,
     dueOn: "",
   }));
+  const newPlace: NewPlace = useRef(undefined);
   const [personMissing, setPersonMissing] = useState(false);
   const personName = useChosenName(ownership.person);
   // A remembered location may have been deleted since.
@@ -166,12 +167,17 @@ export function useAddBook({
 
   const finish = async (added: Added) => {
     if (file) forgetUpload(file.id);
-    localStorage.setItem(lastLocationKey, current.locationId);
+    rememberPlace(sentTo.current);
     await invalidate(queryClient, "bookAdded");
     onAdded(added);
   };
 
+  const sentTo = useRef("");
   const add = async (request: Save) => {
+    // A place still being made counts as chosen.
+    const made = current.kind === "library" ? await newPlace.current : null;
+    const chosen = { ...current, locationId: made ?? current.locationId };
+    sentTo.current = chosen.locationId;
     if (request.kind === "create") {
       const { series, seriesPosition, ...rest } = request.payload;
       const seriesFields = await resolveSeriesPayload(
@@ -184,7 +190,7 @@ export function useAddBook({
           json: {
             ...rest,
             ...seriesFields,
-            ...(file ? { upload: file.id } : ownershipJson(current)),
+            ...(file ? { upload: file.id } : ownershipJson(chosen)),
             ...(start ? { startedOn: todayIso() } : {}),
           },
         }),
@@ -211,10 +217,10 @@ export function useAddBook({
     const plan = planAddToMatch(request.match, {
       file: file && planFileOf(file),
       ownership: {
-        ...current,
-        locationId: current.locationId || null,
-        format: copyFormat(current.format),
-        dueOn: current.dueOn || null,
+        ...chosen,
+        locationId: chosen.locationId || null,
+        format: copyFormat(chosen.format),
+        dueOn: chosen.dueOn || null,
       },
       isbn13: request.isbn13,
       today: todayIso(),
@@ -333,6 +339,7 @@ export function useAddBook({
 
   return {
     ownership: current,
+    newPlace,
     setOwnership: (value: Ownership) => {
       setOwnership(value);
       setPersonMissing(false);
