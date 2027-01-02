@@ -14,7 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
-import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
+import { type ActionWord, actionWord, usualWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
 import { feel } from "./feel.ts";
 import {
@@ -40,8 +40,8 @@ const wordIn = FadeInDown.springify()
 
 /**
  * A button that says how its action went and then offers to take it back, if
- * the action has an undo. It is as wide as its longest word from the start, so
- * it never moves what stands beside it.
+ * the action has an undo. It is as wide as the longest of its usual words from
+ * the start, so that it does not move what stands beside it.
  */
 export function ActionButton({
   action,
@@ -121,9 +121,9 @@ export function ActionButton({
       onPress={action.press}
     >
       <View style={styles.words}>
-        {possibleWords(action.undoMs !== undefined).map((each) => (
+        {usualWords(action.undoMs !== undefined).map((each) => (
           <View key={each} style={[styles.word, styles.onlyWidth]}>
-            <View style={styles.mark} />
+            {(each !== "idle" || icon) && <View style={styles.mark} />}
             <Text style={labelStyle}>{texts[each]}</Text>
           </View>
         ))}

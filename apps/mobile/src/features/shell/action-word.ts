@@ -2,10 +2,12 @@ import type { ActionPhase } from "@hootshelf/core";
 
 export type ActionWord = "idle" | "done" | "undo" | "undone" | "retry";
 
-/** The words a button can come to show, for which it keeps room. */
-export function possibleWords(hasUndo: boolean): ActionWord[] {
-  const always: ActionWord[] = ["idle", "done", "retry"];
-  return hasUndo ? [...always, "undo", "undone"] : always;
+/**
+ * The words a button normally comes to show, for which it keeps room. The
+ * others are rare and long in some languages ("Rückgängig gemacht").
+ */
+export function usualWords(hasUndo: boolean): ActionWord[] {
+  return hasUndo ? ["idle", "done", "undo"] : ["idle", "done"];
 }
 
 /**
