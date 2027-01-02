@@ -5,11 +5,23 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { listGenres } from "../../data/genres.ts";
 import type { ReadingStatus } from "../../data/queue-types.ts";
 import type { LocalDb } from "../../data/schema.ts";
-import { type Fault, queueHousehold } from "../../data/test/fixture.ts";
+import {
+  type Fault,
+  localCopy,
+  queueHousehold,
+} from "../../data/test/fixture.ts";
 import type { Snack } from "../shell/snackbar.tsx";
 import type { HoldOptions } from "./held.ts";
 
@@ -78,6 +90,17 @@ vi.mock("../shell/snackbar.tsx", () => ({
 }));
 
 const address = "http://server.test";
+
+// The first import of a module transforms it, which on a busy computer takes
+// much of the first test's time limit.
+beforeAll(async () => {
+  phone.db = localCopy();
+  await import("./held.ts");
+  await import("../connect/start-session.ts");
+  await import("../books/hold-removal.ts");
+  await import("../reading/clear-status.ts");
+  await import("../session/confirm-sign-out.ts");
+}, 30_000);
 
 beforeEach(() => {
   // The held deletions and the session are kept in their modules.
