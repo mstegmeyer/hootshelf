@@ -7,6 +7,11 @@
 - All interface text goes through `react-i18next` and lives in `packages/locales`; the rules are in the root `CLAUDE.md`.
 - Format dates and numbers with `useFormat()` from `src/lib/format.ts`.
 - Use the Tailwind tokens from `src/styles.css` and the primitives in `src/components/ui/`.
+- Whatever moves takes its time and curve from `src/styles.css`, where reduced motion is dealt with for all of it. What opens over the page takes `ref={leaves}` from `src/components/ui/leaves.ts` and says under `data-leaving:` how it leaves.
+- "Find or add" (`src/features/find/`) is the one search for books and people: a page gets no field of its own for them.
+- A change that is saved when its page is left is sent with `outlivesPage` from `src/lib/page-left.ts`. Whatever changes a book's status calls `awaitMoves` from `src/features/reading/open-moves.ts` first.
+- `t` of `useTranslation(["a", "b"])` looks only in the first namespace: name the other one (`t("b:key")`).
+- An effect must not return `scrollIntoView()`, which is a promise in Chrome. Safari gives the focus to `main`, not to the button that was clicked.
 
 ## Audiobook player (`src/features/audiobooks/`)
 
