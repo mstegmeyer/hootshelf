@@ -894,6 +894,24 @@ test("a lend whose answer was lost is not told as somebody else's", async ({
   expect(await lentCopies(page)).toHaveLength(1);
 });
 
+test("a loan given to another face in its sheet keeps the focus on its row", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createContact(page, "Jay");
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await lendCopy(page, book.copies[0]?.id ?? "", { name: "Lena K." });
+  await page.goto(`/books/${book.id}`);
+  const more = page.locator("[data-loan-more]:visible");
+  await more.click();
+  const sheet = page.getByRole("dialog");
+  await button(sheet, "Lena K.").click();
+  await button(sheet, "Jay").click();
+  await expect(button(sheet, "Jay")).toHaveAttribute("aria-expanded", "false");
+  await button(sheet, "Close").click();
+  await expect(more).toBeFocused();
+});
+
 test("the focus goes on when Undo runs out on the book page", async ({
   page,
 }) => {
