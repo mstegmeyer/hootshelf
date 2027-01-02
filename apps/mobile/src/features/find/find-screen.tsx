@@ -28,6 +28,7 @@ import { addedCount, subscribeAdding } from "../add/adding.ts";
 import { usePageEnd } from "../player/mini-player.tsx";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
 import { pageMargin, readableColumn } from "../shell/layout.ts";
+import { useHasSideBar } from "../shell/side-space.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { Toolbar } from "../shell/toolbar";
 import { NotLoaded } from "../sync/not-loaded.tsx";
@@ -56,6 +57,7 @@ function Find() {
   const { t } = useTranslation(["find", "library"]);
   const colors = useColors();
   const aboveKeyboard = useAboveKeyboard();
+  const hasSideBar = useHasSideBar();
   const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
   const searchBar = useRef<SearchBarCommands>(null);
   // Undefined while no search is open.
@@ -152,13 +154,16 @@ function Find() {
         onCancelButtonPress={leaveSearch}
         onClose={leaveSearch}
       />
-      <Toolbar placement="right">
-        <Toolbar.Button
-          icon="barcode.viewfinder"
-          accessibilityLabel={t("scan")}
-          onPress={() => router.navigate("/scan")}
-        />
-      </Toolbar>
+      {/* iOS would draw it twice in an iPhone Duo's side bar. */}
+      {!hasSideBar && (
+        <Toolbar placement="right">
+          <Toolbar.Button
+            icon="barcode.viewfinder"
+            accessibilityLabel={t("scan")}
+            onPress={() => router.navigate("/scan")}
+          />
+        </Toolbar>
+      )}
       <ScrollView
         {...aboveKeyboard}
         {...scroll}
