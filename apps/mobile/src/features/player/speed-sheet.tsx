@@ -14,7 +14,11 @@ import { useSheetBottom } from "../shell/sheet.tsx";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { previewRate, usePlayerSession } from "./player-session.ts";
+import {
+  getPlayerSession,
+  previewRate,
+  usePlayerSession,
+} from "./player-session.ts";
 import { changePlayerSettings } from "./settings.ts";
 import { stepsOf, useSpeedLabel } from "./speed-slider.tsx";
 
@@ -39,6 +43,14 @@ export function SpeedSheet() {
   useEffect(() => {
     if (!session && focused) router.back();
   }, [session, focused]);
+  // A sheet closed in the middle of a drag never hears of the release.
+  useEffect(
+    () => () => {
+      const rate = getPlayerSession()?.rate;
+      if (rate) keepRate(rate);
+    },
+    [],
+  );
   if (!session) return null;
 
   return (
