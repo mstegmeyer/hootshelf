@@ -1,3 +1,4 @@
+import { type Places, placeGenres } from "@hootshelf/core";
 import { useNavigation } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { type Places, placeGenres } from "../../data/genre-groups.ts";
 import {
   booksWithoutGenre,
   type GenreItem,

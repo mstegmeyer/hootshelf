@@ -1,4 +1,4 @@
-import type { GoalTarget } from "@hootshelf/core";
+import { type GoalTarget, isTooEarlyToBeBehind } from "@hootshelf/core";
 import {
   formatGoalPace,
   formatGoalProgress,
@@ -29,6 +29,9 @@ import { JournalSection } from "./journal-section.tsx";
 const openGoal = (year: number) =>
   router.push({ pathname: "/reading-goal", params: { year: String(year) } });
 
+const isRunningYear = (year: number, today: string) =>
+  year === Number(today.slice(0, 4));
+
 /** What one set out to read in a year and how far that is, or everybody's in the household's year. */
 export function Goals({
   stats,
@@ -45,7 +48,7 @@ export function Goals({
 }) {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation("journal");
-  const isRunning = year === Number(today.slice(0, 4));
+  const isRunning = isRunningYear(year, today);
   const { goal, memberGoals } = stats;
 
   if (isHousehold) {
@@ -55,7 +58,7 @@ export function Goals({
         {memberGoals.map(({ user, ...goal }) => (
           <View key={user.id} style={styles.member}>
             <Text style={styles.name}>{user.name}</Text>
-            <GoalCards goal={goal} isRunning={isRunning} />
+            <GoalCards goal={goal} year={year} today={today} />
           </View>
         ))}
       </JournalSection>
@@ -68,7 +71,8 @@ export function Goals({
       {goal ? (
         <GoalCards
           goal={goal}
-          isRunning={isRunning}
+          year={year}
+          today={today}
           onPress={isSelf ? () => openGoal(year) : undefined}
         />
       ) : (
@@ -105,11 +109,13 @@ function FirstGoal({ year }: { year: number }) {
 
 function GoalCards({
   goal,
-  isRunning,
+  year,
+  today,
   onPress,
 }: {
   goal: { books: GoalTarget | null; pages: GoalTarget | null };
-  isRunning: boolean;
+  year: number;
+  today: string;
   onPress?: () => void;
 }) {
   return (
@@ -118,7 +124,8 @@ function GoalCards({
         <GoalCard
           kind="books"
           item={goal.books}
-          isRunning={isRunning}
+          year={year}
+          today={today}
           onPress={onPress}
         />
       )}
@@ -126,7 +133,8 @@ function GoalCards({
         <GoalCard
           kind="pages"
           item={goal.pages}
-          isRunning={isRunning}
+          year={year}
+          today={today}
           onPress={onPress}
         />
       )}
@@ -137,12 +145,14 @@ function GoalCards({
 function GoalCard({
   kind,
   item,
-  isRunning,
+  year,
+  today,
   onPress,
 }: {
   kind: GoalKind;
   item: GoalTarget;
-  isRunning: boolean;
+  year: number;
+  today: string;
   onPress?: () => void;
 }) {
   const styles = useThemed(themedStyles);
@@ -155,8 +165,10 @@ function GoalCard({
   const isReached = pace.status === "reached";
 
   const amount = { count: current, value: format.number(current) };
-  const pacing = formatGoalPace(kind, pace, tStatistics, format.number);
-  const [title, ...lines] = isRunning
+  const pacing = isTooEarlyToBeBehind(pace, year, today)
+    ? null
+    : formatGoalPace(kind, pace, tStatistics, format.number);
+  const [title, ...lines] = isRunningYear(year, today)
     ? [
         kind === "books"
           ? t("books", amount)
