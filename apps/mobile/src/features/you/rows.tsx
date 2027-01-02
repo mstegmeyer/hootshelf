@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { useTakesLong } from "../shell/form-controls.tsx";
+import { pageMargin } from "../shell/layout.ts";
 import { Ring, ringSize } from "../shell/ring.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
@@ -189,7 +190,13 @@ export function Note({ children }: { children: string }) {
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    clipped: { overflow: "hidden" },
+    // Hides the line above the first row, but not the box around a name that is
+    // typed in, which begins left of the rows.
+    clipped: {
+      overflow: "hidden",
+      marginHorizontal: -pageMargin,
+      paddingHorizontal: pageMargin,
+    },
     underLine: { marginTop: -1 },
     heading: {
       flexDirection: "row",
