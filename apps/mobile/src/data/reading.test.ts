@@ -1,6 +1,6 @@
 import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createApi } from "./api.ts";
 import { applyPull } from "./pull.ts";
 import { wantedBooks } from "./queue-lookups.ts";
@@ -488,7 +488,12 @@ describe("reading parity", () => {
 });
 
 describe("wanted books in an order of their own", () => {
+  afterEach(() => void vi.restoreAllMocks());
+
   test("each phone shows its person's list and the others' wishes like the API", async () => {
+    // Books wanted in the same millisecond stand in the order of their random ids.
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now++);
     const server = createTestApp();
     const { admin, addMember } = await signInAdmin(server);
     const mara = await addMember("Mara", "mara@example.com");
