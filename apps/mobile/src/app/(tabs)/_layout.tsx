@@ -2,7 +2,7 @@ import { Stack, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StatusBar, View } from "react-native";
+import { StatusBar, useWindowDimensions, View } from "react-native";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
   hasTabBarAccessory,
@@ -47,9 +47,18 @@ function StatusBarText() {
   );
 }
 
+/** Material's size for the labels of a navigation bar. */
+const tabLabelSize = 12;
+
 export default function TabsLayout() {
   const colors = useColors();
   const { t } = useTranslation(["common", "people"]);
+  const { fontScale } = useWindowDimensions();
+  // Five tabs leave no room for larger words, which iOS does not enlarge either.
+  const labelStyle =
+    process.env.EXPO_OS === "android" && fontScale > 1
+      ? { fontSize: tabLabelSize / fontScale }
+      : undefined;
   useRefreshTriggers();
   useQuickActionNavigation();
   useLoanReminders();
@@ -67,6 +76,7 @@ export default function TabsLayout() {
         tintColor={isPad ? colors.ink : colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
+        labelStyle={labelStyle}
         backgroundColor={
           process.env.EXPO_OS === "android" ? colors.raised : undefined
         }
