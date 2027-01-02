@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { corners } from "../../theme.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { titleFont } from "../shell/title-font.ts";
 import type { DemoInfo } from "./demo.ts";
@@ -77,7 +78,7 @@ const themedStyles = themed((colors) =>
       minHeight: 48,
       paddingHorizontal: 12,
       paddingVertical: 6,
-      borderRadius: 10,
+      borderRadius: corners.button,
       borderWidth: 1,
       borderColor: colors.control,
       backgroundColor: colors.surface,

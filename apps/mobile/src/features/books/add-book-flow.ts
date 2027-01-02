@@ -10,6 +10,7 @@ import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { useChosenName } from "../contacts/person-picker.tsx";
 import { offerLoanReminders } from "../loans/reminders.ts";
+import { rememberPlace } from "../pick/latest-places.ts";
 import {
   type Api,
   ApiError,
@@ -108,8 +109,10 @@ const lastLocationKey = "books.lastLocation";
 /** The place of the last book added, or kept for later, which the next one starts with. */
 const rememberedLocation = () => Storage.getItemSync(lastLocationKey) || null;
 
-export const rememberLocation = (locationId: string | null) =>
+export function rememberLocation(locationId: string | null) {
   Storage.setItemSync(lastLocationKey, locationId ?? "");
+  rememberPlace(locationId);
+}
 
 export type AddBookFlow = ReturnType<typeof useAddBook>;
 

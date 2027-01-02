@@ -4,8 +4,8 @@ import type { InferResponseType } from "hono/client";
 import type { LibraryQuery } from "../../data/library.ts";
 import { type Api, callServer } from "../server/call.ts";
 
-/** Where lines are looked for: one audiobook, or the books the Library's filters leave. */
-export type LineScope = { fileId: string } | Omit<LibraryQuery, "q" | "sort">;
+/** Where lines are looked for: the books the Library's filters leave. */
+export type LineScope = Omit<LibraryQuery, "q" | "sort">;
 
 export type LineHit = InferResponseType<
   Api["transcripts"]["search"]["$get"],

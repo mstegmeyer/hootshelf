@@ -12,11 +12,16 @@ import Animated, {
   FadeInDown,
   LayoutAnimationConfig,
 } from "react-native-reanimated";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
 import { useAnnounce } from "./announce.tsx";
 import { feel } from "./feel.ts";
-import { buttonSpring, SpringPressable } from "./form-controls.tsx";
+import {
+  buttonSpring,
+  mainButtonHeight,
+  SpringPressable,
+} from "./form-controls.tsx";
 import { Ring, ringSize } from "./ring.tsx";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import type { ButtonAction } from "./use-action.ts";
@@ -44,6 +49,7 @@ export function ActionButton({
   words,
   about,
   variant = "primary",
+  wide = false,
   style,
 }: {
   action: ButtonAction;
@@ -53,6 +59,8 @@ export function ActionButton({
   /** The thing the button is about, said after its word by a screen reader. */
   about?: string;
   variant?: "primary" | "secondary";
+  /** For one across a sheet or card, the size of a `PrimaryButton`. */
+  wide?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation("common");
@@ -80,12 +88,20 @@ export function ActionButton({
     if (what) feel(what);
   }, [phase]);
   const isOver = word === "done" || word === "undone";
-  useAnnounce(error ? errorMessage(error) : isOver && spoken);
+  // Also "Undo", which takes the place of what was just said to be done.
+  useAnnounce(
+    error ? errorMessage(error) : (isOver || phase === "undo") && spoken,
+  );
 
   const failed = word === "retry";
   const primary = variant === "primary";
   const color = failed ? colors.danger : primary ? colors.onAccent : colors.ink;
-  const labelStyle = [styles.label, primary && styles.primaryLabel, { color }];
+  const labelStyle = [
+    styles.label,
+    primary && styles.primaryLabel,
+    wide && styles.wideLabel,
+    { color },
+  ];
 
   return (
     <SpringPressable
@@ -94,6 +110,7 @@ export function ActionButton({
       resting={isOver}
       style={[
         styles.button,
+        wide && styles.wide,
         primary ? styles.primary : styles.secondary,
         failed && styles.failed,
         style,
@@ -115,7 +132,7 @@ export function ActionButton({
             <Mark
               word={word}
               working={phase === "working"}
-              undoMs={action.undoMs}
+              undoMs={action.runsOut ? action.undoMs : undefined}
               icon={icon}
               color={color}
             />
@@ -137,12 +154,15 @@ function Mark({
 }: {
   word: ActionWord;
   working: boolean;
+  /** Missing when the offer does not run out. */
   undoMs?: number;
   icon?: SymbolName;
   color: string;
 }) {
   if (working) return <Ring phase="working" color={color} />;
-  if (word === "undo") return <Ring phase="undo" ms={undoMs} color={color} />;
+  if (word === "undo") {
+    return undoMs && <Ring phase="undo" ms={undoMs} color={color} />;
+  }
   if (word === "done" || word === "undone")
     return <Ring phase="done" color={color} />;
   const symbol = word === "retry" ? "exclamationmark.circle" : icon;
@@ -168,10 +188,11 @@ const themedStyles = themed((colors) =>
       paddingVertical: 6,
       paddingHorizontal: 14,
       borderWidth: 1,
-      borderRadius: 10,
+      borderRadius: corners.button,
       alignItems: "center",
       justifyContent: "center",
     },
+    wide: { minHeight: mainButtonHeight },
     primary: { borderColor: colors.accent, backgroundColor: colors.accent },
     primaryPressed: {
       borderColor: colors.accentHover,
@@ -200,6 +221,7 @@ const themedStyles = themed((colors) =>
       fontWeight: "500",
     },
     primaryLabel: { fontWeight: "600" },
+    wideLabel: { fontSize: 16 },
     reason: {
       fontSize: 14,
       lineHeight: 20,

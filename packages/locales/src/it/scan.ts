@@ -38,10 +38,6 @@ export default {
     waiting_one: "{{count}} libro scansionato offline è da aggiungere.",
     waiting_other: "{{count}} libri scansionati offline sono da aggiungere.",
     show: "Mostra",
-    intro:
-      "Questi libri sono stati scansionati mentre il server non era raggiungibile. Conferma ciascuno in base ai dati dei cataloghi, oppure scartalo.",
-    empty: "Non resta nulla. Tutti i libri sono stati aggiunti o scartati.",
-    confirm: "Conferma",
     discard: "Scarta",
     scannedToday: "Scansionato oggi, {{time}}",
     scannedOn: "Scansionato: {{date}}",

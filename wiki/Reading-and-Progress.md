@@ -3,7 +3,10 @@
 Each person keeps their own reading: want to read, reading, read or abandoned,
 with progress by page or by listening time. Books you read but do not own
 count too. The Reading page shows what you are reading now, your reading list
-and your wishlist.
+and your wishlist. The phone apps show what you are reading on **Today**, their
+start page, and have the wishlist under **People**. Your reading list and the
+books you finished or stopped reading are on their **Journal** tab, see
+[Statistics](Statistics.md#in-the-phone-apps).
 
 "Add a book" beside "Currently reading" adds a book you start today, and beside
 "Wishlist" one you want but do not have; see [Wishlist](Wishlist.md). To import
@@ -15,6 +18,11 @@ your reading history, see [Import and export](Import-and-Export.md).
   <img src="images/app-ios-reading.webp" width="32%" alt="The Reading page in the iPhone app">
   <img src="images/app-android-progress.webp" width="32%" alt="Logging reading progress in the Android app">
 </p>
+
+In the phone apps, you can put the books under "Want to read" into your own
+order: tap "All" beside that heading on the Journal tab, then drag a book by the
+handle at its right, or choose "Earlier", "Later" or "To the top" in its "…"
+menu. A book you add later goes on top. "Start reading" is in the same menu.
 
 Reading an e-book in Hootshelf or listening to an audiobook logs your progress
 by itself; see [Reading e-books](Reading-E-books.md) and
@@ -55,4 +63,4 @@ book.
 
 With two or more people in the household, the Household page shows what
 everyone is reading now, and what was started, finished, abandoned and added
-lately. The phone apps have it under **More**.
+lately. The phone apps show this under **People**, on each member's page.

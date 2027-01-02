@@ -9,6 +9,18 @@ import { refreshCopy, useServerReachable } from "../sync/refresh.ts";
 
 export const heldLoan = (loan: LoanItem): HeldKey => `loan:${loan.id}`;
 
+/** Opens the system's sheet to send somebody a friendly reminder. */
+export function useShareReminder() {
+  const { t } = useTranslation("loans");
+  return (loan: LoanItem) => {
+    const message = t("reminder.text", {
+      name: loan.contact.name,
+      title: loan.book.title,
+    });
+    void Share.share({ message }).catch(() => {});
+  };
+}
+
 /**
  * The menu of a loan card: share a reminder for an active lent loan, mark an
  * active one returned on a day other than today and edit the loan (all work
@@ -20,14 +32,7 @@ export function useLoanMenu() {
   const { t } = useTranslation(["loans", "sync", "common"]);
   const reachable = useServerReachable();
   const { hold } = useHeld();
-
-  const shareReminder = (loan: LoanItem) => {
-    const message = t("reminder.text", {
-      name: loan.contact.name,
-      title: loan.book.title,
-    });
-    void Share.share({ message }).catch(() => {});
-  };
+  const shareReminder = useShareReminder();
 
   const remove = (loan: LoanItem) =>
     hold({

@@ -1,4 +1,5 @@
 import { type ActionView, actionTimes, createAction } from "@hootshelf/core";
+import { useNavigation } from "expo-router";
 import {
   useEffect,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useErrorMessage } from "../server/call.ts";
 import { clock } from "./clock.ts";
+import { isScreenReaderOn, useScreenReader } from "./screen-reader.ts";
 import { showSnackbar } from "./snackbar.tsx";
 
 type Undoable<T> = {
@@ -39,6 +41,8 @@ export type ButtonAction = ActionView & {
   press(): void;
   /** How long the undo is on offer; missing when there is none. */
   undoMs?: number;
+  /** Whether it is over after that time, which it is not for a screen reader. */
+  runsOut: boolean;
   errorMessage(error: Error): string;
 };
 
@@ -48,6 +52,9 @@ type Drawn<T> = {
   retryLabel: string;
   errorMessage(error: Error): string;
 };
+
+/** The buttons that were pressed and may still offer to undo that. */
+const pressed = new Set<{ endOffer(): void }>();
 
 /**
  * The action behind a button that draws itself again and again: `drawn` tells
@@ -105,13 +112,31 @@ export function createButtonAction<T>(first: Drawn<T>) {
       showSnackbar({ message: now.errorMessage(error), tone: "error" }),
     clock,
     undoMs,
+    runsOut: () => !isScreenReaderOn(),
   });
-  return { ...action, undoMs, drawn };
+  return {
+    ...action,
+    undoMs,
+    drawn,
+    press() {
+      for (const other of pressed) {
+        if (other !== action) other.endOffer();
+      }
+      pressed.add(action);
+      action.press();
+    },
+    leave() {
+      pressed.delete(action);
+      action.leave();
+    },
+  };
 }
 
 /**
  * What an `ActionButton` does. The button belongs to one thing: where a list
- * uses its rows again for others, give it that thing's id as `key`.
+ * uses its rows again for others, give it that thing's id as `key`. Its undo is
+ * on offer for a while; with a screen reader on, until the next button is
+ * pressed or the screen is left.
  */
 export function useAction<T>(options: ActionOptions<T>): ButtonAction {
   const { t } = useTranslation("common");
@@ -126,11 +151,17 @@ export function useAction<T>(options: ActionOptions<T>): ButtonAction {
   const [action] = useState(() => createButtonAction(drawn));
   useLayoutEffect(() => action.drawn(drawn));
   useEffect(() => action.leave, [action]);
+  const navigation = useNavigation();
+  useEffect(
+    () => navigation.addListener("blur", action.endOffer),
+    [navigation, action],
+  );
   const view = useSyncExternalStore(action.subscribe, action.view);
   return {
     ...view,
     press: action.press,
     undoMs: action.undoMs,
+    runsOut: !useScreenReader(),
     errorMessage,
   };
 }

@@ -14,10 +14,11 @@ import {
   pickRequest,
   takePick,
 } from "../shell/picker-handover.ts";
+import { useHeld } from "../sync/held.ts";
+import { editGenres } from "../you/open-you.ts";
 import { NamePicker } from "./name-picker.tsx";
 import { PersonList } from "./person-list.tsx";
 import { PlacePicker } from "./place-picker.tsx";
-import { ShelfList } from "./shelf-list.tsx";
 import { StatusList } from "./status-list.tsx";
 
 /** The `/pick` routes: a place, genre, language, person or status for the opener. */
@@ -40,8 +41,6 @@ export function PickSheet() {
       return <PersonList request={request} answer={answer} />;
     case "status":
       return <StatusList request={request} answer={answer} />;
-    case "shelf":
-      return <ShelfList request={request} answer={answer} />;
     default:
       return null;
   }
@@ -57,7 +56,9 @@ function GenrePicker({
   const { t, i18n } = useTranslation("genres");
   const genreName = useGenreName();
   const collator = new Intl.Collator(i18n.resolvedLanguage);
+  const { has } = useHeld();
   const options = useLocalData(listGenres)
+    .filter(({ id }) => !has(`genre:${id}`))
     .map((genre) => ({
       value: genre.id,
       label: genreName(genre),
@@ -78,6 +79,7 @@ function GenrePicker({
         answer(() => request.onPick(id || null));
         router.back();
       }}
+      footer={<TextButton label={t("edit")} onPress={editGenres} />}
     />
   );
 }

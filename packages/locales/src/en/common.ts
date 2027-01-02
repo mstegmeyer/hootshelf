@@ -3,11 +3,13 @@ const common = {
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {
+    today: "Today",
     main: "Main",
     library: "Library",
     reading: "Reading",
     household: "Household",
     statistics: "Statistics",
+    journal: "Journal",
     loans: "Loans",
     locations: "Locations",
     addBook: "Add book",
@@ -43,10 +45,19 @@ const common = {
     required: "Required",
   },
   action: {
+    send: "Send",
+    copy: "Copy",
+    copied: "Copied",
     saved: "Saved",
     undo: "Undo",
     undone: "Undone",
     about: "{{word}}: {{about}}",
+  },
+  order: {
+    earlier: "Earlier",
+    later: "Later",
+    toTop: "To the top",
+    place: "Place {{place}} of {{total}}",
   },
   discard: {
     title: "Discard what you typed?",

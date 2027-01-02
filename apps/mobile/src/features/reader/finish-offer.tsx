@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { getMyReading } from "../../data/reading.ts";
 import { localDb } from "../../local-db.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useIsCleared } from "../reading/clear-status.ts";
 import { useSession } from "../session/session.ts";
 import type { Palette } from "../shell/palette.ts";
 import { Capsule } from "./controls.tsx";
@@ -15,9 +16,11 @@ export function FinishOffer({ palette }: { palette: Palette }): ReactNode {
   const session = useReaderSession();
   const userId = useSession().user?.id ?? "";
   const bookId = session?.bookId ?? "";
-  const status = useLocalData(
-    (db) => getMyReading(db, userId, bookId)?.current?.status,
-  );
+  const current = useLocalData((db) =>
+    getMyReading(db, userId, bookId),
+  )?.current;
+  const isCleared = useIsCleared();
+  const isReading = current?.status === "reading" && !isCleared(current);
   const finishing = useRef(false);
 
   useFocusEffect(
@@ -29,7 +32,7 @@ export function FinishOffer({ palette }: { palette: Palette }): ReactNode {
     }, [bookId, userId]),
   );
 
-  if (!session?.atEnd || status !== "reading") return null;
+  if (!session?.atEnd || !isReading) return null;
   return (
     <Capsule
       label={t("finishBook")}

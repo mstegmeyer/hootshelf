@@ -1,4 +1,4 @@
-import { actionTimes } from "@hootshelf/core";
+import { actionTimes, toIsoDate } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import {
   notifyManager,
@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listGenres } from "../../data/genres.ts";
+import type { ReadingStatus } from "../../data/queue-types.ts";
 import type { LocalDb } from "../../data/schema.ts";
 import { type Fault, queueHousehold } from "../../data/test/fixture.ts";
 import type { Snack } from "../shell/snackbar.tsx";
@@ -21,6 +22,7 @@ const phone = vi.hoisted(() => ({
   shown: [] as Snack[],
   closeSnackbar: vi.fn(),
   felt: [] as string[],
+  isScreenReaderOn: false,
 }));
 
 vi.mock("react-native", () => ({
@@ -65,6 +67,9 @@ vi.mock("../marks/export-marks.ts", () => ({ clearExports: () => {} }));
 vi.mock("../shell/feel.ts", () => ({
   feel: (what: string) => phone.felt.push(what),
 }));
+vi.mock("../shell/screen-reader.ts", () => ({
+  isScreenReaderOn: () => phone.isScreenReaderOn,
+}));
 vi.mock("../shell/snackbar.tsx", () => ({
   showSnackbar: (snack: Snack) => {
     phone.shown.push(snack);
@@ -81,6 +86,7 @@ beforeEach(() => {
   phone.appState.clear();
   phone.shown = [];
   phone.felt = [];
+  phone.isScreenReaderOn = false;
   phone.closeSnackbar.mockClear();
 });
 
@@ -147,6 +153,10 @@ async function setup() {
     undoLabel: "Undo",
     errorMessage: (error: Error) => `Sorry: ${error.constructor.name}.`,
     notDeleted: (name: string, reason: string) => `${name} stays. ${reason}`,
+    notDeletedBoth: (first: string, second: string, reason: string) =>
+      `${first} and ${second} stay. ${reason}`,
+    notDeletedMany: (number: number, reason: string) =>
+      `${number} stay. ${reason}`,
   };
   const deleteGenre = () =>
     callServer((api) => api.genres[":id"].$delete({ param: { id: genre } }));
@@ -179,7 +189,8 @@ async function setup() {
 
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   const pass = async (ms: number) => {
-    await vi.advanceTimersByTimeAsync(ms);
+    // Not the async kind, in which a timer of 0 ms takes one.
+    vi.advanceTimersByTime(ms);
     await answered();
     // The moment in which React Query tells its pages.
     await vi.advanceTimersByTimeAsync(0);
@@ -336,6 +347,18 @@ describe("a held deletion", () => {
     expect(h.heldDeletions.msLeft(h.key)).toBe(6_000);
   });
 
+  it("waits longer while a screen reader is on, but not once the app is left", async () => {
+    const h = await setup();
+    phone.isScreenReaderOn = true;
+    h.holdGenre({ message: "Fantasy deleted" });
+    expect(h.heldDeletions.msLeft(h.key)).toBe(30_000);
+    expect(phone.shown).toMatchObject([{ undoMs: 30_000 }]);
+    await h.pass(29_999);
+    expect(h.heldDeletions.phase(h.key)).toBe("held");
+    await h.moveApp("background");
+    expect(h.sent()).toHaveLength(1);
+  });
+
   it("knows how high its row was as long as it is held", async () => {
     const h = await setup();
     h.holdGenre();
@@ -382,12 +405,68 @@ describe("leaving the app", () => {
     expect(h.isShown()).toBe(true);
     expect(phone.shown).toEqual([]);
     await h.moveApp("active");
+    await h.pass(0);
     expect(phone.shown).toEqual([
       { message: "Fantasy stays. Sorry: Unreachable.", tone: "error" },
     ]);
     await h.moveApp("background");
     await h.moveApp("active");
     expect(phone.shown).toHaveLength(1);
+  });
+
+  const lent = { errorMessage: () => "It is lent out." };
+  const offline = { errorMessage: () => "No connection." };
+  it.each([
+    [
+      "names two that failed meanwhile",
+      [
+        { name: "Dune", ...offline },
+        { name: "Emma", ...offline },
+      ],
+      "Dune and Emma stay. No connection.",
+    ],
+    [
+      "says why each of two failed meanwhile",
+      [
+        { name: "Dune", ...lent },
+        { name: "Emma", ...offline },
+      ],
+      "Dune stays. It is lent out. Emma stays. No connection.",
+    ],
+    [
+      "counts three that failed meanwhile, with each reason once",
+      [
+        { name: "Dune", ...offline },
+        { name: "Emma", ...lent },
+        { name: "Ulysses", ...offline },
+      ],
+      "3 stay. No connection. It is lent out.",
+    ],
+  ])("%s", async (_, deletions, message) => {
+    const h = await setup();
+    for (const [index, deletion] of deletions.entries()) {
+      h.holdGenre({ ...deletion, keys: [`genre:${index}`] });
+    }
+    h.failDeletions("fail");
+    await h.moveApp("background");
+    phone.felt = [];
+    await h.moveApp("active");
+    await h.pass(0);
+    expect(phone.shown).toEqual([{ message, tone: "error" }]);
+    expect(phone.felt).toEqual(["failed"]);
+  });
+
+  it("tells those together whose answers are given up on the way back", async () => {
+    const h = await setup();
+    h.failDeletions("hang");
+    h.holdGenre({ name: "Dune", keys: ["genre:1"] });
+    h.holdGenre({ name: "Emma", keys: ["genre:2"] });
+    await h.moveApp("background");
+    await h.moveApp("active");
+    await h.pass(10_000);
+    expect(phone.shown).toEqual([
+      { message: "Dune and Emma stay. Sorry: Unreachable.", tone: "error" },
+    ]);
   });
 });
 
@@ -487,6 +566,8 @@ describe("removing books", () => {
       undoLabel: "Undo",
       errorMessage: (error: Error) => error.constructor.name,
       notDeleted: (name: string, reason: string) => `${name}: ${reason}`,
+      notDeletedBoth: () => "",
+      notDeletedMany: () => "",
     };
     type Words = Parameters<typeof holdBook>[1];
     const { letters, momo } = h.books;
@@ -635,18 +716,47 @@ describe("clearing a status", () => {
   async function setupClearing() {
     const h = await setup();
     const { getMyReading } = await import("../../data/reading.ts");
-    const { clearStatus, clearingKey, dropClearing, statusKey } = await import(
-      "../reading/clear-status.ts"
-    );
+    const {
+      chooseFinished,
+      chooseStatus,
+      clearingKey,
+      dropClearing,
+      sendClearing,
+      statusKey,
+    } = await import("../reading/clear-status.ts");
+    const { refreshCopy } = await import("./refresh.ts");
     const queue = await import("../../data/queue.ts");
     const bookId = h.books.dune;
-    const current = () => getMyReading(h.db, h.admin.id, bookId)?.current;
+    const reading = () => getMyReading(h.db, h.admin.id, bookId);
+    const current = () => reading()?.current;
+    const refused = vi.fn();
     return {
       ...h,
       bookId,
       current,
       queue,
       dropClearing,
+      reading,
+      refused,
+      choose: (status: ReadingStatus) =>
+        status === "read"
+          ? chooseFinished(
+              bookId,
+              () => {
+                const date = toIsoDate(new Date());
+                queue.finishBook(h.db, h.actor, { bookId, date });
+                return null;
+              },
+              refused,
+            )
+          : chooseStatus(bookId, status, refused),
+      isCleared: (read: Parameters<typeof statusKey>[0]) =>
+        h.heldDeletions.keys().has(statusKey(read)),
+      /** The clearings that reached the server. */
+      cleared: () =>
+        h.net.reached.filter((request) =>
+          request.startsWith("DELETE /api/v1/reading"),
+        ),
       clear: () => {
         const seen = current();
         if (!seen) throw new Error("Dune has no status");
@@ -654,10 +764,16 @@ describe("clearing a status", () => {
           {
             keys: [statusKey(seen), clearingKey(bookId)],
             name: "Your status",
-            send: () => clearStatus(bookId, seen),
-            refresh: null,
+            send: () => sendClearing(bookId, seen, () => {}),
+            refresh: refreshCopy,
           },
-          { undoLabel: "", errorMessage: () => "", notDeleted: () => "" },
+          {
+            undoLabel: "",
+            errorMessage: () => "",
+            notDeleted: (name) => `${name} stays.`,
+            notDeletedBoth: () => "",
+            notDeletedMany: () => "",
+          },
         );
       },
       serverStatus: async () => {
@@ -700,6 +816,260 @@ describe("clearing a status", () => {
     });
     await h.pass(actionTimes.held);
     expect(await h.serverStatus()).toBe("abandoned");
+    expect(phone.shown).toEqual([]);
+  });
+
+  it("is not sent once the phone shows that somebody set another one", async () => {
+    const h = await setupClearing();
+    h.clear();
+    await h.admin.api.reading.books[":bookId"].$put({
+      param: { bookId: h.bookId },
+      json: { status: "abandoned", date: "2026-11-20" },
+    });
+    await h.refresh();
+    await h.passAll();
+    expect(h.cleared()).toEqual([]);
+    expect(h.current()?.status).toBe("abandoned");
+  });
+
+  it("says so when a change of the book keeps it from being cleared", async () => {
+    const h = await setupClearing();
+    h.net.fault = ({ method }) => (method === "POST" ? 500 : undefined);
+    h.queue.finishBook(h.db, h.actor, { bookId: h.bookId, date: "2026-11-20" });
+    h.clear();
+    await h.pass(actionTimes.held);
+    expect(h.cleared()).toHaveLength(1);
+    expect(phone.shown).toEqual([
+      { message: "Your status stays.", tone: "error" },
+    ]);
+  });
+
+  it("starts afresh after it, also when the connection is gone by then", async () => {
+    const h = await setupClearing();
+    const before = h.current()?.id;
+    h.clear();
+    h.net.fault = ({ method }) => (method === "DELETE" ? undefined : "fail");
+    await h.passAll();
+    expect(h.cleared()).toHaveLength(1);
+    expect(h.current()).toBeNull();
+    expect(h.choose("want")).toBe(true);
+    expect(h.refused).toHaveBeenLastCalledWith(null);
+    expect(h.current()).toMatchObject({ status: "want" });
+    expect(h.current()?.id).not.toBe(before);
+    h.net.fault = () => undefined;
+    await h.refresh();
+    expect(await h.serverStatus()).toBe("want");
+    expect(h.reading()).toMatchObject({
+      current: { status: "want" },
+      earlier: [],
+    });
+  });
+
+  it("keeps the last choice made while it is being sent", async () => {
+    const h = await setupClearing();
+    h.clear();
+    const release = Promise.withResolvers<undefined>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : undefined;
+    await h.pass(actionTimes.held);
+    expect(h.choose("reading")).toBe(false);
+    expect(h.choose("want")).toBe(false);
+    expect(h.refused).not.toHaveBeenCalled();
+    expect(h.current()?.status).toBe("reading");
+    release.resolve(undefined);
+    await answered();
+    await h.passAll();
+    expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+    expect(await h.serverStatus()).toBe("want");
+    expect(h.reading()).toMatchObject({
+      current: { status: "want" },
+      earlier: [],
+    });
+  });
+
+  it("gives that choice to the status that could not be cleared", async () => {
+    const h = await setupClearing();
+    const id = h.current()?.id;
+    h.clear();
+    h.failDeletions("hang");
+    await h.pass(actionTimes.held);
+    expect(h.choose("want")).toBe(false);
+    await h.pass(10_000);
+    expect(h.current()).toMatchObject({ id, status: "want" });
+  });
+
+  it("keeps the same status chosen again when the answer to it is lost", async () => {
+    const { waitingCount } = await import("../../data/queue-list.ts");
+    const h = await setupClearing();
+    await h.refresh();
+    h.clear();
+    const release = Promise.withResolvers<Fault>();
+    h.net.fault = ({ method }) =>
+      method === "DELETE" ? release.promise : "fail";
+    await h.pass(actionTimes.held);
+    expect(h.choose("reading")).toBe(false);
+    release.resolve("drop");
+    await answered();
+    expect(h.cleared()).toHaveLength(1);
+    expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+    expect(waitingCount(h.db)).toBe(1);
+  });
+
+  describe("of which somebody set another one meanwhile", () => {
+    const date = "2026-11-20";
+
+    /** The clearing is on its way; `begin` leads to the status it clears. */
+    async function setupOvertaken(
+      begin?: (h: Awaited<ReturnType<typeof setupClearing>>) => void,
+      other: "want" | "abandoned" = "abandoned",
+    ) {
+      const h = await setupClearing();
+      begin?.(h);
+      await h.refresh();
+      const seen = h.current();
+      h.clear();
+      await h.admin.api.reading.books[":bookId"].$put({
+        param: { bookId: h.bookId },
+        json: { status: other, date },
+      });
+      const release = Promise.withResolvers<undefined>();
+      h.net.fault = ({ method }) =>
+        method === "DELETE" ? release.promise : undefined;
+      await h.pass(actionTimes.held);
+      return {
+        ...h,
+        seen,
+        /** Lets the server answer the clearing, and then no more or as `next`. */
+        release: async (next?: Fault) => {
+          h.net.fault = ({ method }) =>
+            method === "DELETE" ? release.promise : next;
+          release.resolve(undefined);
+          await answered();
+        },
+      };
+    }
+
+    it("makes the waiting choice as soon as the phone knows that one", async () => {
+      const h = await setupOvertaken();
+      expect(h.choose("want")).toBe(false);
+      await h.release();
+      expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+      expect(h.current()).toMatchObject({ status: "want" });
+      await h.passAll();
+      expect(await h.serverStatus()).toBe("want");
+      expect(phone.shown).toEqual([]);
+    });
+
+    it("sets the cleared one again only once it no longer counts as cleared", async () => {
+      const h = await setupOvertaken();
+      const looksCleared: boolean[] = [];
+      h.refused.mockImplementation(() => {
+        const current = h.current();
+        looksCleared.push(current !== null && h.isCleared(current));
+      });
+      expect(h.choose("reading")).toBe(false);
+      await h.release();
+      expect(h.current()).toMatchObject({ status: "abandoned" });
+      expect(h.choose("reading")).toBe(false);
+      await h.passAll();
+      expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+      expect(looksCleared).toEqual([false]);
+      expect(h.current()).toMatchObject({ id: h.seen?.id, status: "reading" });
+      await h.refresh();
+      expect(await h.serverStatus()).toBe("reading");
+    });
+
+    it("lets a choice that need not wait replace one that waits", async () => {
+      const h = await setupOvertaken();
+      h.choose("reading");
+      await h.release();
+      expect(h.choose("want")).toBe(true);
+      await h.passAll();
+      expect(h.current()).toMatchObject({ status: "want" });
+      expect(h.refused).toHaveBeenCalledOnce();
+    });
+
+    it("says that it stays when the phone cannot fetch the other one", async () => {
+      const h = await setupOvertaken();
+      await h.release("hang");
+      await h.pass(10_000);
+      expect(phone.shown).toMatchObject([{ message: "Your status stays." }]);
+      expect(h.current()).toEqual(h.seen);
+      await h.pass(60_000);
+      expect(h.current()).toEqual(h.seen);
+    });
+
+    const books = {
+      "being read": undefined,
+      finished: ({ db, actor, queue, bookId }) => {
+        queue.finishBook(db, actor, { bookId, date });
+      },
+      "read again": ({ db, actor, queue, bookId }) => {
+        queue.finishBook(db, actor, { bookId, date });
+        queue.setReadingStatus(db, actor, { bookId, status: "reading", date });
+      },
+      "stopped before": ({ db, actor, queue, bookId }) => {
+        for (const status of ["abandoned", "want", "reading"] as const) {
+          queue.setReadingStatus(db, actor, { bookId, status, date });
+        }
+      },
+    } satisfies Record<string, Parameters<typeof setupOvertaken>[0]>;
+
+    it.each([
+      ["want", "being read", 0],
+      ["reading", "being read", 0],
+      ["read", "finished", 0],
+      ["read", "read again", 1],
+      ["abandoned", "read again", 1],
+      ["abandoned", "stopped before", 1],
+    ] as const)(
+      "keeps the waiting choice of %s in the queue without a connection, for a book %s",
+      async (status, book, earlierReads) => {
+        const { listRefused, waitingCount } = await import(
+          "../../data/queue-list.ts"
+        );
+        // A finished book cannot be stopped.
+        const other =
+          status === "abandoned" || book === "finished" ? "want" : "abandoned";
+        const h = await setupOvertaken(books[book], other);
+        const reads = h.reading()?.earlier;
+        expect(reads).toHaveLength(earlierReads);
+        expect(h.choose(status)).toBe(false);
+        await h.release("fail");
+        expect(h.refused).toHaveBeenCalledExactlyOnceWith(null);
+        expect(h.current()).toMatchObject({ id: h.seen?.id, status });
+        expect(h.reading()?.earlier).toEqual(reads);
+        expect(waitingCount(h.db)).toBe(1);
+
+        h.net.fault = () => undefined;
+        await h.refresh();
+        expect(listRefused(h.db)).toMatchObject([
+          { error: { code: "reading_changed" } },
+        ]);
+        expect(h.current()).toMatchObject({ status: other });
+      },
+    );
+  });
+
+  it("does not bring a cleared finish back when the book is read again", async () => {
+    const h = await setupClearing();
+    h.queue.finishBook(h.db, h.actor, { bookId: h.bookId, date: "2026-11-20" });
+    const id = h.current()?.id;
+    h.clear();
+    expect(h.choose("reading")).toBe(true);
+    expect(h.reading()).toMatchObject({
+      current: { id, status: "reading" },
+      earlier: [],
+    });
+  });
+
+  it("is taken back by choosing the same status again", async () => {
+    const h = await setupClearing();
+    h.clear();
+    expect(h.choose("reading")).toBe(true);
+    await h.passAll();
+    expect(h.cleared()).toEqual([]);
+    expect(h.current()?.status).toBe("reading");
   });
 });
 
@@ -796,6 +1166,7 @@ describe("a message at the bottom", () => {
       {
         message: "2 genres deleted",
         undoMs: actionTimes.held,
+        undoMsLeft: expect.any(Function),
         action: { label: "Undo", onPress: expect.any(Function) },
       },
     ]);
@@ -804,6 +1175,25 @@ describe("a message at the bottom", () => {
     expect(phone.felt).toEqual(["press", "press"]);
     await h.passAll();
     expect(h.sent()).toEqual([]);
+  });
+
+  it("knows what is left of it, also after the Control Centre", async () => {
+    const h = await setup();
+    h.holdGenre({ message: "Fantasy deleted" });
+    await h.moveApp("inactive");
+    await h.pass(4_000);
+    await h.moveApp("active");
+    expect(phone.shown[0]?.undoMsLeft?.()).toBe(6_000);
+  });
+
+  it("closes when all of it was taken back elsewhere", async () => {
+    const h = await setup();
+    h.holdGenre({ keys: [h.key, "genre:other"], message: "2 genres deleted" });
+    h.holdBook(h.books.letters);
+    h.heldDeletions.undo(`book:${h.books.letters}`);
+    expect(phone.closeSnackbar).not.toHaveBeenCalled();
+    h.heldDeletions.undo("genre:other");
+    expect(phone.closeSnackbar).toHaveBeenCalledOnce();
   });
 
   it("closes the moment the deletion is sent, also for a screen reader", async () => {

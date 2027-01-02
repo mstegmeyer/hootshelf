@@ -5,6 +5,8 @@ export type Held = {
   keys: readonly string[];
   /** What the things are a part of, whose undo brings them back as well. */
   within?: string;
+  /** How long it waits, unless it is as long as usual. */
+  waitMs?: number;
   /** `leaving` when the page is being left, which a request has to outlive. */
   send(options: { leaving: boolean }): Promise<unknown>;
   failed(error: Error): void;
@@ -91,7 +93,10 @@ export function createHeldStore(clock: Clock) {
         isSent: false,
         answered: null,
       };
-      entry.timer = clock.set(() => sendOnce(entry, false), actionTimes.held);
+      entry.timer = clock.set(
+        () => sendOnce(entry, false),
+        held.waitMs ?? actionTimes.held,
+      );
       entries.add(entry);
       entriesChanged();
       return true;

@@ -8,7 +8,11 @@ const loans = {
   lendBook: "Lend a book",
   addBorrowed: "Add a borrowed book",
   add: "Add",
-  sections: { lent: "Lent out", borrowed: "Borrowed", returned: "Returned" },
+  sections: {
+    lent: "Lent out",
+    borrowed: "Borrowed",
+    returned: "Returned",
+  },
   showReturned: "Returned loans",
   empty: {
     lent: "Nothing is lent out.",
@@ -39,13 +43,12 @@ const loans = {
   borrowedFromName: "Borrowed from {{name}}",
   fromName: "From {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "No location",
+  noLocation: "Without a place",
   loadMore: "Load more",
   markReturned: "Mark returned",
   returned: "Returned",
   itsBack: "It's back",
   givenBack: "Given back",
-  markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",
     returnedOn: "Returned on",

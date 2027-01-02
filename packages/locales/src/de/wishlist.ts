@@ -14,7 +14,6 @@ export default {
     createFailed: "Der Link ließ sich nicht erstellen. Versuch es noch einmal.",
     copyLink: "Link kopieren",
     copyText: "Als Text kopieren",
-    sendLink: "Link senden",
     sendText: "Als Text senden",
     message: "Meine Wunschliste: {{url}}",
     linkCopied: "Link kopiert",
@@ -24,14 +23,12 @@ export default {
     textNotCopied:
       "Die Liste ließ sich nicht kopieren. Sie ist markiert, kopiere sie selbst.",
     notLoaded: "Der Link ließ sich nicht laden.",
-    offline:
-      "Du bist offline. Verbinde dich mit dem Server, um den Link zu sehen oder zu ändern.",
     switchedOff: "Link abgeschaltet",
     goingOff: "Dein Link wird gleich abgeschaltet",
     notSwitchedOff:
       "Der Link zu deiner Wunschliste konnte nicht abgeschaltet werden. {{reason}}",
     linksOff:
-      "Links auf Wunschlisten sind hier abgeschaltet. Du kannst deine Liste weiterhin als Text verschicken, und dein Haushalt sieht sie auf der Seite „Haushalt“.",
+      "Links auf Wunschlisten sind hier abgeschaltet. Du kannst deine Liste weiterhin als Text verschicken, und dein Haushalt sieht sie in Hootshelf.",
   },
   newLink: {
     title: "Neuen Link erstellen?",
@@ -42,6 +39,16 @@ export default {
     title: "Link abschalten?",
     text: "Darüber kann niemand mehr deine Wunschliste öffnen. Vergebene Bücher bleiben für euren Haushalt vergeben.",
     action: "Link abschalten",
+  },
+  preview: {
+    open: "Für alle mit dem Link offen",
+    openHint: "Sie brauchen kein Konto.",
+    surprise:
+      "Du siehst nicht, was andere markiert haben. Öffne den Link am besten nicht selbst.",
+    between: "Was vergeben ist, bleibt unter den anderen.",
+    closed: "Jetzt kann es niemand öffnen.",
+    find: "Such dir ein Buch zum Wünschen",
+    menu: "Mehr zur Wunschliste",
   },
   mark: {
     take: "Das schenke ich",

@@ -46,6 +46,7 @@ const transcripts = {
     "If it has a transcript, that is removed too, unless the new files bring one.",
   search: "Search in audiobook",
   searchField: "A line you remember",
+  searchLine: "Search for a line",
   searchAll: "Search in audiobooks",
   inAudiobooks: "In audiobooks",
   showAll: "Show all",

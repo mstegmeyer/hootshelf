@@ -16,7 +16,7 @@ export default {
   timeOf: "{{time}} de {{total}}",
   percent: "{{percent}}\u00a0%",
   notInLibrary: "No está en la biblioteca",
-  borrowedFrom: "Tomado prestado de {{name}}",
+  borrowedFrom: "Prestado por {{name}}",
   showAll: "Mostrar todo",
   showLess: "Mostrar menos",
   loadMore: "Cargar más",
@@ -190,6 +190,7 @@ export default {
     total_other: "{{count}} libros a mano",
     borrowed: "Tomado prestado",
     empty: "No tienes a mano ningún libro de tu lista.",
+    menu: "Opciones de {{title}}",
   },
   wishlist: {
     title: "Lista de deseos",

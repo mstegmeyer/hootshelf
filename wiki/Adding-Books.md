@@ -26,7 +26,7 @@ from Google Books if you set an API key (see
 - On a phone, share a page or link from a browser or a shop's app to Hootshelf.
   It looks for the book's ISBN or title there and offers to add the book, to
   "Want to read" unless you choose otherwise.
-- An unknown ISBN scanned offline waits on a "To add" list in the phone app
+- An unknown ISBN scanned offline waits under "Scans to add" in the phone app
   until the server can be reached.
 - To add an e-book or audiobook (the latter on the web), choose its file first,
   then search for the book or enter it; it is added with the file. See

@@ -1,4 +1,4 @@
-// The Loans screen's lists from the local copy, equal to GET /loans/lent,
+// The lists of loans from the local copy, equal to GET /loans/lent,
 // /loans/borrowed and /loans/returned. The rules mirror
 // apps/server/src/features/loans/service.ts.
 
@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   notInArray,
   or,
   type SQL,
@@ -26,13 +27,13 @@ type LoanPage = InferResponseType<Api["loans"]["lent"]["$get"], 200>;
 export type LoanItem = LoanPage["items"][number];
 export type LoanList = "lent" | "borrowed" | "returned";
 
-function inList(list: LoanList, kept: string[]): SQL | undefined {
+function inList(list: LoanList, kept: readonly string[]): SQL | undefined {
   if (list === "returned") {
-    return and(isNotNull(loan.endedOn), notInArray(loan.id, kept));
+    return and(isNotNull(loan.endedOn), notInArray(loan.id, [...kept]));
   }
   return and(
     eq(loan.direction, list),
-    or(isNull(loan.endedOn), inArray(loan.id, kept)),
+    or(isNull(loan.endedOn), inArray(loan.id, [...kept])),
   );
 }
 
@@ -42,15 +43,21 @@ const overdueRank = (today = "") =>
 
 /**
  * Active lent or borrowed loans, or finished loans of both directions, most
- * recently returned first; `copyId` keeps one copy's loans. With `today`,
- * active loans that are overdue come first, the longest overdue first, and
- * the others follow newest first. The loans in `kept` stay where they were
- * before they were returned.
+ * recently returned first; `copyId`, `bookId` and `contactId` keep the loans
+ * of one copy, book or person. With `today`, active loans that are overdue
+ * come first, the longest overdue first, and the others follow newest first.
+ * The loans in `kept` stay where they were before they were returned.
  */
 export function listLoans(
   db: LocalDb,
   list: LoanList,
-  query: { copyId?: string; today?: string; kept?: string[] } = {},
+  query: {
+    copyId?: string;
+    bookId?: string;
+    contactId?: string;
+    today?: string;
+    kept?: readonly string[];
+  } = {},
 ): Omit<LoanPage, "nextCursor"> {
   const rank = overdueRank(query.today);
   const order =
@@ -89,6 +96,8 @@ export function listLoans(
       and(
         inList(list, query.kept ?? []),
         query.copyId ? eq(loan.copyId, query.copyId) : undefined,
+        query.bookId ? eq(loan.bookId, query.bookId) : undefined,
+        query.contactId ? eq(loan.contactId, query.contactId) : undefined,
       ),
     )
     .orderBy(...order)
@@ -118,3 +127,20 @@ export function listLoans(
   }));
   return { items, total: items.length };
 }
+
+/** The lent books that were due back before `today`. */
+export const lateBookIds = (db: LocalDb, today: string): Set<string> =>
+  new Set(
+    db
+      .select({ bookId: loan.bookId })
+      .from(loan)
+      .where(
+        and(
+          eq(loan.direction, "lent"),
+          isNull(loan.endedOn),
+          lt(loan.dueOn, today),
+        ),
+      )
+      .all()
+      .map(({ bookId }) => bookId),
+  );

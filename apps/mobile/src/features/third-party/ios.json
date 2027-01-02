@@ -70,6 +70,10 @@
         "url": "https://www.npmjs.com/package/expo-camera"
       },
       {
+        "name": "expo-clipboard",
+        "url": "https://www.npmjs.com/package/expo-clipboard"
+      },
+      {
         "name": "expo-constants",
         "url": "https://www.npmjs.com/package/expo-constants"
       },

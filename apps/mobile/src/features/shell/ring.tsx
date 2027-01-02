@@ -88,9 +88,28 @@ export function Ring({
  * has no library for vector drawings, so each side of the circle is a window
  * into which half a circle turns, first the right one, then the left.
  */
-function Arc({ share, color }: { share: SharedValue<number>; color: string }) {
-  // Two neighbouring borders are half a circle that begins an eighth before the top.
-  const half = { borderTopColor: color, borderRightColor: color };
+export function Arc({
+  share,
+  color,
+  size = ringSize,
+  line = 2,
+}: {
+  share: SharedValue<number>;
+  color: string;
+  size?: number;
+  /** How thick it is drawn. */
+  line?: number;
+}) {
+  const window = { width: size / 2, height: size };
+  const half = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    borderWidth: line,
+    // Two neighbouring borders are half a circle that begins an eighth before the top.
+    borderTopColor: color,
+    borderRightColor: color,
+  };
   // A half that is turned away ends right at the edge of its window, where
   // Android lets its ends shine through.
   const right = useAnimatedStyle(() => ({
@@ -103,10 +122,12 @@ function Arc({ share, color }: { share: SharedValue<number>; color: string }) {
   }));
   return (
     <>
-      <View style={[styles.window, styles.rightWindow]}>
-        <Animated.View style={[styles.circle, styles.inRight, half, right]} />
+      <View style={[styles.window, window, { left: size / 2 }]}>
+        <Animated.View
+          style={[styles.circle, half, { left: -size / 2 }, right]}
+        />
       </View>
-      <View style={styles.window}>
+      <View style={[styles.window, window]}>
         <Animated.View style={[styles.circle, half, left]} />
       </View>
     </>
@@ -120,24 +141,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  window: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: ringSize / 2,
-    height: ringSize,
-    overflow: "hidden",
-  },
-  rightWindow: { left: ringSize / 2 },
+  window: { position: "absolute", top: 0, left: 0, overflow: "hidden" },
   circle: {
     position: "absolute",
     top: 0,
     left: 0,
-    width: ringSize,
-    height: ringSize,
-    borderWidth: 2,
     borderColor: "transparent",
-    borderRadius: ringSize / 2,
   },
-  inRight: { left: -ringSize / 2 },
 });

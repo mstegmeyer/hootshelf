@@ -40,10 +40,6 @@ export default {
     waiting_other:
       "{{count}} offline gescannte Bücher warten darauf, hinzugefügt zu werden.",
     show: "Anzeigen",
-    intro:
-      "Diese Bücher wurden gescannt, während der Server nicht erreichbar war. Bestätige jedes mit dem, was die Kataloge wissen, oder verwirf es.",
-    empty: "Nichts mehr übrig. Jedes Buch wurde hinzugefügt oder verworfen.",
-    confirm: "Bestätigen",
     discard: "Verwerfen",
     scannedToday: "Heute um {{time}} gescannt",
     scannedOn: "Gescannt am {{date}}",

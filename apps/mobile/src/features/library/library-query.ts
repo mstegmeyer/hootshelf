@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { LibraryQuery } from "../../data/library.ts";
 import { onSessionReset } from "../session/session.ts";
+import { showCovers } from "./library-view.ts";
 
 // The Library's search, filters and sort, shared with its sort-and-filter
 // sheet, which is a screen of its own. They last until the app is closed.
@@ -36,28 +37,34 @@ export function changeLibraryQuery(changes: Partial<LibraryQuery>) {
   for (const listener of listeners) listener();
 }
 
+/** On Covers, because Shelves shows everything whatever the filters say. */
+function showOnly(filter: Partial<LibraryQuery>) {
+  query = {};
+  changeLibraryQuery(filter);
+  showCovers();
+}
+
 /**
  * Only the series's books, by number, as a book's series line on the web
  * opens the Library: without the search, filters and sort set before.
  */
 export function showSeriesInLibrary(seriesId: string) {
-  query = {};
-  changeLibraryQuery({ series: seriesId });
+  showOnly({ series: seriesId });
+}
+
+/** Only the books of a genre, as `showSeriesInLibrary` does a series. */
+export function showGenreInLibrary(genreId: string) {
+  showOnly({ genre: genreId });
 }
 
 /** Only the books a narrator reads, as `showSeriesInLibrary` does a series. */
 export function showNarratorInLibrary(narrator: string) {
-  query = {};
-  changeLibraryQuery({ narrator });
+  showOnly({ narrator });
 }
 
-/**
- * Only the books of a place and of the places inside it, as its row on
- * Locations opens the Library: without the search, filters and sort set before.
- */
-export function showPlaceInLibrary(locationId: string) {
-  query = {};
-  changeLibraryQuery({ locationId });
+/** A filter for a genre that is deleted would leave no book and have no name. */
+export function forgetGenre(genreId: string) {
+  if (query.genre === genreId) changeLibraryQuery({ genre: undefined });
 }
 
 export const filterKeys = [
@@ -67,8 +74,26 @@ export const filterKeys = [
   "format",
   "series",
   "narrator",
+  "availability",
 ] as const;
 export type FilterKey = (typeof filterKeys)[number];
+
+/** The filters with a chip of their own above the books. */
+export const quickChips: readonly { key: FilterKey; value: string }[] = [
+  { key: "reading", value: "none" },
+  { key: "format", value: "print" },
+  { key: "format", value: "ebook" },
+  { key: "format", value: "audiobook" },
+  { key: "availability", value: "lent" },
+];
+
+export const isQuickChip = (key: FilterKey, value: string | undefined) =>
+  quickChips.some((chip) => chip.key === key && chip.value === value);
+
+/** Sets a filter, or takes it away when it has this value already. */
+export function toggleFilter(key: FilterKey, value: string) {
+  changeLibraryQuery({ [key]: query[key] === value ? undefined : value });
+}
 
 export const filterCount = (q: LibraryQuery) =>
   filterKeys.filter((key) => q[key]).length;
@@ -79,9 +104,6 @@ export function clearFilters() {
     Object.fromEntries(filterKeys.map((key) => [key, undefined])),
   );
 }
-
-export const hasSearchOrFilters = (q: LibraryQuery) =>
-  Boolean(q.q?.trim() || q.sort || filterCount(q));
 
 const sorts = ["added", "title", "author"] as const;
 export type Sort = (typeof sorts)[number] | "series";
@@ -100,9 +122,9 @@ export function chooseSort(sort: Sort) {
 }
 export const formats = ["print", "ebook", "audiobook"] as const;
 export const readingFilters = [
-  "want",
+  "none",
   "reading",
   "read",
+  "want",
   "abandoned",
-  "none",
 ] as const;

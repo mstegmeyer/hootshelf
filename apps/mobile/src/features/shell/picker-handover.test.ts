@@ -3,6 +3,7 @@ import {
   cancelPick,
   type PickRequest,
   pickRequest,
+  placesToPick,
   startPick,
   takePick,
 } from "./picker-handover.ts";
@@ -41,5 +42,28 @@ describe("picker handover", () => {
     cancelPick(undefined);
 
     expect(takePick(token)).toBeUndefined();
+  });
+});
+
+describe("the places to pick from", () => {
+  const places = [
+    { id: "living", parentId: null, name: "Living room" },
+    { id: "shelf", parentId: "living", name: "Big shelf" },
+    { id: "board", parentId: "shelf", name: "Top board" },
+    { id: "study", parentId: null, name: "Study" },
+  ];
+  const ids = (request: Parameters<typeof placesToPick>[1]) =>
+    placesToPick(places, request).map(({ id }) => id);
+
+  it("are all of them", () => {
+    expect(ids({})).toEqual(["living", "shelf", "board", "study"]);
+  });
+
+  it("are not the excluded one and what is inside it", () => {
+    expect(ids({ exclude: "shelf" })).toEqual(["living", "study"]);
+  });
+
+  it("are only those of a check, in the order of the places", () => {
+    expect(ids({ within: ["board", "shelf"] })).toEqual(["shelf", "board"]);
   });
 });

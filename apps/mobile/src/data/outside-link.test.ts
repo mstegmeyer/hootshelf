@@ -7,7 +7,7 @@ describe("outsideLinkHref", () => {
     ["hootshelf:///", "/"],
     ["hootshelf://", "/"],
     ["hootshelf://scan", "/scan"],
-    ["hootshelf://reading/books/0f3c-1a", "/reading/books/0f3c-1a"],
+    ["hootshelf://reading/books/0f3c-1a", "/books/0f3c-1a"],
     [
       fileRouteUrl("player", { bookId: "b2", fileId: "f2" }),
       "/player?bookId=b2&fileId=f2",
@@ -37,7 +37,11 @@ describe("outsideLinkHref", () => {
     "hootshelf://%72eset-password?id=1",
     "hootshelf://reading/books/%2e%2e%2f%2e%2e%2freset-password",
     "hootshelf://reading",
+    "hootshelf://statistics",
     "hootshelf://users",
+    "hootshelf://you",
+    "hootshelf://you/password",
+    "hootshelf://account",
     "hootshelf://constructor",
     "https://example.com/scan",
   ])("refuses %s", (url) => {

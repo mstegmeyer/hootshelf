@@ -35,7 +35,7 @@ export default {
   locationCount_one: "{{count}} luogo",
   locationCount_other: "{{count}} luoghi",
   contentsBoth: "{{books}} e {{locations}}",
-  noLocation: "Nessun luogo",
+  noLocation: "Senza luogo",
   moveBooks: "Sposta tutti i libri…",
   moveBooksTitle: "Sposta i libri da {{name}}",
   moveBooksTo: "Sposta in",

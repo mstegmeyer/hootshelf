@@ -79,7 +79,8 @@ const config: ExpoConfig = {
     // about that much of it, cuts nothing off.
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
-      backgroundColor: lightColors.accent,
+      // The green of the picture, which a launcher may shift.
+      backgroundColor: "#1f6b52",
     },
     // The camera and the photo picker need no storage permission, and
     // nothing records sound.

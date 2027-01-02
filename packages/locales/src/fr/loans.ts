@@ -10,7 +10,11 @@ export default {
   lendBook: "Prêter un livre",
   addBorrowed: "Ajouter un livre emprunté",
   add: "Ajouter",
-  sections: { lent: "Prêtés", borrowed: "Empruntés", returned: "Rendus" },
+  sections: {
+    lent: "Prêtés",
+    borrowed: "Empruntés",
+    returned: "Rendus",
+  },
   showReturned: "Livres rendus",
   empty: {
     lent: "Aucun livre n’est prêté.",
@@ -41,13 +45,12 @@ export default {
   borrowedFromName: "Emprunté à {{name}}",
   fromName: "Prêté par {{name}}",
   period: "{{start}} – {{end}}",
-  noLocation: "Sans emplacement",
+  noLocation: "Sans lieu",
   loadMore: "Charger plus",
   markReturned: "Marquer comme rendu",
   returned: "Rendu",
   itsBack: "De retour",
   givenBack: "Je l’ai rendu",
-  markReturnedShort: "Rendu",
   return: {
     title: "Marquer comme rendu",
     returnedOn: "Rendu le",

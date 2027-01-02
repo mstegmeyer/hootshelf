@@ -1,0 +1,28 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  latest: "Zuletzt gewählt",
+  all: "Alle Orte",
+  addNamed: "„{{name}}“ hinzufügen",
+  moveTo: "Verschieben nach …",
+  standsIn: "{{title}} steht in {{place}}",
+  standsInMany_one: "{{count}} Buch steht in {{place}}",
+  standsInMany_other: "{{count}} Bücher stehen in {{place}}",
+  noPlaceNow: "{{title}} hat jetzt keinen Ort",
+  noPlaceNowMany_one: "{{count}} Buch hat jetzt keinen Ort",
+  noPlaceNowMany_other: "{{count}} Bücher haben jetzt keinen Ort",
+  rename: "Umbenennen",
+  moveShelf: "Dieses Regal verschieben nach …",
+  moveRoom: "Diesen Raum verschieben nach …",
+  moveAll_one: "{{count}} Buch verschieben …",
+  moveAll_other: "Alle {{count}} Bücher verschieben …",
+  delete: "Löschen",
+  addShelf: "Regal hinzufügen",
+  addRoom: "Raum hinzufügen",
+  add: "Hinzufügen",
+  deleteBooks_one: "Wohin soll sein {{count}} Buch?",
+  deleteBooks_other: "Wohin sollen seine {{count}} Bücher?",
+  ownRoom: "Als eigener Raum",
+  placeGone: "Der bisherige Platz wurde gelöscht.",
+  notEmpty: "Inzwischen wurde etwas hineingestellt, deshalb bleibt er.",
+} satisfies Translation<"places">;

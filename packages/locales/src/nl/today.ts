@@ -1,0 +1,67 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  badge_one: "Vandaag, {{count}} ding wacht op je",
+  badge_other: "Vandaag, {{count}} dingen wachten op je",
+  offline:
+    "Je server is niet bereikbaar. Wat je doet, wordt op deze telefoon bewaard.",
+  waiting_one:
+    "{{count}} wijziging wacht op deze telefoon. Die gaat weg als je thuis bent.",
+  waiting_other:
+    "{{count}} wijzigingen wachten op deze telefoon. Die gaan weg als je thuis bent.",
+  pagesToGo_one: "nog {{value}} pagina",
+  pagesToGo_other: "nog {{value}} pagina’s",
+  timeToGo: "nog {{time}}",
+  listen: "Luisteren",
+  read: "Lezen",
+  logPages: "Pagina’s noteren",
+  finished: "Ik heb het uit",
+  books: "Boeken die je leest",
+  position: "{{title}}, {{at}} van {{count}}",
+  count: "{{at}} van {{count}}",
+  none: {
+    title: "Er ligt geen boek open",
+    text: "Kies het volgende uit wat je wilt lezen.",
+    choose: "Kies een boek",
+    add: "Boek toevoegen",
+  },
+  needs: {
+    title: "Wacht op je",
+    stillHas: "{{name}} heeft {{title}} nog",
+    youStillHave: "Je hebt {{title}} van {{name}} nog",
+    lentOn: "Uitgeleend op {{since}}, terug op {{due}}",
+    borrowedOn: "Geleend op {{since}}, terug op {{due}}",
+    moreTime: "Meer tijd",
+    hasMore: "{{name}} heeft meer tijd",
+    youHaveMore: "Je hebt meer tijd",
+    dueBack: "{{title}} moet op {{date}} terug zijn",
+    oneWeek: "Een week langer",
+    twoWeeks: "Twee weken langer",
+    fourWeeks: "Vier weken langer",
+    activity_one: "{{count}} ding om te bekijken",
+    activity_other: "{{count}} dingen om te bekijken",
+  },
+  goal: {
+    pagesLeft_one: "{{value}} pagina tot je doel",
+    pagesLeft_other: "{{value}} pagina’s tot je doel",
+    booksLeft_one: "{{value}} boek tot je doel",
+    booksLeft_other: "{{value}} boeken tot je doel",
+    read: "Je hebt er {{current}} van {{target}} gelezen.",
+    lastDay: "Het jaar eindigt vannacht.",
+    reached: "Je hebt je doel gehaald",
+    pagesOver:
+      "{{value}} pagina’s dit jaar, {{over}} meer dan je van plan was.",
+    booksOver: "{{value}} boeken dit jaar, {{over}} meer dan je van plan was.",
+    pagesEven: "{{value}} pagina’s dit jaar, precies wat je van plan was.",
+    booksEven: "{{value}} boeken dit jaar, precies wat je van plan was.",
+  },
+  house: {
+    finished: "{{name}} heeft {{title}} {{when}} uitgelezen",
+    started: "{{name}} is {{when}} begonnen in {{title}}",
+    abandoned: "{{name}} is {{when}} gestopt met {{title}}",
+    added: "{{name}} heeft {{title}} {{when}} toegevoegd",
+    addedMany: "{{name}} heeft {{when}} {{count}} boeken toegevoegd",
+    onWeekday: "op {{day}}",
+    onDate: "op {{day}}",
+  },
+} satisfies Translation<"today">;

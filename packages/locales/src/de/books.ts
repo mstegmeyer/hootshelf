@@ -163,6 +163,8 @@ export default {
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",
+    staysMeanwhile:
+      "Es wird gerade ein E-Book hinzugefügt. Bis das fertig ist, bleibt das Buch in der Bibliothek.",
     name: "E-Book · {{format}}",
   },
   same: {
@@ -231,7 +233,7 @@ export default {
       other: "Andere",
     },
     format: "Ausgabe",
-    noLocation: "Kein Ort",
+    noLocation: "Ohne Ort",
     onShelf: "Im Regal",
     lentTo: "Verliehen an {{name}} seit {{date}}",
     since: "{{name}} · seit {{date}}",

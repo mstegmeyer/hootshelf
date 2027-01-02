@@ -3,6 +3,7 @@ import { createTestApp } from "@hootshelf/server/test";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { recordDownload } from "../../data/downloads.ts";
+import { playerSettings } from "../../data/player-settings.ts";
 import { positionToOpen } from "../../data/positions.ts";
 import { getMyReading } from "../../data/reading.ts";
 import {
@@ -1446,4 +1447,45 @@ test("a book stopped by hand, or at the end of a chapter, does not start by shak
   h.reach(60_000);
   expect(player.getPlayerSession()).toMatchObject({ playing: false });
   expect(phone.shake).toBeNull();
+});
+
+test("five minutes are added to a sleep timer by the clock, which then fades at its new end", async () => {
+  const h = await sleeping(10_000, 15);
+  const { sleep } = player.getPlayerSession() ?? {};
+  const until = sleep?.kind === "time" ? sleep.until : 0;
+  player.addSleepMinutes(5);
+  expect(player.getPlayerSession()).toMatchObject({
+    sleep: { kind: "time", until: until + 5 * minute },
+    sleepSpan: 20 * minute,
+  });
+  h.runDown(12_000, 20_000);
+  expect(volume()).toBe(1);
+  h.runDown(5000, 25_000);
+  expect(volume()).toBeLessThan(1);
+});
+
+test("shaking after more minutes gives back the length that was chosen", async () => {
+  await sleeping(10_000, 15);
+  changePlayerSettings({ shake: true });
+  player.addSleepMinutes(5);
+  phone.shake?.();
+  expect(player.getPlayerSession()).toMatchObject({
+    sleep: { kind: "time", until: Date.now() + 15 * minute },
+    sleepSpan: 15 * minute,
+  });
+});
+
+test("no minutes are added to a sleep timer by the chapter", async () => {
+  await sleeping(10_000, "chapter");
+  const { sleep } = player.getPlayerSession() ?? {};
+  player.addSleepMinutes(5);
+  expect(player.getPlayerSession()?.sleep).toBe(sleep);
+});
+
+test("a speed that is still being chosen sounds at once and is not saved", async () => {
+  await sleeping(10_000, "chapter");
+  player.previewRate(1.5);
+  expect(phone.engine.setRate).toHaveBeenLastCalledWith(1.5);
+  expect(player.getPlayerSession()).toMatchObject({ rate: 1.5 });
+  expect(playerSettings(phone.db).rate).toBe(1);
 });

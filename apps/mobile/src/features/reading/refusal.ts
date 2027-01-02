@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { RefusalCode } from "../../data/queue.ts";
 import { useFormat } from "../../format.ts";
-import { showSnackbar } from "../shell/snackbar.tsx";
-import { saveChange } from "../sync/save-change.ts";
 
 /**
  * Why the phone refused a reading change. `pageCount` and `duration` are the
@@ -33,17 +31,6 @@ export function useReadingRefusal() {
         return t("refused.invalid");
       default:
         return t("common:errors.generic");
-    }
-  };
-}
-
-/** Saves a reading change made by a list's button, which has no room to say why the phone refused it. */
-export function useSaveFromList() {
-  const refusalMessage = useReadingRefusal();
-  return (change: Parameters<typeof saveChange>[0]) => {
-    const refused = saveChange(change);
-    if (refused) {
-      showSnackbar({ message: refusalMessage(refused), tone: "error" });
     }
   };
 }

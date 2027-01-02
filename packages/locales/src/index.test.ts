@@ -9,15 +9,17 @@ const languageCodes = Object.keys(languages) as Language[];
 const mobileOnlyNamespaces = [
   "connect",
   "downloads",
-  "more",
-  "notifications",
+  "phone-people",
+  "places",
   "scan",
   "server",
   "share",
   "shelf-check",
   "shortcuts",
   "sync",
+  "today",
   "widget",
+  "you",
 ] as const;
 
 type TranslationTree = { [key: string]: string | TranslationTree };
@@ -210,7 +212,7 @@ describe("translation integrity", () => {
   it.each(languageCodes)(
     "opens the privacy policy in German or English in %s",
     (language) => {
-      expect(resources[language].more.privacyPolicy.url).toBe(
+      expect(resources[language].you.privacyPolicy.url).toBe(
         language === "de"
           ? "https://hootshelf.com/de/datenschutz/"
           : "https://hootshelf.com/privacy/",
@@ -260,4 +262,11 @@ describe("translation integrity", () => {
       "nested.books_other: expected {{count}}, {{year}} but found {{count}}",
     ]);
   });
+});
+
+it("the phone's own texts say place, not location", () => {
+  const english = resources.en;
+  for (const ns of mobileOnlyNamespaces) {
+    expect(JSON.stringify(Object.values(english[ns]))).not.toContain("ocation");
+  }
 });

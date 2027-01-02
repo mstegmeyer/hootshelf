@@ -28,7 +28,9 @@ import { AlertText, useAnnounce } from "../shell/announce.tsx";
 import { feel } from "../shell/feel.ts";
 import { SecondaryButton, TextButton } from "../shell/form-controls.tsx";
 import { Problem } from "../shell/problem.tsx";
+import { useHeld } from "../sync/held.ts";
 import { refresh, useServerReachable } from "../sync/refresh.ts";
+import { openActivity } from "../you/open-you.ts";
 import { FoundCard } from "./found-card.tsx";
 import { KeepForLater, KnownOffline } from "./offline-isbn.tsx";
 import {
@@ -61,7 +63,8 @@ export function ScanScreen() {
   const reachable = useServerReachable();
   const errorMessage = useErrorMessage();
   const { count, message } = useAdded();
-  const waiting = useLocalData(toAddCount);
+  const { has } = useHeld();
+  const waiting = useLocalData((db) => toAddCount(db, has));
   const scanner = useScanner();
   const { camera } = scanner;
   const [notIsbn, setNotIsbn] = useState(false);
@@ -157,10 +160,7 @@ export function ScanScreen() {
       <Text style={[styles.muted, styles.waitingText]}>
         {t("toAdd.waiting", { count: waiting })}
       </Text>
-      <TextButton
-        label={t("toAdd.show")}
-        onPress={() => router.push("/to-add")}
-      />
+      <TextButton label={t("toAdd.show")} onPress={openActivity} />
     </View>
   );
   const code = errorCode(lookup.error);

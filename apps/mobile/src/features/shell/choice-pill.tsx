@@ -51,6 +51,7 @@ const themedStyles = themed((colors) =>
     pill: {
       minHeight: 44,
       paddingHorizontal: 16,
+      paddingVertical: 4,
       borderWidth: 1,
       borderColor: colors.control,
       borderRadius: 22,
@@ -63,6 +64,6 @@ const themedStyles = themed((colors) =>
     selected: { borderColor: colors.ink, backgroundColor: colors.ink },
     pressed: { backgroundColor: colors.ground },
     plus: { width: 14, height: 14 },
-    label: { fontSize: 15, fontWeight: "500" },
+    label: { flexShrink: 1, fontSize: 15, fontWeight: "500" },
   }),
 );

@@ -1,8 +1,9 @@
+import { Stack, usePathname } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
-import { hasHousehold, rememberHousehold } from "../../data/household.ts";
+import { StatusBar, View } from "react-native";
+import { todayNeeds } from "../../data/today.ts";
 import { useLoanReminders } from "../../features/loans/reminders.ts";
 import {
   hasTabBarAccessory,
@@ -14,15 +15,45 @@ import {
   usePlayerSession,
 } from "../../features/player/player-session.ts";
 import { useQuickActionNavigation } from "../../features/quick-actions/quick-actions.ts";
+import { isPageOfTab, noteTab } from "../../features/shell/chosen-book.ts";
+import { useIsStatusBarLight } from "../../features/shell/status-bar.ts";
+import { useHeld } from "../../features/sync/held.ts";
 import { useRefreshTriggers } from "../../features/sync/refresh.ts";
 import { useStatus } from "../../features/sync/status.ts";
-import { localDb } from "../../local-db.ts";
-import { useColors } from "../../use-colors.ts";
+import { useColors, useIsDark } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { useToday } from "../../use-today.ts";
+
+/** A component of its own, so that no navigation redraws the tabs. */
+function NoteTab() {
+  const pathname = usePathname();
+  useEffect(() => noteTab(pathname), [pathname]);
+  return null;
+}
+
+/** Of its own too, so that a change of the status bar does not redraw the tabs. */
+function StatusBarText() {
+  const isDark = useIsDark();
+  const isWanted = useIsStatusBarLight();
+  // A page under a sheet counts as left, and is still seen.
+  const isSeen = isPageOfTab(usePathname());
+  const [isLight, setLight] = useState(isWanted);
+  if (isSeen && isLight !== isWanted) setLight(isWanted);
+  return (
+    <>
+      <Stack.Screen
+        options={{ statusBarStyle: isLight || isDark ? "light" : "dark" }}
+      />
+      {process.env.EXPO_OS === "android" && isLight && (
+        <StatusBar barStyle="light-content" />
+      )}
+    </>
+  );
+}
 
 export default function TabsLayout() {
   const colors = useColors();
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common", "people", "today"]);
   useRefreshTriggers();
   useQuickActionNavigation();
   useLoanReminders();
@@ -31,23 +62,24 @@ export default function TabsLayout() {
     void restorePlayer();
   }, []);
   const playing = usePlayerSession() !== null;
-  const household = useLocalData(hasHousehold);
   const { lines, badgeColor } = useStatus();
-  // More lists Household from the last known answer until the members have
-  // arrived.
-  useEffect(() => {
-    if (household !== null) rememberHousehold(localDb, household);
-  }, [household]);
-
+  const today = useToday();
+  const { has } = useHeld();
+  const needs = useLocalData((db) => todayNeeds(db, today, has).length);
   return (
     <View style={{ flex: 1 }}>
+      <NoteTab />
+      <StatusBarText />
       <NativeTabs
         tintColor={colors.accent}
         indicatorColor={colors.accentTint}
         labelVisibilityMode="labeled"
-        badgeBackgroundColor={badgeColor}
+        // One colour for every badge: while something needs you, More's dot
+        // takes it too.
+        badgeBackgroundColor={needs > 0 ? colors.amber : badgeColor}
+        badgeTextColor={colors.onAmber}
         backgroundColor={
-          process.env.EXPO_OS === "android" ? colors.ground : undefined
+          process.env.EXPO_OS === "android" ? colors.raised : undefined
         }
       >
         {hasTabBarAccessory && playing && (
@@ -55,7 +87,25 @@ export default function TabsLayout() {
             <MiniPlayerRow />
           </NativeTabs.BottomAccessory>
         )}
-        <NativeTabs.Trigger name="(library)">
+        <NativeTabs.Trigger
+          name="(today)"
+          // The badge alone says nothing to a screen reader.
+          accessibilityLabel={
+            needs > 0 ? t("today:badge", { count: needs }) : t("nav.today")
+          }
+        >
+          <NativeTabs.Trigger.Icon
+            sf={{ default: "book", selected: "book.fill" }}
+            md="menu_book"
+          />
+          <NativeTabs.Trigger.Label>{t("nav.today")}</NativeTabs.Trigger.Label>
+          {needs > 0 && (
+            <NativeTabs.Trigger.Badge selectedBackgroundColor={colors.amber}>
+              {String(needs)}
+            </NativeTabs.Trigger.Badge>
+          )}
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="library">
           <NativeTabs.Trigger.Icon
             sf={{ default: "books.vertical", selected: "books.vertical.fill" }}
             md="library_books"
@@ -64,29 +114,22 @@ export default function TabsLayout() {
             {t("nav.library")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="reading">
+        <NativeTabs.Trigger name="people">
           <NativeTabs.Trigger.Icon
-            sf={{ default: "book", selected: "book.fill" }}
-            md="menu_book"
+            sf={{ default: "person.2", selected: "person.2.fill" }}
+            md="group"
           />
           <NativeTabs.Trigger.Label>
-            {t("nav.reading")}
+            {t("people:title")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="loans">
+        <NativeTabs.Trigger name="journal">
           <NativeTabs.Trigger.Icon
-            sf="arrow.left.arrow.right"
-            md="swap_horiz"
-          />
-          <NativeTabs.Trigger.Label>{t("nav.loans")}</NativeTabs.Trigger.Label>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="statistics">
-          <NativeTabs.Trigger.Icon
-            sf={{ default: "chart.bar", selected: "chart.bar.fill" }}
-            md="bar_chart"
+            sf={{ default: "book.closed", selected: "book.closed.fill" }}
+            md="auto_stories"
           />
           <NativeTabs.Trigger.Label>
-            {t("nav.statistics")}
+            {t("nav.journal")}
           </NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger

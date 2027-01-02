@@ -34,6 +34,11 @@ import {
   pickEbook,
   UploadError,
 } from "./add-book-upload.tsx";
+import {
+  ebookUploadKey,
+  useIsLastFile,
+  useIsUploading,
+} from "./hold-removal.ts";
 import { useReadButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 import { canShareFile } from "./share-file.ts";
@@ -66,6 +71,7 @@ export function useEbookUpload(
     if (upload && !taken) void discardUpload(upload.id);
   };
   const upload = useMutation({
+    mutationKey: ebookUploadKey(bookId),
     mutationFn: async ({ file, replace }: { file: File; replace: boolean }) => {
       if (sent.current?.file !== file) {
         sent.current = { file, id: await sendUpload(file) };
@@ -174,7 +180,8 @@ export function EbookRow({
       format: file.format,
       size: file.size,
     });
-  const last = book.copies.length === 0 && book.files.length === 1;
+  const last = useIsLastFile(book);
+  const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(
       t("ebook.removeTitle"),
@@ -184,7 +191,12 @@ export function EbookRow({
         {
           text: t("ebook.removeFromLibrary"),
           style: "destructive",
-          onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
+          onPress: () =>
+            remove.mutate({
+              // The server still has a held copy, which nobody added meanwhile.
+              last: last && book.copies.length === 0,
+              createdAt: file.createdAt,
+            }),
         },
       ],
     );
@@ -195,7 +207,11 @@ export function EbookRow({
         format: file.format.toUpperCase(),
         size: format.fileSize(file.size),
       }),
-      message: reachable ? file.path : t("sync:needsServer"),
+      message: !reachable
+        ? t("sync:needsServer")
+        : stays
+          ? t("ebook.staysMeanwhile")
+          : file.path,
       cancel: t("common:form.cancel"),
       actions: [
         // Without opening it, to have it for later.
@@ -229,7 +245,7 @@ export function EbookRow({
         {
           label: t("ebook.remove"),
           destructive: true,
-          disabled: !reachable || remove.isPending,
+          disabled: !reachable || remove.isPending || stays,
           onPress: confirmRemove,
         },
       ],

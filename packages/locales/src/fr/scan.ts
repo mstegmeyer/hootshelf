@@ -40,10 +40,6 @@ export default {
     waiting_other:
       "{{count}} livres scannés hors ligne attendent d’être ajoutés.",
     show: "Afficher",
-    intro:
-      "Ces livres ont été scannés alors que le serveur était injoignable. Confirmez chacun d’eux d’après les informations des catalogues, ou supprimez-le de la liste.",
-    empty: "La liste est vide. Tous les livres ont été ajoutés ou supprimés.",
-    confirm: "Confirmer",
     discard: "Supprimer",
     scannedToday: "Scanné aujourd’hui à {{time}}",
     scannedOn: "Scanné le {{date}}",

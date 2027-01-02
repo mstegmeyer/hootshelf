@@ -15,6 +15,7 @@ import {
   logProgress,
   logTimeReached,
   moveCopies,
+  moveWanted,
   removeBooks,
   removeProgress,
   reopenBook,
@@ -35,6 +36,7 @@ import {
   listFinished,
 } from "./reading.ts";
 import { copy, loan, queuedChange } from "./schema.ts";
+import { copiesAt } from "./shelves.ts";
 import { sync } from "./sync.ts";
 import {
   addAudiobooks,
@@ -44,7 +46,12 @@ import {
   queueHousehold,
   tablesOf,
 } from "./test/fixture.ts";
-import { expectSynced, type Household, setup } from "./test/queue-setup.ts";
+import {
+  expectSynced,
+  type Household,
+  setup,
+  setupWanting,
+} from "./test/queue-setup.ts";
 import { getToAdd, keepToAdd } from "./to-add.ts";
 import { subscribe } from "./version.ts";
 
@@ -747,6 +754,81 @@ describe("chains made offline", () => {
     expect(() => reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan })).toThrow(
       new LocalRefusal("copy_lent"),
     );
+  });
+
+  const openLoan = (h: Household) =>
+    listLoans(h.db, "lent").items.find((item) => item.id === h.hobbitLoan);
+
+  test("a return taken back before it was sent leaves nothing to send", async () => {
+    const h = await setup();
+    const before = tablesOf(h.db);
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    expect(waitingCount(h.db)).toBe(1);
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(waitingCount(h.db)).toBe(0);
+    expect(tablesOf(h.db)).toEqual(before);
+    await expectSynced(h);
+    expect(openLoan(h)).toBeDefined();
+  });
+
+  test("a return taken back while it is sent, or after it was tried, is reopened on the server", async () => {
+    for (const attempt of ["sending", "tried"]) {
+      const h = await setup();
+      returnLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        endedOn: "2026-11-15",
+      });
+      if (attempt === "tried") {
+        h.net.fault = (request) =>
+          request.url.endsWith("/return") ? "drop" : undefined;
+        await sync(h.db, h.server);
+      } else {
+        const row = h.db.select().from(queuedChange).get();
+        if (row) takeForSending(h.db, asChange(row), Date.now());
+      }
+      reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+      expect(waitingCount(h.db), attempt).toBe(2);
+      await expectSynced(h);
+      expect(openLoan(h), attempt).toBeDefined();
+    }
+  });
+
+  test("a lend that builds on a return keeps it", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    const again = lendCopy(h.db, h.actor, {
+      copyId: h.copies.hobbit,
+      contact: { name: "Nina" },
+      startedOn: "2026-11-16",
+    });
+    returnLoan(h.db, h.actor, { loanId: again, endedOn: "2026-11-17" });
+    reopenLoan(h.db, h.actor, { loanId: h.hobbitLoan });
+    expect(waitingCount(h.db)).toBe(4);
+    await expectSynced(h);
+    expect(openLoan(h)).toBeDefined();
+  });
+
+  test("a loan returned elsewhere meanwhile stays returned when one's own return is taken back", async () => {
+    const h = await setup();
+    returnLoan(h.db, h.actor, { loanId: h.hobbitLoan, endedOn: "2026-11-15" });
+    await ok(
+      h.member.api.loans[":id"].return.$post({
+        param: { id: h.hobbitLoan },
+        json: { endedOn: "2026-11-14" },
+      }),
+    );
+    // A pull that came although the return still waits behind something held.
+    await pullInto(h.db, h.admin.api);
+    expect(() =>
+      reopenLoan(h.db, h.actor, {
+        loanId: h.hobbitLoan,
+        endedOn: "2026-11-15",
+      }),
+    ).toThrow(expect.objectContaining({ code: "returned" }));
+    expect(waitingCount(h.db)).toBe(0);
+    expect(openLoan(h)).toBeUndefined();
+    await expectSynced(h);
+    expect(openLoan(h)).toBeUndefined();
   });
 
   /** Another member sets a due day on the web and corrects the person. */
@@ -2696,6 +2778,38 @@ describe("moving a copy", () => {
     expect(copyRow(h, h.copies.dune)?.locationId).toBe(shelf);
   });
 
+  test("of many copies, taken back before anything was sent, changes nothing", async () => {
+    const { h, shelf, study } = await placed();
+    const { api } = h.admin;
+    const param = { id: h.books.dune };
+    for (let more = 1; more < 14; more += 1) {
+      await ok(
+        api.books[":id"].copies.$post({
+          param,
+          json: { locationId: shelf, format: "paperback" },
+        }),
+      );
+    }
+    await pullInto(h.db, api);
+    const onShelf = () => copiesAt(h.db, shelf).sort();
+    const copyIds = onShelf();
+    expect(copyIds).toHaveLength(14);
+
+    for (const locationId of [study, shelf]) {
+      moveCopies(
+        h.db,
+        h.actor,
+        copyIds.map((copyId) => ({ copyId, locationId })),
+      );
+    }
+    await offline(h);
+    expect(onShelf()).toEqual(copyIds);
+
+    await expectSynced(h);
+    expect(onShelf()).toEqual(copyIds);
+    expect(listRefused(h.db)).toEqual([]);
+  });
+
   test("of a copy deleted meanwhile is listed as not sent", async () => {
     const { h, study } = await placed();
     moveCopies(h.db, h.actor, [
@@ -2753,6 +2867,143 @@ describe("moving a copy", () => {
       );
     }
     expect(waitingCount(h.db)).toBe(0);
+  });
+});
+
+describe("putting a wanted book somewhere else on the list", () => {
+  const moves = (h: Household) =>
+    h.db
+      .select()
+      .from(queuedChange)
+      .all()
+      .filter((row) => row.kind === "wantPlace")
+      .map((row) => row.intent);
+
+  test("made offline shows at once, and the same book again is one change", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    expect(wanted()).toEqual([c, b, a]);
+
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    expect(wanted()).toEqual([a, c, b]);
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    expect(wanted()).toEqual([c, a, b]);
+    expect(moves(h)).toEqual([{ bookId: a, after: c }]);
+
+    moveWanted(db, actor, { bookId: b, beside: { before: c } });
+    expect(wanted()).toEqual([b, c, a]);
+    expect(moves(h)).toHaveLength(2);
+
+    await offline(h);
+    expect(wanted()).toEqual([b, c, a]);
+    await expectSynced(h);
+    expect(wanted()).toEqual([b, c, a]);
+  });
+
+  test("leaves a book wanted later on top, and can go beside it", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, emma } = h.books;
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    setReadingStatus(db, actor, {
+      bookId: emma,
+      status: "want",
+      date: "2026-11-20",
+    });
+    expect(wanted()).toEqual([emma, a, c, b]);
+    // Sent after the wish it stands beside, though it replaces an earlier move.
+    moveWanted(db, actor, { bookId: a, beside: { before: emma } });
+    expect(moves(h)).toEqual([{ bookId: a, before: emma }]);
+
+    await expectSynced(h);
+    expect(listRefused(db)).toEqual([]);
+    expect(wanted()).toEqual([a, emma, c, b]);
+  });
+
+  test("is a change of its own after another book's, and while one is sent", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c } = h.books;
+    moveWanted(db, actor, { bookId: a, beside: { before: c } });
+    moveWanted(db, actor, { bookId: b, beside: { before: a } });
+    moveWanted(db, actor, { bookId: a, beside: { before: b } });
+    expect(moves(h)).toHaveLength(3);
+
+    const last = db.select().from(queuedChange).all().at(-1);
+    if (!last) throw new Error("No change waits");
+    takeForSending(db, asChange(last), Date.now());
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    expect(moves(h)).toHaveLength(4);
+
+    await expectSynced(h);
+    expect(wanted()).toEqual([b, c, a]);
+  });
+
+  test("changes nothing where the book stands already or the other one is gone", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, dune } = h.books;
+    const told = vi.fn();
+    const stop = subscribe(told);
+    for (const move of [
+      { bookId: a, beside: { after: b } },
+      { bookId: b, beside: { before: a } },
+      { bookId: a, beside: { before: "gone" } },
+      { bookId: a, beside: { before: dune } },
+      { bookId: dune, beside: { before: a } },
+      { bookId: "gone", beside: { after: a } },
+    ]) {
+      expect(() => moveWanted(db, actor, move)).not.toThrow();
+    }
+    stop();
+    expect(told).not.toHaveBeenCalled();
+    expect(waitingCount(db)).toBe(0);
+    expect(wanted()).toEqual([c, b, a]);
+  });
+
+  test("is not put back on top of itself when something else is undone", async () => {
+    const h = await setupWanting();
+    const { db, actor, wanted } = h;
+    const { momo: a, hobbit: b, letters: c, dune } = h.books;
+    // Made again on the order they led to, these two would lead to another one.
+    moveWanted(db, actor, { bookId: a, beside: { after: c } });
+    moveWanted(db, actor, { bookId: c, beside: { after: b } });
+    expect(wanted()).toEqual([a, b, c]);
+
+    const readingId = finishBook(db, actor, {
+      bookId: dune,
+      date: "2026-11-20",
+    });
+    expect(
+      undoFinishBook(db, actor, {
+        bookId: dune,
+        readingId,
+        undo: { kind: "reopen", status: "reading" },
+      }),
+    ).toBe("discarded");
+    expect(wanted()).toEqual([a, b, c]);
+
+    const progressId = logProgress(db, actor, {
+      bookId: dune,
+      date: "2026-11-20",
+      page: 200,
+    });
+    expect(removeProgress(db, actor, { bookId: dune, progressId })).toBe(
+      "dropped",
+    );
+    expect(wanted()).toEqual([a, b, c]);
+
+    await expectSynced(h);
+    expect(wanted()).toEqual([a, b, c]);
+  });
+
+  test("puts no waiting mark on the book", async () => {
+    const h = await setupWanting();
+    const { momo: a, letters: c } = h.books;
+    moveWanted(h.db, h.actor, { bookId: a, beside: { before: c } });
+    await offline(h);
+    expect(waitingIds(h.db).readings).toEqual(new Set());
   });
 });
 

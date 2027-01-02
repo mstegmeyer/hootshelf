@@ -198,7 +198,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
     },
     noticeText: { fontSize: 14, lineHeight: 20, color: colors.inkNav },
   }),

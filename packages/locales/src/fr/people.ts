@@ -42,7 +42,9 @@ export default {
   wishes: "Les envies de chacun",
   noWishes: "Personne n’a de livre sur sa liste d’envies.",
   nothing: "N’ont rien à vous en ce moment",
-  returned: { everything: "Tout ce qui est revenu" },
+  returned: {
+    everything: "Tout ce qui est revenu",
+  },
   person: {
     lend: "Prêter un livre à {{name}}",
     delete: "Supprimer {{name}}",
@@ -55,6 +57,9 @@ export default {
     year: "Tout ce que {{name}} a lu en {{year}}",
     yearYou: "Tout ce que vous avez lu en {{year}}",
   },
-  wishlist: { title: "Votre liste de souhaits", add: "Ajouter un souhait" },
+  wishlist: {
+    title: "Votre liste de souhaits",
+    add: "Ajouter un souhait",
+  },
   history: "Déjà prêté",
 } satisfies Translation<"people">;

@@ -18,6 +18,10 @@ const symbols: Record<string, AndroidSymbol> = {
   "square.and.arrow.up": "upload",
   "barcode.viewfinder": "barcode_scanner",
   "square.and.pencil": "edit",
+  calendar: "calendar_month",
+  ellipsis: "more_vert",
+  pencil: "edit",
+  "person.badge.plus": "person_add",
 };
 
 const symbolFor = (icon: unknown) =>
@@ -91,11 +95,12 @@ function ToolbarView({
 function itemsOf(children: ReactNode): MenuItem[] {
   return Children.toArray(children).flatMap((child) => {
     if (!isElementOf(child, MenuAction)) return [];
-    const { children: label, icon, onPress, ...item } = child.props;
+    const { children: label, icon, isOn, onPress, ...item } = child.props;
     return {
       ...item,
       label: String(label),
-      icon: symbolFor(icon),
+      checked: isOn,
+      icon: isOn ? "check" : symbolFor(icon),
       onPress: onPress ?? (() => {}),
     };
   });

@@ -16,7 +16,7 @@ import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { FormatSymbol } from "../books/format-symbol.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -81,7 +81,7 @@ export function StatisticsBooksSheet() {
   useEffect(() => {
     if (!broken) return;
     if (router.canGoBack()) router.back();
-    else router.replace("/statistics");
+    else router.replace("/journal");
   }, [broken]);
   if (!bar || !items) return null;
 
@@ -111,7 +111,7 @@ export function StatisticsBooksSheet() {
       : bar.kind === "time"
         ? format.length(amount)
         : t("read.pages", { count: amount, value: format.number(amount) });
-  // Behind "By format" the heading says it, and an older server knows none.
+  // Behind one format the heading says it, and an older server knows none.
   const showsFormat = readFormat && bar.kind !== "format";
 
   return (
@@ -161,7 +161,7 @@ export function StatisticsBooksSheet() {
                   .join(", ")}
                 onPress={() => {
                   router.back();
-                  openBook("/statistics", item.book.id);
+                  openBook(rootPath.journal, item.book.id);
                 }}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >

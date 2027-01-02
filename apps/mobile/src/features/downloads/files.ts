@@ -68,7 +68,23 @@ let partCount = 0;
 const transfers = new Map<string, Transfer>();
 const listeners = new Set<() => void>();
 
+export type RunningTransfer = {
+  fileId: string;
+  title: string;
+  /** 0 to 1. */
+  progress: number;
+};
+
+let running: RunningTransfer[] = [];
+
 function notify() {
+  running = [...transfers.values()]
+    .filter(({ controller, again }) => again || !controller.signal.aborted)
+    .map(({ file, progress }) => ({
+      fileId: file.fileId,
+      title: bookTitle(localDb, file.bookId) ?? "",
+      progress,
+    }));
   for (const listener of listeners) listener();
 }
 
@@ -209,6 +225,11 @@ export function useDownloadProgress(fileId: string): number | null {
   );
 }
 
+/** The downloads that run, in the order they started. */
+export function useTransfers(): RunningTransfer[] {
+  return useSyncExternalStore(subscribe, () => running);
+}
+
 export function isTransferring(fileId: string) {
   return transfers.has(fileId);
 }
@@ -227,12 +248,16 @@ export function cancelDownload(fileId: string) {
   if (findDownload(localDb, fileId) === null) {
     declineDownload(localDb, transfer.file);
   }
+  notify();
 }
 
 const held = new Map<string, number>();
+/** What the person has removed while that can still be undone. */
+const leaving = new Set<string>();
 
 /** Marks a file as open in the reader or the player until the returned function is called; the automatic pass leaves its copy alone. */
 export function holdFile(fileId: string): () => void {
+  leaving.delete(fileId);
   held.set(fileId, (held.get(fileId) ?? 0) + 1);
   return () => {
     const count = (held.get(fileId) ?? 1) - 1;
@@ -282,6 +307,7 @@ export async function fetchFile(
   server: string,
   token: string,
 ): Promise<TransferResult> {
+  if (how !== "auto") leaving.delete(file.fileId);
   let running = transfers.get(file.fileId);
   // A stopped transfer that has not settled yet is not joined: its answer would be "cancelled".
   while (running?.controller.signal.aborted && !running.again) {
@@ -543,6 +569,7 @@ async function transferAudiobook(
 
 /** By the person: deletes the file, or stops its transfer, and declines it. */
 export function removeDownload(fileId: string) {
+  leaving.delete(fileId);
   const row = findDownload(localDb, fileId);
   const transfer = transfers.get(fileId);
   if (transfer) stop(transfer);
@@ -553,6 +580,17 @@ export function removeDownload(fileId: string) {
   }
   const target = transfer?.file ?? row;
   if (target) declineDownload(localDb, target);
+}
+
+/**
+ * By the person, who can still undo it: the returned function removes the
+ * file, unless it was opened or asked for again since.
+ */
+export function removeLater(fileId: string): () => void {
+  leaving.add(fileId);
+  return () => {
+    if (leaving.has(fileId)) removeDownload(fileId);
+  };
 }
 
 /** For the automatic pass: deletes the file and forgets it; does nothing while it transfers. */
@@ -568,6 +606,7 @@ export function dropDownload(fileId: string) {
 
 function discardFolder() {
   generation++;
+  leaving.clear();
   for (const transfer of transfers.values()) stop(transfer);
   cancelAllBackgroundJobs();
   deleteIfThere(folder);

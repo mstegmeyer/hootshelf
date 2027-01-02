@@ -6,12 +6,13 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { fonts } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 
 /**
- * The minutes of the sleep timer, to type or to change in steps, both before
- * it starts and while it runs. A typed number counts at once, as the iPhone's
- * number pad has no key to finish with.
+ * The minutes of a sleep timer that is not running, to type or to change in
+ * steps. A typed number counts at once, as the iPhone's number pad has no key
+ * to finish with.
  */
 export function SleepMinutes({
   label,
@@ -43,7 +44,6 @@ export function SleepMinutes({
 
   return (
     <View style={styles.group}>
-      <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
         <StepButton
           label={`−${sleepRange.step}`}
@@ -58,11 +58,13 @@ export function SleepMinutes({
             maxLength={3}
             clearTextOnFocus
             placeholder={String(minutes)}
-            placeholderTextColor={colors.control}
+            placeholderTextColor={colors.inkMuted}
             value={typed ?? String(minutes)}
             onFocus={() => setTyped("")}
             onBlur={() => setTyped(null)}
             onChangeText={type}
+            // At the largest text sizes three digits still fit between the buttons.
+            maxFontSizeMultiplier={1.2}
             style={styles.number}
           />
           <Text style={styles.unit}>{t("player.sleepUnit")}</Text>
@@ -112,12 +114,6 @@ function StepButton({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     group: { gap: 10 },
-    label: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: "600",
-      color: colors.inkMuted,
-    },
     row: {
       flexDirection: "row",
       alignItems: "center",
@@ -125,9 +121,8 @@ const themedStyles = themed((colors) =>
       gap: 12,
     },
     field: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      gap: 6,
+      flexShrink: 1,
+      alignItems: "center",
       paddingHorizontal: 6,
       borderBottomWidth: 2,
       borderBottomColor: colors.accent,
@@ -135,15 +130,15 @@ const themedStyles = themed((colors) =>
     number: {
       minWidth: 84,
       padding: 0,
-      textAlign: "right",
-      fontSize: 44,
-      fontWeight: "600",
+      textAlign: "center",
+      fontFamily: fonts.title,
+      fontSize: 64,
       color: colors.ink,
       fontVariant: ["tabular-nums"],
     },
-    unit: { fontSize: 18, fontWeight: "600", color: colors.ink },
+    unit: { fontSize: 15, lineHeight: 20, color: colors.inkMuted },
     step: {
-      minWidth: 72,
+      minWidth: 56,
       minHeight: 56,
       alignItems: "center",
       justifyContent: "center",

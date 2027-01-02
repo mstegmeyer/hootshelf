@@ -25,7 +25,6 @@ export default {
   detailsEmail: "Correo",
   detailsPassword: "Contraseña",
   detailsCopy: "Copiar",
-  detailsShare: "Compartir",
   detailsCopied: "Datos de acceso copiados",
   detailsCopyFailed:
     "No se pudieron copiar los datos de acceso. El texto está seleccionado para que lo copies tú.",
@@ -68,6 +67,17 @@ export default {
     intro: "Pueden cambiarlo más tarde.",
     demo: "Esto no se puede cambiar en la demo.",
   },
+  signsInNow: "{{name}} ya puede iniciar sesión. Envía esto a {{name}}:",
+  shownOnce: "Solo se muestra una vez.",
+  sent: "Ya lo he enviado",
+  choosePassword: "Elegir la contraseña tú",
+  addNamed: "Añadir a {{name}}",
+  emailInUse: "Alguien ya tiene este correo.",
+  removeAccount:
+    "Se elimina la cuenta de {{name}}, con su historial de lectura, estrellas, notas, marcadores y lista de deseos.",
+  removeStays:
+    "Los libros de la biblioteca, los lugares y los préstamos se quedan.",
+  removeKeep: "Conservar a {{name}}",
   loadMore: "Cargar más",
   menu: "Opciones de {{name}}",
   done: "Listo",

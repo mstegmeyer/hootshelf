@@ -1,4 +1,5 @@
 import { asc, eq, inArray } from "drizzle-orm";
+import { coverUrls } from "./library.ts";
 import { listCurrent } from "./reading.ts";
 import { isTransient } from "./run-slot.ts";
 import {
@@ -26,7 +27,11 @@ export type DownloadTarget = {
 export type PlannedDownload = DownloadTarget & { how: DownloadWay };
 export type DownloadPlan = { fetch: PlannedDownload[]; remove: string[] };
 /** A file on the device; `size` is its bytes there. */
-export type DownloadItem = DownloadTarget & { title: string; how: DownloadWay };
+export type DownloadItem = DownloadTarget & {
+  title: string;
+  how: DownloadWay;
+  thumbnailUrl: string | null;
+};
 
 const MOBILE_DATA = "mobileData";
 
@@ -148,9 +153,9 @@ export function keptAudiobookPartNames(
   );
 }
 
-/** The files on the device by book title, and their bytes together. */
-export function listDownloads(db: LocalDb) {
-  const items = db
+/** The files on the device by book title. */
+export function listDownloads(db: LocalDb): DownloadItem[] {
+  return db
     .select({
       fileId: download.fileId,
       bookId: download.bookId,
@@ -158,13 +163,25 @@ export function listDownloads(db: LocalDb) {
       size: download.size,
       title: book.title,
       how: download.how,
+      coverPath: book.coverPath,
+      coverTone: book.coverTone,
     })
     .from(download)
     .innerJoin(book, eq(book.id, download.bookId))
     .orderBy(asc(book.foldedTitle), asc(download.format))
     .all()
-    .filter((row): row is DownloadItem => row.how !== "declined");
-  return { items, totalSize: items.reduce((sum, { size }) => sum + size, 0) };
+    .flatMap(({ how, coverPath, coverTone, ...row }) =>
+      how === "declined"
+        ? []
+        : [
+            {
+              ...row,
+              how,
+              thumbnailUrl: coverUrls(row.bookId, coverPath, coverTone)
+                .thumbnailUrl,
+            },
+          ],
+    );
 }
 
 export function mobileDataAllowed(db: LocalDb) {

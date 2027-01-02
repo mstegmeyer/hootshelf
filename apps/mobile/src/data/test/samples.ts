@@ -8,6 +8,7 @@ import {
   logPageReached,
   logProgress,
   moveCopies,
+  moveWanted,
   putMark,
   removeBooks,
   removeMark,
@@ -26,8 +27,15 @@ import { ok, pullInto, queueHousehold, type TestServer } from "./fixture.ts";
 
 type Household = Omit<Awaited<ReturnType<typeof queueHousehold>>, "actor"> & {
   actor: Actor;
-  /** Made on the server before the samples: a finished book, a spare, a place. */
-  extra: { emma: string; spare: string; spareCopy: string; shelf: string };
+  /** Made on the server before the samples: a finished book, a spare, a place, two wanted books. */
+  extra: {
+    emma: string;
+    spare: string;
+    spareCopy: string;
+    shelf: string;
+    wanted: string;
+    wantedLater: string;
+  };
 };
 
 const markLocator = JSON.stringify({
@@ -195,6 +203,12 @@ export const samples: Record<keyof Intents, (h: Household) => Promise<void>> = {
       { copyId: h.copies.momo, locationId: null },
     ]);
   },
+  wantPlace: async (h) => {
+    moveWanted(h.db, h.actor, {
+      bookId: h.extra.wanted,
+      beside: { before: h.extra.wantedLater },
+    });
+  },
 };
 
 /** The queue's household with what the samples change besides, pulled. */
@@ -222,6 +236,18 @@ export async function sampleHousehold(server: TestServer): Promise<Household> {
     }),
   );
   const shelf = await ok(api.locations.$post({ json: { name: "Shelf A" } }));
+  const want = async (title: string) => {
+    const { id } = await add(title);
+    await ok(
+      api.reading.books[":bookId"].$put({
+        param: { bookId: id },
+        json: { status: "want", date: "2026-11-01" },
+      }),
+    );
+    return id;
+  };
+  const wanted = await want("Wanted");
+  const wantedLater = await want("Wanted later");
   await pullInto(h.db, api);
   return {
     ...h,
@@ -230,6 +256,8 @@ export async function sampleHousehold(server: TestServer): Promise<Household> {
       spare: spare.id,
       spareCopy: spare.copies[0]?.id ?? "",
       shelf: shelf.id,
+      wanted,
+      wantedLater,
     },
   };
 }

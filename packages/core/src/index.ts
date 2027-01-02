@@ -37,7 +37,7 @@ export {
   todayIso,
   toIsoDate,
 } from "./dates.ts";
-export { clock, fromParts, toParts } from "./duration.ts";
+export { clock, countdown, fromParts, toParts } from "./duration.ts";
 export { epubLocator, fileMarks, totalAt } from "./epub-place.ts";
 export { type Facet, facetOf, listedOptions, offersChoice } from "./facets.ts";
 export {
@@ -255,6 +255,7 @@ export {
   type Totals,
 } from "./share.ts";
 export {
+  addSleep,
   nearestSleepMinutes,
   type SleepChoice,
   type SleepTimer,
@@ -273,6 +274,7 @@ export {
   softwareOf,
   withoutLineBreaks,
 } from "./third-party.ts";
+export { timeLeft } from "./time-left.ts";
 export {
   dayIn,
   isTimeZone,

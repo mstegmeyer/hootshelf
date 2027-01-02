@@ -1,3 +1,4 @@
+import { useIsMutating } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,14 @@ import { showSnackbar } from "../shell/snackbar.tsx";
 import { type HoldOptions, heldDeletions, useHeld } from "../sync/held.ts";
 import { refreshCopy } from "../sync/refresh.ts";
 import { queueChange } from "../sync/save-change.ts";
-import { heldBook, heldCopy, isLeaving, lastToGo } from "./removal.ts";
+import {
+  heldBook,
+  heldCopy,
+  isLastFile,
+  isLeaving,
+  lastToGo,
+  takesBookAlong,
+} from "./removal.ts";
 
 /** What removing books takes along, and nothing somebody adds meanwhile. */
 export const removalOf = (...books: BookDetail[]) => ({
@@ -107,18 +115,32 @@ export function useIsLeaving(book: BookDetail) {
   );
 }
 
+export function useIsLastFile(book: BookDetail) {
+  return useSyncExternalStore(heldDeletions.subscribe, () =>
+    isLastFile(book, heldDeletions.keys()),
+  );
+}
+
+export const ebookUploadKey = (bookId: string) => ["ebook-upload", bookId];
+
+/** Whether an e-book is on its way, which would be lost without the book. */
+export const useIsUploading = (bookId: string) =>
+  useIsMutating({ mutationKey: ebookUploadKey(bookId) }) > 0;
+
 /**
- * The same for a copy, which can take the book along; `onLeave` runs when it
- * did.
+ * Removes a copy in the same way, which can take the book along; `onLeave` runs
+ * when it did.
  */
 export function useHoldCopy(book: BookDetail, onLeave: () => void) {
   const { t } = useTranslation("books");
   const { hold } = useHeld();
   const errorMessage = useErrorMessage();
-  const last = lastToGo(
-    book,
-    useSyncExternalStore(heldDeletions.subscribe, heldDeletions.keys),
+  const held = useSyncExternalStore(
+    heldDeletions.subscribe,
+    heldDeletions.keys,
   );
+  const last = lastToGo(book, held);
+  const isUploading = useIsUploading(book.id);
 
   /** Whether the row said that the book leaves the library with the copy. */
   const wasLast = (copyId: string) => {
@@ -142,6 +164,9 @@ export function useHoldCopy(book: BookDetail, onLeave: () => void) {
         ? t("contents.lastRemoved", { removed })
         : removed;
     },
+    /** Whether the book would go with the copy while an e-book arrives. */
+    mustStay: (copyId: string) =>
+      isUploading && takesBookAlong(book, copyId, held),
     removeCopy: (copyId: string) =>
       hold({
         keys: [heldCopy(copyId)],

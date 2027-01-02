@@ -9,9 +9,11 @@ import {
 } from "react-native";
 import type { OpenCheck } from "../../data/shelf-check.ts";
 import type { ShelfLine } from "../../data/shelf-check-list.ts";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { BookCover } from "../books/book-cover.tsx";
 import { StatusLine } from "../books/status-line.tsx";
+import { useCardColor } from "../shell/card.ts";
 import { RowButton, TextButton } from "../shell/form-controls.tsx";
 import { largeTextScale } from "../shell/layout.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
@@ -66,6 +68,8 @@ export function CheckedBookRow({
     !large &&
     copy !== null &&
     (group === "missing" || (group === "here" && !isHere));
+  // Higher once the reason for a failure stands below it.
+  const [buttonHeight, setButtonHeight] = useState(44);
 
   const settledText =
     group === "unknown"
@@ -102,7 +106,7 @@ export function CheckedBookRow({
         style={[
           styles.text,
           large && styles.textLarge,
-          hasButtonBelow && styles.textOverButton,
+          hasButtonBelow && { paddingBottom: buttonHeight + 4 },
         ]}
       >
         <Text
@@ -163,8 +167,9 @@ export function CheckedBookRow({
     <View
       style={[
         styles.row,
+        { backgroundColor: useCardColor() },
         large && styles.rowLarge,
-        first && styles.first,
+        first ? styles.first : styles.line,
         last && styles.last,
       ]}
     >
@@ -185,6 +190,9 @@ export function CheckedBookRow({
         <View
           pointerEvents="box-none"
           style={hasButtonBelow && styles.buttonBelow}
+          onLayout={({ nativeEvent }) =>
+            setButtonHeight(nativeEvent.layout.height)
+          }
         >
           {button}
         </View>
@@ -201,11 +209,6 @@ const themedStyles = themed((colors) =>
       alignItems: "center",
       gap: 10,
       paddingHorizontal: 14,
-      borderColor: colors.border,
-      borderTopWidth: 1,
-      borderLeftWidth: 1,
-      borderRightWidth: 1,
-      backgroundColor: colors.surface,
     },
     rowLarge: {
       flexDirection: "column",
@@ -213,11 +216,14 @@ const themedStyles = themed((colors) =>
       gap: 0,
       paddingBottom: 8,
     },
-    first: { borderTopLeftRadius: 12, borderTopRightRadius: 12 },
+    first: {
+      borderTopLeftRadius: corners.card,
+      borderTopRightRadius: corners.card,
+    },
+    line: { borderTopWidth: 1, borderTopColor: colors.border },
     last: {
-      borderBottomWidth: 1,
-      borderBottomLeftRadius: 12,
-      borderBottomRightRadius: 12,
+      borderBottomLeftRadius: corners.card,
+      borderBottomRightRadius: corners.card,
       marginBottom: 12,
     },
     main: {
@@ -242,7 +248,6 @@ const themedStyles = themed((colors) =>
     // Keeps the cover where it was before the book was moved.
     noCircle: { width: 26 },
     text: { flex: 1, gap: 2 },
-    textOverButton: { paddingBottom: 48 },
     // Under the title, past the circle and the cover.
     buttonBelow: {
       position: "absolute",

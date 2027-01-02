@@ -94,7 +94,7 @@ const epubFileId = sql<
 >`(select ${bookFile.id} from ${bookFile} where ${bookFile.bookId} = ${reading.bookId} and ${bookFile.format} = 'epub' and ${bookFile.isProtected} = 0)`;
 
 /** The server's `wantedAt`: a wanted book's place, the highest on top. */
-const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
+export const wantedAt = sql<number>`coalesce(${reading.wantOrder}, ${reading.createdAt})`;
 
 const listColumns = {
   id: reading.id,
@@ -180,12 +180,13 @@ export function listCurrent(db: LocalDb, userId: string): CurrentReading {
 /**
  * Books the user wants to read. "Within reach" means the household owns a
  * copy or an e-book file or has borrowed the book; everything else is the
- * wishlist. Both follow the one order the user gave their books.
+ * wishlist. Both follow the one order the user gave their books, and without
+ * `reach` they come together in it.
  */
 export function listWanted(
   db: LocalDb,
   userId: string,
-  reach: "within" | "wishlist",
+  reach?: "within" | "wishlist",
 ) {
   const withinReach = sql`(${owned} or ${borrowed})`;
   return readingList(
@@ -193,7 +194,7 @@ export function listWanted(
     and(
       eq(reading.userId, userId),
       eq(reading.status, "want"),
-      reach === "within" ? withinReach : not(withinReach),
+      reach && (reach === "within" ? withinReach : not(withinReach)),
     ),
     wantedAt,
   );
@@ -279,6 +280,20 @@ export function listFinished(
         and(mine, like(reading.endedOn, `${String(year).padStart(4, "0")}-%`)),
         reading.endedOn,
       );
+}
+
+/** A year's list of finished read-throughs by month (1 to 12), the latest first. */
+export function finishedByMonth(
+  items: ReadingItem[],
+): { month: number; items: ReadingItem[] }[] {
+  const months = new Map<number, ReadingItem[]>();
+  for (const item of items) {
+    const month = Number(item.endedOn?.slice(5, 7));
+    const others = months.get(month);
+    if (others) others.push(item);
+    else months.set(month, [item]);
+  }
+  return [...months].map(([month, items]) => ({ month, items }));
 }
 
 export function listAbandoned(db: LocalDb, userId: string) {

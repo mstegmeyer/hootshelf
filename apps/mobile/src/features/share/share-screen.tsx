@@ -30,6 +30,7 @@ import { errorCode, Unreachable, useErrorMessage } from "../server/call.ts";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { getSession } from "../session/session.ts";
 import { AlertText } from "../shell/announce.tsx";
+import { useCard } from "../shell/card.ts";
 import {
   Field,
   RowButton,
@@ -461,6 +462,7 @@ function SearchResultRow({
   onPress: () => void;
 }) {
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const { t } = useTranslation("books");
   const facts = [
     candidate.publishedYear,
@@ -471,7 +473,7 @@ function SearchResultRow({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.result, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.result, card, pressed && styles.pressed]}
     >
       <BookCover
         id={candidate.isbn13 ?? candidate.title}
@@ -515,10 +517,6 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       gap: 12,
       padding: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.ground,
     },
     pressed: { opacity: 0.6 },
     resultText: { flex: 1, gap: 2 },

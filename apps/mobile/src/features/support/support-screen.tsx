@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
 import { AlertText } from "../shell/announce.tsx";
+import { useCard } from "../shell/card.ts";
 import { PrimaryButton } from "../shell/form-controls.tsx";
 import { readableColumn } from "../shell/layout.ts";
 import { PageScroll } from "../shell/page-scroll.tsx";
@@ -46,6 +47,7 @@ const endsQuietly = (error: unknown) =>
 /** Three one-time tips through the store. A tip unlocks nothing. */
 export function SupportScreen() {
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const { t } = useTranslation("support");
   const [buying, setBuying] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<"thanks" | "failed" | null>(null);
@@ -115,7 +117,7 @@ export function SupportScreen() {
           <Text style={styles.intro}>{t("unavailable")}</Text>
         ) : (
           tips.length > 0 && (
-            <View style={styles.card}>
+            <View style={[styles.card, card]}>
               {tips.map(({ product, label }) => (
                 <PrimaryButton
                   key={product.id}
@@ -146,10 +148,6 @@ const themedStyles = themed((colors) =>
     card: {
       gap: 14,
       padding: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
     },
     thanks: { fontSize: 14, lineHeight: 20, color: colors.ink },
   }),

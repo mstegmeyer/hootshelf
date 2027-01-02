@@ -38,7 +38,7 @@ test("creating, renaming, moving and deleting locations", async ({ page }) => {
   );
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toContainText(
-    "There is already a location with this name",
+    "There is already a place with this name",
   );
   await dialog.getByLabel("Name").fill("Lounge");
   await choose(dialog.getByLabel("Inside"), "Home");
@@ -146,13 +146,13 @@ test("deleting a location moves its books and locations to another", async ({
 
   await chooseFromMenu(page, "Shelf", "Delete location");
   const dialog = page.getByRole("dialog", { name: "Delete Shelf?" });
-  const target = dialog.getByLabel("Move its 2 books and 1 location to");
+  const target = dialog.getByLabel("Move its 2 books and 1 place to");
   await expect(target).toBeFocused();
   // It starts at the parent and offers neither the shelf nor what is inside.
   await expect(target).toHaveText("Home");
   await target.click();
   await expect(page.getByRole("treeitem")).toHaveText([
-    "No location",
+    "Without a place",
     "Home",
     "Study",
   ]);
@@ -211,16 +211,21 @@ test("the tree of places folds and is searched with the keyboard", async ({
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Add a copy" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a copy" });
-  const field = dialog.getByLabel("Location");
+  const field = dialog.getByLabel("Place");
 
   await field.click();
   const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.click();
   const places = page.getByRole("treeitem");
-  await expect(places).toHaveText(["No location", "Home", "Cellar"]);
+  await expect(places).toHaveText(["Without a place", "Home", "Cellar"]);
   // Down to Home, open it, down to Study, open and close it again.
   for (const key of ["ArrowDown", "ArrowRight"]) await search.press(key);
-  await expect(places).toHaveText(["No location", "Home", "Study", "Cellar"]);
+  await expect(places).toHaveText([
+    "Without a place",
+    "Home",
+    "Study",
+    "Cellar",
+  ]);
   for (const key of ["ArrowDown", "ArrowRight", "ArrowLeft"]) {
     await search.press(key);
   }
@@ -269,7 +274,7 @@ async function startAttic(page: Page) {
     await page.getByRole("menuitem", { name: "Add a copy" }).click();
   };
   await open();
-  await dialog.getByLabel("Location").click();
+  await dialog.getByLabel("Place").click();
   const search = page.getByRole("combobox", { name: "Find or add a place" });
   await search.fill("Attic");
   const add = page.getByRole("treeitem", { name: "Add “Attic”" });
@@ -309,7 +314,7 @@ test("a place still being made stays with the window that asked for it", async (
   await search.press("Escape");
   await dialog.getByRole("button", { name: "Close" }).click();
   await open();
-  await choose(dialog.getByLabel("Location"), "Study");
+  await choose(dialog.getByLabel("Place"), "Study");
   await dialog.getByRole("button", { name: "Add copy" }).click();
   await expect(dialog).toBeHidden();
   expect(await places()).toContain("Study");
@@ -371,7 +376,7 @@ test("the latest places are told apart, and a nested name can be used on top", a
   );
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Add a copy" }).click();
-  await page.getByRole("dialog").getByLabel("Location").click();
+  await page.getByRole("dialog").getByLabel("Place").click();
   await expect(
     page.getByRole("group", { name: "Used lately" }).getByRole("button"),
   ).toHaveCount(2);

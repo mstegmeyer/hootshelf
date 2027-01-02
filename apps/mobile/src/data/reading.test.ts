@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { createApi } from "./api.ts";
 import { applyPull } from "./pull.ts";
+import { wantedBooks } from "./queue-lookups.ts";
 import {
+  finishedByMonth,
   getMyReading,
   householdReading,
   listAbandoned,
@@ -545,6 +547,9 @@ describe("wanted books in an order of their own", () => {
     for (const person of people) {
       const db = copyOf(person);
       const { reading } = person.api;
+      expect(
+        listWanted(db, person.id).items.map(({ book }) => book.id),
+      ).toEqual(wantedBooks(db, person.id).map(({ bookId }) => bookId));
       for (const reach of ["within", "wishlist"] as const) {
         expect(listWanted(db, person.id, reach), reach).toEqual(
           await allPages((cursor) =>
@@ -631,6 +636,47 @@ describe("wanted books in an order of their own", () => {
   });
 });
 
+describe("finished books by month", () => {
+  test("latest month first, each in the list's order, without empty ones", async () => {
+    const server = createTestApp();
+    const { admin } = await signInAdmin(server);
+    const finished = [
+      ["Ada", "2026-03-02"],
+      ["Emma", "2026-03-20"],
+      ["Momo", "2026-09-01"],
+      ["Dune", "2026-12-24"],
+      ["Quiz", "2026-12-31"],
+      ["Zoo", "2025-12-30"],
+    ] as const;
+    for (const [title, date] of finished) {
+      const { id: bookId } = await ok(
+        admin.api.books.$post({ json: { title, authors: [], copy: {} } }),
+      );
+      await ok(
+        admin.api.reading.books[":bookId"].finish.$post({
+          param: { bookId },
+          json: { date },
+        }),
+      );
+    }
+    const db = localCopy();
+    await pullInto(db, admin.api);
+
+    const months = finishedByMonth(listFinished(db, admin.id, 2026).items);
+
+    expect(
+      months.map(({ month, items }) => [
+        month,
+        items.map(({ book }) => book.title),
+      ]),
+    ).toEqual([
+      [12, ["Quiz", "Dune"]],
+      [9, ["Momo"]],
+      [3, ["Emma", "Ada"]],
+    ]);
+  });
+});
+
 describe("reading at the size of a real household", () => {
   function copyOfSize(size: number) {
     let statements = 0;
@@ -651,6 +697,7 @@ describe("reading at the size of a real household", () => {
       (db: LocalDb) => listCurrent(db, "user-1"),
       (db: LocalDb) => listWanted(db, "user-1", "within"),
       (db: LocalDb) => listWanted(db, "user-2", "wishlist"),
+      (db: LocalDb) => listWanted(db, "user-1"),
       (db: LocalDb) => listFinished(db, "user-1", 2026),
       (db: LocalDb) => listFinished(db, "user-2", "undated"),
       (db: LocalDb) => listAbandoned(db, "user-1"),

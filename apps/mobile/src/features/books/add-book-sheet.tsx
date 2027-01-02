@@ -23,7 +23,7 @@ import { GenreRow } from "../genres/genre-row.tsx";
 import { toOwnership } from "../scan/destination.ts";
 import { errorCode, useErrorMessage } from "../server/call.ts";
 import { Chevron } from "../shell/chevron.tsx";
-import { openBook } from "../shell/chosen-book.ts";
+import { openBook, rootPath } from "../shell/chosen-book.ts";
 import {
   Field,
   PrimaryButton,
@@ -323,7 +323,7 @@ export function AddBookSheet() {
             onNotRight={(candidate) => openManual(fromEbook(candidate))}
             onOpenBook={(bookId) => {
               router.dismissAll();
-              openBook("/", bookId);
+              openBook(rootPath.library, bookId);
             }}
           >
             {(candidate) => renderCandidateActions(candidate, fromEbook)}
@@ -846,7 +846,7 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
       borderRadius: 12,
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
       gap: 4,
     },
     noticeTitle: {
@@ -865,7 +865,7 @@ const themedStyles = themed((colors) =>
       borderTopWidth: 1,
       borderTopColor: colors.border,
     },
-    resultPressed: { backgroundColor: colors.sidebar },
+    resultPressed: { backgroundColor: colors.raised },
     resultText: { flex: 1 },
     resultTitle: {
       fontSize: 14,
@@ -882,7 +882,7 @@ const themedStyles = themed((colors) =>
       paddingVertical: 2,
       borderRadius: 999,
       overflow: "hidden",
-      backgroundColor: colors.sidebar,
+      backgroundColor: colors.raised,
       fontSize: 12,
       fontWeight: "500",
       color: colors.accent,

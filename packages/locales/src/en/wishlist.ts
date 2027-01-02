@@ -12,7 +12,6 @@ const wishlist = {
     createFailed: "The link could not be created. Try again.",
     copyLink: "Copy link",
     copyText: "Copy as text",
-    sendLink: "Send link",
     sendText: "Send as text",
     message: "My wishlist: {{url}}",
     linkCopied: "Link copied",
@@ -22,14 +21,12 @@ const wishlist = {
     textNotCopied:
       "The list could not be copied. It is selected, so copy it yourself.",
     notLoaded: "The link could not be loaded.",
-    offline:
-      "You are offline. Connect to the server to see or change the link.",
     switchedOff: "Link switched off",
     goingOff: "Your link will be switched off",
     notSwitchedOff:
       "The link to your wishlist could not be switched off. {{reason}}",
     linksOff:
-      "Links to wishlists are turned off here. You can still send your list as text, and your household sees it on the Household page.",
+      "Links to wishlists are turned off here. You can still send your list as text, and your household sees it in Hootshelf.",
   },
   newLink: {
     title: "Make a new link?",
@@ -40,6 +37,16 @@ const wishlist = {
     title: "Switch off the link?",
     text: "Nobody can open your wishlist with it any more. Books marked as taken stay marked for your household.",
     action: "Switch off link",
+  },
+  preview: {
+    open: "Open to anyone with the link",
+    openHint: "They need no account.",
+    surprise:
+      "You are not shown what others have marked. Better not open the link yourself.",
+    between: "Which ones are taken stays between the others.",
+    closed: "Nobody can open it now.",
+    find: "Find a book to wish for",
+    menu: "More for the wishlist",
   },
   mark: {
     take: "I’ll get this one",

@@ -1,7 +1,17 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { Card } from "./card.tsx";
 
 /** A round axis maximum whose half, the middle grid line, is whole too. */
 function axisTop(max: number) {
@@ -13,190 +23,197 @@ function axisTop(max: number) {
 }
 
 const months = Array.from({ length: 12 }, (_, month) => month);
-const axisWidth = 44;
-const plotHeight = 110;
+const plotHeight = 118;
+/** Beyond this the letters of neighbouring months would touch. */
+const largestText = 1.5;
+/** Of a month with the least that there is, so that it does not look empty. */
+const leastBar = 2;
+
+/** How the bars grow when the chart shows another year or person. */
+export const chartGrowth = { duration: 400, easing: Easing.out(Easing.cubic) };
 
 /**
- * Thin bars per month. Only the highest months and the current one carry a
- * number. Each month with a bar is a button, named by `monthLabel`, which gets
- * the month from 0 and its name; `onSelectMonth` gets it from 1 to 12. A chart
- * without bars reads out as one element.
+ * One bar per month, and over the highest its number, `topLabel`. Each month
+ * with a bar is a button, named by `monthLabel`, which gets the month from 0
+ * and its name; `onSelectMonth` gets it from 1 to 12. At least one month has to
+ * have something.
  */
 export function MonthChart({
-  title,
-  unit,
   values,
-  currentMonth,
+  color,
+  topLabel,
+  axisLabel,
   monthLabel,
   onSelectMonth,
 }: {
-  title: string;
-  unit: string;
   values: number[];
-  currentMonth: number | null;
+  color: string;
+  topLabel: string;
+  axisLabel: (value: number) => string;
   monthLabel: (month: number, name: string) => string;
   onSelectMonth: (month: number) => void;
 }) {
   const styles = useThemed(themedStyles);
   const format = useFormat();
+  const textScale = Math.min(useWindowDimensions().fontScale, largestText);
   const max = Math.max(...values);
   const top = axisTop(max);
-  const labelled = (value: number, month: number) =>
-    value > 0 && (value === max || month === currentMonth);
-  const hasSelectable = values.some((v) => v > 0);
+  const highest = values.indexOf(max);
+  const axisWidth = 40 * textScale + 8;
 
   return (
-    <Card title={title}>
-      <View
-        accessible={!hasSelectable}
-        accessibilityLabel={
-          hasSelectable
-            ? undefined
-            : months
-                .map(
-                  (month) =>
-                    `${format.month(month, "long")} ${format.number(values[month] ?? 0)} ${unit}`,
-                )
-                .join(", ")
-        }
-        style={styles.chart}
-      >
-        <View style={styles.plot}>
+    <View style={[styles.chart, { paddingTop: 24 * textScale + 4 }]}>
+      <View style={[styles.plot, { marginLeft: axisWidth }]}>
+        <View style={StyleSheet.absoluteFill} {...unheard}>
           {[0, 50, 100].map((at) => (
-            <View
-              key={at}
-              style={[styles.gridLine, { top: `${at}%` }]}
-              accessibilityElementsHidden={hasSelectable}
-              importantForAccessibility={
-                hasSelectable ? "no-hide-descendants" : "auto"
-              }
-            >
+            <View key={at} style={[styles.gridLine, { top: `${at}%` }]}>
               <View style={at === 100 ? styles.baseline : styles.line} />
-              <Text style={styles.axisLabel} numberOfLines={1}>
-                {format.number((top * (100 - at)) / 100)}
+              <Text
+                maxFontSizeMultiplier={largestText}
+                numberOfLines={1}
+                style={[
+                  styles.axisLabel,
+                  {
+                    top: -8 * textScale,
+                    left: -axisWidth,
+                    width: axisWidth - 8,
+                  },
+                ]}
+              >
+                {axisLabel((top * (100 - at)) / 100)}
               </Text>
             </View>
           ))}
-          <View style={styles.bars}>
-            {months.map((month) => {
-              const value = values[month] ?? 0;
-              const content = (
-                <>
-                  {labelled(value, month) && (
-                    <Text
-                      style={styles.value}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.6}
-                    >
-                      {format.number(value)}
-                    </Text>
-                  )}
-                  <View
-                    style={[styles.bar, { height: `${(value / top) * 100}%` }]}
-                  />
-                </>
-              );
-              if (value > 0) {
-                return (
-                  <Pressable
-                    key={month}
-                    accessibilityRole="button"
-                    accessibilityLabel={monthLabel(
-                      month,
-                      format.month(month, "long"),
-                    )}
-                    onPress={() => onSelectMonth(month + 1)}
-                    style={({ pressed }) => [
-                      styles.column,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {content}
-                  </Pressable>
-                );
-              }
-              return (
-                <View
-                  key={month}
-                  style={styles.column}
-                  accessibilityElementsHidden={hasSelectable}
-                  importantForAccessibility={
-                    hasSelectable ? "no-hide-descendants" : "auto"
-                  }
-                >
-                  {content}
-                </View>
-              );
-            })}
-          </View>
         </View>
-        <View
-          style={styles.months}
-          accessibilityElementsHidden={hasSelectable}
-          importantForAccessibility={
-            hasSelectable ? "no-hide-descendants" : "auto"
-          }
-        >
+        <View style={styles.columns}>
+          {months.map((month) => {
+            if (!values[month])
+              return <View key={month} style={styles.column} />;
+            return (
+              <Pressable
+                key={month}
+                accessibilityRole="button"
+                accessibilityLabel={monthLabel(
+                  month,
+                  format.month(month, "long"),
+                )}
+                onPress={() => onSelectMonth(month + 1)}
+                style={({ pressed }) => [
+                  styles.column,
+                  pressed && styles.pressed,
+                ]}
+              />
+            );
+          })}
+        </View>
+        {/* Apart from the buttons, so that a month which gets its first bar
+            lets it grow too. */}
+        <View style={styles.bars} pointerEvents="none">
           {months.map((month) => (
-            <Text key={month} style={styles.month}>
-              {format.month(month, "narrow")}
-            </Text>
+            <Bar key={month} share={(values[month] ?? 0) / top} color={color} />
           ))}
         </View>
+        <Text
+          {...unheard}
+          pointerEvents="none"
+          maxFontSizeMultiplier={largestText}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={[
+            styles.topLabel,
+            {
+              bottom: (max / top) * plotHeight + 4,
+              // As wide as three months, and never beyond the chart's sides.
+              left: `${(Math.min(Math.max(highest - 1, 0), 9) / 12) * 100}%`,
+              textAlign:
+                highest === 0 ? "left" : highest === 11 ? "right" : "center",
+            },
+          ]}
+        >
+          {topLabel}
+        </Text>
       </View>
-    </Card>
+      <View style={[styles.months, { marginLeft: axisWidth }]} {...unheard}>
+        {months.map((month) => (
+          <Text
+            key={month}
+            maxFontSizeMultiplier={largestText}
+            style={styles.month}
+          >
+            {format.month(month, "narrow")}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** What the buttons of the months already say. */
+const unheard = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
+function Bar({ share, color }: { share: number; color: string }) {
+  const styles = useThemed(themedStyles);
+  const height = share > 0 ? Math.max(share * plotHeight, leastBar) : 0;
+  // Drawn at full height and slid up, so that growing lays nothing out anew.
+  const grown = useAnimatedStyle(() => ({
+    transform: [{ translateY: withTiming(plotHeight - height, chartGrowth) }],
+  }));
+  return (
+    <View style={styles.barColumn}>
+      <Animated.View style={[styles.bar, { backgroundColor: color }, grown]} />
+    </View>
   );
 }
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    chart: { gap: 6, paddingTop: 14 },
-    plot: { height: plotHeight, marginLeft: axisWidth },
+    chart: { gap: 6 },
+    plot: { height: plotHeight },
     gridLine: { position: "absolute", left: 0, right: 0 },
     line: { height: 1, backgroundColor: colors.border },
     baseline: { height: 1, backgroundColor: colors.control },
     axisLabel: {
       position: "absolute",
-      top: -8,
-      left: -axisWidth,
-      width: axisWidth - 8,
-      fontSize: 11,
+      fontSize: 12,
       lineHeight: 16,
       color: colors.inkMuted,
       textAlign: "right",
       fontVariant: ["tabular-nums"],
     },
-    bars: { flexDirection: "row", height: plotHeight },
-    column: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: 3,
+    columns: { ...StyleSheet.absoluteFill, flexDirection: "row" },
+    column: { flex: 1, borderRadius: 8 },
+    pressed: { backgroundColor: colors.chip },
+    bars: {
+      ...StyleSheet.absoluteFill,
+      flexDirection: "row",
+      overflow: "hidden",
     },
-    pressed: { opacity: 0.7 },
-    // As wide as its month, so that the numbers of neighbouring months never
-    // overlap; a four-digit one shrinks to fit rather than being cut.
-    value: {
-      alignSelf: "stretch",
-      textAlign: "center",
-      fontSize: 11,
-      lineHeight: 14,
+    barColumn: { flex: 1, alignItems: "center", paddingHorizontal: 2 },
+    bar: {
+      width: "100%",
+      maxWidth: 24,
+      height: plotHeight,
+      borderTopLeftRadius: 4,
+      borderTopRightRadius: 4,
+    },
+    topLabel: {
+      position: "absolute",
+      width: "25%",
+      fontSize: 14,
+      lineHeight: 18,
       fontWeight: "600",
       color: colors.ink,
       fontVariant: ["tabular-nums"],
     },
-    bar: {
-      width: 12,
-      borderTopLeftRadius: 4,
-      borderTopRightRadius: 4,
-      backgroundColor: colors.accent,
-    },
-    months: { flexDirection: "row", marginLeft: axisWidth },
+    months: { flexDirection: "row" },
     month: {
       flex: 1,
-      fontSize: 11,
-      lineHeight: 16,
+      fontSize: 13,
+      lineHeight: 18,
       color: colors.inkMuted,
       textAlign: "center",
     },

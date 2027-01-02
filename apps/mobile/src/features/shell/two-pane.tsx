@@ -8,7 +8,9 @@ import { bookHref } from "../books/book-href.ts";
 import { BookPage } from "../books/book-screen.tsx";
 import {
   type BookTab,
+  bookRoute,
   chooseBook,
+  rootPath,
   setPaneShown,
   useChosenBook,
 } from "./chosen-book.ts";
@@ -24,19 +26,6 @@ import {
   usePaneWidth,
 } from "./pane-width.tsx";
 
-const rootPath: Record<BookTab, string> = {
-  library: "/",
-  reading: "/reading",
-  household: "/more/household",
-  loans: "/loans",
-};
-const bookRoute: Record<BookTab, RegExp> = {
-  library: /^\/books\/([^/]+)$/,
-  reading: /^\/reading\/books\/([^/]+)$/,
-  household: /^\/more\/household\/books\/([^/]+)$/,
-  loans: /^\/loans\/books\/([^/]+)$/,
-};
-
 /**
  * A list of books on a tab: where the window is wide enough, its list stays on
  * the left and the chosen book's page shows on the right.
@@ -51,9 +40,14 @@ export function TwoPane({
   const styles = useThemed(themedStyles);
   const width = usePaneWidth();
   const wide = width >= twoPaneMinWidth;
+  const { left, top } = useSafeAreaInsets();
+  // Today hides the navigation bar, which on Android keeps a pane's page clear
+  // of the status bar.
+  const paneTop =
+    tab === "today" && process.env.EXPO_OS === "android" ? top : 0;
   const listWidth = listPaneWidth(
     useWindowDimensions().width,
-    besideMargin(useSafeAreaInsets().left, pageMargin),
+    besideMargin(left, pageMargin),
   );
   const bookId = useChosenBook(tab);
   useKeepPlace(tab, wide, bookId);
@@ -72,7 +66,7 @@ export function TwoPane({
           <>
             <View style={styles.divider} />
             <PaneWidthProvider value={width - listWidth - 1}>
-              <View style={styles.fill}>
+              <View style={[styles.fill, { paddingTop: paneTop }]}>
                 {bookId ? (
                   <BookPage
                     key={bookId}
@@ -121,7 +115,7 @@ function useKeepPlace(tab: BookTab, wide: boolean, chosenId: string | null) {
   }, [wide, chosenId, pathname, tab]);
 
   useEffect(() => {
-    const id = bookRoute[tab].exec(pathname)?.[1];
+    const id = bookRoute(tab).exec(pathname)?.[1];
     // Only a page directly above the list: further ones stay a stack.
     if (wide && id && navigation.getState()?.routes.at(-2)?.key === route.key) {
       chooseBook(tab, id);

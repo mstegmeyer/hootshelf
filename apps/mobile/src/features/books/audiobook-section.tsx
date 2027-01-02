@@ -14,6 +14,7 @@ import { showActionMenu } from "../shell/action-menu";
 import { MoreButton } from "../shell/more-button.tsx";
 import { useSyncState } from "../sync/refresh.ts";
 import { transcriptQuery } from "../transcripts/queries.ts";
+import { useIsLastFile, useIsUploading } from "./hold-removal.ts";
 import { useListenButton } from "./open-actions.tsx";
 import { FileLine, rowStylesThemed } from "./section.tsx";
 
@@ -63,21 +64,31 @@ export function AudiobookRow({
     ...transcriptQuery(file.id),
     enabled: offersTranscripts && reachable,
   });
-  const last = book.copies.length === 0 && book.files.length === 1;
+  const last = useIsLastFile(book);
+  const stays = useIsUploading(book.id) && last;
   const confirmRemove = () =>
     Alert.alert(t("remove.title"), last ? t("remove.last") : t("remove.text"), [
       { text: t("common:form.cancel"), style: "cancel" },
       {
         text: t("remove.fromLibrary"),
         style: "destructive",
-        onPress: () => remove.mutate({ last, createdAt: file.createdAt }),
+        onPress: () =>
+          remove.mutate({
+            // The server still has a held copy, which nobody added meanwhile.
+            last: last && book.copies.length === 0,
+            createdAt: file.createdAt,
+          }),
       },
     ]);
   const title = t("downloads.row", { size: format.fileSize(file.size) });
   const openMenu = () =>
     showActionMenu({
       title,
-      message: reachable ? undefined : t("sync:needsServer"),
+      message: !reachable
+        ? t("sync:needsServer")
+        : stays
+          ? t("books:ebook.staysMeanwhile")
+          : undefined,
       cancel: t("common:form.cancel"),
       actions: [
         // Without opening it, to have it for later.
@@ -94,12 +105,12 @@ export function AudiobookRow({
         ...(state?.transcript
           ? [
               {
-                label: t("transcripts:search"),
-                disabled: !reachable,
+                label: t("transcripts:searchLine"),
+                disabled: !reachable && !downloaded,
                 onPress: () =>
                   router.push({
-                    pathname: "/search-lines",
-                    params: { fileId: file.id },
+                    pathname: "/player",
+                    params: { bookId: book.id, fileId: file.id, search: "1" },
                   }),
               },
             ]
@@ -107,7 +118,7 @@ export function AudiobookRow({
         {
           label: t("remove.action"),
           destructive: true,
-          disabled: !reachable || remove.isPending,
+          disabled: !reachable || remove.isPending || stays,
           onPress: confirmRemove,
         },
       ],

@@ -11,14 +11,14 @@ import { changePlayerSettings } from "./settings.ts";
 const marks = [0.5, 1, 1.5, 2];
 const markWidth = 48;
 // The slider counts whole steps, so no speed carries a rounding error.
-const stepsOf = (rate: number) => Math.round(rate / rateRange.step);
+export const stepsOf = (rate: number) => Math.round(rate / rateRange.step);
 
 export function useSpeedLabel() {
   const format = useFormat();
   return (rate: number) => `${format.number(rate)}×`;
 }
 
-/** Sets the speed of all audiobooks, in the player's sheet and on the page "Listening". */
+/** Sets the speed of all audiobooks on the page "Listening". */
 export function SpeedSlider({ rate }: { rate: number }) {
   const palette = useThemed(appPalettes);
   const styles = useThemed(themedStyles);

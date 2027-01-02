@@ -6,11 +6,18 @@ import {
   useEffect,
   useState,
 } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  type StyleProp,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { ScreenGround } from "./card.ts";
 import {
   besideColumn,
   besideMargin,
@@ -26,7 +33,7 @@ const SheetSides = createContext<Sides>({ left: 0, right: 0 });
 /**
  * The `screenLayout` of a stack, which keeps its screens clear of what the
  * system draws over the window's sides: the iPhone Duo has its tab bar, clock
- * and buttons there.
+ * and buttons there. It also tells the cards on a page what they stand on.
  */
 export function sideSpace({
   route,
@@ -34,7 +41,7 @@ export function sideSpace({
   children,
 }: {
   route: { name: string };
-  options: { presentation?: string };
+  options: { presentation?: string; contentStyle?: StyleProp<ViewStyle> };
   children: ReactElement;
 }): ReactElement {
   // The tab bar belongs at the side; the stack in each tab spaces its pages.
@@ -54,7 +61,13 @@ export function sideSpace({
         </MeasuredSheet>
       );
     default:
-      return <Page>{children}</Page>;
+      return (
+        <ScreenGround.Provider
+          value={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
+        >
+          <Page>{children}</Page>
+        </ScreenGround.Provider>
+      );
   }
 }
 

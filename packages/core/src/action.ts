@@ -4,12 +4,16 @@ export type Clock = {
   clear(timer: unknown): void;
 };
 
-/** How long each step lasts, in milliseconds. */
+/**
+ * How long each step lasts, in milliseconds. Whoever listens to a screen reader
+ * needs longer to find "Undo".
+ */
 export const actionTimes = {
   spinner: 300,
   done: 1500,
   undo: 6000,
   held: 10_000,
+  heldWithScreenReader: 30_000,
 } as const;
 
 export type ActionPhase =
@@ -39,6 +43,11 @@ type ActionOptions<T> = {
   failedAway?(error: Error): void;
   clock: Clock;
   undoMs?: number;
+  /**
+   * Whether the offer to undo runs out, asked when it is made. Otherwise it
+   * stands until it is taken, `endOffer` is called or the button is gone.
+   */
+  runsOut?(): boolean;
 };
 
 /** What happens by itself when a phase has lasted long enough. */
@@ -62,12 +71,14 @@ export function createAction<T>({
   failedAway,
   clock,
   undoMs = actionTimes.undo,
+  runsOut = () => true,
 }: ActionOptions<T>) {
   const listeners = new Set<() => void>();
   let view: ActionView = { phase: "idle", error: null };
   let timer: unknown;
   let hasLeft = false;
   let isResting = false;
+  let isOfferEnded = false;
   type Offer = { result: T; isOpen: boolean; undo(): Promise<unknown> };
   let offer: Offer | null = null;
 
@@ -112,7 +123,16 @@ export function createAction<T>({
     });
   };
 
-  const offerUndo = () => show("undo", { run: finish, after: undoMs });
+  const offerUndo = () => {
+    if (runsOut()) show("undo", { run: finish, after: undoMs });
+    else if (isOfferEnded) finish();
+    else show("undo");
+  };
+
+  const endOffer = () => {
+    isOfferEnded = true;
+    if (view.phase === "undo" && timer === undefined) finish();
+  };
 
   const succeed = (result: T) => {
     const isOpen = !!undo && canUndo(result);
@@ -153,6 +173,7 @@ export function createAction<T>({
   ) => {
     // React's StrictMode leaves and comes back: a button that is pressed is there.
     hasLeft = false;
+    isOfferEnded = false;
     show("pressed", {
       run: () => show("working"),
       after: actionTimes.spinner,
@@ -175,6 +196,11 @@ export function createAction<T>({
       else attempt(run, succeed);
     },
     leave,
+    /**
+     * Ends an offer to undo that would not run out, also one that the last
+     * press has yet to lead to.
+     */
+    endOffer,
     view: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);

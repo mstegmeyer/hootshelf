@@ -20,19 +20,25 @@ const sync = {
     updateServer: "Update the server",
     updateServerHint: "This app needs a newer server to sync.",
   },
+  activity: {
+    title: "Activity",
+    count_one: "{{count}} thing to look at",
+    count_other: "{{count}} things to look at",
+    empty:
+      "Nothing to look at. New scans, changes that did not arrive and downloads show here.",
+    scans: "Scans to add",
+    downloads: "Downloads",
+    add: "Add",
+    remove: "Remove",
+    removed: "{{name}} removed",
+  },
+  notDeletedBoth: "{{first}} and {{second}} could not be deleted. {{reason}}",
+  notDeletedMany: "{{number}} deletions failed. {{reason}}",
   notSent: {
     title: "Not sent",
-    intro:
-      "The server refused these changes. They stay here until you discard them.",
-    empty: "Nothing left. Every change was sent or discarded.",
     stuck: {
-      title: "Not getting through",
-      intro:
-        "The server failed on these changes several times. The changes made after them wait until they get through or you discard them.",
       reason: "The server failed {{count}} times in a row ({{code}}).",
     },
-    refusedTitle: "Refused",
-    done: "Done",
     discard: "Discard",
     discardTitle: "Discard this change?",
     discardMessage:
@@ -60,7 +66,8 @@ const sync = {
       removeGoal: "Removed the {{year}} reading goal",
       removeProgress: "Removed the entry of {{date}}: {{place}}",
       moveCopy: "Moved to {{place}}",
-      clearPlace: "Set to “No location”",
+      clearPlace: "Took away its place",
+      wantPlace: "Moved on the “Want to read” list",
     },
     reasons: {
       copy_lent: "Someone else lent this copy out in the meantime.",

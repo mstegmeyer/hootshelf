@@ -45,7 +45,7 @@ export function ReturnSheet() {
 
   const undo = () => {
     const refused = saveChange((db, actor) =>
-      reopenLoan(db, actor, { loanId }),
+      reopenLoan(db, actor, { loanId, endedOn }),
     );
     if (refused) {
       showSnackbar({ message: refusalMessage(refused), tone: "error" });

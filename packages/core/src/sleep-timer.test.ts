@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  addSleep,
   type SleepTimer,
   sleepAfterMove,
   sleepDue,
   sleepFor,
   sleepMinutesLeft,
+  sleepPresets,
   typedSleepMinutes,
 } from "./sleep-timer.ts";
 
@@ -98,5 +100,31 @@ describe("sleepMinutesLeft", () => {
     expect(sleepMinutesLeft(90_000, 0)).toBe(2);
     expect(sleepMinutesLeft(60_000, 0)).toBe(1);
     expect(sleepMinutesLeft(60_000, 90_000)).toBe(0);
+  });
+});
+
+describe("sleepPresets", () => {
+  it("are what both apps offer", () => {
+    expect(sleepPresets).toEqual([15, 30, 45]);
+  });
+});
+
+describe("addSleep", () => {
+  it("adds to a timer by the clock", () => {
+    expect(addSleep({ kind: "time", until: 60_000 }, 5, 0)).toEqual({
+      kind: "time",
+      until: 360_000,
+    });
+  });
+  it("counts from now where the timer has already run out", () => {
+    expect(addSleep({ kind: "time", until: 60_000 }, 5, 90_000)).toEqual({
+      kind: "time",
+      until: 390_000,
+    });
+  });
+  it("adds nothing to a timer by the chapter or to none", () => {
+    const timer: SleepTimer = { kind: "chapter", end: 2000 };
+    expect(addSleep(timer, 5, 0)).toBe(timer);
+    expect(addSleep(null, 5, 0)).toBeNull();
   });
 });

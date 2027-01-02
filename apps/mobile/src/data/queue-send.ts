@@ -33,8 +33,9 @@ export const waitingAutomatic = (db: LocalDb, progressId: string) =>
 
 /**
  * Whether a refusal drops the change instead of listing it under "Not sent":
- * automatic progress, and a removal an earlier app version queued as building
- * on the change that made the entry.
+ * automatic progress, a removal an earlier app version queued as building on the
+ * change that made the entry, and a wanted book's move, of which nothing is lost
+ * but a place beside a book that is no longer there.
  */
 function droppedWhenRefused(change: Change, code: string): boolean {
   switch (change.kind) {
@@ -42,6 +43,8 @@ function droppedWhenRefused(change: Change, code: string): boolean {
       return change.refs.automatic === true;
     case "removeProgress":
       return code === dependsOnRefused;
+    case "wantPlace":
+      return true;
     case "status":
     case "finish":
     case "reopen":
@@ -149,9 +152,8 @@ export function releaseAll(db: LocalDb) {
  * Takes the change out of the waiting ones, and when it was not accepted, the
  * waiting changes that build on it, directly or not: those are refused with
  * `dependsOnRefused` without being sent. A refused change is kept with its
- * error for the "Not sent" list, except an automatic entry, which is dropped:
- * the person never made it by hand. The next pull brings the tables they
- * touched as the server has them.
+ * error for the "Not sent" list, unless it is one of `droppedWhenRefused`. The
+ * next pull brings the tables they touched as the server has them.
  */
 export function takeOut(
   tx: LocalDb,
@@ -237,6 +239,16 @@ export const waiting = (db: LocalDb) =>
 export function reapplyWaiting(db: LocalDb, kinds?: Change["kind"][]) {
   for (const change of waiting(db)) {
     if (!kinds || kinds.includes(change.kind)) applyChange(db, change);
+  }
+}
+
+/**
+ * The same where the copy still has the order of wanted books that the waiting
+ * moves led to: made again on top of it, they could lead to another one.
+ */
+export function reapplyKeepingOrder(db: LocalDb) {
+  for (const change of waiting(db)) {
+    if (change.kind !== "wantPlace") applyChange(db, change);
   }
 }
 

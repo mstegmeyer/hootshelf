@@ -19,11 +19,13 @@ The full player skips back and forward, changes the speed, lists the chapters
 and has a sleep timer. While an audiobook plays, a mini player stays at the
 bottom of the screen.
 
-The sleep timer stops the book after 15, 30 or 60 minutes, at the end of the
+The sleep timer stops the book after 15, 30 or 45 minutes, at the end of the
 chapter, or after any time up to two hours that you set yourself: type the
-minutes or change them by five. While it runs, the same button shows the time
+minutes or change them by five. In the browser, the running timer shows the time
 left, which you can change in the same way, and turns the timer off. On the
-phone, the sound fades out over the last ten seconds.
+phone, the button itself counts down, and you can add five minutes or turn it
+off. There the sound also fades out over the last ten seconds, and next to the
+speed you see how long the rest of the book takes.
 
 Your place is kept across the browser and your devices: Play on a device you
 had paused goes on where you last listened, also when that was on another one.
@@ -33,7 +35,7 @@ For adding audiobooks, see [Audiobooks](Audiobooks.md).
 
 ## Settings
 
-**Settings → Listening** in the browser and **More → Listening** in the phone
+**Settings → Listening** in the browser and **More → You → Listening** in the phone
 apps hold the speed, how far the skip buttons go back and forward (10, 15, 30,
 45 or 60 seconds) and **Go back a little after a pause**. The server keeps them
 for each person, so they are the same in the browser and on your phones. What

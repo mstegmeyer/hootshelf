@@ -5,7 +5,6 @@ import {
   firstLine,
   isSameDay,
   reachedPercent,
-  toIsoDate,
 } from "@hootshelf/core";
 import { router } from "expo-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -20,11 +19,9 @@ import {
 } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import {
-  correctReadingStatus,
   finishBook,
   type RefusalCode,
   reopenBook,
-  setReadingStatus,
   setReview,
 } from "../../data/queue.ts";
 import type { ReadingStatus } from "../../data/queue-types.ts";
@@ -34,7 +31,6 @@ import {
   type MyReading,
 } from "../../data/reading.ts";
 import { useFormat } from "../../format.ts";
-import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { coverColor } from "../books/cover-place.ts";
@@ -49,12 +45,14 @@ import { RefusalText } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
-import { heldDeletions, useHeld } from "../sync/held.ts";
+import { useHeld } from "../sync/held.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
 import { saveChange } from "../sync/save-change.ts";
 import { useWaitingIds, WaitingMark } from "../sync/waiting-mark.tsx";
 import { BuyLink } from "./buy-link.tsx";
 import {
+  chooseFinished,
+  chooseStatus,
   clearingKey,
   dropClearing,
   statusKey,
@@ -104,9 +102,17 @@ export function YourReading({
   const holdClearing = useHoldClearing(book, onLeave);
   const notFinished = useNotFinished(book, setRefusal);
   const statusRow = useRef<HostInstance>(null);
+  const [chosen, setChosen] = useState<ReadingStatus | null>(null);
   const current = data?.current ?? null;
   const isCleared = useIsCleared();
   const shown = current && !isCleared(current) ? current : null;
+  // The phone's copy loses it before the row that says so has closed.
+  const [cleared, setCleared] = useState<CurrentReading | null>(null);
+  const clearedKey = cleared && statusKey(cleared);
+  if (current && !shown && statusKey(current) !== clearedKey) {
+    setCleared(current);
+  }
+  const inCard = current ?? (cleared && isCleared(cleared) ? cleared : null);
   // The one that was cleared is another one by now, or was set again.
   const { has } = useHeld();
   const isOutdated = has(clearingKey(book.id)) && shown !== null;
@@ -117,25 +123,15 @@ export function YourReading({
   if (!data) return null;
 
   const choose = (status: ReadingStatus) => {
-    // Not `current`: the sheet may have stayed open while a clearing was sent.
-    const seen = getMyReading(localDb, userId, book.id)?.current ?? null;
-    const wasCleared =
-      seen !== null && heldDeletions.keys().has(statusKey(seen));
-    // The clearing goes, unless it is being sent, which is waited for.
-    if (wasCleared && !dropClearing(book.id)) return;
-    if (status === seen?.status) return;
-    if (status === "read") {
-      setRefusal(finish(book, seen && { status: seen.status }).refused);
-      return;
-    }
-    const input = { bookId: book.id, status, date: toIsoDate(new Date()) };
-    setRefusal(
-      saveChange((db, actor) =>
-        wasCleared
-          ? correctReadingStatus(db, actor, input)
-          : setReadingStatus(db, actor, input),
-      ),
-    );
+    const tell = (refused: RefusalCode | null) => {
+      setChosen(null);
+      setRefusal(refused);
+    };
+    const isSet =
+      status === "read"
+        ? chooseFinished(book.id, (seen) => finish(book, seen).refused, tell)
+        : chooseStatus(book.id, status, tell);
+    if (!isSet) setChosen(status);
   };
 
   const openStatuses = () =>
@@ -156,13 +152,13 @@ export function YourReading({
       <View style={styles.card}>
         <StatusRow
           ref={statusRow}
-          status={shown?.status}
+          status={chosen ?? shown?.status}
           disabled={isBookHeld}
           onPress={openStatuses}
         />
-        {current && (
+        {inCard && (
           <HeldRow
-            held={statusKey(current)}
+            held={statusKey(inCard)}
             label={t("book.cleared")}
             // What comes back below it has no name of its own.
             nameRef={statusRow}
@@ -171,12 +167,12 @@ export function YourReading({
             <View style={styles.body}>
               <StatusBody
                 book={book}
-                current={current}
+                current={inCard}
                 reachable={reachable}
                 fixed={isBookHeld}
               />
               {data.onWishlist && <BuyLink book={book} />}
-              {waiting.readings.has(current.id) && <WaitingMark />}
+              {waiting.readings.has(inCard.id) && <WaitingMark />}
               <History earlier={data.earlier} />
               {!reachable && <NeedsServerHint />}
             </View>

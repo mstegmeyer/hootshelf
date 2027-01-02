@@ -30,10 +30,10 @@ const locations = {
   deleteMoveTo: "Move its {{contents}} to",
   bookCount_one: "{{count}} book",
   bookCount_other: "{{count}} books",
-  locationCount_one: "{{count}} location",
-  locationCount_other: "{{count}} locations",
+  locationCount_one: "{{count}} place",
+  locationCount_other: "{{count}} places",
   contentsBoth: "{{books}} and {{locations}}",
-  noLocation: "No location",
+  noLocation: "Without a place",
   moveBooks: "Move all books…",
   moveBooksTitle: "Move the books in {{name}}",
   moveBooksTo: "Move to",
@@ -42,11 +42,11 @@ const locations = {
   moveBooksSubmit: "Move",
   booksMoved_one: "{{count}} copy moved.",
   booksMoved_other: "{{count}} copies moved.",
-  cycle: "A location cannot be moved inside itself.",
-  exists: "There is already a location with this name in the same place.",
-  notFound: "The location could not be found.",
+  cycle: "A place cannot be moved inside itself.",
+  exists: "There is already a place with this name in the same spot.",
+  notFound: "The place could not be found.",
   empty:
-    "No locations yet. Start with a place, such as your home, then add rooms and shelves inside it.",
+    "No places yet. Start with a place, such as your home, then add rooms and shelves inside it.",
 };
 
 export default locations;

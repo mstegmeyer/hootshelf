@@ -150,7 +150,8 @@ export function useLoanReminders() {
   useEffect(() => {
     const id = response?.notification.request.identifier;
     if (id?.startsWith(prefix)) {
-      router.navigate("/loans");
+      // Not `navigate`, which would put a second set of tabs over an open sheet.
+      router.dismissTo("/people");
       Notifications.clearLastNotificationResponse();
     }
   }, [response]);

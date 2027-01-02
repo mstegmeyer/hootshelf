@@ -5,11 +5,13 @@ export default {
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {
+    today: "Hoy",
     main: "Principal",
     library: "Biblioteca",
     reading: "Lectura",
     household: "Hogar",
     statistics: "Estadísticas",
+    journal: "Diario",
     loans: "Préstamos",
     locations: "Ubicaciones",
     addBook: "Añadir libro",
@@ -45,10 +47,19 @@ export default {
     required: "Obligatorio",
   },
   action: {
+    send: "Enviar",
+    copy: "Copiar",
+    copied: "Copiado",
     saved: "Guardado",
     undo: "Deshacer",
     undone: "Deshecho",
     about: "{{word}}: {{about}}",
+  },
+  order: {
+    earlier: "Subir",
+    later: "Bajar",
+    toTop: "Al principio",
+    place: "Puesto {{place}} de {{total}}",
   },
   discard: {
     title: "¿Descartar lo que has escrito?",

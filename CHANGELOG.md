@@ -10,36 +10,47 @@ Older versions are described on the
 
 ### Highlights
 
-- **Web app:** a button shows when saving takes a moment, and you keep your place when you move through the page with the Tab key.
-- **Web app:** deleting asks less: for ten seconds, "Undo" brings back what you deleted.
-- **Web app:** revoking an app password or an API key asks first, because it stops working at once.
-- **Web app:** one press marks a book as returned, and "Undo" takes it back. Another day is in the "…" menu.
-- **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
-- **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.
-- **Marking a book as returned** takes one press, and "Undo" takes it back. Another day is in the "…" menu.
-- "Not finished yet" keeps your rating and your note: both show again once you finish the book.
-- **Web app:** windows and menus open out of the button you pressed and go back into it.
-- **Web app:** drag the bar or type the number to update the page you have reached, and take it back with Undo.
-- **Web app:** a book's cover moves from the library to its page and back, and the page shows at once what is already known.
-- **Web app:** filtering, searching or sorting no longer empties the library: the books that stay move to their new place.
-- **Web app:** one "Filter" button opens all of the library's filters, and an empty result says which one to drop.
-- **Web app:** choosing a place for a book offers the ones used last, and a new place is added by typing its name.
-- **Web app:** the small text is set in a new, warmer typeface.
-- **Web app:** the settings show all their tabs at once, can be searched, and save themselves.
-- **Web app:** a new look with a green frame, and on phones a floating menu. It shows transcripts, imports and uploads that are running, whatever page you open.
-- **Web app:** the new Journal shows your year as a shelf: every book you finished stands in its month, as print, e-book or audiobook. Below it are your pages and listening time, your audiobooks and your goal.
+- **A new look** in light and dark for the web app and the phone apps. On the web, a book's cover moves to its page and back, and windows open out of the button you pressed.
+- **Today** in the phone apps is the new start page: the book you are reading, what needs you, your goal and the household.
+- **Journal**, in place of Statistics: your year as a shelf of the books you finished, as print, e-book or audiobook, with your goal, your pages and listening time and the books you stopped.
+- **People**, in place of Loans: who has which book, one press when it is back, and a page for everyone at home and everyone you lend to.
+- **Shelves** in the phone apps' library: see your books where they stand, drag one to another shelf, and add, rename and move places there.
+- **Library:** all filters are in one place, and the books that stay move instead of the page going empty.
+- **Undo** in place of questions: for ten seconds you can bring back what you deleted. Revoking an app password or an API key asks first.
+- **What you want to read** goes into your own order, by dragging.
+- **The page you have reached** is changed by dragging the bar or typing the number.
+- **Settings** are in tabs on one page and save by themselves.
+- **Genres** are changed in their list in the phone apps.
+- **Audiobooks:** the sleep timer offers 45 minutes in place of 60. In the phone apps it counts down on its button, and the speed says how long the rest takes.
+- **Transcripts** in the phone apps have a search field on top.
+- **Wishlist in the phone apps:** before you share it, you see what others will see.
+- **Adding a person** in the phone apps needs only a name and an e-mail address.
 - A finished audiobook counts as listening time in your statistics, no longer as pages.
-- **Web app:** "People" shows who has which book, and what everyone at home is reading and wishing for.
-- **Web app:** everyone has a page: rename a person where their name stands, see who had a book before, and what others in the household read and wish for.
-- **Web app:** put what you want to read next in your own order, by dragging or from a menu, and find the books you stopped in the Journal.
+- "Not finished yet" keeps your rating and your note.
+
+### Fixed
+
+- Android app: pages no longer keep the old colours when your device changes between light and dark while the app is closed.
 
 ### App stores: English
 
-The app asks you less. For ten seconds, "Undo" brings back what you deleted. One press marks a lent book as returned. Buttons show when saving takes a moment, and when something fails, a short message says why. "Not finished yet" keeps your rating and your note.
+The app asks less: for ten seconds, "Undo" brings back what you deleted, and one press returns a lent book.
+
+The new start page Today shows your book and what needs you. The Journal shows your year as a shelf of the books you finished, with your lists and goals. Drag the books you want to read into your own order, also offline.
+
+People shows who has which book. The library shows your shelves: move books and set up places there.
+
+New colours, one settings page. See your wishlist as others do.
 
 ### App stores: Deutsch
 
-Die App fragt seltener nach. Was du löschst, holst du zehn Sekunden lang mit „Rückgängig“ zurück. Ein verliehenes Buch ist mit einem Tipp als zurückgegeben markiert. Knöpfe zeigen, wenn das Speichern etwas dauert, und wenn etwas nicht klappt, sagt dir eine kurze Nachricht, warum. „Doch noch nicht beendet“ behält deine Bewertung und deine Notiz.
+Die App fragt seltener nach: Zehn Sekunden lang holst du Gelöschtes zurück, ein Tipp meldet ein Buch als zurück.
+
+Die neue Startseite „Heute“ zeigt dein Buch und was ansteht. Das Journal zeigt dein Jahr als Regal deiner beendeten Bücher, dazu Listen und Ziele. Was du lesen willst, ziehst du in deine Reihenfolge, auch offline.
+
+„Personen“ zeigt, wer welches Buch hat. Die Bibliothek zeigt auch deine Regale: Dort stellst du Bücher um.
+
+Neue Farben, Seite „Du“. Wunschliste als Vorschau.
 
 ## 1.2.1
 

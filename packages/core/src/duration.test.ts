@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clock, fromParts, toParts } from "./duration.ts";
+import { clock, countdown, fromParts, toParts } from "./duration.ts";
 
 it("writes a time as h:mm:ss", () => {
   expect(clock(0)).toBe("0:00:00");
@@ -18,4 +18,10 @@ it("reads typed parts, counting an empty one as 0 beside a filled one", () => {
   expect(fromParts({ hours: "", minutes: "90", seconds: "" })).toBe(5_400_000);
   expect(fromParts({ hours: "2", minutes: "", seconds: "" })).toBe(7_200_000);
   expect(fromParts({ hours: "", minutes: "", seconds: "" })).toBeNull();
+});
+
+it("counts down without hours once none are left", () => {
+  expect(countdown(898_000)).toBe("14:58");
+  expect(countdown(9_000)).toBe("0:09");
+  expect(countdown(3_605_000)).toBe("1:00:05");
 });

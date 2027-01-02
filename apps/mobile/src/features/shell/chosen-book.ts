@@ -3,24 +3,56 @@ import { useSyncExternalStore } from "react";
 import { bookHref } from "../books/book-href.ts";
 import { onSessionReset } from "../session/session.ts";
 
-export type BookTab = "library" | "reading" | "household" | "loans";
+export type BookTab = "today" | "library" | "people" | "journal";
+
+/** Where each tab begins; its books open below it, see `bookHref`. */
+export const rootPath: Record<BookTab, string> = {
+  today: "/",
+  library: "/library",
+  people: "/people",
+  journal: "/journal",
+};
+const tabs = Object.keys(rootPath) as BookTab[];
 
 const chosen: Record<BookTab, string | null> = {
+  today: null,
   library: null,
-  reading: null,
-  household: null,
-  loans: null,
+  people: null,
+  journal: null,
 };
 const listeners = new Set<() => void>();
 let paneShown = false;
 
-/** The tab that a pathname is in, as `bookHref` decides it. */
-export function tabOfPath(pathname: string): BookTab {
-  if (pathname.startsWith("/reading")) return "reading";
-  if (pathname.startsWith("/more/household")) return "household";
-  if (pathname.startsWith("/loans")) return "loans";
-  return "library";
+const isBelow = (pathname: string, root: string) =>
+  pathname === root || pathname.startsWith(`${root}/`);
+
+/** The tab whose stack a pathname is a page of; none for a sheet's. */
+const tabOwning = (pathname: string): BookTab | undefined =>
+  pathname === "/" || isBelow(pathname, "/books")
+    ? "today"
+    : tabs.find((tab) => tab !== "today" && isBelow(pathname, rootPath[tab]));
+
+/** False for a sheet or another page over the tabs. */
+export const isPageOfTab = (pathname: string) =>
+  tabOwning(pathname) !== undefined;
+
+let under: BookTab = "library";
+
+/** Told by the tabs where the app is, to know which of them lies under a sheet. */
+export function noteTab(pathname: string) {
+  // More has no books of its own.
+  under = isBelow(pathname, "/more")
+    ? "library"
+    : (tabOwning(pathname) ?? under);
 }
+
+/** The tab that the books of a pathname open in. */
+export const tabOfPath = (pathname: string): BookTab =>
+  tabOwning(pathname) ?? under;
+
+/** The address of a book's page in a tab, with the book's id. */
+export const bookRoute = (tab: BookTab) =>
+  new RegExp(`^${rootPath[tab].replace(/\/$/, "")}/books/([^/]+)$`);
 
 /** The book each tab shows in its pane, kept while the app runs. */
 export function useChosenBook(tab: BookTab) {
@@ -41,9 +73,7 @@ export function chooseBook(tab: BookTab, id: string | null) {
 
 // The books chosen belong to the copy that is about to be emptied.
 onSessionReset(() => {
-  for (const tab of ["library", "reading", "household", "loans"] as const) {
-    chooseBook(tab, null);
-  }
+  for (const tab of tabs) chooseBook(tab, null);
 });
 
 /** Set by the tabs while they show a pane, so that taps know what to do. */
@@ -53,11 +83,28 @@ export function setPaneShown(shown: boolean) {
 
 export const isPaneShown = () => paneShown;
 
+/** Back to the Library's list, from wherever the app is. */
+export function openLibrary() {
+  router.dismissTo(rootPath.library);
+}
+
 /** Chooses the book in the pane where there is one, else pushes its page. */
 export function openBook(from: string, id: string) {
-  if (paneShown && !from.startsWith("/statistics")) {
-    chooseBook(tabOfPath(from), id);
+  const tab = tabOfPath(from);
+  if (paneShown) {
+    chooseBook(tab, id);
   } else {
-    router.push(bookHref(from, id));
+    router.push(bookHref(rootPath[tab], id));
+  }
+}
+
+/** Opens the book on Today from a message, which may be pressed in any tab. */
+export function goToBook(id: string) {
+  if (paneShown) {
+    chooseBook("today", id);
+    router.navigate(rootPath.today);
+  } else {
+    // Not a second time if the page is still open there.
+    router.navigate(bookHref(rootPath.today, id));
   }
 }

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useFormat } from "../../format.ts";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useCard } from "../shell/card.ts";
 import { titleFont } from "../shell/title-font.ts";
 import type { Candidate } from "./add-book-flow.ts";
 import { BookCover } from "./book-cover.tsx";
@@ -113,7 +114,7 @@ export function CandidateCard({
   ].filter(Boolean);
 
   return (
-    <View style={[styles.book, styles.card]}>
+    <View style={[styles.book, styles.card, useCard()]}>
       <Cover candidate={candidate} fileCoverUrl={fileCoverUrl} {...cover} />
       <View style={styles.text}>
         <Text style={styles.title}>{candidate.title}</Text>
@@ -144,10 +145,6 @@ const themedStyles = themed((colors) =>
     book: { flexDirection: "row", gap: 14 },
     card: {
       padding: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.ground,
     },
     text: { flex: 1, gap: 2 },
     title: {

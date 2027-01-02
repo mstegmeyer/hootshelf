@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { FormatSymbol } from "../books/format-symbol.tsx";
+import { useCardColor } from "../shell/card.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import type { FileDownload } from "./open-buttons.tsx";
 
@@ -23,6 +24,7 @@ export function FileStatusIcon({
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const cardColor = useCardColor();
   const { t } = useTranslation("downloads");
   const { downloaded, progress } = download;
   const label =
@@ -44,7 +46,7 @@ export function FileStatusIcon({
       {progress !== null && <ProgressRing progress={progress} />}
       <View style={progress !== null && styles.shrunk}>{icon}</View>
       {progress === null && (
-        <View style={styles.badge}>
+        <View style={[styles.badge, { backgroundColor: cardColor }]}>
           {downloaded ? (
             <PlatformSymbol
               name="checkmark.circle.fill"
@@ -112,7 +114,6 @@ const themedStyles = themed((colors) =>
       width: 14,
       height: 14,
       borderRadius: 7,
-      backgroundColor: colors.surface,
       alignItems: "center",
       justifyContent: "center",
     },

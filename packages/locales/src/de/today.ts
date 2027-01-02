@@ -1,0 +1,68 @@
+import type { Translation } from "../types.ts";
+
+export default {
+  badge_one: "Heute, {{count}} Sache braucht dich",
+  badge_other: "Heute, {{count}} Sachen brauchen dich",
+  offline:
+    "Dein Server ist nicht erreichbar. Was du tust, wird auf diesem Handy gespeichert.",
+  waiting_one:
+    "{{count}} Änderung wartet auf diesem Handy. Sie wird gesendet, wenn du zu Hause bist.",
+  waiting_other:
+    "{{count}} Änderungen warten auf diesem Handy. Sie werden gesendet, wenn du zu Hause bist.",
+  pagesToGo_one: "noch {{value}} Seite",
+  pagesToGo_other: "noch {{value}} Seiten",
+  timeToGo: "noch {{time}}",
+  listen: "Hören",
+  read: "Lesen",
+  logPages: "Seiten eintragen",
+  finished: "Ich habe es ausgelesen",
+  books: "Bücher, die du liest",
+  position: "{{title}}, {{at}} von {{count}}",
+  count: "{{at}} von {{count}}",
+  none: {
+    title: "Kein Buch ist aufgeschlagen",
+    text: "Such dir das nächste von dem aus, was du lesen möchtest.",
+    choose: "Buch aussuchen",
+    add: "Buch hinzufügen",
+  },
+  needs: {
+    title: "Wartet auf dich",
+    stillHas: "{{name}} hat {{title}} noch",
+    youStillHave: "Du hast noch {{title}} von {{name}}",
+    lentOn: "Verliehen am {{since}}, fällig am {{due}}",
+    borrowedOn: "Ausgeliehen am {{since}}, fällig am {{due}}",
+    moreTime: "Mehr Zeit",
+    hasMore: "{{name}} hat mehr Zeit",
+    youHaveMore: "Du hast mehr Zeit",
+    dueBack: "{{title}} soll am {{date}} zurück sein",
+    oneWeek: "Eine Woche länger",
+    twoWeeks: "Zwei Wochen länger",
+    fourWeeks: "Vier Wochen länger",
+    activity_one: "{{count}} Sache zum Ansehen",
+    activity_other: "{{count}} Sachen zum Ansehen",
+  },
+  goal: {
+    pagesLeft_one: "{{value}} Seite bis zu deinem Ziel",
+    pagesLeft_other: "{{value}} Seiten bis zu deinem Ziel",
+    booksLeft_one: "{{value}} Buch bis zu deinem Ziel",
+    booksLeft_other: "{{value}} Bücher bis zu deinem Ziel",
+    read: "Du hast {{current}} von {{target}} gelesen.",
+    lastDay: "Das Jahr endet heute Nacht.",
+    reached: "Du hast dein Ziel erreicht",
+    pagesOver:
+      "{{value}} Seiten in diesem Jahr, {{over}} mehr als vorgenommen.",
+    booksOver:
+      "{{value}} Bücher in diesem Jahr, {{over}} mehr als vorgenommen.",
+    pagesEven: "{{value}} Seiten in diesem Jahr, genau wie vorgenommen.",
+    booksEven: "{{value}} Bücher in diesem Jahr, genau wie vorgenommen.",
+  },
+  house: {
+    finished: "{{name}} hat {{title}} {{when}} ausgelesen",
+    started: "{{name}} hat {{title}} {{when}} angefangen",
+    abandoned: "{{name}} hat {{title}} {{when}} abgebrochen",
+    added: "{{name}} hat {{title}} {{when}} hinzugefügt",
+    addedMany: "{{name}} hat {{when}} {{count}} Bücher hinzugefügt",
+    onWeekday: "am {{day}}",
+    onDate: "am {{day}}",
+  },
+} satisfies Translation<"today">;

@@ -28,7 +28,7 @@ import { openBook } from "../shell/chosen-book.ts";
 import { readableColumn } from "../shell/layout.ts";
 import { ModalScroll } from "../shell/modal-scroll.tsx";
 import { useCloseWhileOpen } from "../shell/only-while-open.ts";
-import { showSnackbar } from "../shell/snackbar.tsx";
+import { type Snack, showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -90,8 +90,15 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     return () => shown.remove();
   }, []);
 
+  /** Closes the last error, which the next try makes out of date. */
+  const closeError = useRef(() => {});
+  const showError = (snack: Omit<Snack, "tone">) => {
+    closeError.current = showSnackbar({ ...snack, tone: "error" });
+  };
+
   const close = useCloseWhileOpen();
   const save = useMutation({
+    onMutate: () => closeError.current(),
     mutationFn: async () => {
       const values = form.payload();
       const sortAs = form.values.sortAs.trim();
@@ -117,7 +124,7 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     onError: (error) => {
       if (error instanceof ApiError && error.code === "isbn_taken") {
         const otherBookId = String(error.details.bookId);
-        showSnackbar({
+        showError({
           message: bookErrorMessage(error),
           action: {
             label: t("edit.openOther"),
@@ -126,15 +133,15 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
               openBook(from, otherBookId);
             },
           },
-          tone: "error",
         });
       } else {
-        showSnackbar({ message: bookErrorMessage(error), tone: "error" });
+        showError({ message: bookErrorMessage(error) });
       }
     },
   });
 
   const reload = useMutation({
+    onMutate: () => closeError.current(),
     mutationFn: async () => {
       await callServer((api) =>
         api.books[":id"].lookup.$post({ param: { id: book.id } }),
@@ -143,14 +150,13 @@ function EditBook({ book, from }: { book: BookDetail; from: string }) {
     },
     onError: (error) => {
       const code = errorCode(error);
-      showSnackbar({
+      showError({
         message:
           code === "metadata_not_found"
             ? t("update.notFound")
             : code === "metadata_unavailable"
               ? t("lookup.unavailable")
               : errorMessage(error),
-        tone: "error",
       });
     },
   });

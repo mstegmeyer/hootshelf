@@ -64,7 +64,7 @@ export default {
     thisBookIs: "Ce livre est",
     inLibrary: "Dans la bibliothèque",
     shelf: "Étagère",
-    noLocation: "Sans emplacement",
+    noLocation: "Sans lieu",
     borrowedFrom: "Emprunté à quelqu’un",
     borrowedShort: "Emprunté",
     person: "Personne à qui vous l’avez emprunté",
@@ -163,6 +163,8 @@ export default {
     protected:
       "Protégé contre la copie : le titre, les auteurs et la couverture n’y sont pas inscrits.",
     uploading: "Envoi en cours…",
+    staysMeanwhile:
+      "Un e-book est en cours d’ajout. D’ici là, le livre reste dans la bibliothèque.",
     name: "E-book · {{format}}",
   },
   same: {
@@ -231,13 +233,13 @@ export default {
       other: "Autre",
     },
     format: "Format",
-    noLocation: "Sans emplacement",
+    noLocation: "Sans lieu",
     onShelf: "Sur l’étagère",
     lentTo: "Prêté à {{name}} depuis le {{date}}",
     since: "{{name}} · depuis le {{date}}",
     move: "Déplacer vers un autre emplacement",
     moveTitle: "Déplacer cet exemplaire",
-    location: "Emplacement",
+    location: "Lieu",
     note: "Commentaire (facultatif)",
     save: "Enregistrer",
     addTitle: "Ajouter un exemplaire",

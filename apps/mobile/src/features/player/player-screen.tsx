@@ -1,4 +1,4 @@
-import { chapterAt, clock, sleepMinutesLeft } from "@hootshelf/core";
+import { chapterAt, clock } from "@hootshelf/core";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { stillPlayable } from "../../data/open-player.ts";
 import { playerSettings } from "../../data/player-settings.ts";
 import { getMyReading } from "../../data/reading.ts";
-import { useFormat } from "../../format.ts";
 import { localDb } from "../../local-db.ts";
 import { themed, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
@@ -34,23 +33,24 @@ import {
 } from "../shell/layout.ts";
 import { appPalettes } from "../shell/palette.ts";
 import { usePaneWidth } from "../shell/pane-width.tsx";
+import { useScreenReader } from "../shell/screen-reader.ts";
 import { useSheetSides } from "../shell/side-space.tsx";
 import { ReaderSlider } from "../shell/slider.tsx";
-import { useScreenReader } from "../shell/snackbar.tsx";
 import { titleFont } from "../shell/title-font.ts";
-import { useServerReachable } from "../sync/refresh.ts";
-import { ReadAlong } from "../transcripts/read-along.tsx";
+import { TranscriptView } from "../transcripts/transcript-view.tsx";
 import { useTranscriptLines } from "../transcripts/use-transcript-lines.ts";
 import { IconButton, PillButton, SkipButton } from "./controls.tsx";
 import {
   openPlayer,
   type PlayerSession,
+  pausePlayer,
   seekTo,
   skipBack,
   skipForward,
   togglePlay,
   usePlayerSession,
 } from "./player-session.ts";
+import { SleepTool, SpeedTool } from "./player-tools.tsx";
 import { useSmoothTime } from "./smooth-time.ts";
 
 /** The audiobook whose text is open, also when the player is shown again. */
@@ -59,10 +59,10 @@ let readFileId: string | null = null;
 export function PlayerScreen() {
   const styles = useThemed(themedStyles);
   const { t } = useTranslation(["audiobooks", "marks", "transcripts"]);
-  const format = useFormat();
-  const { bookId, fileId } = useLocalSearchParams<{
+  const { bookId, fileId, search } = useLocalSearchParams<{
     bookId?: string;
     fileId?: string;
+    search?: string;
   }>();
   const session = usePlayerSession();
   const focused = useIsFocused();
@@ -91,7 +91,9 @@ export function PlayerScreen() {
     }
     let active = true;
     setLaunching(true);
-    void openPlayer({ bookId, fileId, autoplay: true })
+    // Somebody who looks for a line chooses where it goes on.
+    if (search) pausePlayer();
+    void openPlayer({ bookId, fileId, autoplay: !search })
       .catch(() => {})
       .finally(() => {
         if (active) setLaunching(false);
@@ -99,12 +101,15 @@ export function PlayerScreen() {
     return () => {
       active = false;
     };
-  }, [bookId, fileId]);
+  }, [bookId, fileId, search]);
 
   const transcript = useTranscriptLines(session?.fileId, session?.time ?? 0);
-  const [readId, setReadId] = useState(readFileId);
+  const [readId, setReadId] = useState(() => {
+    if (search && fileId) readFileId = fileId;
+    return readFileId;
+  });
+  const [toSearch, setToSearch] = useState(Boolean(search));
   const reads = transcript !== null && readId === session?.fileId;
-  const reachable = useServerReachable();
   const width = usePaneWidth();
   const { height } = useWindowDimensions();
   // From this width, iOS shows the sheet as a card that is lower than the window.
@@ -129,25 +134,6 @@ export function PlayerScreen() {
       ? t("player.chapter", { number: chapter.index + 1 })
       : "");
 
-  const timeLeft = (until: number) =>
-    format.length(sleepMinutesLeft(until, Date.now()) * 60_000);
-  const sleepStatus = () => {
-    const { sleep } = session;
-    if (!sleep) return null;
-    return sleep.kind === "chapter"
-      ? t("player.sleepOnChapter")
-      : t("player.sleepOn", { time: timeLeft(sleep.until) });
-  };
-
-  // The row keeps one line on a phone only with a short text, so the pill
-  // shows just the time left; its accessibility label is the whole sentence.
-  const sleepPill = () => {
-    const { sleep } = session;
-    if (!sleep) return t("player.sleepPill");
-    return sleep.kind === "chapter"
-      ? t("player.sleepChapter")
-      : timeLeft(sleep.until);
-  };
   const chaptersLabel =
     session.line.chapters.length > 0
       ? t("player.chapters")
@@ -155,6 +141,7 @@ export function PlayerScreen() {
   const toggleText = () => {
     readFileId = reads ? null : session.fileId;
     setReadId(readFileId);
+    setToSearch(false);
   };
   const finish = () =>
     router.push({
@@ -172,6 +159,8 @@ export function PlayerScreen() {
       ]}
       // While the text still glides on iOS, this one would take every tap on the controls.
       disableScrollViewPanResponder={reads}
+      // A found line plays with the first tap, also while something is typed.
+      keyboardShouldPersistTaps="handled"
     >
       {/* iOS draws the sheet's grabber itself; Android's bottom sheet has none. */}
       {process.env.EXPO_OS === "android" && <View style={styles.handle} />}
@@ -229,10 +218,12 @@ export function PlayerScreen() {
         </View>
 
         {reads && (
-          <ReadAlong
+          <TranscriptView
+            key={session.fileId}
             session={session}
             transcript={transcript}
             height={textHeight}
+            search={toSearch}
           />
         )}
 
@@ -294,18 +285,8 @@ export function PlayerScreen() {
         </View>
 
         <View style={styles.pills}>
-          <PillButton
-            symbol="speedometer"
-            label={`${format.number(session.rate)}×`}
-            accessibilityLabel={t("player.speed")}
-            onPress={() => router.push("/player-speed")}
-          />
-          <PillButton
-            symbol="moon.zzz"
-            label={sleepPill()}
-            accessibilityLabel={sleepStatus() ?? t("player.sleep")}
-            onPress={() => router.push("/player-sleep")}
-          />
+          <SpeedTool />
+          <SleepTool />
           {(session.line.chapters.length > 0 || bookmarks.offered) && (
             <PillButton
               symbol="list.bullet"
@@ -315,25 +296,12 @@ export function PlayerScreen() {
             />
           )}
           {transcript && (
-            <>
-              <PillButton
-                symbol="text.alignleft"
-                label={t("transcripts:readAlong.action")}
-                selected={reads}
-                onPress={toggleText}
-              />
-              <PillButton
-                symbol="magnifyingglass"
-                label={t("transcripts:search")}
-                disabled={!reachable}
-                onPress={() =>
-                  router.push({
-                    pathname: "/search-lines",
-                    params: { fileId: session.fileId, overPlayer: "1" },
-                  })
-                }
-              />
-            </>
+            <PillButton
+              symbol="text.alignleft"
+              label={t("transcripts:readAlong.action")}
+              selected={reads}
+              onPress={toggleText}
+            />
           )}
         </View>
       </View>
@@ -427,6 +395,7 @@ const themedStyles = themed((colors) =>
       flexDirection: "row",
       flexWrap: "wrap",
       justifyContent: "center",
+      alignItems: "center",
       gap: 10,
     },
     end: { alignItems: "center", gap: 10 },

@@ -7,6 +7,7 @@
 // change, the next pull brings the rows the phone already shows.
 
 import {
+  type Beside,
   dayEntry,
   endsBeforeStart,
   finishesBook,
@@ -21,6 +22,7 @@ import {
   maxPages,
   maxReviewNote,
   parseEpubPlace,
+  placeWanted,
   type ReadFormat,
   raisesProgress,
   readFormats,
@@ -39,6 +41,7 @@ import {
   findBook,
   isBeyondEnd,
   isReviewable,
+  isSeen,
   lentAmong,
   noReview,
   ownEntry,
@@ -46,10 +49,12 @@ import {
   readingOwner,
   reopensWithout,
   totalsFor,
+  wantedBooks,
 } from "./queue-lookups.ts";
 import {
-  reapplyWaiting,
+  reapplyKeepingOrder,
   rowOf,
+  takeOut,
   waiting,
   waitingAutomatic,
 } from "./queue-send.ts";
@@ -202,6 +207,7 @@ const changesReading: Record<ChangeKind, boolean> = {
   markPut: false,
   markDelete: false,
   moveCopy: false,
+  wantPlace: false,
 };
 
 /**
@@ -315,6 +321,7 @@ const affectsProgress: Record<ChangeKind, boolean> = {
   markPut: false,
   markDelete: false,
   moveCopy: false,
+  wantPlace: false,
 };
 
 /**
@@ -727,7 +734,7 @@ export function removeProgress(
             .run();
         }
       }
-      reapplyWaiting(tx);
+      reapplyKeepingOrder(tx);
       return "dropped";
     }
     const reopens = reopensWithout(tx, actor.userId, found, entry);
@@ -1037,7 +1044,7 @@ export function undoFinishBook(
       }
       tx.delete(queuedChange).where(eq(queuedChange.seq, finish.seq)).run();
       revertFinish(tx, finish);
-      reapplyWaiting(tx);
+      reapplyKeepingOrder(tx);
       return "discarded";
     }
     if (input.undo.kind === "clear") return "needs-server";
@@ -1050,6 +1057,30 @@ export function undoFinishBook(
   });
   if (done !== "needs-server") dataChanged();
   return done;
+}
+
+/**
+ * Takes a read-through out of the copy that the server has just cleared, so
+ * that the next status does not build on it, as long as it is the one that was
+ * `seen`. The next pull brings both tables as the server has them.
+ */
+export function forgetReading(
+  db: LocalDb,
+  userId: string,
+  bookId: string,
+  seen: NonNullable<Seen>,
+) {
+  db.transaction((tx) => {
+    if (!isSeen(currentReading(tx, userId, bookId), seen)) return;
+    tx.delete(readingProgress)
+      .where(eq(readingProgress.readingId, seen.id))
+      .run();
+    tx.delete(reading).where(eq(reading.id, seen.id)).run();
+    tx.delete(syncHash)
+      .where(inArray(syncHash.tableName, ["reading", "readingProgress"]))
+      .run();
+  });
+  dataChanged();
 }
 
 /**
@@ -1247,6 +1278,11 @@ export function lendCopy(
   }).refs.loanId;
 }
 
+/** Whether a change made the loan or changes it. */
+const isOfLoan = (c: Change, loanId: string) =>
+  (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
+  c.refs.loanId === loanId;
+
 /** Marks a lent or borrowed loan returned on `endedOn`. */
 export function returnLoan(
   db: LocalDb,
@@ -1378,24 +1414,57 @@ export function editLoan(
         ...(person && "name" in person ? { contactId: actor.newId() } : {}),
       },
       // The lend that made the loan, or the change of it this one follows.
-      dependsOn: lastWaiting(
-        tx,
-        actor.userId,
-        (c) =>
-          (c.kind === "lend" || c.kind === "return" || c.kind === "editLoan") &&
-          c.refs.loanId === loanId,
-      ),
+      dependsOn: lastWaiting(tx, actor.userId, (c) => isOfLoan(c, loanId)),
     };
   });
 }
 
-/** Takes a loan marked returned back to lent out or borrowed, as the web's "Edit loan" clearing the return day. */
+/**
+ * The loan's waiting return, if forgetting it is enough to take it back: no run
+ * is sending it, it has never been tried (so it cannot have reached the server
+ * with a lost answer), and nothing was made after it that builds on it.
+ */
+function forgettableReturn(db: LocalDb, userId: string, loanId: string) {
+  const seq = lastWaiting(db, userId, (c) => isOfLoan(c, loanId));
+  const change = seq === null ? undefined : rowOf(db, seq);
+  return change?.kind === "return" &&
+    !change.sending &&
+    change.attempts === 0 &&
+    dependants(db, change.seq).length === 0
+    ? change
+    : undefined;
+}
+
+/**
+ * Takes a loan marked returned back to lent out or borrowed. A return that was
+ * never sent is forgotten; otherwise this is the web's "Edit loan" clearing the
+ * return day. Refused when the loan has another end than `endedOn`, the day of
+ * one's own return: then somebody else returned it.
+ */
 export function reopenLoan(
   db: LocalDb,
   actor: Actor,
-  input: { loanId: string },
+  { loanId, endedOn }: { loanId: string; endedOn?: string },
 ) {
-  editLoan(db, actor, { ...input, endedOn: null });
+  const isForgotten = db.transaction((tx) => {
+    const change = forgettableReturn(tx, actor.userId, loanId);
+    if (!change) return false;
+    takeOut(tx, change);
+    // Another end came from the server: somebody else returned it too.
+    tx.update(loan)
+      .set({ endedOn: null })
+      .where(and(eq(loan.id, loanId), eq(loan.endedOn, change.intent.endedOn)))
+      .run();
+    return true;
+  });
+  if (isForgotten) dataChanged();
+  const now = db
+    .select({ endedOn: loan.endedOn })
+    .from(loan)
+    .where(eq(loan.id, loanId))
+    .get()?.endedOn;
+  if (endedOn && now && now !== endedOn) throw new LocalRefusal("returned");
+  if (!isForgotten) editLoan(db, actor, { loanId, endedOn: null });
 }
 
 /** The tables removing books writes to. */
@@ -1469,6 +1538,45 @@ export function moveCopies(
     }
   });
   dataChanged();
+}
+
+/**
+ * Puts a book right before or after another one the person wants to read. Does
+ * nothing when it stands there already, or when either is not on the list any
+ * more. Takes the place of the move made last when that was of the same book
+ * and no run is sending it; it is queued at the end, as its neighbour may have been
+ * wanted only since.
+ */
+export function moveWanted(
+  db: LocalDb,
+  actor: Actor,
+  { bookId, beside }: { bookId: string; beside: Beside },
+) {
+  const moves = db.transaction((tx) => {
+    const list = wantedBooks(tx, actor.userId);
+    if (!placeWanted(list, bookId, beside)?.length) return false;
+    const { title } = requireBook(tx, bookId);
+    const seq = lastWaiting(tx, actor.userId, (c) => c.kind === "wantPlace");
+    const last = seq === null ? undefined : rowOf(tx, seq);
+    if (
+      last?.kind === "wantPlace" &&
+      last.intent.bookId === bookId &&
+      !last.sending
+    ) {
+      tx.delete(queuedChange).where(eq(queuedChange.seq, last.seq)).run();
+    }
+    insertChange(tx, actor, {
+      kind: "wantPlace",
+      intent: { bookId, ...beside },
+      tables: ["reading"],
+      refs: { bookId, title },
+      // Sent after the changes made before it, and dropped by itself when the
+      // server knows one of the two books as not wanted.
+      dependsOn: null,
+    });
+    return true;
+  });
+  if (moves) dataChanged();
 }
 
 /** A bookmark as it is set; `id` names one there is already, or was. */

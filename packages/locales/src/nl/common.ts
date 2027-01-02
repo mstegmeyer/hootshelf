@@ -5,11 +5,13 @@ export default {
   appName: "Hootshelf",
   documentTitle: "{{page}} · {{appName}}",
   nav: {
+    today: "Vandaag",
     main: "Hoofdnavigatie",
     library: "Bibliotheek",
     reading: "Lezen",
     household: "Huishouden",
     statistics: "Statistieken",
+    journal: "Dagboek",
     loans: "Uitleen",
     locations: "Locaties",
     addBook: "Boek toevoegen",
@@ -45,10 +47,19 @@ export default {
     required: "Verplicht",
   },
   action: {
+    send: "Versturen",
+    copy: "Kopiëren",
+    copied: "Gekopieerd",
     saved: "Opgeslagen",
     undo: "Ongedaan maken",
     undone: "Ongedaan gemaakt",
     about: "{{word}}: {{about}}",
+  },
+  order: {
+    earlier: "Omhoog",
+    later: "Omlaag",
+    toTop: "Helemaal bovenaan",
+    place: "Plaats {{place}} van {{total}}",
   },
   discard: {
     title: "Invoer weggooien?",

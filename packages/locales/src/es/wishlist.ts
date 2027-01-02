@@ -14,7 +14,6 @@ export default {
     createFailed: "No se pudo crear el enlace. Inténtalo de nuevo.",
     copyLink: "Copiar enlace",
     copyText: "Copiar como texto",
-    sendLink: "Enviar enlace",
     sendText: "Enviar como texto",
     message: "Mi lista de deseos: {{url}}",
     linkCopied: "Enlace copiado",
@@ -24,14 +23,12 @@ export default {
     textNotCopied:
       "No se pudo copiar la lista. Está seleccionada para que la copies tú.",
     notLoaded: "No se pudo cargar el enlace.",
-    offline:
-      "No tienes conexión. Conéctate al servidor para ver o cambiar el enlace.",
     switchedOff: "Enlace desactivado",
     goingOff: "Tu enlace se desactivará enseguida",
     notSwitchedOff:
       "No se pudo desactivar el enlace a tu lista de deseos. {{reason}}",
     linksOff:
-      "Aquí los enlaces a listas de deseos están desactivados. Puedes seguir enviando tu lista como texto, y tu hogar la ve en la página “Hogar”.",
+      "Aquí los enlaces a listas de deseos están desactivados. Puedes seguir enviando tu lista como texto, y tu hogar la ve en Hootshelf.",
   },
   newLink: {
     title: "¿Crear un enlace nuevo?",
@@ -42,6 +39,15 @@ export default {
     title: "¿Desactivar el enlace?",
     text: "Ya nadie podrá abrir tu lista de deseos con él. En tu hogar, los libros reservados se siguen viendo como reservados.",
     action: "Desactivar enlace",
+  },
+  preview: {
+    open: "Abierta para quien tenga el enlace",
+    openHint: "No necesitan cuenta.",
+    surprise: "No ves lo que otros han marcado. Mejor no abras el enlace tú.",
+    between: "Cuáles están cogidos queda entre los demás.",
+    closed: "Ahora nadie puede abrirla.",
+    find: "Busca un libro que desear",
+    menu: "Más sobre la lista de deseos",
   },
   mark: {
     take: "Lo regalo yo",

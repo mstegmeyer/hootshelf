@@ -90,7 +90,7 @@ export function ContentsSheet() {
             ]}
             value={tab}
             onChange={setChosen}
-            dark={palette.statusBar === "light"}
+            readerDark={palette.statusBar === "light"}
           />
         </View>
       )}

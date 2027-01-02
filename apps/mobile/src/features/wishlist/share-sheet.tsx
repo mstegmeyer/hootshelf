@@ -6,25 +6,30 @@ import {
   ActivityIndicator,
   Alert,
   type HostInstance,
-  Pressable,
   Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { listWanted } from "../../data/reading.ts";
 import { linksAreOff } from "../../data/wishlist-links.ts";
 import { themed, useThemed } from "../../use-colors.ts";
-import { useLocalData } from "../../use-local-data.ts";
 import { callServer, errorCode } from "../server/call.ts";
+import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
+import { showActionMenu } from "../shell/action-menu";
 import { AlertText } from "../shell/announce.tsx";
+import { useCard } from "../shell/card.ts";
 import { PrimaryButton, SecondaryButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
+import { MoreButton } from "../shell/more-button.tsx";
+import { SendAndCopy } from "../shell/send-and-copy.tsx";
 import { SheetContent } from "../shell/sheet.tsx";
+import { SwitchSetting } from "../shell/switch-setting.tsx";
 import { type HeldKey, heldDeletions, useHeld } from "../sync/held.ts";
 import { useServerReachable, useSyncState } from "../sync/refresh.ts";
+import { useWishlist } from "./own-wishlist.tsx";
 import { useWishlistLink, wishlistLinkKey } from "./queries.ts";
+import { WishlistPreview } from "./wishlist-preview.tsx";
 
 /** Everybody has one link at most. */
 const ownLink: HeldKey = "wishlistLink:own";
@@ -34,15 +39,15 @@ const share = (message: string) =>
 
 export function ShareWishlistSheet() {
   const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["wishlist", "common"]);
+  const card = useCard();
+  const { t } = useTranslation(["wishlist", "common", "sync"]);
   const queryClient = useQueryClient();
   const reachable = useServerReachable();
   const { wishlistLinks } = useSyncState();
   const { server, user } = useSession();
-  const userId = user?.id ?? "";
-  const books = useLocalData((db) => listWanted(db, userId, "wishlist")).items;
+  const books = useWishlist().items;
   const link = useWishlistLink();
-  const { has, hold } = useHeld();
+  const { has, hold, undo } = useHeld();
   const isOff = has(ownLink);
   const linkText = useRef<HostInstance>(null);
 
@@ -82,48 +87,56 @@ export function ShareWishlistSheet() {
   const token = reachable ? link.data?.token : undefined;
   const url = token ? `${server}/wish/${token}` : null;
   const homeOnly = isHomeOnlyAddress(server ?? "");
-  const text = () =>
+  const isOpen = create.isPending || (Boolean(link.data?.token) && !isOff);
+  const isClosed = isOff || (link.data?.token === null && !create.isPending);
+
+  const sendText = () =>
     share(
       wishlistText(
         t("heading", { name: user?.name }),
         books.map((item) => item.book),
       ),
     );
-  const textButton = (Button: typeof PrimaryButton) => (
-    <Button
-      key="text"
-      label={t("dialog.sendText")}
-      disabled={books.length === 0}
-      onPress={text}
-    />
-  );
-  /** The button for the link and the list as text, the recommended one first. */
-  const buttons = (
-    label: string,
-    onPress: () => void,
-    state: { busy?: boolean; disabled?: boolean },
-  ) => {
-    const LinkButton = homeOnly ? SecondaryButton : PrimaryButton;
-    const linkButton = (
-      <LinkButton key="link" label={label} onPress={onPress} {...state} />
-    );
-    return homeOnly
-      ? [textButton(PrimaryButton), linkButton]
-      : [linkButton, textButton(SecondaryButton)];
+
+  const toggle = (open: boolean) => {
+    if (create.isPending) return;
+    if (!open) switchOff();
+    // Undone, the same link stays. Too late for that once it is on its way.
+    else if (isOff) undo(ownLink);
+    else create.mutate();
   };
 
-  const reach = homeOnly && (
-    <Text style={styles.warning}>{t("dialog.homeOnly")}</Text>
-  );
-  const createFailed = create.isError && (
-    <AlertText style={styles.error}>{t("dialog.createFailed")}</AlertText>
-  );
+  const openMenu = () =>
+    showActionMenu({
+      title: t("share"),
+      message: reachable ? undefined : t("sync:needsServer"),
+      cancel: t("common:form.cancel"),
+      actions: [
+        {
+          label: t("dialog.sendText"),
+          disabled: books.length === 0,
+          onPress: sendText,
+        },
+        ...(url && !isOff
+          ? [{ label: t("newLink.action"), onPress: askForNewLink }]
+          : []),
+      ],
+    });
 
   if (
     linksAreOff(wishlistLinks, errorCode(link.error), errorCode(create.error))
   ) {
     return (
-      <SheetContent title={t("share")} footer={textButton(PrimaryButton)}>
+      <SheetContent
+        title={t("share")}
+        footer={
+          <PrimaryButton
+            label={t("dialog.sendText")}
+            disabled={books.length === 0}
+            onPress={sendText}
+          />
+        }
+      >
         <Text style={styles.lead}>{t("dialog.linksOff")}</Text>
       </SheetContent>
     );
@@ -132,92 +145,73 @@ export function ShareWishlistSheet() {
   return (
     <SheetContent
       title={t("share")}
-      footer={
-        <>
-          {url
-            ? buttons(
-                t("dialog.sendLink"),
-                () => share(t("dialog.message", { url })),
-                { disabled: isOff },
-              )
-            : reachable && link.data
-              ? buttons(t("dialog.create"), () => create.mutate(), {
-                  busy: create.isPending,
-                })
-              : textButton(PrimaryButton)}
-          <Text style={styles.surprise}>{t("dialog.surprise")}</Text>
-        </>
-      }
+      footer={<Text style={styles.muted}>{t("preview.between")}</Text>}
     >
-      <Text style={styles.lead}>{t("dialog.lead")}</Text>
+      <SwitchSetting
+        title={t("preview.open")}
+        hint={t("preview.openHint")}
+        value={isOpen}
+        disabled={!reachable || !link.data}
+        onChange={toggle}
+      />
       {!reachable ? (
-        <Text style={styles.banner}>{t("dialog.offline")}</Text>
+        <NeedsServerHint />
       ) : link.isPending ? (
         <ActivityIndicator />
-      ) : link.isError && !link.data ? (
-        <View style={styles.failed}>
-          <AlertText style={styles.surprise}>{t("dialog.notLoaded")}</AlertText>
-          <SecondaryButton
-            label={t("common:errors.retry")}
-            onPress={() => void link.refetch()}
-          />
-        </View>
       ) : (
-        <>
-          {(url || isOff) && (
-            <HeldRow
-              held={ownLink}
-              label={t("dialog.switchedOff")}
-              nameRef={linkText}
-              slimStyle={[styles.rows, styles.slim]}
-            >
-              {url && (
-                <View style={styles.link}>
-                  <Text
-                    ref={linkText}
-                    selectable
-                    numberOfLines={1}
-                    accessibilityLabel={`${t("dialog.linkLabel")}, ${url}`}
-                    style={styles.field}
-                  >
-                    {url}
-                  </Text>
-                  {reach}
-                  {createFailed}
-                  <View style={styles.rows}>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={create.isPending}
-                      onPress={askForNewLink}
-                      style={({ pressed }) => [
-                        styles.row,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.rowText}>{t("newLink.action")}</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={switchOff}
-                      style={({ pressed }) => [
-                        styles.row,
-                        styles.rowLine,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={[styles.rowText, styles.danger]}>
-                        {t("switchOff.action")}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-            </HeldRow>
-          )}
-          {!url && reach}
-          {!url && createFailed}
-        </>
+        link.isError &&
+        !link.data && (
+          <View style={styles.failed}>
+            <AlertText style={styles.muted}>{t("dialog.notLoaded")}</AlertText>
+            <SecondaryButton
+              label={t("common:errors.retry")}
+              onPress={() => void link.refetch()}
+            />
+          </View>
+        )
       )}
+      {(url || isOff) && (
+        <HeldRow
+          held={ownLink}
+          label={t("dialog.switchedOff")}
+          nameRef={linkText}
+          slimStyle={[card, styles.slim]}
+        >
+          {url && (
+            <View style={styles.link}>
+              <Text
+                ref={linkText}
+                selectable
+                accessibilityLabel={`${t("dialog.linkLabel")}, ${url}`}
+                style={styles.field}
+              >
+                {url}
+              </Text>
+              {homeOnly && (
+                <Text style={styles.warning}>{t("dialog.homeOnly")}</Text>
+              )}
+              <SendAndCopy
+                key={url}
+                message={t("dialog.message", { url })}
+                copied={url}
+                primary={!homeOnly}
+              />
+            </View>
+          )}
+        </HeldRow>
+      )}
+      {create.isError && (
+        <AlertText style={styles.error}>{t("dialog.createFailed")}</AlertText>
+      )}
+      <View style={styles.surprise}>
+        <Text style={[styles.muted, styles.fill]}>{t("preview.surprise")}</Text>
+        <MoreButton label={t("preview.menu")} onPress={openMenu} />
+      </View>
+      <WishlistPreview
+        items={books}
+        name={user?.name ?? ""}
+        closed={isClosed}
+      />
     </SheetContent>
   );
 }
@@ -225,7 +219,7 @@ export function ShareWishlistSheet() {
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     lead: { fontSize: 15, lineHeight: 21, color: colors.ink },
-    surprise: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
+    muted: { fontSize: 14, lineHeight: 20, color: colors.inkMuted },
     warning: {
       padding: 10,
       borderRadius: 8,
@@ -234,15 +228,6 @@ const themedStyles = themed((colors) =>
       lineHeight: 18,
       color: colors.lent,
       backgroundColor: colors.lentTint,
-    },
-    banner: {
-      padding: 12,
-      borderRadius: 10,
-      overflow: "hidden",
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.ink,
-      backgroundColor: colors.accentTint,
     },
     field: {
       padding: 12,
@@ -255,17 +240,9 @@ const themedStyles = themed((colors) =>
     },
     error: { fontSize: 14, lineHeight: 20, color: colors.danger },
     failed: { gap: 8 },
-    link: { gap: 18 },
-    rows: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-    },
+    link: { gap: 10 },
     slim: { paddingHorizontal: 14 },
-    row: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14 },
-    rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-    rowText: { fontSize: 16, lineHeight: 22, color: colors.accent },
-    danger: { color: colors.danger },
-    pressed: { opacity: 0.6 },
+    surprise: { flexDirection: "row", alignItems: "center", gap: 8 },
+    fill: { flex: 1 },
   }),
 );

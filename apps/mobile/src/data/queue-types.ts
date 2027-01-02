@@ -1,7 +1,7 @@
 // The types of a queued change, shared by queue.ts (which makes changes) and
 // apply.ts (which applies them to the local copy).
 
-import type { ReadFormat, UndoFinish } from "@hootshelf/core";
+import type { Beside, ReadFormat, UndoFinish } from "@hootshelf/core";
 import type { InferRequestType } from "hono/client";
 import type { createApi } from "./api.ts";
 import type { ChangeKind, queuedChange, reading } from "./schema.ts";
@@ -24,6 +24,7 @@ export type ApiBodies = {
   moveCopy: InferRequestType<
     Api["books"][":id"]["copies"][":copyId"]["$patch"]
   >["json"];
+  wantPlace: InferRequestType<ReadingBook["want-place"]["$put"]>["json"];
 };
 export type ApiParams = {
   removeProgress: InferRequestType<
@@ -51,7 +52,7 @@ export type Kept = {
 // A new kind also needs (not checked by the compiler): every synced table its
 // apply function writes to listed in `tables`, any `dependsOn` link from other
 // kinds' enqueuers, and its server error codes in `reason`
-// (`apps/mobile/src/features/sync/not-sent-screen.tsx`).
+// (`apps/mobile/src/features/you/activity-screen.tsx`).
 export type Intents = {
   status: {
     bookId: string;
@@ -134,6 +135,8 @@ export type Intents = {
     /** Null for no location. */
     locationId: string | null;
   } & ApiBodies["moveCopy"];
+  /** The book goes right before or after another one the person wants to read. */
+  wantPlace: { bookId: string } & Beside & ApiBodies["wantPlace"];
 };
 
 /** A mark as the "Not sent" list names it: a page or a time, a highlight's passage. */
@@ -203,6 +206,7 @@ export type Refs = {
   markDelete: MarkRefs;
   /** `place`: the names down to where it goes, null for no location. */
   moveCopy: About & { copyId: string; place: string[] | null };
+  wantPlace: About;
 };
 
 export type NewChange = {

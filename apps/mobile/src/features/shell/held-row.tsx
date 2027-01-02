@@ -1,6 +1,7 @@
 import { useNavigation } from "expo-router";
 import {
   type ReactNode,
+  type Ref,
   type RefObject,
   useEffect,
   useRef,
@@ -38,6 +39,8 @@ type HeldRowProps = {
    * goes there after "Undo": a text, or the `Pressable` around it.
    */
   nameRef: RefObject<HostInstance | null>;
+  /** For a list that moves the screen reader's place to the slim row. */
+  undoRef?: (element: HostInstance | null) => void;
   /** For the slim row, such as the padding and the line that `children` bring along. */
   slimStyle?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -54,7 +57,14 @@ export function HeldRow(props: HeldRowProps) {
   return <Row key={props.held} {...props} />;
 }
 
-function Row({ held, label, nameRef, slimStyle, children }: HeldRowProps) {
+function Row({
+  held,
+  label,
+  nameRef,
+  undoRef,
+  slimStyle,
+  children,
+}: HeldRowProps) {
   const styles = useThemed(themedStyles);
   const phase = useSyncExternalStore(heldDeletions.subscribe, () =>
     heldDeletions.phase(held),
@@ -103,7 +113,10 @@ function Row({ held, label, nameRef, slimStyle, children }: HeldRowProps) {
       </Text>
       <Undo
         key={endsAt}
-        ref={undoButton}
+        ref={(element) => {
+          undoButton.current = element;
+          undoRef?.(element);
+        }}
         held={held}
         label={label}
         isOffered={phase === "held"}
@@ -125,7 +138,7 @@ function Undo({
   label,
   isOffered,
 }: {
-  ref: RefObject<HostInstance | null>;
+  ref: Ref<HostInstance>;
   held: HeldKey;
   label: string;
   isOffered: boolean;

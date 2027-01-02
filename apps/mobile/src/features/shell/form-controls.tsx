@@ -19,6 +19,7 @@ import Animated, {
   useReducedMotion,
   withSpring,
 } from "react-native-reanimated";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { createPressGuard } from "./press-guard.ts";
 import { Ring } from "./ring.tsx";
@@ -56,7 +57,7 @@ export function Field({
       <TextInput
         ref={ref}
         accessibilityLabel={required ? `${label}, ${requiredText}` : label}
-        placeholderTextColor={colors.control}
+        placeholderTextColor={colors.inkMuted}
         style={styles.input}
         editable={!disabled}
         {...input}
@@ -65,6 +66,9 @@ export function Field({
     </View>
   );
 }
+
+/** Of the wide buttons that a sheet or a form ends with. */
+export const mainButtonHeight = 54;
 
 /** How a button or a switch follows the finger. */
 export const buttonSpring = { mass: 1, stiffness: 1400, damping: 67 };
@@ -247,6 +251,7 @@ export function RowButton({
   accessibilityLabel = label,
   primary = false,
   busy = false,
+  pressableWhileBusy = false,
   disabled = false,
   icon,
   role = "button",
@@ -257,6 +262,8 @@ export function RowButton({
   accessibilityLabel?: string;
   primary?: boolean;
   busy?: boolean;
+  /** For one whose presses queue up: it shows its ring and takes the next. */
+  pressableWhileBusy?: boolean;
   disabled?: boolean;
   /** A pictogram before the words. */
   icon?: ReactNode;
@@ -267,20 +274,21 @@ export function RowButton({
   const colors = useColors();
   const styles = useThemed(themedStyles);
   const showsRing = useTakesLong(busy);
+  const held = busy && !pressableWhileBusy;
   return (
     <Pressable
       ref={ref}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      accessibilityState={{ disabled: disabled || held, busy }}
       // `false` would overwrite the state above, which knows more.
       disabled={(disabled && !busy) || undefined}
-      onPress={busy ? undefined : onPress}
+      onPress={held ? undefined : onPress}
       style={({ pressed }) => [
         styles.rowButton,
         primary ? styles.rowPrimary : styles.secondary,
         pressed &&
-          !busy &&
+          !held &&
           (primary ? styles.buttonPressed : styles.secondaryPressed),
         disabled && !busy && styles.buttonDisabled,
       ]}
@@ -367,18 +375,18 @@ const themedStyles = themed((colors) =>
       paddingHorizontal: 14,
       borderWidth: 1,
       borderColor: colors.control,
-      borderRadius: 10,
+      borderRadius: corners.control,
       backgroundColor: colors.surface,
       fontSize: 16,
       color: colors.ink,
     },
     hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     button: {
-      minHeight: 50,
+      minHeight: mainButtonHeight,
       paddingVertical: 6,
       paddingHorizontal: 12,
       marginTop: 4,
-      borderRadius: 12,
+      borderRadius: corners.button,
       backgroundColor: colors.accent,
       alignItems: "center",
       justifyContent: "center",
@@ -412,7 +420,7 @@ const themedStyles = themed((colors) =>
       minHeight: 44,
       paddingVertical: 6,
       paddingHorizontal: 14,
-      borderRadius: 10,
+      borderRadius: corners.button,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",

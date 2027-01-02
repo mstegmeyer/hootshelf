@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { ShelfGroup } from "../../data/shelf-check-rules.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { sectionTitleStyle } from "../books/section.tsx";
+import { useCard } from "../shell/card.ts";
 import { Chevron } from "../shell/chevron.tsx";
 import { TextButton } from "../shell/form-controls.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
@@ -25,6 +26,7 @@ export function GroupHeading({
 }) {
   const colors = useColors();
   const styles = useThemed(themedStyles);
+  const card = useCard();
   const titleStyle = useThemed(sectionTitleStyle);
   const { t } = useTranslation("shelf-check");
   const title = count > 0 ? `${t(group)} · ${count}` : t(group);
@@ -36,7 +38,11 @@ export function GroupHeading({
           accessibilityState={{ expanded: unfolded }}
           accessibilityLabel={title}
           onPress={onFold}
-          style={({ pressed }) => [styles.here, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.here,
+            card,
+            pressed && styles.pressed,
+          ]}
         >
           <View style={styles.tick}>
             <PlatformSymbol
@@ -54,9 +60,16 @@ export function GroupHeading({
   }
   return (
     <View style={styles.group}>
-      <Text accessibilityRole="header" style={titleStyle}>
-        {title}
-      </Text>
+      {/* As high as the button: a screen reader reads first what begins
+        higher up. */}
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        style={styles.groupTitle}
+      >
+        <Text style={titleStyle}>{title}</Text>
+      </View>
       {action && <TextButton {...action} />}
     </View>
   );
@@ -88,6 +101,7 @@ const themedStyles = themed((colors) =>
       columnGap: 12,
       backgroundColor: colors.ground,
     },
+    groupTitle: { minHeight: 44, justifyContent: "center" },
     place: {
       paddingTop: 4,
       paddingBottom: 8,
@@ -112,10 +126,6 @@ const themedStyles = themed((colors) =>
       paddingVertical: 8,
       paddingLeft: 14,
       paddingRight: 18,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
     },
     pressed: { opacity: 0.6 },
     tick: {

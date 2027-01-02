@@ -43,6 +43,14 @@ describe("holding", () => {
     expect(sendLater).toHaveBeenCalledOnce();
   });
 
+  it("sends later what is to wait longer", async () => {
+    store.hold({ keys: ["loan:1"], waitMs: 30_000, send, failed });
+    await clock.advance(29_999);
+    expect(send).not.toHaveBeenCalled();
+    await clock.advance(1);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("sends once when the same things are held twice", async () => {
     const second = vi.fn(async () => {});
     store.hold({ keys: ["book:1", "book:2"], send, failed });

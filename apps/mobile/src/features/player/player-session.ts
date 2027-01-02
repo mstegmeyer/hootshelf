@@ -1,4 +1,5 @@
 import {
+  addSleep,
   chapterAt,
   markLeadMs,
   newerPlaceWaitMs,
@@ -85,6 +86,8 @@ export type PlayerSession = {
   waiting: boolean;
   rate: number;
   sleep: SleepTimer;
+  /** The milliseconds a timer by the clock was set to, which its ring runs down. */
+  sleepSpan: number;
   atEnd: boolean;
   /** A track is broken, or neither the device nor the server has it. */
   failed: boolean;
@@ -604,6 +607,7 @@ export async function openPlayer(file: {
     waiting: false,
     rate,
     sleep: null,
+    sleepSpan: 0,
     atEnd: false,
     failed: false,
     backTo: null,
@@ -856,8 +860,28 @@ function startSleep(choice: SleepChoice) {
   const s = session;
   if (!s) return;
   sleepChoice = choice;
-  update({ sleep: sleepFor(choice, Date.now(), s.line, s.time) });
+  update({
+    sleep: sleepFor(choice, Date.now(), s.line, s.time),
+    sleepSpan: typeof choice === "number" ? choice * 60_000 : 0,
+  });
   fullVolume();
+}
+
+/** More time for a timer by the clock. Shaking still gives back the length that was chosen. */
+export function addSleepMinutes(minutes: number) {
+  const s = session;
+  if (s?.sleep?.kind !== "time") return;
+  update({
+    sleep: addSleep(s.sleep, minutes, Date.now()),
+    sleepSpan: s.sleepSpan + minutes * 60_000,
+  });
+  fullVolume();
+}
+
+/** The speed under the finger; `changePlayerSettings` keeps the one it rests on. */
+export function previewRate(rate: number) {
+  engine?.setRate(rate);
+  update({ rate });
 }
 
 /** The sleep timer has run out: shaking still plays on for a while. */

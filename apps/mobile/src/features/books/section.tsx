@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { type HostInstance, StyleSheet, Text, View } from "react-native";
 import { themed, useThemed } from "../../use-colors.ts";
+import { useCard } from "../shell/card.ts";
 
 export const sectionTitleStyle = themed(
   (colors) =>
@@ -39,10 +40,9 @@ export function Section({
   );
 }
 
-/** A list in a white card, one row under the other. */
+/** A list in a card, one row under the other. */
 export function Rows({ children }: { children: ReactNode }) {
-  const styles = useThemed(themedStyles);
-  return <View style={styles.rows}>{children}</View>;
+  return <View style={useCard()}>{children}</View>;
 }
 
 /**
@@ -53,7 +53,7 @@ export function Rows({ children }: { children: ReactNode }) {
 export function DeletableRows({ children }: { children: ReactNode }) {
   const styles = useThemed(themedStyles);
   return (
-    <View style={[styles.rows, styles.clipped]}>
+    <View style={[useCard(), styles.clipped]}>
       <View style={styles.underBorder}>{children}</View>
     </View>
   );
@@ -98,7 +98,7 @@ export function FileLine({
 export function NoneBox({ text }: { text: string }) {
   const styles = useThemed(themedStyles);
   return (
-    <View style={styles.none}>
+    <View style={[styles.none, useCard()]}>
       <Text style={styles.noneText}>{text}</Text>
     </View>
   );
@@ -161,23 +161,9 @@ const themedStyles = themed((colors) =>
       justifyContent: "space-between",
       columnGap: 12,
     },
-    rows: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
     clipped: { overflow: "hidden" },
     underBorder: { marginTop: -1 },
-    none: {
-      paddingHorizontal: 16,
-      paddingVertical: 24,
-      borderWidth: 1,
-      borderStyle: "dashed",
-      borderColor: colors.border,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
+    none: { paddingHorizontal: 16, paddingVertical: 24 },
     noneText: {
       fontSize: 14,
       lineHeight: 20,

@@ -9,6 +9,7 @@ import {
   ThemeProvider,
 } from "expo-router";
 import { StatusBar } from "react-native";
+import { filterHeights } from "../features/library/filter-heights.ts";
 import { useTabBarsHeight } from "../features/player/mini-player.tsx";
 import { useQuickActionsSync } from "../features/quick-actions/quick-actions.ts";
 import {
@@ -40,8 +41,8 @@ const themedOptions = themed(
         ...(colors === darkColors ? DarkTheme : DefaultTheme),
         colors: {
           primary: colors.accent,
-          background: colors.ground,
-          card: colors.ground,
+          background: colors.surface,
+          card: colors.surface,
           text: colors.ink,
           border: colors.border,
           notification: colors.danger,
@@ -69,7 +70,7 @@ const themedOptions = themed(
         headerShown: true,
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
-        contentStyle: { backgroundColor: colors.ground },
+        contentStyle: { backgroundColor: colors.surface },
       },
       // The full audiobook player: a sheet as high as its controls, swiped down to
       // hide; the mini player's stop button is what ends listening.
@@ -90,8 +91,14 @@ const themedOptions = themed(
         headerLargeTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTitleStyle: { fontFamily: fonts.title, color: colors.ink },
         headerTintColor: colors.accent,
+        // iOS 26 shows no large title over a header with a colour.
+        headerStyle:
+          process.env.EXPO_OS === "android"
+            ? { backgroundColor: colors.ground }
+            : undefined,
         contentStyle: { backgroundColor: colors.ground },
       },
+      ground: { backgroundColor: colors.ground },
       surface: { backgroundColor: colors.surface },
     }) as const,
 );
@@ -124,6 +131,7 @@ export default function RootLayout() {
     modal,
     playerSheet,
     screen,
+    ground,
     surface,
   } = useThemed(themedOptions);
 
@@ -146,40 +154,28 @@ export default function RootLayout() {
         >
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="not-sent" options={modal} />
             <Stack.Screen name="progress" options={changeSheet} />
             <Stack.Screen name="pick" options={pickSheet} />
             <Stack.Screen name="pick-status" options={changeSheet} />
             <Stack.Screen
-              name="pick-shelf"
-              options={{ ...pickSheet, sheetAllowedDetents: [0.6, 1] }}
+              name="sort-and-filter"
+              options={{ ...pickSheet, sheetAllowedDetents: filterHeights }}
             />
             <Stack.Screen name="finish-date" options={changeSheet} />
             <Stack.Screen name="read-format" options={changeSheet} />
             <Stack.Screen name="edit-reading" options={changeSheet} />
             <Stack.Screen name="mark-note" options={changeSheet} />
             <Stack.Screen name="highlight" options={changeSheet} />
-            <Stack.Screen
-              name="shared-highlights"
-              options={{ ...modal, contentStyle: surface }}
-            />
-            <Stack.Screen
-              name="book-marks"
-              options={{ ...modal, contentStyle: surface }}
-            />
+            <Stack.Screen name="shared-highlights" options={modal} />
+            <Stack.Screen name="book-marks" options={modal} />
             <Stack.Screen name="reading-goal" options={changeSheet} />
             <Stack.Screen name="share-wishlist" options={changeSheet} />
             <Stack.Screen name="lend" options={changeSheet} />
             <Stack.Screen name="return" options={changeSheet} />
             <Stack.Screen name="edit-loan" options={changeSheet} />
+            <Stack.Screen name="more-time" options={changeSheet} />
             <Stack.Screen name="person" options={changeSheet} />
-            <Stack.Screen
-              name="lend-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
+            <Stack.Screen name="lend-book" options={modal} />
             <Stack.Screen
               name="scan"
               // The scanner is dark, with or without the camera.
@@ -226,42 +222,11 @@ export default function RootLayout() {
               name="reader-look"
               options={{ ...readerSheet, sheetAllowedDetents: "fitToContents" }}
             />
-            <Stack.Screen
-              name="add-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="share"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen name="to-add" options={modal} />
-            <Stack.Screen
-              name="confirm-to-add"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="edit-book"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
-            <Stack.Screen
-              name="choose-cover"
-              options={{
-                ...modal,
-                contentStyle: surface,
-              }}
-            />
+            <Stack.Screen name="add-book" options={modal} />
+            <Stack.Screen name="share" options={modal} />
+            <Stack.Screen name="confirm-to-add" options={modal} />
+            <Stack.Screen name="edit-book" options={modal} />
+            <Stack.Screen name="choose-cover" options={modal} />
             <Stack.Screen name="add-copy" options={changeSheet} />
             <Stack.Screen name="move-copy" options={changeSheet} />
             <Stack.Screen name="start-date" options={changeSheet} />
@@ -272,7 +237,6 @@ export default function RootLayout() {
                 contentStyle: surface,
               }}
             />
-            <Stack.Screen name="locations" options={screen} />
             <Stack.Screen
               name="shelf-check"
               options={{
@@ -280,28 +244,22 @@ export default function RootLayout() {
                 headerLargeTitle: false,
                 // The list's headings would stick behind a see-through one.
                 headerTransparent: false,
+                headerStyle: ground,
               }}
             />
             <Stack.Screen name="start-check" options={changeSheet} />
-            <Stack.Screen name="location" options={changeSheet} />
             <Stack.Screen name="delete-location" options={changeSheet} />
-            <Stack.Screen name="move-location-books" options={changeSheet} />
-            <Stack.Screen name="genres" options={screen} />
-            <Stack.Screen name="downloads" options={screen} />
-            <Stack.Screen name="listening" options={screen} />
-            <Stack.Screen name="notifications" options={screen} />
-            <Stack.Screen name="server" options={screen} />
-            <Stack.Screen name="genre" options={changeSheet} />
-            <Stack.Screen name="account" options={screen} />
-            <Stack.Screen name="support" options={screen} />
-            <Stack.Screen name="open-source" options={screen} />
-            <Stack.Screen name="license" options={screen} />
-            <Stack.Screen name="users" options={screen} />
+            <Stack.Screen
+              name="you"
+              // Its pages have headers of their own.
+              options={{ ...modal, headerShown: false }}
+            />
             <Stack.Screen name="user" options={changeSheet} />
             <Stack.Screen name="reset-password" options={changeSheet} />
+            <Stack.Screen name="remove-user" options={changeSheet} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="connect" />
+            <Stack.Screen name="connect" options={{ contentStyle: ground }} />
           </Stack.Protected>
         </Stack>
         {signedIn && <Messages />}

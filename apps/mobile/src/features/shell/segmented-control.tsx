@@ -17,8 +17,9 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { darkColors, lightColors } from "../../theme.ts";
-import { themed, useIsDark } from "../../use-colors.ts";
+import { corners } from "../../theme.ts";
+import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { readerSegments, type SegmentColors } from "./palette.ts";
 import { PlatformSymbol, type SymbolName } from "./symbol.tsx";
 import { TouchHold } from "./touch-hold";
 
@@ -29,6 +30,7 @@ const reveal = FadeIn.duration(150).delay(100);
 const glass = isLiquidGlassAvailable();
 
 const inset = 3;
+const segmentCorner = corners.control - inset;
 const gap = 2;
 /** A touch that moves less than this is a tap, not a drag. */
 const tapSlop = 8;
@@ -62,7 +64,7 @@ export function SegmentedControl<T extends string>({
   onClear,
   lines = 1,
   fitted = false,
-  dark,
+  readerDark,
 }: {
   label: string;
   options: {
@@ -79,13 +81,15 @@ export function SegmentedControl<T extends string>({
   onClear?: () => void;
   lines?: number;
   fitted?: boolean;
-  /** For a surface whose appearance is not the device's, such as the reader's. */
-  dark?: boolean;
+  /** In the reader's sheets: whether its theme is dark, whatever the device is. */
+  readerDark?: boolean;
 }) {
-  const deviceDark = useIsDark();
-  const isDark = dark ?? deviceDark;
-  const colors = isDark ? darkColors : lightColors;
-  const styles = themedStyles[isDark ? "dark" : "light"];
+  const appColors = useColors();
+  const appStyles = useThemed(themedStyles);
+  const inReader = readerDark !== undefined;
+  const readerTheme = readerDark ? "dark" : "light";
+  const colors = inReader ? readerSegments[readerTheme] : appColors;
+  const styles = inReader ? readerStyles[readerTheme] : appStyles;
   const [tapped, setTapped] = useState<T | null>(null);
   const [holding, setHolding] = useState(false);
   const shown = tapped ?? value;
@@ -247,6 +251,8 @@ export function SegmentedControl<T extends string>({
         const frame = frameOf(shown, shown);
         grabbedAt.current = (frame?.x ?? 0) + event.nativeEvent.locationX;
         moved.current = false;
+        // A tap on it chooses it once more, which a caller may want to keep.
+        dragged.current = shown ?? null;
         hold(true);
       },
       onPanResponderMove: (_event, gesture) => {
@@ -380,27 +386,30 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const themedStyles = themed((colors) =>
+const createStyles = (colors: SegmentColors) =>
   StyleSheet.create({
-    track: { borderRadius: 11, backgroundColor: colors.segmentTrack },
+    track: {
+      borderRadius: corners.control,
+      backgroundColor: colors.segmentTrack,
+    },
     row: { flexDirection: "row", gap, padding: inset },
     scroller: { flexGrow: 0 },
     filling: { flexGrow: 1 },
     thumb: { position: "absolute", top: inset, bottom: inset },
     surface: {
       ...StyleSheet.absoluteFill,
-      borderRadius: 8,
+      borderRadius: segmentCorner,
       backgroundColor: colors.segmentSelected,
       boxShadow: "0 1px 3px rgba(0, 0, 0, 0.12)",
     },
-    lens: { ...StyleSheet.absoluteFill, borderRadius: 8 },
+    lens: { ...StyleSheet.absoluteFill, borderRadius: segmentCorner },
     grip: { position: "absolute", top: 0, bottom: 0 },
     segment: {
       flexDirection: "row",
       gap: 6,
       minHeight: 44,
       paddingHorizontal: 4,
-      borderRadius: 8,
+      borderRadius: segmentCorner,
       overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
@@ -418,5 +427,10 @@ const themedStyles = themed((colors) =>
     },
     labelSelected: { fontWeight: "600", color: colors.onSegmentSelected },
     labelDisabled: { color: colors.control },
-  }),
-);
+  });
+
+const themedStyles = themed(createStyles);
+const readerStyles = {
+  light: createStyles(readerSegments.light),
+  dark: createStyles(readerSegments.dark),
+};

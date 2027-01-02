@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text } from "react-native";
+import { corners } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
+import { mainButtonHeight } from "../shell/form-controls.tsx";
 import { PlatformSymbol, type SymbolName } from "../shell/symbol.tsx";
 
 /** How far text grows where it stays on the screen while the rest scrolls. */
@@ -57,10 +59,10 @@ export function BarButton({
 const themedStyles = themed((colors) =>
   StyleSheet.create({
     button: {
-      minHeight: 50,
+      minHeight: mainButtonHeight,
       paddingVertical: 6,
       paddingHorizontal: 18,
-      borderRadius: 12,
+      borderRadius: corners.button,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",

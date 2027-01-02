@@ -1,6 +1,4 @@
-import { toIsoDate } from "@hootshelf/core";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { setReadingStatus } from "../../data/queue.ts";
 import {
   answerJustLooking,
   offersToStart,
@@ -12,26 +10,20 @@ import { useSession } from "../session/session.ts";
 import { readableColumn } from "../shell/layout.ts";
 import type { Palette } from "../shell/palette.ts";
 import { showSnackbar } from "../shell/snackbar.tsx";
-import { saveChange } from "../sync/save-change.ts";
-import { dropClearing } from "./clear-status.ts";
+import { chooseStatus } from "./clear-status.ts";
 import { useReadingRefusal } from "./refusal.ts";
 
-/** Starts reading the book; answers whether that was saved. */
+/** Starts reading the book; false when the phone refused that. */
 export function useStartReadThrough() {
   const refusalMessage = useReadingRefusal();
   return (bookId: string) => {
-    dropClearing(bookId);
-    const refused = saveChange((db, actor) =>
-      setReadingStatus(db, actor, {
-        bookId,
-        status: "reading",
-        date: toIsoDate(new Date()),
-      }),
-    );
-    if (refused) {
+    let isStarted = true;
+    chooseStatus(bookId, "reading", (refused) => {
+      if (!refused) return;
+      isStarted = false;
       showSnackbar({ message: refusalMessage(refused), tone: "error" });
-    }
-    return !refused;
+    });
+    return isStarted;
   };
 }
 

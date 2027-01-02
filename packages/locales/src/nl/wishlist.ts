@@ -14,7 +14,6 @@ export default {
     createFailed: "De link kon niet worden gemaakt. Probeer het opnieuw.",
     copyLink: "Link kopiëren",
     copyText: "Kopiëren als tekst",
-    sendLink: "Link versturen",
     sendText: "Versturen als tekst",
     message: "Mijn verlanglijst: {{url}}",
     linkCopied: "Link gekopieerd",
@@ -24,14 +23,12 @@ export default {
     textNotCopied:
       "De lijst kon niet worden gekopieerd. Hij is geselecteerd, dus je kunt hem zelf kopiëren.",
     notLoaded: "De link kon niet worden geladen.",
-    offline:
-      "Je bent offline. Maak verbinding met de server om de link te bekijken of te wijzigen.",
     switchedOff: "Link uitgeschakeld",
     goingOff: "Je link wordt zo uitgeschakeld",
     notSwitchedOff:
       "De link naar je verlanglijst kon niet worden uitgeschakeld. {{reason}}",
     linksOff:
-      "Links naar verlanglijsten staan hier uit. Je kunt je lijst nog steeds als tekst versturen, en je huishouden ziet hem op de pagina “Huishouden”.",
+      "Links naar verlanglijsten staan hier uit. Je kunt je lijst nog steeds als tekst versturen, en je huishouden ziet hem in Hootshelf.",
   },
   newLink: {
     title: "Nieuwe link maken?",
@@ -42,6 +39,16 @@ export default {
     title: "Link uitschakelen?",
     text: "Niemand kan je verlanglijst er dan nog mee openen. Gereserveerde boeken blijven voor je huishouden gereserveerd.",
     action: "Link uitschakelen",
+  },
+  preview: {
+    open: "Open voor iedereen met de link",
+    openHint: "Ze hebben geen account nodig.",
+    surprise:
+      "Je ziet niet wat anderen hebben gemarkeerd. Open de link liever niet zelf.",
+    between: "Wat al vergeven is, blijft tussen de anderen.",
+    closed: "Nu kan niemand hem openen.",
+    find: "Zoek een boek om te wensen",
+    menu: "Meer voor de verlanglijst",
   },
   mark: {
     take: "Deze geef ik",

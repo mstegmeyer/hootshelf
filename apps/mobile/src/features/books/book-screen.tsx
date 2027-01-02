@@ -26,13 +26,15 @@ import {
   showNarratorInLibrary,
   showSeriesInLibrary,
 } from "../library/library-query.ts";
+import { BookLoans } from "../loans/book-loans.tsx";
 import { BookMarks } from "../marks/book-marks.tsx";
 import { SharedHighlights } from "../marks/shared-highlights.tsx";
-import { useMiniPlayerInset } from "../player/mini-player.tsx";
+import { usePageEnd } from "../player/mini-player.tsx";
 import { HouseholdReading, YourReading } from "../reading/book-reading.tsx";
 import { NeedsServerHint } from "../server/needs-server.tsx";
 import { useSession } from "../session/session.ts";
 import { useAboveKeyboard } from "../shell/above-keyboard.ts";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { TextButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import {
@@ -59,6 +61,7 @@ import {
   removalOf,
   useHoldBook,
   useIsLeaving,
+  useIsUploading,
 } from "./hold-removal.ts";
 import { OpenActions } from "./open-actions.tsx";
 import { heldBook } from "./removal.ts";
@@ -109,9 +112,9 @@ export function BookPage({
   const twoColumns = usePaneWidth() >= twoColumnMinWidth;
   const userId = useSession().user?.id ?? "";
   const book = useLocalData((db) => getBook(db, id, userId));
-  const miniInset = useMiniPlayerInset();
   const ebookUpload = useEbookUpload(id, book?.files ?? []);
   const aboveKeyboard = useAboveKeyboard();
+  const { inset, scroll } = usePageEnd(aboveKeyboard.onScroll);
 
   if (!book) {
     return (
@@ -146,6 +149,7 @@ export function BookPage({
   const contents = (
     <>
       <CopiesAndFiles book={book} upload={ebookUpload} onLeave={onLeave} />
+      <BookLoans bookId={book.id} />
       <Details book={book} />
       <RemoveBook book={book} onLeave={onLeave} />
     </>
@@ -156,8 +160,9 @@ export function BookPage({
       {!inPane && <BookToolbar book={book} />}
       <ScrollView
         {...aboveKeyboard}
+        {...scroll}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { marginBottom: miniInset }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 32 + inset }]}
       >
         {inPane && <PaneButtons book={book} />}
         {twoColumns ? (
@@ -323,7 +328,7 @@ function NarratorsLine({ narrators }: { narrators: string[] }) {
           accessibilityLabel={name}
           onPress={() => {
             showNarratorInLibrary(name);
-            router.dismissTo("/");
+            openLibrary();
           }}
           style={({ pressed }) => [styles.narrator, pressed && styles.pressed]}
         >
@@ -354,7 +359,7 @@ function SeriesLine({ series }: { series: NonNullable<BookDetail["series"]> }) {
         showSeriesInLibrary(series.id);
         // Back to the Library's list, also from another tab; beside that
         // list, where the book may be shown, this stays where it is.
-        router.dismissTo("/");
+        openLibrary();
       }}
       style={({ pressed }) => pressed && styles.pressed}
     >
@@ -432,7 +437,7 @@ function Details({ book }: { book: BookDetail }) {
 }
 
 /**
- * "Remove from library…": removes the book with all its copies and files,
+ * "Remove from library": removes the book with all its copies and files,
  * offline too. As on the web, it asks only when files are deleted with it, and
  * otherwise offers "Undo", also here for whoever opens the book again. A book
  * somebody has read or borrowed stays in the reading histories.
@@ -448,6 +453,7 @@ function RemoveBook({
   const { t } = useTranslation(["books", "common"]);
   const format = useFormat();
   const hold = useHoldBook();
+  const isUploading = useIsUploading(book.id);
   const button = useRef<HostInstance>(null);
   const copies = book.copies.length;
   const ebook = book.files.some((file) => file.format !== "audio");
@@ -488,9 +494,10 @@ function RemoveBook({
       ],
     );
 
+  const asks = book.files.length > 0;
   const press = () => {
     if (book.copies.some((copy) => copy.loan)) return tellLent();
-    if (book.files.length > 0) return confirm();
+    if (asks) return confirm();
     hold(book);
     onLeave();
   };
@@ -504,10 +511,14 @@ function RemoveBook({
       <View style={styles.remove}>
         <TextButton
           ref={button}
-          label={t("remove.action")}
+          label={t(asks ? "remove.action" : "remove.actionNow")}
           danger
+          disabled={isUploading}
           onPress={press}
         />
+        {isUploading && (
+          <Text style={styles.hint}>{t("ebook.staysMeanwhile")}</Text>
+        )}
       </View>
     </HeldRow>
   );
@@ -515,7 +526,7 @@ function RemoveBook({
 
 const themedStyles = themed((colors) =>
   StyleSheet.create({
-    content: { padding: 16, paddingBottom: 32, gap: 24 },
+    content: { padding: 16, gap: 24 },
     singleColumn: { ...readableColumn, gap: 24 },
     columns: { flexDirection: "row", alignItems: "flex-start", gap: 32 },
     column: { flex: 1, gap: 24 },
@@ -577,6 +588,7 @@ const themedStyles = themed((colors) =>
       justifyContent: "center",
       padding: 24,
     },
+    hint: { fontSize: 13, lineHeight: 18, color: colors.inkMuted },
     muted: {
       fontSize: 14,
       lineHeight: 20,

@@ -62,7 +62,7 @@ const books = {
     thisBookIs: "This book is",
     inLibrary: "In our library",
     shelf: "Shelf",
-    noLocation: "No location yet",
+    noLocation: "No place yet",
     borrowedFrom: "Borrowed from someone",
     borrowedShort: "Borrowed",
     person: "Person you borrowed it from",
@@ -161,6 +161,8 @@ const books = {
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",
+    staysMeanwhile:
+      "An e-book is being added. Until that is done, the book stays in the library.",
     name: "E-book · {{format}}",
   },
   same: {
@@ -227,13 +229,13 @@ const books = {
       other: "Other",
     },
     format: "Format",
-    noLocation: "No location",
+    noLocation: "Without a place",
     onShelf: "On the shelf",
     lentTo: "Lent to {{name}} since {{date}}",
     since: "{{name}} · since {{date}}",
     move: "Move to another place",
     moveTitle: "Move this copy",
-    location: "Location",
+    location: "Place",
     note: "Note (optional)",
     save: "Save",
     addTitle: "Add a copy",

@@ -34,7 +34,7 @@ import {
   playPlayer,
 } from "../player/player-session.ts";
 import { RowButton } from "../shell/form-controls.tsx";
-import { useScreenReader } from "../shell/snackbar.tsx";
+import { useScreenReader } from "../shell/screen-reader.ts";
 
 type Row =
   | { kind: "title"; title: string }
@@ -248,7 +248,7 @@ const themedStyles = themed((colors) =>
       borderWidth: 1,
       borderColor: colors.border,
       borderRadius: 12,
-      backgroundColor: colors.ground,
+      backgroundColor: colors.surface,
     },
     lines: { flex: 1, paddingHorizontal: 6 },
     // Room below the last line for "Back to the current line".
@@ -276,8 +276,13 @@ const themedStyles = themed((colors) =>
       backgroundColor: colors.accentTint,
     },
     pressed: { opacity: 0.6 },
-    lineText: { fontSize: 16, lineHeight: 25, color: colors.inkNav },
-    currentText: { color: colors.ink },
+    lineText: {
+      fontFamily: fonts.passage,
+      fontSize: 22,
+      lineHeight: 30,
+      color: colors.inkNav,
+    },
+    currentText: { fontFamily: fonts.title, color: colors.ink },
     end: {
       marginHorizontal: 12,
       marginTop: 12,

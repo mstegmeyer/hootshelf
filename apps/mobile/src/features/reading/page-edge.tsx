@@ -11,9 +11,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useFormat } from "../../format.ts";
+import { type Colors, lightColors } from "../../theme.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useIsBeside } from "../shell/pane-width.tsx";
 import { Ring } from "../shell/ring.tsx";
+import { roomColors } from "../shell/room.ts";
 import { RefusalText } from "../shell/sheet.tsx";
 import { TouchHold } from "../shell/touch-hold";
 import { EdgeBar } from "./edge-bar.tsx";
@@ -37,16 +40,22 @@ export function PageEdge({
   page,
   time,
   timeOnly,
+  room,
 }: {
   book: MovableBook;
   page: number | null;
   time: number | null;
   /** There is nothing but the audiobook, and so no page to be on. */
   timeOnly: boolean;
+  /** The colour of the room it stands on, which also says what is left. */
+  room?: string;
 }) {
-  const colors = useColors();
-  const styles = useThemed(themedStyles);
-  const { t } = useTranslation(["reading", "common"]);
+  const appColors = useColors();
+  const themedSheet = useThemed(themedStyles);
+  const colors = room ? roomColors(room) : appColors;
+  const styles = room ? sheet(colors) : themedSheet;
+  const format = useFormat();
+  const { t } = useTranslation(["reading", "common", "today"]);
   const { fontScale } = useWindowDimensions();
   const {
     inTime,
@@ -66,6 +75,13 @@ export function PageEdge({
   } = usePageMoves({ book, page, time, timeOnly });
 
   const words = placeText(shown);
+  const left = Math.max(0, total - shown);
+  const remaining =
+    room && total > 0
+      ? inTime
+        ? t("today:timeToGo", { time: clock(left) })
+        : t("today:pagesToGo", { count: left, value: format.number(left) })
+      : null;
   const [before = "", after = ""] = placeText(gap).split(gap);
   const number = inTime ? clock(shown) : String(shown);
   const isRoomy = barWidth >= roomyWidth * fontScale;
@@ -152,12 +168,15 @@ export function PageEdge({
               </Pressable>
             ) : (
               percent !== null && (
-                <Text style={styles.percent}>{t("percent", { percent })}</Text>
+                <Text style={styles.percent}>
+                  {remaining ?? t("percent", { percent })}
+                </Text>
               )
             )}
           </View>
           <View style={styles.pencil}>
             <EditButton
+              color={room && colors.ink}
               label={t("book.updateProgress")}
               onPress={moves.toSheet}
             />
@@ -169,11 +188,12 @@ export function PageEdge({
             held={held}
             place={inTime ? number : t("page", { page: shown })}
             onWidth={setBarWidth}
+            colors={room ? colors : undefined}
           />
         )}
       </Strip>
       {problem !== null && (
-        <View style={styles.problem}>
+        <View style={[styles.problem, room && styles.problemOnRoom]}>
           <RefusalText message={problem} />
         </View>
       )}
@@ -257,7 +277,7 @@ const target = process.env.EXPO_OS === "android" ? 48 : 44;
 const reach = { top: target - lineHeight - 8, bottom: 8 };
 const beside = 12;
 
-const themedStyles = themed((colors) => {
+const sheet = (colors: Colors) => {
   // All of one height, so that the line keeps its own whatever stands in it,
   // and centred. By their baselines, or with margins of their own, React Native
   // places them wrongly until the second layout, and what is below jumps.
@@ -339,5 +359,13 @@ const themedStyles = themed((colors) => {
     },
     // Clear of the grip, which reaches 12 points below the bar's place.
     problem: { marginTop: 16 },
+    // The reason is written for a light ground.
+    problemOnRoom: {
+      padding: 8,
+      borderRadius: 10,
+      backgroundColor: lightColors.surface,
+    },
   });
-});
+};
+
+const themedStyles = themed(sheet);

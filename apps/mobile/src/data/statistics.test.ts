@@ -562,6 +562,7 @@ describe("statistics parity with listening time", () => {
       ["Late Audio", "read", null, "2026-05-10", 18_000_000],
       ["Both Totals", "reading", "2026-03-01", null, 14_200_000],
     ]);
+    expect(statistics(db, admin.id, 2025, "2026-12-31")?.listened).toEqual([]);
   });
 });
 
@@ -638,25 +639,19 @@ describe("queued reading goal changes", () => {
 });
 
 describe("statistics years", () => {
-  test("ignores data years beyond next year", () => {
-    expect(statisticsYears(2026, [2024, 2026, 2027, 2028, 2031])).toEqual([
-      2024, 2026, 2027,
+  test("offers this year and the years with data, the latest first", () => {
+    expect(statisticsYears(2026, [2023, 2025, 2019])).toEqual([
+      2026, 2025, 2023, 2019,
     ]);
   });
 
-  test("keeps past years, without repeats", () => {
-    expect(statisticsYears(2026, [2019, 2025, 2025, 2026])).toEqual([
-      2019, 2025, 2026, 2027,
+  test("offers next year once it has data, and none beyond it", () => {
+    expect(statisticsYears(2026, [2026, 2027, 2028, 2031])).toEqual([
+      2027, 2026,
     ]);
   });
 
-  test("sorts the years", () => {
-    expect(statisticsYears(2026, [2027, 2023, 2025])).toEqual([
-      2023, 2025, 2026, 2027,
-    ]);
-  });
-
-  test("offers this year and next without data", () => {
-    expect(statisticsYears(2026, [])).toEqual([2026, 2027]);
+  test("offers this year without data", () => {
+    expect(statisticsYears(2026, [])).toEqual([2026]);
   });
 });

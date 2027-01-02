@@ -2,14 +2,16 @@ import { formatPath } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type HostInstance, StyleSheet, Text } from "react-native";
+import { type HostInstance, Pressable, StyleSheet, Text } from "react-native";
 import type { BookDetail } from "../../data/library.ts";
 import { type LoanItem, listLoans } from "../../data/loans.ts";
 import { useFormat } from "../../format.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
+import { showShelfAt } from "../library/library-view.ts";
 import { ReturnButton } from "../loans/return-button.tsx";
 import { showActionMenu } from "../shell/action-menu";
+import { openLibrary } from "../shell/chosen-book.ts";
 import { RowButton } from "../shell/form-controls.tsx";
 import { HeldRow } from "../shell/held-row.tsx";
 import { MoreButton } from "../shell/more-button.tsx";
@@ -56,16 +58,22 @@ export function CopyRow({
   const pending = [lentLoan, ...returned].some(
     (loan) => loan && waiting.loans.has(loan.id),
   );
-  const { heldLabel, removeCopy } = useHoldCopy(book, onLeave);
+  const { heldLabel, mustStay, removeCopy } = useHoldCopy(book, onLeave);
+  const stays = !lentLoan && mustStay(copy.id);
   const isBookHeld = useHeld().has(heldBook(book.id));
   const title = useRef<HostInstance>(null);
   const name = copy.format
     ? t(`copies.formats.${copy.format}`)
     : t("copies.copy");
+  const whyDimmed = () => {
+    if (lentLoan) return undefined;
+    if (!reachable) return t("sync:needsServer");
+    return stays ? t("ebook.staysMeanwhile") : undefined;
+  };
   const openMenu = () =>
     showActionMenu({
       title: name,
-      message: reachable || lentLoan ? undefined : t("sync:needsServer"),
+      message: whyDimmed(),
       cancel: t("common:form.cancel"),
       actions: lentLoan
         ? [
@@ -91,7 +99,7 @@ export function CopyRow({
             {
               label: t("copies.remove"),
               destructive: true,
-              disabled: !reachable,
+              disabled: !reachable || stays,
               onPress: () => removeCopy(copy.id),
             },
           ],
@@ -126,9 +134,10 @@ export function CopyRow({
                 })}
               </StatusLine>
             ) : copy.location ? (
-              <StatusLine icon="location" style={rowStyles.rowDetail}>
-                {formatPath(copy.location.path)}
-              </StatusLine>
+              <PlaceLine
+                locationId={copy.location.id}
+                path={formatPath(copy.location.path)}
+              />
             ) : (
               <Text style={rowStyles.rowDetail}>{t("copies.noLocation")}</Text>
             )}
@@ -175,3 +184,23 @@ const themedStyles = themed((colors) =>
     },
   }),
 );
+
+/** Where a copy stands, which opens the shelves there. */
+function PlaceLine({ locationId, path }: { locationId: string; path: string }) {
+  const rowStyles = useThemed(rowStylesThemed);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      hitSlop={{ top: 12, bottom: 12 }}
+      onPress={() => {
+        showShelfAt(locationId);
+        openLibrary();
+      }}
+      style={({ pressed }) => pressed && { opacity: 0.5 }}
+    >
+      <StatusLine icon="location" style={rowStyles.rowDetail}>
+        {path}
+      </StatusLine>
+    </Pressable>
+  );
+}

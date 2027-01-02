@@ -7,6 +7,8 @@ import { isToday, useFormat } from "../../format.ts";
 import { useColors } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import type { SymbolName } from "../shell/symbol.tsx";
+import { openYou } from "../you/open-you.ts";
+import { useHeld } from "./held.ts";
 import { refresh, useRefreshing, useSyncState } from "./refresh.ts";
 import { useMarkedUntil } from "./waiting-mark.tsx";
 
@@ -39,7 +41,8 @@ export function useStatus() {
   );
   const refused = useLocalData(listRefused).length;
   const stuck = useLocalData(listStuck).length;
-  const toAdd = useLocalData(toAddCount);
+  const { has } = useHeld();
+  const toAdd = useLocalData((db) => toAddCount(db, has));
   const checks = useLocalData(listChecks);
 
   const lines: StatusLine[] = [];
@@ -68,7 +71,7 @@ export function useStatus() {
       icon: "server.rack",
       title: t("status.changeServer"),
       subtitle: t("status.changeServerHint"),
-      href: "/server",
+      onPress: () => openYou("about"),
       action: true,
     });
   }
@@ -85,7 +88,7 @@ export function useStatus() {
       icon: "exclamationmark.arrow.triangle.2.circlepath",
       title: t("status.stuck"),
       subtitle: t("status.stuckCount", { count: stuck }),
-      href: "/not-sent",
+      href: "/you/activity",
     });
   }
   if (refused > 0) {
@@ -94,7 +97,7 @@ export function useStatus() {
       icon: "exclamationmark.triangle",
       title: t("status.notSent"),
       subtitle: t("status.notSentCount", { count: refused }),
-      href: "/not-sent",
+      href: "/you/activity",
     });
   }
   if (toAdd > 0) {
@@ -103,7 +106,7 @@ export function useStatus() {
       icon: "barcode.viewfinder",
       title: t("scan:toAdd.title"),
       subtitle: t("scan:toAdd.count", { count: toAdd }),
-      href: "/to-add",
+      href: "/you/activity",
     });
   }
   for (const { locationId, name, found, total } of checks) {

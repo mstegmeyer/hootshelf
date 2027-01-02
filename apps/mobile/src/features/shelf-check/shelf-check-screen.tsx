@@ -24,6 +24,7 @@ import { localDb } from "../../local-db.ts";
 import { themed, useColors, useThemed } from "../../use-colors.ts";
 import { useLocalData } from "../../use-local-data.ts";
 import { besideMargin, pageMargin, readableColumn } from "../shell/layout.ts";
+import { useMessageRoom } from "../shell/message-room.ts";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
 import { Toolbar } from "../shell/toolbar";
@@ -125,6 +126,8 @@ function CheckList({
   const waiting = useWaitingIds().copies;
   const placeName = usePlaceName(check);
   const [hereUnfolded, setHereUnfolded] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
+  const { room, scroll } = useMessageRoom(barHeight);
 
   const { rows, scope } = check;
   const lines = shelfLines(check, opened, hereUnfolded);
@@ -149,7 +152,17 @@ function CheckList({
       return;
     }
     onSheet();
-    pick({ kind: "shelf", title, subtitle, places: scope, onPick: onPlace });
+    pick({
+      kind: "place",
+      title,
+      subtitle,
+      value: null,
+      within: scope.map((place) => place.id),
+      allowNew: false,
+      onPick: (locationId) => {
+        if (locationId) onPlace(locationId);
+      },
+    });
   };
   const move = (copyIds: string[], locationId: string) =>
     saveChange((db, actor) =>
@@ -286,9 +299,11 @@ function CheckList({
         stickyHeaderIndices={lines.flatMap((line, index) =>
           line.type === "row" ? [] : [index + 1],
         )}
-        contentContainerStyle={styles.content}
+        {...scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 + room }]}
       />
       <View
+        onLayout={({ nativeEvent }) => setBarHeight(nativeEvent.layout.height)}
         style={[
           styles.bar,
           {
@@ -369,7 +384,6 @@ const themedStyles = themed((colors) =>
       ...readableColumn,
       paddingTop: 8,
       paddingHorizontal: 16,
-      paddingBottom: 24,
     },
     summary: { gap: 2 },
     count: {

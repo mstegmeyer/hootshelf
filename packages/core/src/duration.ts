@@ -8,6 +8,12 @@ export function clock(ms: number) {
   return `${hours}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+/** The time left of something that counts down, without hours when there are none. */
+export function countdown(ms: number) {
+  const { hours, minutes, seconds } = toParts(ms);
+  return hours > 0 ? clock(ms) : `${minutes}:${pad(seconds)}`;
+}
+
 export function toParts(ms: number) {
   return {
     hours: Math.floor(ms / hourMs),
