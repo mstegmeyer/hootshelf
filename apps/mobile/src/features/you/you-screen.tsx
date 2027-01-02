@@ -34,7 +34,6 @@ import {
   pageMargin,
   readableColumn,
 } from "../shell/layout.ts";
-import { useSheetBottom } from "../shell/sheet.tsx";
 import { showSnackbar } from "../shell/snackbar.tsx";
 import { PlatformSymbol } from "../shell/symbol.tsx";
 import { titleFont } from "../shell/title-font.ts";
@@ -69,8 +68,7 @@ export function YouScreen() {
   const styles = useThemed(themedStyles);
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState(() => parseYouTab(params.tab));
-  const { top } = useSafeAreaInsets();
-  const bottom = useSheetBottom();
+  const { top, bottom } = useSafeAreaInsets();
   const { height, fontScale } = useWindowDimensions();
   const { ref, ...aboveKeyboard } = useAboveKeyboard();
   useNameKeptOnLeaving();
@@ -105,7 +103,8 @@ export function YouScreen() {
       <ScrollView
         ref={ref}
         {...aboveKeyboard}
-        contentInsetAdjustmentBehavior="automatic"
+        // Or a head that scrolls along would start below the empty title bar.
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ paddingBottom: bottom + 32 }}
       >
         {!headStays && head}

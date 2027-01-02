@@ -22,7 +22,12 @@ export default function YouLayout() {
       <Stack.Screen
         name="index"
         options={{
-          headerShown: false,
+          // The page draws its own head. In a sheet, iOS places a title bar that
+          // only comes with the next page too high until that page has arrived,
+          // so an empty one is there from the start.
+          headerShown: process.env.EXPO_OS === "ios",
+          headerTransparent: true,
+          title: "",
           contentStyle: { backgroundColor: colors.surface },
         }}
       />
