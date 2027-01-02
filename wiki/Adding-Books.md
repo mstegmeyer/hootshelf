@@ -16,9 +16,9 @@ from Open Library, the national catalogues of Germany, France and Spain, and
 from Google Books if you set an API key (see
 [Book catalogues and covers](Book-Catalogues-and-Covers.md)).
 
-<img src="images/phone-add.webp" width="32%" alt="Adding a book by its ISBN on a phone, with genre and format filled in">
+<img src="images/phone-add.webp" width="32%" alt="The card for adding a book on a phone: whose it is, and where it goes">
 
-- "This book is" says where the book belongs. **It is ours** puts a copy on a
+- The switch says whose book it is. **It is ours** puts a copy on a
   shelf ("One more copy" when you have one already). **Borrowed** takes the
   person it comes from and, if you like, the day it goes back; the book is
   listed under [Loans](Loans.md), not in your library. **Wishlist** puts a book

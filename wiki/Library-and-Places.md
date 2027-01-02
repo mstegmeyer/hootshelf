@@ -37,7 +37,7 @@ listed under **In audiobooks**, below the books; choose one to play from there.
 The phone apps list them in **Find** and ask your server for them, so without a
 connection they list only books.
 
-![The library as a grid of book covers, with filters for place, genre, reading status and format](images/library.webp)
+![The library as a grid of book covers](images/library.webp)
 
 ## Places
 
