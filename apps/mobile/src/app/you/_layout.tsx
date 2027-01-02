@@ -14,9 +14,9 @@ export default function YouLayout() {
         headerTintColor: colors.accent,
         headerStyle:
           process.env.EXPO_OS === "android"
-            ? { backgroundColor: colors.ground }
+            ? { backgroundColor: colors.surface }
             : undefined,
-        contentStyle: { backgroundColor: colors.ground },
+        contentStyle: { backgroundColor: colors.surface },
       }}
     >
       <Stack.Screen
@@ -28,7 +28,6 @@ export default function YouLayout() {
           headerShown: process.env.EXPO_OS === "ios",
           headerTransparent: true,
           title: "",
-          contentStyle: { backgroundColor: colors.surface },
         }}
       />
     </Stack>
