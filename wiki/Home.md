@@ -4,7 +4,7 @@ A self-hosted library for the books in your household. One instance holds one
 library shared by everyone who lives with you: which books you own and where
 they stand, who borrowed what, and what each of you is reading.
 
-![The library as a grid of book covers, with filters for place, genre, reading status and format](images/library.webp)
+![The library as a grid of book covers](images/library.webp)
 
 The screenshots show a made-up household, the same one as the
 [public demo](Public-Demo.md); the book covers belong to their publishers.

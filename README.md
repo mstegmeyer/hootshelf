@@ -11,7 +11,7 @@ they stand, who borrowed what, and what each of you is reading.
 </p>
 
 <p align="center">
-  <img src="wiki/images/library.webp" width="100%" alt="The library as a grid of book covers, with filters for place, genre, reading status and format">
+  <img src="wiki/images/library.webp" width="100%" alt="The library as a grid of book covers">
 </p>
 
 > **Young project.** It is usable, but expect breaking changes between

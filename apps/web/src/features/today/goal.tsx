@@ -17,6 +17,9 @@ import { statisticsQuery } from "../statistics/queries";
 
 const share = (item: GoalTarget) => item.current / item.target;
 
+const sentence = (text: string) =>
+  `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}.`;
+
 function Ring({ share }: { share: number }) {
   return (
     <svg
@@ -116,7 +119,7 @@ export function Goal() {
           [
             today.endsWith("-12-31") && t("goal.lastDay"),
             t("goal.read", amounts),
-            pacing,
+            pacing && sentence(pacing),
           ]
             .filter(Boolean)
             .join(" ")}

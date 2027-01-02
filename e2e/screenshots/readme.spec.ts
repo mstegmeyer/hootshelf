@@ -13,6 +13,7 @@ import {
   startInstance,
   stopInstance,
 } from "../fixtures.ts";
+import { openTranscriptView } from "../player-view.ts";
 import { signIn } from "../reading.ts";
 
 // Retakes the web app's screenshots in the README and the wiki:
@@ -175,7 +176,8 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   await shoot(page, "library", 2048);
   await page.goto(`/books/${dune}`);
   await shoot(page, "book", 1400);
-  await page.goto("/journal");
+  // Last year, because this one has little in it until spring.
+  await page.goto(`/journal?year=${new Date().getFullYear() - 1}`);
   await shoot(page, "statistics", 1400);
   await page.goto("/today");
   await shoot(page, "reading", 1400);
@@ -219,7 +221,7 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   const dialog = mobile.getByRole("dialog", { name: "Find or add" });
   // Open Library sometimes times out; a second lookup usually answers.
   for (let attempt = 1; ; attempt++) {
-    await mobile.goto(`/library?add=true&lookupIsbn=${lookedUp.isbn}`);
+    await mobile.goto(`/library?add=true&lookupIsbn="${lookedUp.isbn}"`);
     try {
       await dialog.getByText(lookedUp.title).waitFor({ timeout: 30_000 });
       break;
@@ -227,6 +229,8 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
       if (attempt === 3) throw error;
     }
   }
+  await dialog.getByText(lookedUp.title).click();
+  await dialog.getByRole("button", { name: "Add to your library" }).waitFor();
   // Without the focus ring on the field.
   await mobile.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
@@ -248,10 +252,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
   await dialog.getByRole("button", { name: "Make a transcript" }).waitFor();
   await shoot(page, "transcript", 1400);
 
-  await page.goto("/library");
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("kite");
+  await page.goto("/library?q=kite");
   await page
     .getByRole("region", { name: "In audiobooks" })
     .getByRole("listitem")
@@ -264,8 +265,7 @@ test("the wiki's screenshots of transcripts", async ({ page }) => {
     .getByRole("button", { name: /^(Listen|Continue listening)$/ })
     .first()
     .click();
-  const player = page.getByRole("region", { name: "Audiobook player" });
-  await player.getByRole("button", { name: "Transcript", exact: true }).click();
+  const player = await openTranscriptView(page, "Aesop's Fables");
   await player.locator("[aria-current=true][data-line]").waitFor();
   await shoot(page, "read-along", 1400);
 });
@@ -319,7 +319,10 @@ test("the wiki's screenshots of covers, reading and wishlists", async ({
   await wishlist
     .getByRole("button", { name: "I’ll get this one: Project Hail Mary" })
     .click();
-  await wishlist.getByText("You’re getting this one").waitFor();
+  await wishlist
+    .getByText("You’re getting this one")
+    .filter({ visible: true })
+    .waitFor();
   await shoot(wishlist, "wishlist", 1400);
   await friend.close();
 });
@@ -347,6 +350,10 @@ test("the wiki's screenshots of an admin's settings", async ({ browser }) => {
 
   await fillImportList(page);
   await page.goto("/settings/import-audiobooks");
+  await page
+    .getByRole("region", { name: /ready\.$/ })
+    .getByRole("button", { name: "Show the list" })
+    .click();
   await page.getByText("The Tide Clock", { exact: true }).waitFor();
   await shoot(page, "import-audiobooks", 1400);
 
