@@ -205,6 +205,19 @@ test.describe("choosing a cover", () => {
       buffer: png,
     });
 
+  test("shows covers side by side also with large text", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Notes", copy: {} });
+    await page.goto(`/books/${book.id}`);
+    await page.addStyleTag({ content: "html { font-size: 32px }" });
+    const picker = await openChoice(page);
+    await upload(picker);
+    const cover = picker.locator("li img").first();
+    await expect(cover).toBeVisible();
+    expect((await cover.boundingBox())?.width).toBeLessThanOrEqual(130);
+  });
+
   for (const how of ["drop", "paste"] as const) {
     test(`takes a picture by ${how}, also outside the choice`, async ({
       page,
