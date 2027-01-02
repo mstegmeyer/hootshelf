@@ -29,8 +29,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Room, ShelfCopy } from "../../data/shelves.ts";
 import { feel } from "../shell/feel.ts";
 import { edgeSpeed } from "../shell/reorder.ts";
+import { useHasSideBar } from "../shell/side-space.tsx";
 import { whenInterrupted } from "../shell/while-active.ts";
 import {
+  glideAt,
   type Heard,
   heldAfter,
   scrolledTo,
@@ -44,6 +46,12 @@ import { SpineFace } from "./spine.tsx";
 const slop = 8;
 /** Longer than this between two frames and the page would jump. */
 const longestFrame = 50;
+
+/** How far a page can be scrolled. */
+const mostOf = (
+  page: { height: number; contentHeight: number },
+  below: number,
+) => page.contentHeight - page.height + below;
 
 type Lifted = { copy: ShelfCopy; from: string };
 type Point = { x: number; y: number };
@@ -79,6 +87,7 @@ export function useLift({
   const insets = useSafeAreaInsets();
   const below = process.env.EXPO_OS === "ios" ? insets.bottom : 0;
   const still = useReducedMotion();
+  const hasSideBar = useHasSideBar();
   const at = { x: useSharedValue(0), y: useSharedValue(0) };
   const root = useRef<ViewInstance>(null);
   const [shelves] = useState(() => new Map<string, ViewInstance>());
@@ -97,6 +106,7 @@ export function useLift({
     below,
     statusBar: insets.top,
     still,
+    hasSideBar,
     onDrop,
     onAsk,
   };
@@ -166,10 +176,9 @@ export function useLift({
     const { top, bottom } = visible();
     const speed = edgeSpeed(row.finger.y - top, bottom - top);
     if (speed !== 0) {
-      const { height, contentHeight } = page.current;
       const next = scrolledTo(row.offset, (speed * passed) / 1000, {
         rest: restingOffset(),
-        most: contentHeight - height + latest.current.below,
+        most: mostOf(page.current, latest.current.below),
       });
       if (next !== row.offset) {
         row.offset = next;
@@ -193,10 +202,17 @@ export function useLift({
     cancelAnimationFrame(row.frame);
     drag.current = null;
     // iOS unfolds or folds a large title only after a scroll by finger.
-    const { list, headerHeight, statusBar, still } = latest.current;
-    const settled = settleAt(row, { rest: -headerHeight, statusBar });
+    const { list, headerHeight, below, statusBar, still, hasSideBar } =
+      latest.current;
+    const most = mostOf(page.current, below);
+    const rest = -headerHeight;
+    const settled = settleAt(row, { rest, statusBar });
+    const glide = hasSideBar && glideAt(row, { rest, most });
     if (settled !== null && process.env.EXPO_OS === "ios") {
       list.current?.scrollToOffset({ offset: settled, animated: !still });
+    } else if (glide) {
+      list.current?.scrollToOffset({ offset: glide.from, animated: false });
+      list.current?.scrollToOffset({ offset: glide.to, animated: true });
     }
     setLifted(null);
     setTarget(null);
