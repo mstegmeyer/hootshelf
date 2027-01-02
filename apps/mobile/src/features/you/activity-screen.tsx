@@ -108,8 +108,13 @@ export function ActivityScreen() {
   const [known, setKnown] = useState<Set<string> | null>(null);
   const drawn = useMemo(() => drawnRows(rows, known, keyOf), [rows, known]);
   const shown = useLingering(drawn, keyOf);
+  const holdRows = () => setKnown((last) => last ?? new Set(rows.map(keyOf)));
+  // A scroll takes the touch over, which cancels it while the finger is down.
+  const dragging = useRef(false);
   const touchEnded = (event: GestureResponderEvent) => {
-    if (event.nativeEvent.touches.length === 0) setKnown(null);
+    if (!dragging.current && event.nativeEvent.touches.length === 0) {
+      setKnown(null);
+    }
   };
   const reachable = useServerReachable();
   useAskWhenAway();
@@ -187,11 +192,17 @@ export function ActivityScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        onTouchStart={() =>
-          setKnown((last) => last ?? new Set(rows.map(keyOf)))
-        }
+        onTouchStart={holdRows}
         onTouchEnd={touchEnded}
         onTouchCancel={touchEnded}
+        onScrollBeginDrag={() => {
+          dragging.current = true;
+          holdRows();
+        }}
+        onScrollEndDrag={() => {
+          dragging.current = false;
+          setKnown(null);
+        }}
       >
         {added.count > countBefore && added.message && (
           <Text style={styles.added}>{added.message}</Text>
