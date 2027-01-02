@@ -202,9 +202,7 @@ export default {
     failed: "No se pudo cargar esta portada. Elige otra.",
   },
   page: {
-    library: "Biblioteca",
-    breadcrumb: "Ruta de navegación",
-    edit: "Editar",
+    more: "Más",
     editDetails: "Editar detalles",
     readBy: "Leído por",
     pages_one: "{{count}} página",

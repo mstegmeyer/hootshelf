@@ -6,9 +6,6 @@ export default {
     "Les personnes à qui vous prêtez ou empruntez des livres sont de simples noms. Elles n’ont pas besoin de compte.",
   none: "Personne pour l’instant.",
   has: "A {{count}} de vos livres",
-  lentYou: "vous avez {{count}} de ses livres",
-  onlyLentYou: "Vous avez {{count}} de ses livres",
-  noLoans: "Aucun prêt en cours",
   add: "Ajouter une personne",
   addSubmit: "Ajouter",
   name: "Nom",
@@ -17,8 +14,6 @@ export default {
   renameTitle: "Renommer {{name}}",
   save: "Enregistrer",
   delete: "Supprimer",
-  inUse:
-    "{{name}} figure encore dans des prêts. La suppression est impossible.",
   hasLoans: "Il y a encore des prêts avec cette personne, en cours ou rendus.",
   deleted: "Vous avez supprimé {{name}}",
   exists: "Une personne porte déjà ce nom.",

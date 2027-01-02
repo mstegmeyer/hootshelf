@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,6 @@ import { FormatIcon } from "../books/format-icon";
 import { StatusLine } from "../books/status-line";
 import { travelTo } from "../books/travelling-cover";
 import type { LibraryItem } from "./queries";
-import { markOpenedFromLibrary } from "./return-to-library";
 import type { SeriesEntry } from "./series-gaps";
 
 /** The last two levels of the path, as the grid and list show it. */
@@ -22,15 +21,11 @@ export function BookLink({
 }: Omit<ComponentProps<"a">, "href" | "onClick"> & {
   item: { id: string };
 }) {
-  const router = useRouter();
   return (
     <Link
       to="/books/$bookId"
       params={{ bookId: item.id }}
-      onClick={({ currentTarget }) => {
-        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index);
-        travelTo(item.id, currentTarget);
-      }}
+      onClick={({ currentTarget }) => travelTo(item.id, currentTarget)}
       {...props}
     >
       {children}

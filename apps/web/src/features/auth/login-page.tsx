@@ -33,7 +33,7 @@ export function LoginPage() {
       if (redirectTo) {
         await navigate({ href: redirectTo });
       } else {
-        await navigate({ to: "/library" });
+        await navigate({ to: "/today" });
       }
     },
   });

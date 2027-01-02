@@ -1,7 +1,7 @@
 // What the tab Find shows from the phone's copy, and what of the catalogues'
 // answers is still worth offering.
 
-import { fold, isCertainMatch, parseBookQuery } from "@hootshelf/core";
+import { type catalogueAsk, fold, isCertainMatch } from "@hootshelf/core";
 import { type LibraryItem, listLibrary, suggestBooks } from "./library.ts";
 import { listCurrent, type ReadingItem } from "./reading.ts";
 import type { LocalDb } from "./schema.ts";
@@ -95,21 +95,6 @@ export function offered<
         ),
     )
     .slice(0, offeredAtMost);
-}
-
-const typingRestMs = 600;
-
-/**
- * What to ask the catalogues for `q`, and after how long without typing; null
- * while it is too short. A whole ISBN is not typed further, so it goes at once.
- */
-export function catalogueAsk(q: string) {
-  const query = parseBookQuery(q);
-  if (query?.kind === "isbn") {
-    return { kind: query.kind, value: query.isbn13, restMs: 0 };
-  }
-  if (!query || query.text.length < 3) return null;
-  return { kind: query.kind, value: query.text, restMs: typingRestMs };
 }
 
 /** `text` cut where `q` is found in it, compared as the search does. */

@@ -206,9 +206,7 @@ export default {
     failed: "Impossibile caricare questa copertina. Scegline un’altra.",
   },
   page: {
-    library: "Biblioteca",
-    breadcrumb: "Percorso",
-    edit: "Modifica",
+    more: "Altro",
     editDetails: "Modifica dettagli",
     readBy: "Letto da",
     pages_one: "{{count}} pagina",

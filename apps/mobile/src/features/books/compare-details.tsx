@@ -1,4 +1,5 @@
 import type { DetailKey } from "@hootshelf/core";
+import { standingOffers } from "@hootshelf/core";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +10,6 @@ import { callServer, errorCode, useErrorMessage } from "../server/call.ts";
 import { AlertText } from "../shell/announce.tsx";
 import { SecondaryButton } from "../shell/form-controls.tsx";
 import { refresh, refreshCopy, useSyncState } from "../sync/refresh.ts";
-import { standingOffers } from "./book-details.ts";
 import { sourceNames } from "./source-names.ts";
 
 function useCatalogueError() {

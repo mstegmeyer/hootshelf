@@ -63,7 +63,7 @@ It works with books downloaded from Hootshelf. When you connect KOReader under
    password, then tap **Login**. Do not tap **Register**: accounts are created in
    Hootshelf only.
 4. Turn on **Automatically keep documents in sync**, then tap **Push progress
-   from this device now**. The book now shows under **Reading** in Hootshelf.
+   from this device now**. The book now shows on **Today** in Hootshelf.
 
 If KOReader asks you to switch the _Action when Wi-Fi is off_ setting before it
 turns the sync on, open the top menu, then the gear, **Network** and **Action

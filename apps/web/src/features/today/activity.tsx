@@ -1,25 +1,18 @@
 import { fromIsoDate } from "@hootshelf/core";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import { Segmented } from "../../components/ui/segmented";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
-import { HouseholdWishlists } from "../wishlist/household-wishlists";
-import { MemberAvatar } from "./member-avatar";
+import { MemberAvatar } from "../reading/member-avatar";
 import {
   type HouseholdActivityEvent,
   householdActivityQuery,
-  householdCurrentQuery,
-} from "./queries";
-import { Stars } from "./stars";
+} from "../reading/queries";
+import { Stars } from "../reading/stars";
 
-const sectionTitle =
-  "font-serif text-section max-md:font-semibold max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
 const muted = "text-ink-muted text-sm leading-5";
 
 const singleKeys = {
@@ -216,125 +209,6 @@ function FeedCard({
         </div>
       )}
     </li>
-  );
-}
-
-const views = ["activity", "wishlists"] as const;
-export type HouseholdView = (typeof views)[number];
-
-export function HouseholdPage({
-  view,
-  onViewChange,
-}: {
-  view: HouseholdView;
-  onViewChange: (view: HouseholdView) => void;
-}) {
-  const { t } = useTranslation("reading");
-  const { t: tWishlist } = useTranslation("wishlist");
-  useDocumentTitle(t("household.title"));
-  const wishlists = view === "wishlists";
-
-  return (
-    <>
-      <PageHeader title={t("household.title")} />
-      <Segmented
-        kind="switch"
-        label={tWishlist("household.switchLabel")}
-        className="-mt-2 mb-5 grid w-full max-w-68 grid-cols-2"
-        itemClassName="px-2"
-        items={views.map((value) => ({
-          value,
-          label: tWishlist(`household.${value}`),
-        }))}
-        value={view}
-        onChange={onViewChange}
-      />
-      <div className="flex flex-col gap-7">
-        {wishlists ? (
-          <>
-            <p className="-mb-2 text-ink-muted text-sm leading-5">
-              {tWishlist("household.hint")}
-            </p>
-            <HouseholdWishlists />
-          </>
-        ) : (
-          <Activity />
-        )}
-      </div>
-    </>
-  );
-}
-
-function Activity() {
-  const { t } = useTranslation("reading");
-  const current = useQuery(householdCurrentQuery);
-  const activity = useActivity();
-
-  const readingNow = current.data?.items ?? [];
-
-  return (
-    <>
-      {current.isError && !current.data && (
-        <QueryError
-          error={current.error}
-          onRetry={() => void current.refetch()}
-        />
-      )}
-      {readingNow.length > 0 && (
-        <section
-          aria-labelledby="household-reading-now"
-          className="flex flex-col gap-3"
-        >
-          <h2 id="household-reading-now" className={sectionTitle}>
-            {t("household.readingNow")}
-          </h2>
-          <ul
-            aria-labelledby="household-reading-now"
-            className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-2.5"
-          >
-            {readingNow.map((item) => (
-              <li key={item.id} className="min-w-0">
-                <Link
-                  to="/books/$bookId"
-                  params={{ bookId: item.book.id }}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2.5 text-ink no-underline hover:border-control-hover hover:text-ink"
-                >
-                  <BookCover
-                    id={item.book.id}
-                    title={item.book.title}
-                    authors={item.book.authors}
-                    imageUrl={item.book.thumbnailUrl}
-                    size="spine"
-                    className="shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-semibold text-sm leading-5">
-                      {item.book.title}
-                    </div>
-                    <div className="truncate text-ink-muted text-xs leading-[18px]">
-                      {item.user.name}
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section
-        aria-labelledby="household-activity-title"
-        className="flex flex-col gap-3"
-      >
-        <h2 id="household-activity-title" className={sectionTitle}>
-          {t("household.recentActivity")}
-        </h2>
-        <ActivityFeed
-          activity={activity}
-          labelledBy="household-activity-title"
-        />
-      </section>
-    </>
   );
 }
 

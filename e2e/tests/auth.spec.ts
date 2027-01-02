@@ -16,7 +16,7 @@ test("signing out and in again", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/);
 
   await page.goto("/library");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?redirect=%2Flibrary$/);
 
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill("wrong-password");

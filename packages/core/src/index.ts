@@ -24,6 +24,7 @@ export {
   latestPublishedYear,
 } from "./book-numbers.ts";
 export { type BookQuery, parseBookQuery } from "./book-query.ts";
+export { catalogueAsk } from "./catalogue-ask.ts";
 export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
@@ -37,6 +38,18 @@ export {
   todayIso,
   toIsoDate,
 } from "./dates.ts";
+export {
+  type BookChange,
+  type Compared,
+  type DetailChange,
+  type DetailReason,
+  detailBefore,
+  detailChange,
+  detailDraft,
+  detailStill,
+  type EditedBook,
+  standingOffers,
+} from "./detail-change.ts";
 export {
   type DetailBook,
   type DetailKey,
@@ -87,6 +100,7 @@ export {
   suggestedGoal,
 } from "./goal.ts";
 export { type GoalMeaning, goalMeaning } from "./goal-meaning.ts";
+export { type HeadButtons, headButtons } from "./head-buttons.ts";
 export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,

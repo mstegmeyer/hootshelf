@@ -23,7 +23,8 @@ test("a fresh instance asks for setup and then opens the empty library", async (
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
   await expect(
@@ -65,7 +66,7 @@ test("the first steps guide a new household and check themselves off", async ({
     );
   }
   await card.getByRole("link", { name: steps.places }).click();
-  await expect(page).toHaveURL(/\/locations$/);
+  await expect(page).toHaveURL(/\/library\?view=shelves$/);
   await page.goBack();
   await card.getByRole("link", { name: steps.books }).click();
   await expect(page).toHaveURL(/\/library\?add=true$/);
@@ -140,7 +141,8 @@ test("a member is not asked to add people", async ({
   await memberPage.getByLabel("Email").fill(member.email);
   await memberPage.getByLabel("Password").fill(member.password);
   await memberPage.getByRole("button", { name: "Sign in" }).click();
-  await expect(memberPage).toHaveURL(/\/library$/);
+  await expect(memberPage).toHaveURL(/\/today$/);
+  await memberPage.goto("/library");
 
   const card = memberPage.getByRole("region", { name: "Get started" });
   await expect(card.getByRole("link", { name: steps.places })).toBeVisible();

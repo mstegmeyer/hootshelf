@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Pause, Play } from "lucide-react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
@@ -17,10 +17,14 @@ import type { PlayerBook } from "./tracking";
 export function ListenButton({
   book,
   fileId,
+  variant,
+  size,
   className,
 }: {
   book: PlayerBook;
   fileId: string;
+  variant?: ComponentProps<typeof Button>["variant"];
+  size?: ComponentProps<typeof Button>["size"];
   className?: string;
 }) {
   const { t } = useTranslation("audiobooks");
@@ -75,6 +79,8 @@ export function ListenButton({
 
   return (
     <Button
+      variant={variant}
+      size={size}
       pending={pending}
       onClick={open ? player.toggle : () => void start()}
       className={cn("gap-2", className)}

@@ -90,9 +90,6 @@ const wishlist = {
     tooMany: "Too many tries. Wait a minute and try again.",
   },
   household: {
-    switchLabel: "Household view",
-    activity: "Activity",
-    wishlists: "Wishlists",
     hint: "Mark a book you are going to give, so that nobody buys it twice. Nobody sees the marks on their own list.",
     count_one: "{{count}} book",
     count_other: "{{count}} books",

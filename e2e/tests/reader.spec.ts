@@ -99,11 +99,11 @@ test("reading an EPUB in the browser, turning pages with arrow keys, and reopeni
   await page.reload();
   await expect(progress).toHaveText(afterTurns ?? "");
 
-  // Back to book page, then check "Continue" on the Reading page.
+  // Back to book page, then check "Continue" on Today.
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(new RegExp(`/books/${book.id}`));
 
-  await page.goto("/reading");
+  await page.goto("/today");
   const continueBtn = page.getByRole("button", { name: "Continue" });
   await expect(continueBtn).toBeVisible();
   await continueBtn.click();
@@ -249,6 +249,30 @@ test("a finished book opens quietly at its place", async ({ page }) => {
   );
   await expect(page.getByText("Are you reading this book?")).toBeHidden();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("a turn pressed while the book still opens does not lose its place", async ({
+  page,
+}) => {
+  const { fileId } = await bookBeingRead(page);
+  await readElsewhere(page, fileId, 0.67);
+  await page.addInitScript(() => {
+    const press = () => {
+      const progress = document.querySelector("[data-testid=reader-progress]");
+      if (progress?.textContent) return;
+      document
+        .querySelector<HTMLElement>("button[aria-label='Next page']")
+        ?.click();
+      setTimeout(press);
+    };
+    press();
+  });
+
+  await page.goto(`/read/${fileId}`);
+
+  await expect(page.getByTestId("reader-progress")).toHaveText(
+    /^Page [6-9]\d of 100$/,
+  );
 });
 
 test("a finished book is read again from the reader", async ({ page }) => {
@@ -569,15 +593,9 @@ test("DRM-protected EPUBs do not offer a Read button", async ({ page }) => {
     buffer: Buffer.from(buildEpub({ title: "Locked Book", encryption: "drm" })),
   });
   await page.goto(`/books/${book.id}`);
-  // Only the reading status is left with that name.
   await expect(
     page.getByRole("button", { name: "Read", exact: true }),
-  ).toHaveCount(1);
-  await expect(
-    page
-      .getByRole("group", { name: "Reading status" })
-      .getByRole("button", { name: "Read", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
 });
 
 /** The section in the reader, whose frame no locator reaches. */

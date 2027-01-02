@@ -371,20 +371,17 @@ test("a book borrowed from a new person is a loan, not in the library", async ({
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  await page.goto("/loans");
-  const borrowed = page.getByRole("region", { name: /^Borrowed/ });
+  await page.goto("/people");
+  const lenas = page
+    .getByRole("region", { name: /^Books that are away/ })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Lena", exact: true }) });
   await expect(
-    borrowed.getByRole("link", { name: "Fantastic Mr. Fox" }),
-  ).toBeVisible();
-  await expect(
-    borrowed.getByText(/Lena/).filter({ visible: true }).first(),
+    lenas.getByRole("link", { name: "Fantastic Mr. Fox" }),
   ).toBeVisible();
 });
 
-test("a book only on the reading list is in the wishlist", async ({
-  page,
-  isMobile,
-}) => {
+test("a book only on the reading list is in the wishlist", async ({ page }) => {
   await setupAdmin(page);
   const dialog = await openDialog(page);
   await lookUp(dialog, "9780140328721");
@@ -393,16 +390,11 @@ test("a book only on the reading list is in the wishlist", async ({
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  await page.goto("/reading");
-  if (isMobile) {
-    await page
-      .getByRole("group", { name: "Reading lists" })
-      .getByRole("button", { name: "Want to read", exact: true })
-      .click();
-  }
+  await page.goto("/people");
+  await page.getByRole("link", { name: "You 1 book" }).click();
   await expect(
     page
-      .getByRole("region", { name: "Wishlist" })
+      .getByRole("region", { name: "Your wishlist" })
       .getByRole("link", { name: /Fantastic Mr\. Fox/ }),
   ).toBeVisible();
 });
@@ -531,11 +523,8 @@ test("the loans page opens the dialog for a borrowed book", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/loans");
-  await page
-    .getByRole("link", { name: /^(Add a borrowed book|Add)$/ })
-    .filter({ visible: true })
-    .click();
+  await page.goto("/people");
+  await page.getByRole("link", { name: "Add a book you borrowed" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await lookUp(dialog, "9780140328721");
   await expect(borrowedChoice(dialog)).toBeChecked();
@@ -672,9 +661,7 @@ test("closing the dialog opened through the address returns focus to the Add boo
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("link", { name: "Add book", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
 });
 
 test("discarding typed input also returns focus to the Add book control", async ({
@@ -688,7 +675,5 @@ test("discarding typed input also returns focus to the Add book control", async 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("link", { name: "Add book", exact: true }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Find or add" })).toBeFocused();
 });

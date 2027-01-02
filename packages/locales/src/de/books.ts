@@ -203,9 +203,7 @@ export default {
     failed: "Dieses Cover konnte nicht geladen werden. Wähle ein anderes.",
   },
   page: {
-    library: "Bibliothek",
-    breadcrumb: "Brotkrumen",
-    edit: "Bearbeiten",
+    more: "Mehr",
     editDetails: "Angaben bearbeiten",
     readBy: "Gelesen von",
     pages_one: "{{count}} Seite",

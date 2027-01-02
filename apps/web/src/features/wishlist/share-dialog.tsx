@@ -47,17 +47,6 @@ const fieldClass =
 
 export const ownLink: HeldKey = "wishlistLink:own";
 
-export function ShareWishlistDialog({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation("wishlist");
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title={t("share")} layout="sheet">
-        <ShareWishlist />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** The wishes that are not being removed, in the order others see them. */
 export function useOwnWishes() {
   const { data, isError, fetchStatus, refetch } = useQuery(wishlistBooksQuery);

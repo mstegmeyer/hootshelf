@@ -6,9 +6,6 @@ export default {
     "Personen aan wie je uitleent of van wie je leent, zijn alleen namen. Ze hebben geen account nodig.",
   none: "Nog niemand.",
   has: "Heeft {{count}} van jouw boeken",
-  lentYou: "heeft {{count}} aan jou uitgeleend",
-  onlyLentYou: "Heeft {{count}} aan jou uitgeleend",
-  noLoans: "Geen lopende uitleningen",
   add: "Persoon toevoegen",
   addSubmit: "Toevoegen",
   name: "Naam",
@@ -17,7 +14,6 @@ export default {
   renameTitle: "Naam van {{name}} wijzigen",
   save: "Opslaan",
   delete: "Verwijderen",
-  inUse: "{{name}} komt nog voor in uitleningen en kan niet worden verwijderd.",
   hasLoans:
     "Er zijn nog uitleningen met deze persoon, lopende of teruggebrachte.",
   deleted: "{{name}} verwijderd",

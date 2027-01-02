@@ -38,10 +38,10 @@ export function sanitizeRedirect(value: unknown): string | undefined {
 
 /**
  * Builds the `/login` search params for an unauthenticated redirect.
- * Omits `redirect` when the user was already heading to the default `/library`.
+ * Omits `redirect` when the user was already heading to the default `/today`.
  */
 export function loginRedirectSearch(href: string): { redirect?: string } {
   const target = sanitizeRedirect(href);
-  if (!target || target === "/" || target === "/library") return {};
+  if (!target || target === "/" || target === "/today") return {};
   return { redirect: target };
 }

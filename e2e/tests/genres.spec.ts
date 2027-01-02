@@ -394,8 +394,8 @@ test("the statistics break the year's books down by genre", async ({
     await finishBook(page.request, book.id, `${year}-01-10`);
   }
 
-  await page.goto("/statistics");
-  const card = page.getByRole("region", { name: "By genre" });
+  await page.goto("/journal");
+  const card = page.getByRole("region", { name: "Genres" });
   await expect(card.getByRole("term")).toHaveText(["Crime", "No genre"]);
   await expect(card.getByRole("definition")).toHaveText(["2", "1"]);
 });

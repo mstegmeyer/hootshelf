@@ -203,9 +203,7 @@ export default {
     failed: "Impossible de charger cette couverture. Choisissez-en une autre.",
   },
   page: {
-    library: "Bibliothèque",
-    breadcrumb: "Fil d’Ariane",
-    edit: "Modifier",
+    more: "Plus",
     editDetails: "Modifier les informations",
     readBy: "Lu par",
     pages_one: "{{count}} page",

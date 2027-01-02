@@ -37,8 +37,8 @@ reading list, a wishlist, a goal for the year and statistics for each person and
 the whole household. Bring your history along from Goodreads or StoryGraph.
 
 <p align="center">
-  <img src="wiki/images/reading.webp" width="70%" alt="The Reading page with the current books, the reading list and the wishlist">
-  <img src="wiki/images/app-ios-reading.webp" width="24%" alt="The Reading page in the iPhone app">
+  <img src="wiki/images/reading.webp" width="70%" alt="Today with the books you are reading">
+  <img src="wiki/images/app-ios-reading.webp" width="24%" alt="Reading in the iPhone app">
 </p>
 
 ### E-books and audiobooks
@@ -59,14 +59,14 @@ remember, play from there, and read along while you listen.
   <img src="wiki/images/app-ios-player.webp" width="24%" alt="The iPhone app's full player">
 </p>
 
-### Loans and statistics
+### Loans and your year
 
 What you lent out and since when, what you borrowed from whom, and what the
 household read this year.
 
 <p align="center">
-  <img src="wiki/images/loans.webp" width="49%" alt="Loans: books lent out, books borrowed and the people involved">
-  <img src="wiki/images/statistics.webp" width="49%" alt="Statistics: books and pages per month, books per year and by genre">
+  <img src="wiki/images/loans.webp" width="49%" alt="People: the books that are away and who has them">
+  <img src="wiki/images/statistics.webp" width="49%" alt="The Journal with the books of a year">
 </p>
 
 Also: phone apps for iPhone and Android that work offline, a light and a dark
@@ -144,7 +144,8 @@ goes to no other service.
 
 Hootshelf is free. If it is useful to you, you can support its development
 through [GitHub Sponsors](https://github.com/sponsors/mstegmeyer) or with a
-tip in the phone apps, under More > "Support Hootshelf".
+tip in the phone apps: behind your picture, under **About**, choose "Support
+Hootshelf".
 
 A book on your wishlist links to a page on hootshelf.com with links to several
 bookshops; purchases through some of them earn the developer a commission.

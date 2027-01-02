@@ -1,6 +1,6 @@
 # E-books
 
-Upload EPUB and PDF files with "Add book", or with "Add" and then "Add e-book"
+Upload EPUB and PDF files with **Find or add** in the menu, or with "Add" and then "Add e-book"
 under "Copies and files" on a book's page. They are stored
 as `<author>/<title>`, or under [names you choose](Files-and-Folders.md), in a
 folder you can sync to an e-reader; the server keeps the names in step when a

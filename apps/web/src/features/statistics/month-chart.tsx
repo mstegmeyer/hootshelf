@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
-import { Card } from "./card";
 
 /** What a month is wide at the chart's narrowest, beside another on a tablet. */
 const charactersPerMonth = 2.5;
@@ -181,27 +179,5 @@ export function MonthBars({
         </div>
       )}
     </>
-  );
-}
-
-export function MonthChart(props: Months) {
-  const { t } = useTranslation("statistics");
-  const [asTable, setAsTable] = useState(false);
-
-  return (
-    <Card
-      title={props.title}
-      action={
-        <button
-          type="button"
-          onClick={() => setAsTable(!asTable)}
-          className="h-8 cursor-pointer px-2 font-semibold text-[13px] text-accent hover:text-accent-hover"
-        >
-          {asTable ? t("charts.viewAsChart") : t("charts.viewAsTable")}
-        </button>
-      }
-    >
-      <MonthBars {...props} asTable={asTable} />
-    </Card>
   );
 }

@@ -232,13 +232,13 @@ export async function openSettings(page: Page, name: string) {
     .click();
 }
 
-/** "Edit details" from the header, or behind "Edit" on a phone. */
-export async function editDetails(page: Page) {
-  const phone = (page.viewportSize()?.width ?? 1280) < 768;
-  await page
-    .getByRole("button", { name: phone ? "Edit" : "Edit details", exact: true })
-    .click();
+/** Picks from the "…" menu in the head of a book's page. */
+export async function bookMenu(page: Page, item: string | RegExp) {
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: item }).click();
 }
+
+export const editDetails = (page: Page) => bookMenu(page, "Edit details");
 
 /** "Copies and files" on the book page. */
 export const bookContents = (page: Page) =>
@@ -263,5 +263,24 @@ export async function addToBook(page: Page, name: string) {
     .click();
   await page.getByRole("menuitem", { name }).click();
 }
+
+/** Opens "Find or add" and types `text` into its field. */
+export async function find(page: Page, text: string) {
+  const window = page.getByRole("dialog", { name: "Find or add" });
+  await page.getByRole("button", { name: "Find or add" }).click();
+  await window.getByRole("combobox", { name: "Find or add" }).fill(text);
+  return window;
+}
+
+/** Gives the Library a search, as a link does but without loading the page. */
+export const searchInAddress = (page: Page, q: string) =>
+  page.evaluate((q) => {
+    const url = new URL("/library", location.href);
+    if (location.pathname === "/library") url.search = location.search;
+    if (q) url.searchParams.set("q", q);
+    else url.searchParams.delete("q");
+    history.pushState(null, "", url);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, q);
 
 export { expect };

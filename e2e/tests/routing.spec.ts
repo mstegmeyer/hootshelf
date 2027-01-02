@@ -25,9 +25,9 @@ test("deep-linking while signed out returns to the intended URL after sign-in", 
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/library\?q=dune$/);
-  await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue(
-    "dune",
-  );
+  await expect(
+    page.getByText("No books match your search and filters."),
+  ).toBeVisible();
 });
 
 test("unsafe external redirect query on /login is ignored", async ({
@@ -44,7 +44,7 @@ test("unsafe external redirect query on /login is ignored", async ({
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
 });
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "Main" });
@@ -58,8 +58,8 @@ test("an unknown address says so beside the menu", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(menu(page)).toBeVisible();
-  await page.getByRole("link", { name: "Back to the library" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await page.getByRole("link", { name: "Go to Today" }).click();
+  await expect(page).toHaveURL(/\/today$/);
 });
 
 test("a page that breaks keeps the menu, and opens when it is tried again", async ({
@@ -97,19 +97,19 @@ test("a broken page of the menu is called by its name", async ({ page }) => {
   await page.goto("/library");
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   // An answer that the page cannot read, which is a mistake of its own.
-  await page.route("**/api/v1/loans/lent?*", (route) =>
-    route.fulfill({ json: { items: [null], nextCursor: null } }),
+  await page.route("**/api/v1/contacts", (route) =>
+    route.fulfill({ json: { items: [null] } }),
   );
-  await menu(page).getByRole("link", { name: "Loans" }).click();
+  await menu(page).getByRole("link", { name: "People" }).click();
 
   await expect(
-    page.getByRole("heading", { name: "Loans could not be opened" }),
+    page.getByRole("heading", { name: "People could not be opened" }),
   ).toBeVisible();
   await menu(page).getByRole("link", { name: "Library", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
 
-test("opening Add book preserves library filters and current route", async ({
+test("an address that asks for Add book preserves library filters and current route", async ({
   page,
 }) => {
   await setupAdmin(page);
@@ -120,10 +120,7 @@ test("opening Add book preserves library filters and current route", async ({
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/library?q=dune&add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/library\?.*q=dune/);
@@ -134,11 +131,109 @@ test("opening Add book preserves library filters and current route", async ({
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Solaris/ })).toHaveCount(0);
 
-  await page.goto("/loans");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/people?add=true");
   await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/\/loans\?add=true$/);
+  await expect(page).toHaveURL(/\/people\?add=true$/);
+});
+
+const oldAddresses = [
+  ["/reading", "/today"],
+  ["/statistics", "/journal"],
+  ["/loans", "/people"],
+  ["/household", "/people"],
+  ["/household?view=wishlists", "/people#wishes"],
+  ["/locations", "/library?view=shelves"],
+] as const;
+
+/** The old address with "Add a book" asked for, and where that leads. */
+const withAdd = (old: string, home: string) => {
+  const from = new URL(old, "http://x");
+  const to = new URL(home, "http://x");
+  from.searchParams.set("add", "true");
+  to.searchParams.set("add", "true");
+  to.searchParams.sort();
+  return {
+    from: `${from.pathname}${from.search}`,
+    to: `${to.pathname}${to.search}${to.hash}`,
+  };
+};
+
+const address = (page: Page) => {
+  const { pathname, searchParams, hash } = new URL(page.url());
+  searchParams.sort();
+  return `${pathname}?${searchParams}${hash}`;
+};
+
+test("the old addresses lead on, and keep what they asked for", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+
+  for (const [old, home] of oldAddresses) {
+    const { from, to } = withAdd(old, home);
+    await page.goto(from);
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => address(page)).toBe(to);
+  }
+});
+
+test("Back does not run into an old address", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/journal");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  await page.goto("/loans");
+  await expect(page).toHaveURL(/\/people$/);
+  await page.goBack();
+
+  await expect(page).toHaveURL(/\/journal$/);
+});
+
+test("signing in leads through an old address to its new home", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/household?view=wishlists&add=true");
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password").fill(admin.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByRole("dialog", { name: "Add a book" })).toBeVisible();
+  await expect.poll(() => address(page)).toBe("/people?add=true#wishes");
+});
+
+test("the menu has the four places and no others", async ({ page }) => {
+  await setupAdmin(page);
+  await page.goto("/library");
+  const places = menu(page).getByRole("list").getByRole("link");
+
+  await expect(places).toHaveText(["Today", "Library", "Journal", "People"]);
+  for (const name of ["Today", "Journal", "People", "Library"]) {
+    await menu(page).getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(
+      menu(page).getByRole("link", { name, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  }
+});
+
+test("a book's page belongs to the Library, and the settings to no place", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto(`/books/${book.id}`);
+  const current = menu(page).getByRole("list").locator('[aria-current="page"]');
+
+  await expect(current).toHaveText("Library");
+  await page.goto("/settings/account");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(current).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { createBook } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { editDetails, expect, setupAdmin, test } from "../fixtures.ts";
 
 test("sorting by author uses the surname and the Sort as field", async ({
   page,
@@ -28,7 +28,7 @@ test("sorting by author uses the surname and the Sort as field", async ({
   ]);
 
   await page.getByRole("link", { name: /Moby-Dick/ }).click();
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await editDetails(page);
   const dialog = page.getByRole("dialog", { name: "Edit details" });
   await expect(dialog.getByLabel("Sort as")).toHaveValue("Melville, Herman");
   await dialog.getByLabel("Sort as").fill("Ahab");

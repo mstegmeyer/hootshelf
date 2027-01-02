@@ -6,6 +6,7 @@ import {
   contentsRow,
   expect,
   rowAction,
+  searchInAddress,
   setupAdmin,
   test,
 } from "../fixtures.ts";
@@ -104,11 +105,10 @@ async function openTranscript(
 
 /** Types a search into the Library and waits for the lines that answer it. */
 async function searchLibrary(page: Page, q: string) {
-  await page.goto("/library");
   const answer = page.waitForResponse((response) =>
     response.url().includes("/transcripts/search"),
   );
-  await page.getByRole("searchbox", { name: "Search the library" }).fill(q);
+  await page.goto(`/library?q=${encodeURIComponent(q)}`);
   const { items } = await (await answer).json();
   await expect(page.getByText("No books match")).toBeVisible();
   return items;
@@ -238,9 +238,7 @@ test("the lines of a removed transcript leave the Library's search at once", asy
   const answer = page.waitForResponse((response) =>
     response.url().includes("/transcripts/search"),
   );
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("waldern tiefer schnee");
+  await searchInAddress(page, "waldern tiefer schnee");
   expect((await (await answer).json()).items).toHaveLength(1);
   await expect(page.getByText("No books match")).toBeVisible();
   await expect(libraryLines(page)).toHaveCount(0);
@@ -388,7 +386,6 @@ test("the book's own search opens the paused player at the field", async ({
 test("the next lines move up for those of a removed transcript", async ({
   page,
   audiobookDir,
-  isMobile,
 }) => {
   const snow = `WEBVTT\n\n${[1, 2, 3]
     .map((at) => `00:00:0${at}.000 --> 00:00:0${at + 1}.000\nSchnee ${at}.\n`)
@@ -416,13 +413,7 @@ test("the next lines move up for those of a removed transcript", async ({
   );
   await removeTranscript(dialog);
   await dialog.getByRole("button", { name: "Close" }).click();
-  await page
-    .getByRole("link", { name: isMobile ? "Library" : /^Library/ })
-    .first()
-    .click();
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("schnee");
+  await page.goto("/library?q=schnee");
   await expect(libraryLines(page)).toHaveCount(3);
 });
 

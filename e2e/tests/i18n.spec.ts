@@ -25,7 +25,8 @@ async function signInElsewhere(
   await page.locator("input[name=email]").fill(account.email);
   await page.locator("input[name=password]").fill(account.password);
   await page.locator("button[type=submit]").click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/library");
   return page;
 }
 
@@ -51,7 +52,7 @@ test("the language is chosen in the settings, not in the account menu", async ({
 
   await page.goto("/library");
   const nav = page.getByRole("navigation");
-  for (const label of ["Bibliothek", "Lesen", "Ausleihen", "Statistik"]) {
+  for (const label of ["Heute", "Bibliothek", "Journal", "Personen"]) {
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();

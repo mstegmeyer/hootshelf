@@ -1,13 +1,7 @@
+import { catalogueAsk } from "@hootshelf/core";
 import { createTestApp } from "@hootshelf/server/test";
 import { beforeAll, describe, expect, test } from "vitest";
-import {
-  catalogueAsk,
-  findBooks,
-  foundParts,
-  keepsIsbn,
-  offered,
-  whereOf,
-} from "./find.ts";
+import { findBooks, foundParts, keepsIsbn, offered, whereOf } from "./find.ts";
 import { listCurrent } from "./reading.ts";
 import type { LocalDb } from "./schema.ts";
 import {
@@ -140,26 +134,6 @@ describe("offered", () => {
   test("at most ten", () => {
     const many = Array.from({ length: 14 }, (_, n) => candidate(`${n}`, null));
     expect(offered(many, new Set())).toHaveLength(10);
-  });
-});
-
-describe("catalogueAsk", () => {
-  test("asks for an ISBN at once, for words after a rest", () => {
-    expect(catalogueAsk("978-0-441-01359-3")).toEqual({
-      kind: "isbn",
-      value: "9780441013593",
-      restMs: 0,
-    });
-    expect(catalogueAsk(" dun ")).toEqual({
-      kind: "title",
-      value: "dun",
-      restMs: 600,
-    });
-  });
-
-  test("asks nothing under three letters", () => {
-    expect(catalogueAsk("du")).toBeNull();
-    expect(catalogueAsk("   ")).toBeNull();
   });
 });
 

@@ -6,7 +6,7 @@ import {
   detailStill,
   type EditedBook,
   standingOffers,
-} from "./book-details.ts";
+} from "./detail-change.ts";
 
 const book: EditedBook = {
   title: "Dune",

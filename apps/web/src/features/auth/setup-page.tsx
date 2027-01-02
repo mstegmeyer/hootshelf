@@ -21,7 +21,7 @@ export function SetupPage() {
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: queryKeys.instance });
       queryClient.removeQueries({ queryKey: queryKeys.session });
-      await navigate({ to: "/library" });
+      await navigate({ to: "/today" });
     },
   });
 

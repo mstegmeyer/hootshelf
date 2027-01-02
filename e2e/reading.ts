@@ -107,6 +107,10 @@ export async function loggedPlaces(request: APIRequestContext, bookId: string) {
 export async function holdEdge(bar: Locator, share: number) {
   const page = bar.page();
   await bar.scrollIntoViewIfNeeded();
+  // WebKit reports whole pixels, so a share of the width has to be one.
+  await bar.evaluate((element: HTMLElement) => {
+    element.style.width = `${Math.floor(element.offsetWidth / 20) * 20}px`;
+  });
   const box = await bar.boundingBox();
   if (!box) throw new Error("the bar is not on the page");
   const x = box.x + box.width / 2;
@@ -145,3 +149,23 @@ export const closeMoment = (page: Page, title?: string) =>
 
 export const notFinished = (page: Page, title?: string) =>
   moment(page, title).getByRole("button", { name: "Not finished yet" }).click();
+
+/** The button in the head of a book's page that says your status. */
+export const statusButton = (page: Page) =>
+  page.getByRole("button", { name: /^Status: / });
+
+/** Picks a status from the button's menu. */
+export async function chooseStatus(
+  page: Page,
+  name: "Want to read" | "Reading" | "Read" | "Abandoned" | "Read again",
+) {
+  await statusButton(page).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+export const expectStatus = (page: Page, name: string) =>
+  expect(statusButton(page)).toHaveAccessibleName(`Status: ${name}`);
+
+/** "Undo" under the status button, for a moment after a change. */
+export const statusUndo = (page: Page) =>
+  page.getByRole("button", { name: "Undo: Reading status" });

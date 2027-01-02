@@ -84,7 +84,7 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await page.getByLabel("Email").fill("ben@example.com");
   await page.getByLabel("Password").fill(generated);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
 
   await page.goto("/settings/users");
   await expect(page).toHaveURL(/\/settings\/you$/);
@@ -155,6 +155,7 @@ test("the fields keep still while a person is added", async ({ page }) => {
   const email = who.getByLabel("Email");
   await email.fill("ben@example.com");
   await who.getByRole("button", { name: "Add Ben" }).click();
+  await expect(email).not.toBeEditable();
   await email.focus();
   await email.press("x");
   await expect(email).toBeFocused();
@@ -210,7 +211,7 @@ test("resetting a member's password signs the member out", async ({
   await memberPage.getByLabel("Email").fill(member.email);
   await memberPage.getByLabel("Password").fill(member.password);
   await memberPage.getByRole("button", { name: "Sign in" }).click();
-  await expect(memberPage).toHaveURL(/\/library$/);
+  await expect(memberPage).toHaveURL(/\/today$/);
   const created = await memberContext.request.post(
     "/api/v1/account/app-passwords",
     { headers: { origin: baseURL ?? "" }, data: { name: "Reader" } },
@@ -282,7 +283,7 @@ test("resetting a member's password signs the member out", async ({
   await memberPage.getByLabel("Email").fill(member.email);
   await memberPage.getByLabel("Password").fill(generated);
   await memberPage.getByRole("button", { name: "Sign in" }).click();
-  await expect(memberPage).toHaveURL(/\/library$/);
+  await expect(memberPage).toHaveURL(/\/today$/);
   await memberContext.close();
 });
 

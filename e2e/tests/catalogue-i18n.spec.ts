@@ -17,8 +17,8 @@ test("the library and a book page in German", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Bibliothek" })).toBeVisible();
   await expect(page.getByText("1 Buch", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("searchbox", { name: "Bibliothek durchsuchen" }),
-  ).toHaveAttribute("placeholder", "Titel, Autor, ISBN");
+    page.getByRole("button", { name: "Finden oder hinzufügen" }),
+  ).toBeVisible();
   await expect(page.getByText("1 von 1 angezeigt")).toBeVisible();
 
   await page.getByRole("link", { name: /Momo/ }).click();
@@ -29,5 +29,6 @@ test("the library and a book page in German", async ({ page }) => {
     page.getByRole("menuitem", { name: "An einen anderen Ort verschieben" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("304 Seiten · Deutsch")).toBeVisible();
+  await expect(page.getByText("304 Seiten", { exact: true })).toBeVisible();
+  await expect(page.getByText("Deutsch", { exact: true })).toBeVisible();
 });

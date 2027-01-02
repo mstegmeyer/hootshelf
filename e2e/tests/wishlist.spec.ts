@@ -479,7 +479,11 @@ test("a new link is asked about first, and then replaces the old one", async ({
 test("a book added under Wishlist is wished for", async ({ page }) => {
   await setupAdmin(page);
   await page.goto(await ownPage(page));
-  await page.getByRole("link", { name: "Add a wish" }).click();
+  await page.getByRole("button", { name: "Add a wish" }).click();
+  await page
+    .getByRole("dialog", { name: "Find or add" })
+    .getByRole("option", { name: "Enter a book by hand" })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await expect(

@@ -1,7 +1,4 @@
-/** Id of the library's search field, the target of the `/` shortcut. */
-export const searchFieldId = "library-search";
-
-export type Shortcut = "search" | "toggle" | "back" | "forward";
+export type Shortcut = "find" | "toggle" | "back" | "forward";
 
 /** The parts of a keydown event and its surroundings that decide a shortcut. */
 export type KeyPress = {
@@ -23,7 +20,11 @@ export type KeyPress = {
 export type ShortcutContext = {
   /** Whether the player has a book open. */
   playerOpen: boolean;
+  /** Command takes the place of Ctrl there. */
+  mac?: boolean;
 };
+
+export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 const typing = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 const activates = new Set(["BUTTON", "A", "SUMMARY"]);
@@ -31,9 +32,14 @@ const activates = new Set(["BUTTON", "A", "SUMMARY"]);
 /** Which shortcut a key press triggers, or `null` when it keeps its normal meaning. */
 export function shortcutFor(
   press: KeyPress,
-  { playerOpen }: ShortcutContext,
+  { playerOpen, mac = false }: ShortcutContext,
 ): Shortcut | null {
   if (press.defaultPrevented) return null;
+  const command = mac ? press.metaKey : press.ctrlKey;
+  if (command && !press.altKey && !press.shiftKey) {
+    const isCovered = press.overlayOpen || press.inPlayer;
+    return press.key.toLowerCase() === "k" && !isCovered ? "find" : null;
+  }
   if (press.ctrlKey || press.metaKey || press.altKey) return null;
   const { target } = press;
   if (target) {
@@ -43,7 +49,7 @@ export function shortcutFor(
   const key = press.key.length === 1 ? press.key.toLowerCase() : press.key;
   // Some layouts need Shift for `/` (and then Shift+/ is `?`), so `/` counts
   // whatever Shift does; `?` keeps its meaning.
-  if (key === "/") return press.inPlayer ? null : "search";
+  if (key === "/") return press.inPlayer ? null : "find";
   if (!playerOpen || press.shiftKey) return null;
   if (key === " ") {
     // Space presses a focused button or link, and holding it must not repeat.

@@ -40,6 +40,10 @@ export const queryKeys = {
     lines: (search: object) => ["library", "lines", search] as const,
   },
 
+  /** What the catalogues have for an ISBN or some words. */
+  catalogueLookup: (question: string) =>
+    ["catalogue-lookup", question] as const,
+
   books: {
     all: ["books"] as const,
     detail: (id: string) => ["books", id] as const,

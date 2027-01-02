@@ -124,6 +124,11 @@ test("finishing the book on the stage can be undone", async ({ page }) => {
   await notFinished(page, "Middlemarch");
   await expect(onStage(page, "Middlemarch")).toBeVisible();
   await expect(stage(page)).toContainText("Page 160 of 300");
+  const year = new Date().getFullYear();
+  const statistics = await page.request.get(
+    `/api/v1/statistics?year=${year}&today=${today()}`,
+  );
+  expect((await statistics.json()).allTime).toBe(0);
 });
 
 test("a failed finish says so", async ({ page }) => {

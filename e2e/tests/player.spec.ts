@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   admin,
+  bookMenu,
   createMember,
   expect,
   openAccountMenu,
@@ -12,7 +13,14 @@ import {
   test,
 } from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
-import { moment, notFinished, setStatus, signIn, today } from "../reading.ts";
+import {
+  expectStatus,
+  moment,
+  notFinished,
+  setStatus,
+  signIn,
+  today,
+} from "../reading.ts";
 import { toasts } from "../toast.ts";
 
 const twoFiles = ["01 one.mp3", "02 two.mp3"];
@@ -101,8 +109,8 @@ test("the bar stays while moving between pages", async ({
   await nav.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL(/\/library/);
   await expect(shown(bar(page), "One")).toBeVisible();
-  await nav.getByRole("link", { name: "Statistics", exact: true }).click();
-  await expect(page).toHaveURL(/\/statistics/);
+  await nav.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(page).toHaveURL(/\/journal/);
   await expect(shown(bar(page), "One")).toBeVisible();
 });
 
@@ -365,7 +373,7 @@ test("removing the book closes the player without asking for its files", async (
     if (res.status() >= 400) failed.push(`${res.status()} ${res.url()}`);
   });
 
-  await page.getByRole("button", { name: "Remove from library…" }).click();
+  await bookMenu(page, "Remove from library…");
   const dialog = page.getByRole("dialog", {
     name: "Remove this book from the library?",
   });
@@ -385,9 +393,7 @@ test("removing another book leaves the player alone", async ({
   await listen(page);
 
   await page.goto(`/books/${other.id}`);
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(toasts(page)).toContainText("Removed “Emma” from the library");
   // A reload restores the bar only if the player was not closed.
   await page.reload();
@@ -402,9 +408,7 @@ test("answering that the book is listened to sets the status", async ({
   await page.getByRole("button", { name: "Listen", exact: true }).click();
   await page.getByRole("button", { name: "Yes, track progress" }).click();
   await expect(bar(page)).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Reading", pressed: true }),
-  ).toBeVisible();
+  await expectStatus(page, "Reading");
 });
 
 const reading = (page: Page, bookId: string) =>
@@ -621,12 +625,13 @@ test("signing out forgets the open audiobook", async ({
   await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  const nothingOpen = page.getByRole("heading", { name: "No book is open" });
+  await expect(nothingOpen).toBeVisible();
   await expect(bar(page)).toBeHidden();
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(nothingOpen).toBeVisible();
   await expect(bar(page)).toBeHidden();
 });
 
@@ -649,8 +654,10 @@ test("listening logs progress while reading", async ({
   await page.goto(`/books/${book.id}`);
   await expect(page.getByText(/^0:00:0[2-9] of /)).toBeVisible();
   await expect(page.getByText(/^\d+%$/).first()).toBeVisible();
-  await page.goto("/statistics");
-  await expect(page.getByText("Time listened").first()).toBeVisible();
+  await page.goto("/journal");
+  await expect(
+    page.getByRole("region", { name: "What you listened to" }),
+  ).toContainText("so far, you are listening");
 });
 
 test("the Reading page resumes the audiobook", async ({
@@ -660,12 +667,12 @@ test("the Reading page resumes the audiobook", async ({
   await setupAdmin(page);
   const book = await importAudiobook(page, audiobookDir, title, twoFiles);
   await setStatus(page.request, book.id, "reading");
-  await page.goto("/reading");
+  await page.goto("/today");
   const card = page
-    .getByRole("listitem")
+    .getByRole("region", { name: "Books you are reading" })
     .filter({ has: page.getByRole("heading", { name: title }) });
   await expect(
-    card.getByRole("button", { name: "Update progress" }),
+    card.getByRole("button", { name: "Update progress" }).first(),
   ).toBeVisible();
   await card.getByRole("button", { name: "Listen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Just looking" })).toBeHidden();
@@ -755,9 +762,9 @@ test("missing audiobook on Reading shows a toast and no player bar", async ({
   await setStatus(page.request, book.id, "reading");
   await deleteAudiobookFolder(page, audiobookDir, book.id);
 
-  await page.goto("/reading");
+  await page.goto("/today");
   const card = page
-    .getByRole("listitem")
+    .getByRole("region", { name: "Books you are reading" })
     .filter({ has: page.getByRole("heading", { name: title }) });
   await card.getByRole("button", { name: "Listen", exact: true }).click();
   await expect(toasts(page)).toContainText(
@@ -777,10 +784,10 @@ test("missing audiobook on Reading shows a toast and no player bar", async ({
   await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
 
   await setStatus(page.request, book.id, "reading");
-  await page.goto("/reading");
+  await page.goto("/today");
   await card.getByRole("button", { name: "Listen", exact: true }).click();
   await expect(toasts(page)).toContainText(
     "The files of this audiobook are missing on the server.",

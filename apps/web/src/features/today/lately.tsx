@@ -12,14 +12,14 @@ import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
 import { libraryQuery } from "../library/queries";
 import { Avatar } from "../people/avatar";
+import { householdCurrentQuery } from "../reading/queries";
+import { membersQuery } from "../statistics/queries";
 import {
   ActivityFeed,
   ActivityHeadline,
   eventDate,
   useActivity,
-} from "../reading/household-page";
-import { householdCurrentQuery } from "../reading/queries";
-import { membersQuery } from "../statistics/queries";
+} from "./activity";
 
 /** Whether there is somebody besides oneself. */
 const useHousehold = () => (useQuery(membersQuery).data?.length ?? 0) > 1;

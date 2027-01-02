@@ -29,13 +29,11 @@ it("rejects auth routes as redirect targets", () => {
   expect(sanitizeRedirect("/setup")).toBeUndefined();
 });
 
-it("omits redirect when already heading to the default library route", () => {
+it("omits redirect when already heading to Today", () => {
   expect(loginRedirectSearch("/")).toEqual({});
-  expect(loginRedirectSearch("/library")).toEqual({});
+  expect(loginRedirectSearch("/today")).toEqual({});
   expect(loginRedirectSearch("/login")).toEqual({});
-  expect(loginRedirectSearch("/library?q=dune")).toEqual({
-    redirect: "/library?q=dune",
-  });
+  expect(loginRedirectSearch("/library")).toEqual({ redirect: "/library" });
   expect(loginRedirectSearch("/books/abc")).toEqual({
     redirect: "/books/abc",
   });

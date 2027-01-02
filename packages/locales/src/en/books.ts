@@ -199,9 +199,7 @@ const books = {
     failed: "This cover could not be loaded. Choose another one.",
   },
   page: {
-    library: "Library",
-    breadcrumb: "Breadcrumb",
-    edit: "Edit",
+    more: "More",
     editDetails: "Edit details",
     readBy: "Read by",
     pages_one: "{{count}} page",

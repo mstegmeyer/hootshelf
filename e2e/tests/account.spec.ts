@@ -23,7 +23,7 @@ test("changing one's own name and password", async ({
   await otherPage.getByLabel("Email").fill(admin.email);
   await otherPage.getByLabel("Password").fill(admin.password);
   await otherPage.getByRole("button", { name: "Sign in" }).click();
-  await expect(otherPage).toHaveURL(/\/library$/);
+  await expect(otherPage).toHaveURL(/\/today$/);
 
   await page.goto("/library");
   await openSettings(page, "You");
@@ -66,7 +66,7 @@ test("changing one's own name and password", async ({
   await otherPage.getByLabel("Email").fill(admin.email);
   await otherPage.getByLabel("Password").fill("another-password");
   await otherPage.getByRole("button", { name: "Sign in" }).click();
-  await expect(otherPage).toHaveURL(/\/library$/);
+  await expect(otherPage).toHaveURL(/\/today$/);
   await otherDevice.close();
 });
 
@@ -113,7 +113,7 @@ test("a member finds what to enter in the phone app", async ({
   await page.getByLabel("Email").fill(member.email);
   await page.getByLabel("Password").fill(member.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/today$/);
 
   await openSettings(page, "Devices");
   await expect(connected(page)).toContainText("Nothing is connected yet.");
@@ -519,6 +519,7 @@ test("the name and kind keep still while a password is made", async ({
   const card = await connect(page, readerChoice, "E-readers");
   const name = card.getByLabel("Device or app name");
   await card.getByRole("button", { name: "Make a password" }).click();
+  await expect(name).not.toBeEditable();
   await name.focus();
   await name.press("x");
   await expect(name).toBeFocused();

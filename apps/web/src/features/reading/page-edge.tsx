@@ -57,6 +57,7 @@ export function PageEdge({
   page,
   time,
   onOpenDialog,
+  isWaiting = false,
 }: {
   book: PlacedBook;
   readingId: string;
@@ -67,6 +68,8 @@ export function PageEdge({
    * from unless it is the one reached.
    */
   onOpenDialog: (opener: HTMLElement, start?: Place) => void;
+  /** The status menu is open: what is chosen there goes before the last page. */
+  isWaiting?: boolean;
 }) {
   const { t } = useTranslation(["reading", "common"]);
   const reasonId = useId();
@@ -166,11 +169,15 @@ export function PageEdge({
   const isPressed = useRef(false);
   const submitLeft = useRef(() => {});
   submitLeft.current = () => {
-    if (!isPostponed.current) return;
+    if (!isPostponed.current || isWaiting) return;
     isPostponed.current = false;
     if (field.current === document.activeElement) return;
     submit({ isConfirmed: false });
   };
+  useEffect(() => {
+    // After what was chosen has begun, which sends the page itself.
+    if (!isWaiting) setTimeout(() => submitLeft.current());
+  }, [isWaiting]);
   const isTyping = typed !== null;
   // The last page finishes the book, which would disable "Abandoned" while it
   // is being pressed. So that page waits until the press is over.
@@ -264,7 +271,8 @@ export function PageEdge({
                   }}
                   onBlur={() => {
                     const isLast = finishesBook(Number(typed), book.pageCount);
-                    isPostponed.current = isLast && isPressed.current;
+                    isPostponed.current =
+                      isLast && (isPressed.current || isWaiting);
                     if (!isPostponed.current) submit({ isConfirmed: false });
                   }}
                   className={cn(

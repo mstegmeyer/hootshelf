@@ -21,7 +21,8 @@ export function DropdownMenuContent({
         sideOffset={6}
         collisionPadding={8}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin) animate-menu-in data-leaving:animate-window-out min-w-52 overflow-y-auto rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border",
+          // Over a message, which would take the press meant for an entry.
+          "z-[70] max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin) animate-menu-in data-leaving:animate-window-out min-w-52 overflow-y-auto rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border",
           className,
         )}
         {...props}

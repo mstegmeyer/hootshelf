@@ -24,6 +24,7 @@ Older versions are described on the
 - **What you want to read** goes into your own order, by dragging.
 - **The page you have reached** is changed by dragging the bar or typing the number.
 - **Settings** are in tabs on one page and save by themselves.
+- **Web app:** one field, **Find or add** (⌘K or Ctrl K), finds your books and people and adds new ones.
 - **Find** in the phone apps says of a book you already have where it stands. Every way to add a book there uses the same short card, with "Undo".
 - **Scan** one book after the other in the phone apps and put the whole pile on a shelf.
 - **Genres** are changed in their list in the phone apps.
@@ -32,7 +33,8 @@ Older versions are described on the
 - **Transcripts** have a search field on top, and on the web one button makes one.
 - **The player** in the web app is a small bar that grows into a large player with the transcript.
 - **The player** in the phone apps has a large cover, its controls under your thumb, and room for the whole transcript.
-- **Phone apps:** four places instead of five tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books.
+- **Four places** instead of the old menu and tabs: Today, Library, Journal and People. One field, **Find**, finds and adds books, and old bookmarks still lead there.
+- **A book's page** in the web app starts with its cover, your status in one button and the next thing to do.
 - **Finishing a book** in the web app opens one window for your stars, a note, the day and what comes next.
 - **Buttons** show when saving takes a moment. In the web app, you also keep your place when you move through the page with the Tab key.
 - **Deleting** asks less: for ten seconds, "Undo" brings back what you deleted.

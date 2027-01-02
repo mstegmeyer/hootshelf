@@ -7,22 +7,20 @@ import {
   Library,
   List,
   type LucideIcon,
-  Plus,
-  Search,
   SquareCheckBig,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { EmptyState, PageHeader } from "../../components/shell/page-header";
-import { searchFieldId } from "../../components/shell/shortcuts";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { Segmented } from "../../components/ui/segmented";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { removableItem } from "../books/removal";
 import { useHeldBooks } from "../books/use-held-books";
+import { useFind } from "../find/use-find";
 import { locationsQuery } from "../locations/queries";
 import { seriesQuery } from "../series/queries";
 import { SeriesHeading } from "../series/series-heading";
@@ -35,13 +33,12 @@ import { GettingStarted } from "./getting-started";
 import { useFilters } from "./library-filters";
 import { NothingFound } from "./nothing-found";
 import { knownBook, summaryQuery } from "./queries";
-import { forgetOpenedBook, rememberLibrary } from "./return-to-library";
+import { rememberLibrary } from "./return-to-library";
 import {
   filtersOf,
   isNarrowed,
   type LibrarySearch,
   type LibraryView,
-  parseLibrarySearch,
   showSeriesGaps,
   summaryText,
 } from "./search";
@@ -77,7 +74,6 @@ export function LibraryPage() {
 
   useGoneSeries(filters.series, () => setSearch({ series: undefined }));
   useEffect(() => rememberLibrary(filters));
-  useEffect(forgetOpenedBook, []);
 
   const [chosenView, setView] = useState(storedView);
   const view = search.view ?? chosenView;
@@ -100,6 +96,7 @@ export function LibraryPage() {
   const { data: locations = [] } = useQuery(locationsQuery);
 
   const heading = useRef<HTMLHeadingElement>(null);
+  const find = useFind();
   const [choosing, setChoosing] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const { answer, list, out } = useFilteredBooks(filters, choosing);
@@ -197,23 +194,6 @@ export function LibraryPage() {
           </>
         }
         subtitlePending={!summary.data}
-        actions={
-          <div className="flex w-full items-center gap-2.5 md:w-auto">
-            <SearchBox
-              value={filters.q ?? ""}
-              onChange={(q) => setSearch({ q: q || undefined })}
-            />
-            <Link
-              to="/library"
-              search={(prev) => ({ ...parseLibrarySearch(prev), add: true })}
-              aria-label={t("books:add.title")}
-              className={cn(buttonVariants(), "max-md:w-11 max-md:px-0")}
-            >
-              <Plus aria-hidden size={18} />
-              <span className="max-md:hidden">{t("books:add.title")}</span>
-            </Link>
-          </div>
-        }
       />
 
       <GettingStarted summary={summary.data} />
@@ -266,6 +246,7 @@ export function LibraryPage() {
             q={filters.q && shownFilters.q}
             filters={offered}
             onChange={setSearch}
+            onSearch={() => find.open({ text: filters.q })}
             afterLast={filterButton}
             className="max-lg:order-last max-lg:w-full"
           />
@@ -423,41 +404,5 @@ function ViewName({ icon: Icon, name }: { icon: LucideIcon; name: string }) {
       <Icon aria-hidden size={17} />
       <span className="max-md:sr-only">{name}</span>
     </>
-  );
-}
-
-function SearchBox({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslation("library");
-  const [text, setText] = useState(value);
-  const latest = useRef(onChange);
-  latest.current = onChange;
-
-  useEffect(() => setText(value), [value]);
-  useEffect(() => {
-    if (text === value) return;
-    const timer = setTimeout(() => latest.current(text.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [text, value]);
-
-  return (
-    <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-segment px-3 text-ink-muted md:h-10 md:w-80 md:flex-none md:rounded-lg md:border md:border-control md:bg-surface">
-      <Search aria-hidden size={16} />
-      <input
-        id={searchFieldId}
-        type="search"
-        aria-label={t("search")}
-        title={t("searchShortcut")}
-        placeholder={t("searchPlaceholder")}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none md:text-sm"
-      />
-    </label>
   );
 }

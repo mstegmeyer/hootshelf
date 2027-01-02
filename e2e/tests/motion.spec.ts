@@ -1,9 +1,22 @@
 import type { Locator, Page } from "@playwright/test";
 import { actionTimes } from "../../packages/core/src/action.ts";
-import { createBook, createLocation, importAudiobook } from "../catalogue.ts";
-import { december, expect, setupAdmin, stopClock, test } from "../fixtures.ts";
+import { createBook, importAudiobook } from "../catalogue.ts";
+import {
+  december,
+  expect,
+  searchInAddress,
+  setupAdmin,
+  stopClock,
+  test,
+} from "../fixtures.ts";
 import { openPlayer } from "../player-view.ts";
-import { finishBook, holdEdge, setStatus } from "../reading.ts";
+import {
+  finishBook,
+  holdEdge,
+  setStatus,
+  statusButton,
+  today,
+} from "../reading.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 test.use({ reducedMotion: "no-preference" });
@@ -25,11 +38,12 @@ const moves = ({ changes }: Motion) =>
 const leaves = ({ name }: Motion) => name.endsWith("-out");
 
 /** The mark on a new place, which first stays for a while. */
-const mark = { ms: quick, delay: actionTimes.done };
-
-/** Nothing else starts late, apart from what comes with the ring of a button. */
+/**
+ * Nothing else starts late, apart from what comes with the ring of a button and
+ * the journal's books, which stand up one after the other.
+ */
 const startsLate = ({ name, delay }: Motion) =>
-  delay !== 0 && delay !== actionTimes.spinner && name !== "added";
+  delay !== 0 && delay !== actionTimes.spinner && name !== "stand";
 
 /** The last time and delay of each, by name. */
 const byName = (seen: Motion[]) =>
@@ -102,43 +116,38 @@ const standsStill = (page: Page) =>
   );
 
 /** Goes through windows, a message, a bar, a switch, a chevron and a mark. */
-async function useTheApp(page: Page, isMobile: boolean) {
+async function useTheApp(page: Page) {
   await stopClock(page, december);
   await setupAdmin(page);
   const book = await createBook(page, { title: "Stoner", copy: {} });
   await finishBook(page.request, book.id, "2026-12-01");
 
-  await page.goto("/statistics");
-  const goal = page.getByRole("region", { name: "Reading goal" });
-  const dialog = page.getByRole("dialog", { name: "Reading goal for 2026" });
-  await goal.getByRole("button", { name: "Set goal" }).click();
-  await dialog.getByLabel("Books").fill("10");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(goal).toContainText("1 of 10 books");
-  await expect(toasts(page)).toContainText("Reading goal saved.");
-  await goal.getByRole("button", { name: "Edit goal" }).click();
-  await dialog.getByLabel("Books").fill("2");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(goal).toContainText("1 of 2 books");
+  await page.goto("/journal");
+  const goal = page.getByRole("region", { name: "Goals", exact: true });
+  await setGoal(page).click();
+  await goalWindow(page).getByRole("textbox", { name: "Books" }).fill("10");
+  await goalWindow(page).getByRole("button", { name: "Save the goal" }).click();
+  await expect(goal).toContainText("1 book, 9 to go");
+  await goal.getByRole("button", { name: "Change" }).click();
+  await goalWindow(page).getByRole("textbox", { name: "Books" }).fill("2");
+  await goalWindow(page).getByRole("button", { name: "Save the goal" }).click();
+  await expect(goal).toContainText("1 book, 1 to go");
+  await standsStill(page);
+  await goal.getByRole("button", { name: "Change" }).click();
+  await goalWindow(page).getByRole("button", { name: "Remove goal" }).click();
+  await expect(toasts(page).getByRole("listitem")).toBeVisible();
   await standsStill(page);
 
   await page.goto("/settings/listening");
   await page.getByRole("switch").first().click();
   await standsStill(page);
 
-  if (isMobile) {
-    await page.goto("/loans");
-    await page.getByRole("button", { name: "Returned loans" }).click();
-    await standsStill(page);
-  }
-
-  await page.goto("/locations");
-  await page.getByRole("button", { name: "Add place" }).click();
-  const place = page.getByRole("dialog", { name: "Add a place" });
-  await place.getByLabel("Name").fill("Attic");
-  await place.getByRole("button", { name: "Add" }).click();
+  await page.goto("/library?view=shelves");
+  await page.getByRole("button", { name: "Add a place", exact: true }).click();
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Attic");
+  await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("button", { name: "More for Attic" }),
+    page.getByRole("button", { name: "Rename Attic" }),
   ).toBeVisible();
   await standsStill(page);
 }
@@ -146,12 +155,9 @@ async function useTheApp(page: Page, isMobile: boolean) {
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce", fadesOut: true });
 
-  test("nothing moves or grows, and fades are short", async ({
-    page,
-    isMobile,
-  }) => {
+  test("nothing moves or grows, and fades are short", async ({ page }) => {
     const seen = await watchMotion(page);
-    await useTheApp(page, isMobile);
+    await useTheApp(page);
 
     const others = seen.filter((motion) => !isRing(motion));
     expect(others.filter(({ ms }) => ms > quick)).toEqual([]);
@@ -164,7 +170,6 @@ test.describe("with reduced motion", () => {
       "fade-in": { ms: quick, delay: 0 },
       "fade-out": { ms: quick, delay: 0 },
       "background-color of switch": { ms: quick, delay: 0 },
-      added: mark,
     });
   });
 
@@ -181,28 +186,29 @@ test.describe("with reduced motion", () => {
 
   test("the ring of a button at work keeps turning", async ({ page }) => {
     await setupAdmin(page);
+    const { id } = await createBook(page, { title: "Stoner", copy: {} });
     const seen = await watchMotion(page);
-    await page.goto("/locations");
+    await page.goto(`/books/${id}`);
     const answer = Promise.withResolvers<void>();
-    await page.route("**/api/v1/locations", async (route) => {
-      if (route.request().method() === "POST") await answer.promise;
+    await page.route("**/api/v1/books/*/copies", async (route) => {
+      await answer.promise;
       await route.continue();
     });
-    await page.getByRole("button", { name: "Add place" }).click();
-    const place = page.getByRole("dialog", { name: "Add a place" });
-    await place.getByLabel("Name").fill("Attic");
-    await place.getByRole("button", { name: "Add" }).click();
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add a copy" }).click();
+    const copy = page.getByRole("dialog", { name: "Add a copy" });
+    await copy.getByRole("button", { name: "Add copy" }).click();
     await expect
       .poll(() => seen.filter(isRing).map(({ name, ms }) => [name, ms]))
       .toContainEqual(["ring-turn", 900]);
     answer.resolve();
-    await expect(place).toBeHidden();
+    await expect(copy).toBeHidden();
   });
 });
 
 test("everything moves by the same few times", async ({ page, isMobile }) => {
   const seen = await watchMotion(page);
-  await useTheApp(page, isMobile);
+  await useTheApp(page);
 
   const others = seen.filter((motion) => !isRing(motion));
   expect(byName(others)).toMatchObject({
@@ -210,11 +216,9 @@ test("everything moves by the same few times", async ({ page, isMobile }) => {
     [isMobile ? "sheet-in" : "window-in"]: { ms: 520, delay: 0 },
     [isMobile ? "sheet-out" : "window-out"]: { ms: quick, delay: 0 },
     "fade-in": { ms: quick, delay: 0 },
-    "width of div": { ms: 520, delay: 0 },
+    "width of span": { ms: 520, delay: 0 },
     "translate of switch": { ms: 370, delay: 0 },
     "background-color of switch": { ms: quick, delay: 0 },
-    added: mark,
-    ...(isMobile && { "rotate of svg": { ms: 370, delay: 0 } }),
   });
   expect(others.filter(startsLate)).toEqual([]);
   const springs = [370, 520, 600];
@@ -327,11 +331,14 @@ async function expectSamePlace(
   expect(Math.hypot(off.x, off.y), JSON.stringify(off)).toBeLessThan(3);
 }
 
-const addBook = (page: Page) =>
-  page.getByRole("link", { name: "Add book", exact: true });
+const findButton = (page: Page) =>
+  page.getByRole("button", { name: "Find or add" });
+const firstBook = (page: Page) =>
+  page.getByRole("link", { name: "Add your first book", exact: true });
 const addBookWindow = (page: Page) =>
   page.getByRole("dialog", { name: "Add a book" });
-const setGoal = (page: Page) => page.getByRole("button", { name: "Set goal" });
+const setGoal = (page: Page) =>
+  page.getByRole("button", { name: /^Set a goal for/ });
 const goalWindow = (page: Page) =>
   page.getByRole("dialog", { name: /^Reading goal for/ });
 
@@ -341,9 +348,10 @@ test("a window grows out of its button to the middle of the screen", async ({
 }) => {
   await setupAdmin(page);
   await page.goto("/library");
-  const button = await middle(addBook(page));
+  await firstBook(page).scrollIntoViewIfNeeded();
+  const button = await middle(firstBook(page));
   const held = holdAt(page, "window-in", 0);
-  await addBook(page).click();
+  await firstBook(page).click();
   await held;
   const window = addBookWindow(page);
   await expectSamePlace(await growsFrom(page, window), button);
@@ -401,10 +409,11 @@ for (const how of ["mouse", "keyboard"]) {
     page,
   }) => {
     await setupAdmin(page);
-    await createLocation(page, "Attic");
-    await page.goto("/locations");
-    const menu = page.getByRole("button", { name: "More for Attic" });
-    const edit = page.getByRole("menuitem", { name: "Rename or move" });
+    const { id } = await createBook(page, { title: "Stoner", copy: {} });
+    await page.goto(`/books/${id}`);
+    const menu = page.getByRole("button", { name: "Add", exact: true });
+    const edit = page.getByRole("menuitem", { name: "Add a copy" });
+    await menu.scrollIntoViewIfNeeded();
     const button = await middle(menu);
     const held = holdAt(page, "window-in", 0);
     if (how === "mouse") {
@@ -416,7 +425,7 @@ for (const how of ["mouse", "keyboard"]) {
     }
     await held;
     await expectSamePlace(
-      await growsFrom(page, page.getByRole("dialog", { name: "Edit Attic" })),
+      await growsFrom(page, page.getByRole("dialog", { name: "Add a copy" })),
       button,
     );
   });
@@ -428,7 +437,7 @@ test("on a phone a sheet comes from below and goes back there", async ({
 }) => {
   test.skip(!isMobile, "wider windows are in the middle");
   await setupAdmin(page);
-  await page.goto("/statistics");
+  await page.goto("/journal");
   const top = (locator: Locator) =>
     locator.evaluate((element) => element.getBoundingClientRect().top);
   const height = await page.evaluate(() => innerHeight);
@@ -442,17 +451,19 @@ test("on a phone a sheet comes from below and goes back there", async ({
   await standsStill(page);
   const atRest = await top(goalWindow(page));
   expect(atRest).toBeLessThan(height - 100);
-  await expect(goalWindow(page).getByLabel("Books")).toBeFocused();
+  await expect(
+    goalWindow(page).getByRole("textbox", { name: "Books" }),
+  ).toBeFocused();
 
   const leaving = await holdLeaving(page);
-  await goalWindow(page).getByRole("button", { name: "Cancel" }).click();
+  await goalWindow(page).getByRole("button", { name: "Close" }).click();
   await expect(goalWindow(page)).toHaveCount(0);
   await expect.poll(() => top(leaving.last())).toBeGreaterThan(atRest + 50);
 });
 
 test("a window takes a click while it is still growing", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/statistics");
+  await page.goto("/journal");
   const held = Promise.any([
     holdAt(page, "window-in", 50),
     holdAt(page, "sheet-in", 50),
@@ -471,21 +482,23 @@ test("while a window leaves, the page takes clicks, the focus and keys", async (
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/statistics");
+  await page.goto("/journal");
   await setGoal(page).click();
-  await goalWindow(page).getByLabel("Books").fill("12");
+  await goalWindow(page).getByRole("textbox", { name: "Books" }).fill("15");
   const leaving = await holdLeaving(page);
 
   await page.keyboard.press("Escape");
   // The dark over the page and the window itself, with what was typed.
   await expect(leaving).toHaveCount(2);
-  await expect(leaving.last().locator("input").first()).toHaveValue("12");
+  await expect(leaving.last().locator("input").first()).toHaveValue("15");
   await expect(goalWindow(page)).toHaveCount(0);
   await expect(setGoal(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(goalWindow(page).getByLabel("Books")).toHaveValue("");
+  await expect(
+    goalWindow(page).getByRole("textbox", { name: "Books" }),
+  ).toHaveValue("12");
 
-  await goalWindow(page).getByRole("button", { name: "Cancel" }).click();
+  await goalWindow(page).getByRole("button", { name: "Close" }).click();
   const { x, y } = await middle(leaving.last());
   expect(
     await page.evaluate(
@@ -494,7 +507,11 @@ test("while a window leaves, the page takes clicks, the focus and keys", async (
       [x, y] as const,
     ),
   ).toBe(false);
-  const link = await middle(page.getByRole("link", { name: "Library" }));
+  const link = await middle(
+    page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Library" }),
+  );
   await page.mouse.click(link.x, link.y);
   await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
 });
@@ -502,7 +519,7 @@ test("while a window leaves, the page takes clicks, the focus and keys", async (
 test("a window leaves with what it showed last", async ({ page }) => {
   await setupAdmin(page);
   await createBook(page, { title: "Stoner", copy: {} });
-  await page.goto("/loans");
+  await page.goto("/people");
   await page.getByRole("button", { name: "Lend a book" }).click();
   const window = page.getByRole("dialog", { name: "Which book?" });
   await window.getByRole("searchbox").fill("Stoner");
@@ -520,8 +537,7 @@ test("the question before input is lost leaves together with its window", async 
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library");
-  await addBook(page).click();
+  await page.goto("/library?add=true");
   await addBookWindow(page).getByRole("searchbox").fill("978");
   await page.keyboard.press("Escape");
   const question = page.getByRole("dialog", {
@@ -535,25 +551,33 @@ test("the question before input is lost leaves together with its window", async 
   await question.getByRole("button", { name: "Discard" }).click();
   await expect(addBookWindow(page)).toHaveCount(0);
   await expect(page.locator("[data-leaving]")).toHaveCount(0);
-  await expect(addBook(page)).toBeFocused();
+  await expect(findButton(page)).toBeFocused();
 });
 
-test("a message leaves under the one that follows", async ({ page }) => {
+/** The journal's stopped books, each of which says a message when taken up. */
+async function stoppedBooks(page: Page, ...titles: string[]) {
   await setupAdmin(page);
-  await page.goto("/statistics");
-  const saveGoal = async (button: string, books: string) => {
-    await page.getByRole("button", { name: button }).click();
-    await goalWindow(page).getByLabel("Books").fill(books);
-    await goalWindow(page).getByRole("button", { name: "Save" }).click();
-  };
-  await saveGoal("Set goal", "10");
+  for (const title of titles) {
+    const { id } = await createBook(page, { title, copy: {} });
+    await setStatus(page.request, id, "reading");
+    await setStatus(page.request, id, "abandoned");
+  }
+  await page.goto("/journal?list=stopped");
+}
+
+const takeUp = (page: Page, title: string) =>
+  page.getByRole("button", { name: `Go on reading: ${title}` }).click();
+
+test("a message leaves under the one that follows", async ({ page }) => {
+  await stoppedBooks(page, "Dune", "Emma");
+  await takeUp(page, "Dune");
   const message = toasts(page).getByRole("listitem");
-  await expect(message).toContainText("Reading goal saved.");
+  await expect(message).toContainText("Dune");
   await standsStill(page);
   const place = await middle(message);
 
   await holdLeaving(page);
-  await saveGoal("Edit goal", "12");
+  await takeUp(page, "Emma");
   const old = toasts(page).locator("[data-leaving]");
   await expect(old).toHaveCount(1);
   await expectSamePlace(await middle(old), place);
@@ -571,9 +595,10 @@ test("a message leaves under the one that follows", async ({ page }) => {
 test("a message that leaves takes nothing back any more", async ({ page }) => {
   await setupAdmin(page);
   const { id } = await createBook(page, { title: "Dune", copy: {} });
-  await setStatus(page.request, id, "reading");
+  await finishBook(page.request, id, today());
   await page.goto(`/books/${id}`);
-  await page.getByRole("button", { name: "Abandoned", exact: true }).click();
+  await statusButton(page).click();
+  await page.getByRole("menuitem", { name: "Not finished yet" }).click();
   const undo = toasts(page).getByRole("button", { name: "Undo" });
   await expect(undo).toBeVisible();
   await standsStill(page);
@@ -595,11 +620,8 @@ test("a message that leaves takes nothing back any more", async ({ page }) => {
 test("a message that is swiped goes on from where the finger left it", async ({
   page,
 }) => {
-  await setupAdmin(page);
-  await page.goto("/statistics");
-  await setGoal(page).click();
-  await goalWindow(page).getByLabel("Books").fill("10");
-  await goalWindow(page).getByRole("button", { name: "Save" }).click();
+  await stoppedBooks(page, "Dune");
+  await takeUp(page, "Dune");
   const message = toasts(page).getByRole("listitem");
   await expect(message).toBeVisible();
   await standsStill(page);
@@ -618,13 +640,9 @@ test("a message that is swiped goes on from where the finger left it", async ({
 });
 
 test("a message takes a click while it is still arriving", async ({ page }) => {
-  await setupAdmin(page);
-  await page.goto("/statistics");
-  await page.getByRole("button", { name: "Set goal" }).click();
-  const dialog = page.getByRole("dialog", { name: /^Reading goal for/ });
-  await dialog.getByLabel("Books").fill("10");
+  await stoppedBooks(page, "Dune");
   const stoppedOnItsWay = holdAt(page, "toast-in", 60);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await takeUp(page, "Dune");
   await stoppedOnItsWay;
   const dismiss = toasts(page).getByRole("button", { name: "Dismiss" });
   await dismiss.click();
@@ -861,7 +879,10 @@ test("a cover travels only from and to a place in sight", async ({ page }) => {
   await standsStill(page);
 
   // Not back, so the list starts at its top.
-  await page.keyboard.press("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .click();
   await expect(bookLink(page, "Book 24")).toBeVisible();
   await expect.poll(() => changes).toHaveLength(2);
   expect(changes[1]).not.toContain(coverMoves);
@@ -903,8 +924,8 @@ test("a window that closes with its page does not stay on the next one", async (
   await setupAdmin(page);
   const { id } = await createBook(page, { title: "Stoner", copy: {} });
   await finishBook(page.request, id, "2026-12-01");
-  await page.goto("/statistics");
-  await page.getByRole("button", { name: "December: 1 book" }).click();
+  await page.goto("/journal");
+  await page.getByRole("button", { name: /^December/ }).click();
   await standsStill(page);
   const leaving = await holdLeaving(page);
   await page.getByRole("dialog").getByRole("link", { name: "Stoner" }).click();
@@ -951,8 +972,11 @@ test("a page that the browser has moved in does not fade as well", async ({
   await setupAdmin(page);
   const { changes } = await watchPages(page);
   await page.goto("/library");
-  await page.getByRole("link", { name: "Loans" }).click();
-  await expect(heading(page, "Loans")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "People" })
+    .click();
+  await expect(heading(page, "People")).toBeVisible();
   await expect.poll(() => changes).toEqual([[pageFades]]);
   await standsStill(page);
   await page.evaluate(() =>
@@ -1075,8 +1099,7 @@ function expectSamePlaces(
   }
 }
 
-const search = (page: Page, text: string) =>
-  page.getByRole("searchbox").fill(text);
+const search = (page: Page, text: string) => searchInAddress(page, text);
 
 const shownBooks = (page: Page) =>
   page.getByRole("list", { name: "Books" }).getByRole("listitem");
@@ -1179,10 +1202,11 @@ test("a book that fits every letter typed stays in sight", async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     await route.continue();
   });
-  // Slower than the field waits, so that each letter asks.
-  await page
-    .getByRole("searchbox")
-    .pressSequentially("Book 12", { delay: 400 });
+  // Slower than the answer takes, so that each letter asks.
+  for (const end of [1, 2, 3, 4, 5, 6, 7]) {
+    await search(page, "Book 12".slice(0, end));
+    await page.waitForTimeout(400);
+  }
   await expect(shownBooks(page)).toHaveText([/Book 12/]);
   await standsStill(page);
   expect(asked).toContain("Bo");
@@ -1263,8 +1287,11 @@ test("books stand still when the library opens and when more of them load", asyn
   await expect(bookLink(page, "Book 40")).toBeInViewport();
   await standsStill(page);
 
-  await page.getByRole("link", { name: "Loans" }).click();
-  await expect(heading(page, "Loans")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "People" })
+    .click();
+  await expect(heading(page, "People")).toBeVisible();
   await page.evaluate(() => history.pushState({}, "", "/library?q=Book+1"));
   await page.evaluate(() => dispatchEvent(new PopStateEvent("popstate")));
   await expect(shownBooks(page)).toHaveCount(10);
@@ -1277,13 +1304,15 @@ test("a filter leaves the page where it has been scrolled to", async ({
 }) => {
   await setupAdmin(page);
   await fillLibrary(page);
-  await page.goto("/library?sort=title");
-  await expect(shownBooks(page)).toHaveCount(24);
-  await page.getByRole("searchbox").focus();
-  await page.evaluate(() => scrollTo(0, 40));
-  await page.keyboard.type("Book");
-  await expect(page).toHaveURL(/q=Book/);
+  await page.goto("/library?sort=title&q=Book");
   await expect(page.getByText("24 of 24 books")).toBeVisible();
+  await expect(shownBooks(page)).toHaveCount(24);
+  await page.evaluate(() => scrollTo(0, 40));
+  await page
+    .getByRole("button", { name: "Remove filter Search: Book" })
+    .click();
+  await expect(page).not.toHaveURL(/q=Book/);
+  await expect(page.getByText("24 books", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(40);
 });
 

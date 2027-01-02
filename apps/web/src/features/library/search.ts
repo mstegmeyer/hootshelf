@@ -28,6 +28,8 @@ export type AddBookSearch = {
   title?: string;
   /** Opens the dialog's ISBN lookup and looks this ISBN up. */
   lookupIsbn?: string;
+  /** Opens the dialog's manual entry with this title. */
+  byHand?: string;
 };
 
 /** The Library's state in the URL, so going back restores it. */
@@ -64,6 +66,7 @@ export function parseAddBookSearch(
     isbn: text(search.isbn),
     title: text(search.title),
     lookupIsbn: text(search.lookupIsbn),
+    byHand: typeof search.byHand === "string" ? search.byHand : undefined,
   };
 }
 

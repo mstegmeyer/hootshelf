@@ -75,8 +75,8 @@ test("audiobooks in the import folder go into the library at once", async ({
   await importButton(page, "Import 2 books").click();
   await expect(arrived(page, 2)).toBeVisible();
   await page.getByRole("link", { name: "Look at them" }).click();
-  await expect(page.getByText("Emma").first()).toBeVisible();
-  await page.getByText("Guards! Guards!").first().click();
+  await expect(page.getByRole("link", { name: /Emma/ })).toBeVisible();
+  await page.getByRole("link", { name: /Guards! Guards!/ }).click();
   await expect(contentsRow(page, "Audiobook")).toBeVisible();
 });
 

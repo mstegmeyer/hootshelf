@@ -67,10 +67,10 @@ function dropFile(file: Staged | undefined) {
   void discardUpload(file.id);
 }
 
-/** The "Add book" control that shows at this width, else the page's heading. */
+/** The button of the menu that shows at this width, else the page's heading. */
 function addBookControl() {
   const control = [
-    ...document.querySelectorAll<HTMLElement>("[data-add-book]"),
+    ...document.querySelectorAll<HTMLElement>("[data-find]"),
   ].find((element) => element.checkVisibility());
   if (control) return control;
   const heading = document.querySelector<HTMLElement>("main h1");
@@ -87,6 +87,7 @@ export function AddBookDialog({
   isbn,
   title,
   lookupIsbn,
+  byHand,
   onAdded,
 }: {
   open: boolean;
@@ -101,6 +102,8 @@ export function AddBookDialog({
   title?: string;
   /** Looks this ISBN up. */
   lookupIsbn?: string;
+  /** Opens manual entry with this title filled in, which may be empty. */
+  byHand?: string;
   /** Called with the confirmation for every book added. */
   onAdded?: (message: string) => void;
 }) {
@@ -127,6 +130,7 @@ export function AddBookDialog({
             isbn={isbn}
             title={title}
             lookupIsbn={lookupIsbn}
+            byHand={byHand}
             onAdded={onAdded}
             onDone={() => change(false)}
           />
@@ -142,6 +146,7 @@ function AddBook({
   isbn,
   title,
   lookupIsbn,
+  byHand,
   onAdded,
   onDone,
 }: {
@@ -150,13 +155,16 @@ function AddBook({
   isbn?: string;
   title?: string;
   lookupIsbn?: string;
+  byHand?: string;
   onAdded?: (message: string) => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation("books");
   const { t: tAudiobooks } = useTranslation("audiobooks");
   const { data: session } = useQuery(sessionQuery);
-  const [tab, setTab] = useState<Tab>(isbn ? "manual" : "search");
+  const [tab, setTab] = useState<Tab>(
+    isbn || byHand !== undefined ? "manual" : "search",
+  );
   const [searchKey, setSearchKey] = useState(0);
   /** The search result to confirm, which takes the place of the tabs. */
   const [chosen, setChosen] = useState<Candidate>();
@@ -170,7 +178,10 @@ function AddBook({
     coverPreview?: string;
     /** An own image chosen for the lookup's result. */
     cover?: File;
-  }>(() => ({ key: 0, values: isbn ? { isbns: [isbn] } : {} }));
+  }>(() => ({
+    key: 0,
+    values: isbn ? { isbns: [isbn] } : byHand ? { title: byHand } : {},
+  }));
   const [picked, setPicked] = useState<{
     candidate: Candidate;
     cover: NonNullable<CandidateCover["picked"]>;

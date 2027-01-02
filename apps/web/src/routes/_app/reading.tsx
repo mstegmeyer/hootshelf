@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ReadingPage } from "../../features/reading/reading-page";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_app/reading")({
-  component: ReadingPage,
+  beforeLoad: ({ location: { hash } }) => {
+    throw redirect({ to: "/today", hash, search: true, replace: true });
+  },
 });

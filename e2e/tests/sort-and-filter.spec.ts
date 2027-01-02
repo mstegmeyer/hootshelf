@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createBook, createLocation } from "../catalogue.ts";
-import { expect, setupAdmin, test } from "../fixtures.ts";
+import { bookMenu, expect, setupAdmin, test } from "../fixtures.ts";
 import { closeFilters, openFilters, pick } from "../pick.ts";
 import { setStatus } from "../reading.ts";
 
@@ -54,13 +54,15 @@ test("a reading status narrows the list and Clear clears it", async ({
   await expect(listed(page)).toHaveText([/Dune/]);
   await expect(button).toHaveAccessibleDescription("1 filter set");
 
-  await page.getByRole("searchbox").fill("Dune");
-  await expect(page).toHaveURL(/q=Dune/);
+  await page.goto(`${page.url()}&q=Dune`);
+  await expect(listed(page)).toHaveText([/Dune/]);
   await openFilters(page);
   await panel.getByRole("button", { name: "Clear", exact: true }).click();
   await closeFilters(page);
   await expect(button).not.toHaveAccessibleDescription(/set/);
-  await expect(page.getByRole("searchbox")).toHaveValue("Dune");
+  await expect(
+    page.getByRole("button", { name: "Remove filter Search: Dune" }),
+  ).toBeVisible();
   await expect(listed(page)).toHaveCount(1);
 });
 
@@ -228,9 +230,7 @@ test("a lent book about to be removed is not counted as lent", async ({
   await expect(count).toHaveAttribute("href", "/people");
 
   await listed(page).getByRole("link", { name: "Dune" }).click();
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(listed(page)).toHaveCount(2);
   await expect(count).toBeHidden();
 });

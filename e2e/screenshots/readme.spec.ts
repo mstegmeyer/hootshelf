@@ -175,11 +175,11 @@ test("the README's screenshots", async ({ page, browser, baseURL }) => {
   await shoot(page, "library", 2048);
   await page.goto(`/books/${dune}`);
   await shoot(page, "book", 1400);
-  await page.goto("/statistics");
+  await page.goto("/journal");
   await shoot(page, "statistics", 1400);
-  await page.goto("/reading");
+  await page.goto("/today");
   await shoot(page, "reading", 1400);
-  await page.goto("/loans");
+  await page.goto("/people");
   await shoot(page, "loans", 1400);
 
   await page.emulateMedia({ colorScheme: "dark" });

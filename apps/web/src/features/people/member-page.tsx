@@ -12,7 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { NotFoundPage } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
-import { Button, buttonVariants } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -22,6 +22,7 @@ import { useHeld } from "../../lib/held";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { BookCover } from "../books/book-cover";
 import { heldBook } from "../books/removal";
+import { useFind } from "../find/use-find";
 import { useIsCleared } from "../reading/clear-status";
 import {
   currentQuery,
@@ -136,7 +137,7 @@ function Member({
               ? t("member.yearYou", { year })
               : t("member.year", { name, year })}
           </Link>
-          {isYou ? <OwnWishes userId={id} /> : <MemberWishes userId={id} />}
+          {isYou ? <OwnWishes /> : <MemberWishes userId={id} />}
         </div>
       )}
     </>
@@ -218,8 +219,9 @@ function BookRow({
 
 const wished = wantQuery("wishlist");
 
-function OwnWishes({ userId }: { userId: string }) {
+function OwnWishes() {
   const { t } = useTranslation(["people", "reading", "wishlist"]);
+  const find = useFind();
   const list = useInfiniteQuery(wished);
   const isCleared = useIsCleared();
   const { has } = useHeld();
@@ -304,16 +306,10 @@ function OwnWishes({ userId }: { userId: string }) {
               {t("wishlist:preview.share")}
             </Button>
           )}
-          <Link
-            to="/people/home/$userId"
-            params={{ userId }}
-            search={{ add: true, own: "reading-list" }}
-            resetScroll={false}
-            className={buttonVariants({ variant: "secondary" })}
-          >
+          <Button variant="secondary" onClick={() => find.open({ wish: true })}>
             <Plus aria-hidden size={18} />
             {t("wishlist.add")}
-          </Link>
+          </Button>
         </div>
       }
     >

@@ -1,3 +1,4 @@
+import { headButtons } from "@hootshelf/core";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +25,6 @@ import { mainButtonHeight } from "../shell/form-controls.tsx";
 import { largeTextScale } from "../shell/layout.ts";
 import { usePickSheet } from "../shell/use-pick-sheet.ts";
 import { useServerReachable } from "../sync/refresh.ts";
-import { bookButtons } from "./book-buttons.ts";
 import { useListenButton, useReadButton } from "./open-actions.tsx";
 import { useAddCopy } from "./use-add-copy.ts";
 
@@ -66,7 +66,7 @@ export function HeadButtons({
   const returning =
     justReturned ?? loans.find((loan) => loan.dueOn) ?? loans[0];
   const due = returning?.dueOn ? returning : undefined;
-  const buttons = bookButtons(book, status.shown, {
+  const buttons = headButtons(book, status.shown, {
     borrowedFrom: status.data?.borrowedFrom,
     hasDueDay: due !== undefined,
     ebookOpens: ebook !== undefined,

@@ -9,8 +9,10 @@ import {
 } from "../catalogue.ts";
 import {
   bookContents,
+  bookMenu,
   expect,
   rowAction,
+  searchInAddress,
   setLanguage,
   setupAdmin,
   test,
@@ -50,12 +52,11 @@ test("a long one-word title is not cut on its placeholder cover", async ({
   const card = page.getByRole("link", { name: /Buddenbrooks/ });
   await expect.poll(() => coverTitleLines(card)).toBe(1);
 
-  await page.goto("/reading");
-  const reading = page.getByRole("region", { name: "Currently reading" });
-  await expect(reading).toContainText("Buddenbrooks");
-  await expect
-    .poll(() => coverTitleLines(reading.getByRole("listitem")))
-    .toBe(1);
+  await page.goto("/today");
+  const onStage = page
+    .getByRole("region", { name: "Books you are reading" })
+    .getByRole("link", { name: "Buddenbrooks" });
+  await expect.poll(() => coverTitleLines(onStage)).toBe(1);
 });
 
 /** Keeps covers from loading until the returned function is called. */
@@ -143,7 +144,7 @@ test("a cover that was loaded before shows at once", async ({ page }) => {
   await expect(picture).toHaveCSS("opacity", "1");
   await expect.poll(() => fades).toBe(1);
 
-  await open("Loans");
+  await open("People");
   await expect(picture).toHaveCount(0);
   await open("Library");
   await expect(picture).toHaveCSS("opacity", "1");
@@ -188,10 +189,7 @@ function showsInFull(title: Locator) {
   );
 }
 
-test("titles of two lines show in full under the covers", async ({
-  page,
-  isMobile,
-}) => {
+test("titles of two lines show in full under the covers", async ({ page }) => {
   await setupAdmin(page);
   const title = "Fairy Tales and Stories";
   const book = await createBook(page, { title, copy: {} });
@@ -204,17 +202,13 @@ test("titles of two lines show in full under the covers", async ({
   await expect(gridTitle).toHaveText(title);
   await expect.poll(() => showsInFull(gridTitle)).toBe(true);
 
-  await page.goto("/reading");
+  await page.goto("/journal");
+  // The title stands on the cover without a picture too, which comes first.
   const wantTitle = page
-    .getByRole("region", { name: "Want to read" })
-    .getByTitle(title, { exact: true });
-  // On the phone the section is a tab of its own.
-  if (isMobile) {
-    await page
-      .getByRole("group", { name: "Reading lists" })
-      .getByRole("button", { name: "Want to read", exact: true })
-      .click();
-  }
+    .getByRole("region", { name: "What you want to read next" })
+    .getByRole("listitem")
+    .getByText(title, { exact: true })
+    .last();
   await expect(wantTitle).toHaveText(title);
   await expect.poll(() => showsInFull(wantTitle)).toBe(true);
 });
@@ -226,10 +220,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await page.goto("/library");
   await expect(page.getByText("Your library is empty.")).toBeVisible();
 
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.getByRole("link", { name: "Add your first book" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Dune");
@@ -245,10 +236,7 @@ test("adding a book by hand shows it in the grid", async ({ page }) => {
   await expect(page.getByText("1 book", { exact: true })).toBeVisible();
 
   // The location is remembered for the next book.
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/library?add=true");
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await expect(dialog.getByLabel("Shelf")).toHaveText(/^Shelf A\s*Home$/);
 });
@@ -273,36 +261,6 @@ test("switching to the list view is remembered", async ({ page, isMobile }) => {
   await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
 });
 
-test("searching by title, author and ISBN", async ({ page }) => {
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Dune",
-    authors: ["Frank Herbert"],
-    copy: {},
-  });
-  await createBook(page, {
-    title: "The Name of the Rose",
-    authors: ["Umberto Eco"],
-    isbns: ["9780156001311"],
-    copy: {},
-  });
-  await page.goto("/library");
-  const search = page.getByRole("searchbox", { name: "Search the library" });
-
-  await search.fill("herbert");
-  await expect(page.getByRole("link", { name: /Dune/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Rose/ })).toHaveCount(0);
-
-  await search.fill("0-15-600131-4");
-  await expect(page.getByRole("link", { name: /Rose/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Dune/ })).toHaveCount(0);
-
-  await search.fill("nothing like this");
-  await expect(
-    page.getByText("No books match your search and filters."),
-  ).toBeVisible();
-});
-
 test("the header counts the books shown of the whole while searching", async ({
   page,
 }) => {
@@ -313,123 +271,13 @@ test("the header counts the books shown of the whole while searching", async ({
   await page.goto("/library");
   await expect(page.getByText("3 books")).toBeVisible();
 
-  const search = page.getByRole("searchbox", { name: "Search the library" });
-  await search.fill("dune");
+  await page.goto("/library?q=dune");
   await expect(page.getByText("1 of 3 books")).toBeVisible();
 
-  await search.fill("");
+  await page
+    .getByRole("button", { name: "Remove filter Search: dune" })
+    .click();
   await expect(page.getByText("3 books", { exact: true })).toBeVisible();
-});
-
-test("the German search placeholder fits its field", async ({ page }) => {
-  await setupAdmin(page);
-  await setLanguage(page, "de");
-  await page.goto("/library");
-
-  const search = page.getByRole("searchbox", {
-    name: "Bibliothek durchsuchen",
-  });
-  await expect(search).toHaveAttribute("placeholder", "Titel, Autor, ISBN");
-  expect(
-    await search.evaluate((input) => input.scrollWidth <= input.clientWidth),
-  ).toBe(true);
-});
-
-test("a search with a typo suggests the book that was meant", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Harry Potter and the Sorcerer's Stone",
-    authors: ["J. K. Rowling"],
-    copy: {},
-  });
-  await createBook(page, {
-    title: "Dune",
-    authors: ["Frank Herbert"],
-    copy: {},
-  });
-  await page.goto("/library");
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("harry poter");
-
-  await expect(page.getByText("No books match")).toBeVisible();
-  const suggestions = page.getByRole("region", { name: "Did you mean:" });
-  await expect(suggestions.getByRole("link")).toHaveCount(1);
-  await expect(
-    page.getByRole("link", { name: "Look up “harry poter” in the catalogues" }),
-  ).toBeVisible();
-  await suggestions
-    .getByRole("link", { name: "Harry Potter and the Sorcerer's Stone" })
-    .click();
-  await expect(
-    page.getByRole("heading", {
-      name: "Harry Potter and the Sorcerer's Stone",
-    }),
-  ).toBeVisible();
-});
-
-// The metadata stub knows "Der Vorleser" by title and 9780140328721 is its
-// "Fantastic Mr. Fox"; neither is in the library.
-test("a search that finds nothing looks the title up in the catalogues", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Dune",
-    authors: ["Frank Herbert"],
-    copy: {},
-  });
-  await page.goto("/library");
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("Der Vorleser");
-  await page
-    .getByRole("link", { name: "Look up “Der Vorleser” in the catalogues" })
-    .click();
-
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await expect(dialog.getByRole("tab", { name: "Search" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(
-    dialog.getByRole("searchbox", { name: "Title, author or ISBN" }),
-  ).toHaveValue("Der Vorleser");
-  const results = dialog.getByRole("list", { name: "Search results" });
-  await expect(results.getByRole("listitem")).toHaveCount(7);
-  await expect(results.getByRole("button").first()).toContainText(
-    "Der Vorleser",
-  );
-});
-
-test("a search for an ISBN that finds nothing looks the ISBN up", async ({
-  page,
-}) => {
-  await setupAdmin(page);
-  await createBook(page, {
-    title: "Dune",
-    authors: ["Frank Herbert"],
-    copy: {},
-  });
-  await page.goto("/library");
-  await page
-    .getByRole("searchbox", { name: "Search the library" })
-    .fill("978-0-14-032872-1");
-  await page
-    .getByRole("link", {
-      name: "Look up “978-0-14-032872-1” in the catalogues",
-    })
-    .click();
-
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await expect(dialog).toContainText("Fantastic Mr. Fox");
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("link", { name: /Fantastic Mr\. Fox/ }),
-  ).toBeVisible();
 });
 
 test("filtering by location", async ({ page }) => {
@@ -531,7 +379,7 @@ test("the books in sight can be selected and opened while others are on their wa
   await page.getByRole("button", { name: "Done", exact: true }).click();
 
   const another = await holdLists(page);
-  await page.getByRole("searchbox").fill("Dune");
+  await searchInAddress(page, "Dune");
   await expect(page).toHaveURL(/q=Dune/);
   await page.getByRole("link", { name: /Momo/ }).click();
   await expect(page.getByRole("heading", { name: "Momo" })).toBeVisible();
@@ -628,7 +476,7 @@ test("the library says that it waits for the server without a connection", async
   const unreachable = page.getByText("The server cannot be reached.");
   await page.context().setOffline(true);
   await expect(unreachable).toHaveCount(0);
-  await page.getByRole("searchbox").fill("Dune");
+  await searchInAddress(page, "Dune");
   await expect(unreachable).toBeVisible();
   await expect(listed(page)).toHaveCount(2);
 
@@ -646,7 +494,7 @@ test("that nothing was found stays until the next answer is there", async ({
   const nothing = page.getByText("No books match your search and filters.");
   await expect(nothing).toBeVisible();
   const answer = await holdLists(page);
-  await page.getByRole("searchbox").fill("Dune");
+  await searchInAddress(page, "Dune");
   await expect(page).toHaveURL(/q=Dune/);
   await expect(nothing).toBeVisible();
   await expect(
@@ -665,7 +513,7 @@ test("an error takes the place of the books that were in sight", async ({
   await expect(listed(page)).toHaveCount(2);
   const lists = /\/api\/v1\/books\?/;
   await page.route(lists, (route) => route.fulfill({ status: 400 }));
-  await page.getByRole("searchbox").fill("Dune");
+  await searchInAddress(page, "Dune");
   const error = page.getByRole("alert");
   await expect(error).toBeVisible();
   await expect(listed(page)).toHaveCount(0);
@@ -1168,9 +1016,9 @@ test("selected books leave the library in one step and stay in the reading histo
   await expect(listed(page)).toHaveText([/Ulysses/]);
   expect(sent).toHaveLength(1);
 
-  await page.goto("/reading");
+  await page.goto("/today");
   await expect(
-    page.getByRole("region", { name: "Currently reading" }),
+    page.getByRole("region", { name: "Books you are reading" }),
   ).toContainText("Emma");
 });
 
@@ -1232,8 +1080,9 @@ test("books removed one after the other come back together and go together", asy
   const undo = toasts(page).getByRole("button", { name: "Undo" });
   const removeBoth = async () => {
     await page.getByRole("link", { name: /Dune/ }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await page
-      .getByRole("button", { name: "Remove from library", exact: true })
+      .getByRole("menuitem", { name: "Remove from library", exact: true })
       .evaluate((button: HTMLElement) => {
         button.click();
         button.click();
@@ -1407,20 +1256,27 @@ test("a removed book is not suggested, lent or wanted any more", async ({
   await expect(suggestions.getByRole("link")).toHaveText([potter]);
 
   await suggestions.getByRole("link").click();
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(page).toHaveURL(/q=harry/);
   await expect(page.getByText("No books match")).toBeVisible();
   await expect(link).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Currently reading" }),
+    page.getByRole("heading", { name: "No book is open" }),
+  ).toBeVisible();
+  await expect(link).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: `Start: ${potter}` }),
+  ).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Journal", exact: true }).click();
+  await expect(
+    page.getByText("What would you like to read next?"),
   ).toBeVisible();
   await expect(link).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Loans", exact: true }).click();
+  await page.getByRole("link", { name: "People", exact: true }).click();
   await page.getByRole("button", { name: "Lend a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Which book?" });
   await dialog.getByRole("searchbox").fill("harry");

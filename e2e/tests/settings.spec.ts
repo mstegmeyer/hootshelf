@@ -315,18 +315,15 @@ test("the import pages are linked when the count of waiting files fails", async 
   await expect(bringIn.getByRole("alert")).toHaveCount(0);
 });
 
-test("the account menu has one entry for the settings", async ({
-  page,
-  isMobile,
-}) => {
+test("the account menu has one entry for the settings", async ({ page }) => {
   await setupAdmin(page);
   await createMember(page);
   await page.goto("/library");
   await openAccountMenu(page);
 
   await expect(page.getByRole("menuitem")).toHaveText([
-    ...(isMobile ? ["Household", "Places"] : []),
     "Settings",
+    "Connect a phone",
     "Support Hootshelf",
     "Sign out",
   ]);

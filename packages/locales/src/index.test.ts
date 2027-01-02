@@ -289,3 +289,12 @@ it.each(Object.keys(resources) as (keyof typeof resources)[])(
     expect(whose.where_other).not.toBe(whose.where_one);
   },
 );
+
+it("names no page of the web app that is gone", () => {
+  const gone = /(Statistics|Loans|Household) page/;
+  for (const [namespace, texts] of Object.entries(webResources.en)) {
+    for (const [key, text] of flattenStrings(texts as TranslationTree)) {
+      expect(text, `${namespace}:${key}`).not.toMatch(gone);
+    }
+  }
+});

@@ -87,6 +87,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onOpenChange={(open) => {
               if (!open) close(shown.id);
             }}
+            // Radix would switch clicks off under a window opened after it,
+            // which the message stands above.
+            style={{ pointerEvents: "auto" }}
             className={cn(
               // The buttons go under the message when they leave it too little room.
               "pointer-events-auto flex min-h-[52px] w-full flex-wrap items-center gap-x-2 rounded-panel bg-ink py-1.5 pr-2 pl-[18px] font-medium text-on-ink text-sm leading-5 shadow-float forced-colors:border [--focus:var(--color-on-ink)]",

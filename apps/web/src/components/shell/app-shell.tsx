@@ -12,6 +12,8 @@ import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { FindProvider } from "../../features/find/find-dialog";
+import { useFind } from "../../features/find/use-find";
 import { FinishProvider } from "../../features/finish/finish-provider";
 import { dropImports } from "../../features/imports/run-store";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
@@ -24,7 +26,7 @@ import { BottomBar } from "./bottom-bar";
 import { useDock } from "./dock";
 import { InShellContext } from "./error-states";
 import { Rail } from "./rail";
-import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
+import { isMac, keyPressOf, shortcutFor } from "./shortcuts";
 
 export function AppShell() {
   useEffect(
@@ -44,7 +46,9 @@ export function AppShell() {
           <UploadEffects />
           <TranscriberProvider>
             <FinishProvider>
-              <Shell />
+              <FindProvider>
+                <Shell />
+              </FindProvider>
             </FinishProvider>
           </TranscriberProvider>
         </HeldProvider>
@@ -90,45 +94,29 @@ function HeldProvider({ children }: { children: ReactNode }) {
 }
 
 /** One keydown listener for every signed-in page. */
-function useShortcuts(enabled: boolean) {
+function useShortcuts(isReader: boolean) {
   const player = usePlayer();
-  const navigate = useNavigate();
-  const latest = useRef({ player, navigate, enabled });
-  latest.current = { player, navigate, enabled };
+  const find = useFind();
+  const latest = useRef({ player, find, isReader });
+  latest.current = { player, find, isReader };
 
   useEffect(() => {
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const focusSearch = (triesLeft: number) => {
-      const field = document.getElementById(searchFieldId);
-      if (field) field.focus();
-      else if (triesLeft > 0) {
-        retry = setTimeout(() => focusSearch(triesLeft - 1), 100);
-      }
-    };
     const onKeyDown = (event: KeyboardEvent) => {
-      const { player, navigate, enabled } = latest.current;
-      if (!enabled) return;
+      const { player, find, isReader } = latest.current;
       const shortcut = shortcutFor(keyPressOf(event), {
         playerOpen: player.playing !== null,
+        mac: isMac(),
       });
-      if (!shortcut) return;
+      // The reader's keys are its own.
+      if (!shortcut || (isReader && !(event.metaKey || event.ctrlKey))) return;
       event.preventDefault();
       if (shortcut === "toggle") player.toggle();
       else if (shortcut === "back") player.skipBack();
       else if (shortcut === "forward") player.skipForward();
-      else {
-        clearTimeout(retry);
-        if (!document.getElementById(searchFieldId)) {
-          void navigate({ to: "/library" });
-        }
-        focusSearch(20);
-      }
+      else find.open();
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      clearTimeout(retry);
-    };
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 }
 
@@ -137,18 +125,48 @@ function Shell() {
   const isReader = Boolean(
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
-  useShortcuts(!isReader);
+  useShortcuts(isReader);
   useFrame(!isReader);
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
   const dock = useDock("dock");
   const toast = useDock("toast");
 
+  const addBook = (
+    <AddBookDialog
+      open={search.add === true}
+      own={search.own}
+      start={search.start}
+      isbn={search.isbn}
+      title={search.title}
+      lookupIsbn={search.lookupIsbn}
+      byHand={search.byHand}
+      onOpenChange={(open) =>
+        void navigate({
+          to: ".",
+          search: (prev) => ({
+            ...prev,
+            add: open || undefined,
+            own: undefined,
+            start: undefined,
+            isbn: undefined,
+            title: undefined,
+            lookupIsbn: undefined,
+            byHand: undefined,
+          }),
+          replace: true,
+          resetScroll: false,
+        })
+      }
+    />
+  );
+
   if (isReader) {
     return (
       <>
         <Outlet />
         <ToastViewport />
+        {addBook}
       </>
     );
   }
@@ -199,30 +217,7 @@ function Shell() {
         // stands at the bottom, where room is left.
         className="in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:top-auto! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:bottom-3! in-[body:has([data-player-full]):not(:has([role=dialog]:not([data-player-full])))]:items-end! md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
-      <AddBookDialog
-        open={search.add === true}
-        own={search.own}
-        start={search.start}
-        isbn={search.isbn}
-        title={search.title}
-        lookupIsbn={search.lookupIsbn}
-        onOpenChange={(open) =>
-          void navigate({
-            to: ".",
-            search: (prev) => ({
-              ...prev,
-              add: open || undefined,
-              own: undefined,
-              start: undefined,
-              isbn: undefined,
-              title: undefined,
-              lookupIsbn: undefined,
-            }),
-            replace: true,
-            resetScroll: false,
-          })
-        }
-      />
+      {addBook}
     </>
   );
 }

@@ -2,15 +2,15 @@
 
 Who has which of your books and since when, and what you borrowed from whom.
 
-![Loans: books lent out, books borrowed and the people involved](images/loans.webp)
+![People: the books that are away and who has them](images/loans.webp)
 
 <img src="images/app-android-loans.webp" width="32%" alt="Loans in the Android app">
 
 ## Lending a book
 
-Choose **Lend** on the book's page, beside the copy, "Lend a book" on the
-Loans page or on **People** (in the phone apps, the button at the top), or
-"Lend Lena a book" on a person's page. Without a book in hand you first tap its
+Choose **Lend** on the book's page, beside the copy, "Lend a book" on
+**People** (in the phone apps, the button at the top), or "Lend Lena a book" on a
+person's page. Without a book in hand you first tap its
 cover. Then tap a face (or "Someone else…" and type a name) and a day: none, two
 weeks, four weeks (chosen at first) or another. A note is optional. The window
 tells you when somebody in the household is reading the book or wants to.
@@ -23,8 +23,7 @@ another day is set on the loan afterwards.
 
 ## Borrowing a book
 
-"Add a borrowed book" on the Loans page ("Add a book you borrowed" under
-**People** in the phone apps) adds a book you borrowed. It does not become part of your library, but
+"Add a book you borrowed" on **People** adds a book you borrowed. It does not become part of your library, but
 stays in your reading history after you give it back.
 
 ## Due days and reminders
@@ -41,9 +40,9 @@ send. Once the book is overdue, "Remind …" stands in the row itself.
 
 ## When a book is back
 
-"Mark returned" ("It's back" and "Given back" in the phone apps and on the
-People page) ends a loan. It then moves to "Returned loans" (in the phone apps,
-to the person's page and the book's "Earlier loans"), with the days it lasted.
+"It's back" ("Given back" for a book you borrowed) ends a loan. It then moves to
+the person's page and the book's earlier loans, with the days it lasted. In the
+web app, "Everything that came back" on People lists them all.
 One press is enough: the book is back today, and for a few seconds "Undo" takes
 that back.
 
@@ -58,11 +57,11 @@ back.
 
 ## People
 
-People you lend to or borrow from are just names; they need no account. The
-Loans page lists them under "People", where you can add and rename them. The
-phone apps show them under **People**: a card for each book that is away, and a
-page for each person, where the pencil renames them.
-Somebody who appears in a loan, also a returned one, cannot be deleted.
+People you lend to or borrow from are just names; they need no account. **People**
+has a card for each person who has a book of yours, or you of theirs, and lists
+the others below. Each has a page of their own; press the name there (in the
+phone apps, the pencil) to rename them. Somebody who appears in a loan, also a
+returned one, cannot be deleted.
 
 ## Without a connection
 

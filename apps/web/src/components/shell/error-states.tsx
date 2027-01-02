@@ -92,10 +92,10 @@ function PageNotice({
 
 /** What the menu calls the page at this address. */
 function useMenuName() {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "people"]);
   const path = useLocation({ select: ({ pathname }) => pathname });
   const item = navItems.find(({ to }) => to === path);
-  return item && t(`nav.${item.key}`);
+  return item && t(item.label);
 }
 
 /** Router fallback rendered when a route throws an uncaught error. */
@@ -141,8 +141,8 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       >
         {t("errors.retry")}
       </Button>
-      <Link to="/library" className={buttonVariants({ variant: "secondary" })}>
-        {t("errors.backToLibrary")}
+      <Link to="/today" className={buttonVariants({ variant: "secondary" })}>
+        {t("errors.goToToday")}
       </Link>
     </PageNotice>
   );
@@ -156,8 +156,8 @@ export function NotFoundPage() {
       title={t("errors.notFoundTitle")}
       text={t("errors.notFoundText")}
     >
-      <Link to="/library" className={buttonVariants()}>
-        {t("errors.backToLibrary")}
+      <Link to="/today" className={buttonVariants()}>
+        {t("errors.goToToday")}
       </Link>
     </PageNotice>
   );

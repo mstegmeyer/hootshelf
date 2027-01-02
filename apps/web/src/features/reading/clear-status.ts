@@ -22,7 +22,7 @@ export const clearingKey = (bookId: string): HeldKey => `status:${bookId}`;
 
 /**
  * Clears the status of a book, with `seen` only while it is that one. A book
- * that goes with its status takes whoever is on its page to the Reading page.
+ * that goes with its status takes whoever is on its page to Today.
  */
 export function useClearStatus() {
   const router = useRouter();
@@ -37,7 +37,7 @@ export function useClearStatus() {
       ),
     );
     if (!bookKept && router.state.location.pathname === `/books/${bookId}`) {
-      await router.navigate({ to: "/reading", replace: true });
+      await router.navigate({ to: "/today", replace: true });
     }
   };
 }

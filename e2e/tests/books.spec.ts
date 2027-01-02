@@ -4,6 +4,7 @@ import { createBook, createCopy, createLocation } from "../catalogue.ts";
 import {
   addToBook,
   bookContents,
+  bookMenu,
   contentsRow,
   editDetails,
   expect,
@@ -294,7 +295,6 @@ test("only the copy removed last takes the book with it", async ({ page }) => {
 
 test("a book that leaves with its last copy cannot be changed until Undo", async ({
   page,
-  isMobile,
 }) => {
   await page.clock.install();
   await setupAdmin(page);
@@ -304,7 +304,7 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await page.goto(`/books/${book.id}`);
   const button = (name: string) =>
     page.getByRole("main").getByRole("button", { name, exact: true });
-  const changes = [button("Add"), button(isMobile ? "Edit" : "Edit details")];
+  const changes = [button("Add")];
   const cover = button("Choose cover");
   const rows = bookContents(page).getByRole("listitem");
   const cellarRow = rows.filter({ hasText: "Cellar" });
@@ -323,6 +323,12 @@ test("a book that leaves with its last copy cannot be changed until Undo", async
   await expect(removedCopy(page, leavesWithIt)).toBeVisible();
   for (const change of changes) await expect(change).toHaveCount(0);
   expect(await top()).toBe(before);
+  await button("More").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  for (const name of ["Edit details", "Choose cover"]) {
+    await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
+  }
+  await page.keyboard.press("Escape");
   // Inert, which the locator does not know.
   await cover.click({ force: true });
   await cover.focus();
@@ -349,7 +355,10 @@ test("the last copy stays while an e-book is on its way to the book", async ({
   });
   await page.goto(`/books/${book.id}`);
   const rows = bookContents(page).getByRole("listitem");
-  const removeBook = page.getByRole("button", { name: "Remove from library" });
+  const removeBook = page.getByRole("menuitem", {
+    name: "Remove from library",
+  });
+  const openMenu = page.getByRole("button", { name: "More", exact: true });
   const chooser = page.waitForEvent("filechooser");
   await addToBook(page, "Add e-book");
   await (await chooser).setFiles({
@@ -362,7 +371,9 @@ test("the last copy stays while an e-book is on its way to the book", async ({
     .getByRole("navigation", { name: "Main" })
     .getByText("Uploading");
   await expect(inMenu).toBeVisible();
+  await openMenu.click();
   await expect(removeBook).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   await rowAction(page, rows.first(), "Remove this copy");
   await expect(removedCopy(page)).toBeVisible();
@@ -375,7 +386,9 @@ test("the last copy stays while an e-book is on its way to the book", async ({
   arrive.resolve();
   await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
   await expect(inMenu).toBeHidden();
+  await openMenu.click();
   await expect(removeBook).toBeVisible();
+  await page.keyboard.press("Escape");
   await rowAction(page, rows.nth(1), "Remove this copy");
   await expect(removedCopy(page)).toHaveCount(2);
   await expect(removedCopy(page, leavesWithIt)).toHaveCount(0);
@@ -437,11 +450,7 @@ test("entering a taken ISBN by hand refuses it and links to that book", async ({
     isbns: ["9780156001311"],
     copy: { locationId: home.id },
   });
-  await page.goto("/library");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Name of the Rose");
@@ -459,11 +468,7 @@ test("a publication year beyond next year is not accepted by hand", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library");
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Add book" })
-    .click();
+  await page.goto("/library?add=true");
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByRole("tab", { name: "Enter by hand" }).click();
   await dialog.getByLabel("Title", { exact: true }).fill("Far future");
@@ -523,7 +528,9 @@ test("the book page names the book's language", async ({ page }) => {
     copy: {},
   });
   await page.goto(`/books/${known.id}`);
-  await expect(page.getByText("1983 · 536 pages · English")).toBeVisible();
+  for (const fact of ["1983", "536 pages", "English"]) {
+    await expect(page.getByText(fact, { exact: true })).toBeVisible();
+  }
 
   const unknown = await createBook(page, {
     title: "Codex",
@@ -659,11 +666,7 @@ test("a book's language outside the list is kept", async ({ page }) => {
   expect((await saved.json()).language).toBe("gsw");
 });
 
-test("at phone width, Edit opens a menu of the book's edits", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, "the menu is the phone's");
+test("the head's menu opens the book's edits", async ({ page }) => {
   await setupAdmin(page);
   const withIsbn = await createBook(page, {
     title: "Der Teepalast",
@@ -673,8 +676,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   const withoutIsbn = await createBook(page, { title: "Notes", copy: {} });
 
   await page.goto(`/books/${withIsbn.id}`);
-  const edit = page.getByRole("button", { name: "Edit", exact: true });
-  await edit.click();
+  await editDetails(page);
   const details = page.getByRole("dialog", { name: "Edit details" });
   await expect(details.getByLabel("Title", { exact: true })).toHaveValue(
     "Der Teepalast",
@@ -682,7 +684,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
   await page.keyboard.press("Escape");
   await expect(details).toBeHidden();
 
-  await edit.click();
+  await editDetails(page);
   const load = details.getByRole("button", {
     name: "Load details from the catalogue",
   });
@@ -699,7 +701,7 @@ test("at phone width, Edit opens a menu of the book's edits", async ({
 
   await page.goto(`/books/${withoutIsbn.id}`);
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  await edit.click();
+  await editDetails(page);
   await expect(details).toBeVisible();
   await expect(load).toHaveCount(0);
 });
@@ -753,9 +755,7 @@ const libraryBooks = (page: Page) =>
 
 /** Removes the book of the page, which has no files to ask about. */
 async function removeBook(page: Page) {
-  await page
-    .getByRole("button", { name: "Remove from library", exact: true })
-    .click();
+  await bookMenu(page, "Remove from library");
   await expect(page).toHaveURL(/\/library/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
@@ -824,10 +824,7 @@ for (const first of ["book", "copy"]) {
     });
     await page.goto(`/books/${dune.id}`);
     const remove = {
-      book: () =>
-        page
-          .getByRole("button", { name: "Remove from library", exact: true })
-          .click(),
+      book: () => bookMenu(page, "Remove from library"),
       copy: () => rowAction(page, bookContents(page), "Remove this copy"),
     };
     await remove[first === "book" ? "book" : "copy"]();
@@ -910,6 +907,20 @@ test("a copy added before the removal is sent keeps the book", async ({
   await expect(libraryBooks(page)).toHaveText([/Dune/]);
 });
 
+/** A held book is in no list any more: the way back to it is the history. */
+const backToBook = (page: Page, bookId: string) =>
+  expect(async () => {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(bookId), { timeout: 500 });
+  }).toPass();
+
+const toLibrary = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Library", exact: true })
+    .filter({ visible: true })
+    .click();
+
 test("the page of a book that is about to go only offers to undo that", async ({
   page,
 }) => {
@@ -919,18 +930,13 @@ test("the page of a book that is about to go only offers to undo that", async ({
   await setStatus(page.request, dune.id, "reading");
   // One page of the book lies behind the one it is removed from.
   await page.goto(`/books/${dune.id}`);
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
-  await page.getByRole("link", { name: "Dune" }).first().click();
+  await toLibrary(page);
+  await page.getByRole("link", { name: /Dune/ }).click();
   await removeBook(page);
 
   const main = page.getByRole("main");
   const undo = main.getByRole("button", { name: /^Undo/ });
-  const openAgain = async () => {
-    await page.getByRole("link", { name: "Reading", exact: true }).click();
-    await page.getByRole("link", { name: "Dune" }).first().click();
-    await expect(page).toHaveURL(new RegExp(dune.id));
-  };
-  await openAgain();
+  await backToBook(page, dune.id);
   await expect(main).toContainText("Removed “Dune” from the library");
   await expect(main.getByRole("button")).toHaveCount(1);
   await expect(bookContents(page)).toHaveCount(0);
@@ -941,8 +947,10 @@ test("the page of a book that is about to go only offers to undo that", async ({
   // It has nothing left to undo.
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 
+  await toLibrary(page);
+  await page.getByRole("link", { name: /Dune/ }).click();
   await removeBook(page);
-  await openAgain();
+  await backToBook(page, dune.id);
   await expect(undo).toBeVisible();
   await page.request.delete(`/api/v1/reading/books/${dune.id}`);
   await page.clock.fastForward(10_000);
@@ -960,21 +968,78 @@ test("the page of a book removed with another says so, as its Undo brings both b
   const dune = await createBook(page, { title: "Dune", copy: {} });
   await setStatus(page.request, dune.id, "reading");
   await createBook(page, { title: "Emma", copy: {} });
-  await page.goto("/library");
+  // One page of Dune lies behind the one it is removed from.
+  await page.goto(`/books/${dune.id}`);
+  await toLibrary(page);
   for (const title of ["Dune", "Emma"]) {
     await page.getByRole("link", { name: new RegExp(title) }).click();
     await removeBook(page);
   }
-  await page.getByRole("link", { name: "Reading", exact: true }).click();
-  await page.getByRole("link", { name: "Dune" }).first().click();
+  await backToBook(page, dune.id);
   const main = page.getByRole("main");
   await expect(main).toContainText("Removed 2 books from the library.");
   await main
     .getByRole("button", { name: "Undo: Removed 2 books from the library." })
     .click();
-  await page
-    .getByRole("link", { name: "Library", exact: true })
-    .first()
-    .click();
+  await toLibrary(page);
   await expect(libraryBooks(page)).toHaveCount(2);
 });
+
+test("the head stands at once, and its first stops are the way back, cover, status and main action", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await page.goto("/library");
+  const answer = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/books/${book.id}`, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: /Dune/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dune");
+  answer.resolve();
+  const start = page.getByRole("button", { name: "Start reading" });
+  await expect(start).toBeVisible();
+  test.skip(isMobile, "the keyboard's order is the same");
+
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Library" }).focus();
+  for (const next of [
+    page.getByRole("button", { name: "Choose cover" }),
+    page.getByRole("button", { name: /^Status: / }),
+    start,
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  await main.getByRole("link", { name: "Library" }).click();
+  await expect(page).toHaveURL(/\/library/);
+});
+
+for (const language of ["de", "fr", "nl"]) {
+  test(`the head fits a narrow phone in ${language}`, async ({ page }) => {
+    await page.addInitScript(
+      (chosen) => localStorage.setItem("language", chosen),
+      language,
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setupAdmin(page);
+    const book = await createBook(page, { title: "Dune", copy: {} });
+    await setStatus(page.request, book.id, "abandoned");
+    await page.goto(`/books/${book.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const cut = await page.locator(".on-room button").evaluateAll((buttons) =>
+      buttons
+        .filter((button) => button.checkVisibility())
+        .filter(
+          (button) =>
+            button.scrollWidth > button.clientWidth + 1 ||
+            button.getBoundingClientRect().right > window.innerWidth,
+        )
+        .map((button) => button.textContent),
+    );
+    expect(cut).toEqual([]);
+  });
+}

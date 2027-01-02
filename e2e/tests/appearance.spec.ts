@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { buildEpub } from "../../apps/server/src/test/epub.ts";
 import { coverTones, toneOf } from "../../packages/core/src/cover-tone.ts";
 import { addFile, createBook, saveCover } from "../catalogue.ts";
-import { expectEdges } from "../edges.ts";
+import { edges, expectEdges } from "../edges.ts";
 import { expect, openAccountMenu, setupAdmin, test } from "../fixtures.ts";
 
 const light = { ground: "rgb(238, 242, 236)", surface: "rgb(255, 255, 255)" };
@@ -16,6 +16,13 @@ const background = (page: Page) =>
     .evaluate((main) => getComputedStyle(main).backgroundColor);
 
 const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
+
+/** The head of a book's page is the room's colour, also at a phone's top. */
+async function expectBookEdges(page: Page, room: string, surface: string) {
+  if (isWide(page)) return expectEdges(page, room);
+  const rest = { bottom: surface, bars: surface, beyond: surface };
+  await expect.poll(() => edges(page)).toEqual({ top: room, ...rest });
+}
 
 test("the device's dark appearance is followed and Light overrides it", async ({
   page,
@@ -43,9 +50,9 @@ test("a dialog's backdrop darkens the page in dark appearance", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await setupAdmin(page);
-  await page.goto("/locations");
-  await page.getByRole("button", { name: "Add place" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a place" })).toBeVisible();
+  await page.goto("/people");
+  await page.getByRole("button", { name: "Lend a book" }).click();
+  await expect(page.getByRole("dialog", { name: "Which book?" })).toBeVisible();
   // The browser may report the colour in any notation (oklab, for one), so a
   // canvas turns it into the sRGB form every browser serialises the same way.
   const backdrop = await page.evaluate(() => {
@@ -89,7 +96,8 @@ test("Windows contrast mode shows what is chosen", async ({
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto(`/books/${book.id}`);
 
-  const segment = page.getByRole("button", { name: "Abandoned" });
+  await page.goto("/library");
+  const segment = page.getByRole("button", { name: "List", exact: true });
   const idle = await pictureOf(segment);
   await segment.click();
   await expect(segment).toHaveAttribute("aria-pressed", "true");
@@ -97,6 +105,7 @@ test("Windows contrast mode shows what is chosen", async ({
     .poll(async () => (await pictureOf(segment)) === idle)
     .toBe(false);
 
+  await page.goto(`/books/${book.id}`);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Copy" }).click();
   const chip = page.getByRole("dialog").getByRole("button", {
@@ -114,7 +123,8 @@ test("a field's example is as readable as other quiet text", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/library");
+  await page.goto("/people");
+  await page.getByRole("button", { name: "Lend a book" }).click();
   const colours = await page.getByRole("searchbox").evaluate((field) => {
     const probe = document.body.appendChild(document.createElement("span"));
     probe.style.color = "var(--color-ink-muted)";
@@ -171,7 +181,7 @@ test("the room takes the colour of the open book", async ({ page }) => {
   await move(page, `/books/${red.id}`);
   await expect.poll(() => room(page)).toBe(red.room);
 
-  await move(page, "/loans");
+  await move(page, "/people");
   await expect.poll(() => room(page)).toBe(pine);
 });
 
@@ -263,17 +273,17 @@ for (const width of [600, 1100]) {
           ["Dark", dark],
           ["Automatic", device === "dark" ? dark : light],
         ] as const) {
-          await page.goto("/loans");
+          await page.goto("/people");
           await choose(page, choice);
           expect(await background(page)).toBe(surface);
           await expectEdges(page, isWide(page) ? pine : surface);
 
           await move(page, `/books/${red.id}`);
           await expect.poll(() => room(page)).toBe(red.room);
-          await expectEdges(page, isWide(page) ? red.room : surface);
+          await expectBookEdges(page, red.room, surface);
           await page.reload();
           await expect.poll(() => room(page)).toBe(red.room);
-          await expectEdges(page, isWide(page) ? red.room : surface);
+          await expectBookEdges(page, red.room, surface);
         }
       });
     }
@@ -284,7 +294,7 @@ for (const width of [600, 1100]) {
         data: {},
       });
       const { token } = await shared.json();
-      await page.goto("/loans");
+      await page.goto("/people");
       await choose(page, "Dark");
       await move(page, `/wish/${token}`);
       await expect(page.getByRole("heading", { name: /Mara/ })).toBeVisible();
@@ -302,7 +312,7 @@ for (const width of [600, 1100]) {
 
     test("the ground goes on until the app is there", async ({ page }) => {
       await setupAdmin(page);
-      await page.goto("/loans");
+      await page.goto("/people");
       await choose(page, "Dark");
       await page.route("**/assets/*.js", (route) => route.abort());
       await page.reload();
@@ -326,7 +336,7 @@ for (const width of [600, 1100]) {
           }),
         ),
       });
-      await page.goto("/loans");
+      await page.goto("/people");
       await move(page, `/read/${files[0]?.id}`);
       const seen = new Set<string>();
       for (const theme of ["Sepia", "Dark", "Light"]) {
@@ -343,7 +353,7 @@ for (const width of [600, 1100]) {
       }
       expect(seen.size).toBe(3);
 
-      await move(page, "/loans");
+      await move(page, "/people");
       await expectEdges(page, isWide(page) ? pine : light.surface);
     });
   });
