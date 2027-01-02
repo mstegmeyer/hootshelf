@@ -44,10 +44,15 @@ describe("playerLayout", () => {
     });
   });
 
-  it("leaves room for a second line of the title beside a transcript", () => {
-    const duo = { ...phone, height: 660, width: 652 };
-    expect(playerLayout(duo).cover).toBe(132);
-  });
+  it.each([
+    ["folded", 660, 450],
+    ["unfolded", 660, 652],
+  ])(
+    "leaves room for a title of two lines on an iPhone Duo that is %s",
+    (_, height, width) => {
+      expect(playerLayout({ ...phone, height, width }).cover).toBe(132);
+    },
+  );
 
   it.each([
     ["an iPhone SE", 647, 375],
