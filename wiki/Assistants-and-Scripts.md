@@ -6,7 +6,7 @@ own can do the same. Both sign in with an API key and act as you.
 
 ## Creating a key
 
-1. Open **Settings → Apps & e-readers** in the web app and find **Assistants and
+1. Open **Settings → Devices** in the web app and find **Assistants and
    scripts**.
 2. Enter a name, such as `Claude`, choose **Read and write** or **Read only**,
    and choose **Create**.

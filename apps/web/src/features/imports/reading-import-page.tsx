@@ -17,16 +17,16 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { Select } from "../../components/ui/select";
 import { ApiError } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import {
   buildApplyDecisions,
   filterCounts,
@@ -56,7 +56,7 @@ function MatchBadge({ row }: { row: ReadingImportRow }) {
   const { t } = useTranslation("imports");
   if (row.match?.alreadyImported) {
     return (
-      <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+      <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
         {t("readingHistory.badges.alreadyImported")}
       </span>
     );
@@ -79,21 +79,21 @@ function MatchBadge({ row }: { row: ReadingImportRow }) {
   }
   if (row.lookupState === "not_found") {
     return (
-      <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+      <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
         {t("readingHistory.badges.notFound")}
       </span>
     );
   }
   return (
-    <span className="inline-flex rounded-full bg-sidebar px-2.5 py-0.5 text-ink-muted text-xs">
+    <span className="inline-flex rounded-full bg-chip px-2.5 py-0.5 text-ink-muted text-xs">
       {t("readingHistory.badges.pending")}
     </span>
   );
 }
 
 export function ReadingImportPage() {
-  const { t } = useTranslation("imports");
-  useDocumentTitle(t("readingHistory.title"));
+  const { t } = useTranslation(["imports", "settings"]);
+  useSettingsTitle(t("settings:pages.files.title"));
   const format = useFormat();
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
@@ -260,7 +260,7 @@ export function ReadingImportPage() {
 
   return (
     <>
-      <PageHeader
+      <PartHeader
         title={t("readingHistory.title")}
         subtitle={t("readingHistory.subtitle")}
       />
@@ -472,7 +472,7 @@ export function ReadingImportPage() {
                         "rounded-full border px-3 py-1.5 text-sm transition-colors",
                         active
                           ? "border-accent bg-accent text-on-accent"
-                          : "border-border bg-surface text-ink hover:bg-sidebar",
+                          : "border-border bg-surface text-ink hover:bg-raised",
                       )}
                     >
                       {t(`readingHistory.filters.${labelKey}`, { count })}
@@ -484,7 +484,7 @@ export function ReadingImportPage() {
               <div className="overflow-x-auto rounded-xl border border-border bg-surface">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-border border-b bg-sidebar/50 text-ink-muted text-xs">
+                    <tr className="border-border border-b bg-raised/50 text-ink-muted text-xs">
                       <th className="px-4 py-3 font-medium">
                         {t("readingHistory.columns.book")}
                       </th>

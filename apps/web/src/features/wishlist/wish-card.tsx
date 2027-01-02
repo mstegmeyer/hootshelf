@@ -176,7 +176,7 @@ export function WishCard({
           </p>
           <DialogFooter>
             <Button
-              variant="dangerSolid"
+              variant="danger"
               onClick={() => {
                 setAsking(false);
                 run("free");

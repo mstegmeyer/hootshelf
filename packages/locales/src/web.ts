@@ -1,4 +1,5 @@
 import deAccount from "./de/account.ts";
+import deActivity from "./de/activity.ts";
 import deAudiobooks from "./de/audiobooks.ts";
 import deAuth from "./de/auth.ts";
 import deBooks from "./de/books.ts";
@@ -6,15 +7,16 @@ import deCatalogues from "./de/catalogues.ts";
 import deCommon from "./de/common.ts";
 import deContacts from "./de/contacts.ts";
 import deDemo from "./de/demo.ts";
-import deExport from "./de/export.ts";
 import deFilePatterns from "./de/file-patterns.ts";
 import deGenres from "./de/genres.ts";
 import deImports from "./de/imports.ts";
+import deJournal from "./de/journal.ts";
 import deLibrary from "./de/library.ts";
 import deLoans from "./de/loans.ts";
 import deLocations from "./de/locations.ts";
 import deMarks from "./de/marks.ts";
 import deOnboarding from "./de/onboarding.ts";
+import dePeople from "./de/people.ts";
 import deReader from "./de/reader.ts";
 import deReading from "./de/reading.ts";
 import deSeries from "./de/series.ts";
@@ -27,6 +29,7 @@ import deUploads from "./de/uploads.ts";
 import deUsers from "./de/users.ts";
 import deWishlist from "./de/wishlist.ts";
 import account from "./en/account.ts";
+import activity from "./en/activity.ts";
 import audiobooks from "./en/audiobooks.ts";
 import auth from "./en/auth.ts";
 import books from "./en/books.ts";
@@ -34,15 +37,16 @@ import catalogues from "./en/catalogues.ts";
 import common from "./en/common.ts";
 import contacts from "./en/contacts.ts";
 import demo from "./en/demo.ts";
-import exportStrings from "./en/export.ts";
 import filePatterns from "./en/file-patterns.ts";
 import genres from "./en/genres.ts";
 import imports from "./en/imports.ts";
+import journal from "./en/journal.ts";
 import library from "./en/library.ts";
 import loans from "./en/loans.ts";
 import locations from "./en/locations.ts";
 import marks from "./en/marks.ts";
 import onboarding from "./en/onboarding.ts";
+import people from "./en/people.ts";
 import reader from "./en/reader.ts";
 import reading from "./en/reading.ts";
 import series from "./en/series.ts";
@@ -55,6 +59,7 @@ import uploads from "./en/uploads.ts";
 import users from "./en/users.ts";
 import wishlist from "./en/wishlist.ts";
 import esAccount from "./es/account.ts";
+import esActivity from "./es/activity.ts";
 import esAudiobooks from "./es/audiobooks.ts";
 import esAuth from "./es/auth.ts";
 import esBooks from "./es/books.ts";
@@ -62,15 +67,16 @@ import esCatalogues from "./es/catalogues.ts";
 import esCommon from "./es/common.ts";
 import esContacts from "./es/contacts.ts";
 import esDemo from "./es/demo.ts";
-import esExport from "./es/export.ts";
 import esFilePatterns from "./es/file-patterns.ts";
 import esGenres from "./es/genres.ts";
 import esImports from "./es/imports.ts";
+import esJournal from "./es/journal.ts";
 import esLibrary from "./es/library.ts";
 import esLoans from "./es/loans.ts";
 import esLocations from "./es/locations.ts";
 import esMarks from "./es/marks.ts";
 import esOnboarding from "./es/onboarding.ts";
+import esPeople from "./es/people.ts";
 import esReader from "./es/reader.ts";
 import esReading from "./es/reading.ts";
 import esSeries from "./es/series.ts";
@@ -83,6 +89,7 @@ import esUploads from "./es/uploads.ts";
 import esUsers from "./es/users.ts";
 import esWishlist from "./es/wishlist.ts";
 import frAccount from "./fr/account.ts";
+import frActivity from "./fr/activity.ts";
 import frAudiobooks from "./fr/audiobooks.ts";
 import frAuth from "./fr/auth.ts";
 import frBooks from "./fr/books.ts";
@@ -90,15 +97,16 @@ import frCatalogues from "./fr/catalogues.ts";
 import frCommon from "./fr/common.ts";
 import frContacts from "./fr/contacts.ts";
 import frDemo from "./fr/demo.ts";
-import frExport from "./fr/export.ts";
 import frFilePatterns from "./fr/file-patterns.ts";
 import frGenres from "./fr/genres.ts";
 import frImports from "./fr/imports.ts";
+import frJournal from "./fr/journal.ts";
 import frLibrary from "./fr/library.ts";
 import frLoans from "./fr/loans.ts";
 import frLocations from "./fr/locations.ts";
 import frMarks from "./fr/marks.ts";
 import frOnboarding from "./fr/onboarding.ts";
+import frPeople from "./fr/people.ts";
 import frReader from "./fr/reader.ts";
 import frReading from "./fr/reading.ts";
 import frSeries from "./fr/series.ts";
@@ -111,6 +119,7 @@ import frUploads from "./fr/uploads.ts";
 import frUsers from "./fr/users.ts";
 import frWishlist from "./fr/wishlist.ts";
 import itAccount from "./it/account.ts";
+import itActivity from "./it/activity.ts";
 import itAudiobooks from "./it/audiobooks.ts";
 import itAuth from "./it/auth.ts";
 import itBooks from "./it/books.ts";
@@ -118,15 +127,16 @@ import itCatalogues from "./it/catalogues.ts";
 import itCommon from "./it/common.ts";
 import itContacts from "./it/contacts.ts";
 import itDemo from "./it/demo.ts";
-import itExport from "./it/export.ts";
 import itFilePatterns from "./it/file-patterns.ts";
 import itGenres from "./it/genres.ts";
 import itImports from "./it/imports.ts";
+import itJournal from "./it/journal.ts";
 import itLibrary from "./it/library.ts";
 import itLoans from "./it/loans.ts";
 import itLocations from "./it/locations.ts";
 import itMarks from "./it/marks.ts";
 import itOnboarding from "./it/onboarding.ts";
+import itPeople from "./it/people.ts";
 import itReader from "./it/reader.ts";
 import itReading from "./it/reading.ts";
 import itSeries from "./it/series.ts";
@@ -139,6 +149,7 @@ import itUploads from "./it/uploads.ts";
 import itUsers from "./it/users.ts";
 import itWishlist from "./it/wishlist.ts";
 import nlAccount from "./nl/account.ts";
+import nlActivity from "./nl/activity.ts";
 import nlAudiobooks from "./nl/audiobooks.ts";
 import nlAuth from "./nl/auth.ts";
 import nlBooks from "./nl/books.ts";
@@ -146,15 +157,16 @@ import nlCatalogues from "./nl/catalogues.ts";
 import nlCommon from "./nl/common.ts";
 import nlContacts from "./nl/contacts.ts";
 import nlDemo from "./nl/demo.ts";
-import nlExport from "./nl/export.ts";
 import nlFilePatterns from "./nl/file-patterns.ts";
 import nlGenres from "./nl/genres.ts";
 import nlImports from "./nl/imports.ts";
+import nlJournal from "./nl/journal.ts";
 import nlLibrary from "./nl/library.ts";
 import nlLoans from "./nl/loans.ts";
 import nlLocations from "./nl/locations.ts";
 import nlMarks from "./nl/marks.ts";
 import nlOnboarding from "./nl/onboarding.ts";
+import nlPeople from "./nl/people.ts";
 import nlReader from "./nl/reader.ts";
 import nlReading from "./nl/reading.ts";
 import nlSeries from "./nl/series.ts";
@@ -185,6 +197,7 @@ export const isLanguage = (code: string | null): code is Language =>
 export const resources = {
   en: {
     account,
+    activity,
     audiobooks,
     auth,
     books,
@@ -192,15 +205,16 @@ export const resources = {
     common,
     contacts,
     demo,
-    export: exportStrings,
     "file-patterns": filePatterns,
     genres,
     imports,
+    journal,
     library,
     loans,
     locations,
     marks,
     onboarding,
+    people,
     reader,
     reading,
     series,
@@ -215,6 +229,7 @@ export const resources = {
   },
   de: {
     account: deAccount,
+    activity: deActivity,
     audiobooks: deAudiobooks,
     auth: deAuth,
     books: deBooks,
@@ -222,15 +237,16 @@ export const resources = {
     common: deCommon,
     contacts: deContacts,
     demo: deDemo,
-    export: deExport,
     "file-patterns": deFilePatterns,
     genres: deGenres,
     imports: deImports,
+    journal: deJournal,
     library: deLibrary,
     loans: deLoans,
     locations: deLocations,
     marks: deMarks,
     onboarding: deOnboarding,
+    people: dePeople,
     reader: deReader,
     reading: deReading,
     series: deSeries,
@@ -245,6 +261,7 @@ export const resources = {
   },
   fr: {
     account: frAccount,
+    activity: frActivity,
     audiobooks: frAudiobooks,
     auth: frAuth,
     books: frBooks,
@@ -252,15 +269,16 @@ export const resources = {
     common: frCommon,
     contacts: frContacts,
     demo: frDemo,
-    export: frExport,
     "file-patterns": frFilePatterns,
     genres: frGenres,
     imports: frImports,
+    journal: frJournal,
     library: frLibrary,
     loans: frLoans,
     locations: frLocations,
     marks: frMarks,
     onboarding: frOnboarding,
+    people: frPeople,
     reader: frReader,
     reading: frReading,
     series: frSeries,
@@ -275,6 +293,7 @@ export const resources = {
   },
   es: {
     account: esAccount,
+    activity: esActivity,
     audiobooks: esAudiobooks,
     auth: esAuth,
     books: esBooks,
@@ -282,15 +301,16 @@ export const resources = {
     common: esCommon,
     contacts: esContacts,
     demo: esDemo,
-    export: esExport,
     "file-patterns": esFilePatterns,
     genres: esGenres,
     imports: esImports,
+    journal: esJournal,
     library: esLibrary,
     loans: esLoans,
     locations: esLocations,
     marks: esMarks,
     onboarding: esOnboarding,
+    people: esPeople,
     reader: esReader,
     reading: esReading,
     series: esSeries,
@@ -305,6 +325,7 @@ export const resources = {
   },
   it: {
     account: itAccount,
+    activity: itActivity,
     audiobooks: itAudiobooks,
     auth: itAuth,
     books: itBooks,
@@ -312,15 +333,16 @@ export const resources = {
     common: itCommon,
     contacts: itContacts,
     demo: itDemo,
-    export: itExport,
     "file-patterns": itFilePatterns,
     genres: itGenres,
     imports: itImports,
+    journal: itJournal,
     library: itLibrary,
     loans: itLoans,
     locations: itLocations,
     marks: itMarks,
     onboarding: itOnboarding,
+    people: itPeople,
     reader: itReader,
     reading: itReading,
     series: itSeries,
@@ -335,6 +357,7 @@ export const resources = {
   },
   nl: {
     account: nlAccount,
+    activity: nlActivity,
     audiobooks: nlAudiobooks,
     auth: nlAuth,
     books: nlBooks,
@@ -342,15 +365,16 @@ export const resources = {
     common: nlCommon,
     contacts: nlContacts,
     demo: nlDemo,
-    export: nlExport,
     "file-patterns": nlFilePatterns,
     genres: nlGenres,
     imports: nlImports,
+    journal: nlJournal,
     library: nlLibrary,
     loans: nlLoans,
     locations: nlLocations,
     marks: nlMarks,
     onboarding: nlOnboarding,
+    people: nlPeople,
     reader: nlReader,
     reading: nlReading,
     series: nlSeries,

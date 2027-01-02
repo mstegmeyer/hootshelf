@@ -58,7 +58,7 @@ export function LineHits({
             <button
               type="button"
               onClick={() => play(hit)}
-              className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-sidebar"
+              className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-raised"
             >
               <span className="sr-only">
                 {t("playFrom", { time: clock(hit.start) })}

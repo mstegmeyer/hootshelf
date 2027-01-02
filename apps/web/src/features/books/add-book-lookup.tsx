@@ -211,7 +211,7 @@ function SearchResult({
     <button
       type="button"
       onClick={() => onPick(candidate)}
-      className="flex w-full cursor-pointer items-center gap-3 px-2 py-2 text-left hover:bg-sidebar"
+      className="flex w-full cursor-pointer items-center gap-3 px-2 py-2 text-left hover:bg-raised"
     >
       <BookCover
         id={candidate.isbn13 ?? candidate.title}
@@ -236,7 +236,7 @@ function SearchResult({
         )}
       </span>
       {isInLibrary(candidate) && (
-        <span className="shrink-0 rounded-full bg-sidebar px-2.5 py-0.5 font-medium text-accent text-xs">
+        <span className="shrink-0 rounded-full bg-chip px-2.5 py-0.5 font-medium text-accent text-xs">
           {t("add.inYourLibrary")}
         </span>
       )}
@@ -302,7 +302,7 @@ export function CandidateCard({
   );
 
   return (
-    <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
+    <div className="flex gap-4 rounded-xl border border-border bg-raised p-4">
       {cover.canPick ? (
         <CoverButton
           onClick={() => setPicking(true)}

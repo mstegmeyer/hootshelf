@@ -49,16 +49,19 @@ function HouseholdNote({ bookId }: { bookId: string }) {
 function LendForm({
   bookId,
   copyId,
+  contact,
   onDone,
 }: {
   bookId: string;
   copyId: string;
+  /** Who is chosen at first. */
+  contact?: ContactChoice;
   onDone: () => void;
 }) {
   const { t } = useTranslation(["loans", "common"]);
   const errorMessage = useLoanErrorMessage();
   const queryClient = useQueryClient();
-  const [person, setPerson] = useState<ContactChoice | null>(null);
+  const [person, setPerson] = useState<ContactChoice | null>(contact ?? null);
   const [startedOn, setStartedOn] = useState(() => todayIso());
   const [dueOn, setDueOn] = useState("");
   const [note, setNote] = useState("");
@@ -157,7 +160,13 @@ export function LendCopyDialog({
 }
 
 /** Finds a book with a copy on the shelf, then lends that copy. */
-export function LendBookDialog({ trigger }: { trigger: ReactNode }) {
+export function LendBookDialog({
+  trigger,
+  contact,
+}: {
+  trigger: ReactNode;
+  contact?: ContactChoice;
+}) {
   const { t } = useTranslation(["loans", "common"]);
   const [open, setOpen] = useState(false);
   const [bookId, setBookId] = useState<string>();
@@ -175,6 +184,7 @@ export function LendBookDialog({ trigger }: { trigger: ReactNode }) {
         {bookId ? (
           <ChosenBook
             bookId={bookId}
+            contact={contact}
             onChange={() => setBookId(undefined)}
             onDone={() => setOpen(false)}
           />
@@ -229,7 +239,7 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
               <button
                 type="button"
                 onClick={() => onChoose(item.id)}
-                className="flex w-full cursor-pointer flex-col px-3.5 py-2.5 text-left hover:bg-ground"
+                className="flex w-full cursor-pointer flex-col px-3.5 py-2.5 text-left hover:bg-raised"
               >
                 <span className="font-semibold text-sm">{item.title}</span>
                 <span className="text-[13px] text-ink-muted leading-[18px]">
@@ -246,10 +256,12 @@ function BookSearch({ onChoose }: { onChoose: (bookId: string) => void }) {
 
 function ChosenBook({
   bookId,
+  contact,
   onChange,
   onDone,
 }: {
   bookId: string;
+  contact?: ContactChoice;
   onChange: () => void;
   onDone: () => void;
 }) {
@@ -293,6 +305,7 @@ function ChosenBook({
           key={chosen.id}
           bookId={book.id}
           copyId={chosen.id}
+          contact={contact}
           onDone={onDone}
         />
       )}

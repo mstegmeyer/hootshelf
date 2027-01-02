@@ -373,7 +373,7 @@ export function MatchCard({
     copies.length === 0 && files.length === 0 && !borrowed;
 
   return (
-    <div className="flex gap-4 rounded-xl border border-border bg-ground p-4">
+    <div className="flex gap-4 rounded-xl border border-border bg-raised p-4">
       <BookCover
         id={book.id}
         title={book.title}

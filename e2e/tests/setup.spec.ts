@@ -53,6 +53,15 @@ test("the first steps guide a new household and check themselves off", async ({
     page.getByRole("button", { name: "Sort and filter" }),
   ).toHaveCount(0);
 
+  for (const [step, href] of [
+    ["people", "/settings/household"],
+    ["phone", "/settings/devices#phone-app"],
+  ] as const) {
+    await expect(card.getByRole("link", { name: steps[step] })).toHaveAttribute(
+      "href",
+      href,
+    );
+  }
   await card.getByRole("link", { name: steps.places }).click();
   await expect(page).toHaveURL(/\/locations$/);
   await page.goBack();
@@ -77,7 +86,7 @@ test("the first steps guide a new household and check themselves off", async ({
   await expect(page.getByRole("button", { name: /^Sort/ })).toBeVisible();
 
   await card.getByRole("link", { name: steps.phone }).click();
-  await expect(page).toHaveURL(/\/settings\/apps#phone-app$/);
+  await expect(page).toHaveURL(/\/settings\/devices#phone-app$/);
   await expect(
     page.getByRole("region", { name: "Phone app" }),
   ).toBeInViewport();

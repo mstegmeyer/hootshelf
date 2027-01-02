@@ -46,7 +46,7 @@ export function ownershipJson(ownership: Ownership) {
 // rows with the picker beside each choice from `sm` up (as on the add board),
 // where the segments' wrapper dissolves into the rows' grid.
 const segment =
-  "flex items-center gap-2.5 text-sm leading-5 max-sm:h-11 max-sm:justify-center max-sm:px-1 max-sm:text-center max-sm:text-[13px] max-sm:leading-4 sm:min-h-10 sm:cursor-pointer";
+  "flex items-center gap-2.5 max-sm:justify-center max-sm:px-1 max-sm:text-center max-sm:text-[13px] sm:min-h-10 sm:font-normal";
 const rowPlacement = {
   library: "sm:row-start-1",
   borrowed: "sm:row-start-2",
@@ -85,10 +85,10 @@ export function OwnershipFieldset({
         <Segmented
           kind="choice"
           name="ownership"
-          className="grid grid-cols-3 max-sm:rounded-[11px] sm:contents"
+          className="grid grid-cols-3 sm:contents"
           itemClassName={segment}
-          selectedClassName="max-sm:bg-surface max-sm:font-semibold max-sm:text-ink"
-          idleClassName="max-sm:font-medium max-sm:text-ink-nav"
+          idleClassName="max-sm:text-ink-muted"
+          thumbClassName="sm:hidden"
           inputClassName="size-[18px] shrink-0 accent-accent max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:cursor-pointer max-sm:opacity-0"
           items={[
             choice("library", t("add.inLibrary"), t("add.inLibrary")),
@@ -142,7 +142,7 @@ export function OwnershipFieldset({
           </div>
         )}
         {value.kind === "reading-list" && !startsReading && (
-          <p className="flex min-h-14 items-center rounded-xl bg-sidebar px-3.5 text-ink-nav text-sm leading-5 sm:hidden">
+          <p className="flex min-h-14 items-center rounded-xl bg-raised px-3.5 text-ink-nav text-sm leading-5 sm:hidden">
             {t("add.readingListHint")}
           </p>
         )}

@@ -30,11 +30,14 @@ const ownImage = "own";
 export function CoverButton({
   label,
   badgeClassName,
+  travels,
   onClick,
   children,
 }: {
   /** The book, where there are several on a page. */
   label?: string;
+  /** The book's id where the cover moves here from a list, with its badge. */
+  travels?: string;
   /** Size and place of the badge. */
   badgeClassName: string;
   onClick: () => void;
@@ -48,15 +51,18 @@ export function CoverButton({
       onClick={onClick}
       className="relative shrink-0 cursor-pointer self-start text-left"
     >
-      {children}
-      <span
-        aria-hidden
-        className={cn(
-          "absolute flex items-center justify-center rounded-full bg-white text-[#1f6b52] shadow-md",
-          badgeClassName,
-        )}
-      >
-        <Pencil className="size-1/2" />
+      {/* On its way the cover takes no click, but the button around it does. */}
+      <span data-travels={travels} className="relative block">
+        {children}
+        <span
+          aria-hidden
+          className={cn(
+            "absolute flex items-center justify-center rounded-full bg-white text-pine shadow-md",
+            badgeClassName,
+          )}
+        >
+          <Pencil className="size-1/2" />
+        </span>
       </span>
     </button>
   );
@@ -179,7 +185,7 @@ function Picker({
           alt=""
           onError={() => setBroken((keys) => [...keys, key])}
           className={cn(
-            "aspect-[2/3] w-full rounded bg-sidebar object-contain",
+            "aspect-[2/3] w-full rounded bg-chip object-contain",
             selected === key &&
               "ring-[3px] ring-accent ring-offset-2 ring-offset-surface",
           )}
@@ -250,7 +256,7 @@ function Picker({
                   </span>
                   <div
                     aria-hidden
-                    className="aspect-[2/3] w-full animate-pulse rounded bg-sidebar"
+                    className="aspect-[2/3] w-full animate-pulse rounded bg-chip"
                   />
                 </li>
               )}

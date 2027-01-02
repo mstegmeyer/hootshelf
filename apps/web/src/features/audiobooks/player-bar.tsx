@@ -36,7 +36,7 @@ import { SpeedControl } from "./speed-control";
 import type { PlayerBook } from "./tracking";
 
 const iconButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10";
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10";
 
 function useNow() {
   const { line, book } = usePlayer();
@@ -398,9 +398,8 @@ function ReadAlongPanel({
     <section
       id={id}
       aria-label={t("readAlong.action")}
-      data-read-along
       onKeyDown={(event) => event.key === "Escape" && onClose(true)}
-      className="hidden h-read-along border-border border-b px-3 pt-2 md:block"
+      className="hidden h-[min(420px,50dvh)] border-border border-b px-3 pt-2 md:block"
     >
       <div className="mx-auto flex h-full max-w-[720px] flex-col">
         <div className="flex items-center justify-between gap-3 pl-[15px]">
@@ -562,7 +561,7 @@ function CompactBar({ marks }: { marks: PlayerMarks }) {
               <ReadAlong
                 fileId={playing.fileId}
                 createdAt={transcript.createdAt}
-                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-ground px-1.5"
+                className="min-h-56 w-full shrink-0 grow basis-0 overflow-hidden rounded-xl border border-border bg-raised px-1.5"
               />
             ) : (
               <Cover book={book} size="page" />
@@ -628,7 +627,7 @@ function ListeningStartBar({ className }: { className?: string }) {
   );
 }
 
-/** The bar fixed at the bottom of every signed-in page while an audiobook is open. */
+/** The bar at the bottom of every signed-in page while an audiobook is open. */
 export function PlayerBar() {
   const { t } = useTranslation("audiobooks");
   const { playing } = usePlayer();
@@ -637,7 +636,8 @@ export function PlayerBar() {
   return (
     <section
       aria-label={t("player.region")}
-      className="fixed inset-x-0 bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] z-20 border-border border-t bg-surface md:bottom-0 md:left-[232px]"
+      // In a low window it scrolls, and the menu below it stays whole.
+      className="min-h-0 overflow-y-auto rounded-3xl bg-surface shadow-float md:mb-2.5 forced-colors:border"
     >
       <ListeningStartBar className="my-2 w-[calc(100%-1.5rem)]" />
       <DesktopBar key={`bar ${playing.fileId}`} marks={marks} />

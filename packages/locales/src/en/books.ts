@@ -155,6 +155,10 @@ const books = {
     missingOf: "The missing file of “{{title}}”",
     isBack:
       "The file of “{{title}}” is in the library folder again, so it stays.",
+    folderAway:
+      "The folder with your e-books cannot be reached right now, so nothing was removed.",
+    audiobookFolderAway:
+      "The folder with your audiobooks cannot be reached right now, so nothing was removed.",
     protected:
       "Copy-protected: title, authors and cover are not written into it.",
     uploading: "Uploading…",

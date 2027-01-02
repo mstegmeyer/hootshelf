@@ -290,6 +290,8 @@ async function sendPiece(
 }
 
 export type Progress = {
+  /** What the file under way is called. */
+  name: string;
   file: number;
   count: number;
   sent: number;
@@ -379,6 +381,7 @@ async function uploadFiles(
   );
   const report = (position: number) =>
     onProgress({
+      name: files[position]?.file.name ?? "",
       file: position + 1,
       count: files.length,
       sent: sizes.reduce((sum, size) => sum + size, 0),

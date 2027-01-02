@@ -11,6 +11,7 @@ import {
 import { cn } from "../../lib/cn";
 import { useDesktop } from "../../lib/use-desktop";
 import { Dialog, DialogContent, DialogTrigger } from "./dialog";
+import { fieldClass, labelClass } from "./field";
 import { leaves } from "./leaves";
 
 /**
@@ -69,7 +70,7 @@ export function PickerPopup({
             event.preventDefault();
             next.focus();
           }}
-          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-xl border border-border bg-surface p-2 shadow-lg"
+          className="z-50 flex max-h-[min(26rem,var(--radix-popover-content-available-height))] origin-(--radix-popover-content-transform-origin) animate-menu-in data-leaving:animate-window-out w-72 min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-16px)] flex-col gap-2 rounded-[18px] bg-surface p-[7px] shadow-float forced-colors:border"
         >
           {children}
         </Popover.Content>
@@ -113,10 +114,7 @@ export function PickerField({
   return (
     <div ref={field} className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {!hideLabel && (
-        <label
-          htmlFor={id}
-          className="font-semibold text-[13px] leading-[18px]"
-        >
+        <label htmlFor={id} className={labelClass}>
           {label}
         </label>
       )}
@@ -136,7 +134,10 @@ export function PickerField({
             autoFocus={autoFocus}
             aria-label={hideLabel ? label : undefined}
             aria-describedby={`${id}-value`}
-            className="flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-control bg-surface py-0.5 pr-1.5 pl-2.5 text-left text-ink text-sm disabled:cursor-default disabled:border-border-strong disabled:bg-sidebar disabled:text-ink-muted"
+            className={cn(
+              fieldClass,
+              "flex min-h-[46px] w-full min-w-0 cursor-pointer items-center gap-1 py-0.5 pr-2.5 pl-3.5 text-left disabled:cursor-default",
+            )}
           >
             <span id={`${id}-value`} className="min-w-0 flex-1 truncate">
               {value}

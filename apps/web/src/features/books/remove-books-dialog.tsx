@@ -102,7 +102,7 @@ export function RemoveBooksDialog({
         </FormError>
         <DialogFooter>
           <Button
-            variant="dangerSolid"
+            variant="danger"
             pending={remove.isPending}
             onClick={() => remove.mutate()}
           >

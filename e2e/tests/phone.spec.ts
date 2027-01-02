@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { createBook } from "../catalogue.ts";
+import { createBook, importAudiobook } from "../catalogue.ts";
 import {
   createMember,
   expect,
@@ -110,6 +110,8 @@ test("sheets and dialogs keep clear of the safe areas", async ({ page }) => {
   });
   await setStatus(page.request, book.id, "reading");
   await page.goto(`/books/${book.id}`);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  expect(await safeAreasOf(menu.locator(".."))).toEqual(["bottom", "top"]);
 
   await page.getByRole("button", { name: "Update progress" }).click();
   const sheet = page.getByRole("dialog", { name: "Update progress" });
@@ -228,6 +230,138 @@ test("the genres page and the genre and format selects fit in German", async ({
     sheet.getByRole("button", { name: /^Sortieren nach/ }),
   ).toBeVisible();
   await expectInside(sheet);
+});
+
+/** The buttons and links drawn as buttons whose words stick out of them. */
+const cutLabels = (page: Page) =>
+  page.locator("button:visible, a.rounded-round:visible").evaluateAll((all) =>
+    all
+      .filter((button) => {
+        if (getComputedStyle(button).overflow !== "visible") return false;
+        const box = button.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        return [...words.getClientRects()].some(
+          (line) =>
+            line.height > 2 &&
+            (line.top < box.top - 1 || line.bottom > box.bottom + 1),
+        );
+      })
+      .map((button) => button.textContent),
+  );
+
+const twiceTheSize = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(":root { font-size: 200% }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+
+test("the menu's words stay clear of each other at twice the size", async ({
+  page,
+}) => {
+  await german(page);
+  await twiceTheSize(page);
+  await setupAdmin(page);
+  await page.goto("/library");
+  const menu = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await expect(menu).toBeVisible();
+  const words = await menu.getByRole("link").evaluateAll((links) =>
+    links.map((link) => {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const { left, right } = range.getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  expect(words).toHaveLength(5);
+  for (const [position, { left }] of words.entries()) {
+    expect(left).toBeGreaterThanOrEqual(words[position - 1]?.right ?? 0);
+  }
+});
+
+test("round buttons hold their words in German at twice the size", async ({
+  page,
+  audiobookDir,
+}) => {
+  await german(page);
+  await twiceTheSize(page);
+  await setupAdmin(page);
+  const book = await createBook(page, {
+    title: "Dune",
+    pageCount: 600,
+    copy: {},
+  });
+  await setStatus(page.request, book.id, "reading");
+
+  for (const path of [
+    "/library",
+    `/books/${book.id}`,
+    "/reading",
+    "/settings/genres",
+    "/settings/import-export",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await cutLabels(page), path).toEqual([]);
+  }
+
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await cutLabels(page)).toEqual([]);
+
+  const heard = await importAudiobook(page, audiobookDir, "Two Files", [
+    "01 one.mp3",
+    "02 two.mp3",
+  ]);
+  await page.setViewportSize({ width: 320, height: 664 });
+  await page.goto(`/books/${heard.id}`);
+  await page.getByRole("button", { name: "Anhören", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Ja, Fortschritt erfassen" }),
+  ).toBeVisible();
+  expect(await cutLabels(page)).toEqual([]);
+});
+
+test("a button has the height that its place gives it", async ({ page }) => {
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  const height = (name: string) =>
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name, exact: true })
+      .evaluate((button: HTMLElement) => button.offsetHeight);
+
+  await page.goto(`/books/${book.id}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  expect(await height("Save")).toBe(52);
+
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Sort and filter" }).click();
+  expect(await height("Reset")).toBe(48);
+  expect(await height("Done")).toBe(48);
+});
+
+test("a switch keeps its knob at its end at twice the size", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await page.goto("/settings/users");
+  const toggle = page.getByRole("switch", { checked: true }).first();
+  await expect(toggle).toBeVisible();
+  const gaps = () =>
+    toggle.evaluate((element) => {
+      const track = element.getBoundingClientRect();
+      const knob = element.firstElementChild?.getBoundingClientRect();
+      return knob && Math.round(track.right - knob.right);
+    });
+  const gap = await gaps();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  expect(await gaps()).toBe(gap);
 });
 
 test("a very long word in a title stays on the book page", async ({ page }) => {

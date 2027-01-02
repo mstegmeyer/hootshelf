@@ -50,7 +50,7 @@ function Tree({
 }) {
   const id = useId();
   return (
-    <div className="min-w-0 rounded-[10px] bg-sidebar p-3">
+    <div className="min-w-0 rounded-[10px] bg-raised p-3">
       <h2 id={id} className="mb-1 font-semibold text-[13px] leading-[18px]">
         /{root}
       </h2>

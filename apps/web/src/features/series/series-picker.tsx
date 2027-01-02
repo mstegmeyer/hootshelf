@@ -2,7 +2,7 @@ import { fold } from "@hootshelf/core";
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Field } from "../../components/ui/field";
+import { Field, fieldClass } from "../../components/ui/field";
 import { cn } from "../../lib/cn";
 import { type SeriesChoice, useSeries } from "./queries";
 
@@ -160,14 +160,17 @@ export function SeriesField({
                 setActiveIndex(-1);
               }
             }}
-            className="h-10 w-full min-w-0 rounded-lg border border-control bg-surface pr-8 pl-3 text-ink text-sm placeholder:text-ink-muted"
+            className={cn(
+              fieldClass,
+              "h-[46px] min-h-fit w-full min-w-0 pr-8 pl-3.5",
+            )}
           />
           {text && (
             <button
               type="button"
               aria-label={t("clear")}
               onClick={() => choose(null, "")}
-              className="absolute right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-ground hover:text-ink"
+              className="absolute right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-raised hover:text-ink"
             >
               <X aria-hidden size={14} />
             </button>
@@ -192,8 +195,8 @@ export function SeriesField({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose({ id: item.id }, item.name)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-ground",
-                    index === activeIndex && "bg-ground",
+                    "flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-raised",
+                    index === activeIndex && "bg-raised",
                     selected && "font-semibold text-accent",
                   )}
                 >
@@ -210,8 +213,8 @@ export function SeriesField({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose({ name: trimmed }, trimmed)}
                 className={cn(
-                  "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-2 text-left font-medium text-accent text-sm hover:bg-ground",
-                  activeIndex === matches.length && "bg-ground",
+                  "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-2 text-left font-medium text-accent text-sm hover:bg-raised",
+                  activeIndex === matches.length && "bg-raised",
                 )}
               >
                 <Plus aria-hidden size={14} />

@@ -47,6 +47,7 @@ import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
 import { queryKeys } from "../../lib/query-keys";
+import { EdgeColor } from "../../lib/room";
 import { MarkList } from "../marks/mark-list";
 import type { Mark } from "../marks/marks";
 import { NoteDialog } from "../marks/note-dialog";
@@ -571,6 +572,7 @@ export function ReaderPage() {
         className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
         style={{ backgroundColor: palette.page, color: palette.ink }}
       >
+        <EdgeColor color={palette.page} />
         <p className="max-w-md text-base">{t("protected")}</p>
         <Button variant="secondary" onClick={goBack}>
           {t("back")}
@@ -588,6 +590,7 @@ export function ReaderPage() {
         className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center"
         style={{ backgroundColor: palette.page, color: palette.ink }}
       >
+        <EdgeColor color={palette.page} />
         <p className="max-w-md text-base">{t("cannotOpen")}</p>
         <Button variant="secondary" onClick={goBack}>
           {t("back")}
@@ -742,6 +745,7 @@ export function ReaderPage() {
       className="flex h-dvh flex-col overflow-hidden select-none"
       style={{ backgroundColor: palette.page, color: palette.ink }}
     >
+      <EdgeColor color={palette.surface} />
       {/* Top bar */}
       <header
         className="flex h-13 shrink-0 items-center justify-between gap-2 border-b px-3 md:px-5"
@@ -1013,7 +1017,7 @@ export function ReaderPage() {
             value={tab}
             onChange={setTab}
             className="flex shrink-0"
-            itemClassName="h-9 flex-1 text-sm"
+            itemClassName="flex-1"
           />
           {tab === "bookmarks" ? (
             <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
@@ -1067,7 +1071,7 @@ export function ReaderPage() {
                     }}
                     style={{ paddingLeft: `${12 + chapter.depth * 16}px` }}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 pr-3 text-left text-sm transition-colors hover:bg-sidebar",
+                      "flex cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 pr-3 text-left text-sm transition-colors hover:bg-raised",
                       isCurrent ? "font-semibold text-accent" : "text-ink",
                     )}
                   >
@@ -1179,7 +1183,7 @@ export function ReaderPage() {
                         "flex h-10 cursor-pointer items-center justify-center rounded-lg border px-2 text-sm transition-colors",
                         active
                           ? "border-accent bg-accent-tint font-semibold text-accent"
-                          : "border-border bg-surface text-ink hover:bg-sidebar",
+                          : "border-border bg-surface text-ink hover:bg-raised",
                       )}
                     >
                       {t(`typefaces.${typeface}`)}

@@ -22,6 +22,7 @@ import {
   today,
   watchProgress,
 } from "../reading.ts";
+import { startSlowProxy } from "../slow-proxy.ts";
 import { dismissToast, toasts } from "../toast.ts";
 
 const formatDate = (date: Date) =>
@@ -589,6 +590,25 @@ test("the knob and the number are large enough to hit", async ({
   // At page 0 the knob stands at the very start of the bar.
   expect(await reach(edge(page), 0)).toBeGreaterThanOrEqual(enough);
   expect(await reach(numberButton(page), 0.5)).toBeGreaterThanOrEqual(enough);
+});
+
+test("the number grows with the text and stays inside its button", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(":root { font-size: 200% }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+  await openAtPage60(page);
+  const room = await numberButton(page).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(button);
+    const text = words.getBoundingClientRect();
+    return Math.min(text.top - box.top, box.bottom - text.bottom);
+  });
+  expect(room).toBeGreaterThanOrEqual(-1);
 });
 
 test("with reduced motion the bar follows but does not grow", async ({
@@ -1170,7 +1190,20 @@ test("a move that is removed has only the undo of its removal", async ({
   expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
 });
 
-for (const { name, change, after, places } of [
+/** What the page sends to change a status, as opposed to its progress. */
+function changesOf(page: Page) {
+  const changes: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() !== "GET" && !/\/progress(\/|$)/.test(pathname)) {
+      changes.push(request.method());
+    }
+  });
+  return changes;
+}
+
+const progressOf = "**/api/v1/reading/books/*/progress";
+const statusChanges = [
   {
     name: "finishing",
     change: clickFinished,
@@ -1183,6 +1216,16 @@ for (const { name, change, after, places } of [
     after: ["abandoned"],
     places: [90, 60],
   },
+  {
+    name: "putting the book back",
+    change: (page: Page) => statusButton(page, "Want to read").click(),
+    after: ["want"],
+    places: [90, 60],
+  },
+];
+
+for (const { name, change, after, places } of [
+  ...statusChanges,
   {
     name: "clearing",
     change: async (page: Page) => {
@@ -1206,17 +1249,11 @@ for (const { name, change, after, places } of [
     await page.clock.install();
     const { book } = await openAtPage60(page);
     const saved = Promise.withResolvers<void>();
-    await page.route("**/api/v1/reading/books/*/progress", async (route) => {
+    await page.route(progressOf, async (route) => {
       await saved.promise;
       await route.continue();
     });
-    const changes: string[] = [];
-    page.on("request", (request) => {
-      const { pathname } = new URL(request.url());
-      if (request.method() !== "GET" && !pathname.endsWith("/progress")) {
-        changes.push(request.method());
-      }
-    });
+    const changes = changesOf(page);
 
     await dragEdge(edge(page), 0.1);
     await change(page);
@@ -1230,6 +1267,789 @@ for (const { name, change, after, places } of [
     }
   });
 }
+
+for (const { name, change, after, places } of statusChanges) {
+  test(`${name} does not go past a page that could not be saved`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    const refused = Promise.withResolvers<void>();
+    await page.route(
+      progressOf,
+      async (route) => {
+        await refused.promise;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    const changes = changesOf(page);
+
+    await dragEdge(edge(page), 0.1);
+    await change(page);
+    refused.resolve();
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(changes).toEqual([]);
+    await expect(card).toContainText("Page 90 of 300");
+    await expect(card.getByRole("alert")).toHaveCount(1);
+    await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+    // The next press tries the page again as well.
+    await change(page);
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(after);
+    expect(await loggedPlaces(page.request, book.id)).toEqual(places);
+  });
+}
+
+for (const { name, change, after, places } of [
+  ...statusChanges,
+  {
+    name: "finishing in the dialog",
+    change: async (page: Page) => {
+      await yourReading(page)
+        .getByRole("button", { name: "Update progress" })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Update progress" })
+        .getByRole("button", { name: "I finished the book" })
+        .click();
+    },
+    after: ["read"],
+    places: [300, 90, 60],
+  },
+]) {
+  test(`closing the tab while ${name} waits for a page sends both`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const { book } = await openAtPage60(page);
+    const proxy = await startSlowProxy(
+      baseURL as string,
+      (request) => /^POST .*\/progress$/.test(request),
+      1500,
+    );
+    const tab = await context.newPage();
+    await tab.goto(`${proxy.url}/books/${book.id}`);
+    await dragEdge(edge(tab), 0.1);
+    await change(tab);
+    await tab.waitForTimeout(300);
+    await tab.goto("about:blank");
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(after);
+    // It comes last, and is still one of the same read-through.
+    await expect
+      .poll(() => loggedPlaces(page.request, book.id))
+      .toEqual(places);
+    expect(await readThroughs(page, book.id)).toEqual(after);
+    proxy.close();
+  });
+}
+
+test("closing the tab while finishing waits for a removed entry sends both", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const { book } = await openAtPage60(page);
+  await addProgress(page.request, book.id, today(), 240);
+  const proxy = await startSlowProxy(
+    baseURL as string,
+    (request) => request.startsWith("DELETE "),
+    1500,
+  );
+  const tab = await context.newPage();
+  await tab.goto(`${proxy.url}/books/${book.id}`);
+  await pressInEntries(tab, /^Remove Page 240/);
+  await clickFinished(tab);
+  await tab.waitForTimeout(300);
+  await tab.goto("about:blank");
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["read"]);
+  await expect
+    .poll(() => loggedPlaces(page.request, book.id))
+    .toEqual([300, 60]);
+  proxy.close();
+});
+
+test("a page moved in an old tab stays with what it was moved in", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await finishBook(page.request, book.id, today());
+  await setStatus(page.request, book.id, "reading");
+  await addProgress(page.request, book.id, today(), 200);
+
+  await dragEdge(edge(page), 0.1);
+  await expect(card).toContainText("Page 200 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([200]);
+  await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a page moved in an old tab does not finish the book once more", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  await finishBook(page.request, book.id, today());
+  await watchFor(page, "Marked “Dune” as read");
+  await dragEdge(edge(page), 0.1);
+  await expect(statusButton(page, "Read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 90, 60]);
+  await page.waitForTimeout(300);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+});
+
+test("a status does not go past the undo of a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  const refused = Promise.withResolvers<void>();
+  await page.route(
+    `${progressOf}/*`,
+    async (route) => {
+      await refused.promise;
+      await route.fulfill({ status: 503, body: "" });
+    },
+    { times: 1 },
+  );
+  const changes = changesOf(page);
+
+  await undoMove(page).click();
+  await statusButton(page, "Abandoned").click();
+  refused.resolve();
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(card.getByRole("alert")).toHaveCount(1);
+
+  await statusButton(page, "Abandoned").click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
+test("a page that fails offline is not lost to the status pressed next", async ({
+  page,
+  context,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await context.setOffline(true);
+  await dragEdge(edge(page), 0.1);
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await statusButton(page, "Abandoned").click();
+  await context.setOffline(false);
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("finishing on the Reading page does not go past a page that failed", async ({
+  page,
+}) => {
+  const { book } = await openAtPage60(page);
+  await page.goto("/reading");
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: "Finished", exact: true })
+    .click();
+  refused.resolve();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(page.getByRole("alert")).toHaveCount(1);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("finishing in the dialog does not go past a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), 0.1);
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("button", { name: "I finished the book" }).click();
+  refused.resolve();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The server cannot be reached.",
+  );
+  expect(changes).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(card).toContainText("Page 90 of 300");
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("a cleared status is not corrected past a page that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), 0.1);
+  await clearStatus(page);
+  await statusButton(page, "Abandoned").click();
+  refused.resolve();
+  await expect(toasts(page)).toContainText("The server cannot be reached.");
+  await page.waitForTimeout(300);
+  expect(changes).toEqual([]);
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  await expect(card).toContainText("Page 60 of 300");
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("a page that failed does not keep a cleared status", async ({ page }) => {
+  await page.clock.install();
+  const { book } = await openAtPage60(page);
+  const refused = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await refused.promise;
+    await route.abort();
+  });
+  await dragEdge(edge(page), 0.1);
+  await clearStatus(page);
+  await sendDeletions(page);
+  refused.resolve();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
+});
+
+test("a status does not go past a page that would not count", async ({
+  page,
+}) => {
+  const { book, sent } = await openAtPage60(page, today());
+  const checked = Promise.withResolvers<void>();
+  await page.route(`**/api/v1/reading/books/${book.id}`, async (route) => {
+    if (route.request().method() === "GET") await checked.promise;
+    await route.continue();
+  });
+  const changes = changesOf(page);
+  await dragEdge(edge(page), -0.1);
+  await statusButton(page, "Abandoned").click();
+  await page.waitForTimeout(300);
+  checked.resolve();
+
+  // As without the status, and nothing takes it away again.
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("30");
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  expect(changes).toEqual([]);
+  expect(sent).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(yourReading(page).getByRole("alert")).toHaveCount(0);
+
+  await statusButton(page, "Abandoned").click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([60]);
+});
+
+for (const { name, press, savingMs } of [
+  {
+    // As long as a finger or a mouse button is down: the server is faster.
+    name: "clicked at once",
+    savingMs: 100,
+    press: (button: Locator) => button.click({ delay: 300 }),
+  },
+  {
+    name: "pressed while that is being saved",
+    // Long enough for a busy computer to press in that time.
+    savingMs: 1500,
+    press: async (button: Locator) => {
+      await button.page().keyboard.press("Enter");
+      await button.click();
+    },
+  },
+]) {
+  for (const [label, status] of [
+    ["Abandoned", "abandoned"],
+    ["Want to read", "want"],
+  ] as const) {
+    test(`“${label}” ${name} wins over the last page typed`, async ({
+      page,
+    }) => {
+      const { book, card } = await openAtPage60(page);
+      await page.route(progressOf, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, savingMs));
+        await route.continue();
+      });
+      const seen = await watchFor(page, "as read");
+      await numberButton(page).click();
+      await page.keyboard.type("300");
+      await press(statusButton(page, label));
+      await expect(statusButton(page, label)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(await readThroughs(page, book.id)).toEqual([status]);
+      expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+      await expect(card.getByRole("alert")).toHaveCount(0);
+      expect(await seen()).toEqual([]);
+    });
+  }
+}
+
+test("“Want to read” over the last page keeps the review from before", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await setStatus(page.request, book.id, "abandoned", "2026-02-01");
+  await rateBook(page.request, book.id, 2, "Too slow in the middle");
+  await setStatus(page.request, book.id, "reading", "2026-03-01");
+  await page.reload();
+  await expect(card).toContainText("Page 60 of 300");
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await statusButton(page, "Want to read").click();
+  await expect(statusButton(page, "Want to read")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+
+  await finishBook(page.request, book.id, today());
+  expect((await readingOf(page, book.id)).current).toMatchObject({
+    rating: 2,
+    note: "Too slow in the middle",
+  });
+});
+
+test("“Abandoned” wins over a last page that the card does not show yet", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const reloaded = Promise.withResolvers<void>();
+  let isSaved = false;
+  await page.route(`**/api/v1/reading/books/${book.id}`, async (route) => {
+    if (isSaved && route.request().method() === "GET") await reloaded.promise;
+    await route.continue();
+  });
+  await page.route(progressOf, async (route) => {
+    const response = await route.fetch();
+    isSaved = true;
+    await route.fulfill({ response });
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await expect(statusButton(page, "Reading")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await statusButton(page, "Abandoned").click();
+  await expect(toasts(page)).toContainText("Gave up “Dune”");
+  reloaded.resolve();
+  await expect(statusButton(page, "Abandoned")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  expect(await readThroughs(page, book.id)).toEqual(["abandoned"]);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+});
+
+for (const { name, label, value, endedOn, undone } of [
+  {
+    name: "another day",
+    label: "Read on",
+    value: "2026-02-01",
+    endedOn: "2026-02-01",
+    undone: "Page 60 of 300",
+  },
+  {
+    name: "another page",
+    label: "I am on page",
+    value: "290",
+    endedOn: today(),
+    undone: "Page 290 of 300",
+  },
+]) {
+  test(`the last page under way tells of the finish when the dialog saves ${name}`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    const saved = Promise.withResolvers<void>();
+    await page.route(progressOf, async (route) => {
+      await saved.promise;
+      await route.continue();
+    });
+    await numberButton(page).click();
+    await page.keyboard.type("300");
+    await page.keyboard.press("Enter");
+    await card.getByRole("button", { name: "Update progress" }).click();
+    const dialog = page.getByRole("dialog", { name: "Update progress" });
+    await expect(dialog.getByLabel("I am on page")).toHaveValue("300");
+    await dialog.getByLabel(label).fill(value);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    saved.resolve();
+    await expect(toasts(page)).toContainText("Marked “Dune” as read");
+    await expect(dialog).toBeHidden();
+    const { current } = await readingOf(page, book.id);
+    expect(current).toMatchObject({ status: "read", endedOn });
+
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await expect(card).toContainText(undone);
+  });
+}
+
+test("the dialog opens with the last page typed", async ({ page }) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await card
+    .getByRole("button", { name: "Update progress" })
+    .click({ delay: 300 });
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("300");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  saved.resolve();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300, 60]);
+});
+
+test("moving the bar drops a page typed before that failed", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const typePageThatFails = async () => {
+    await page.route(progressOf, (route) => route.abort(), { times: 1 });
+    await numberButton(page).click();
+    await page.keyboard.type("90");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(numberField(page)).toHaveValue("90");
+  };
+
+  await typePageThatFails();
+  await dragEdge(edge(page), 0.3);
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(undoMove(page)).toBeVisible();
+  // What was typed would follow within this time.
+  await page.waitForTimeout(300);
+  await expect(card).toContainText("Page 180 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([180, 60]);
+  await undoMove(page).click();
+  await expect(card).toContainText("Page 60 of 300");
+  await expect(undoMove(page)).toBeHidden();
+
+  await typePageThatFails();
+  await edge(page).focus();
+  await page.keyboard.press("PageUp");
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(edge(page)).toHaveAttribute("aria-valuenow", "100");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await expect(dialog.getByLabel("I am on page")).toHaveValue("100");
+  await page.waitForTimeout(300);
+  expect(await loggedPlaces(page.request, book.id)).toEqual([100, 60]);
+});
+
+test("moving the bar drops the last page typed before", async ({ page }) => {
+  const { book, card } = await openAtPage60(page);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(card).toContainText("Page 90 of 300");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("a field that nobody typed in gives way to a page from elsewhere", async ({
+  page,
+}) => {
+  const { book, card, sent } = await openAtPage60(page);
+  await numberButton(page).click();
+  await expect(numberField(page)).toHaveValue("60");
+  // Read on the phone in the meantime.
+  await addProgress(page.request, book.id, today(), 95);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(edge(page)).toHaveAttribute("aria-valuenow", "95");
+  await card.getByRole("heading", { name: "Reading" }).click();
+  await expect(numberField(page)).toHaveCount(0);
+  await expect(card).toContainText("Page 95 of 300");
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("a failed page is still there when the dialog cannot save either", async ({
+  page,
+}) => {
+  const { book, card, sent } = await openAtPage60(page);
+  const retry = card.getByRole("button", { name: "Try again" });
+  await page.route(progressOf, (route) => route.abort());
+  await dragEdge(edge(page), 0.1);
+  await expect(retry).toBeVisible();
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  // The one of the bar, and the one of the dialog.
+  expect(sent).toEqual(["POST 90", "POST 90"]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(card).toContainText("Page 90 of 300");
+
+  await page.unroute(progressOf);
+  await retry.click();
+  await expect(undoMove(page)).toBeVisible();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+});
+
+test("a page that arrives while the dialog saves is not passed unseen", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("90");
+  await page.keyboard.press("Enter");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByLabel("I am on page").fill("85");
+  const save = dialog.getByRole("button", { name: "Save" });
+  await save.click();
+  saved.resolve();
+  await expect(dialog).toContainText("stays your progress");
+  await expect(save).not.toHaveAttribute("aria-busy", "true");
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([90, 85, 60]);
+});
+
+test("a day refused after the last page is said with the finish", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await card.getByRole("button", { name: "Update progress" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update progress" });
+  await dialog.getByLabel("Read on").fill("2025-12-01");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  saved.resolve();
+  await expect(toasts(page)).toContainText(
+    "Marked “Dune” as read. The end date cannot be before the start date.",
+  );
+  await expect(dialog).toBeHidden();
+  expect((await readingOf(page, book.id)).current).toMatchObject({
+    status: "read",
+    endedOn: today(),
+  });
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("Page 60 of 300");
+});
+
+for (const status of [408, 429]) {
+  test(`a page held off with ${status} is tried again before a status`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    await page.route(
+      progressOf,
+      (route) => route.fulfill({ status, body: "" }),
+      { times: 1 },
+    );
+    await dragEdge(edge(page), 0.1);
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await statusButton(page, "Abandoned").click();
+    await expect.poll(() => readThroughs(page, book.id)).toEqual(["abandoned"]);
+    expect(await loggedPlaces(page.request, book.id)).toEqual([90, 60]);
+  });
+}
+
+test("clearing wins over the last page still under way", async ({ page }) => {
+  await page.clock.install();
+  const { book } = await openAtPage60(page);
+  const saved = Promise.withResolvers<void>();
+  await page.route(progressOf, async (route) => {
+    await saved.promise;
+    await route.continue();
+  });
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await clearStatus(page);
+  const reloaded = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      response.url().endsWith(`/reading/books/${book.id}`),
+  );
+  saved.resolve();
+  await reloaded;
+  await page.waitForTimeout(300);
+  expect(await readThroughs(page, book.id)).toEqual(["read"]);
+  await expect(undoClearing(page)).toBeVisible();
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+  await sendDeletions(page);
+  await expect.poll(() => readThroughs(page, book.id)).toEqual([undefined]);
+});
+
+for (const { name, change, entries } of [
+  {
+    name: "another page",
+    change: async (dialog: Locator) => {
+      await dialog.getByLabel("I am on page").fill("85");
+      await dialog.getByRole("button", { name: "Save" }).click();
+    },
+    entries: [
+      { page: 85, date: today() },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+  {
+    name: "another day",
+    change: async (dialog: Locator) => {
+      await dialog.getByLabel("Read on").fill("2026-02-01");
+      await dialog.getByRole("button", { name: "Save" }).click();
+    },
+    entries: [
+      { page: 90, date: "2026-02-01" },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+  {
+    name: "a finish",
+    change: (dialog: Locator) =>
+      dialog.getByRole("button", { name: "I finished the book" }).click(),
+    entries: [
+      { page: 300, date: today() },
+      { page: 90, date: today() },
+      { page: 60, date: "2026-01-10" },
+    ],
+  },
+]) {
+  test(`a page that failed is followed by ${name} from the dialog`, async ({
+    page,
+  }) => {
+    const { book, card } = await openAtPage60(page);
+    await page.route(progressOf, (route) => route.abort(), { times: 1 });
+    await numberButton(page).click();
+    await page.keyboard.type("90");
+    await page.keyboard.press("Enter");
+    await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+    await card.getByRole("button", { name: "Update progress" }).click();
+    const dialog = page.getByRole("dialog", { name: "Update progress" });
+    await expect(dialog.getByLabel("I am on page")).toHaveValue("90");
+    await change(dialog);
+    await expect(dialog).toBeHidden();
+    await expect(card.getByRole("alert")).toHaveCount(0);
+    await expect(numberField(page)).toHaveCount(0);
+    // A second save would follow within this time.
+    await page.waitForTimeout(300);
+    const { current } = await readingOf(page, book.id);
+    expect(current.entries).toMatchObject(entries);
+  });
+}
+
+test("giving up after the last page was typed can be undone", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await statusButton(page, "Abandoned").click({ delay: 300 });
+  await expect(toasts(page)).toContainText("Gave up “Dune”");
+  await expect(card).toContainText("Page 300 of 300");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => readThroughs(page, book.id)).toEqual(["reading"]);
+  await expect(card).toContainText("Page 300 of 300");
+});
+
+test("a page saved in the dialog ends the undo of the one before", async ({
+  page,
+}) => {
+  const { book, card } = await openAtPage60(page);
+  await dragEdge(edge(page), 0.1);
+  await expect(undoMove(page)).toBeVisible();
+  await card.getByRole("button", { name: "Update progress" }).click();
+  await page.keyboard.type("120");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(card).toContainText("Page 120 of 300");
+  await expect(undoMove(page)).toBeHidden({ timeout: 1000 });
+  expect(await loggedPlaces(page.request, book.id)).toEqual([120, 90, 60]);
+});
+
+test("a page that gets no answer does not hold back Finished for good", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => timeout(ms / 20);
+  });
+  const { book } = await openAtPage60(page);
+  const other = await createBook(page, { title: "Emma", copy: {} });
+  await setStatus(page.request, other.id, "reading");
+  await page.goto("/reading");
+  const row = (title: string) =>
+    page.getByRole("listitem").filter({ hasText: title });
+  await page.route(progressOf, () => {});
+  await dragEdge(row("Dune").getByRole("slider"), 0.1);
+  await row("Dune").getByRole("button", { name: "Finished" }).click();
+  await expect(
+    row("Dune").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
+  await row("Emma").getByRole("button", { name: "Finished" }).click();
+  await expect.poll(() => readThroughs(page, other.id)).toEqual(["read"]);
+  expect(await readThroughs(page, book.id)).toEqual(["reading"]);
+});
+
+test("clearing the status takes away the offer to undo a page", async ({
+  page,
+}) => {
+  const { card } = await openAtPage60(page);
+  await page.goto("/reading");
+  await dragEdge(page.getByRole("slider", { name: "Page: Dune" }), 0.1);
+  await page.getByRole("link", { name: "Dune" }).last().click();
+  await expect(toasts(page)).toContainText("Dune: Page 90 of 300");
+  await expect(card).toContainText("Page 90 of 300");
+  await clearStatus(page);
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0, {
+    timeout: 1000,
+  });
+  await expect(undoClearing(page)).toBeVisible();
+});
 
 test("a page can no longer be undone while the book is being finished", async ({
   page,
@@ -2447,6 +3267,22 @@ test("typing the last page of a book in two forms asks once", async ({
   await expect(toasts(page)).toContainText("Marked “Dune” as read");
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(answers).toEqual([200]);
+});
+
+test("the last page typed and then Finished asks once", async ({ page }) => {
+  const book = await openBookInTwoForms(page, 300);
+  await numberButton(page).click();
+  await page.keyboard.type("300");
+  await yourReading(page)
+    .getByRole("button", { name: "Finished", exact: true })
+    .click({ delay: 300 });
+  const question = formatQuestion(page);
+  await question.getByRole("button", { name: /^Print/ }).click();
+  await expect(question).toBeHidden();
+  await expect(toasts(page)).toContainText("Marked “Dune” as read");
+  await page.waitForTimeout(500);
+  await expect(question).toBeHidden();
+  expect(await loggedPlaces(page.request, book.id)).toEqual([300]);
 });
 
 test("skipping leaves the format open", async ({ page }) => {

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, buttonVariants, rowButton } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -196,17 +196,17 @@ export function EbookRow({
               variant="secondary"
               label={t("reader:read")}
               showIcon={false}
-              className={rowButton}
+              size="small"
             />
           ) : (
             url && (
               <a
                 href={url}
                 download
-                className={cn(
-                  buttonVariants({ variant: "secondary" }),
-                  rowButton,
-                )}
+                className={buttonVariants({
+                  variant: "secondary",
+                  size: "small",
+                })}
               >
                 <Download aria-hidden size={16} />
                 {t("ebook.download")}

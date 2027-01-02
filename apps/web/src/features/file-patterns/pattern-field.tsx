@@ -187,7 +187,7 @@ export function PatternField({
                 title={t("insertWord")}
                 disabled={readOnly}
                 aria-disabled={saving}
-                className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-r-lg text-accent hover:bg-sidebar disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60"
+                className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-r-lg text-accent hover:bg-raised disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60"
               >
                 <Braces aria-hidden size={18} />
               </button>

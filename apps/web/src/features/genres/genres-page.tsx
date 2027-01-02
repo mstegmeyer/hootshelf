@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { EmptyState, PageHeader } from "../../components/shell/page-header";
+import { EmptyState } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -14,11 +14,12 @@ import { Field, FormError } from "../../components/ui/field";
 import { HeldRow } from "../../components/ui/held-row";
 import { ApiError, api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { useDocumentTitle } from "../../lib/document-title";
 import { type HeldKey, useHeld } from "../../lib/held";
 import { invalidate, invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { useRevealPanel } from "../../lib/use-reveal-panel";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import { genresQuery, useSortedGenres } from "./queries";
 
 type ListedGenre = ReturnType<typeof useSortedGenres>[number];
@@ -41,8 +42,8 @@ function useGenreErrorMessage() {
 }
 
 export function GenresPage() {
-  const { t } = useTranslation("genres");
-  useDocumentTitle(t("title"));
+  const { t } = useTranslation(["genres", "settings"]);
+  useSettingsTitle(t("settings:pages.genres.title"));
   const query = useQuery(genresQuery);
   const genres = useSortedGenres();
   const [selectedId, setSelectedId] = useState<string>();
@@ -51,7 +52,8 @@ export function GenresPage() {
 
   return (
     <>
-      <PageHeader
+      <PartHeader
+        anchor="genres"
         title={t("title")}
         actions={<AddGenreDialog onCreated={setSelectedId} />}
       />
@@ -83,7 +85,7 @@ export function GenresPage() {
                     "flex h-11 w-full cursor-pointer items-center gap-2 px-4 text-left text-sm",
                     genre.id === selectedId
                       ? "bg-accent-tint font-semibold"
-                      : "bg-surface hover:bg-ground",
+                      : "bg-surface hover:bg-raised",
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">{genre.label}</span>

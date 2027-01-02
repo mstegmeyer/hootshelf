@@ -49,11 +49,17 @@ export default {
   loadMore: "Meer laden",
   markReturned: "Markeren als teruggebracht",
   returned: "Teruggebracht",
+  itsBack: "Is terug",
+  givenBack: "Teruggegeven",
   markReturnedShort: "Is terug",
   return: {
     title: "Markeren als teruggebracht",
     returnedOn: "Teruggebracht op",
     done: "Gemarkeerd als teruggebracht",
+    back: "“{{title}}” is terug",
+    givenBack: "“{{title}}” teruggegeven",
+    allBack: "{{count}} boeken zijn terug",
+    allReturned: "{{count}} boeken teruggegeven",
     undo: "Ongedaan maken",
   },
   lend: {

@@ -66,6 +66,7 @@ export const errorCodes = [
   "offset_mismatch",
   "invalid_pattern",
   "files_moving",
+  "folder_unavailable",
   "sync_format_unsupported",
   "invalid_credentials",
   "wrong_password",

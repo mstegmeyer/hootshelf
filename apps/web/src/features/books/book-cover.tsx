@@ -52,7 +52,7 @@ export const coverColors = [
 ];
 
 export function coverColor(seed: string) {
-  return coverColors[coverColorIndex(seed, coverColors.length)];
+  return coverColors[coverColorIndex(seed, coverColors.length)] as string;
 }
 
 function placeColor(id: string, imageUrl: string | null) {
@@ -128,7 +128,9 @@ export function BookCover({
   title,
   authors,
   imageUrl,
+  smallUrl = null,
   size,
+  travels = false,
   className,
   children,
 }: {
@@ -136,25 +138,34 @@ export function BookCover({
   title: string;
   authors: string[];
   imageUrl: string | null;
+  /** The same picture as the lists show it, which is often there already. */
+  smallUrl?: string | null;
   size: keyof typeof sizes;
+  /** Moves to the book's page and back when its link calls `travelTo`. */
+  travels?: boolean;
   className?: string;
   /** Badges drawn on top of the cover. */
   children?: ReactNode;
 }) {
   const style = sizes[size];
+  const firstUrl = smallUrl ?? imageUrl;
   return (
     <div
       className={cn(
         "relative flex shrink-0 flex-col justify-between overflow-hidden text-white",
         size === "grid" && "aspect-[2/3]",
         style.box,
-        imageUrl && "p-0 md:p-0",
+        firstUrl && "p-0 md:p-0",
         className,
       )}
-      style={{ background: placeColor(id, imageUrl) }}
+      style={{ background: placeColor(id, firstUrl) }}
+      data-travels={travels ? id : undefined}
     >
-      {imageUrl ? (
-        <CoverImage key={id} url={imageUrl} />
+      {firstUrl ? (
+        <>
+          {smallUrl && <CoverImage key={`small ${id}`} url={smallUrl} />}
+          {imageUrl && <CoverImage key={id} url={imageUrl} />}
+        </>
       ) : (
         <>
           <span

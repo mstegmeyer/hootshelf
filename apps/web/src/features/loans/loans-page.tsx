@@ -9,14 +9,13 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
 import { PageHeader } from "../../components/shell/page-header";
 import { ActionReason } from "../../components/ui/action-button";
 import { Button, buttonVariants } from "../../components/ui/button";
-import { controlBeside, HeldRow } from "../../components/ui/held-row";
+import { HeldRow } from "../../components/ui/held-row";
 import { LoadMore } from "../../components/ui/load-more";
 import { cn } from "../../lib/cn";
 import { useDocumentTitle } from "../../lib/document-title";
@@ -24,11 +23,13 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { StatusLine } from "../books/status-line";
 import { PeopleCard } from "../contacts/people-card";
-import { byPlace, withKept } from "./kept-loans";
+import { addBorrowed } from "../people/links";
+import { withKept } from "./kept-loans";
 import { LendBookDialog } from "./lend-dialog";
 import { heldLoan, LoanMenu } from "./loan-dialogs";
 import { type Loan, type LoanList, loansQuery } from "./queries";
-import { ReturnButton, useReturn } from "./return-button";
+import { ReturnButton } from "./return-button";
+import { type Kept, useKept, useReturnFromRow } from "./use-kept";
 
 const useLoans = (list: LoanList) => useInfiniteQuery(loansQuery(list));
 type LoansResult = ReturnType<typeof useLoans>;
@@ -36,46 +37,6 @@ type LoansResult = ReturnType<typeof useLoans>;
 const loansOf = (query: LoansResult) =>
   query.data?.pages.flatMap((page) => page.items) ?? [];
 const totalOf = (query: LoansResult) => query.data?.pages[0]?.total ?? 0;
-
-/** How late a click on "Undo" can come and still be meant for it. */
-const lateClickMs = 500;
-
-/** The loans just marked returned, which keep their row while "Undo" is on offer. */
-function useKept() {
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [justGone, setJustGone] = useState<Loan[]>([]);
-  return {
-    loans,
-    has: ({ id }: Loan) => loans.some((loan) => loan.id === id),
-    keep: (loan: Loan) =>
-      setLoans((loans) =>
-        loans.some(({ id }) => id === loan.id) ? loans : [...loans, loan],
-      ),
-    letGo: ({ id }: Loan) =>
-      setLoans((loans) => loans.filter((loan) => loan.id !== id)),
-    rowHasGone: (gone: Loan) => {
-      setJustGone((loans) => [...loans, gone]);
-      setTimeout(
-        () => setJustGone((loans) => loans.filter((loan) => loan !== gone)),
-        lateClickMs,
-      );
-    },
-    /** Whether this loan's row has just moved up, maybe under the pointer. */
-    hasMoved: (loan: Loan) =>
-      justGone.some(
-        (gone) =>
-          gone.direction === loan.direction &&
-          byPlace(todayIso())(gone, loan) < 0,
-      ),
-  };
-}
-type Kept = ReturnType<typeof useKept>;
-
-/** Opens the add dialog of the Library for a book someone lent us. */
-const addBorrowed = {
-  to: "/library",
-  search: { add: true, own: "borrowed" },
-} as const;
 
 export function LoansPage() {
   const { t } = useTranslation("loans");
@@ -205,7 +166,7 @@ function Section({
       <div className="flex items-center justify-between gap-3">
         <h2
           id={headingId}
-          className="font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:font-serif md:text-ink md:text-xl md:normal-case md:leading-[26px] md:tracking-normal"
+          className="font-serif text-section max-md:font-sans max-md:font-semibold max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]"
         >
           {title}
           {list !== "returned" && query.isSuccess && (
@@ -313,30 +274,6 @@ function BookTitle({ loan, className }: { loan: Loan; className?: string }) {
       {loan.book.title}
     </Link>
   );
-}
-
-/** The return of the loan in a row, which goes when that cannot be undone any more. */
-function useReturnFromRow(loan: Loan, kept: Kept) {
-  const place = useRef<HTMLDivElement>(null);
-  const action = useReturn({
-    loanId: async () => loan.id,
-    onReturned: () => kept.keep(loan),
-    onOver: () => {
-      const row = place.current?.closest("li, tr");
-      if (!row) {
-        kept.letGo(loan);
-        return;
-      }
-      const hadFocus = row.contains(document.activeElement);
-      const beside = hadFocus ? controlBeside(row) : undefined;
-      flushSync(() => kept.letGo(loan));
-      // After an undo the row stays.
-      if (row.isConnected) return;
-      kept.rowHasGone(loan);
-      beside?.focus({ preventScroll: true });
-    },
-  });
-  return { action, place };
 }
 
 // The lists are tables from 832 px of their own width, which the lent table
@@ -457,7 +394,7 @@ function LoanTableRow({ list, loan, kept }: LoanRowProps) {
         <td className={cn(td, "text-right tabular-nums")}>{text.days(loan)}</td>
       )}
       <td className={td}>
-        <div ref={place} className="flex items-center justify-end gap-1">
+        <div {...place} className="flex items-center justify-end gap-1">
           {list !== "returned" && (
             <ReturnButton
               action={action}
@@ -527,7 +464,7 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
       {/* The button goes under the text where it would leave that no room, and
           with large letters it gets the whole width. */}
       <div
-        ref={place}
+        {...place}
         className="grid @min-[35rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5"
       >
         <Cover loan={loan} className="h-[54px] w-9" />
@@ -547,7 +484,7 @@ function LoanCard({ list, loan, kept }: LoanRowProps) {
             action={action}
             book={loan.book.title}
             className={cn(
-              "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere rounded-[10px] px-3",
+              "@min-[35rem]:col-span-1 @xs:col-span-2 col-span-full @min-[35rem]:col-start-3 @xs:col-start-2 row-start-2 @min-[35rem]:row-start-1 h-11 justify-self-start wrap-anywhere px-3.5",
               kept.hasMoved(loan) && "pointer-events-none",
             )}
           />

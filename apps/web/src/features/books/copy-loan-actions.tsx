@@ -1,18 +1,20 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Button, rowButton } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { LendCopyDialog } from "../loans/lend-dialog";
 import { fetchCopyLoanId } from "../loans/queries";
 import { ReturnButton, useReturn } from "../loans/return-button";
 import type { BookDetail, CopyDetail } from "./queries";
 
-/** The return of a lent copy, for its `CopyLoanActions`. */
-export function useCopyReturn(copy: CopyDetail) {
+/** The return of a lent copy of `book`, its title, for its `CopyLoanActions`. */
+export function useCopyReturn(book: string, copy: CopyDetail) {
   const place = useRef<HTMLDivElement>(null);
   const [canUndo, setCanUndo] = useState(false);
   const action = useReturn({
     loanId: () => fetchCopyLoanId(copy.id),
+    book,
+    direction: "lent",
     onReturned: () => setCanUndo(true),
     onOver: () => {
       if (!place.current?.contains(document.activeElement)) {
@@ -44,13 +46,18 @@ export function CopyLoanActions({
   return (
     <div ref={place} className="flex min-w-0">
       {copy.loan || canUndo ? (
-        <ReturnButton action={action} book={book.title} className={rowButton} />
+        <ReturnButton
+          action={action}
+          book={book.title}
+          size="small"
+          className="wrap-anywhere"
+        />
       ) : (
         <LendCopyDialog
           book={book}
           copy={copy}
           trigger={
-            <Button variant="secondary" className={rowButton}>
+            <Button variant="secondary" size="small">
               {t("lend.submit")}
             </Button>
           }

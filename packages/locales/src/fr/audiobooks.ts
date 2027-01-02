@@ -91,6 +91,11 @@ export default {
     sleepTurnOff: "Désactiver",
   },
   listening: {
+    player: "Le lecteur",
+    playerIntro:
+      "Le même sur tous les appareils où vous écoutez. Essayez-le ici :",
+    inSeconds: "Secondes",
+    tenHours: "Un livre de 10 heures dure {{duration}}.",
     skipBack: "Saut en arrière",
     skipForward: "Saut en avant",
     seconds: "{{count}} secondes",

@@ -31,7 +31,7 @@ export default {
     "Les identifiants n’ont pas pu être copiés. Le texte est sélectionné : copiez-le vous-même.",
   detailsMessageLabel: "Texte à envoyer",
   detailsMessage:
-    "Compte Hootshelf : {{address}} · {{email}} · mot de passe {{password}}. Le mot de passe peut être changé sous « Compte ».",
+    "Compte Hootshelf : {{address}} · {{email}} · mot de passe {{password}}. Le mot de passe peut être changé dans les paramètres.",
   revokeKeys: "Révoquer aussi les mots de passe d’application et les clés API",
   revokeKeysHint:
     "Sinon, ses liseuses, scripts et assistants gardent leur accès.",
@@ -50,16 +50,21 @@ export default {
   removeText:
     "{{name}} ne pourra plus se connecter et son historique de lecture sera supprimé. Les livres et exemplaires ajoutés par cette personne restent dans la bibliothèque. Cette action est irréversible.",
   removeSubmit: "Supprimer l’utilisateur",
+  signIn: {
+    title: "Qui peut se connecter",
+    intro:
+      "Les amis à qui vous ne faites que prêter n’ont pas besoin de compte. Ils sont sous « Personnes ».",
+  },
+  addSomeone: "Ajouter quelqu’un",
+  everyone: "Pour tout le foyer",
   wishlistLinks: {
     title: "Liens vers les listes d’envies",
-    label: "Autoriser les personnes sans compte à ouvrir les listes d’envies",
-    hint: "Le serveur doit être accessible depuis l’extérieur de chez vous. Les liens déjà envoyés ne fonctionnent que lorsque l’option est activée.",
+    hint: "Les personnes sans compte peuvent ouvrir une liste d’envies que vous leur envoyez, si le serveur est accessible depuis l’extérieur de chez vous. Les liens déjà envoyés ne fonctionnent que lorsque l’option est activée.",
     demo: "Dans la démo, les réglages de partage ne peuvent pas être modifiés.",
   },
   defaultLanguage: {
-    title: "Langue des nouveaux utilisateurs",
-    intro:
-      "Les personnes que vous ajoutez commencent avec cette langue et peuvent la changer sous « Paramètres » > « Compte ». Les utilisateurs existants gardent la leur.",
+    title: "Langue des nouvelles personnes",
+    intro: "Elles pourront la changer plus tard.",
     demo: "Ce réglage ne peut pas être modifié dans la démo.",
   },
   loadMore: "Charger plus",

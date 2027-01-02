@@ -33,10 +33,10 @@ import {
   useTranscript,
 } from "./queries";
 import { type TranscribedBook, TranscribeSection } from "./transcribe-section";
-import { useTranscriber } from "./transcriber-provider";
+import { useTranscriber } from "./use-transcriber";
 
 const actionRow =
-  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-ground hover:text-ink focus-visible:-outline-offset-2";
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-medium text-ink text-sm no-underline hover:bg-raised hover:text-ink focus-visible:-outline-offset-2";
 
 function ActionItem({ children }: { children: ReactNode }) {
   return (

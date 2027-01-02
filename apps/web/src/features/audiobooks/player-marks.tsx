@@ -90,7 +90,7 @@ export function MarkButton({
       disabled={!marks.query.data}
       onClick={toggle}
       className={cn(
-        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-sidebar md:size-10",
+        "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised md:size-10",
         className,
       )}
     >

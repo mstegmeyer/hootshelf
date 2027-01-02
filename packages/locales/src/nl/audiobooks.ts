@@ -90,6 +90,11 @@ export default {
     sleepTurnOff: "Uitzetten",
   },
   listening: {
+    player: "De speler",
+    playerIntro:
+      "Hetzelfde op elk apparaat waarop je luistert. Probeer hem hier:",
+    inSeconds: "Seconden",
+    tenHours: "Een boek van 10 uur duurt {{duration}}.",
     skipBack: "Terugspringen",
     skipForward: "Vooruitspringen",
     seconds: "{{count}} seconden",

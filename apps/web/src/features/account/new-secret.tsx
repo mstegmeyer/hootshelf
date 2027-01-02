@@ -41,7 +41,7 @@ export function NewSecret({
   return (
     <div
       role="status"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-ground p-3"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-raised p-3"
     >
       <p className="font-semibold text-sm">{title}</p>
       <div className="flex flex-wrap gap-2">

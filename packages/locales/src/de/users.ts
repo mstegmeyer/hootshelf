@@ -31,7 +31,7 @@ export default {
     "Die Anmeldedaten konnten nicht kopiert werden. Der Text ist markiert, kopiere ihn selbst.",
   detailsMessageLabel: "Text zum Weitergeben",
   detailsMessage:
-    "Dein Hootshelf-Konto: {{address}} · {{email}} · Passwort {{password}}. Das Passwort kannst du unter Konto ändern.",
+    "Dein Hootshelf-Konto: {{address}} · {{email}} · Passwort {{password}}. Das Passwort kannst du in den Einstellungen ändern.",
   revokeKeys: "Auch App-Passwörter und API-Schlüssel widerrufen",
   revokeKeysHint:
     "Sonst behalten die E-Reader, Skripte und Assistenten dieser Person ihren Zugriff.",
@@ -50,16 +50,21 @@ export default {
   removeText:
     "{{name}} kann sich dann nicht mehr anmelden, und der Leseverlauf wird gelöscht. Die hinzugefügten Bücher und Exemplare bleiben in der Bibliothek. Das lässt sich nicht rückgängig machen.",
   removeSubmit: "Benutzer entfernen",
+  signIn: {
+    title: "Wer sich anmelden kann",
+    intro:
+      "Freunde, denen du nur etwas leihst, brauchen kein Konto. Sie stehen unter „Personen“.",
+  },
+  addSomeone: "Jemanden hinzufügen",
+  everyone: "Für alle zu Hause",
   wishlistLinks: {
     title: "Links zu Wunschlisten",
-    label: "Personen ohne Konto dürfen Wunschlisten öffnen",
-    hint: "Dafür muss der Server von außerhalb eures Zuhauses erreichbar sein. Bereits verschickte Links funktionieren nur, solange das eingeschaltet ist.",
+    hint: "Wer kein Konto hat, kann eine Wunschliste öffnen, die du verschickst, wenn der Server von außerhalb eures Zuhauses erreichbar ist. Bereits verschickte Links funktionieren nur, solange das eingeschaltet ist.",
     demo: "In der Demo können die Einstellungen zum Teilen nicht geändert werden.",
   },
   defaultLanguage: {
-    title: "Sprache für neue Benutzer",
-    intro:
-      "Alle, die du hinzufügst, beginnen damit und können sie unter „Einstellungen“, „Konto“ ändern. Wer schon ein Konto hat, behält seine Sprache.",
+    title: "Sprache für neue Leute",
+    intro: "Sie können sie später ändern.",
     demo: "Das lässt sich in der Demo nicht ändern.",
   },
   loadMore: "Mehr laden",

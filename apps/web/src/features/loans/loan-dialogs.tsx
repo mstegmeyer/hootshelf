@@ -1,7 +1,13 @@
 import { loanChanges, todayIso } from "@hootshelf/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { ActionReason } from "../../components/ui/action-button";
 import { Button } from "../../components/ui/button";
@@ -17,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Field, FormError } from "../../components/ui/field";
+import { controlBeside } from "../../components/ui/held-row";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { type HeldKey, useHeld } from "../../lib/held";
@@ -31,14 +38,13 @@ import { useLoanErrorMessage } from "./use-loan-error-message";
 export function ReturnDialog({
   open,
   onOpenChange,
-  book,
+  onReturned,
   who,
   ...form
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The book's title, shown under the dialog's title. */
-  book: string;
+  onReturned?: () => void;
   /** Who has the book, as "Lent to …" or "Borrowed from …". */
   who: string;
 } & Omit<ReturnFormProps, "onDone">) {
@@ -47,9 +53,17 @@ export function ReturnDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={t("return.title")} layout="sheet">
         <p className="text-sm">
-          <span className="font-semibold">{book}</span> · {who}
+          <span className="font-semibold">{form.book}</span> · {who}
         </p>
-        {open && <ReturnForm {...form} onDone={() => onOpenChange(false)} />}
+        {open && (
+          <ReturnForm
+            {...form}
+            onDone={() => {
+              onReturned?.();
+              onOpenChange(false);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -58,15 +72,18 @@ export function ReturnDialog({
 type ReturnFormProps = {
   /** Looked up only when the user confirms. */
   loanId: () => Promise<string | undefined>;
+  /** The book's title. */
+  book: string;
+  direction: Loan["direction"];
   startedOn: string;
   onDone: () => void;
 };
 
-function ReturnForm({ loanId, startedOn, onDone }: ReturnFormProps) {
+function ReturnForm({ startedOn, onDone, ...loan }: ReturnFormProps) {
   const { t } = useTranslation("loans");
   const [endedOn, setEndedOn] = useState(() => todayIso());
   // Once the dialog has closed, the message at the bottom offers "Undo".
-  const action = useReturn({ loanId, endedOn, onReturned: onDone });
+  const action = useReturn({ ...loan, endedOn, onReturned: onDone });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -105,9 +122,12 @@ export const heldLoan = (loan: Loan): HeldKey => `loan:${loan.id}`;
  */
 export function LoanMenu({
   loan,
+  name = loan.book.title,
   disabled,
 }: {
   loan: Loan;
+  /** What the buttons call the book, if its title is not enough. */
+  name?: string;
   disabled?: boolean;
 }) {
   const { t } = useTranslation("loans");
@@ -118,6 +138,25 @@ export function LoanMenu({
   const onOpenChange = (open: boolean) => {
     if (!open) setDialog(undefined);
   };
+  const trigger = useRef<HTMLButtonElement>(null);
+  const isReturned = useRef(false);
+  // The row of a loan returned on another day goes at once, and the menu with
+  // it, which has the focus back from the window or is about to get it.
+  useLayoutEffect(
+    () => () => {
+      const row = trigger.current?.closest("li, tr");
+      if (!row || !isReturned.current) return;
+      const focused = document.activeElement;
+      const isElsewhere =
+        focused !== document.body &&
+        !row.contains(focused) &&
+        !focused?.closest("[role=dialog]");
+      if (isElsewhere) return;
+      const beside = controlBeside(row);
+      queueMicrotask(() => beside?.focus({ preventScroll: true }));
+    },
+    [],
+  );
   const asksBack = loan.direction === "lent" && !loan.endedOn;
   const reminder = t("reminder.text", {
     name: loan.contact.name,
@@ -153,9 +192,10 @@ export function LoanMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={t("menu.label", { title: loan.book.title })}
+          ref={trigger}
+          aria-label={t("menu.label", { title: name })}
           disabled={disabled}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-60 md:size-9"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>
@@ -182,7 +222,11 @@ export function LoanMenu({
         <ReturnDialog
           loanId={async () => loan.id}
           startedOn={loan.startedOn}
-          book={loan.book.title}
+          book={name}
+          direction={loan.direction}
+          onReturned={() => {
+            isReturned.current = true;
+          }}
           who={
             loan.direction === "lent"
               ? t("lentToName", { name: loan.contact.name })
@@ -244,7 +288,7 @@ function ReminderDialog({
             rows={4}
             value={text}
             onFocus={(event) => event.currentTarget.select()}
-            className="resize-none rounded-lg border border-border bg-ground px-3 py-2 text-ink text-sm"
+            className="resize-none rounded-lg border border-border bg-raised px-3 py-2 text-ink text-sm"
           />
         </div>
       </DialogContent>

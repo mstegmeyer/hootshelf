@@ -262,7 +262,7 @@ function NewLinkDialog({
         </p>
         <DialogFooter>
           <Button
-            variant="dangerSolid"
+            variant="danger"
             onClick={() => {
               onConfirm();
               onClose();

@@ -2,11 +2,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Copy, TriangleAlert } from "lucide-react";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/toast";
-import { useDocumentTitle } from "../../lib/document-title";
 import { sessionQuery } from "../../lib/session";
+import { useSettingsTitle } from "../settings/settings-title";
 import { Assistants } from "./assistants";
 import { EReaders } from "./e-readers";
 import {
@@ -68,7 +67,7 @@ function PhoneApp() {
             readOnly
             value={origin}
             onFocus={(event) => event.currentTarget.select()}
-            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-ground px-3 py-2 font-mono text-ink text-sm"
+            className="field-sizing-content min-h-10 min-w-0 flex-1 resize-none break-all rounded-lg border border-border bg-raised px-3 py-2 font-mono text-ink text-sm"
           />
           <Button variant="secondary" onClick={copy} className="shrink-0">
             <Copy aria-hidden size={16} />
@@ -119,15 +118,12 @@ function PhoneApp() {
 
 export function AppsPage() {
   const { t } = useTranslation("settings");
-  useDocumentTitle(t("pages.apps.title"));
+  useSettingsTitle(t("pages.devices.title"));
   return (
     <>
-      <PageHeader title={t("pages.apps.title")} />
-      <div className="flex flex-col gap-5">
-        <PhoneApp />
-        <EReaders />
-        <Assistants />
-      </div>
+      <PhoneApp />
+      <EReaders />
+      <Assistants />
     </>
   );
 }

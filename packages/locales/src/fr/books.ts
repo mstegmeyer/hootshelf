@@ -157,6 +157,10 @@ export default {
     missingOf: "Fichier manquant de « {{title}} »",
     isBack:
       "Le fichier de « {{title}} » est conservé, car il se trouve de nouveau dans le dossier de la bibliothèque.",
+    folderAway:
+      "Le dossier des e-books est inaccessible pour le moment, rien n’a donc été retiré.",
+    audiobookFolderAway:
+      "Le dossier des livres audio est inaccessible pour le moment, rien n’a donc été retiré.",
     protected:
       "Protégé contre la copie : le titre, les auteurs et la couverture n’y sont pas inscrits.",
     uploading: "Envoi en cours…",

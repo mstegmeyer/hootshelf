@@ -8,6 +8,7 @@ import { type HeldKey, useHeld, useHeldDeletions } from "../../lib/held";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { lastLibraryFilters } from "../library/return-to-library";
+import { joinWaiting } from "./hold-together";
 import {
   type BookDetail,
   bookQuery,
@@ -18,7 +19,6 @@ import {
 } from "./queries";
 import {
   heldBook,
-  heldContents,
   heldCopy,
   heldFile,
   lastToGo,
@@ -30,6 +30,8 @@ import {
 
 const isCopyLent = (error: Error): error is ApiError =>
   error instanceof ApiError && error.code === "copy_lent";
+const isFolderAway = (error: Error) =>
+  error instanceof ApiError && error.code === "folder_unavailable";
 
 /** What there is to say about books that could not go. */
 export function useRemovalTexts() {
@@ -52,34 +54,22 @@ export function useRemovalTexts() {
   };
 }
 
-/** The books held last, to which the next ones are added while they wait. */
-let heldTogether: Removable[] = [];
-
 /**
  * Removes books from the library in a while, until when that can be undone.
- * Only for books about which `needsQuestion` has none. Books that wait already
- * join them, because there is only one message to undo from.
+ * Only for books about which `needsQuestion` has none.
  */
 export function useHoldBooks() {
   const { t } = useTranslation(["books", "library"]);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { hold, undo } = useHeld();
-  const { keys, sending } = useHeldDeletions();
+  const { hold } = useHeld();
+  const deletions = useHeldDeletions();
   const texts = useRemovalTexts();
   return (removed: Removable[]) => {
-    const added = removed.filter(({ id }) => !keys().has(heldBook(id)));
-    if (added.length === 0) return;
-    const waiting = heldTogether.filter(
-      ({ id }) => keys().has(heldBook(id)) && !sending().has(heldBook(id)),
-    );
-    const books = [...waiting, ...added];
-    heldTogether = books;
+    const books = joinWaiting(deletions, removed);
+    if (books.length === 0) return;
     const only = books.length === 1 ? books[0] : undefined;
     const count = books.length;
-    for (const { id } of waiting) undo(heldBook(id));
-    // They go with their book, and have to come back with it.
-    for (const key of added.flatMap(heldContents)) undo(key);
     hold({
       keys: books.map((book) => heldBook(book.id)),
       name: only?.title ?? t("library:books", { count }),
@@ -178,6 +168,7 @@ export function useHoldContents(book: BookDetail) {
     removeCopy: (copy: CopyDetail) =>
       hold({
         keys: [heldCopy(copy.id)],
+        within: heldBook(book.id),
         name: t("copies.copyOf", { title: book.title }),
         send: async (init) =>
           gone(
@@ -197,6 +188,7 @@ export function useHoldContents(book: BookDetail) {
     removeMissingFile: (file: FileDetail) =>
       hold({
         keys: [heldFile(file.id)],
+        within: heldBook(book.id),
         name: t("ebook.missingOf", { title: book.title }),
         send: async (init) => {
           const { removed, ...left } = await removeFile(
@@ -209,6 +201,12 @@ export function useHoldContents(book: BookDetail) {
           else toast({ message: t("ebook.isBack", { title: book.title }) });
         },
         refresh,
+        errorMessage: (error) => {
+          if (!isFolderAway(error)) return errorMessage(error);
+          return file.format === "audio"
+            ? t("ebook.audiobookFolderAway")
+            : t("ebook.folderAway");
+        },
       }),
   };
 }

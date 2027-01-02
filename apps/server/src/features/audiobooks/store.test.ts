@@ -347,6 +347,29 @@ describe("adding an audiobook", () => {
     expect(await remove()).toMatchObject({ removed: true, bookKept: false });
   });
 
+  it("keeps the entry of a missing audiobook while the folder is away", async () => {
+    const { call, addTwoFiles, inImport, imported, audiobookDir } =
+      await setup();
+    const { id, files } = (await addTwoFiles()).body;
+    inImport("book.m4b", "Spike Book.m4b");
+    const other = await call("/books", "POST", {
+      title: "Spike Book",
+      authors: ["Ada Author"],
+      upload: await imported("Spike Book.m4b"),
+    });
+    const remove = () => call(`/files/${files[0]?.id}?missing=true`, "DELETE");
+
+    renameSync(audiobookDir, `${audiobookDir}.away`);
+    mkdirSync(join(audiobookDir, "_uploads"), { recursive: true });
+    const refused = await remove();
+    expect(refused.status).toBe(503);
+    expect(refused.body.error.code).toBe("folder_unavailable");
+    expect((await call(`/books/${id}`)).body.files).toHaveLength(1);
+
+    await call(`/files/${other.body.files[0]?.id}`, "DELETE");
+    expect((await remove()).body).toMatchObject({ removed: true });
+  });
+
   it("refuses a track that is already in the library", async () => {
     const { call, addTwoFiles, twoFiles, audioPath, imported } = await setup();
     const first = await addTwoFiles();

@@ -9,11 +9,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { fetchBook } from "../books/queries";
 import { useClearStatus, useDropClearing } from "./clear-status";
 import { formatsOf, useFormatQuestion } from "./format-question";
-import { keepMoves } from "./open-moves";
+import { awaitMoves } from "./open-moves";
 import { type CurrentReading, type MyReading, refreshReading } from "./queries";
 import { useReviewDialog } from "./review";
 import { useSendRemoved } from "./use-logged";
@@ -68,6 +69,7 @@ export function useConfirmFinished() {
     before: Before,
     finished: MyReading["current"],
     format: ReadFormat | null,
+    refusal?: string,
   ) => {
     const plan = undoFinish(before);
     const offer =
@@ -79,7 +81,9 @@ export function useConfirmFinished() {
         : undefined;
     const message = t("finishedToast.marked", { title: book.title });
     toast({
-      message,
+      message: refusal
+        ? t("finishedToast.markedOnly", { title: book.title, reason: refusal })
+        : message,
       undo: offer,
       actions: finished
         ? [
@@ -110,11 +114,14 @@ export function useConfirmFinished() {
     book,
     before,
     state,
+    refusal,
   }: {
     book: FinishedBook;
     before: Before;
     /** What the finish answered with. */
     state: MyReading;
+    /** Why a change that came with the finish was not saved. */
+    refusal?: string;
   }) => {
     const { current, borrowedFrom } = state;
     // A book that was read already only had its date changed.
@@ -130,12 +137,12 @@ export function useConfirmFinished() {
           book: details,
           readingId: current.id,
           borrowedFrom,
-          onClose: (format) => confirm(book, before, current, format),
+          onClose: (format) => confirm(book, before, current, format, refusal),
         });
         return;
       }
     }
-    confirm(book, before, current, current?.format ?? null);
+    confirm(book, before, current, current?.format ?? null, refusal);
   };
 }
 
@@ -149,13 +156,13 @@ export function useFinish() {
   return useMutation({
     mutationFn: async ({ book }: { book: FinishedBook; before: Before }) => {
       dropClearing(book.id);
-      await keepMoves(book.id);
-      await sendRemoved(book.id);
+      await whileHere(awaitMoves(book.id));
+      await whileHere(sendRemoved(book.id));
       return unwrap(
-        api.reading.books[":bookId"].finish.$post({
-          param: { bookId: book.id },
-          json: { date: todayIso() },
-        }),
+        api.reading.books[":bookId"].finish.$post(
+          { param: { bookId: book.id }, json: { date: todayIso() } },
+          outlivesPage,
+        ),
       );
     },
     onSuccess: (state, { book, before }) => {

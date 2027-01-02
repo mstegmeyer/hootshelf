@@ -28,7 +28,7 @@ export { closeMatches, closeWordsIn } from "./close-match.ts";
 export { coverColorIndex } from "./cover-color.ts";
 export { coverFit, squareCoverRatio } from "./cover-fit.ts";
 export { coverTitleScale, minCoverTitleScale } from "./cover-title.ts";
-export { coverTone, coverTones, toneOf } from "./cover-tone.ts";
+export { contrast, coverTone, coverTones, toneOf } from "./cover-tone.ts";
 export {
   daysBetween,
   fromIsoDate,
@@ -68,10 +68,14 @@ export {
   type GoalTarget,
   goalPace,
   goalProgress,
+  goalRate,
   goalTarget,
   isLeapYear,
   plannedCount,
+  steppedGoal,
+  suggestedGoal,
 } from "./goal.ts";
+export { type GoalMeaning, goalMeaning } from "./goal-meaning.ts";
 export { createHeldStore, type Held } from "./held.ts";
 export {
   type HighlightColour,
@@ -111,6 +115,7 @@ export {
   minSearchLetters,
   searchWords,
 } from "./line-search.ts";
+export { latestListened } from "./listened.ts";
 export { type ListeningChart, listeningChart } from "./listening.ts";
 export { isOverdue, loanChanges } from "./loans.ts";
 export {
@@ -260,6 +265,7 @@ export {
   sleepRange,
   typedSleepMinutes,
 } from "./sleep-timer.ts";
+export { bookThickness, spineSize } from "./spine.ts";
 export {
   type Notice,
   type Software,

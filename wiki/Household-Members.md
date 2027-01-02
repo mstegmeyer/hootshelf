@@ -1,10 +1,10 @@
 # Household members
 
 The first person to open a new instance creates the admin account. After that
-there is no public sign-up: an admin adds everyone else on the Users page
-("Add user"), and the page shows the sign-in details to send them once. The
-password is not kept anywhere, so each person can change it under Account, in
-the web app **Settings → Account**.
+there is no public sign-up: an admin adds everyone else under
+**Settings → Household** ("Add someone"), and the page shows the sign-in details to send them once. The
+password is not kept anywhere, so each person can change it in the
+web app under **Settings → You**.
 
 Everything in the library is shared by the household: books, copies, places
 and loans. Reading status, progress and statistics are kept per person, but they
@@ -13,16 +13,17 @@ and notes, and your statistics.
 
 ## What only admins can do
 
-In the web app, admins also find **Users** (which has the switch for whether
-people without an account can open wishlists, see
-[Sharing your wishlist](Wishlist.md#sharing-your-wishlist)), **Book catalogues**
-(see [Book catalogues and covers](Book-Catalogues-and-Covers.md)),
-**Files & folders** (see [Files and folders](Files-and-Folders.md)) and, on the
-**Import & export** page, **Import e-books** (see
-[E-books](E-books.md#importing-many-e-books-at-once)) and **Import audiobooks**
-(see [Audiobooks](Audiobooks.md#importing-many-audiobooks-at-once)) under
-**Settings**. The phone apps have **Users** under **More**. On the Users page,
-an admin can
+In the web app, admins also find, under **Settings**, the tabs **Household**
+(which has the switch for whether people without an account can open wishlists,
+see [Sharing your wishlist](Wishlist.md#sharing-your-wishlist)) and
+**Catalogues** (see
+[Book catalogues and covers](Book-Catalogues-and-Covers.md)), and on the
+**Files** tab how files are named (see
+[Files and folders](Files-and-Folders.md)) and the import of
+[e-books](E-books.md#importing-many-e-books-at-once) and
+[audiobooks](Audiobooks.md#importing-many-audiobooks-at-once) from the server's
+folders. The phone apps have **Users** under **More**. There, and under
+**Household**, an admin can
 
 - add a user,
 - reset a user's password (that person is signed out on all devices; their
@@ -39,8 +40,8 @@ an admin can
 
 Your Hootshelf account exists only on your household's server, so the developer
 of the app can neither see nor delete it. To have it deleted, ask the person who
-manages your library: an admin opens **Users** (in the app under **More**, in the
-browser under **Settings**), chooses you and then **Remove user**. That deletes
+manages your library: an admin opens **Users** in the app under **More**, or
+**Settings → Household** in the browser,, chooses you and then **Remove user**. That deletes
 your account and your reading history at once. The books and copies you added
 stay in the library, since they belong to the household.
 
@@ -49,7 +50,7 @@ server and its data.
 
 ## Changing your password
 
-Changing your password under Account signs you out on your other devices. Your
+Changing your password signs you out on your other devices. Your
 [app passwords](E-readers-and-OPDS.md) and [API keys](Assistants-and-Scripts.md)
 keep working, so that e-readers, scripts and assistants stay connected. If
 someone else may have had access to your account, turn on **Also revoke app
@@ -58,7 +59,7 @@ ones for what you still use.
 
 ## Forgotten passwords
 
-An admin resets a forgotten password on the Users page. When no admin can sign
+An admin resets a forgotten password under **Settings → Household**. When no admin can sign
 in any more, whoever runs the server can set a new password there. In the
 folder of your `docker-compose.yml`:
 
@@ -67,7 +68,7 @@ docker compose exec hootshelf reset-password mara@example.com
 ```
 
 It prints a new password, shown only this once, and signs that person out on
-all devices. Sign in with it and change it under Account. This works for every
+all devices. Sign in with it and change it under **Settings → You**. This works for every
 account, not only for admins, and changes nothing else about it.
 
 The person's app passwords and API keys keep working, and the command says how

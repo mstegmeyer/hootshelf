@@ -102,11 +102,7 @@ export default {
     leaveLine: "Uit de wachtrij halen",
     offline:
       "Geen verbinding met de server. De regels worden bewaard en later verstuurd.",
-    shell: "“{{title}}” wordt getranscribeerd",
-    shellMore_one: "Nog {{formatted}} in de wachtrij",
-    shellMore_other: "Nog {{formatted}} in de wachtrij",
     done: "“{{title}}” is getranscribeerd",
-    failed: "Het transcriberen van “{{title}}” is afgebroken",
     upTo: "Getranscribeerd tot {{time}}. In dit deel kun je al zoeken.",
     made_one:
       "In de browser gemaakt op {{date}} met {{model}} · {{formatted}} regel",

@@ -7,9 +7,13 @@ type Undoable<T> = {
   /** Whether this result can be taken back; if not, only "done" shows. */
   canUndo?(result: T): boolean;
   undoMs?: number;
-  /** What happened, said at the bottom with "Undo" when the button is gone. */
-  gone?: string;
+  /**
+   * What happened, said at the bottom with "Undo" when the button is gone. As
+   * that replaces the message before, a function can say both and take both back.
+   */
+  gone?: string | ((undo: () => Promise<void>) => Gone);
 };
+type Gone = { message: string; undo(): Promise<unknown> };
 type NotUndoable = { [Key in keyof Undoable<never>]?: undefined };
 
 export type ActionOptions<T> = {
@@ -43,7 +47,7 @@ export function createButtonAction<T>(first: Given<T>) {
   const undoMs = first.undo && (first.undoMs ?? actionTimes.undo);
 
   const isFinal = (error: Error) => given.isFinal?.(error) ?? false;
-  const takeBack = (undo: () => Promise<void>) =>
+  const takeBack = (undo: Gone["undo"]) =>
     void undo().catch((error: Error) => {
       const retry = { label: given.retryLabel, onClick: () => takeBack(undo) };
       given.toast({
@@ -68,10 +72,13 @@ export function createButtonAction<T>(first: Given<T>) {
       }
     },
     left: (undo) => {
-      if (!given.gone || !undoMs) return;
+      const { gone } = given;
+      if (!gone || !undoMs) return;
+      const said =
+        typeof gone === "string" ? { message: gone, undo } : gone(undo);
       given.toast({
-        message: given.gone,
-        undo: { ms: undoMs, onClick: () => takeBack(undo) },
+        message: said.message,
+        undo: { ms: undoMs, onClick: () => takeBack(said.undo) },
       });
     },
     failedAway: (error) =>

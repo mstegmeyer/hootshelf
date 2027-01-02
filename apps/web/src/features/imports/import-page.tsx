@@ -86,6 +86,7 @@ export function ImportPage() {
   return (
     <>
       <BatchPage
+        kind="ebooks"
         title={t("title")}
         subtitle={t("subtitle")}
         empty={t("empty")}

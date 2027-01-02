@@ -41,6 +41,7 @@ import { ShareWishlistDialog } from "../wishlist/share-dialog";
 import { placeTranslate } from "./book-reading";
 import { useIsCleared } from "./clear-status";
 import { CurrentPlace } from "./current-place";
+import { PlaceNotSaved } from "./place-saver";
 import {
   abandonedQuery,
   currentQuery,
@@ -57,7 +58,7 @@ const tabs = ["reading", "want", "finished", "abandoned"] as const;
 type Tab = (typeof tabs)[number];
 
 const sectionTitle =
-  "font-semibold font-serif text-xl leading-[26px] max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
+  "font-serif text-section max-md:font-semibold max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
 const muted = "text-ink-muted text-sm leading-5";
 const textButton =
   "cursor-pointer font-semibold text-accent text-sm hover:text-accent-hover";
@@ -178,7 +179,7 @@ export function ReadingPage() {
         kind="switch"
         label={t("tabs.label")}
         className={cn("-mt-2 mb-4 grid grid-cols-4 md:hidden", untilSettled)}
-        itemClassName="h-11 px-1 text-[13px] leading-4"
+        itemClassName="px-1 text-[13px]"
         items={tabs.map((key) => ({ value: key, label: t(`tabs.${key}`) }))}
         value={tab}
         onChange={setTab}
@@ -349,6 +350,7 @@ function CurrentlyReading() {
                 <div className="mt-auto flex flex-col gap-2 pt-2.5 md:pt-3">
                   <CurrentPlace
                     book={item.book}
+                    readingId={item.id}
                     page={item.page}
                     time={item.time}
                   />
@@ -389,11 +391,13 @@ function CurrentlyReading() {
                             before: { status: "reading" },
                           },
                           {
-                            onError: (error) =>
+                            onError: (error) => {
+                              if (error instanceof PlaceNotSaved) return;
                               toast({
                                 message: errorMessage(error),
                                 tone: "error",
-                              }),
+                              });
+                            },
                           },
                         )
                       }
@@ -659,7 +663,7 @@ function FinishedSection() {
               setYear(value === "undated" ? value : Number(value));
               setExpanded(false);
             }}
-            className="h-[34px] rounded-full pr-2 pl-3.5 font-medium text-[13px]"
+            className="h-[34px] rounded-full font-medium text-[13px]"
           >
             {years.map((y) => (
               <option key={y} value={y}>

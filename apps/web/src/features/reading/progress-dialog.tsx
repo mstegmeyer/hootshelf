@@ -20,15 +20,16 @@ import { Field, FormError } from "../../components/ui/field";
 import { HeldRow } from "../../components/ui/held-row";
 import { Segmented } from "../../components/ui/segmented";
 import { TimeField } from "../../components/ui/time-field";
-import { api, unwrap } from "../../lib/api";
+import { ApiError, api, unwrap } from "../../lib/api";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { invalidateHeld, queryKeys } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { keepMoves } from "./open-moves";
-import type { Place } from "./place-saver";
+import { awaitMoves, giveUpFailed } from "./open-moves";
+import { type Place, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
-import { refreshReading } from "./queries";
+import { type CurrentReading, fetchMyReading, refreshReading } from "./queries";
 import { type ReachedTranslate, reachedText } from "./reached-text";
 import { useConfirmFinished } from "./use-finish";
 import { entryKeys, useLogged, useSendRemoved } from "./use-logged";
@@ -96,8 +97,9 @@ export function ProgressDialog({
   const [entriesOpen, setEntriesOpen] = useState(false);
   const [noted, setNoted] = useState(false);
 
-  const { hold } = useHeld();
+  const { hold, has } = useHeld();
   const sendRemoved = useSendRemoved();
+  const isRemoved = (id: string) => has(entryKeys(book.id, id)[0]);
   const summary = useRef<HTMLElement>(null);
   const newPage = typedPage ?? String(last.page ?? "");
   const newTime = typedTime === undefined ? last.time : typedTime;
@@ -127,33 +129,76 @@ export function ProgressDialog({
         invalidateHeld(queryClient, "reading", queryKeys.reading.book(book.id)),
     });
 
+  const reasonOf = (error: Error) =>
+    error instanceof ApiError && error.code === "ends_before_start"
+      ? t("refused.endsBeforeStart")
+      : errorMessage(error);
+
   const pageCount = book.pageCount ?? (Number(totalPages) || undefined);
   const save = useMutation({
     mutationFn: async (mode: "save" | "finish") => {
-      const finished = mode === "finish";
-      if (finished || (!inTime && finishesBook(Number(newPage), pageCount))) {
-        await keepMoves(book.id);
-        await sendRemoved(book.id);
+      // Its undo would be taken for one of what is saved here. A page that has
+      // failed is in the field here, as it was or corrected.
+      const last = await whileHere(
+        awaitMoves(book.id, { retries: mode === "finish" }),
+      ).catch((error) => {
+        // One that would not count leads to this dialog, so it is no hindrance.
+        if (!(error instanceof PlaceNotSaved) || error.reason) throw error;
+      });
+      // One that has only just arrived may stay the latest, which the note
+      // says first. Without an answer this place is saved all the same.
+      if (mode === "save" && start && !last && !outranked) {
+        const fresh = await whileHere(
+          fetchMyReading(book.id, AbortSignal.timeout(4000)).catch(() => null),
+        );
+        const entries = fresh?.current?.entries ?? [];
+        if (outrankedIn(entries.filter(({ id }) => !isRemoved(id)))) {
+          await refreshReading(queryClient);
+          return null;
+        }
+      }
+      const isLastPage = !inTime && finishesBook(Number(newPage), pageCount);
+      // The one on its way has finished the book, so this is about the day.
+      const finished = mode === "finish" || (last && isLastPage);
+      if (finished || isLastPage) {
+        await whileHere(sendRemoved(book.id));
       }
       const param = { bookId: book.id };
       const added = book.pageCount ? undefined : pageCount;
-      return unwrap(
+      const saving = unwrap(
         finished
-          ? api.reading.books[":bookId"].finish.$post({
-              param,
-              json: { date, pageCount: added },
-            })
-          : api.reading.books[":bookId"].progress.$post({
-              param,
-              json:
-                inTime && newTime !== null
-                  ? { date, time: newTime }
-                  : { date, page: Number(newPage), pageCount: added },
-            }),
+          ? api.reading.books[":bookId"].finish.$post(
+              { param, json: { date, pageCount: added } },
+              outlivesPage,
+            )
+          : api.reading.books[":bookId"].progress.$post(
+              {
+                param,
+                json: {
+                  date,
+                  // Without it, a book just finished takes no more places.
+                  readingId: last?.entry.readingId,
+                  ...(inTime && newTime !== null
+                    ? { time: newTime }
+                    : { page: Number(newPage), pageCount: added }),
+                },
+              },
+              outlivesPage,
+            ),
       );
+      try {
+        return { state: await saving };
+      } catch (error) {
+        if (!last) throw error;
+        // The book is read all the same, and the dialog goes with its bar.
+        return { state: last.state, refusal: reasonOf(error as Error) };
+      }
     },
-    onSuccess: async (state) => {
+    onSuccess: async (saved, mode) => {
       await refreshReading(queryClient);
+      if (!saved) return;
+      const { state, refusal } = saved;
+      if (mode === "save") giveUpFailed(book.id);
       onClose();
       // "I finished the book", or the last page, which finishes it too.
       if (state.current?.status === "read") {
@@ -161,6 +206,7 @@ export function ProgressDialog({
           book,
           before: { status: "reading" },
           state,
+          refusal,
         });
       }
     },
@@ -172,6 +218,9 @@ export function ProgressDialog({
   const beyondLastPage =
     !inTime && !!book.pageCount && newPage !== "" && reached > book.pageCount;
   const errorId = `${pageId}-error`;
+  // What is said beside the place is behind the dialog.
+  const failure =
+    save.error instanceof PlaceNotSaved ? save.error.reason : save.error;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -182,6 +231,16 @@ export function ProgressDialog({
   const since = reached - (last.page ?? 0);
   const beyondEnd = inTime && newTime !== null && newTime > duration;
   const unfilled = inTime && newTime === null;
+  const outrankedIn = (others: CurrentReading["entries"]) =>
+    outrankedBy(
+      others,
+      {
+        date,
+        page: inTime ? null : reached,
+        time: inTime ? newTime : null,
+      },
+      { pageCount: pageCount ?? null, duration },
+    );
   const timeReached = newTime ?? 0;
   // A lower page than one already logged that day saves, but does not count.
   const outranked =
@@ -189,15 +248,7 @@ export function ProgressDialog({
     !beyondLastPage &&
     date &&
     (inTime ? newTime !== null : newPage !== "")
-      ? outrankedBy(
-          logged,
-          {
-            date,
-            page: inTime ? null : reached,
-            time: inTime ? newTime : null,
-          },
-          { pageCount: pageCount ?? null, duration },
-        )
+      ? outrankedIn(logged)
       : undefined;
   // The note points at the list, so it opens it. It stays open when the note
   // goes, as that happens by removing an entry from it.
@@ -220,8 +271,8 @@ export function ProgressDialog({
               kind="choice"
               name={`${pageId}-unit`}
               label={t("progress.unit")}
-              className="grid grid-cols-2 md:rounded-[9px]"
-              itemClassName="flex h-11 items-center justify-center text-[13px] leading-4 md:h-8 md:rounded-md"
+              className="grid grid-cols-2"
+              itemClassName="flex items-center justify-center px-2 text-center"
               items={[
                 { value: "page", label: t("progress.unitPage") },
                 { value: "time", label: t("progress.unitTime") },
@@ -415,8 +466,8 @@ export function ProgressDialog({
           <FormError>
             {beyondEnd
               ? t("refused.beyondEnd", { total: format.length(duration) })
-              : save.error
-                ? errorMessage(save.error)
+              : failure
+                ? reasonOf(failure)
                 : undefined}
           </FormError>
           <DialogFooter>

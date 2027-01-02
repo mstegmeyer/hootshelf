@@ -167,6 +167,17 @@ test.describe("with reduced motion", () => {
     });
   });
 
+  test("a page fades and its cover stays with it", async ({ page }) => {
+    await setupAdmin(page);
+    await createBook(page, { title: "Stoner", copy: {} });
+    const { changes, errors } = await watchPages(page);
+    await page.goto("/library");
+    await bookLink(page, "Stoner").click();
+    await expect(heading(page, "Details")).toBeVisible();
+    await expect.poll(() => changes).toEqual([[pageFades]]);
+    expect(errors).toEqual([]);
+  });
+
   test("the ring of a button at work keeps turning", async ({ page }) => {
     await setupAdmin(page);
     const seen = await watchMotion(page);
@@ -614,4 +625,679 @@ test("a message takes a click while it is still arriving", async ({ page }) => {
   const dismiss = toasts(page).getByRole("button", { name: "Dismiss" });
   await dismiss.click();
   await expect(dismiss).toBeHidden();
+});
+
+const coverMoves = "::view-transition-group(book-cover) 370ms";
+const pageFades = `::view-transition-old(root) ${quick}ms`;
+
+/**
+ * Notes what each change of page animates from now on. The errors include the
+ * one of a change that the browser skips because two covers have the name.
+ */
+async function watchPages(page: Page) {
+  const changes: string[][] = [];
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.exposeFunction("notePage", (animated: string[]) => {
+    changes.push(animated);
+  });
+  await page.addInitScript(() => {
+    const noted = new WeakSet<Animation>();
+    const look = () => {
+      const started = document.getAnimations().filter((animation) => {
+        const { pseudoElement } = animation.effect as KeyframeEffect;
+        const isNew =
+          pseudoElement?.startsWith("::view-transition") &&
+          !noted.has(animation);
+        if (isNew) noted.add(animation);
+        return isNew;
+      });
+      if (started.length > 0) {
+        (
+          window as unknown as { notePage: (animated: string[]) => void }
+        ).notePage(
+          started.map(({ effect }) => {
+            const { pseudoElement } = effect as KeyframeEffect;
+            return `${pseudoElement} ${effect?.getTiming().duration}ms`;
+          }),
+        );
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return { changes, errors };
+}
+
+/** Stops the next change of page at its start; the returned function goes on. */
+async function holdPageChange(page: Page) {
+  const held = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const look = () => {
+          const running = document
+            .getAnimations()
+            .filter(({ effect }) =>
+              (effect as KeyframeEffect).pseudoElement?.startsWith(
+                "::view-transition",
+              ),
+            );
+          if (running.length === 0) return requestAnimationFrame(look);
+          for (const animation of running) {
+            animation.pause();
+            animation.currentTime = 0;
+          }
+          resolve();
+        };
+        look();
+      }),
+  );
+  return {
+    held,
+    goOn: () =>
+      page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.play();
+      }),
+  };
+}
+
+/** The covers that carry the name now, by which the browser moves one. */
+const travelling = (page: Page) =>
+  page.evaluate(
+    () =>
+      [...document.querySelectorAll("*")].filter(
+        (element) =>
+          getComputedStyle(element).viewTransitionName === "book-cover",
+      ).length,
+  );
+
+const bookLink = (page: Page, title: string) =>
+  page
+    .getByRole("list", { name: "Books" })
+    .getByRole("link", { name: new RegExp(title) });
+
+const heading = (page: Page, name: string) =>
+  page.getByRole("heading", { name, exact: true });
+
+/** Enough books for a list that scrolls. */
+async function fillLibrary(page: Page) {
+  for (let i = 1; i <= 24; i++) {
+    await createBook(page, {
+      title: `Book ${String(i).padStart(2, "0")}`,
+      authors: ["Ann Author"],
+      copy: {},
+    });
+  }
+}
+
+/** Lets the details of books wait until the returned function is called. */
+async function holdDetails(page: Page) {
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/api\/v1\/books\/[^/?]+$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  return answer.resolve;
+}
+
+for (const view of ["grid", "list"]) {
+  test(`a cover travels from the ${view} to its page and back`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(view === "list" && isMobile, "phones have the grid only");
+    await setupAdmin(page);
+    await fillLibrary(page);
+    const { changes, errors } = await watchPages(page);
+    await page.addInitScript(
+      (view) => localStorage.setItem("library.view", view),
+      view,
+    );
+    await page.goto("/library?sort=title");
+    await bookLink(page, "Book 12").scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => scrollY);
+    const answer = await holdDetails(page);
+    await bookLink(page, "Book 12").click();
+    await expect(heading(page, "Book 12")).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("Ann Author");
+    await expect.poll(() => changes).toHaveLength(1);
+    answer();
+    await expect(heading(page, "Details")).toBeVisible();
+    await standsStill(page);
+
+    await page.goBack();
+    await expect(bookLink(page, "Book 12")).toBeVisible();
+    await expect.poll(() => changes).toHaveLength(2);
+    await expect(page).toHaveURL(/\/library\?sort=title$/);
+    const now = await page.evaluate(() => scrollY);
+    expect(Math.abs(now - scrolled)).toBeLessThanOrEqual(2);
+
+    for (const animated of changes) {
+      expect(animated.filter((one) => one === coverMoves)).toHaveLength(1);
+      expect(animated).toContain(pageFades);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("details that arrive while the cover is on its way do not stop it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Stoner", copy: {} });
+  await page.goto("/library");
+  const answer = await holdDetails(page);
+  const { held, goOn } = await holdPageChange(page);
+  await bookLink(page, "Stoner").click();
+  await held;
+  answer();
+  await expect(heading(page, "Details")).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.matches(":active-view-transition"),
+    ),
+  ).toBe(true);
+  expect(await travelling(page)).toBe(1);
+  await goOn();
+  await standsStill(page);
+});
+
+test("a page takes clicks while a cover is still on its way there", async ({
+  page,
+  isMobile,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Stoner", copy: {} });
+  await page.goto("/library");
+  const there = await holdPageChange(page);
+  await bookLink(page, "Stoner").click();
+  await there.held;
+  const cover = page.getByRole("button", { name: "Choose cover" });
+  const { x, y } = await middle(cover);
+  await page.mouse.click(x, y);
+  const picker = page.getByRole("dialog", { name: "Choose cover" });
+  await expect(picker).toBeVisible();
+  await there.goOn();
+  await picker.getByRole("button", { name: "Close" }).click();
+  await standsStill(page);
+
+  const back = await holdPageChange(page);
+  await page.goBack();
+  await back.held;
+  // The cover stays on the page's sheet, behind what stands around it.
+  const cutOff = await page.evaluate(() => {
+    const { clipPath } = getComputedStyle(
+      document.documentElement,
+      "::view-transition",
+    );
+    return (clipPath.match(/[\d.]+/g) ?? []).map(Number);
+  });
+  const bar = await page
+    .getByRole("navigation", { name: "Main" })
+    .evaluate((bar) => innerHeight - bar.getBoundingClientRect().top);
+  expect(cutOff).toEqual(isMobile ? [0, 0, bar] : [10, 10, 10, 244]);
+  const other = await middle(bookLink(page, "Dune"));
+  await page.mouse.click(other.x, other.y);
+  await expect(heading(page, "Dune")).toBeVisible();
+});
+
+test("a cover travels only from and to a place in sight", async ({ page }) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  const { changes, errors } = await watchPages(page);
+  await page.goto("/library");
+  await bookLink(page, "Book 01").click();
+  await expect(heading(page, "Details")).toBeVisible();
+  await expect.poll(() => changes.at(-1)).toContain(coverMoves);
+  await standsStill(page);
+
+  // Not back, so the list starts at its top.
+  await page.keyboard.press("/");
+  await expect(bookLink(page, "Book 24")).toBeVisible();
+  await expect.poll(() => changes).toHaveLength(2);
+  expect(changes[1]).not.toContain(coverMoves);
+  expect(await travelling(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("one cover travels when its book is there twice", async ({ page }) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Stoner", copy: {} });
+  const { changes, errors } = await watchPages(page);
+  await page.goto("/library");
+  await bookLink(page, "Stoner").evaluate((link) => {
+    const card = link.closest("li") as Element;
+    card.before(card.cloneNode(true));
+  });
+  const second = bookLink(page, "Stoner").last();
+  const { x: left } = await middle(second);
+  const { held } = await holdPageChange(page);
+  await second.click();
+  await held;
+  await expect.poll(() => changes.at(-1)).toContain(coverMoves);
+  const cover = await page.evaluate(() => {
+    const { transform, width } = getComputedStyle(
+      document.documentElement,
+      "::view-transition-group(book-cover)",
+    );
+    return new DOMMatrix(transform).e + Number.parseFloat(width) / 2;
+  });
+  expect(Math.abs(cover - left)).toBeLessThan(3);
+  expect(errors).toEqual([]);
+});
+
+test("a window that closes with its page does not stay on the next one", async ({
+  page,
+}) => {
+  await stopClock(page, december);
+  await setupAdmin(page);
+  const { id } = await createBook(page, { title: "Stoner", copy: {} });
+  await finishBook(page.request, id, "2026-12-01");
+  await page.goto("/statistics");
+  await page.getByRole("button", { name: "December: 1 book" }).click();
+  await standsStill(page);
+  const leaving = await holdLeaving(page);
+  await page.getByRole("dialog").getByRole("link", { name: "Stoner" }).click();
+  await expect(heading(page, "Stoner")).toBeVisible();
+  await expect(leaving).toHaveCount(0);
+});
+
+test("a click into a change of page that has just begun is no error", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await createBook(page, { title: "Dune", copy: {} });
+  await createBook(page, { title: "Stoner", copy: {} });
+  const { errors } = await watchPages(page);
+  await page.goto("/library");
+  // The code of the book page is loaded by the second time.
+  for (const wait of [0, 0, 4, 8, 12]) {
+    await expect(bookLink(page, "Dune")).toBeVisible();
+    await standsStill(page);
+    await page.evaluate(async (wait) => {
+      const [stoner, dune] = document.querySelectorAll<HTMLElement>(
+        '[aria-label="Books"] a',
+      );
+      dune?.click();
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      stoner?.click();
+    }, wait);
+    // The first book once the list, and with it the second click, is gone.
+    await expect(
+      page.getByRole("heading", { name: /^(Dune|Stoner)$/ }),
+    ).toBeVisible();
+    await standsStill(page);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Library" })
+      .click();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a page that the browser has moved in does not fade as well", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  const { changes } = await watchPages(page);
+  await page.goto("/library");
+  await page.getByRole("link", { name: "Loans" }).click();
+  await expect(heading(page, "Loans")).toBeVisible();
+  await expect.poll(() => changes).toEqual([[pageFades]]);
+  await standsStill(page);
+  await page.evaluate(() =>
+    Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", {
+      get: () => true,
+    }),
+  );
+  await page.goBack();
+  await expect(heading(page, "Library")).toBeVisible();
+  // As long as a fade would take to be seen.
+  await page.waitForTimeout(2 * quick);
+  expect(changes).toHaveLength(1);
+});
+
+/** What a book in the library's list does, by its title. */
+type Settling = {
+  title: string;
+  changes: string;
+  ms: number;
+  easing: string;
+};
+
+/** Notes each movement and fade of the library's books from now on. */
+async function watchBooks(page: Page) {
+  const seen: Settling[] = [];
+  await page.exposeFunction("noteBook", (book: Settling) => {
+    seen.push(book);
+  });
+  await page.addInitScript(() => {
+    const noted = new WeakSet<Animation>();
+    const look = () => {
+      for (const animation of document.getAnimations()) {
+        const { target } = animation.effect as KeyframeEffect;
+        if (noted.has(animation) || !target?.matches("[data-settles]"))
+          continue;
+        noted.add(animation);
+        const [frame = {}] = (
+          animation.effect as KeyframeEffect
+        ).getKeyframes();
+        (window as unknown as { noteBook: (book: Settling) => void }).noteBook({
+          title: /Book \d+/.exec(target.textContent ?? "")?.[0] ?? "",
+          changes: "translate" in frame ? "place" : "opacity",
+          ms: Number(animation.effect?.getTiming().duration),
+          easing: animation.effect?.getTiming().easing ?? "",
+        });
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  return seen;
+}
+
+const titles = (seen: Settling[], changes: string) =>
+  seen
+    .filter((book) => book.changes === changes)
+    .map(({ title }) => title)
+    .sort();
+
+/** Stops the next movement of the books after `ms`; the returned function goes on. */
+async function holdBooks(page: Page, ms = 0) {
+  const held = page.evaluate(
+    (ms) =>
+      new Promise<void>((resolve) => {
+        const before = new Set(document.getAnimations());
+        const look = () => {
+          const started = document
+            .getAnimations()
+            .filter((animation) => !before.has(animation))
+            .filter(({ effect }) =>
+              (effect as KeyframeEffect).target?.matches("[data-settles]"),
+            );
+          if (started.length === 0) return requestAnimationFrame(look);
+          for (const animation of started) {
+            animation.pause();
+            const end = Number(animation.effect?.getTiming().duration);
+            animation.currentTime = Math.min(ms, end - 1);
+          }
+          resolve();
+        };
+        look();
+      }),
+    ms,
+  );
+  return {
+    held,
+    goOn: () =>
+      page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.play();
+      }),
+  };
+}
+
+/** Where the books are on the screen, by title. */
+const placesOf = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('[aria-label="Books"] [data-settles]')].map(
+        (book) => {
+          const { left, top } = book.getBoundingClientRect();
+          return [/Book \d+/.exec(book.textContent ?? "")?.[0], { left, top }];
+        },
+      ),
+    ),
+  );
+
+/** That those of `now` are where they were `before`, to the pixel. */
+function expectSamePlaces(
+  now: Awaited<ReturnType<typeof placesOf>>,
+  before: Awaited<ReturnType<typeof placesOf>>,
+  ...books: string[]
+) {
+  for (const title of books) {
+    const [from, to] = [before[title], now[title]];
+    expect(from, title).toBeDefined();
+    expect(Math.abs((to?.left ?? 0) - (from?.left ?? 0)), title).toBeLessThan(
+      1,
+    );
+    expect(Math.abs((to?.top ?? 0) - (from?.top ?? 0)), title).toBeLessThan(1);
+  }
+}
+
+const search = (page: Page, text: string) =>
+  page.getByRole("searchbox").fill(text);
+
+const shownBooks = (page: Page) =>
+  page.getByRole("list", { name: "Books" }).getByRole("listitem");
+
+for (const view of ["grid", "list"]) {
+  test(`books that stay in the ${view} move from where they were`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(view === "list" && isMobile, "phones have the grid only");
+    await setupAdmin(page);
+    await fillLibrary(page);
+    const seen = await watchBooks(page);
+    await page.addInitScript(
+      (view) => localStorage.setItem("library.view", view),
+      view,
+    );
+    await page.goto("/library?sort=title");
+    await expect(shownBooks(page)).toHaveCount(24);
+    const before = await placesOf(page);
+    const { held, goOn } = await holdBooks(page);
+    await search(page, "Book 1");
+    await held;
+    await expect(shownBooks(page)).toHaveCount(10);
+    expectSamePlaces(await placesOf(page), before, "Book 10", "Book 12");
+    // Those that leave are only a picture any more.
+    await expect(page.locator("[data-settles]")).not.toHaveCount(10);
+    await goOn();
+    await standsStill(page);
+    await expect(page.locator("[data-settles]")).toHaveCount(10);
+
+    expect(titles(seen, "place")).toContain("Book 12");
+    expect(titles(seen, "place")).not.toContain("Book 01");
+    expect(titles(seen, "opacity")).toContain("Book 01");
+    expect(titles(seen, "opacity")).not.toContain("Book 12");
+    for (const { changes, ms, easing } of seen) {
+      expect(ms).toBe(changes === "place" ? 520 : quick);
+      if (changes === "place") expect(easing).toMatch(/^linear\(/);
+    }
+
+    seen.length = 0;
+    await search(page, "");
+    await expect(shownBooks(page)).toHaveCount(24);
+    await standsStill(page);
+    expect(titles(seen, "place")).toContain("Book 12");
+    expect(titles(seen, "opacity")).toContain("Book 01");
+  });
+}
+
+test("a newer filter takes the books over from where they are", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  await page.goto("/library?sort=title");
+  await expect(shownBooks(page)).toHaveCount(24);
+  const first = await holdBooks(page, 120);
+  await search(page, "Book 1");
+  await first.held;
+  const onTheWay = await placesOf(page);
+  const fading = await page
+    .locator("[data-settles]", { hasText: "Book 02" })
+    .evaluate((book) => Number(getComputedStyle(book).opacity));
+  expect(fading).toBeGreaterThan(0);
+  expect(fading).toBeLessThan(1);
+
+  const second = await holdBooks(page);
+  await search(page, "Book");
+  await second.held;
+  await expect(shownBooks(page)).toHaveCount(24);
+  expectSamePlaces(await placesOf(page), onTheWay, "Book 10", "Book 12");
+  const back = page.locator("[data-settles]", { hasText: "Book 02" });
+  await expect(back).toHaveCount(1);
+  expect(
+    await back.evaluate((book) => Number(getComputedStyle(book).opacity)),
+  ).toBeCloseTo(fading, 1);
+  await second.goOn();
+  await standsStill(page);
+});
+
+test("a book that fits every letter typed stays in sight", async ({ page }) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  await createBook(page, { title: "Atlas", copy: {} });
+  const seen = await watchBooks(page);
+  await page.goto("/library?sort=title");
+  await expect(shownBooks(page)).toHaveCount(25);
+  await shownBooks(page)
+    .filter({ hasText: "Book 12" })
+    .evaluate((book) => {
+      const look = () => {
+        if (!book.isConnected) document.body.dataset.wasGone = "";
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const asked: string[] = [];
+  await page.route(/\/api\/v1\/books\?/, async (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.continue();
+  });
+  // Slower than the field waits, so that each letter asks.
+  await page
+    .getByRole("searchbox")
+    .pressSequentially("Book 12", { delay: 400 });
+  await expect(shownBooks(page)).toHaveText([/Book 12/]);
+  await standsStill(page);
+  expect(asked).toContain("Bo");
+  expect(titles(seen, "opacity")).not.toContain("Book 12");
+  await expect(page.locator("[data-was-gone]")).toHaveCount(0);
+});
+
+test("a book that leaves does not take the click for what is under it", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  await page.goto("/library?sort=title");
+  await expect(shownBooks(page)).toHaveCount(24);
+  // The card above the books would leave a phone no room for them.
+  await page
+    .getByRole("region", { name: "Get started" })
+    .getByRole("button", { name: "Hide" })
+    .click();
+  const { held } = await holdBooks(page);
+  await search(page, "Zauberberg");
+  await held;
+  const { x, y } = await middle(
+    page.getByRole("link", { name: "Clear search and filters" }),
+  );
+  const over = await page.locator("[data-settles]").evaluateAll(
+    (books, { x, y }) =>
+      books.filter((book) => {
+        const { left, top, right, bottom } = book.getBoundingClientRect();
+        return left < x && x < right && top < y && y < bottom;
+      }).length,
+    { x, y },
+  );
+  expect(over).toBe(1);
+  await page.mouse.click(x, y);
+  await expect(shownBooks(page)).toHaveCount(24);
+});
+
+test("a removed book leaves like one that a filter leaves out", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  const seen = await watchBooks(page);
+  await page.goto("/library?sort=title");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Book 01" }).check();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(shownBooks(page)).toHaveCount(23);
+  await standsStill(page);
+  expect(titles(seen, "opacity")).toEqual(["Book 01"]);
+  expect(titles(seen, "place")).toContain("Book 02");
+
+  seen.length = 0;
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(shownBooks(page)).toHaveCount(24);
+  await standsStill(page);
+  expect(titles(seen, "opacity")).toEqual(["Book 01"]);
+  expect(titles(seen, "place")).toContain("Book 02");
+});
+
+test("books stand still when the library opens and when more of them load", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  for (let i = 25; i <= 45; i++)
+    await createBook(page, { title: `Book ${i}`, copy: {} });
+  const seen = await watchBooks(page);
+  await page.goto("/library?sort=title");
+  await expect(page.getByText("30 of 45 shown")).toBeVisible();
+  await expect(async () => {
+    await shownBooks(page).last().scrollIntoViewIfNeeded();
+    await expect(page.getByText("45 of 45 shown")).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass();
+  await bookLink(page, "Book 40").click();
+  await expect(heading(page, "Details")).toBeVisible();
+  await page.goBack();
+  await expect(bookLink(page, "Book 40")).toBeInViewport();
+  await standsStill(page);
+
+  await page.getByRole("link", { name: "Loans" }).click();
+  await expect(heading(page, "Loans")).toBeVisible();
+  await page.evaluate(() => history.pushState({}, "", "/library?q=Book+1"));
+  await page.evaluate(() => dispatchEvent(new PopStateEvent("popstate")));
+  await expect(shownBooks(page)).toHaveCount(10);
+  await standsStill(page);
+  expect(seen).toEqual([]);
+});
+
+test("a filter leaves the page where it has been scrolled to", async ({
+  page,
+}) => {
+  await setupAdmin(page);
+  await fillLibrary(page);
+  await page.goto("/library?sort=title");
+  await expect(shownBooks(page)).toHaveCount(24);
+  await page.getByRole("searchbox").focus();
+  await page.evaluate(() => scrollTo(0, 40));
+  await page.keyboard.type("Book");
+  await expect(page).toHaveURL(/q=Book/);
+  await expect(page.getByText("24 of 24 books")).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(40);
+});
+
+test.describe("with reduced motion, in the library", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("books change places at once and fade", async ({ page }) => {
+    await setupAdmin(page);
+    await fillLibrary(page);
+    const seen = await watchBooks(page);
+    await page.goto("/library?sort=title");
+    await expect(shownBooks(page)).toHaveCount(24);
+    await search(page, "Book 1");
+    await expect(shownBooks(page)).toHaveCount(10);
+    await standsStill(page);
+    expect(titles(seen, "opacity")).toContain("Book 01");
+    for (const { changes, ms } of seen) {
+      if (changes === "place") expect(ms).toBeLessThanOrEqual(1);
+      else expect(ms).toBe(quick);
+    }
+  });
 });

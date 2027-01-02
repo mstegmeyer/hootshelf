@@ -40,6 +40,7 @@ import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useFormat } from "../../lib/format";
 import { useHeld } from "../../lib/held";
+import { outlivesPage, whileHere } from "../../lib/page-left";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { coverColor } from "../books/book-cover";
 import type { BookDetail } from "../books/queries";
@@ -57,7 +58,8 @@ import {
 import { CurrentPlace } from "./current-place";
 import { DateDialog } from "./date-dialog";
 import { EditButton } from "./edit-button";
-import { keepMoves } from "./open-moves";
+import { awaitMoves } from "./open-moves";
+import { type Entry, PlaceNotSaved } from "./place-saver";
 import { ProgressBar } from "./progress-bar";
 import {
   type CurrentReading,
@@ -109,10 +111,10 @@ export function YourReading({ book }: { book: BookDetail }) {
 
   const putStatus = (status: Exclude<Status, "read">, ifCurrent?: Seen) =>
     unwrap(
-      api.reading.books[":bookId"].$put({
-        param,
-        json: { status, date: todayIso(), ifCurrent },
-      }),
+      api.reading.books[":bookId"].$put(
+        { param, json: { status, date: todayIso(), ifCurrent } },
+        outlivesPage,
+      ),
     );
 
   const putStartDate = (date: string | null) =>
@@ -126,27 +128,30 @@ export function YourReading({ book }: { book: BookDetail }) {
   /**
    * Turns the read-through that was seen into `status`, as if it had never
    * been the other one: `putStatus` alone could start a new one beside it.
-   * For whoever clears a status and then picks another, and for an undo.
+   * For whoever clears a status and then picks another, and for an undo. One
+   * `justFinished` keeps its review when it is only wanted from now on.
    */
   const correctStatus = async (
     { id, status: seen, startedOn }: Seen & Pick<CurrentReading, "startedOn">,
     status: Exclude<Status, "read">,
+    { justFinished = false } = {},
   ) => {
     const isBeingRead: Seen = { id, status: "reading" };
     if (seen === "read") {
+      const keepsReview = status !== "want" || justFinished;
       const reopened = await unwrap(
         api.reading.books[":bookId"].reopen.$post({
           param,
           json: {
-            status: status === "want" ? "want" : "reading",
+            status: keepsReview ? "reading" : "want",
             ifCurrent: { id, status: seen },
           },
         }),
       );
-      if (status === "abandoned") return putStatus(status, isBeingRead);
-      return status === "reading" && startedOn === null
-        ? putStartDate(todayIso())
-        : reopened;
+      if (status === "reading") {
+        return startedOn === null ? putStartDate(todayIso()) : reopened;
+      }
+      return keepsReview ? putStatus(status, isBeingRead) : reopened;
     }
     if (seen === "abandoned" && status === "want") {
       await putStatus("reading", { id, status: seen });
@@ -156,6 +161,14 @@ export function YourReading({ book }: { book: BookDetail }) {
     }
     return putStatus(status, { id, status: seen });
   };
+
+  const logPage = (entry: Entry) =>
+    unwrap(
+      api.reading.books[":bookId"].progress.$post(
+        { param, json: entry },
+        outlivesPage,
+      ),
+    );
 
   /** Offers to take back giving up the book, as finishing one does. */
   const offerUndoAbandon = (
@@ -195,10 +208,13 @@ export function YourReading({ book }: { book: BookDetail }) {
       cleared: CurrentReading | null;
     }) => {
       const before = current;
-      await keepMoves(book.id);
-      const state = await (cleared
-        ? correctStatus(cleared, status)
+      const last = await whileHere(awaitMoves(book.id));
+      const seen = last?.state.current ?? cleared;
+      let state = await (seen
+        ? correctStatus(seen, status, { justFinished: last !== undefined })
         : putStatus(status));
+      // The page went with the finish, but is where the reader has been.
+      if (last) state = await logPage(last.entry);
       if (status === "abandoned") offerUndoAbandon(before, state.current);
     },
     onSuccess: () => refreshReading(queryClient),
@@ -212,6 +228,7 @@ export function YourReading({ book }: { book: BookDetail }) {
     return error && <QueryError error={error} onRetry={() => void refetch()} />;
   }
   const pending = change.isPending || finish.isPending;
+  const failure = change.error ?? finish.error;
   // A second change waits for nothing to be saving; the controls stay enabled
   // so that the keyboard focus stays on them.
   const choose = (status: Status, byFinished = false) => {
@@ -258,8 +275,8 @@ export function YourReading({ book }: { book: BookDetail }) {
       <Segmented
         kind="switch"
         label={t("book.status")}
-        className="grid grid-cols-4 md:rounded-[9px]"
-        itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-[11px] leading-[14px] md:rounded-md md:text-[13px] md:leading-4 lg:flex-row lg:gap-2"
+        className="grid grid-cols-4"
+        itemClassName="flex min-h-11 flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-center text-[11px] leading-[14px] md:text-[13px] md:leading-4 lg:flex-row lg:gap-2"
         items={statuses.map((status) => {
           const Icon = statusIcons[status];
           return {
@@ -281,11 +298,9 @@ export function YourReading({ book }: { book: BookDetail }) {
         onChange={choose}
       />
       <FormError>
-        {change.error
-          ? errorMessage(change.error)
-          : finish.error
-            ? errorMessage(finish.error)
-            : undefined}
+        {failure && !(failure instanceof PlaceNotSaved)
+          ? errorMessage(failure)
+          : undefined}
       </FormError>
       {current && (
         <HeldRow
@@ -339,7 +354,7 @@ function StatusMenu({
       <DropdownMenuTrigger
         ref={trigger}
         aria-label={t("book.more")}
-        className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+        className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
       >
         <MoreHorizontal aria-hidden size={18} />
       </DropdownMenuTrigger>
@@ -383,6 +398,9 @@ function StatusBody({
       return (
         <>
           <CurrentPlace
+            // What another one was moved to is not where this one stands.
+            key={current.id}
+            readingId={current.id}
             book={{ ...book, audiobookOnly: audiobookOnly(book) }}
             page={current.page}
             time={current.time}

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -51,7 +52,10 @@ export function AddUserDialog() {
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button>{t("add")}</Button>
+        <Button variant="secondary">
+          <UserPlus aria-hidden size={16} />
+          {t("addSomeone")}
+        </Button>
       </DialogTrigger>
       <DialogContent
         title={added ? t("detailsTitle", { name: added.name }) : t("addTitle")}

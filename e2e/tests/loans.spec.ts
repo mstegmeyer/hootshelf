@@ -506,7 +506,7 @@ test("a returned book can be taken back from the next page", async ({
     await expect(button(lent, "Returned: Dune")).toBeVisible();
     await page.getByRole("link", { name: "Library", exact: true }).click();
     await expect(page).toHaveURL(/\/library$/);
-    await expect(toasts(page)).toContainText("Marked as returned");
+    await expect(toasts(page)).toContainText("“Dune” is back");
   };
   await returnAndLeave();
   await failOnce(page, "**/api/v1/loans/*");
@@ -561,7 +561,7 @@ test("another day is in the menu", async ({ page, isMobile }) => {
   await dialog.getByLabel("Returned on").fill("2026-11-01");
   await button(dialog, "Mark returned").click();
   await expect(dialog).toBeHidden();
-  await expect(toasts(page)).toContainText("Marked as returned");
+  await expect(toasts(page)).toContainText("“Dune” is back");
   await showReturned(page, isMobile);
   const returned = section(page, /^Returned/);
   await expect(returned.getByRole("link", { name: "Dune" })).toBeVisible();

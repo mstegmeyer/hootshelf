@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDock } from "../../components/shell/dock";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -11,10 +12,8 @@ import {
 import { FormError } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
-import { usePlayer } from "../audiobooks/player";
 import { useHoldBooks } from "../books/hold-removal";
 import { needsQuestion, type Removable } from "../books/removal";
 import { RemoveBooksDialog } from "../books/remove-books-dialog";
@@ -26,13 +25,14 @@ type Dialogs = "move" | "genre" | "remove" | null;
 
 /**
  * The bar at the bottom of the library in selection mode: the count, "Move…",
- * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the tab bar and
+ * "Genre…", "Remove", "Select all shown" and "Cancel". It sits above the menu and
  * the player bar; Escape leaves selection mode as Cancel does.
  */
 export function SelectionBar({
   bookIds,
   books,
   from,
+  blocked,
   onSelectAll,
   onDone,
 }: {
@@ -42,14 +42,19 @@ export function SelectionBar({
   books: Removable[];
   /** The location filter: only the copies there or inside move. */
   from?: { id: string; name: string };
+  /** While the books shown are still those of the filter before. */
+  blocked: boolean;
   onSelectAll: () => void;
   /** Leaves selection mode. */
   onDone: () => void;
 }) {
   const { t } = useTranslation("library");
-  const { playing } = usePlayer();
+  const bar = useDock("bar");
   const holdBooks = useHoldBooks();
   const [dialog, setDialog] = useState<Dialogs>(null);
+  const selected = { bookIds, books, from };
+  /** What a window is about, even if Back changes the filter behind it. */
+  const [opened, setOpened] = useState(selected);
 
   useEffect(() => {
     if (dialog) return;
@@ -61,12 +66,16 @@ export function SelectionBar({
   }, [dialog, onDone]);
 
   const none = bookIds.length === 0;
+  const open = (which: Dialogs) => {
+    setOpened(selected);
+    setDialog(which);
+  };
   const openChange = (which: Dialogs) => (open: boolean) =>
     setDialog(open ? which : null);
 
   const remove = () => {
     if (needsQuestion(books)) {
-      setDialog("remove");
+      open("remove");
       return;
     }
     holdBooks(books);
@@ -76,16 +85,11 @@ export function SelectionBar({
   return (
     <>
       <section
-        data-selection-bar
+        ref={bar}
         aria-label={t("selection.bar")}
-        className={cn(
-          "fixed inset-x-0 z-30 px-3 md:left-[232px] md:px-10",
-          playing
-            ? "bottom-[calc(121px+max(env(safe-area-inset-bottom),8px))] md:bottom-[80px]"
-            : "bottom-[calc(59px+max(env(safe-area-inset-bottom),8px))] md:bottom-6",
-        )}
+        className="width-before-scroll-bar fixed inset-x-0 bottom-[calc(var(--dock)+8px)] z-30 px-2.5 md:right-(--sheet-right) md:left-(--sheet-left) print:hidden"
       >
-        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-lg">
+        <div className="mx-auto flex max-w-[760px] flex-wrap items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-on-ink shadow-float forced-colors:border [--focus:var(--color-on-ink)]">
           <p
             aria-live="polite"
             className="order-1 mr-auto font-semibold text-sm leading-5"
@@ -95,22 +99,25 @@ export function SelectionBar({
           <div className="order-3 grid w-full grid-cols-3 gap-2 md:order-2 md:flex md:w-auto">
             <Button
               disabled={none}
-              onClick={() => setDialog("move")}
-              className="disabled:opacity-50"
+              blocked={blocked}
+              onClick={() => open("move")}
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.move")}
             </Button>
             <Button
               disabled={none}
-              onClick={() => setDialog("genre")}
-              className="disabled:opacity-50"
+              blocked={blocked}
+              onClick={() => open("genre")}
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t("selection.genre")}
             </Button>
             <Button
               disabled={none}
+              blocked={blocked}
               onClick={remove}
-              className="disabled:opacity-50"
+              className="disabled:opacity-50 max-md:px-2"
             >
               {t(
                 needsQuestion(books)
@@ -122,15 +129,16 @@ export function SelectionBar({
           <div className="order-2 flex md:order-3">
             <Button
               variant="ghost"
+              blocked={blocked}
               onClick={onSelectAll}
-              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink active:bg-on-ink/10"
             >
               {t("selection.selectAll")}
             </Button>
             <Button
               variant="ghost"
               onClick={onDone}
-              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink"
+              className="px-3 text-on-ink hover:bg-on-ink/10 hover:text-on-ink active:bg-on-ink/10"
             >
               {t("selection.cancel")}
             </Button>
@@ -140,20 +148,20 @@ export function SelectionBar({
       <MoveDialog
         open={dialog === "move"}
         onOpenChange={openChange("move")}
-        bookIds={bookIds}
-        from={from}
+        bookIds={opened.bookIds}
+        from={opened.from}
         onDone={onDone}
       />
       <GenreDialog
         open={dialog === "genre"}
         onOpenChange={openChange("genre")}
-        bookIds={bookIds}
+        bookIds={opened.bookIds}
         onDone={onDone}
       />
       <RemoveBooksDialog
         open={dialog === "remove"}
         onOpenChange={openChange("remove")}
-        books={books}
+        books={opened.books}
         onRemoved={onDone}
       />
     </>

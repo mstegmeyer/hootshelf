@@ -123,7 +123,7 @@ function Row({
         <button
           type="button"
           onClick={jump}
-          className={`${box} cursor-pointer rounded-lg text-left hover:bg-sidebar`}
+          className={`${box} cursor-pointer rounded-lg text-left hover:bg-raised`}
         >
           {content}
         </button>
@@ -133,7 +133,7 @@ function Row({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("reader:more")}
-          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink"
+          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>

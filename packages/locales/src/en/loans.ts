@@ -43,11 +43,19 @@ const loans = {
   loadMore: "Load more",
   markReturned: "Mark returned",
   returned: "Returned",
+  itsBack: "It's back",
+  givenBack: "Given back",
   markReturnedShort: "Mark returned",
   return: {
     title: "Mark as returned",
     returnedOn: "Returned on",
     done: "Marked as returned",
+    /** One that was lent, or one that we had borrowed. */
+    back: "“{{title}}” is back",
+    givenBack: "“{{title}}” given back",
+    /** At least two; the second also for those of both kinds. */
+    allBack: "{{count}} books are back",
+    allReturned: "{{count}} books returned",
     undo: "Undo",
   },
   lend: {

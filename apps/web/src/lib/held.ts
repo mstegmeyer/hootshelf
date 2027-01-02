@@ -22,18 +22,21 @@ export type HeldKind =
   | "genre"
   | "series"
   | "transcript"
-  | "wishlistLink";
+  | "wishlistLink"
+  | "goal";
 
 export type HeldKey = `${HeldKind}:${string}`;
 
 export type HoldOptions = {
   /** The things that go, all of which an undo brings back. */
   keys: HeldKey[];
+  /** What they are a part of: nothing is held that goes with it already. */
+  within?: HeldKey;
   /**
    * Sends the deletion with `init`, which lets the request outlive the page:
-   * that can be left at any moment. `leaving` when it is being left right now.
+   * that can be left at any moment.
    */
-  send(init: RequestInit, options: { leaving: boolean }): Promise<unknown>;
+  send(init: RequestInit): Promise<unknown>;
   /** Fetches the lists again; until then the things stay away. */
   refresh(): Promise<unknown>;
   /** Said at the bottom with "Undo", for things whose place is gone. */
@@ -74,6 +77,7 @@ const pagesUpdated = () =>
 export function createHeldDeletions(queryClient: QueryClient) {
   const store = createHeldStore(browserClock);
   const endsAt = new Map<string, number>();
+  const messages = new Map<string, string | undefined>();
   // A mutation, so that an expired session leads to the sign-in page. Without
   // a connection it fails at once: signing out waits for it.
   const request = new MutationObserver(queryClient, {
@@ -95,19 +99,22 @@ export function createHeldDeletions(queryClient: QueryClient) {
       await Promise.allSettled(underWay);
     },
     hold(options: HoldOptions, shown: Shown) {
-      const { keys, send, refresh, message, errorMessage } = options;
+      const { keys, within, send, refresh, message, errorMessage } = options;
       const end = performance.now() + actionTimes.held;
-      for (const key of keys) if (!store.keys().has(key)) endsAt.set(key, end);
+      for (const key of keys) {
+        if (store.keys().has(key)) continue;
+        endsAt.set(key, end);
+        messages.set(key, message);
+      }
       let closeMessage: (() => void) | undefined;
       // An error passed on would count as a refusal of what just went well.
       const refreshed = () => refresh().catch(reportError);
       const isNew = store.hold({
         keys,
-        send: async (options) => {
+        within,
+        send: async () => {
           closeMessage?.();
-          const answer = request.mutate(() =>
-            send({ keepalive: true }, options),
-          );
+          const answer = request.mutate(() => send({ keepalive: true }));
           underWay.add(answer);
           await answer.finally(() => underWay.delete(answer));
           await refreshed();
@@ -145,6 +152,8 @@ export function createHeldDeletions(queryClient: QueryClient) {
     },
     /** How long a held thing can still be taken back. */
     msLeft: (key: HeldKey) => (endsAt.get(key) ?? 0) - performance.now(),
+    /** What the message at the bottom says of a held thing, if it has one. */
+    messageOf: (key: HeldKey) => messages.get(key) ?? "",
   };
 }
 
@@ -174,9 +183,8 @@ export function useHeld() {
   const held = useSyncExternalStore(subscribe, keys);
   return {
     has: (key: HeldKey) => held.has(key),
-    undo: (key: HeldKey) => {
-      undo(key);
-    },
+    /** Whether it is back: false once its deletion is being sent. */
+    undo: (key: HeldKey) => undo(key),
     hold: (options: HoldOptions) =>
       hold(options, {
         toast,

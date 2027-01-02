@@ -1,6 +1,7 @@
 import { type MutationKey, useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../../lib/api";
+import { activities } from "../activity/activities";
 import { cancelRememberedUpload, type Progress } from "./upload";
 
 /** An error that belongs on screen; cancelling an upload is not an error. */
@@ -40,6 +41,7 @@ export function useChunkedUpload<TInput, TResult>({
   finish,
   onSuccess,
 }: ChunkedUploadOptions<TInput, TResult>) {
+  const activityId = useId();
   const abort = useRef<AbortController>(null);
   const printRef = useRef<string | undefined>(undefined);
   const [progress, setProgress] = useState<Progress>();
@@ -58,6 +60,15 @@ export function useChunkedUpload<TInput, TResult>({
           onProgress: (found) => {
             setProgress(found);
             setContinued(found.resumed);
+            activities.set({
+              id: activityId,
+              kind: "upload",
+              title: found.name,
+              share: found.total > 0 ? found.sent / found.total : null,
+              waiting: 0,
+              state: "running",
+              open: null,
+            });
           },
         });
         setProgress(undefined);
@@ -65,6 +76,7 @@ export function useChunkedUpload<TInput, TResult>({
       } finally {
         abort.current = null;
         setProgress(undefined);
+        activities.remove(activityId);
       }
     },
     onSuccess,

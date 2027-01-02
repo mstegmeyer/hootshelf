@@ -63,7 +63,7 @@ export function MoveDialog({
             {t("move.synced")}
           </p>
           {move.example && (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-[10px] bg-sidebar p-3 text-[13px] leading-[19px]">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-[10px] bg-raised p-3 text-[13px] leading-[19px]">
               <dt className="text-ink-muted">{t("move.now")}</dt>
               <dd className="wrap-anywhere">{move.example.from}</dd>
               <dt className="text-ink-muted">{t("move.then")}</dt>

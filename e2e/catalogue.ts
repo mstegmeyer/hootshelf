@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 // Seeding helpers for the catalogue: they call the API as the signed-in user
 // of `page` (see `setupAdmin` in fixtures.ts).
@@ -185,3 +186,20 @@ export const coverBehind = (src: string | null) =>
   new URL(src ?? "", "http://localhost").searchParams
     .get("url")
     ?.replace(/-M\.jpg$/, "-L.jpg");
+
+/** Gives the book a plain cover of this colour. */
+export async function saveCover(
+  page: Page,
+  bookId: string,
+  background: string,
+) {
+  const buffer = await sharp({
+    create: { width: 40, height: 60, channels: 3, background },
+  })
+    .png()
+    .toBuffer();
+  const saved = await page.request.put(`/api/v1/books/${bookId}/cover`, {
+    multipart: { file: { name: "cover.png", mimeType: "image/png", buffer } },
+  });
+  expect(saved.ok()).toBe(true);
+}

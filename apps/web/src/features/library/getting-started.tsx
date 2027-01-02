@@ -18,10 +18,10 @@ import {
 
 /** Where each step is done. */
 const targets = {
-  people: { to: "/settings/users" },
+  people: { to: "/settings/household" },
   places: { to: "/locations" },
   books: { to: "/library", search: { add: true } },
-  phone: { to: "/settings/apps", hash: phoneAppSectionId },
+  phone: { to: "/settings/devices", hash: phoneAppSectionId },
 } satisfies Record<GettingStartedStep, LinkProps>;
 
 /**
@@ -131,7 +131,7 @@ function StepLink({
     <Link
       {...target}
       onClick={onClick}
-      className="flex flex-1 gap-3 rounded-lg border border-border p-3.5 text-ink no-underline hover:bg-ground hover:text-ink"
+      className="flex flex-1 gap-3 rounded-lg border border-border p-3.5 text-ink no-underline hover:bg-raised hover:text-ink"
     >
       <Icon
         aria-hidden

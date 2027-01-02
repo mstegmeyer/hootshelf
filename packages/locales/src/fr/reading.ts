@@ -21,6 +21,7 @@ export default {
   loadMore: "Charger plus",
   finishedToast: {
     marked: "« {{title}} » marqué comme lu",
+    markedOnly: "« {{title}} » marqué comme lu. {{reason}}",
     undo: "Annuler",
     rate: "Noter",
   },

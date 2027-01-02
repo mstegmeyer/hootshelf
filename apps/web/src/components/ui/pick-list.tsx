@@ -107,12 +107,12 @@ export function PickList({
         key={item.key}
         role="presentation"
         className={cn(
-          "flex min-h-11 items-stretch rounded-md md:min-h-9",
+          "flex min-h-10 items-stretch rounded-control touch:min-h-11",
           tree && !item.depth && "border-border border-t first:border-t-0",
-          item.selected ? "bg-accent-tint" : "hover:bg-ground",
+          item.selected ? "bg-accent-tint" : "hover:bg-raised",
           showActive &&
             index === active &&
-            (item.selected ? "ring-2 ring-accent ring-inset" : "bg-sidebar"),
+            (item.selected ? "ring-2 ring-accent ring-inset" : "bg-raised"),
         )}
       >
         <button
@@ -144,7 +144,7 @@ export function PickList({
               // biome-ignore lint/suspicious/noArrayIndexKey: the lines are all alike
               key={level}
               aria-hidden
-              className="ml-1.5 w-[17px] shrink-0 border-border-strong border-l"
+              className="ml-1.5 w-[17px] shrink-0 border-control/50 border-l"
             />
           ))}
           <span className="flex min-w-0 flex-1 items-center gap-2 py-1.5">
@@ -230,7 +230,7 @@ export function PickList({
             // Searching is not entering something into the form around it.
             onInput={(event) => event.stopPropagation()}
             onKeyDown={onKeyDown}
-            className="h-11 w-full rounded-lg bg-segment pr-3 pl-9 text-base text-ink placeholder:text-ink-muted md:h-9 md:text-sm"
+            className="h-11 w-full rounded-control bg-segment pr-3 pl-9 text-base text-ink md:h-[42px] md:text-sm"
           />
         </div>
       )}

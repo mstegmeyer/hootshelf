@@ -21,6 +21,7 @@ import {
   listFinished,
   listWanted,
 } from "./lists.ts";
+import { nextBooks } from "./next.ts";
 import { listPositions, readPosition, savePosition } from "./positions.ts";
 import { addProgress, deleteProgress } from "./progress.ts";
 import {
@@ -224,6 +225,36 @@ const ReadingItem = ReadThrough.extend({
 }).openapi("ReadingItem");
 
 const ReadingPage = page(ReadingItem);
+
+const NextBook = z
+  .object({
+    bookId: z.string(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    why: z.enum(["series", "want"]).openapi({
+      description:
+        "`series`: the next volume of the same series; `want`: on the user's list of books to read",
+    }),
+    position: z.number().nullable().openapi({
+      description: "The book's number in its own series; null for none",
+    }),
+    wanted: z.boolean().openapi({
+      description:
+        "The book is on the user's list of books to read, which the next volume can be too",
+    }),
+    locationPath: z.array(z.string()).openapi({
+      description:
+        "Where the first available copy is; empty if it is in no location or no copy is at home",
+    }),
+    ebook: z.boolean(),
+    audiobook: z.boolean(),
+    borrowed: z.boolean().openapi({
+      description: "The household has the book on a borrowed loan now",
+    }),
+    coverUrl: z.string().nullable(),
+    thumbnailUrl: z.string().nullable(),
+  })
+  .openapi("NextBook");
 
 const BookParams = z.object({ bookId: z.string() });
 
@@ -689,6 +720,28 @@ export const readingRoutes = createRouter()
         { items: householdReading(c.var.db, c.var.user.id, bookId) },
         200,
       );
+    },
+  )
+  .openapi(
+    createRoute({
+      method: "get",
+      path: "/books/{bookId}/next",
+      tags: ["Reading"],
+      summary: "What the signed-in user could read after a book",
+      description:
+        "At most four books that are within reach now: with a copy that is not lent, with a file, or borrowed. First the next volume of the book's series, the one with the lowest number above the book's that the user has neither read nor is reading. When every copy of that one is lent and it has no file, or the user abandoned it, no later one takes its place. A volume of which the household has no copy and no file and which it has not borrowed is passed over, whoever wants to read it. Books with the same number are editions of one volume, and one of them read is the volume read. Then the user's list of books to read, in its order, without other editions of the book or of the volume offered. Empty when there is nothing to offer.",
+      request: { params: BookParams },
+      responses: {
+        200: json(
+          z.object({ items: z.array(NextBook) }),
+          "The next volume first, then the wanted books",
+        ),
+        ...errors,
+      },
+    }),
+    (c) => {
+      const { bookId } = c.req.valid("param");
+      return c.json({ items: nextBooks(c.var.db, c.var.user.id, bookId) }, 200);
     },
   )
   .openapi(

@@ -201,7 +201,10 @@ test("a changed setting applies in another session", async ({
       res.url().endsWith("/account/player-settings") &&
       res.request().method() === "PATCH",
   );
-  await page.getByLabel("Skip back").selectOption({ label: "45 seconds" });
+  await page
+    .getByRole("group", { name: "Skip back" })
+    .getByRole("radio", { name: "45" })
+    .check();
   await saved;
 
   const other = await browser.newContext({
@@ -210,7 +213,11 @@ test("a changed setting applies in another session", async ({
   const second = await other.newPage();
   await signIn(second.request, admin);
   await second.goto("/settings/listening");
-  await expect(second.getByLabel("Skip back")).toHaveValue("45");
+  await expect(
+    second
+      .getByRole("group", { name: "Skip back" })
+      .getByRole("radio", { name: "45" }),
+  ).toBeChecked();
   await second.goto("/library");
   await second.getByRole("link", { name: title }).first().click();
   await listen(second);
@@ -361,6 +368,9 @@ async function pauseAndJumpToTwo(page: Page) {
     .getByRole("button", { name: /^Two/ })
     .click();
   await expect(shown(player, "Two")).toBeVisible();
+  // It gets the focus back a moment after the list has gone, and would take a
+  // key that is meant for what is focused next.
+  await expect(player.getByRole("button", { name: "Chapters" })).toBeFocused();
   return player;
 }
 

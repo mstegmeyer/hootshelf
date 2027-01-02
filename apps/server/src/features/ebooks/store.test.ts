@@ -1158,6 +1158,37 @@ describe("replacing a file", () => {
     });
   });
 
+  it("keeps the entry of a missing file while the e-book folder is away", async () => {
+    const { app, call, addFile } = await setup();
+    const add = async (title: string) =>
+      (await addFile(buildPdf(title), { title })).body as Book;
+    const dune = await add("Dune");
+    const emma = await add("Emma");
+    const remove = ({ files }: Book) =>
+      call(
+        `/files/${files[0]?.id}?createdAt=${files[0]?.createdAt}&missing=true`,
+        "DELETE",
+      );
+    const away = {
+      status: 503,
+      body: { error: expect.objectContaining({ code: "folder_unavailable" }) },
+    };
+
+    renameSync(app.ebookDir, `${app.ebookDir}.away`);
+    expect(await remove(dune)).toEqual(away);
+    // As the place where a network disk is mounted, with what we put there.
+    mkdirSync(join(app.ebookDir, "_import"), { recursive: true });
+    writeFileSync(join(app.ebookDir, ".DS_Store"), "");
+    expect(await remove(dune)).toEqual(away);
+    const { body } = await call(`/books/${dune.id}`);
+    expect(body.files).toMatchObject([{ id: dune.files[0]?.id }]);
+
+    expect((await call(`/files/${emma.files[0]?.id}`, "DELETE")).status).toBe(
+      200,
+    );
+    expect((await remove(dune)).body).toMatchObject({ removed: true });
+  });
+
   it("keeps the new file from a removal that waits until it is stored", async () => {
     const { app, addFile, onDisk } = await setup();
     const { id, files } = (await addFile(buildPdf("first"), { title: "Dune" }))

@@ -1,41 +1,141 @@
 @import "tailwindcss";
 
+/*
+ * The package's own stylesheet adds a few Greek letters, such as π, and a name
+ * would be in two fonts. Without them, Greek and Cyrillic words are in the
+ * system's font as a whole.
+ */
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-ext-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20, U+A0, U+100-130, U+132-151, U+154-17E, U+18F, U+192, U+19D, U+1A0-1A1, U+1AF-1B0, U+1CD-1D4, U+1E6-1E7, U+1EA-1EB, U+1FA-1FF, U+218-21B, U+232-233, U+237, U+259, U+272, U+2C7, U+2DD, U+2F5-2F6, U+300-301, U+303-304, U+306-309, U+30B-30C, U+31B, U+323, U+326-328, U+1E20-1E21, U+1E44-1E45, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20AB, U+20B1, U+20B3-20B4, U+20B8, U+20BD;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-vietnamese-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+1FA-1FB, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+}
+
+/*
+ * Shown until Hanken Grotesk has loaded. Arial is as wide, the system's font is
+ * not, and lines would break anew. Only its spaces are wider, hence the 99%.
+ */
+@font-face {
+  font-family: "Hanken Grotesk Stand-in";
+  src: local("Arial");
+  size-adjust: 99%;
+  unicode-range:
+    U+20-17E, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026;
+}
+
+/* Below `md`, and wherever fingers do the pressing. */
+/* A window high enough to give a part of it away to what stays at the top. */
+@custom-variant tall (@media (height >= 32rem));
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
+
+/*
+ * The colour around the page, that of the open book: `src/lib/room.ts` sets it
+ * on <html>. Registered, so that it can fade.
+ */
+@property --room {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0f3529;
+}
+
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
   --color-on-accent: #ffffff;
   --color-on-ink: #ffffff;
-  --color-ground: #fbfbf9;
+  /* From the page up: the ground, what lies on it, and what lies on that. */
+  --color-ground: #eef2ec;
   --color-surface: #ffffff;
-  --color-sidebar: #f2f3ef;
-  --color-sidebar-line: #d5d9d2;
-  --color-ink: #1b1e1c;
-  --color-ink-nav: #3c423e;
-  --color-ink-muted: #5a615c;
-  --color-border: #e2e4de;
-  --color-control: #8a908b;
-  --color-accent: #1f6b52;
-  --color-accent-hover: #174f3d;
-  --color-accent-tint: #dde9e2;
-  --color-accent-tint-light: #e1eee7;
-  --color-lent: #8a4b08;
-  --color-lent-tint: #fbebd3;
-  --color-danger: #9b2c2c;
-  --color-segment: #eceee9;
-  --color-chip: #e6e9e3;
-  --color-border-strong: #c9cdc7;
-  /* What is held to drag a bar; the same in the dark set. */
-  --color-knob: #f4a93b;
+  --color-raised: #f1f5ef;
+  --color-ink: #14201b;
+  --color-ink-nav: #14201b;
+  --color-ink-muted: #4b5952;
+  --color-border: #dde5dc;
+  --color-border-strong: #dde5dc;
+  --color-control: #7d8981;
+  --color-accent: #1a6a4f;
+  --color-accent-hover: #13523d;
+  --color-accent-tint: #dcefe5;
+  --color-accent-tint-light: #dcefe5;
+  --color-accent-on-ink: #9fe6c9;
+  --color-lent: #7a4700;
+  --color-lent-tint: #fdebcb;
+  --color-danger: #ae352c;
+  --color-danger-tint: #fbe3df;
+  --color-danger-tint-hover: #f8d5cf;
+  --color-segment: #e6ece4;
+  /* The chosen one among segments. */
+  --color-thumb: #ffffff;
+  --color-chip: #e6ece4;
+  --color-chip-hover: #d9e2d7;
+  /* The two charts, for what was read and what was heard. */
+  --color-read: #0d8159;
+  --color-heard: #5b57b8;
+  /* The same in both sets. */
+  --color-amber: #f4a93b;
+  --color-pine: #0f3529;
+  /* A shelf and what stands on it. */
+  --color-plank: light-dark(#d9c6a5, #4a3d2b);
+  --color-plank-shade: light-dark(#c3ab84, #36301f);
+  --color-device: #1a2320;
+  --color-device-edge: light-dark(transparent, #76857d);
   /*
    * Dims the page behind a dialog. Not overridden in the dark set: a fill of
    * the ink colour would lighten the dark page instead.
    */
-  --color-scrim: #1b1e1c;
+  --color-scrim: #06120d;
 
-  /* The text above the player's controls; the page and the toasts keep clear of it. */
-  --spacing-read-along: min(420px, 50dvh);
+  --radius-sheet: 22px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-panel: 26px;
+  /* Makes the highest button round. One whose words wrap keeps clear of them. */
+  --radius-round: 26px;
+  /* What the pages call their boxes and rows follows the same steps. */
+  --radius-md: 8px;
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-sheet);
 
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --text-page: 2.625rem;
+  --text-page--line-height: 1.06;
+  --text-page--letter-spacing: -0.012em;
+  --text-page--font-weight: 560;
+  --text-section: 1.5625rem;
+  --text-section--line-height: 1.2;
+  --text-section--letter-spacing: -0.012em;
+  --text-section--font-weight: 560;
+
+  --font-sans:
+    "Hanken Grotesk Variable", "Hanken Grotesk Stand-in", system-ui, sans-serif;
   --font-serif: "Literata Variable", Georgia, serif;
 
   /*
@@ -89,6 +189,8 @@
   --animate-sheet-out: sheet-out var(--d-quick) forwards;
   --animate-menu-in:
     menu-in var(--d-snap) var(--ease-snap), fade-in var(--d-quick);
+  --animate-thumb: thumb var(--d-snap) var(--ease-snap);
+  --animate-stand: stand var(--d-bounce) var(--ease-bounce) backwards;
   --animate-pulse: pulse 2s ease-in-out infinite;
 
   @keyframes ring-turn {
@@ -184,6 +286,20 @@
       translate: -3px 0;
     }
   }
+  @keyframes thumb {
+    from {
+      width: var(--from-width, 100%);
+      height: var(--from-height, 100%);
+      translate: var(--from-x, 0) var(--from-y, 0);
+    }
+  }
+  @keyframes stand {
+    from {
+      translate: 0 -60px;
+      rotate: 7deg;
+      opacity: 0;
+    }
+  }
   @keyframes added {
     from {
       background-color: var(--color-accent-tint);
@@ -210,12 +326,16 @@
   }
 }
 
-/* Inline, because the elements set these delays, which :root does not know. */
+/* Inline, because the elements set these values, which :root does not know. */
 @theme inline {
+  --color-room: var(--room);
+  --shadow-float: var(--float);
+
   --animate-ring-in: ring-in var(--d-quick) var(--ring-delay, 0ms) backwards;
   --animate-icon-out: icon-out var(--d-quick) var(--ring-delay) forwards;
   --animate-text-out: text-out var(--d-quick) var(--ring-delay) forwards;
   --animate-added: added var(--d-quick) var(--added-for) backwards;
+  --animate-late-in: fade-in var(--d-quick) var(--late) backwards;
 }
 
 /*
@@ -233,70 +353,175 @@
 
 /*
  * The dark set keeps the light hues with the lightness turned around. Text on
- * the accent and danger fills (on-accent) and on the ink fills (on-ink) turns
+ * the accent fills (on-accent) and on the ink and danger fills (on-ink) turns
  * dark with them. A choice made in the account menu is the data-theme
  * attribute on <html>; without one the device's appearance decides.
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-ground: #121413;
-    --color-surface: #1b1e1c;
-    --color-sidebar: #181b19;
-    --color-sidebar-line: #2e3430;
-    --color-ink: #ecefec;
-    --color-ink-nav: #cfd5d0;
-    --color-ink-muted: #a3aba5;
-    --color-border: #2b302d;
-    --color-control: #7d847f;
-    --color-accent: #5fbf9b;
-    --color-accent-hover: #86d4b6;
-    --color-accent-tint: #1f3a30;
-    --color-accent-tint-light: #213d33;
-    --color-lent: #f0b46a;
-    --color-lent-tint: #3a2a12;
-    --color-danger: #f08080;
-    --color-segment: #232724;
-    --color-chip: #2a2f2c;
-    --color-border-strong: #454c47;
-    --color-on-accent: #0b1f17;
-    --color-on-ink: #121413;
+    --color-ground: #0b1310;
+    --color-surface: #121c18;
+    --color-raised: #1a2621;
+    --color-ink: #eaf1ec;
+    --color-ink-nav: #eaf1ec;
+    --color-ink-muted: #a9b7af;
+    --color-border: #26342e;
+    --color-control: #76857d;
+    --color-accent: #6fd0aa;
+    --color-accent-hover: #92e0c2;
+    --color-accent-tint: #17382c;
+    --color-accent-tint-light: #17382c;
+    --color-lent: #f6c478;
+    --color-lent-tint: #3d2c0d;
+    --color-danger: #ff9d90;
+    --color-danger-tint: #431c18;
+    --color-danger-tint-hover: #57251f;
+    --color-segment: #22312b;
+    --color-chip: #22312b;
+    --color-chip-hover: #2d3f37;
+    --color-thumb: #35473f;
+    --color-border-strong: #26342e;
+    --color-read: #2fa278;
+    --color-heard: #8a86e0;
+    --color-on-accent: #06231a;
+    --color-on-ink: #14201b;
+    --color-accent-on-ink: #13523d;
+    /* A shadow does not show on dark, so a line marks the edge. */
+    --float: 0 0 0 1px var(--color-border), 0 24px 60px -20px rgb(0 0 0 / 0.6);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-ground: #121413;
-  --color-surface: #1b1e1c;
-  --color-sidebar: #181b19;
-  --color-sidebar-line: #2e3430;
-  --color-ink: #ecefec;
-  --color-ink-nav: #cfd5d0;
-  --color-ink-muted: #a3aba5;
-  --color-border: #2b302d;
-  --color-control: #7d847f;
-  --color-accent: #5fbf9b;
-  --color-accent-hover: #86d4b6;
-  --color-accent-tint: #1f3a30;
-  --color-accent-tint-light: #213d33;
-  --color-lent: #f0b46a;
-  --color-lent-tint: #3a2a12;
-  --color-danger: #f08080;
-  --color-segment: #232724;
-  --color-chip: #2a2f2c;
-  --color-border-strong: #454c47;
-  --color-on-accent: #0b1f17;
-  --color-on-ink: #121413;
+  --color-ground: #0b1310;
+  --color-surface: #121c18;
+  --color-raised: #1a2621;
+  --color-ink: #eaf1ec;
+  --color-ink-nav: #eaf1ec;
+  --color-ink-muted: #a9b7af;
+  --color-border: #26342e;
+  --color-control: #76857d;
+  --color-accent: #6fd0aa;
+  --color-accent-hover: #92e0c2;
+  --color-accent-tint: #17382c;
+  --color-accent-tint-light: #17382c;
+  --color-lent: #f6c478;
+  --color-lent-tint: #3d2c0d;
+  --color-danger: #ff9d90;
+  --color-danger-tint: #431c18;
+  --color-danger-tint-hover: #57251f;
+  --color-segment: #22312b;
+  --color-chip: #22312b;
+  --color-chip-hover: #2d3f37;
+  --color-thumb: #35473f;
+  --color-border-strong: #26342e;
+  --color-read: #2fa278;
+  --color-heard: #8a86e0;
+  --color-on-accent: #06231a;
+  --color-on-ink: #14201b;
+  --color-accent-on-ink: #13523d;
+  /* A shadow does not show on dark, so a line marks the edge. */
+  --float: 0 0 0 1px var(--color-border), 0 24px 60px -20px rgb(0 0 0 / 0.6);
 }
 
 :root {
   color-scheme: light dark;
+
+  /* The shadow of what floats over the page. */
+  --float:
+    0 1px 1px rgb(0 0 0 / 0.05), 0 8px 24px -6px rgb(10 30 22 / 0.22),
+    0 24px 60px -20px rgb(10 30 22 / 0.28);
+
+  /* In the colour of a field's edge, which shows in both sets. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237d8981' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /*
+   * The heights of buttons. The pointer changes the value and not the class,
+   * because `cn` lets the height of a caller win only over a class without a
+   * variant.
+   */
+  --h-small: 34px;
+  --h-usual: 42px;
+
+  @variant touch {
+    --h-small: 44px;
+    --h-usual: 44px;
+  }
 
   /* How long things move, each with the curve of its name; fades are quick. */
   --d-snap: 370ms;
   --d-bounce: 600ms;
   --d-settle: 520ms;
   --d-quick: 160ms;
+
+  /* What stands at the bottom of the window, as `components/shell/dock.ts` measures it. */
+  --dock: 0px;
+  --bar: 0px;
+  /* The room that the page leaves for it at its end. */
+  --page-end: 0px;
+  /* From the edges of the window to the page's sheet, which fills it on phones. */
+  --sheet-top: env(safe-area-inset-top);
+  --sheet-right: 0px;
+  --sheet-bottom: 0px;
+  --sheet-left: 0px;
+  /* The Tab key leads to nothing that is hidden at the edges. */
+  scroll-padding-top: calc(var(--sheet-top) + 12px);
+  scroll-padding-bottom: calc(var(--page-end) + 12px);
+
+  /* As long as `--d-settle`, which reduced motion cuts: here nothing moves. */
+  transition: --room 520ms var(--ease-settle);
+}
+
+@media (width < 48rem) {
+  :root {
+    --text-page: 2rem;
+  }
+}
+
+/* Beside the rail. Printed, the page has the paper to itself. */
+@media screen and (width >= 48rem) {
+  :root {
+    --sheet-top: max(10px, env(safe-area-inset-top));
+    --sheet-right: max(10px, env(safe-area-inset-right));
+    --sheet-bottom: max(10px, env(safe-area-inset-bottom));
+    --sheet-left: calc(244px + env(safe-area-inset-left));
+  }
+}
+
+/*
+ * From one page to the next: the old page fades away over the new one
+ * (`page-transition.ts`), and the cover that was pressed moves to its place
+ * there (`travelling-cover.ts`), both on the page's sheet and below what stands
+ * at the bottom of the window.
+ */
+::view-transition {
+  clip-path: inset(
+    var(--sheet-top) var(--sheet-right) var(--dock) var(--sheet-left)
+  );
+  pointer-events: none;
+}
+:root[data-arrived] {
+  view-transition-name: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--d-quick);
+}
+::view-transition-group(book-cover) {
+  animation-duration: var(--d-snap);
+  animation-timing-function: var(--ease-snap);
+}
+[data-travelling] {
+  view-transition-name: book-cover;
+}
+/*
+ * A window that closes with its page fades with the picture of that page. Taken
+ * out of it, the page would light up for a moment first.
+ */
+:root[data-arrived]:active-view-transition [data-leaving] {
+  display: none;
 }
 
 /*
@@ -311,12 +536,18 @@
     --d-settle: 0.01ms;
     /* Runs for as long as it waits, so with a short time it would flicker. */
     --animate-pulse: none;
+    /* Each book waits for the one before it, which would leave gaps. */
+    --animate-stand: none;
     /* Of windows and menus the fade is left. */
     --animate-window-in: fade-in var(--d-quick);
     --animate-window-out: fade-out var(--d-quick) forwards;
     --animate-sheet-in: fade-in var(--d-quick);
     --animate-sheet-out: fade-out var(--d-quick) forwards;
     --animate-menu-in: fade-in var(--d-quick);
+  }
+  /* Fades with its page. */
+  [data-travelling] {
+    view-transition-name: none;
   }
 }
 
@@ -326,15 +557,34 @@
 
 @layer base {
   body {
-    @apply bg-ground font-sans text-ink antialiased;
+    @apply bg-ground font-sans text-[0.9375rem] text-ink leading-normal antialiased;
+  }
+
+  /*
+   * Shows where a browser scrolls past the end, so it is what stands at the
+   * edge of the window. `lib/theme.ts` says the same to the browser's own bars.
+   */
+  body:has(#main) {
+    @apply bg-surface;
+  }
+  @media screen and (width >= 48rem) {
+    body:has(#main) {
+      @apply bg-room;
+    }
   }
 
   a {
     @apply text-accent hover:text-accent-hover;
   }
 
+  ::placeholder {
+    color: var(--color-ink-muted);
+  }
+
+  /* On a fill of its own an element sets `--focus` to what shows there. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
+    outline: 2.5px solid var(--focus, var(--color-accent));
+    outline-offset: 2px;
   }
 }
 
@@ -370,4 +620,10 @@
   border: 0;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* A setting that the search has just led to. */
+[data-lit] {
+  background: var(--color-accent-tint);
+  box-shadow: 0 0 0 8px var(--color-accent-tint);
 }

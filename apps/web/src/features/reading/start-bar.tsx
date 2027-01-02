@@ -79,7 +79,7 @@ export function StartBar({
   const start = useStartReading(bookId);
   if (!shown) return null;
   // The longer answer gets the wider button, so that neither wraps while both fit.
-  const answer = "h-auto min-h-10 flex-auto py-2 text-center hover:opacity-90";
+  const answer = "h-auto min-h-10 flex-auto text-center hover:opacity-90";
   return (
     <fieldset
       aria-labelledby={questionId}
@@ -98,10 +98,10 @@ export function StartBar({
       <p id={questionId} className="text-center font-semibold text-sm">
         {question}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
-          className={answer}
+          className={cn(answer, palette && "border")}
           style={
             palette && {
               backgroundColor: palette.surface,

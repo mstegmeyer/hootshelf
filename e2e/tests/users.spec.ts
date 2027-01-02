@@ -36,12 +36,12 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await stubClipboard(page);
   await setupAdmin(page);
   await page.goto("/library");
-  await openSettings(page, "Users");
+  await openSettings(page, "Household");
   await expect(
-    page.getByRole("heading", { name: "Users", exact: true }),
+    page.getByRole("heading", { name: "Who can sign in" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Add user" }).click();
+  await page.getByRole("button", { name: "Add someone" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a user" });
   await expect(dialog.getByLabel("Name")).toBeFocused();
   await dialog.getByLabel("Name").fill("Ben");
@@ -73,13 +73,13 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await details.getByRole("button", { name: "Copy" }).click();
   await expect(toasts(page)).toContainText("Sign-in details copied");
   expect(await copied(page)).toBe(
-    `Your Hootshelf account: ${new URL(page.url()).origin} · ben@example.com · password ${generated}. You can change the password under Account.`,
+    `Your Hootshelf account: ${new URL(page.url()).origin} · ben@example.com · password ${generated}. You can change the password in the settings.`,
   );
   await details.getByRole("button", { name: "Done" }).click();
   await expect(details).toBeHidden();
   await expect(page.getByText("ben@example.com")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add user" }).click();
+  await page.getByRole("button", { name: "Add someone" }).click();
   await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
   // Not with Escape: pressed the moment a dialog appears, it still goes to what lies below.
   await dialog.getByRole("button", { name: "Close" }).click();
@@ -93,9 +93,9 @@ test("the admin adds a member who can sign in but not manage users", async ({
   await expect(page).toHaveURL(/\/library$/);
 
   await page.goto("/settings/users");
-  await expect(page).toHaveURL(/\/library$/);
+  await expect(page).toHaveURL(/\/settings\/you$/);
   await expect(
-    page.getByRole("heading", { name: "Users", exact: true }),
+    page.getByRole("heading", { name: "Who can sign in" }),
   ).toHaveCount(0);
 });
 
@@ -162,7 +162,7 @@ test("resetting a member's password signs the member out", async ({
   const text = details.getByLabel("Text to send");
   await expect(text).toBeFocused();
   await expect(text).toHaveValue(
-    `Your Hootshelf account: ${new URL(page.url()).origin} · ${member.email} · password ${generated}. You can change the password under Account.`,
+    `Your Hootshelf account: ${new URL(page.url()).origin} · ${member.email} · password ${generated}. You can change the password in the settings.`,
   );
   // The toast stays clear of the dialog's buttons, also on a phone's sheet.
   const done = details.getByRole("button", { name: "Done" });

@@ -57,7 +57,7 @@ test.describe("catalogue settings without environment key", () => {
     await page.goto("/settings/catalogues");
 
     await expect(
-      page.getByRole("heading", { name: "Book catalogues", level: 1 }),
+      page.getByRole("heading", { name: "Book catalogues", level: 2 }),
     ).toBeVisible();
     // The badge leads to the section where the key is entered.
     await page.getByRole("link", { name: "Needs a key" }).click();

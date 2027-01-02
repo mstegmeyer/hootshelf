@@ -22,3 +22,31 @@ test("a skip link is the first stop and moves focus into the main content", asyn
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
 });
+
+test("the Tab key goes through the rail to its foot, then to the page", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "phones have no rail");
+  await setupAdmin(page);
+  await page.goto("/library");
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const stops = [
+    page.getByRole("link", { name: "Skip to content" }),
+    rail.getByRole("link", { name: "Hootshelf" }),
+    rail.getByRole("link", { name: "Add book" }),
+    ...["Library", "Reading", "Statistics", "Loans", "Locations"].map((name) =>
+      rail.getByRole("link", { name, exact: true }),
+    ),
+    rail.getByRole("button", { name: /^Account: / }),
+  ];
+  await expect(
+    rail.getByRole("link", { name: "Library", exact: true }),
+  ).toBeVisible();
+  for (const stop of stops) {
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused();
+  }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("main").locator(":focus")).toBeVisible();
+});

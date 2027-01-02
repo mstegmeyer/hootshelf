@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, rename, rm } from "node:fs/promises";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { buildEpub, buildPdf } from "../../apps/server/src/test/epub.ts";
@@ -328,6 +328,34 @@ test("a missing file that is back before its entry is gone stays", async ({
   await expect(file.getByRole("link", { name: "Download" })).toBeVisible();
   await expect(file).not.toContainText("Missing");
   expect(existsSync(path)).toBe(true);
+});
+
+test("the entry of a missing file stays while the e-book folder is away", async ({
+  page,
+  ebookDir,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const book = await createBook(page, { title: "Dune", copy: {} });
+  await addFile(page, book.id, pdf());
+  const other = await createBook(page, { title: "Emma", copy: {} });
+  await addFile(page, other.id, pdf("Another"));
+  await rename(ebookDir, `${ebookDir}.away`);
+  await mkdir(ebookDir);
+  await page.goto(`/books/${book.id}`);
+  const file = contentsRow(page, "E-book · PDF");
+  await rowAction(page, file, "Remove from catalogue");
+  await expect(contentsRow(page, "Missing file removed")).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(toasts(page)).toContainText(
+    "The folder with your e-books cannot be reached right now, so nothing was removed.",
+  );
+  await expect(file).toContainText("Missing from the library folder");
+
+  await rm(ebookDir, { recursive: true });
+  await rename(`${ebookDir}.away`, ebookDir);
+  await page.reload();
+  await expect(file.getByRole("link", { name: "Download" })).toBeVisible();
 });
 
 test("a missing file that was replaced before its entry is gone stays", async ({

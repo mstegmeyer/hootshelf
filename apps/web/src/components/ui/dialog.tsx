@@ -142,7 +142,7 @@ export function DialogContent({
     <Primitive.Portal>
       <Primitive.Overlay
         ref={leaves}
-        className="fixed inset-0 z-50 animate-scrim-in bg-scrim/40 data-leaving:animate-scrim-out"
+        className="fixed inset-0 z-50 animate-scrim-in bg-scrim/46 data-leaving:animate-scrim-out"
       />
       <Primitive.Content
         ref={attach}
@@ -208,13 +208,13 @@ export function DialogContent({
           target.focus();
         }}
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex animate-window-in data-leaving:animate-window-out max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl bg-surface px-6 py-6 sm:px-8 sm:py-7",
+          "fixed top-1/2 left-1/2 z-50 flex animate-window-in data-leaving:animate-window-out max-h-[calc(100dvh-2*max(16px,env(safe-area-inset-top),env(safe-area-inset-bottom)))] w-[calc(100vw-32px)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-panel bg-surface p-6 shadow-float forced-colors:border",
           layouts[layout],
           className,
         )}
       >
         <div className="flex items-center justify-between gap-4">
-          <Primitive.Title className="font-semibold font-serif text-2xl leading-[30px]">
+          <Primitive.Title className="min-w-0 break-words font-[560] font-serif text-[1.4375rem] leading-[1.2]">
             {title}
           </Primitive.Title>
           <Primitive.Close
@@ -228,7 +228,7 @@ export function DialogContent({
                 setConfirming(true);
               }
             }}
-            className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink hover:bg-sidebar"
+            className="-my-1 -mr-2 flex size-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-raised"
           >
             <X aria-hidden size={20} />
           </Primitive.Close>
@@ -248,7 +248,7 @@ export function DialogContent({
                 <DialogClose asChild>
                   <Button ref={keep}>{t("discard.keep")}</Button>
                 </DialogClose>
-                <Button variant="dangerSolid" onClick={discard}>
+                <Button variant="danger" onClick={discard}>
                   {t("discard.confirm")}
                 </Button>
               </DialogFooter>
@@ -275,7 +275,7 @@ export function DialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 max-md:*:h-[50px] max-md:*:rounded-xl max-md:*:text-base md:flex-row-reverse md:flex-wrap md:justify-start",
+        "flex flex-col gap-2 max-md:*:h-[52px] max-md:*:text-base md:flex-row-reverse md:flex-wrap md:justify-start",
         className,
       )}
     >

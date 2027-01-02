@@ -32,8 +32,8 @@ test("audiobooks in the import folder go into the library at once", async ({
   fillImportFolder(audiobookDir);
 
   await page.goto("/library");
-  await openSettings(page, "Import & export");
-  await page.getByRole("link", { name: "Import audiobooks" }).click();
+  await openSettings(page, "Files");
+  await page.getByRole("link", { name: "Look through the audiobooks" }).click();
   await expect(
     page.getByRole("heading", { name: "Import audiobooks" }),
   ).toBeVisible();

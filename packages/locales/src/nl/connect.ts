@@ -14,7 +14,7 @@ export default {
   checkAgain: "Opnieuw controleren",
   scanQr: "QR-code scannen",
   scanQrPrompt:
-    "Open Hootshelf in een webbrowser en richt de camera op de QR-code. Die staat in “Instellingen” onder “Apps en e-readers” of, bij een oudere server, op de pagina “Account”.",
+    "Open Hootshelf in een webbrowser en richt de camera op de QR-code. Die staat in de instellingen onder “Apparaten” of, bij een oudere server, onder “Apps en e-readers” of “Account”.",
   scanQrCancel: "Annuleren",
   scanQrDenied:
     "De app heeft geen toegang tot de camera. Geef toegang in Instellingen of typ het adres.",
@@ -23,7 +23,7 @@ export default {
   scanQrAllow: "Camera toestaan",
   scanQrSettings: "Instellingen openen",
   invalidLink:
-    "Dit is geen verbindingscode van Hootshelf. Gebruik de QR-code in de webapp, in “Instellingen” onder “Apps en e-readers” of, bij een oudere server, op de pagina “Account”.",
+    "Dit is geen verbindingscode van Hootshelf. Gebruik de QR-code in de instellingen van de webapp, onder “Apparaten” of, bij een oudere server, onder “Apps en e-readers” of “Account”.",
   otherServer: {
     title: "Verbinden met een andere server?",
     text: "De link of code leidt naar {{server}} in plaats van {{current}}. Ga alleen door als je dit verwachtte.",

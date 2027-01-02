@@ -33,10 +33,7 @@ export function DemoAccounts({
       aria-labelledby={id}
       className="flex min-w-0 flex-1 flex-col gap-3 border-border border-b pb-8 md:border-r md:border-b-0 md:pr-12 md:pb-0"
     >
-      <h2
-        id={id}
-        className="font-semibold font-serif text-[28px] leading-[34px]"
-      >
+      <h2 id={id} className="break-words font-serif text-page">
         {t("title")}
       </h2>
       <p className="text-[15px] text-ink-muted leading-[22px]">{t("intro")}</p>

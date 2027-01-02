@@ -12,7 +12,7 @@ const connect = {
   checkAgain: "Check again",
   scanQr: "Scan QR code",
   scanQrPrompt:
-    "Open Hootshelf in a web browser and point the camera at the QR code. It is under Settings, Apps & e-readers, or on the Account page of an older server.",
+    "Open Hootshelf in a web browser and point the camera at the QR code. It is in the settings, under Devices. An older server has it under Apps & e-readers or Account.",
   scanQrCancel: "Cancel",
   scanQrDenied:
     "The camera is not allowed. Allow it in Settings, or type the address.",
@@ -21,7 +21,7 @@ const connect = {
   scanQrAllow: "Allow camera",
   scanQrSettings: "Open Settings",
   invalidLink:
-    "This is not a Hootshelf connect code. Use the QR code in the web app under Settings, Apps & e-readers, or on the Account page of an older server.",
+    "This is not a Hootshelf connect code. Use the QR code in the web app’s settings, under Devices. An older server has it under Apps & e-readers or Account.",
   otherServer: {
     title: "Connect to another server?",
     text: "The link or code leads to {{server}} instead of {{current}}. Continue only if you expected this.",

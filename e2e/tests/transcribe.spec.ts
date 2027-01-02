@@ -96,9 +96,14 @@ async function addAudiobook(
   page: Page,
   audiobookDir: string,
   language: string,
+  { title: name, file } = { title, file: "long.mp3" },
 ) {
-  const book = await createBook(page, { title, language, wantToRead: true });
-  await importAudiobook(page, audiobookDir, title, ["long.mp3"], {
+  const book = await createBook(page, {
+    title: name,
+    language,
+    wantToRead: true,
+  });
+  await importAudiobook(page, audiobookDir, name, [file], {
     attachTo: book.id,
   });
   return book;
@@ -136,6 +141,12 @@ async function finish(
 
 const transcribe = (dialog: ReturnType<Page["getByRole"]>) =>
   dialog.getByRole("button", { name: "Transcribe in this browser" });
+
+/** What the menu says about work that runs or has ended. */
+const activity = (page: Page, words: string) =>
+  page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: words });
 
 test.describe("on a computer", () => {
   test.beforeEach(() => {
@@ -178,10 +189,8 @@ test.describe("on a computer", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: "Library", exact: true })
       .click();
-    const line = page.getByRole("button", {
-      name: `Transcribing “${title}”`,
-    });
-    await expect(line).toContainText("49%");
+    const pill = activity(page, "Writing a transcript");
+    await expect(pill).toContainText(`${title}, 49%`);
     await page
       .getByRole("searchbox", { name: "Search the library" })
       .fill("schnee lag");
@@ -189,9 +198,9 @@ test.describe("on a computer", () => {
       page.getByRole("region", { name: "In audiobooks" }),
     ).toContainText("Der Schnee lag tief.");
 
-    await line.click();
+    await pill.click();
     await dialog.getByRole("button", { name: "Stop" }).click();
-    await expect(line).toBeHidden();
+    await expect(pill).toBeHidden();
     await expect(dialog).toContainText("Transcribed up to");
     expect((await startedWorker(page, 1)).terminated).toBe(true);
 
@@ -224,6 +233,116 @@ test.describe("on a computer", () => {
     ).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(dialog).toBeHidden();
+
+    // It says so until it is pressed.
+    const ready = activity(page, "Transcript ready");
+    await expect(ready).toContainText(title);
+    await ready.click();
+    await expect(dialog).toContainText("Made in the browser on");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(ready).toBeHidden();
+  });
+
+  test("reads out that a transcript starts and ends, but not how far it is", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const dialog = await openTranscript(page, book.id);
+    await page.evaluate(() => {
+      const spoken: string[] = [];
+      Object.assign(window, { spoken });
+      const region = document.querySelector("p[aria-live=polite]");
+      if (!region) throw new Error("no live region");
+      new MutationObserver(() => {
+        if (region.textContent) spoken.push(region.textContent);
+      }).observe(region, { childList: true, subtree: true });
+    });
+    await transcribe(dialog).click();
+    const worker = await startedWorker(page, 1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const pill = activity(page, "Writing a transcript");
+    for (const share of [0.25, 0.5]) {
+      const total = worker.message.tracks.reduce((s, t) => s + t.duration, 0);
+      await say(page, { type: "progress", position: total * share });
+      await expect(pill).toContainText(`${share * 100}%`);
+    }
+    await finish(page, worker, "Es war einmal.");
+    await expect(activity(page, "Transcript ready")).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { spoken: string[] }).spoken),
+      )
+      .toEqual([
+        `Writing a transcript, ${title}`,
+        `Transcript ready, ${title}`,
+      ]);
+  });
+
+  test("says why a transcript stopped until that is pressed", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const book = await addAudiobook(page, audiobookDir, "de");
+    const dialog = await openTranscript(page, book.id);
+    await transcribe(dialog).click();
+    await startedWorker(page, 1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await say(page, { type: "failed", reason: "unreadable" });
+
+    const failed = activity(page, "Transcript stopped");
+    await expect(failed).toContainText(title);
+    await expect(failed).toContainText(
+      "This browser cannot read this audiobook's files.",
+    );
+    await failed.click();
+    await expect(dialog).toContainText(
+      "This browser cannot read this audiobook's files.",
+    );
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(failed).toBeHidden();
+  });
+
+  test("a transcript that waits to start again no longer counts as stopped", async ({
+    page,
+    audiobookDir,
+  }) => {
+    await pretendDevice(page);
+    await setupAdmin(page);
+    const first = await addAudiobook(page, audiobookDir, "de");
+    await addAudiobook(page, audiobookDir, "de", {
+      title: "Short Road",
+      file: "01 one.mp3",
+    });
+    const dialog = await openTranscript(page, first.id);
+    await transcribe(dialog).click();
+    await startedWorker(page, 1);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const open = async (name: string) => {
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Library", exact: true })
+        .click();
+      await page
+        .getByRole("link", { name: new RegExp(name) })
+        .first()
+        .click();
+      await rowAction(page, contentsRow(page, "Audiobook"), "Add a transcript");
+      await transcribe(dialog).click();
+      await dialog.getByRole("button", { name: "Close" }).click();
+    };
+    await open("Short Road");
+    await say(page, { type: "failed", reason: "unreadable" });
+    await expect(activity(page, "Transcript stopped")).toContainText(title);
+    await open(title);
+    await expect(activity(page, "Transcript stopped")).toBeHidden();
+    const pill = activity(page, "Writing a transcript");
+    await expect(pill).toContainText("Short Road");
+    await expect(pill).toContainText("+1");
   });
 
   test("offers two models and makes a finished transcript anew", async ({
@@ -323,7 +442,7 @@ test.describe("on a computer", () => {
     await pretendDevice(page);
     await setupAdmin(page);
     const book = await addAudiobook(page, audiobookDir, "de");
-    const line = page.getByRole("button", { name: `Transcribing “${title}”` });
+    const pill = activity(page, "Writing a transcript");
 
     const dialog = await openTranscript(page, book.id);
     await transcribe(dialog).click();
@@ -343,12 +462,12 @@ test.describe("on a computer", () => {
     const { message } = await startedWorker(page, 1);
     expect(message).toMatchObject({ language: "de", from: 10_000 });
 
-    await line.click();
+    await pill.click();
     await dialog.getByRole("button", { name: "Stop" }).click();
-    await expect(line).toBeHidden();
+    await expect(pill).toBeHidden();
     await page.reload();
     await expect(contentsRow(page, "Audiobook")).toBeVisible();
-    await expect(line).toBeHidden();
+    await expect(pill).toBeHidden();
   });
 
   test("lets only that script run WebAssembly", async ({

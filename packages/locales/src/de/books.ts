@@ -157,6 +157,10 @@ export default {
     missingOf: "Fehlende Datei von „{{title}}“",
     isBack:
       "Die Datei von „{{title}}“ liegt wieder im Bibliotheksordner und bleibt deshalb.",
+    folderAway:
+      "Der Ordner mit deinen E-Books ist gerade nicht erreichbar, deshalb wurde nichts entfernt.",
+    audiobookFolderAway:
+      "Der Ordner mit deinen Hörbüchern ist gerade nicht erreichbar, deshalb wurde nichts entfernt.",
     protected:
       "Kopiergeschützt: Titel, Autoren und Titelbild werden nicht hineingeschrieben.",
     uploading: "Wird hochgeladen …",

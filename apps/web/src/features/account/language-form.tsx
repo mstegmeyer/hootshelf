@@ -4,7 +4,6 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { FormError } from "../../components/ui/field";
 import { type Language, showLanguage } from "../../i18n";
 import {
   chosenLanguage,
@@ -15,8 +14,8 @@ import { api, unwrap } from "../../lib/api";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery, sessionQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { SettingRow } from "../settings/setting-row";
 import { LanguageSelect } from "./language-select";
-import { Section } from "./section";
 
 export function LanguageForm() {
   const { t } = useTranslation(["account", "common"]);
@@ -46,18 +45,19 @@ export function LanguageForm() {
   });
 
   return (
-    <Section
+    <SettingRow
+      anchor="language"
       title={t("languageTitle")}
-      intro={isDemoAccount ? t("languageDemo") : t("languageIntro")}
+      hint={isDemoAccount ? t("languageDemo") : t("languageIntro")}
+      error={choose.error ? errorMessage(choose.error) : undefined}
     >
-      <LanguageSelect
-        label={t("languageTitle")}
-        value={choose.isPending ? choose.variables : chosenLanguage(account)}
-        onChange={(language) => choose.mutate(language)}
-      />
-      <FormError>
-        {choose.error ? errorMessage(choose.error) : undefined}
-      </FormError>
-    </Section>
+      {() => (
+        <LanguageSelect
+          label={t("languageTitle")}
+          value={choose.isPending ? choose.variables : chosenLanguage(account)}
+          onChange={(language) => choose.mutate(language)}
+        />
+      )}
+    </SettingRow>
   );
 }

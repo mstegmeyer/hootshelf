@@ -157,6 +157,10 @@ export default {
     missingOf: "Archivo que falta de “{{title}}”",
     isBack:
       "El archivo de “{{title}}” se conserva porque está de nuevo en la carpeta de la biblioteca.",
+    folderAway:
+      "Ahora mismo no se puede acceder a la carpeta de e-books, así que no se ha quitado nada.",
+    audiobookFolderAway:
+      "Ahora mismo no se puede acceder a la carpeta de audiolibros, así que no se ha quitado nada.",
     protected:
       "Protegido contra copia: no se escriben en él el título, los autores ni la portada.",
     uploading: "Subiendo…",

@@ -5,7 +5,7 @@ import type {
   QueryKey,
 } from "@tanstack/react-query";
 import type { LibraryFilters } from "../features/library/search";
-import type { LoanList } from "../features/loans/queries";
+import type { LoanList, LoansOf } from "../features/loans/queries";
 import { isNotFoundError } from "./query-client";
 
 /**
@@ -22,6 +22,8 @@ export const queryKeys = {
 
   library: {
     all: ["library"] as const,
+    /** The lists of books, whatever their filters. */
+    lists: () => ["library", "books"] as const,
     books: (filters: LibraryFilters) => ["library", "books", filters] as const,
     facets: (filters: LibraryFilters) =>
       ["library", "facets", filters] as const,
@@ -92,7 +94,11 @@ export const queryKeys = {
 
   loans: {
     all: ["loans"] as const,
-    list: (list: LoanList) => ["loans", list] as const,
+    /** Also the start of the keys of what is `of` somebody or a book. */
+    list: (list: LoanList, of?: LoansOf) =>
+      of ? (["loans", list, of] as const) : (["loans", list] as const),
+    /** All that are open, at once. */
+    open: (list: "lent" | "borrowed") => ["loans", list, "open"] as const,
   },
 
   contacts: {
@@ -118,6 +124,8 @@ export const queryKeys = {
       ["statistics", userId ?? "household", year, today] as const,
     books: (userId: string | undefined, bar: object) =>
       ["statistics", "books", userId ?? "household", bar] as const,
+    journal: (userId: string | undefined, year: number, today: string) =>
+      ["statistics", "journal", userId ?? "household", year, today] as const,
   },
 
   uploads: {

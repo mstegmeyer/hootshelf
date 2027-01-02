@@ -21,24 +21,25 @@ it("sets an attribute only for an explicit choice", () => {
 });
 
 it("keeps the browser bar colours in step with the choice", () => {
-  expect(themeColorTags("auto")).toEqual({ light: "#fbfbf9", dark: "#121413" });
-  expect(themeColorTags("dark")).toEqual({ light: "#121413", dark: "#121413" });
+  expect(themeColorTags("auto")).toEqual({ light: "#eef2ec", dark: "#0b1310" });
+  expect(themeColorTags("dark")).toEqual({ light: "#0b1310", dark: "#0b1310" });
   expect(themeColorTags("light")).toEqual({
-    light: "#fbfbf9",
-    dark: "#fbfbf9",
+    light: "#eef2ec",
+    dark: "#eef2ec",
   });
 });
 
 function fakeDocument() {
   const attributes = new Map<string, string>();
   const metas = new Map<string, Map<string, string>>([
-    ['meta[name="theme-color"][data-scheme="light"]', new Map()],
-    ['meta[name="theme-color"][data-scheme="dark"]', new Map()],
+    ['meta[data-scheme="light"]', new Map()],
+    ['meta[data-scheme="dark"]', new Map()],
   ]);
   return {
     attributes,
     metas,
     documentElement: {
+      getAttribute: (n: string) => attributes.get(n) ?? null,
       setAttribute: (n: string, v: string) => void attributes.set(n, v),
       removeAttribute: (n: string) => void attributes.delete(n),
     },

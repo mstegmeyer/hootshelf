@@ -12,10 +12,10 @@ export function Pill({
       type="button"
       aria-pressed={pressed}
       className={cn(
-        "flex h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-4 font-medium text-[15px] md:h-9 md:px-3.5 md:text-sm",
+        "flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-round px-3.5 py-1 font-medium text-sm touch:min-h-11 touch:px-4 touch:text-[0.9375rem] forced-colors:border",
         pressed
-          ? "border-ink bg-ink text-on-ink"
-          : "border-control bg-surface text-ink hover:bg-ground",
+          ? "bg-ink text-on-ink forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:[--focus:CanvasText]"
+          : "bg-chip text-ink hover:bg-chip-hover",
         className,
       )}
       {...props}

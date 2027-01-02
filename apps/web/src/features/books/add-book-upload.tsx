@@ -95,7 +95,7 @@ export function EbookUpload({
       {staged && !upload.isPending && (
         <>
           {staged.isProtected && (
-            <p className="rounded-xl bg-sidebar px-3.5 py-3 text-ink-nav text-sm leading-5">
+            <p className="rounded-xl bg-raised px-3.5 py-3 text-ink-nav text-sm leading-5">
               {t("upload.protected")}
             </p>
           )}

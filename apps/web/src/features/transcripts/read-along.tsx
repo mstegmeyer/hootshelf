@@ -289,7 +289,7 @@ const Part = memo(function Part({
             onFocus={onFocus}
             onKeyDown={onKeyDown}
             onMouseDown={freeSpaceKey}
-            className="block min-h-11 w-full cursor-pointer rounded-lg border-transparent border-l-[3px] px-3 py-2 text-left text-base text-ink-nav leading-relaxed [overflow-wrap:anywhere] hover:bg-sidebar focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 aria-[current]:border-accent aria-[current]:bg-accent-tint aria-[current]:text-ink"
+            className="block min-h-11 w-full cursor-pointer rounded-lg border-transparent border-l-[3px] px-3 py-2 text-left text-base text-ink-nav leading-relaxed [overflow-wrap:anywhere] hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 aria-[current]:border-accent aria-[current]:bg-accent-tint aria-[current]:text-ink"
           >
             {text}
           </button>

@@ -14,6 +14,7 @@ import { assertNotBeyondEnd } from "../books/length-check.ts";
 import { getFilePatterns } from "../file-patterns/service.ts";
 import {
   allFilesIn,
+  assertFolderThere,
   assertFormatFree,
   assertNotInLibrary,
   caseless,
@@ -524,6 +525,7 @@ export function removeAudiobook(
   return inTurn(audiobookTurn(bookId), async () => {
     const file = findFile(db, bookId, fileId);
     if (createdAt !== undefined && file.createdAt !== createdAt) return false;
+    if (missing) assertFolderThere(db, audiobookDir, file);
     await undoPending(db, audiobookDir, file.id);
     const isThere = (track: { path: string }) =>
       existsSync(join(audiobookDir, track.path));

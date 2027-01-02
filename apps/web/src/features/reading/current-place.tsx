@@ -7,6 +7,7 @@ import { useLogged } from "./use-logged";
 /** Where a book being read stands, with the dialog for exact days. */
 export function CurrentPlace({
   book,
+  readingId,
   ...listed
 }: Omit<ComponentProps<typeof PageEdge>, "onOpenDialog">) {
   const { page, time } = useLogged(book.id, listed);
@@ -19,6 +20,7 @@ export function CurrentPlace({
     <>
       <PageEdge
         {...reached}
+        readingId={readingId}
         onOpenDialog={(opener, start) => setDialog({ opener, start })}
       />
       {dialog && (

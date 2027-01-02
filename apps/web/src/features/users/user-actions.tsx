@@ -77,7 +77,7 @@ function ConfirmDialog({
         </FormError>
         <DialogFooter>
           <Button
-            variant={danger ? "dangerSolid" : "primary"}
+            variant={danger ? "danger" : "primary"}
             pending={confirm.isPending}
             onClick={() => confirm.mutate()}
           >
@@ -112,7 +112,7 @@ export function UserMenu({ user }: { user: User }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("menu", { name: user.name })}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-10"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-10"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>

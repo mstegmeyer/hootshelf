@@ -7,26 +7,38 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { activities } from "../../features/activity/activities";
+import { ActivityAnnouncer } from "../../features/activity/activity-pill";
 import { PlayerProvider, usePlayer } from "../../features/audiobooks/player";
 import { PlayerBar } from "../../features/audiobooks/player-bar";
 import { AddBookDialog } from "../../features/books/add-book-dialog";
+import { dropImports } from "../../features/imports/run-store";
 import { FormatQuestionProvider } from "../../features/reading/format-question";
 import { ReviewProvider } from "../../features/reading/review";
-import { useStartOffer } from "../../features/reading/start-bar";
-import { TranscriberLine } from "../../features/transcripts/transcriber-line";
 import { TranscriberProvider } from "../../features/transcripts/transcriber-provider";
-import { cn } from "../../lib/cn";
 import { createHeldDeletions, HeldContext } from "../../lib/held";
+import { useFrame } from "../../lib/room";
 import { ToastProvider, ToastViewport } from "../ui/toast";
+import { BottomBar } from "./bottom-bar";
+import { useDock } from "./dock";
+import { InShellContext } from "./error-states";
+import { Rail } from "./rail";
 import { keyPressOf, searchFieldId, shortcutFor } from "./shortcuts";
-import { Sidebar } from "./sidebar";
-import { TabBar } from "./tab-bar";
 
 export function AppShell() {
+  useEffect(
+    () => () => {
+      // What runs or has ended is not for the next person who signs in.
+      dropImports();
+      for (const { id } of activities.get()) activities.remove(id);
+    },
+    [],
+  );
   return (
     <PlayerProvider>
       <ToastProvider>
         <HeldProvider>
+          <ActivityAnnouncer />
           <TranscriberProvider>
             <ReviewProvider>
               <FormatQuestionProvider>
@@ -121,77 +133,68 @@ function useShortcuts(enabled: boolean) {
 
 function Shell() {
   const { t } = useTranslation();
-  const { playing } = usePlayer();
-  // The player bar is higher while it offers to start the book.
-  const startOffered = useStartOffer(playing?.bookId).shown;
   const isReader = Boolean(
     useMatch({ from: "/_app/read/$fileId", shouldThrow: false }),
   );
   useShortcuts(!isReader);
+  useFrame(!isReader);
   const search = useSearch({ from: "/_app" });
   const navigate = useNavigate();
+  const dock = useDock("dock");
+  const toast = useDock("toast");
 
   if (isReader) {
     return (
       <>
         <Outlet />
-        <ToastViewport className="bottom-0" />
+        <ToastViewport />
       </>
     );
   }
 
   return (
-    <div className="min-h-dvh md:flex">
+    <>
       <a
         href="#main"
-        className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
+        className="sr-only no-underline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-round focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-float focus:-outline-offset-4"
       >
         {t("nav.skipToContent")}
       </a>
       {/* Where the page scrolls under the status bar, keep it readable. */}
       <div
         aria-hidden
-        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-ground"
+        className="fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-surface md:hidden"
       />
-      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 border-border border-r bg-sidebar md:block">
-        <Sidebar />
-      </aside>
+      <Rail />
+      {/* The window scrolls, not the sheet: only the edges stand still over it.
+          A scroll bar that takes room goes while a menu or dialog is open, and
+          `width-before-scroll-bar` is how Radix' scroll lock leaves its room to
+          what does not stand in the page. */}
+      <div
+        aria-hidden
+        className="width-before-scroll-bar pointer-events-none fixed top-(--sheet-top) right-(--sheet-right) bottom-(--sheet-bottom) left-(--sheet-left) z-10 hidden rounded-sheet outline-[100px] outline-room md:block forced-colors:hidden print:hidden"
+      />
       <main
         id="main"
         tabIndex={-1}
-        className={cn(
-          "min-w-0 flex-1 px-4 pt-[max(env(safe-area-inset-top),16px)] outline-none md:px-10 md:pt-8",
-          !playing
-            ? "pb-28 md:pb-12"
-            : startOffered
-              ? "pb-72 md:pb-56"
-              : "pb-44 md:pb-28",
-          "md:in-[body:has([data-read-along])]:mb-read-along",
-        )}
+        className="mr-(--sheet-right) ml-(--sheet-left) min-h-dvh bg-surface px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(var(--page-end)+24px)] outline-none md:pt-[calc(var(--sheet-top)+32px)] lg:px-10"
       >
-        <TranscriberLine />
-        <Outlet />
+        <InShellContext value={true}>
+          <Outlet />
+        </InShellContext>
       </main>
-      <div className="md:hidden">
-        <TabBar />
+      <div
+        ref={dock}
+        className="width-before-scroll-bar fixed inset-x-2.5 bottom-[max(10px,env(safe-area-inset-bottom))] z-20 flex max-h-[calc(100dvh-20px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-2.5 md:right-[calc(var(--sheet-right)+10px)] md:left-[calc(var(--sheet-left)+10px)] print:hidden"
+      >
+        <PlayerBar />
+        <BottomBar />
       </div>
-      <PlayerBar />
-      {/* Above the tab bar on phones and above the player bar while it shows.
-          On phones a dialog is a sheet at the bottom with its buttons there, so
+      {/* On phones a dialog is a sheet at the bottom with its buttons there, so
           while one is open the toast goes to the top instead of covering them. */}
       <ToastViewport
-        className={cn(
-          "md:left-[232px]",
-          !playing
-            ? "bottom-[calc(51px+max(env(safe-area-inset-bottom),8px))] md:bottom-0"
-            : startOffered
-              ? "bottom-[calc(223px+max(env(safe-area-inset-bottom),8px))] md:bottom-[182px]"
-              : "bottom-[calc(113px+max(env(safe-area-inset-bottom),8px))] md:bottom-[72px]",
-          "md:in-[body:has([data-read-along])]:mb-read-along",
-          // Above it in the longest language, or "Undo" would cover "Remove".
-          "in-[body:has([data-selection-bar])]:mb-36",
-          "max-md:in-[body:has([role=dialog])]:top-[env(safe-area-inset-top)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start",
-        )}
+        ref={toast}
+        className="md:right-(--sheet-right) md:left-(--sheet-left) max-md:in-[body:has([role=dialog])]:top-[calc(env(safe-area-inset-top)+16px)] max-md:in-[body:has([role=dialog])]:bottom-auto max-md:in-[body:has([role=dialog])]:items-start"
       />
       <AddBookDialog
         open={search.add === true}
@@ -217,6 +220,6 @@ function Shell() {
           })
         }
       />
-    </div>
+    </>
   );
 }

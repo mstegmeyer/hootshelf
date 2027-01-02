@@ -14,7 +14,7 @@ export default {
   checkAgain: "Comprobar de nuevo",
   scanQr: "Escanear código QR",
   scanQrPrompt:
-    "Abre Hootshelf en un navegador web y apunta la cámara al código QR. Está en “Ajustes” > “Apps y e-readers” o, en un servidor más antiguo, en la página “Cuenta”.",
+    "Abre Hootshelf en un navegador web y apunta la cámara al código QR. Está en los ajustes, en “Dispositivos” o, en un servidor más antiguo, en “Apps y e-readers” o “Cuenta”.",
   scanQrCancel: "Cancelar",
   scanQrDenied:
     "No hay acceso a la cámara. Permítelo en los ajustes del sistema o escribe la dirección.",
@@ -23,7 +23,7 @@ export default {
   scanQrAllow: "Permitir cámara",
   scanQrSettings: "Abrir ajustes",
   invalidLink:
-    "Este no es un código de conexión de Hootshelf. Usa el código QR de la app web, en “Ajustes” > “Apps y e-readers” o, en un servidor más antiguo, en la página “Cuenta”.",
+    "Este no es un código de conexión de Hootshelf. Usa el código QR de los ajustes de la app web, en “Dispositivos” o, en un servidor más antiguo, en “Apps y e-readers” o “Cuenta”.",
   otherServer: {
     title: "¿Conectar con otro servidor?",
     text: "El enlace o el código lleva a {{server}} en lugar de a {{current}}. Continúa solo si lo esperabas.",

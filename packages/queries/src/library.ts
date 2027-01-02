@@ -107,6 +107,7 @@ export type LibrarySource = LocationSource & {
     {
       id: string;
       direction: "lent" | "borrowed";
+      bookId: string;
       copyId: string | null;
       contactId: string;
       startedOn: string;
@@ -121,6 +122,7 @@ export type LibrarySource = LocationSource & {
       userId: string;
       bookId: string;
       status: ReadingStatus;
+      wantOrder: number | null;
       createdAt: number;
     }
   >;
@@ -165,7 +167,7 @@ const hasFile = ({ book, bookFile }: LibrarySource, formats?: FileFormat[]) =>
     )})`,
   );
 
-const hasFormat = (source: LibrarySource) => ({
+export const hasFormat = (source: LibrarySource) => ({
   print: hasCopy(source),
   ebook: hasFile(source, ["epub", "pdf"]),
   audiobook: hasFile(source, ["audio"]),
@@ -177,6 +179,28 @@ export const ownedBook = (source: LibrarySource) =>
 
 const isActiveLend = ({ loan }: LibrarySource) =>
   and(eq(loan.direction, "lent"), isNull(loan.endedOn));
+
+export const hasUnlentCopy = (db: Database, source: LibrarySource) => {
+  const { book, copy, loan } = source;
+  return exists(
+    db
+      .select({ id: copy.id })
+      .from(copy)
+      .where(
+        and(
+          eq(copy.bookId, book.id),
+          not(
+            exists(
+              db
+                .select({ id: loan.id })
+                .from(loan)
+                .where(and(eq(loan.copyId, copy.id), isActiveLend(source))),
+            ),
+          ),
+        ),
+      ),
+  );
+};
 
 export const currentReadingStatus = (
   { book, reading }: LibrarySource,
@@ -229,7 +253,7 @@ function filterConditions(
   userId: string,
   filters: LibraryFilters,
 ) {
-  const { book, bookIdentifier, copy, loan } = source;
+  const { book, bookIdentifier, copy } = source;
   const conditions: { [Filter in keyof LibraryFilters]: SQL } = {};
 
   const q = filters.q?.trim();
@@ -251,28 +275,11 @@ function filterConditions(
   }
   // As an item's `availability`: lent when it has copies and every one is
   // lent out, on the shelf otherwise (also with no copy, owned as a file).
-  const hasUnlentCopy = exists(
-    db
-      .select({ id: copy.id })
-      .from(copy)
-      .where(
-        and(
-          eq(copy.bookId, book.id),
-          not(
-            exists(
-              db
-                .select({ id: loan.id })
-                .from(loan)
-                .where(and(eq(loan.copyId, copy.id), isActiveLend(source))),
-            ),
-          ),
-        ),
-      ),
-  );
+  const unlentCopy = hasUnlentCopy(db, source);
   if (filters.availability === "lent") {
-    conditions.availability = and(hasCopy(source), not(hasUnlentCopy));
+    conditions.availability = and(hasCopy(source), not(unlentCopy));
   } else if (filters.availability === "shelf") {
-    conditions.availability = or(hasUnlentCopy, not(hasCopy(source)));
+    conditions.availability = or(unlentCopy, not(hasCopy(source)));
   }
   if (filters.format) conditions.format = hasFormat(source)[filters.format];
   const status = currentReadingStatus(source, userId);

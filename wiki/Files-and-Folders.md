@@ -2,10 +2,10 @@
 
 Hootshelf keeps your e-books in `/ebook` and your audiobooks in `/audiobook`.
 An admin decides how the files and folders in there are named, under
-**Settings → Household → Files & folders** in the web app. The setting is for
+**Settings → Files**, under "How files are named", in the web app. The setting is for
 the whole household. In the [public demo](Public-Demo.md) it cannot be saved.
 
-![The settings page "Files & folders" with the layouts to choose from](images/files-and-folders.webp)
+!["How files are named" in the settings with the layouts to choose from](images/files-and-folders.webp)
 
 ## The three layouts
 

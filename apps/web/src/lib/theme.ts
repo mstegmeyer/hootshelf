@@ -3,8 +3,26 @@ export type ThemeChoice = (typeof themeChoices)[number];
 
 export const themeStorageKey = "appearance";
 
-/** The page colours behind the browser's own bars: ground in each set. */
-export const themeColors = { light: "#fbfbf9", dark: "#121413" } as const;
+/** The colours of `styles.css` that a page can have at its edges, in each set. */
+export const pageColors = {
+  ground: { light: "#eef2ec", dark: "#0b1310" },
+  surface: { light: "#ffffff", dark: "#121c18" },
+} as const;
+
+/** The colour of the room without a book. */
+export const pine = "#0f3529";
+
+/**
+ * What stands at the edges of the window. The browser's own bars go on in that
+ * colour by the `theme-color` tags, and by that of <body> in `styles.css` what
+ * shows where somebody scrolls past the end of the page.
+ */
+const edges = {
+  page: pageColors.ground as { light: string; dark: string },
+  /** In a wide window the frame stands before the page, in the room's colour. */
+  isFramed: false,
+  room: pine as string,
+};
 
 /** What was stored, or Automatic for anything that is not a choice. */
 export function parseTheme(value: string | null | undefined): ThemeChoice {
@@ -17,18 +35,43 @@ export function themeAttribute(choice: ThemeChoice): "light" | "dark" | null {
 }
 
 /** The colour of the light and of the dark `theme-color` tag for a choice. */
-export function themeColorTags(choice: ThemeChoice) {
-  const light = choice === "dark" ? themeColors.dark : themeColors.light;
-  const dark = choice === "light" ? themeColors.light : themeColors.dark;
+export function themeColorTags(choice: ThemeChoice, page = edges.page) {
+  const light = choice === "dark" ? page.dark : page.light;
+  const dark = choice === "light" ? page.light : page.dark;
   return { light, dark };
 }
 
 type ThemeDocument = {
-  documentElement: Pick<HTMLElement, "setAttribute" | "removeAttribute">;
+  documentElement: Pick<
+    HTMLElement,
+    "getAttribute" | "setAttribute" | "removeAttribute"
+  >;
   querySelector(
     selector: string,
   ): { setAttribute(n: string, v: string): void } | null;
 };
+
+function colourBars(doc: ThemeDocument) {
+  const choice = parseTheme(doc.documentElement.getAttribute("data-theme"));
+  const colors = themeColorTags(choice);
+  for (const scheme of ["light", "dark"] as const) {
+    doc
+      .querySelector(`meta[data-scheme="${scheme}"]`)
+      ?.setAttribute("content", colors[scheme]);
+  }
+  doc
+    .querySelector("meta[data-frame]")
+    ?.setAttribute("content", edges.isFramed ? edges.room : "");
+}
+
+/** Says what stands at the edges of the window now; the rest stays as it was. */
+export function setEdges(
+  change: Partial<typeof edges>,
+  doc: ThemeDocument = document,
+) {
+  Object.assign(edges, change);
+  colourBars(doc);
+}
 
 /** Puts a choice on the page. `public/theme.js` repeats this before React renders. */
 export function applyTheme(choice: ThemeChoice, doc: ThemeDocument = document) {
@@ -38,12 +81,7 @@ export function applyTheme(choice: ThemeChoice, doc: ThemeDocument = document) {
   } else {
     doc.documentElement.removeAttribute("data-theme");
   }
-  const colors = themeColorTags(choice);
-  for (const scheme of ["light", "dark"] as const) {
-    doc
-      .querySelector(`meta[name="theme-color"][data-scheme="${scheme}"]`)
-      ?.setAttribute("content", colors[scheme]);
-  }
+  colourBars(doc);
 }
 
 export function storedTheme(storage: Pick<Storage, "getItem"> = localStorage) {
@@ -52,6 +90,15 @@ export function storedTheme(storage: Pick<Storage, "getItem"> = localStorage) {
   } catch {
     return "auto";
   }
+}
+
+const themeListeners = new Set<() => void>();
+
+export function subscribeTheme(listener: () => void) {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
 }
 
 export function saveTheme(
@@ -65,4 +112,5 @@ export function saveTheme(
     // A browser that keeps nothing still shows the choice until the page closes.
   }
   applyTheme(choice);
+  for (const listener of themeListeners) listener();
 }

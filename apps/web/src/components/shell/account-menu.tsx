@@ -5,15 +5,8 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import {
-  ChevronsUpDown,
-  Heart,
-  LogOut,
-  MapPin,
-  Settings,
-  Users,
-} from "lucide-react";
-import { useState } from "react";
+import { Heart, LogOut, MapPin, Settings, Users } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { usePlayer } from "../../features/audiobooks/player";
 import { membersQuery } from "../../features/statistics/queries";
@@ -26,7 +19,7 @@ import {
   parseTheme,
   saveTheme,
   storedTheme,
-  type ThemeChoice,
+  subscribeTheme,
   themeChoices,
 } from "../../lib/theme";
 import {
@@ -47,7 +40,7 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
       aria-hidden
       className={
         size === "sm"
-          ? "flex size-7 items-center justify-center rounded-full bg-ink font-semibold text-[13px] text-on-ink"
+          ? "flex size-7 items-center justify-center rounded-full bg-white font-semibold text-[13px] text-pine"
           : "flex size-[34px] items-center justify-center rounded-full bg-ink font-semibold text-sm text-on-ink"
       }
     >
@@ -56,8 +49,8 @@ function Avatar({ name, size }: { name: string; size: "sm" | "md" }) {
   );
 }
 
-/** The account menu: a full-width row in the sidebar, an avatar at phone width. */
-export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
+/** The account menu: a full-width row in the rail, an avatar at phone width. */
+export function AccountMenu({ variant }: { variant: "rail" | "avatar" }) {
   const { t } = useTranslation(["common", "settings", "support"]);
   const { data: session } = useSuspenseQuery(sessionQuery);
   const { data: members } = useQuery(membersQuery);
@@ -69,7 +62,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
   const toast = useToast();
   const { flush } = useHeldDeletions();
   const name = session?.user.name ?? "";
-  const [theme, setTheme] = useState<ThemeChoice>(storedTheme);
+  const theme = useSyncExternalStore(subscribeTheme, () => storedTheme());
 
   const signOut = async () => {
     // Afterwards the server would refuse the deletions that still wait.
@@ -104,29 +97,26 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
       <DropdownMenuTrigger
         aria-label={t("account.menu", { name })}
         className={
-          variant === "sidebar"
-            ? "flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left font-medium text-ink text-sm hover:bg-accent-tint/60"
+          variant === "rail"
+            ? "flex h-11 w-full cursor-pointer items-center gap-[11px] rounded-[13px] px-2 text-left font-semibold text-white hover:bg-white/10 forced-colors:border"
             : "flex size-11 cursor-pointer items-center justify-end"
         }
       >
-        {variant === "sidebar" ? (
+        {variant === "rail" ? (
           <>
             <Avatar name={name} size="sm" />
             <span className="flex-1 truncate">{name}</span>
-            <ChevronsUpDown aria-hidden size={16} className="text-ink-muted" />
           </>
         ) : (
           <Avatar name={name} size="md" />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={variant === "sidebar" ? "start" : "end"}>
+      <DropdownMenuContent align={variant === "rail" ? "start" : "end"}>
         <DropdownMenuLabel>{t("account.appearance")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={theme}
           onValueChange={(value) => {
-            const choice = parseTheme(value);
-            setTheme(choice);
-            saveTheme(choice);
+            saveTheme(parseTheme(value));
           }}
         >
           {themeChoices.map((choice) => (
@@ -142,7 +132,7 @@ export function AccountMenu({ variant }: { variant: "sidebar" | "avatar" }) {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {/* The tab bar has no room for Household or Locations, so on phones they are here. */}
+        {/* The bottom bar has no room for Household or Locations, so on phones they are here. */}
         {variant === "avatar" && hasHousehold && (
           <DropdownMenuItem asChild>
             <Link to="/household">

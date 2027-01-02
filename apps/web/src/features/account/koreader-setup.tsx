@@ -35,7 +35,7 @@ function Screen({ children }: { children: ReactNode }) {
       viewBox="0 0 220 140"
       aria-hidden="true"
       focusable="false"
-      className="h-auto w-full rounded-lg border border-border bg-ground"
+      className="h-auto w-full rounded-lg border border-border bg-raised"
     >
       <rect x={14} y={10} width={192} height={120} rx={8} className={line} />
       {children}

@@ -25,18 +25,23 @@ test("changing one's own name and password", async ({
   await expect(otherPage).toHaveURL(/\/library$/);
 
   await page.goto("/library");
-  await openSettings(page, "Account");
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await openSettings(page, "You");
+  await expect(
+    page.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
 
-  const name = page.getByRole("region", { name: "Name" });
-  await name.getByLabel("Name").fill("Mara K.");
-  await name.getByRole("button", { name: "Save" }).click();
-  await expect(name.getByRole("status")).toHaveText("Your name was changed.");
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Mara K.");
+  await name.press("Enter");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Saved" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Account: Mara K." }),
   ).toBeVisible();
 
   const password = page.getByRole("region", { name: "Password" });
+  await password.getByRole("button", { name: "Change" }).click();
   await password.getByLabel("Current password").fill("wrong-password");
   await password.getByLabel("New password").fill("another-password");
   await password.getByRole("button", { name: "Save" }).click();
@@ -52,7 +57,9 @@ test("changing one's own name and password", async ({
   );
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your account" }),
+  ).toBeVisible();
   await otherPage.reload();
   await expect(otherPage).toHaveURL(/\/login$/);
   await otherPage.getByLabel("Email").fill(admin.email);
@@ -76,7 +83,7 @@ test("a member finds what to enter in the phone app", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/library$/);
 
-  await openSettings(page, "Apps & e-readers");
+  await openSettings(page, "Devices");
   const phone = page.getByRole("region", { name: "Phone app" });
   const origin = new URL(baseURL ?? "").origin;
   await expect(
@@ -119,11 +126,11 @@ test("the phone app's QR code shows for an address on the network", async ({
   await setupAdmin(page);
   // Signing in leads straight to the page: a page.goto right after
   // signing in can be cut short by the app's own move to the library.
-  await page.goto(`${url.origin}/login?redirect=/settings/apps`);
+  await page.goto(`${url.origin}/login?redirect=/settings/devices`);
   await page.getByLabel("Email").fill(admin.email);
   await page.getByLabel("Password").fill(admin.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/settings\/apps$/);
+  await expect(page).toHaveURL(/\/settings\/devices$/);
 
   const phone = page.getByRole("region", { name: "Phone app" });
   await expect(phone.getByRole("img", { name: /QR code/ })).toBeVisible();
@@ -137,7 +144,7 @@ test("creating and revoking an app password", async ({
   baseURL,
 }, testInfo) => {
   await setupAdmin(page);
-  await page.goto("/settings/apps");
+  await page.goto("/settings/devices");
 
   const card = page.getByRole("region", { name: "E-readers" });
   const origin = new URL(baseURL ?? "").origin;
@@ -220,7 +227,7 @@ test("a key that cannot be revoked says so in the window", async ({ page }) => {
     });
     expect(res.status()).toBe(201);
   }
-  await page.goto("/settings/apps");
+  await page.goto("/settings/devices");
   const items = page
     .getByRole("region", { name: "E-readers" })
     .getByRole("listitem");
@@ -270,7 +277,7 @@ test("creating and revoking an API key", async ({
   baseURL,
 }, testInfo) => {
   await setupAdmin(page);
-  await page.goto("/settings/apps");
+  await page.goto("/settings/devices");
 
   const card = page.getByRole("region", { name: "Assistants and scripts" });
   await expect(card).toContainText("No API keys yet.");
@@ -368,7 +375,7 @@ test("creating and revoking an API key", async ({
 
 test("setting up KOReader", async ({ page }) => {
   await setupAdmin(page);
-  await page.goto("/settings/apps");
+  await page.goto("/settings/devices");
   const card = page.getByRole("region", { name: "E-readers" });
   const toggle = card.locator("button[aria-expanded]");
   const firstStep = card.getByText("Open a book downloaded from Hootshelf");
@@ -416,7 +423,7 @@ test("a long address wraps whole in the phone app and OPDS fields", async ({
   page,
 }) => {
   await setupAdmin(page);
-  await page.goto("/settings/apps");
+  await page.goto("/settings/devices");
 
   const longAddress = `https://books.example.com/${"shelf/".repeat(12)}opds`;
   const addresses = [

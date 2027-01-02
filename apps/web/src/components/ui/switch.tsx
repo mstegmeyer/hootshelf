@@ -17,7 +17,7 @@ export function Switch({
   return (
     <Primitive.Root
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-border-strong transition-colors data-[state=checked]:bg-accent disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
+        "relative inline-flex h-[29px] w-[48px] shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-control transition-colors data-[state=checked]:bg-accent forced-colors:data-[state=checked]:bg-[Highlight] disabled:cursor-default disabled:opacity-50 aria-busy:cursor-progress",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function Switch({
         if (!pending) onCheckedChange?.(checked);
       }}
     >
-      <Primitive.Thumb className="flex size-5 translate-x-0.5 items-center justify-center rounded-full bg-surface text-ink shadow-xs transition-transform duration-(--d-snap) ease-snap data-[state=checked]:translate-x-[22px]">
+      <Primitive.Thumb className="flex size-[23px] translate-x-[2px] items-center justify-center rounded-full bg-white text-pine shadow-sm transition-transform duration-(--d-snap) ease-snap data-[state=checked]:translate-x-[21px] data-[state=checked]:bg-on-accent data-[state=checked]:text-accent forced-colors:bg-[ButtonText] forced-colors:text-[ButtonFace] forced-colors:data-[state=checked]:bg-[HighlightText] forced-colors:data-[state=checked]:text-[Highlight]">
         {pending && (
           <span className="flex scale-70 animate-ring-in" style={ringDelay}>
             <Ring phase="working" />

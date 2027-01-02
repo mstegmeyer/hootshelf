@@ -160,6 +160,10 @@ export default {
     missingOf: "File mancante di “{{title}}”",
     isBack:
       "Il file di “{{title}}” resta, perché è di nuovo nella cartella della biblioteca.",
+    folderAway:
+      "La cartella degli e-book non è raggiungibile al momento, quindi non è stato rimosso nulla.",
+    audiobookFolderAway:
+      "La cartella degli audiolibri non è raggiungibile al momento, quindi non è stato rimosso nulla.",
     protected:
       "Protetto da copia: titolo, autori e copertina non vengono scritti nel file.",
     uploading: "Caricamento…",

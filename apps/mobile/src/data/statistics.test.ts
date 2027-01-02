@@ -482,6 +482,55 @@ describe("statistics parity with listening time", () => {
     });
   });
 
+  test("counts a finished audiobook as time, never as pages", async () => {
+    const { admin } = await signInAdmin(createTestApp());
+    const { api } = admin;
+    const hear = async (duration?: number) => {
+      const { id } = await ok(
+        api.books.$post({
+          json: {
+            title: "Heard",
+            authors: [],
+            pageCount: 300,
+            duration,
+            copy: {},
+          },
+        }),
+      );
+      const book = { param: { bookId: id } };
+      await ok(
+        api.reading.books[":bookId"].finish.$post({
+          ...book,
+          json: { date: "2026-04-10" },
+        }),
+      );
+      await ok(
+        api.reading.books[":bookId"].review.$put({
+          ...book,
+          json: { format: "audiobook" },
+        }),
+      );
+    };
+    await hear(36_000_000);
+    await hear();
+    const db = localCopy();
+    await pullInto(db, api);
+
+    const local = statistics(db, admin.id, 2026, today);
+    expect(local).toEqual(
+      await ok(
+        api.statistics.$get({
+          query: { year: "2026", userId: admin.id, today },
+        }),
+      ),
+    );
+    expect(local).toMatchObject({
+      booksFinished: 2,
+      pagesRead: 0,
+      timeListened: 36_000_000,
+    });
+  });
+
   test("counts each entry's stretch in its own unit", async () => {
     const server = createTestApp();
     const { admin, addMember } = await signInAdmin(server);

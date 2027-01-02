@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
 
 export type SegmentedItem<T extends string> = {
@@ -21,6 +21,7 @@ type Props<T extends string> = {
   itemClassName?: string;
   selectedClassName?: string;
   idleClassName?: string;
+  thumbClassName?: string;
 } & (
   | {
       /** A view switch: buttons with `aria-pressed`. */
@@ -34,8 +35,42 @@ type Props<T extends string> = {
     }
 );
 
-const selectedDefault = "bg-surface font-semibold text-ink";
-const idleDefault = "font-medium text-ink-nav disabled:text-control";
+const selectedDefault = "text-ink";
+const idleDefault = "text-ink-muted hover:text-ink disabled:text-control";
+
+/**
+ * Lies under the chosen segment, or the current entry of a menu. There it is a
+ * new one after each choice, which comes from the one chosen before.
+ */
+export function Thumb({
+  last,
+  className,
+}: {
+  last: RefObject<HTMLElement | null>;
+  className?: string;
+}) {
+  const thumb = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const { parentElement: to, style } = thumb.current ?? {};
+    const from = last.current;
+    last.current = to ?? null;
+    if (!from?.isConnected || !to || !style || from === to) return;
+    style.setProperty("--from-x", `${from.offsetLeft - to.offsetLeft}px`);
+    style.setProperty("--from-y", `${from.offsetTop - to.offsetTop}px`);
+    style.setProperty("--from-width", `${from.offsetWidth}px`);
+    style.setProperty("--from-height", `${from.offsetHeight}px`);
+  }, [last]);
+  return (
+    <span
+      ref={thumb}
+      aria-hidden
+      className={cn(
+        "-z-10 absolute top-0 left-0 size-full animate-thumb rounded-[22px] bg-thumb shadow-sm forced-colors:border-3 forced-colors:border-[Highlight]",
+        className,
+      )}
+    />
+  );
+}
 
 /**
  * Segments on the `segment` track. A view switch is buttons with
@@ -51,19 +86,22 @@ export function Segmented<T extends string>(props: Props<T>) {
     itemClassName,
     selectedClassName = selectedDefault,
     idleClassName = idleDefault,
+    thumbClassName,
   } = props;
+  const last = useRef<HTMLElement>(null);
   const track = cn(
-    "min-w-0 gap-0.5 rounded-[11px] bg-segment p-[3px]",
+    "isolate min-w-0 gap-0.5 rounded-round bg-segment p-1 forced-colors:border",
     className,
   );
   const segments = items.map((item) => {
     const selected = item.value === value;
     const classes = cn(
-      "cursor-pointer rounded-lg",
+      "relative cursor-pointer wrap-break-word rounded-[22px] font-semibold text-sm leading-tight transition-colors touch:min-h-11 min-h-9",
       itemClassName,
       selected ? selectedClassName : idleClassName,
       item.className,
     );
+    const thumb = selected && <Thumb last={last} className={thumbClassName} />;
     if (props.kind === "switch") {
       return (
         <button
@@ -75,6 +113,7 @@ export function Segmented<T extends string>(props: Props<T>) {
           onClick={() => onChange(item.value)}
           className={cn(classes, "disabled:cursor-default")}
         >
+          {thumb}
           {item.label}
         </button>
       );
@@ -84,7 +123,7 @@ export function Segmented<T extends string>(props: Props<T>) {
         key={item.value}
         className={cn(
           classes,
-          "relative has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
+          "has-[:focus-visible]:outline-[2.5px] has-[:focus-visible]:outline-accent",
         )}
       >
         <input
@@ -98,6 +137,7 @@ export function Segmented<T extends string>(props: Props<T>) {
             "absolute inset-0 size-full cursor-pointer opacity-0"
           }
         />
+        {thumb}
         {item.label}
       </label>
     );

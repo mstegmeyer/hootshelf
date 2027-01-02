@@ -45,11 +45,17 @@ export default {
   loadMore: "Charger plus",
   markReturned: "Marquer comme rendu",
   returned: "Rendu",
+  itsBack: "De retour",
+  givenBack: "Je l’ai rendu",
   markReturnedShort: "Rendu",
   return: {
     title: "Marquer comme rendu",
     returnedOn: "Rendu le",
     done: "Marqué comme rendu",
+    back: "« {{title}} » est de retour",
+    givenBack: "« {{title}} » rendu",
+    allBack: "{{count}} livres sont de retour",
+    allReturned: "{{count}} livres rendus",
     undo: "Annuler",
   },
   lend: {

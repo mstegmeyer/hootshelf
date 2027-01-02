@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { createReadStream, lstatSync, rmdirSync } from "node:fs";
+import { createReadStream, lstatSync, readdirSync, rmdirSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 import { ApiError, fsErrorCode } from "../../api/errors.ts";
+import { importFolder, uploadsFolder } from "../../config.ts";
 import type { Db, DbOrTx } from "../../db/client.ts";
 import {
   audioTrack,
@@ -171,6 +172,52 @@ const partialCopy = /(^|\/)\.moving-[0-9a-f-]{36}(\/.*)?$/;
 /** A file that is nobody's: a system put it there, or a failed copy left it. */
 export const isSystemFile = (path: string) =>
   systemFile.test(path) || partialCopy.test(path);
+
+/** What is in the folder `root` but our own folders, or null if it cannot be read. */
+function contentOf(root: string) {
+  try {
+    return readdirSync(root).filter(
+      (name) =>
+        name !== importFolder &&
+        name !== uploadsFolder &&
+        // A system's folder, such as `@eaDir`, is one by what is in it.
+        !isSystemFile(name) &&
+        !isSystemFile(`${name}/`),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refuses to take a file for deleted while all of `root` is away: a network
+ * disk that is not mounted leaves no folder or an empty one, although the
+ * catalogue has other files in it.
+ */
+export function assertFolderThere(
+  db: Db,
+  root: string,
+  file: Pick<typeof bookFile.$inferSelect, "id" | "format">,
+) {
+  const content = contentOf(root);
+  if (content && content.length > 0) return;
+  const other = db
+    .select({ id: bookFile.id })
+    .from(bookFile)
+    .where(
+      and(
+        ne(bookFile.id, file.id),
+        (file.format === "audio" ? eq : ne)(bookFile.format, "audio"),
+      ),
+    )
+    .get();
+  if (content && !other) return;
+  throw new ApiError(
+    503,
+    "folder_unavailable",
+    "The folder with the files cannot be reached",
+  );
+}
 
 /**
  * Every file below `folder` but those a system puts there, hidden ones and

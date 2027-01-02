@@ -2,6 +2,7 @@ import { fromParts, toParts } from "@hootshelf/core";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/cn";
+import { fieldClass, labelClass } from "./field";
 
 type Parts = { hours: string; minutes: string; seconds: string };
 
@@ -69,9 +70,7 @@ export function TimeField({
       aria-describedby={hint ? hintId : undefined}
       className="flex min-w-0 flex-col gap-1.5"
     >
-      <legend className="mb-1.5 font-semibold text-[13px] leading-[18px]">
-        {label}
-      </legend>
+      <legend className={cn(labelClass, "mb-1.5")}>{label}</legend>
       <div className="flex items-baseline gap-3">
         {units.map(({ key, name: unitName, unit }, index) => (
           <label key={key} className="flex items-baseline gap-1.5">
@@ -87,10 +86,11 @@ export function TimeField({
               // Typing replaces the number instead of adding to it.
               onFocus={(event) => event.currentTarget.select()}
               className={cn(
-                "rounded-lg border border-control bg-surface text-ink tabular-nums",
+                fieldClass,
+                "min-h-fit tabular-nums",
                 size === "large"
-                  ? "h-16 w-[96px] rounded-xl px-3.5 font-semibold font-serif text-4xl"
-                  : "h-10 w-16 px-3 text-sm",
+                  ? "h-16 w-[96px] rounded-card px-3.5 font-semibold font-serif text-4xl"
+                  : "h-[46px] w-16 px-3",
               )}
             />
             <span

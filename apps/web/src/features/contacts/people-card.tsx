@@ -52,7 +52,8 @@ export function PeopleCard() {
       )}
       <Button
         variant="secondary"
-        className="h-11 self-start rounded-[10px] px-3.5 md:h-9 md:rounded-lg"
+        size="small"
+        className="self-start"
         onClick={() => setAdding(true)}
       >
         {t("add")}
@@ -133,7 +134,7 @@ function Person({ contact }: { contact: Contact }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("menu", { name: contact.name })}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
         >
           <MoreHorizontal aria-hidden size={18} />
         </DropdownMenuTrigger>

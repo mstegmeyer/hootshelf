@@ -102,11 +102,7 @@ export default {
     leaveLine: "Retirer de la file",
     offline:
       "Pas de connexion au serveur. Les lignes sont conservées et envoyées plus tard.",
-    shell: "Transcription de « {{title}} »",
-    shellMore_one: "{{formatted}} autre en attente",
-    shellMore_other: "{{formatted}} autres en attente",
     done: "« {{title}} » est transcrit",
-    failed: "La transcription de « {{title}} » s’est interrompue",
     upTo: "Transcrit jusqu’à {{time}}. Vous pouvez déjà chercher dans cette partie.",
     made_one:
       "Créée dans le navigateur le {{date}} avec {{model}} · {{formatted}} ligne",

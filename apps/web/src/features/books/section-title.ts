@@ -1,2 +1,2 @@
 export const sectionTitle =
-  "font-semibold text-ink-muted text-xs uppercase leading-[18px] tracking-[0.06em] md:font-serif md:text-ink md:text-xl md:normal-case md:leading-[26px] md:tracking-normal";
+  "font-serif text-section max-md:font-sans max-md:font-semibold max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";

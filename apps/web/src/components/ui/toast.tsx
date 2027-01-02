@@ -3,6 +3,7 @@ import { Toast as Primitive } from "radix-ui";
 import {
   createContext,
   type ReactNode,
+  type Ref,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -46,7 +47,7 @@ export function useToast() {
 }
 
 const actionClass =
-  "h-9 shrink-0 cursor-pointer rounded-lg px-3 font-semibold text-accent-tint hover:bg-on-ink/10";
+  "min-h-10 shrink-0 cursor-pointer rounded-round px-3.5 font-semibold text-accent-on-ink hover:bg-on-ink/10 forced-colors:border";
 
 let nextId = 0;
 
@@ -68,6 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [close],
   );
 
+  const actionLook = cn(actionClass, shown?.tone === "error" && "text-on-ink");
   return (
     <ToastContext.Provider value={toast}>
       <Primitive.Provider
@@ -87,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
             className={cn(
               // The buttons go under the message when they leave it too little room.
-              "pointer-events-auto flex min-h-12 w-full flex-wrap items-center gap-x-2 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm text-on-ink leading-5 shadow-lg",
+              "pointer-events-auto flex min-h-[52px] w-full flex-wrap items-center gap-x-2 rounded-panel bg-ink py-1.5 pr-2 pl-[18px] font-medium text-on-ink text-sm leading-5 shadow-float forced-colors:border [--focus:var(--color-on-ink)]",
               "data-[swipe=move]:translate-y-[var(--radix-toast-swipe-move-y)] data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=cancel]:duration-(--d-snap) data-[swipe=cancel]:ease-snap",
               "animate-toast-in data-leaving:animate-toast-out data-leaving:data-[swipe=end]:animate-toast-swipe-out",
               shown.tone === "error" && "bg-danger",
@@ -105,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   key={action.label}
                   altText={action.label}
                   onClick={action.onClick}
-                  className={actionClass}
+                  className={actionLook}
                 >
                   {action.label}
                 </Primitive.Action>
@@ -114,7 +116,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <Primitive.Action
                   altText={t("action.undo")}
                   onClick={shown.undo.onClick}
-                  className={cn(actionClass, "flex items-center gap-2")}
+                  className={cn(actionLook, "flex items-center gap-2")}
                 >
                   <Ring phase="undo" ms={shown.undo.ms} />
                   {t("action.undo")}
@@ -145,22 +147,29 @@ function CloseButton() {
     <Primitive.Close
       ref={button}
       aria-label={t("toast.close")}
-      className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
+      className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-ink/80 hover:bg-on-ink/10 hover:text-on-ink"
     >
       <X aria-hidden size={18} />
     </Primitive.Close>
   );
 }
 
-/** Where toasts appear: at the bottom centre, over the page. */
-export function ToastViewport({ className }: { className?: string }) {
+/** Where toasts appear: at the bottom centre, above what stands there. */
+export function ToastViewport({
+  ref,
+  className,
+}: {
+  ref?: Ref<HTMLOListElement>;
+  className?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Primitive.Viewport
+      ref={ref}
       label={t("toast.region")}
       className={cn(
         // One that leaves and the next one share a place.
-        "pointer-events-none fixed inset-x-0 z-[60] mx-auto grid w-full max-w-[480px] grid-cols-1 items-end p-4 outline-none *:[grid-area:1/1]",
+        "width-before-scroll-bar pointer-events-none fixed inset-x-0 bottom-[calc(var(--dock)+var(--bar)+12px)] z-[60] grid grid-cols-[minmax(0,448px)] items-end justify-center px-4 outline-none *:[grid-area:1/1]",
         className,
       )}
     />

@@ -68,7 +68,7 @@ export function PasswordField({
             aria-label={t("showPassword")}
             aria-pressed={shown}
             onClick={() => setShown((current) => !current)}
-            className="absolute top-0.5 right-0.5 flex size-9 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-ground hover:text-ink"
+            className="absolute top-0.5 right-0.5 flex size-9 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-raised hover:text-ink"
           >
             {shown ? (
               <EyeOff aria-hidden size={18} />
@@ -150,7 +150,7 @@ export function SignInDetails({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm">{t("detailsIntro")}</p>
-      <dl className="flex flex-col gap-3 rounded-lg border border-border bg-ground p-4">
+      <dl className="flex flex-col gap-3 rounded-lg border border-border bg-raised p-4">
         {rows.map((row) => (
           <div key={row.label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="font-semibold text-[13px] text-ink-muted leading-[18px]">
@@ -177,7 +177,7 @@ export function SignInDetails({
             rows={4}
             value={text}
             onFocus={(event) => event.currentTarget.select()}
-            className="resize-none rounded-lg border border-border bg-ground px-3 py-2 text-ink text-sm"
+            className="resize-none rounded-lg border border-border bg-raised px-3 py-2 text-ink text-sm"
           />
         </div>
       )}

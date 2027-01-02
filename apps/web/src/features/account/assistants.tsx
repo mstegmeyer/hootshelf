@@ -73,6 +73,7 @@ export function Assistants() {
 
   return (
     <Section
+      anchor="assistants"
       title={t("assistantsTitle")}
       intro={t("assistantsIntro")}
       action={

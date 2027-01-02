@@ -44,7 +44,9 @@ export function EReaders() {
   const toast = useToast();
   const errorMessage = useErrorMessage();
   const setup = useRef<HTMLDivElement>(null);
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(
+    () => window.location.hash === `#${koreaderSetupId}`,
+  );
   const [created, setCreated] = useState<{
     id: string;
     name: string;
@@ -97,6 +99,7 @@ export function EReaders() {
 
   return (
     <Section
+      anchor="e-readers"
       title={t("opdsTitle")}
       intro={t("ereadersIntro")}
       action={

@@ -49,11 +49,17 @@ export default {
   loadMore: "Mehr laden",
   markReturned: "Als zurückgegeben markieren",
   returned: "Zurückgegeben",
+  itsBack: "Ist zurück",
+  givenBack: "Ist zurückgegeben",
   markReturnedShort: "Zurückgeben",
   return: {
     title: "Als zurückgegeben markieren",
     returnedOn: "Zurückgegeben am",
     done: "Als zurückgegeben markiert",
+    back: "„{{title}}“ ist zurück",
+    givenBack: "„{{title}}“ zurückgegeben",
+    allBack: "{{count}} Bücher sind zurück",
+    allReturned: "{{count}} Bücher zurückgegeben",
     undo: "Rückgängig",
   },
   lend: {

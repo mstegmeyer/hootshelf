@@ -5,9 +5,13 @@ import {
   useId,
 } from "react";
 import { cn } from "../../lib/cn";
+import { fieldClass, labelClass } from "./field";
 
-const selectClass =
-  "h-10 min-w-0 rounded-lg border border-control bg-surface px-3 text-ink text-sm disabled:border-border-strong disabled:bg-sidebar disabled:text-ink-muted aria-disabled:border-border-strong aria-disabled:bg-sidebar aria-disabled:text-ink-muted";
+const selectClass = cn(
+  fieldClass,
+  // The browser's own arrow sticks to the edge.
+  "h-[46px] min-h-fit min-w-0 appearance-none bg-[image:var(--chevron)] bg-[position:right_12px_center] bg-no-repeat pr-9 pl-3.5 aria-disabled:border-border aria-disabled:bg-raised aria-disabled:text-ink-muted",
+);
 
 const opensList = [" ", "Enter", "ArrowUp", "ArrowDown"];
 
@@ -42,7 +46,7 @@ export function SelectField({
   const id = useId();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="font-semibold text-[13px] leading-[18px]">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <Select id={id} {...props} />

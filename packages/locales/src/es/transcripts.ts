@@ -103,11 +103,7 @@ export default {
     leaveLine: "Quitar de la cola",
     offline:
       "Sin conexión con el servidor. Las líneas se guardan y se envían más tarde.",
-    shell: "Transcribiendo “{{title}}”",
-    shellMore_one: "{{formatted}} más en cola",
-    shellMore_other: "{{formatted}} más en cola",
     done: "“{{title}}” ya está transcrito",
-    failed: "La transcripción de “{{title}}” se ha interrumpido",
     upTo: "Transcrito hasta {{time}}. Ya puedes buscar en esta parte.",
     made_one:
       "Creada en el navegador el {{date}} con {{model}} · {{formatted}} línea",

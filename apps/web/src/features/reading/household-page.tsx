@@ -19,7 +19,7 @@ import {
 import { Stars } from "./review";
 
 const sectionTitle =
-  "font-semibold font-serif text-xl leading-[26px] max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
+  "font-serif text-section max-md:font-semibold max-md:font-sans max-md:text-ink-muted max-md:text-xs max-md:uppercase max-md:leading-[18px] max-md:tracking-[0.06em]";
 const muted = "text-ink-muted text-sm leading-5";
 
 const singleKeys = {
@@ -240,8 +240,8 @@ export function HouseholdPage({
       <Segmented
         kind="switch"
         label={tWishlist("household.switchLabel")}
-        className="-mt-2 mb-5 grid w-full max-w-[266px] grid-cols-2"
-        itemClassName="h-11 px-2 text-[13px] leading-4 md:h-9"
+        className="-mt-2 mb-5 grid w-full max-w-68 grid-cols-2"
+        itemClassName="px-2"
         items={views.map((value) => ({
           value,
           label: tWishlist(`household.${value}`),

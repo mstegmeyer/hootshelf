@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, rowButton } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
   AudiobookRow,
 } from "../audiobooks/audiobook-section";
 import { audiobookOf } from "../audiobooks/queries";
+import { BookLoans } from "../loans/book-loans";
 import { AddCopyDialog } from "./copy-dialogs";
 import { CopyRow } from "./copy-row";
 import { EbookRow, ebookFilesOf, useEbookUpload } from "./ebook-section";
@@ -36,7 +37,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
       aria-labelledby="contents-title"
       className="flex flex-col gap-2 md:gap-3"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="contents-title" className={sectionTitle}>
           {t("contents.title")}
         </h2>
@@ -44,7 +45,8 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
           <DropdownMenuTrigger asChild>
             <Button
               variant="secondary"
-              className={cn(rowButton, isGoing && "invisible")}
+              size="small"
+              className={cn(isGoing && "invisible")}
             >
               {t("contents.add")}
               <ChevronDown aria-hidden size={16} />
@@ -88,6 +90,7 @@ export function CopiesAndFiles({ book }: { book: BookDetail }) {
           )}
         </ul>
       )}
+      <BookLoans bookId={book.id} />
       {dialog === "copy" && <AddCopyDialog book={book} onClose={close} />}
       {dialog === "audiobook" && (
         <AddAudiobookDialog book={book} onClose={close} />

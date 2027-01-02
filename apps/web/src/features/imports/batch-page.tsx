@@ -5,18 +5,19 @@ import {
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { EmptyState, PageHeader } from "../../components/shell/page-header";
+import { EmptyState } from "../../components/shell/page-header";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { FormError } from "../../components/ui/field";
 import { Select } from "../../components/ui/select";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { invalidate } from "../../lib/query-keys";
 import { useErrorMessage } from "../../lib/use-error-message";
 import { CoverButton } from "../books/cover-picker";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import {
   type Choice,
   choicesOf,
@@ -25,10 +26,18 @@ import {
   type Option,
   runImport,
 } from "./choices";
+import {
+  type Failure,
+  type ImportKind,
+  type Run,
+  useImportRun,
+} from "./run-store";
 
-type Problem = { code: string };
-type Failure = { key: string; title: string; problem: Problem };
-type Result = { key: string; bookId: string | null; error: Problem | null };
+type Result = {
+  key: string;
+  bookId: string | null;
+  error: Failure["problem"] | null;
+};
 
 /** What the pages need of an item, whatever kind of file it is. */
 type BatchItem = {
@@ -44,16 +53,6 @@ type BatchItem = {
   bookId: string | null;
 };
 
-type Run =
-  | { state: "choosing" }
-  | {
-      state: "running" | "stopped" | "done";
-      count: number;
-      done: number;
-      added: number;
-      failures: Failure[];
-    };
-
 /**
  * What waits in the import folder as a list with a choice for each item, and
  * the import of what is chosen.
@@ -62,6 +61,7 @@ export function BatchPage<
   T extends BatchItem,
   D extends { coverUrl: string | null; title?: string } = Details,
 >({
+  kind,
   title,
   subtitle,
   empty,
@@ -75,6 +75,7 @@ export function BatchPage<
   isBusy = false,
   renderItem,
 }: {
+  kind: ImportKind;
   title: string;
   subtitle: ReactNode;
   empty: string;
@@ -99,14 +100,12 @@ export function BatchPage<
   ) => ReactNode;
 }) {
   const { t } = useTranslation("imports");
-  useDocumentTitle(title);
+  useSettingsTitle(title);
   const queryClient = useQueryClient();
   const errorMessage = useErrorMessage();
   const { hasNextPage, isFetching, isError, fetchNextPage } = items;
   const [chosen, setChosen] = useState(new Map<string, Option>());
-  const [run, setRun] = useState<Run>({ state: "choosing" });
-  const [error, setError] = useState<Error | null>(null);
-  const stop = useRef(false);
+  const { run, start: startRun, stop, clear } = useImportRun(kind);
 
   // The start takes the whole folder, so its pages follow by themselves. The
   // cursor differs with every page; `isFetching` alone may not be seen to
@@ -122,14 +121,11 @@ export function BatchPage<
 
   const checkAgain = () => {
     setChosen(new Map());
-    setRun({ state: "choosing" });
-    setError(null);
+    clear();
     onCheckAgain();
   };
 
-  const start = async (choices: Choice<D>[]) => {
-    stop.current = false;
-    setError(null);
+  const start = (choices: Choice<D>[]) => {
     const titles = new Map(
       list.map((item) => [
         item.key,
@@ -142,53 +138,54 @@ export function BatchPage<
       added: 0,
       failures: [] as Failure[],
     };
-    setRun({ state: "running", ...progress });
-    try {
-      const finished = await runImport(
-        choices,
-        async (choice) => {
-          const item = list.find(({ key }) => key === choice.key);
-          return item && send(choice, item);
-        },
-        (result, done) => {
-          progress = {
-            ...progress,
-            done,
-            added: progress.added + (result?.bookId ? 1 : 0),
-            failures:
-              result?.error && result.key
-                ? [
-                    ...progress.failures,
-                    {
-                      key: result.key,
-                      title: titles.get(result.key) ?? result.key,
-                      problem: result.error,
-                    },
-                  ]
-                : progress.failures,
-          };
-          setRun({ state: "running", ...progress });
-        },
-        () => stop.current,
-      );
-      setRun({ state: finished ? "done" : "stopped", ...progress });
-    } catch (caught) {
-      setError(caught as Error);
-      setRun({ state: "stopped", ...progress });
-    } finally {
-      await invalidate(queryClient, "catalogue");
-    }
+    startRun(choices.length, async (report, isStopped) => {
+      report({ state: "running", ...progress });
+      try {
+        const finished = await runImport(
+          choices,
+          async (choice) => {
+            const item = list.find(({ key }) => key === choice.key);
+            return item && send(choice, item);
+          },
+          (result, done) => {
+            progress = {
+              ...progress,
+              done,
+              added: progress.added + (result?.bookId ? 1 : 0),
+              failures:
+                result?.error && result.key
+                  ? [
+                      ...progress.failures,
+                      {
+                        key: result.key,
+                        title: titles.get(result.key) ?? result.key,
+                        problem: result.error,
+                      },
+                    ]
+                  : progress.failures,
+            };
+            report({ state: "running", ...progress });
+          },
+          isStopped,
+        );
+        report({ state: finished ? "done" : "stopped", ...progress });
+      } catch (caught) {
+        report({ state: "stopped", ...progress, error: caught as Error });
+      } finally {
+        await invalidate(queryClient, "catalogue");
+      }
+    });
   };
 
   return (
     <>
-      <PageHeader
+      <PartHeader
         title={title}
         subtitle={subtitle}
         actions={
           run.state === "choosing" ? (
             list.length > 0 && (
-              <Button disabled={!canStart} onClick={() => void start(choices)}>
+              <Button disabled={!canStart} onClick={() => start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             )
@@ -256,7 +253,7 @@ export function BatchPage<
                   {t("nothingChosen")}
                 </span>
               )}
-              <Button disabled={!canStart} onClick={() => void start(choices)}>
+              <Button disabled={!canStart} onClick={() => start(choices)}>
                 {t("start", { count: choices.length })}
               </Button>
             </div>
@@ -265,11 +262,9 @@ export function BatchPage<
       ) : (
         <Progress
           run={run}
-          error={error && errorMessage(error)}
+          error={run.error ? errorMessage(run.error) : null}
           problemText={problemText}
-          onStop={() => {
-            stop.current = true;
-          }}
+          onStop={stop}
         />
       )}
     </>
@@ -309,7 +304,7 @@ export function BatchRow({
 }) {
   const { t } = useTranslation("imports");
   const cover = (
-    <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-sidebar">
+    <div className="flex h-[60px] w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-chip">
       {coverUrl ? (
         <img
           src={coverUrl}
@@ -418,7 +413,7 @@ function Progress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-2 overflow-hidden rounded-full bg-sidebar"
+        className="h-2 overflow-hidden rounded-full bg-chip"
       >
         <div
           className="h-full bg-accent transition-[width] duration-(--d-settle) ease-settle"

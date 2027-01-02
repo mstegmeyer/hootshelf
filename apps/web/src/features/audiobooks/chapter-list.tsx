@@ -62,7 +62,7 @@ export function ChapterList({
             value={tab}
             onChange={setTab}
             className="flex shrink-0"
-            itemClassName="h-9 flex-1 text-sm"
+            itemClassName="flex-1"
           />
         )}
         {shown === "chapters" ? (
@@ -79,7 +79,7 @@ export function ChapterList({
                       setOpen(false);
                     }}
                     className={cn(
-                      "flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-2 text-left text-sm hover:bg-sidebar",
+                      "flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 rounded-lg px-2 text-left text-sm hover:bg-raised",
                       index === current && "font-semibold text-accent",
                     )}
                   >

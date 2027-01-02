@@ -15,18 +15,18 @@ import {
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryError } from "../../components/shell/error-states";
-import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { Field, FormError } from "../../components/ui/field";
 import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../components/ui/toast";
 import { api, unwrap } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { useDocumentTitle } from "../../lib/document-title";
 import { useFormat } from "../../lib/format";
 import { queryKeys } from "../../lib/query-keys";
 import { instanceQuery } from "../../lib/session";
 import { useErrorMessage } from "../../lib/use-error-message";
+import { PartHeader } from "../settings/part-header";
+import { useSettingsTitle } from "../settings/settings-title";
 import {
   type CatalogueId,
   type CatalogueSettings,
@@ -226,7 +226,6 @@ function GoogleBooksKeySection({
             variant="danger"
             pending={update.isPending}
             onClick={removeKey}
-            className="px-2"
           >
             {t("keyRemove")}
           </Button>
@@ -315,7 +314,7 @@ function DnbCoversSection({
   const disabled = readOnly || source === "env";
 
   return (
-    <Section title={t("dnbCoversTitle")}>
+    <Section anchor="dnb-covers" title={t("dnbCoversTitle")}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-semibold text-sm">{t("names.dnb_covers")}</span>
@@ -358,8 +357,8 @@ function DnbCoversSection({
 }
 
 export function CataloguesPage() {
-  const { t } = useTranslation("catalogues");
-  useDocumentTitle(t("title"));
+  const { t } = useTranslation(["catalogues", "settings"]);
+  useSettingsTitle(t("settings:pages.catalogues.title"));
   const { data: instance } = useSuspenseQuery(instanceQuery);
   const readOnly = Boolean(instance.demo);
   const query = useQuery(cataloguesQuery);
@@ -410,7 +409,7 @@ export function CataloguesPage() {
 
   return (
     <>
-      <PageHeader
+      <PartHeader
         title={t("title")}
         actions={
           <Button
@@ -429,7 +428,7 @@ export function CataloguesPage() {
       {readOnly && (
         <p
           role="status"
-          className="mb-4 rounded-xl border border-border bg-sidebar px-4 py-3 text-ink-muted text-sm"
+          className="mb-4 rounded-xl border border-border bg-raised px-4 py-3 text-ink-muted text-sm"
         >
           {t("demoNotice")}
         </p>
@@ -445,7 +444,11 @@ export function CataloguesPage() {
         <QueryError error={query.error} onRetry={() => void query.refetch()} />
       ) : settings ? (
         <div className="flex flex-col gap-5">
-          <Section title={t("orderTitle")} intro={t("orderIntro")}>
+          <Section
+            anchor="catalogue-order"
+            title={t("orderTitle")}
+            intro={t("orderIntro")}
+          >
             {testedIsbn && (
               <p className="text-ink-muted text-xs">
                 {t("testedIsbn", { isbn: testedIsbn })}
@@ -520,7 +523,7 @@ export function CataloguesPage() {
                             aria-label={t("moveUp", { name })}
                             aria-disabled={index === 0}
                             onClick={() => reorder(index, index - 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
                           >
                             <ArrowUp aria-hidden size={16} />
                           </button>
@@ -531,7 +534,7 @@ export function CataloguesPage() {
                               index === settings.catalogues.length - 1
                             }
                             onClick={() => reorder(index, index + 1)}
-                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted"
                           >
                             <ArrowDown aria-hidden size={16} />
                           </button>

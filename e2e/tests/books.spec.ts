@@ -46,7 +46,7 @@ test.describe("choosing a cover", () => {
     await expect(other).toHaveAttribute("aria-pressed", "true");
     await use.click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
 
     await page
       .getByRole("link", { name: "Library", exact: true })
@@ -77,7 +77,7 @@ test.describe("choosing a cover", () => {
       .click();
     await picker.getByRole("button", { name: "Use this cover" }).click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
   });
 
   test("takes an own image, and refuses a file that is none", async ({
@@ -113,7 +113,7 @@ test.describe("choosing a cover", () => {
     ).toHaveAttribute("aria-pressed", "true");
     await picker.getByRole("button", { name: "Use this cover" }).click();
     await expect(picker).toBeHidden();
-    await expect(page.locator(stored(book.id))).toBeVisible();
+    await expect(page.locator(stored(book.id)).last()).toBeVisible();
   });
 
   test("says so when the catalogues cannot be reached", async ({ page }) => {
@@ -347,6 +347,10 @@ test("the last copy stays while an e-book is on its way to the book", async ({
     buffer: Buffer.from(buildPdf()),
   });
   await expect(bookContents(page).getByRole("progressbar")).toBeVisible();
+  const inMenu = page
+    .getByRole("navigation", { name: "Main" })
+    .getByText("Uploading");
+  await expect(inMenu).toBeVisible();
   await expect(removeBook).toHaveCount(0);
 
   await rowAction(page, rows.first(), "Remove this copy");
@@ -359,6 +363,7 @@ test("the last copy stays while an e-book is on its way to the book", async ({
 
   arrive.resolve();
   await expect(contentsRow(page, "E-book · PDF")).toBeVisible();
+  await expect(inMenu).toBeHidden();
   await expect(removeBook).toBeVisible();
   await rowAction(page, rows.nth(1), "Remove this copy");
   await expect(removedCopy(page)).toHaveCount(2);
@@ -794,6 +799,40 @@ test("undoing the removal of a book brings back the copy removed before it", asy
   expect(await isOnServer(page, dune.id)).toBe(true);
 });
 
+for (const first of ["book", "copy"]) {
+  test(`Undo brings back a book and its copy while the library still loads, the ${first} removed first`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await setupAdmin(page);
+    const dune = await createBook(page, { title: "Dune", copy: {} });
+    const load = Promise.withResolvers<void>();
+    await page.route(/\/assets\/library-/, async (route) => {
+      await load.promise;
+      await route.continue();
+    });
+    await page.goto(`/books/${dune.id}`);
+    const remove = {
+      book: () =>
+        page
+          .getByRole("button", { name: "Remove from library", exact: true })
+          .click(),
+      copy: () => rowAction(page, bookContents(page), "Remove this copy"),
+    };
+    await remove[first === "book" ? "book" : "copy"]();
+    await page.clock.fastForward(1_000);
+    await remove[first === "book" ? "copy" : "book"]();
+    await expect(removedCopy(page)).toHaveCount(0);
+
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await page.clock.fastForward(20_000);
+    load.resolve();
+    await expect(libraryBooks(page)).toHaveText([/Dune/]);
+    const answer = await page.request.get(`/api/v1/books/${dune.id}`);
+    expect((await answer.json()).copies).toHaveLength(1);
+  });
+}
+
 test("undoing the removal of a book leaves out a copy that was being removed already", async ({
   page,
 }) => {
@@ -901,4 +940,30 @@ test("the page of a book that is about to go only offers to undo that", async ({
     main.getByText("This book is not in the library any more."),
   ).toBeVisible();
   await expect(title).toHaveCount(0);
+});
+test("the page of a book removed with another says so, as its Undo brings both back", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await setupAdmin(page);
+  const dune = await createBook(page, { title: "Dune", copy: {} });
+  await setStatus(page.request, dune.id, "reading");
+  await createBook(page, { title: "Emma", copy: {} });
+  await page.goto("/library");
+  for (const title of ["Dune", "Emma"]) {
+    await page.getByRole("link", { name: new RegExp(title) }).click();
+    await removeBook(page);
+  }
+  await page.getByRole("link", { name: "Reading", exact: true }).click();
+  await page.getByRole("link", { name: "Dune" }).first().click();
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Removed 2 books from the library.");
+  await main
+    .getByRole("button", { name: "Undo: Removed 2 books from the library." })
+    .click();
+  await page
+    .getByRole("link", { name: "Library", exact: true })
+    .first()
+    .click();
+  await expect(libraryBooks(page)).toHaveCount(2);
 });

@@ -1,5 +1,6 @@
 import { type ComponentProps, useId } from "react";
 import { cn } from "../../lib/cn";
+import { fieldClass, labelClass } from "./field";
 
 export function TextareaField({
   label,
@@ -9,15 +10,12 @@ export function TextareaField({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold text-[13px] leading-[18px]">
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
       <textarea
         id={id}
-        className={cn(
-          "min-h-24 rounded-lg border border-control bg-surface px-3 py-2 text-ink text-sm",
-          className,
-        )}
+        className={cn(fieldClass, "min-h-24 px-3.5 py-3", className)}
         {...props}
       />
     </div>

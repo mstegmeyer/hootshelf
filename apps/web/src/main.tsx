@@ -1,4 +1,3 @@
-import "@fontsource-variable/inter";
 import "@fontsource-variable/literata";
 import "./styles.css";
 import "./i18n";
@@ -7,6 +6,14 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { NotFoundPage, RouteError } from "./components/shell/error-states";
+import { coverArrives, coverDeparts } from "./features/books/travelling-cover";
+import {
+  allowInterruptions,
+  pageArrives,
+  pageDeparts,
+  transitionTypes,
+  watchBrowserTransitions,
+} from "./lib/page-transition";
 import { createAppQueryClient } from "./lib/query-client";
 import { queryKeys } from "./lib/query-keys";
 import { loginRedirectSearch } from "./lib/redirect";
@@ -39,6 +46,9 @@ const queryClient = createAppQueryClient(() => {
     });
 });
 
+const wasShownByBrowser = watchBrowserTransitions();
+allowInterruptions();
+
 const router = createRouter({
   routeTree,
   context: { queryClient },
@@ -46,6 +56,22 @@ const router = createRouter({
   scrollRestoration: true,
   defaultErrorComponent: RouteError,
   defaultNotFoundComponent: NotFoundPage,
+  defaultViewTransition: {
+    types: ({ fromLocation, toLocation, pathChanged }) => {
+      const types = transitionTypes({ pathChanged }, wasShownByBrowser());
+      // The first page has none before it that it could fade from.
+      if (!fromLocation || !types) return false;
+      pageDeparts();
+      coverDeparts(fromLocation.pathname, toLocation.pathname);
+      return types;
+    },
+  },
+});
+
+// After the router's own listener, which restores the scroll position.
+router.subscribe("onRendered", () => {
+  pageArrives();
+  coverArrives();
 });
 
 declare module "@tanstack/react-router" {

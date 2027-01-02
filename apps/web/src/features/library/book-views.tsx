@@ -6,6 +6,7 @@ import { useFormat } from "../../lib/format";
 import { BookCover } from "../books/book-cover";
 import { FormatIcon } from "../books/format-icon";
 import { StatusLine } from "../books/status-line";
+import { travelTo } from "../books/travelling-cover";
 import type { LibraryItem } from "./queries";
 import { markOpenedFromLibrary } from "./return-to-library";
 import type { SeriesEntry } from "./series-gaps";
@@ -27,9 +28,10 @@ function BookLink({
     <Link
       to="/books/$bookId"
       params={{ bookId: item.id }}
-      onClick={() =>
-        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index)
-      }
+      onClick={({ currentTarget }) => {
+        markOpenedFromLibrary(item.id, router.state.location.state.__TSR_index);
+        travelTo(item.id, currentTarget);
+      }}
       className={className}
     >
       {children}
@@ -94,11 +96,14 @@ export function BookGrid({
   entries,
   showSeriesPosition = false,
   selection,
+  busy,
 }: {
   items: LibraryItem[];
   entries?: SeriesEntry[];
   showSeriesPosition?: boolean;
   selection?: BookSelection;
+  /** Whether others are on their way. */
+  busy: boolean;
 }) {
   const { t } = useTranslation(["library", "series"]);
   const rows: SeriesEntry[] =
@@ -106,14 +111,19 @@ export function BookGrid({
   return (
     <ul
       aria-label={t("bookList")}
+      aria-busy={busy || undefined}
       className="grid grid-cols-3 gap-x-3 gap-y-4 md:grid-cols-[repeat(auto-fill,minmax(min(140px,100%),1fr))] md:gap-x-7 md:gap-y-8"
     >
       {rows.map((entry) => {
         if (entry.kind === "gap") {
           return (
-            <li key={`gap-${entry.position}`} className="min-w-0">
+            <li
+              key={`gap-${entry.position}`}
+              data-settles={`gap-${entry.position}`}
+              className="min-w-0"
+            >
               <div className="flex flex-col">
-                <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-border-strong border-dashed bg-ground/60 p-3 text-center text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">
+                <div className="flex aspect-[2/3] w-full items-center justify-center rounded-lg border border-control border-dashed bg-raised p-3 text-center text-ink-muted text-xs leading-4 md:text-[13px] md:leading-[18px]">
                   {t("series:missingVolume", { position: entry.position })}
                 </div>
               </div>
@@ -122,7 +132,7 @@ export function BookGrid({
         }
         const { item } = entry;
         return (
-          <li key={item.id} className="min-w-0">
+          <li key={item.id} data-settles={item.id} className="min-w-0">
             <BookTarget
               item={item}
               selection={selection}
@@ -139,6 +149,7 @@ export function BookGrid({
                 authors={item.authors}
                 imageUrl={item.thumbnailUrl}
                 size="grid"
+                travels
               >
                 {item.reading?.status === "read" && (
                   <span className="absolute top-1.5 right-1.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-on-accent md:top-2 md:right-2 md:size-[22px]">
@@ -169,7 +180,7 @@ export function BookGrid({
                     </span>
                   )}
                   {(item.ebook || item.audiobook) && (
-                    <span className="ml-auto flex h-[18px] items-center gap-1 rounded-full bg-white px-1.5 text-accent shadow-sm md:h-[22px] md:gap-1.5 md:px-2">
+                    <span className="ml-auto flex h-[18px] items-center gap-1 rounded-full bg-white px-1.5 text-pine shadow-sm md:h-[22px] md:gap-1.5 md:px-2">
                       {item.ebook && (
                         <FormatIcon
                           format="ebook"
@@ -251,18 +262,24 @@ export function BookList({
   entries,
   showSeriesPosition = false,
   selection,
+  busy,
 }: {
   items: LibraryItem[];
   entries?: SeriesEntry[];
   showSeriesPosition?: boolean;
   selection?: BookSelection;
+  /** Whether others are on their way. */
+  busy: boolean;
 }) {
   const { t } = useTranslation(["library", "series"]);
   const format = useFormat();
   const rows: SeriesEntry[] =
     entries ?? items.map((item) => ({ kind: "book", item }));
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+    <div
+      data-settles-frame
+      className="overflow-x-auto overflow-y-hidden rounded-xl border border-border bg-surface"
+    >
       <div className="min-w-[760px]">
         <div
           className={`${columns} px-4 py-2.5 font-semibold text-ink-muted text-xs leading-[18px]`}
@@ -273,12 +290,13 @@ export function BookList({
           <span>{t("columns.reading")}</span>
           <span className="text-right">{t("columns.pages")}</span>
         </div>
-        <ul aria-label={t("bookList")}>
+        <ul aria-label={t("bookList")} aria-busy={busy || undefined}>
           {rows.map((entry) => {
             if (entry.kind === "gap") {
               return (
                 <li
                   key={`gap-${entry.position}`}
+                  data-settles={`gap-${entry.position}`}
                   className="border-border border-t px-4 py-3 text-ink-muted text-sm italic"
                 >
                   {t("series:missingVolume", { position: entry.position })}
@@ -287,12 +305,16 @@ export function BookList({
             }
             const { item } = entry;
             return (
-              <li key={item.id} className="border-border border-t">
+              <li
+                key={item.id}
+                data-settles={item.id}
+                className="border-border border-t bg-surface"
+              >
                 <BookTarget
                   item={item}
                   selection={selection}
                   className={cn(
-                    `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-ground hover:text-ink`,
+                    `${columns} min-h-[62px] items-center px-4 py-2 text-ink text-sm no-underline hover:bg-raised hover:text-ink`,
                     selection?.selected.has(item.id) && "bg-accent-tint",
                   )}
                   checkboxClass="absolute top-1/2 left-2 -translate-y-1/2"
@@ -309,6 +331,7 @@ export function BookList({
                       authors={item.authors}
                       imageUrl={item.thumbnailUrl}
                       size="spine"
+                      travels
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-semibold">

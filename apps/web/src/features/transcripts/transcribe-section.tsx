@@ -8,12 +8,13 @@ import { type Obstacle, usableModels } from "./can-transcribe";
 import type { TranscriptState } from "./queries";
 import { type SpeechModel, speechModel } from "./speech-models";
 import { StartForm } from "./start-form";
-import type { Ending, TranscriberState } from "./transcriber";
+import type { TranscriberState } from "./transcriber";
 import {
   isPhone,
   sleepsWhenHidden,
+  useEndingReason,
   useTranscriber,
-} from "./transcriber-provider";
+} from "./use-transcriber";
 
 const httpsGuide = "https://github.com/mstegmeyer/hootshelf/wiki/Reverse-Proxy";
 
@@ -123,6 +124,7 @@ export function TranscribeSection({
   const format = useFormat();
   const { state, start, stop } = useTranscriber();
   const usable = useUsableModels();
+  const endingReason = useEndingReason();
   const { fileId, title } = book;
   const { current, waiting, ended } = state;
 
@@ -144,20 +146,7 @@ export function TranscribeSection({
     );
   }
 
-  const reason = (ending: Ending | undefined) => {
-    switch (ending) {
-      case "movedOn":
-      case "noModel":
-      case "unreadable":
-      case "broken":
-        return t(`transcribe.ended.${ending}`);
-      case "replaced":
-        return t("refused.replaced");
-      case "demoFull":
-        return t("demo:full");
-    }
-  };
-  const error = <FormError>{reason(ended[fileId])}</FormError>;
+  const error = <FormError>{endingReason(ended[fileId])}</FormError>;
 
   const { transcript } = file;
   const isComplete = transcript?.until === null;

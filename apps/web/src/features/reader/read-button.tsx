@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
@@ -12,6 +13,7 @@ export function ReadButton({
   variant = "primary",
   label,
   showIcon = true,
+  size,
   className,
 }: {
   fileId: string;
@@ -19,6 +21,7 @@ export function ReadButton({
   /** Explicit button label (e.g. "Continue" on the Reading page); defaults to "Continue" when a position exists, else "Read". */
   label?: string;
   showIcon?: boolean;
+  size?: ComponentProps<typeof Button>["size"];
   className?: string;
 }) {
   const { t } = useTranslation("reader");
@@ -30,6 +33,7 @@ export function ReadButton({
   return (
     <Button
       variant={variant}
+      size={size}
       onClick={() => void navigate({ to: "/read/$fileId", params: { fileId } })}
       className={cn("gap-2", className)}
     >

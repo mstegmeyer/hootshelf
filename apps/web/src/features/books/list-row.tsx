@@ -66,7 +66,7 @@ export function ListRow({
             <DropdownMenuTrigger
               ref={menuRef}
               aria-label={t("contents.more", { name })}
-              className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-sidebar hover:text-ink md:size-9"
+              className="flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-raised hover:text-ink md:size-9"
             >
               <MoreHorizontal aria-hidden size={18} />
             </DropdownMenuTrigger>

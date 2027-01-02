@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { ApiError } from "../../api/errors.ts";
-import { binary, errors, json } from "../../api/openapi.ts";
+import { binary, ErrorSchema, errors, json } from "../../api/openapi.ts";
 import { createRouter } from "../../api/router.ts";
 import { audioMediaType } from "../audiobooks/read.ts";
 import { audiobookTurn } from "../audiobooks/store.ts";
@@ -176,7 +176,7 @@ export const filesRoutes = createRouter()
       tags: ["Files"],
       summary: "Remove a file",
       description:
-        "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false.",
+        "Deletes an e-book file, or an audiobook's files with everything else in its folder, from disk (if they are still there) and from the catalogue. Removing the book's last copy or file deletes the book unless reading or loan records refer to it; `bookKept` tells which happened, and `bookInLibrary` whether the book still has a copy or a file. With `createdAt`, a file that was replaced since then stays, and with `missing`, one that is on the disk; `removed` is then false. With `missing`, 503 `folder_unavailable` while the folder of all e-books or audiobooks is away, or empty although it should hold others too, as when a network disk is not mounted; nothing is removed then.",
       request: {
         params: FileParams,
         query: z.object({
@@ -200,6 +200,7 @@ export const filesRoutes = createRouter()
           "The file is gone, or is not the expected one and stays",
         ),
         ...errors,
+        503: json(ErrorSchema, "The folder with the files cannot be reached"),
       },
     }),
     async (c) => {

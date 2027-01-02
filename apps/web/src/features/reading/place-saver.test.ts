@@ -1,7 +1,7 @@
 import { actionTimes } from "@hootshelf/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToastOptions } from "../../components/ui/toast";
-import { createPlaceSaver, type Entry } from "./place-saver";
+import { createPlaceSaver, type Entry, PlaceNotSaved } from "./place-saver";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -11,7 +11,10 @@ afterEach(() => {
 });
 
 const today = "2026-12-31";
-const at = (id: string, page: number): Entry => ({ id, date: today, page });
+const at = (id: string, page: number): Entry => ({
+  ...{ id, date: today, page },
+  readingId: "reading",
+});
 
 /** A book of 300 pages with an entry from an earlier day. */
 const setup = () => {
@@ -23,7 +26,7 @@ const setup = () => {
       const page = "page" in entry ? entry.page : 0;
       sent.push(`add ${entry.id}`);
       if (!pages.has(entry.id)) pages.set(entry.id, page);
-      return { current: { status: page === 300 ? "read" : "reading" } };
+      return page === 300 ? { status: "read" } : null;
     },
     async remove(id: string) {
       sent.push(`remove ${id}`);
@@ -44,8 +47,12 @@ const setup = () => {
     saved,
     finished,
     outranked,
-    toast: (options) => void toasts.push(options),
+    toast: (options) => {
+      toasts.push(options);
+      return () => void toasts.splice(toasts.indexOf(options), 1);
+    },
     errorMessage: (error) => `Refused: ${error.message}`,
+    isFinal: (error) => error.message === "refused",
     retryLabel: "Try again",
   });
   const move = (id: string, page: number, gone = "") =>
@@ -343,6 +350,16 @@ describe("a move that is kept", () => {
     expect(toasts).toEqual([]);
   });
 
+  it("takes its undo out of the message it was offered in", async () => {
+    const { saver, move, toasts, pass } = setup();
+    move("a", 90, "Page 90");
+    saver.leave();
+    await pass();
+    expect(toasts).toHaveLength(1);
+    saver.keep();
+    expect(toasts).toEqual([]);
+  });
+
   it("keeps its entry when the next one is undone", async () => {
     const { saver, move, sent, pages, pass, untilUndo } = setup();
     move("a", 90);
@@ -354,6 +371,185 @@ describe("a move that is kept", () => {
     await pass();
     expect([...pages.keys()]).toEqual(["old", "a"]);
     expect(sent).toEqual(["add a", "add b", "remove b"]);
+  });
+});
+
+describe("waiting for a move", () => {
+  it("ends its undo and resolves once it is saved", async () => {
+    const { saver, move, pages, pass } = setup();
+    move("a", 90);
+    await saver.arrive();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+    await pass(10_000);
+    expect(saver.view().phase).toBe("idle");
+  });
+
+  it("rejects when it fails, which is still there to try again", async () => {
+    const { saver, move, add, pages, pass, untilUndo } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    const arrived = saver.arrive();
+    await expect(arrived).rejects.toThrow(PlaceNotSaved);
+    await expect(arrived).rejects.toMatchObject({
+      reason: new Error("offline"),
+    });
+    await pass();
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+
+    saver.press();
+    await untilUndo();
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old"]);
+  });
+
+  it("rejects when its undo fails, which can still be tried again", async () => {
+    const { saver, move, remove, pages, toasts, pass, untilUndo } = setup();
+    move("a", 90, "Page 90");
+    await untilUndo();
+    remove.mockImplementationOnce(offline);
+    saver.press();
+    await expect(saver.arrive()).rejects.toThrow(PlaceNotSaved);
+    await pass();
+    expect(saver.view().phase).toBe("failed");
+    saver.leave();
+    expect(toasts).toMatchObject([{ message: "Page 90", undo: {} }]);
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
+  it("tries one again that had failed before", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    await pass();
+    await saver.arrive();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
+  it("does not wait for one that the server has refused", async () => {
+    const { saver, move, add, pass } = setup();
+    add.mockImplementationOnce(() => Promise.reject(new Error("refused")));
+    move("a", 90);
+    await expect(saver.arrive()).rejects.toThrow(PlaceNotSaved);
+    await pass();
+    await saver.arrive();
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects when it would not count, without a reason", async () => {
+    const { saver, move, isOutranked, sent } = setup();
+    isOutranked.mockResolvedValueOnce(true);
+    move("a", 30);
+    await expect(saver.arrive()).rejects.toMatchObject({ reason: null });
+    expect(sent).toEqual([]);
+    await saver.arrive();
+  });
+
+  it("answers with the last page instead of telling of the finish", async () => {
+    const { saver, move, finished } = setup();
+    move("a", 300);
+    await expect(saver.arrive()).resolves.toEqual({
+      entry: at("a", 300),
+      state: { status: "read" },
+    });
+    expect(finished).not.toHaveBeenCalled();
+  });
+
+  it("answers with the last page until the screen shows the finish", async () => {
+    const { saver, move, finished, pass } = setup();
+    const refreshed = Promise.withResolvers<void>();
+    saver.update({ refresh: () => refreshed.promise });
+    move("a", 300);
+    await pass();
+    expect(finished).toHaveBeenCalledOnce();
+    const last = { entry: at("a", 300), state: { status: "read" } };
+    await expect(saver.arrive()).resolves.toEqual(last);
+    refreshed.resolve();
+    await pass();
+    await expect(saver.arrive()).resolves.toBeNull();
+  });
+
+  it("tells of the finish when the last page is tried again by hand", async () => {
+    const { saver, move, add, finished, pass } = setup();
+    add.mockImplementationOnce(() => Promise.reject(new Error("refused")));
+    move("a", 300);
+    await pass();
+    await saver.arrive();
+    saver.press();
+    await pass();
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  it("does not mind that one failed which the last one replaces", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    const answer = Promise.withResolvers<never>();
+    add.mockReturnValueOnce(answer.promise);
+    move("a", 90);
+    await pass();
+    move("b", 120);
+    const arrived = saver.arrive();
+    answer.reject(new Error("offline"));
+    await arrived;
+    expect([...pages.keys()]).toEqual(["old", "b"]);
+  });
+});
+
+describe("one that failed, when its place is saved in another way", () => {
+  it("is given up before whatever waits goes on", async () => {
+    const { saver, move, add, server, pages, sent, saved, pass } = setup();
+    // It arrived, but the answer was lost.
+    add.mockImplementationOnce(async (entry) => {
+      await server.add(entry);
+      return offline();
+    });
+    move("a", 90);
+    await pass();
+    saver.giveUp();
+    await expect(saver.arrive()).resolves.toBeNull();
+    expect(sent).toEqual(["add a", "remove a"]);
+    expect([...pages]).toEqual([["old", 60]]);
+    expect(saver.view().phase).toBe("idle");
+    // So that it is not typed there any more.
+    expect(saved.mock.calls).toEqual([[90]]);
+  });
+
+  it("is waited for while it is under way", async () => {
+    const { saver, move, add, pages, pass } = setup();
+    const answer = Promise.withResolvers<null>();
+    add.mockReturnValueOnce(answer.promise);
+    move("a", 90);
+    await pass();
+    saver.giveUp();
+    const arrived = saver.arrive();
+    answer.reject(new Error("offline"));
+    await expect(arrived).rejects.toBeInstanceOf(PlaceNotSaved);
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+    expect([...pages]).toEqual([["old", 60]]);
+  });
+
+  it("is neither tried again nor given up before that", async () => {
+    const { saver, move, add, sent, pages, pass } = setup();
+    add.mockImplementationOnce(offline);
+    move("a", 90);
+    await pass();
+    await expect(saver.arrive({ retries: false })).resolves.toBeNull();
+    expect(saver.view()).toMatchObject({ phase: "failed", to: 90 });
+    expect(sent).toEqual([]);
+    saver.press();
+    await pass();
+    expect([...pages.keys()]).toEqual(["old", "a"]);
+  });
+
+  it("still tries an undo again that failed", async () => {
+    const { saver, move, remove, pages, pass, untilUndo } = setup();
+    move("a", 90);
+    await untilUndo();
+    remove.mockImplementationOnce(offline);
+    saver.press();
+    await pass();
+    expect(saver.view().phase).toBe("failed");
+    await saver.arrive({ retries: false });
+    expect([...pages]).toEqual([["old", 60]]);
   });
 });
 
@@ -422,7 +618,7 @@ describe("the last page", () => {
     await untilUndo();
     move("b", 300, "Page 300");
     await pass();
-    expect(finished).toHaveBeenCalledWith({ current: { status: "read" } });
+    expect(finished).toHaveBeenCalledWith({ status: "read" });
     expect(saver.view().phase).toBe("idle");
     // Undoing the finish deletes its entry, which leads back to this one.
     expect([...pages.keys()]).toEqual(["old", "a", "b"]);

@@ -49,11 +49,17 @@ export default {
   loadMore: "Carica altri",
   markReturned: "Segna come restituito",
   returned: "Restituito",
+  itsBack: "È tornato",
+  givenBack: "L’ho restituito",
   markReturnedShort: "Restituito",
   return: {
     title: "Segna come restituito",
     returnedOn: "Data di restituzione",
     done: "Segnato come restituito",
+    back: "“{{title}}” è tornato",
+    givenBack: "“{{title}}” restituito",
+    allBack: "{{count}} libri sono tornati",
+    allReturned: "{{count}} libri restituiti",
     undo: "Annulla",
   },
   lend: {

@@ -158,6 +158,10 @@ export default {
     missingOf: "Ontbrekend bestand van “{{title}}”",
     isBack:
       "Het bestand van “{{title}}” blijft, omdat het weer in de bibliotheekmap staat.",
+    folderAway:
+      "De map met je e-books is nu niet bereikbaar, daarom is er niets verwijderd.",
+    audiobookFolderAway:
+      "De map met je luisterboeken is nu niet bereikbaar, daarom is er niets verwijderd.",
     protected:
       "Met kopieerbeveiliging: titel, auteurs en omslag worden er niet in gezet.",
     uploading: "Uploaden…",
