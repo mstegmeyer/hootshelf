@@ -1,6 +1,6 @@
 import type { ActionPhase } from "@hootshelf/core";
 import { expect, test } from "vitest";
-import { type ActionWord, actionWord, possibleWords } from "./action-word.ts";
+import { type ActionWord, actionWord, usualWords } from "./action-word.ts";
 
 const wordsFor = (phases: ActionPhase[]) => {
   let word: ActionWord = "idle";
@@ -34,13 +34,7 @@ test("a second try keeps saying Try again", () => {
   ]);
 });
 
-test("a button without an undo keeps no room for its words", () => {
-  expect(possibleWords(false)).toEqual(["idle", "done", "retry"]);
-  expect(possibleWords(true)).toEqual([
-    "idle",
-    "done",
-    "retry",
-    "undo",
-    "undone",
-  ]);
+test("a button without an undo keeps no room for that word", () => {
+  expect(usualWords(false)).toEqual(["idle", "done"]);
+  expect(usualWords(true)).toEqual(["idle", "done", "undo"]);
 });
